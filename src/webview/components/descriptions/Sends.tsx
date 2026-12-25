@@ -14,6 +14,7 @@ import { useProject } from '../../model/store';
 import { SourcedValue } from '../instances/SourcedValue';
 import { Panel } from '../ui';
 import { takesWords } from '../../lib/descriptions/entry';
+import { takesFrames } from '../../lib/descriptions/frameEntry';
 import { MissingLinks } from './Complete';
 
 /** What a field's note says beside where it is. Its own bit numbers are dropped, as the position is given already. */
@@ -124,13 +125,13 @@ function Signals({ sent }: { sent: Sent }) {
 const ownerOf = (definitions: InstanceDesign['definitions'] | undefined, revision: string) => definitions?.find((x) => x.revisions.some((r) => r.id === revision))?.id;
 
 /** What the unit sends: by port, then word or frame, then signal. */
-export function Sends({ d, revision, type, sent, onAddWord, onRevisions, onDescribe }: {
+export function Sends({ d, revision, type, sent, onAdd, onRevisions, onDescribe }: {
   d: InstanceDesign;
   /** Absent while the description says only its ports. */
   revision?: InterfaceRevision;
   type?: DeviceType; sent: Sent[];
-  /** Opens the form of a word on a port. Absent without a part that has the ports. */
-  onAddWord?: (port: string) => void;
+  /** Opens the form of a word or a frame on a port. Absent without a part that has the ports. */
+  onAdd?: (port: string) => void;
   /** Opens the form of the whole specification, while there is none. */
   onDescribe: () => void;
   /** Leads to where a new revision is made. */
@@ -138,7 +139,7 @@ export function Sends({ d, revision, type, sent, onAddWord, onRevisions, onDescr
 }) {
   const { project } = useProject();
   const all = revision ? portsOf(d, revision, type) : type?.ports ?? [];
-  const ports = all.filter((x) => x.direction !== 'Receive' && (x.direction === 'Transmit' || takesWords(x) || sent.some((s) => s.ports.includes(x))));
+  const ports = all.filter((x) => x.direction !== 'Receive' && (x.direction === 'Transmit' || takesWords(x) || takesFrames(x) || sent.some((s) => s.ports.includes(x))));
   const released = revision?.state === 'released';
   const nowhere = sent.filter((s) => !s.ports.length);
   const message = (s: Sent, port?: PortType) => {
@@ -146,7 +147,7 @@ export function Sends({ d, revision, type, sent, onAddWord, onRevisions, onDescr
     const lacking: Missing[] = port ? lackingOn(project, s, port) : [];
     return (
       <div key={s.output.id} className="desc-output">
-        <h3>{s.message ? <>{s.message.name} {s.message.label}</> : <span className="error">{s.output.definition} (does not exist)</span>}{!s.output.required && <span className="muted"> optional</span>}</h3>
+        <h3>{s.message && port && !takesWords(port) && !takesFrames(port) ? <Go to="messages" target={{ definition: ownerOf(project.records?.definitions, s.message.id), revision: s.message.id }}>{s.message.name} {s.message.label}</Go> : s.message ? <>{s.message.name} {s.message.label}</> : <span className="error">{s.output.definition} (does not exist)</span>}{!s.output.required && <span className="muted"> optional</span>}</h3>
         {s.unknown.length > 0 && <p className="warn">It names {list(s.unknown)}, which {s.unknown.length === 1 ? 'is no port' : 'are no ports'} of this hardware.</p>}
         {mine.map((x) => (
           <div key={x.encoding.id}>
@@ -159,7 +160,7 @@ export function Sends({ d, revision, type, sent, onAddWord, onRevisions, onDescr
       </div>
     );
   };
-  const entry = !!onAddWord && ports.some(takesWords);
+  const entry = !!onAdd && ports.some((x) => takesWords(x) || takesFrames(x));
   if (!sent.length && !entry) return <Panel title="Sends"><p className="muted">It sends nothing yet.</p></Panel>;
   return (
     <>
@@ -173,7 +174,7 @@ export function Sends({ d, revision, type, sent, onAddWord, onRevisions, onDescr
               <section key={port.id} aria-label={`Port ${port.id}`} className="stack">
                 <h3 className="desc-port">
                   Port {port.id} <span className="muted">{speed(port)}</span>
-                  {onAddWord && takesWords(port) && <button type="button" className="btn" aria-label={`Add word on ${port.id}`} data-add-word={port.id} disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} onClick={() => onAddWord(port.id)}>Add word</button>}
+                  {onAdd && (takesWords(port) || takesFrames(port)) && <button type="button" className="btn" aria-label={`Add ${takesWords(port) ? 'word' : 'frame'} on ${port.id}`} disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} onClick={() => onAdd(port.id)}>Add {takesWords(port) ? 'word' : 'frame'}</button>}
                 </h3>
                 {mine.length ? mine.map((s) => message(s, port)) : <p className="muted">Nothing is sent through it.</p>}
               </section>

@@ -14,7 +14,7 @@ import type { Project } from '../src/webview/model/types';
 import { ADAHRS, described, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 
-/* A supplier ICD entered word by word on a port of a description, with no bus (#317). */
+/* A supplier ICD entered word by word, or frame by frame, on a port of a description, with no bus (#317). */
 
 let store: ReturnType<typeof useProject>;
 function Spy() { store = useProject(); return null; }
@@ -22,7 +22,7 @@ const saved = (p: Project) => named(fromFiles(toFiles(p)));
 const design = (p = store.project) => designOfStored(kept(p));
 const show = (p: Project, ...to: Parameters<typeof navigate>) => { act(() => navigate(...to)); return render(<ProjectProvider initial={p}><Spy /><Shell /></ProjectProvider>); };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const form = () => screen.getByRole('form', { name: /^Add a word on/ });
+const form = () => screen.getByRole('form', { name: /^Add a (word|frame) on/ });
 const set = (label: string | RegExp, value: string) => fireEvent.change(within(form()).getByLabelText(label), { target: { value } });
 const preview = () => [...within(form()).getByRole('region', { name: 'What will be created' }).querySelectorAll('li')].map((x) => x.textContent!);
 const save = () => fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
@@ -67,16 +67,16 @@ const TEN: Word[] = [
 ];
 
 /** A part with one ARINC 429 transmit port, made as a person makes it. */
-function begin() {
+function begin(protocol = 'ARINC 429', port = 'A429-TX3', direction = 'Transmit') {
   show(emptyProject(), 'descriptions');
   press('Add a description');
   press('Start with the part and its ports');
   const type = screen.getByRole('form', { name: 'New LRU type' });
   fireEvent.change(within(type).getByLabelText('Name'), { target: { value: 'Air data computer' } });
   fireEvent.click(within(type).getByRole('button', { name: 'Add port' }));
-  fireEvent.change(within(type).getByLabelText(/^ID of port 1/), { target: { value: 'A429-TX3' } });
-  fireEvent.change(within(type).getByLabelText(/^Protocol of/), { target: { value: 'ARINC 429' } });
-  fireEvent.change(within(type).getByLabelText(/^Direction of/), { target: { value: 'Transmit' } });
+  fireEvent.change(within(type).getByLabelText(/^ID of port 1/), { target: { value: port } });
+  fireEvent.change(within(type).getByLabelText(/^Protocol of/), { target: { value: protocol } });
+  fireEvent.change(within(type).getByLabelText(/^Direction of/), { target: { value: direction } });
   fireEvent.click(within(type).getByRole('button', { name: 'Preview changes' }));
   fireEvent.click(within(type).getByRole('button', { name: 'Apply' }));
   press(/^Sends/);
@@ -232,5 +232,93 @@ describe('a specification that is in use', () => {
     expect(design().buses).toEqual(design(before).buses);
     expect(design().realizations).toEqual(design(before).realizations);
     expect(design().messages.length - design(before).messages.length).toBe(said.filter((x) => x.includes('on no bus')).length);
+  });
+});
+
+interface Signal { name: string; type?: string; start: string; width?: string; scale?: string; min?: string; max?: string; unit?: string; values?: string }
+const row = (i: number) => within(within(form()).getByRole('group', { name: `Signal ${i + 1}` }).parentElement!);
+function signals(all: Signal[]) {
+  all.forEach((s, i) => {
+    if (i) fireEvent.click(within(form()).getByRole('button', { name: 'Add another signal to this frame' }));
+    const at = (label: string, value?: string) => { if (value !== undefined) fireEvent.change(row(i).getByLabelText(label), { target: { value } }); };
+    at('Name of the new signal', s.name);
+    at('Type', s.type);
+    at('Unit, if it has one', s.unit);
+    at('Minimum', s.min);
+    at('Maximum', s.max);
+    at('Values', s.values);
+    at('Start bit, from 0', s.start);
+    at('Length in bits', s.width);
+    at('Scale, per count', s.scale);
+  });
+}
+function frameOf(address: string, message: string | undefined, all: Signal[]) {
+  set('Frame ID', address);
+  set('Rate (Hz)', '50');
+  signals(all);
+  if (message) {
+    set('Message it belongs to', '');
+    set('Name of the new message', message);
+    if (within(form()).queryByLabelText('Name of the new subsystem')) set('Name of the new subsystem', 'Air data');
+  }
+}
+const speed: Signal = { name: 'Airspeed', start: '0', width: '16', scale: '0.0625', min: '0', max: '512', unit: 'kt' };
+const temperature: Signal = { name: 'Static Air Temp', start: '16', width: '10', scale: '0.25', min: '-100', max: '60', unit: 'degC' };
+const valid: Signal = { name: 'Air Data Valid', type: 'bool', start: '26' };
+const source: Signal = { name: 'Source Select', type: 'enum', values: 'ADC1, ADC2, STBY', start: '27', width: '2' };
+const rates: Signal = { name: 'Pitch Rate', start: '0', width: '16', scale: '0.01', min: '-100', max: '100' };
+
+describe('frames of a specification', () => {
+  it.each(['CAN', 'CAN FD'])('two %s frames are entered from an empty project, saved, reopened and complete', (protocol) => {
+    begin(protocol, 'CAN1', 'Bidirectional');
+    press('Add frame on CAN1');
+    frameOf('0x18F', 'AirData_Status', [speed, temperature, valid, source]);
+    expect(alerts()).toEqual([]);
+    const said = preview();
+    expect(within(form()).getByRole('img', { name: /^Payload of the frame: / })).toBeTruthy();
+    press('Save and add another');
+    for (const s of design().signals) expect(said).toContain(`the signal ${s.name}`);
+    expect(said).toContain('the frame 0x18F of AirData_Status, at 50 Hz');
+    expect(document.activeElement).toBe(within(form()).getByLabelText('Frame ID'));
+    frameOf('0x18DAF110', undefined, [rates]);
+    save();
+    const reopened = saved(store.project);
+    whole(reopened);
+    const d = design(reopened);
+    expect(d.definitions).toHaveLength(1);
+    const [e] = d.definitions[0].revisions[0].encodings;
+    expect([e.name, e.frames.map((f) => f.address)]).toEqual([protocol, ['0x18F', '0x18DAF110']]);
+    expect(e.frames[0].signalIds).toHaveLength(4);
+    // Below zero and no offset: the raw value is signed.
+    expect(e.frames[0].layout!.fields.map((f) => (Array.isArray(f.code) ? undefined : f.code?.raw))).toEqual(['u16', 'i16', 'u8', 'u8']);
+    cleanup();
+    show(reopened, 'descriptions', undefined, { type: d.deviceTypes![0].id, tab: 'sends' });
+    expect(document.querySelector('.desc-tiles')!.textContent).toContain('1 of 1');
+  }, 60_000);
+
+  it('are taken back with all they made, and refused by the rules of a frame', () => {
+    begin('CAN', 'CAN1', 'Bidirectional');
+    press('Add frame on CAN1');
+    const empty = design();
+    frameOf('0x18F', 'AirData_Status', [speed]);
+    press('Save and add another');
+    const one = store.project;
+    const cancel = () => fireEvent.click(within(form()).getByRole('button', { name: 'Cancel' }));
+    cancel();
+    const refused = (address: string, all: Signal[], text: RegExp) => {
+      press('Add frame on CAN1');
+      frameOf(address, undefined, all);
+      save();
+      expect(alerts().join(' ')).toMatch(text);
+      expect(preview()).toEqual([]);
+      expect(store.project).toBe(one);
+      cancel();
+    };
+    refused('0x18F', [temperature], /already used by AirData_Status on CAN1/);
+    refused('0x190', [{ ...temperature, start: '0' }, { ...valid, start: '4' }], /overlaps/);
+    refused('0x191', [{ ...temperature, start: '60' }], /past the last one/);
+    refused('', [temperature], /ID/);
+    act(() => store.undo());
+    expect(design()).toEqual(empty);
   });
 });

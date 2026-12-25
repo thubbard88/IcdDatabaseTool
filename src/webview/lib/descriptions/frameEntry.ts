@@ -1,0 +1,101 @@
+import type { Frame, PortType, Project, Signal } from '../../model/types';
+import { buildPlan, type Plan } from '../addMessagePlan';
+import { asksOrder, encodingBasis, newLayout, type RawType } from '../addSignalFrames';
+import { placeOf } from '../frames';
+import type { Edited, InstanceDesign, NewId } from '../instances/types';
+import { isNumeric, readNumber, type Problems } from '../newSignal';
+import { apply, asMessage, bench, benchBus, chosenSignal, messageOn, type MessagePick, type Place, type SignalPick } from './entry';
+
+/**
+ * Entering a CAN or CAN FD frame on a port of a description, with no bus. The frame and its signals are judged as a
+ * message is laid out on a bus in Add Message, one signal after the other.
+ */
+export interface FrameRow {
+  signal: SignalPick;
+  /** Bits of the payload, counted from 0. */
+  start: string; width: string;
+  /** Empty: unsigned, or signed for a signal that goes below zero with no offset. */
+  raw: '' | RawType;
+  scale: string; offset: string;
+}
+export interface FrameDraft { address: string; rate: string; bytes: string; byteOrder: '' | 'little' | 'big'; rows: FrameRow[]; message: MessagePick }
+
+export const takesFrames = (port: PortType): boolean => port.protocol === 'CAN' || port.protocol === 'CAN FD';
+/** Whether the frames of this port leave it open which byte of a value is first. */
+export const asksByteOrder = (port: PortType): boolean => asksOrder(benchBus(port), newLayout(benchBus(port), 1, '', false));
+
+function rawFor(row: FrameRow, s: Signal): RawType {
+  if (row.raw) return row.raw;
+  const width = readNumber(row.width) ?? 8;
+  const signed = isNumeric(s.type) && (s.min ?? 0) < 0 && !readNumber(row.offset);
+  const size = width <= 8 ? 8 : width <= 16 ? 16 : width <= 32 ? 32 : 64;
+  return `${signed ? 'i' : 'u'}${size}` as RawType;
+}
+
+/** The boxes of the frame by the names that the rules give them. */
+const OF_FRAME: Record<string, string> = { address: 'address', rateHz: 'rate', payloadBytes: 'bytes', byteOrder: 'byteOrder' };
+const OF_ROW: Record<string, string> = { start: 'start', width: 'width', scale: 'scale', offset: 'offset', raw: 'raw' };
+
+export interface FrameEntry {
+  /** By field; those of a signal as "row0.start". With any, nothing is made. */
+  problems: Problems;
+  result: Edited;
+  /** The frame as far as it can be laid out, for the picture of its payload. */
+  frame?: Frame;
+}
+
+export function enterFrame(p: Project, d: InstanceDesign, place: Place, x: FrameDraft, newId: NewId): FrameEntry {
+  const problems: Problems = {};
+  let frame: Frame | undefined;
+  const refused = (): FrameEntry => ({ problems, result: { design: d, problems: Object.values(problems), notes: [] }, frame });
+  const on = messageOn(p, d, place, x.message, problems);
+  if (!on) return refused();
+  const { output, message, encoding } = on;
+  if (!x.rows.length) problems.frame = 'A frame carries at least one signal. Add one.';
+  const signals = x.rows.map((row, i) => {
+    const own: Problems = {};
+    const scale = row.scale.trim() || (row.signal.id ? p.signals.find((s) => s.id === row.signal.id)?.resolution ?? '' : '');
+    const s = chosenSignal(p, row.signal, x.rate, scale, own, newId);
+    for (const [field, text] of Object.entries(own)) problems[`row${i}.${field}`] = text;
+    return s;
+  });
+  if (signals.some((s) => !s)) return refused();
+  const all = signals as Signal[];
+  all.forEach((s, i) => {
+    if (all.findIndex((y) => y.id === s.id || y.name.toLowerCase() === s.name.toLowerCase()) < i) problems[`row${i}.${x.rows[i].signal.id ? 'signal' : 'name'}`] = `${s.name} is in this frame already.`;
+    if (encoding?.frames.some((f) => placeOf(f.layout, s.id))) problems[`row${i}.signal`] = `${s.name} is in a frame of ${message!.name} already.`;
+  });
+  const bus = benchBus(place.port);
+  const { project } = bench(p, d, place, { output: message ? output!.id : '', signals: all, name: x.message.name.trim() || 'New message' });
+  const id = 'entry-F1';
+  const plan: Plan = {
+    realizationId: message && encoding ? `${output!.id} ${encoding.id}` : 'entry',
+    frames: [{ id, label: '', address: x.address.trim(), rateHz: x.rate.trim(), payloadBytes: x.bytes.trim(), byteOrder: x.byteOrder }],
+    fields: all.map((s, i) => {
+      const row = x.rows[i];
+      const numeric = isNumeric(s.type);
+      return {
+        signalId: s.id, frameId: id, raw: rawFor(row, s), start: row.start.trim(), width: row.width.trim() || (s.type === 'bool' ? '1' : ''),
+        scale: numeric ? row.scale.trim() || (row.signal.id ? s.resolution ?? '' : '') : '1', offset: numeric ? row.offset.trim() || '0' : '0', invalid: '', reserved: '', basis: encodingBasis(s),
+      };
+    }),
+  };
+  const made = buildPlan(project, (signal) => asMessage(message ? output!.id : 'entry', signal), bus.name, plan);
+  for (const { field, text } of made.problems) {
+    const row = all.findIndex((s) => field?.startsWith(`${bus.name}-${s.id}-`));
+    const key = field?.split('-').at(-1) ?? '';
+    // The name of the frame or signal, with which each sentence begins, is said by where it stands.
+    const said = text.replace(/^[^:]*: /, '');
+    if (row >= 0) problems[`row${row}.${OF_ROW[key] ?? 'signal'}`] ??= said;
+    else problems[OF_FRAME[key] ?? 'frame'] ??= said;
+  }
+  if (!x.address.trim()) problems.address ??= 'Give the frame its ID.';
+  if (place.port.variant && /2\.0\s*A\b/i.test(place.port.variant) && Number(x.address) > 0x7ff) problems.address ??= `${place.port.id} is ${place.port.variant}, which has 11-bit IDs only, up to 0x7FF.`;
+  frame = made.frames[0]?.frame;
+  if (Object.keys(problems).length) return refused();
+  if (!frame) { problems.frame = 'The frame cannot be laid out from this.'; return refused(); }
+  const fresh = all.filter((_, i) => !x.rows[i].signal.id);
+  return { problems, frame, result: apply(p, d, place, x.message, fresh, all.map((s) => s.id), { ...frame, id: '' }, newId) };
+}
+
+export const frameEdit = (p: Project, place: Place, x: FrameDraft) => (d: InstanceDesign, newId: NewId): Edited => enterFrame(p, d, place, x, newId).result;
