@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Answers, Governed, HeldRight, RightName } from '../../../model/governed';
-import { eventText, heldText, manageBlocker, PROTECTED, refusalText, RIGHTS, rightText, rolesProblem, RULES_END, selfApprovalText } from '../../lib/governed';
+import { eventText, heldText, manageBlocker, PROTECTED, refusalText, RIGHTS, rightText, rolesProblem, RULES_END, selfApprovalText, TAKE_AWAY_ENDS } from '../../lib/governed';
 import { leaving } from '../../lib/openEdits';
 import { localMinute } from '../../lib/day';
 import { Go } from '../../lib/router';
@@ -98,7 +98,7 @@ function Rights({ g, answer, failed, onChanged }: Got<'rights'> & { g: Governed;
                     {taking && sameRight(taking, r) && (
                       <ActForm
                         label={`Take away ${rightText(r)} from ${account}`} confirm="Take away" reason why={not}
-                        before={r.right === 'review' ? <p className="warn">Approvals this account gave no longer count.</p> : r.right === 'manage' && account === g.account ? <p className="warn">You can then no longer change rights or rules.</p> : undefined}
+                        before={r.right === 'review' ? <p className="warn">{TAKE_AWAY_ENDS}</p> : r.right === 'manage' && account === g.account ? <p className="warn">You can then no longer change rights or rules.</p> : undefined}
                         act={(reason) => ({ act: { kind: 'right', account, right: r.right, role: r.right === 'review' ? r.role : undefined, give: false, reason } })}
                         onDone={() => { setTaking(undefined); say('Taken away.'); onChanged(); }} onCancel={() => setTaking(undefined)}
                       />

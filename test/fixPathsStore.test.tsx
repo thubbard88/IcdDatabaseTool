@@ -128,6 +128,24 @@ describe('opening', () => {
     expect([now.dirty, now.notice, said(now.project)]).toEqual([false, undefined, AT_1]);
   });
 
+  it('has nothing to discard until the person edits, and then only that', async () => {
+    await start(movedOutside(air()));
+    const button = () => screen.getByRole('button', { name: 'Discard changes' });
+    const why = () => document.getElementById(button().getAttribute('aria-describedby')!)!.textContent;
+    const opened = now.project;
+    expect([now.dirty, button().getAttribute('aria-disabled')]).toEqual([true, 'true']);
+    expect(why()).toBe('You have made no edit that could be discarded. Save keeps what is unsaved.');
+    act(() => button().click());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    update((p) => ({ ...p, signals: p.signals.map((s) => ({ ...s, description: 'x' })) }));
+    expect(button().getAttribute('aria-disabled')).toBeNull();
+    act(() => button().click());
+    expect(screen.getByRole('alertdialog').textContent).toContain('Discard 1 unsaved edit in ');
+    act(() => screen.getByRole('button', { name: 'Discard 1 unsaved edit' }).click());
+    expect([now.project, now.dirty, now.edits]).toEqual([opened, true, 0]);
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('gives no name to another path by Discard and an edit after it', async () => {
     await start(movedOutside(air()));
     update((p) => ({ ...p, signals: p.signals.map((s) => ({ ...s, description: 'x' })) }));

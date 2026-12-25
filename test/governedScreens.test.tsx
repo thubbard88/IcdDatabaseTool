@@ -606,7 +606,7 @@ describe('the page Protection', () => {
   it('takes one away, saying before what goes with it', async () => {
     await protection();
     await press('Take away Approve: Systems from rita');
-    expect(page()).toContain('Approvals this account gave no longer count.');
+    expect(page()).toContain('Approvals this account gave do not count without the right.');
     type('Reason', 'left');
     await press('Take away');
     expect(acts).toEqual([{ kind: 'right', account: 'rita', right: 'review', role: 'Systems', give: false, reason: 'left' }]);

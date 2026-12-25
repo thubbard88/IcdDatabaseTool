@@ -399,7 +399,7 @@ Beside the list: "Any new commit, change to the accepted warnings or change to t
 
 | Control | Call | Off |
 |---|---|---|
-| **Confirm release** | `releaseAct(project, candidate, label, governed, new Date().toISOString())` gives `{ error }` to show, or `{ act }` for `govern(act, done)` | `releaseBlocker(governed)`, then what blocks any release: `blockedText(blockersOf(project, saved))` and `labelProblem` |
+| **Confirm release** | `releaseAct({ ...project, dispositions: saved.dispositions }, candidate, label, governed, new Date().toISOString())` gives `{ error }` to show, or `{ act }` for `govern(act, done)`. The accepted warnings are the saved ones: the server refuses a release that names one it does not have | `releaseBlocker(governed)`, then what blocks any release: `blockedText(blockersOf(project, saved))` and `labelProblem` |
 
 The question says: "This takes effect at once and cannot be withdrawn. A later release takes its place." When the person who releases also approved, or set the rules that hold, that is allowed: show no warning, the events have it.
 

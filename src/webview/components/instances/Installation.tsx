@@ -1,3 +1,4 @@
+import { useNamesAfterEdit } from '../bindings/BindingEffect';
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { BindingEffect } from '../bindings/BindingEffect';
 import { editRecords } from '../../lib/editRecords';
@@ -35,6 +36,7 @@ export function Installation({ view, project, device, target }: { view: Instance
   const [failed, setFailed] = useState<string[]>([]);
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
+  const [names, watchNames] = useNamesAfterEdit(project);
   const x = deviceOf(design, device);
   const own = interfaceRevision(design, x?.interfaceRevision);
   if (!x || x.interfaceRevision === undefined) return null;
@@ -44,6 +46,7 @@ export function Installation({ view, project, device, target }: { view: Instance
 
   const tell = (text: string) => { setSaid(text); setFailed([]); line.current?.focus(); };
   const run: Run = (edit, text) => {
+    watchNames();
     const done = view.run(edit);
     if (done.problems.length) { setSaid(''); setFailed(done.problems); return false; }
     tell(text);
@@ -66,6 +69,7 @@ export function Installation({ view, project, device, target }: { view: Instance
             <button type="button" className="btn" aria-expanded={labelling} onClick={() => leaving(() => setLabelling(!labelling), 'group')}>{x.redundancy ? 'Change group' : 'Set group'}</button>
           </div>
           {labelling && <GroupForm key={name} device={x} onCancel={() => setLabelling(false)} onSet={(to) => { if (run((d) => setRedundancy(d, device, to), 'Group changed.')) setLabelling(false); }} />}
+          {names}
           <Problems title="Nothing was changed" problems={failed} />
           {upgrading && owner && <UpgradeReview view={view} interfaceId={owner.id} devices={[device]} onCancel={() => setUpgrading(false)} onDone={(text) => { setUpgrading(false); tell(text); }} />}
         </div>

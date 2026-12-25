@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SaveBar } from '../src/webview/components/SaveBar';
+import { discreteRows } from '../src/webview/lib/bindings/discretes';
 import { pathRows, valueRows } from '../src/webview/lib/bindings/rows';
 import { deviceMessages } from '../src/webview/lib/coverage';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -50,7 +51,7 @@ describe('Signal bindings', () => {
 
   it('has a row for each path of each value, with its role and source', () => {
     setup();
-    expect(document.querySelectorAll('tbody tr[data-row]')).toHaveLength(pathRows(now, 'FCC-A').length);
+    expect(document.querySelectorAll('tbody tr[data-row]')).toHaveLength(pathRows(now, 'FCC-A').length + discreteRows(now, 'FCC-A').length);
     expect(cell(`${CAS} from ADC-1`).textContent).toContain('adc_in.cas_kt');
     expect(cell(`${CAS} from ADC-1`).textContent).toContain('float32 · SRS-FCC-0457');
     cleanup();
@@ -223,7 +224,7 @@ describe('Signal bindings', () => {
     setup({ ...p, devices: [], roles: {}, mappings: [] }, '');
     expect(screen.getByText(/Add an LRU first/)).toBeTruthy();
     cleanup();
-    setup({ ...p, roles: {} });
+    setup({ ...p, roles: {}, discreteLinks: [] });
     expect(screen.getByText(/Nothing is routed to or from FCC-A/)).toBeTruthy();
   });
 });

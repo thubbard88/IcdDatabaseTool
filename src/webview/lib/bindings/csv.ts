@@ -2,12 +2,14 @@ import type { Project, Signal, SignalBinding, SoftwareMapping, Target } from '..
 import { toCsv } from '../csv';
 import { deviceById, signalById } from '../lookup';
 import { mappingFor } from '../sources';
-import { atOdds, NOT_ASSIGNED, notAssignedNote, numbered, onlyPath, pathText, readMappings, setAsideNote, withVariables, type Change, type NoPath, type Refused, type VariableWrite } from '../softwareCsv';
+import { atOdds, NOT_ASSIGNED, notAssignedNote, numbered, onlyPath, pathForFile, readMappings, setAsideNote, withVariables, type Change, type NoPath, type Refused, type VariableWrite } from '../softwareCsv';
 import { bindingsAt, signalBindingsOf, valueOf } from './bound';
 import { allTargets, isBuiltIn, BUILT_IN_TARGETS } from './data';
+import { discreteLines, isDiscreteId, readDiscretes } from './discreteCsv';
 import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from './edit';
 import { givenPortIds } from './fixPaths';
 import { pathsOfLru, pathsOfValue, placeRecords, type SignalPath, type ValuePaths } from './paths';
+import { nameWhere, pathText } from './pathText';
 import { convert, wrongUnit } from './resolve/convert';
 import { idOf } from './resolve/values';
 import { valueRows, type MappingField, type ValueRow } from './rows';
@@ -90,12 +92,21 @@ export function bindingsToCsv(p: Project, device: string): string {
     const t = targets.find((x) => x.id === record.target);
     if (record.device === uid && t && !isBuiltIn(t.id) && (record.field ?? 'value') === 'value') off(record, t, bindingCells(record));
   }
+  lines.push(...discreteLines(p, device, SET_ASIDE));
   return toCsv([BINDING_HEADER, ...lines], { end: '\n' });
 }
 
 export function readCsv(p: Project, device: string, text: string): CsvRead {
   const file = numbered(text);
-  if (file.head.includes('target')) return readBindings(p, device, file);
+  if (file.head.includes('target')) {
+    const at = file.head.indexOf('signal_id');
+    const isDiscrete = ({ cells }: { cells: string[] }) => at >= 0 && isDiscreteId(p, (cells[at] ?? '').trim());
+    const [own, rest] = [file.body.filter(isDiscrete), file.body.filter((x) => !isDiscrete(x))];
+    const read = readBindings(p, device, { ...file, body: rest });
+    if (!own.length || file.open !== undefined) return read;
+    const more = readDiscretes(read.project, device, file.head, own, SET_ASIDE);
+    return { ...read, project: more.project, changes: [...read.changes, ...more.changes].sort((a, b) => a.row - b.row), refused: [...read.refused, ...more.refused].sort((a, b) => a.row - b.row) };
+  }
   const r = readMappings(p, device, text);
   return { project: r.mappings === p.mappings ? p : givenPortIds(p, { ...p, mappings: r.mappings }), changes: r.changes, refused: r.refused, ...(r.note ? { note: r.note } : {}) };
 }
@@ -242,12 +253,12 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     if (frame) {
       const fit = paths.filter((x) => x.frameId === frame && (!port || isPort(x, port)));
       if (fit.length === 1) return onPath(fit[0]);
-      if (fit.length) return `${signalId} comes in the frame ${frame} at several ports. Say which: ${fit.map(pathText).join(' or ')}.`;
+      if (fit.length) return `${signalId} comes in the frame ${frame} at several ports. Say which: ${fit.map(pathForFile).join(' or ')}.`;
       const aside = off.find((x) => x.frameId === frame && (x.port ?? '') === port && sourceOk(x.subscriptionId));
       if (aside) return offPath(aside);
       // A name whose path is gone, as a file from another copy of the project has it.
       if (/^ICD-PHY-\d+-[FA]\d+$/.test(frame) && !source === !port) return made({ frameId: frame, ...(port ? { port } : {}) });
-      return `${at.id} has no path of ${signalId} in the frame ${frame}${port ? ` at the port ${port}` : ''}${source ? ` from ${source}` : ''}. ${paths.length ? `Its paths: ${paths.map(pathText).join(' or ')}.` : 'It has no path there.'}`;
+      return `${at.id} has no path of ${signalId} in the frame ${frame}${port ? ` at the port ${port}` : ''}${source ? ` from ${source}` : ''}. ${paths.length ? `Its paths: ${paths.map(pathForFile).join(' or ')}.` : 'It has no path there.'}`;
     }
 
     // A name from before, which goes out with no path and no mark, comes back as it is.
@@ -295,6 +306,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
   let aside = 0;
   const changeOf = (r: Row, fields: Changed): Change => ({
     row: r.row, lru: r.lru, signalId: r.signal.id, source: r.source || undefined, target: r.target.name!,
+    where: r.path ? pathText(p, r.path) : nameWhere(p, r.variable ?? r.bindings[0] ?? { device: r.lru, signalId: r.signal.id, ...r.place }),
     fields: r.place ? [{ field: 'frame', was: '', now: r.place.frameId ?? NOT_ASSIGNED }, ...fields] : fields,
   });
   for (const r of one) {

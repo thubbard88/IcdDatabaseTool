@@ -152,4 +152,4 @@ It refuses a plan that is not ready, and one that was made for another file: the
 
 **What observers record** is taken too, each observation at its rate or at each update: from the wire the frames that were not lost, inside a sender its variable, inside a receiver what is written into its variable. A sample has the time and state of the value it took, and a value older than the signal may be is `stale`.
 
-**What it leaves out**, and lists: analog channels, frames without an encoding, whatever real hardware sends or receives, fields that no variable fills, and discretes. It does not check the targets and bindings behind the plan, the variables' types, or whether the software has the variables.
+**What it leaves out**, and lists: analog channels, frames without an encoding, whatever real hardware sends or receives, fields that no variable fills, and discretes that are not complete. A complete discrete carries its value unchanged from variable to variable, and no wire is simulated. It does not check the targets and bindings behind the plan, the variables' types, or whether the software has the variables.

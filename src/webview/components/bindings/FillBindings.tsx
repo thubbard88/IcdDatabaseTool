@@ -95,7 +95,7 @@ function CopyFrom({ column, device, onDone }: Of) {
         <>
           <div className="bd-add">
             <label className="field">Copy from<select value={like} onChange={(e) => setFrom(e.target.value)}>{lrus.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
-            <label className="field">In the paths, replace<input type="text" className="bd-in" value={find} placeholder="_L_" onChange={(e) => setFind(e.target.value)} /></label>
+            <label className="field">In the names, replace<input type="text" className="bd-in" value={find} placeholder="_L_" onChange={(e) => setFind(e.target.value)} /></label>
             <label className="field">with<input type="text" className="bd-in" value={replace} placeholder="_R_" onChange={(e) => setReplace(e.target.value)} /></label>
           </div>
           <label className="row"><input type="checkbox" checked={otherSource} onChange={(e) => setOtherSource(e.target.checked)} /> Also copy where the same input has another source</label>
@@ -106,7 +106,7 @@ function CopyFrom({ column, device, onDone }: Of) {
           {refused && (
             <div className="callout warn" role="alert">
               <p style={{ margin: 0 }}>Refused: two received values would be written into one name. Nothing is copied while one would be.</p>
-              <ul aria-label="Paths that would be there twice">{plan.twice.map((t) => <li key={t.path}><span className="mono">{t.path}</span>: {t.who.join('; ')}</li>)}</ul>
+              <ul aria-label="Names that would be there twice">{plan.twice.map((t) => <li key={t.path}><span className="mono">{t.path}</span>: {t.who.join('; ')}</li>)}</ul>
             </div>
           )}
           {!refused && plan.shared.length > 0 && (
@@ -141,7 +141,7 @@ function CopyFrom({ column, device, onDone }: Of) {
               </table>
             </div>
           )}
-          <p className="muted" style={{ margin: 0 }}>Path, type, unit and a stated conversion are copied. Requirement and note are not.</p>
+          <p className="muted" style={{ margin: 0 }}>Name, type, unit and a stated conversion are copied. Requirement and note are not.</p>
         </>
       )}
       <div className="row">

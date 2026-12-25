@@ -137,7 +137,7 @@ describe('copy from a like LRU and one path for several values', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy from a like LRU' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Copy from' }), { target: { value: 'ADC-L' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /another source/ }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'In the paths, replace' }), { target: { value: 'CFG' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'In the names, replace' }), { target: { value: 'CFG' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'with' }), { target: { value: 'BOTH' } });
     expect(within(screen.getByRole('list', { name: 'Names for several values' })).getByText(/both read and written, which Check connections warns of/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Apply 2 bindings' }) as HTMLButtonElement).disabled).toBe(false);

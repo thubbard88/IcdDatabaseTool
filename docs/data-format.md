@@ -178,7 +178,7 @@ A target is a piece of software that has its own names for signals. Two are buil
 | `key` | text | no | Letters, digits and `_`. Prefix for quick entry and CSV |
 | `name` | text | no | Column heading |
 | `kind` | `software` or `observer` | no | Set once |
-| `names` | `lru` or `target` | no | `lru`: each LRU is a program of its own, so two may use one path. `target`: one program holds all |
+| `names` | `lru` or `target` | no | `lru`: each LRU is a program of its own, so two may use one name. `target`: one program holds all |
 | `place` | number | no | Order of columns |
 | `description` | text | no | For people |
 | `adapter` | text | no | For people |
@@ -210,9 +210,9 @@ What one target calls one value at one LRU.
 | `frameId` | text | no | ID of the frame, such as `ICD-PHY-0301-F1`, or of the analog channel, such as `ICD-PHY-0308-A1`, on which the value goes over the wire. Absent where the name was entered before there were paths: it is then for the LRU, signal and source |
 | `port` | text | no | ID of the [port](#port) at which the LRU receives that frame, such as `P1`. Needed for a received value with a `frameId`, and absent for a sent one |
 | `unassigned` | `true` | no | In place of `frameId`: the name belongs to no path until a person gives it one |
-| `discreteId` | ID | no | A [discrete](#discretesjson), in place of `signalId`, `subscriptionId` and the path. Kept, and not shown yet |
+| `discreteId` | ID | no | A [discrete](#discretesjson), in place of `signalId`, `subscriptionId` and the path, and without `type`, `unit`, `conversion` or `requirement`. Not for flight software or the simulation |
 | `field` | `value` | no | |
-| `path` | text, not empty | yes | What the target calls the value, to the letter |
+| `path` | text, not empty | yes | The name: what the target calls the value, to the letter. The field, and the CSV column of the same name, are called `path`. That is not the physical path, which is `frameId` and `port` |
 | `type` | text | no | Such as `float32` |
 | `unit` | text | no | |
 | `conversion` | object | no | ICD value = variable × `scale` + `offset` |
@@ -1575,7 +1575,7 @@ Up to version 4 the flight software variables of all devices were one list, `sof
 - **Everybody who works on a project has to update at the same time.** Versions 0.0.24 to 0.0.28 refuse a folder of version 5, say that a newer version wrote it, and leave it alone. A folder of any earlier version goes to version 5 in one save, after one question. On no, nothing is written and the edits stay in the window.
 - **Merge open Git branches first, then convert.** What happens with a branch still in version 4 that is merged later depends on whether it changed a variable:
   - It changed none: it merges as any other branch.
-  - It did: Git stops, because `software.json` or `committed/software.json` was changed on one side and is gone on the other. If that file is kept, the workbench does not open the folder, and names the file. Undo the merge (`git merge --abort`), open the older branch with this version and save it, then merge again. Git then stops at the files in `software/` and `committed/software/` that differ, at the lines that differ, as neither branch had them from the other. Never settle it with `git rm software.json`: what the branch changed is in no other file.
+  - It did: Git stops, because `software.json` or `committed/software.json` was changed on one side and is gone on the other. If that file is kept, the workbench does not open the folder, and names the file. Undo the merge (`git merge --abort`), open the older branch with this version, change any value and change it back, such as the description of a signal, and press **Save**, then merge again. Git then stops at the files in `software/` and `committed/software/` that differ, at the lines that differ, as neither branch had them from the other. Never settle it with `git rm software.json`: what the branch changed is in no other file. **Save** is off without an edit, which is why a value is changed and changed back: the save then converts the folder, and changes nothing else.
 - No variable gets a path by the conversion. One without a path is read as before.
 - Nothing is a change to the design. The variables keep their order, so the checksum of the design is the same and approvals stand. Commits, releases and approvals are not written again, and verify as before. `format` in a commit or release stays 4, as the records in them have the same form.
 - Few files change: those of the variables, `people.json` and `project.json`. An interrupted conversion is finished, or taken back, by the next opening.
@@ -1598,7 +1598,7 @@ Up to version 3 the messages, devices, realizations and roles were four lists, i
 | `removedIds` in `project.json` | A file in [`removed/`](#removed) |
 
 - **Everybody who works on a project has to update at the same time**, as for version 3. A folder of version 1, 2 or 3 goes to version 4 in one save, after one question.
-- **Merge open Git branches first, then convert.** A branch from before that is merged later leaves the old files beside the new ones. The workbench does not open such a mixture, and names them. Undo the merge, open the older branch with this version and save it, then merge again.
+- **Merge open Git branches first, then convert.** A branch from before that is merged later leaves the old files beside the new ones. The workbench does not open such a mixture, and names them. Undo the merge, open the older branch with this version, change any value and change it back, such as the description of a signal, and press **Save**, then merge again.
 - The new IDs are made from the old ones, so two people who convert the same folder get the same files.
 - Nothing is a change to the design: the Changes screen lists nothing new. Two messages with one name stay two definitions. Requirement IDs stay.
 - Commits and releases stay as they were, to the letter, with their checksums.
@@ -1611,7 +1611,7 @@ Up to version 2 one file, `changes.json`, held all commits, all releases and the
 
 - **Everybody who works on a project has to update at the same time.** Versions 0.0.16 to 0.0.22 refuse a folder of version 3, say that a newer version wrote it, and leave it alone.
 - **Merge open Git branches first, then convert.** The first save converts the folder, after asking. Opening alone changes nothing.
-- A branch from before the conversion that is merged later conflicts once more. Git keeps `changes.json` beside the new files, and the workbench does not open such a mixture, because `changes.json` may hold commits that are in no other file. Undo the merge, open the older branch with this version and save it, then merge again. Git then stops at the files in `committed/` that differ, as neither branch had them from the other. When all is committed on both sides, copy the merged file beside the folder over each.
+- A branch from before the conversion that is merged later conflicts once more. Git keeps `changes.json` beside the new files, and the workbench does not open such a mixture, because `changes.json` may hold commits that are in no other file. Undo the merge, open the older branch with this version, change any value and change it back, such as the description of a signal, and press **Save**, then merge again. Git then stops at the files in `committed/` that differ, as neither branch had them from the other. When all is committed on both sides, copy the merged file beside the folder over each.
 - Values at the top of `changes.json` that the extension does not know move to `project.json`.
 - In a [database](database.md) nothing changes. A commit and a release had a row each before.
 

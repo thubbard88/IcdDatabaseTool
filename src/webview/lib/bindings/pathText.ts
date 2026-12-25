@@ -4,7 +4,7 @@ import { busByName, deviceById } from '../lookup';
 import { once } from '../once';
 import { endpointsOf, sends } from '../ports';
 import { withBusTypes } from '../protocols';
-import type { SignalPath } from './paths';
+import { placeOf, type NameRecord, type SignalPath } from './paths';
 import { carriersOf } from './resolve/routes';
 
 /** A path in words: the port, the bus and the frame, as the page shows them wherever it names one. */
@@ -34,6 +34,26 @@ export function pathWords(p: Project, path: SignalPath): PathWords {
 }
 export const pathText = (p: Project, path: SignalPath): string => pathWords(p, path).text;
 
+const channelCalled = (id: string): string => `channel ${id.slice(id.lastIndexOf('-') + 1)}`;
+const frameCalled = (p: Project, bus: string, id: string, address: string | number | undefined): string =>
+  (address === undefined || address === '' ? id : busByName(p, bus)?.protocol === 'ARINC 429' ? `label ${address}` : String(address));
+
+/**
+ * Where a name says it is, in the same words, also where that path is not in the design any more: then as much of it as
+ * is known. Nothing for a name that says no path and has none.
+ */
+export function nameWhere(p: Project, x: NameRecord): string | undefined {
+  const place = placeOf(p, x);
+  if (place.at === 'path') return pathText(p, place.path);
+  if (x.frameId === undefined) return x.unassigned ? 'not assigned to a path' : undefined;
+  const lru = p.devices.find((d) => (d.uid ?? d.id) === x.device) ?? deviceById(p, x.device);
+  const port = x.port === undefined ? undefined : lru?.ports.find((y) => (y.id ?? y.name) === x.port)?.name;
+  const found = withBusTypes(p.busTypes, () => p.realizations.flatMap((r) => carriersOf(p, r).filter((c) => c.id === x.frameId).map((c) => ({ r, c }))))[0];
+  const frame = !found ? [`frame ${x.frameId}, which is not in the design`]
+    : [found.r.bus, found.c.channel ? channelCalled(x.frameId!) : frameCalled(p, found.r.bus, x.frameId, found.c.frame?.address)];
+  return [port, ...frame].filter(Boolean).join(' · ');
+}
+
 function wordsOf(p: Project, path: SignalPath): PathWords {
   const r = realizations(p).get(path.transmission);
   const device = p.devices.find((d) => (d.uid ?? d.id) === path.device) ?? deviceById(p, path.device);
@@ -41,9 +61,7 @@ function wordsOf(p: Project, path: SignalPath): PathWords {
     : !r || !device ? '' : withBusTypes(p.busTypes, () => [...new Set(endpointsOf(p, device).filter((e) => e.bus === r.bus && sends(e) && sendsBy(p, device, e, r)).map((e) => e.name))].join(', '));
   const frame = r && carriersOf(p, r).find((c) => c.id === path.frameId)?.frame;
   const field = frame?.layout?.fields.find((x) => x.signalId === path.signalId);
-  const called = path.channel ? `channel ${path.frameId.slice(path.frameId.lastIndexOf('-') + 1)}`
-    : frame?.address === undefined || frame.address === '' ? path.frameId
-      : busByName(p, path.bus)?.protocol === 'ARINC 429' ? `label ${frame.address}` : String(frame.address);
+  const called = path.channel ? channelCalled(path.frameId) : frameCalled(p, path.bus, path.frameId, frame?.address);
   const unit = frame?.layout?.unit;
   const first = field && field.start + frame!.layout!.origin;
   return {

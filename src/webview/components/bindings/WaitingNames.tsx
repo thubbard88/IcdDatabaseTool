@@ -47,7 +47,7 @@ function One({ project: p, waiting: x, onAct, tabIndex }: { project: Project; wa
     <li>
       <div>
         <span aria-hidden="true">?</span> <span className="mono">{name}</span> of {targetName} {choices.length
-          ? <>is not assigned: {choices.map((c) => choiceText(p, c, choices)).join(' or ')}</>
+          ? <>is not assigned: could be for {choices.map((c) => choiceText(p, c, choices)).join(' or ')}</>
           : 'waits: nothing carries this signal here yet'}
       </div>
       {missing.map((m) => <div key={`${m.frameId} ${m.port}`} className="bd-detail">{[m.portName, m.bus].filter(Boolean).join(' · ')} would be a path too, but a fault in the wiring takes it away. {m.reason}</div>)}

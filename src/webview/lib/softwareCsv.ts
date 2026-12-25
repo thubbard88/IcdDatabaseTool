@@ -1,9 +1,11 @@
 import type { Project, SoftwareMapping } from '../model/types';
 import { deviceMessages } from './coverage';
 import { csvRows, toCsv } from './csv';
-import { allTargets, BUILT_IN_TARGETS } from './bindings/data';
+import { allTargets, BUILT_IN_TARGETS, noDiscretes } from './bindings/data';
+import { discreteEnds } from './bindings/discretes';
 import { FIELDS, withoutEmpty, type MappingField } from './bindings/ofSource';
 import { pathsOfLru, placeOf, type SignalPath, type ValuePaths } from './bindings/paths';
+import { pathText } from './bindings/pathText';
 import { separatorOf } from './sheets/files';
 import { softwareFor } from './signalCatalogue';
 import { mappingFor, messageOf } from './sources';
@@ -33,12 +35,12 @@ export function mappingsToCsv(p: Project, device: string): string {
 /** A row that is not applied: its number as a spreadsheet shows it, and why. */
 export interface Refused { row: number; why: string }
 /** What one row makes another: each field that is different, before and after. */
-export interface Change { row: number; lru: string; signalId: string; source?: string; target: string; fields: { field: string; was: string; now: string }[] }
+export interface Change { row: number; lru: string; signalId: string; source?: string; /** The path of the name, in the words of the grid. */ where?: string; target: string; fields: { field: string; was: string; now: string }[] }
 
 /* ---------- Which path a row is for, and writing there ---------- */
 
 /** "CAN-A at CAN1 (frame ICD-PHY-0301-F1, port P1)": a path as a person can give it in a file. */
-export const pathText = (x: { bus: string; portName?: string; frameId: string; port?: string }): string =>
+export const pathForFile = (x: { bus: string; portName?: string; frameId: string; port?: string }): string =>
   `${x.bus}${x.portName ? ` at ${x.portName}` : ''} (frame ${x.frameId}${x.port ? `, port ${x.port}` : ''})`;
 
 /**
@@ -53,7 +55,7 @@ export function onlyPath(p: Project, values: ValuePaths[]): { path: SignalPath; 
     return place.at === 'several' || place.at === 'none' ? place.missing ?? [] : [];
   });
   if (paths.length === 1 && !missing.length) return { path: paths[0] };
-  return { choices: [...paths.map(pathText), ...missing.map((x) => `${pathText(x)}, which a fault in the wiring takes away`)] };
+  return { choices: [...paths.map(pathForFile), ...missing.map((x) => `${pathForFile(x)}, which a fault in the wiring takes away`)] };
 }
 
 /** What a file says in the place of a path for a name that is marked as belonging to none. */
@@ -191,6 +193,11 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
     const all = valuesOf.get(signalId) ?? [];
     const mine = p.mappings.filter((m) => m.device === device && m.signalId === signalId);
     const says = Object.values(given).some((x) => x);
+    // No variable of a discrete can be stored: a value for one says why, and an empty row is nothing.
+    if (discreteEnds(p).has(signalId)) {
+      if (says) no(noDiscretes(BUILT_IN_TARGETS[given.variable || !given.simulation ? 0 : 1].id)!);
+      continue;
+    }
     if (!all.length && (mine.length || !says || !signalById(p, signalId))) { no(signalId ? `${device} neither sends nor receives ${signalId}.` : 'No signal_id.'); continue; }
     const values = named ? all.filter((x) => x.value.subscription === named) : all;
     if (all.length && !values.length) { no(`${device} has no source ${named} of ${signalId}.`); continue; }
@@ -200,7 +207,7 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
         applied++;
         waiting++;
         writes.push({ device, signalId, place: { unassigned: true, ...(named ? { subscriptionId: named } : {}) }, change: given });
-        changes.push({ row, lru: device, signalId, source: named || undefined, target: nameOf(FSW.id), fields: [{ field: 'frame', was: '', now: NOT_ASSIGNED }, ...COLUMNS.flatMap((f) => (given[f] ? [{ field: f, was: '', now: given[f]! }] : []))] });
+        changes.push({ row, lru: device, signalId, source: named || undefined, where: 'not assigned to a path', target: nameOf(FSW.id), fields: [{ field: 'frame', was: '', now: NOT_ASSIGNED }, ...COLUMNS.flatMap((f) => (given[f] ? [{ field: f, was: '', now: given[f]! }] : []))] });
         continue;
       }
       // A row that says nothing, about a signal that has no name here, changes nothing wherever it is meant.
@@ -226,7 +233,7 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
     writes.push({ device, signalId, path, had, change });
     // The old simulation name stands in the same record, and is a target of its own.
     for (const [t, mine] of [[FSW.id, differs.filter((f) => f !== 'simulation')], [SIM.id, differs.filter((f) => f === 'simulation')]] as const) {
-      if (mine.length) changes.push({ row, lru: device, signalId, source: named || undefined, target: nameOf(t), fields: mine.map((f) => ({ field: f, was: had?.[f] ?? '', now: given[f]! })) });
+      if (mine.length) changes.push({ row, lru: device, signalId, source: named || undefined, where: pathText(p, path), target: nameOf(t), fields: mine.map((f) => ({ field: f, was: had?.[f] ?? '', now: given[f]! })) });
     }
   }
   return { mappings: withVariables(p, writes).mappings, applied, skipped: refused.length, refused, changes, ...(waiting ? { note: notAssignedNote(waiting) } : {}) };

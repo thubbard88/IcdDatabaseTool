@@ -6,6 +6,8 @@ import { once } from '../once';
 import { list, plural } from '../routing';
 import { signalBindingsOf } from './bound';
 import { allTargets, tidied } from './data';
+import { discreteGone, discreteNames } from './discretes';
+import { fixPaths } from './fixPaths';
 import { pathByKey, pathKey, pathsOfLru, placeOf, placeRecords, type NameRecord, type Place, type SignalPath } from './paths';
 import { carriersOf } from './resolve/routes';
 import { keyOf as valueKey, valuesOfDevice } from './resolve/values';
@@ -86,7 +88,7 @@ export function occupantOf<R extends NameRecord = SignalBinding>(p: Project, b: 
 }
 const sameId = (a: NameRecord, b: NameRecord) => 'id' in a && 'id' in b && a.id === b.id;
 
-export type Reason = 'replaced' | 'taken' | 'source-gone' | 'frame-gone' | 'port-gone' | 'not-chosen' | 'unassigned' | 'signal-gone' | 'not-handled' | 'lru-gone' | 'target-gone';
+export type Reason = 'replaced' | 'taken' | 'source-gone' | 'frame-gone' | 'port-gone' | 'not-chosen' | 'unassigned' | 'signal-gone' | 'not-handled' | 'lru-gone' | 'target-gone' | 'discrete-gone' | 'discrete-rewired';
 export interface Aside<R extends NameRecord = SignalBinding> {
   binding: R;
   reason: Reason;
@@ -181,14 +183,21 @@ export function toSuccessor({ binding: b, reason, to }: Aside): Value | undefine
 }
 
 const asideAmong = <R extends NameRecord>(p: Project, all: readonly R[]): Aside<R>[] => placeRecords(p, all).off.flatMap(({ record }) => asideOf(p, record) ?? []);
-export const setAside = once((p: Project): Aside[] => asideAmong(p, bindingsInUse(p)));
+export const setAside = once((p: Project): Aside[] => [...asideAmong(p, bindingsInUse(p)), ...discreteNamesInUse(p).flatMap((binding): Aside[] => {
+  const reason = discreteGone(p, binding);
+  return reason ? [{ binding, reason, to: [], occupied: [] }] : [];
+})]);
+const discreteNamesInUse = (p: Project): SignalBinding[] => {
+  const shown = new Set(allTargets(p).filter((t) => !t.retired).map((t) => t.id));
+  return discreteNames(p).filter((b) => shown.has(b.target));
+};
 /** The same for the variables of flight software. */
 export const variablesAside = once((p: Project): Aside<SoftwareMapping>[] => asideAmong(p, p.mappings));
 
 /** Those for a target that is not there, which only a merge leaves behind. They can only be removed. */
 export const untargeted = once((p: Project): Aside[] => {
   const known = new Set(allTargets(p).map((t) => t.id));
-  return signalBindingsOf(p).filter((b) => !known.has(b.target)).map((binding) => ({ binding, reason: 'target-gone', to: [], occupied: [] }));
+  return [...signalBindingsOf(p), ...discreteNames(p)].filter((b) => !known.has(b.target)).map((binding) => ({ binding, reason: 'target-gone', to: [], occupied: [] }));
 });
 
 // ---------------------------------------------------------------------------
@@ -287,19 +296,73 @@ function changedOfTargets(before: Project, after: Project): Omit<ChangedNames, '
     const [x, y] = [placeIn(before, old), placeIn(after, b)];
     if (x.at === 'path' && y.at === 'path' ? x.path.key !== y.path.key : ofValue(old) !== ofValue(b)) out.along.push(b);
   }
+  const held = new Map(discreteNamesInUse(before).map((b) => [b.id, b]));
+  for (const b of discreteNamesInUse(after)) {
+    const old = held.get(b.id);
+    if (!old || discreteGone(before, old)) continue;
+    if (discreteGone(after, b)) out.aside.push({ record: b, to: [] });
+    else if (old.device !== b.device) out.along.push(b);
+  }
   return out;
 }
 function changedVariables(before: Project, after: Project): Lost<SoftwareMapping>[] {
   if (before === after) return [];
-  // A variable has no ID. One that the edit gave a source or a path has it beside what it said before.
-  const uid = (p: Project, m: SoftwareMapping) => deviceById(p, m.device)?.uid ?? m.device;
-  const at = (p: Project, m: SoftwareMapping, all = true) => JSON.stringify([uid(p, m), m.signalId, m.variable, ...(all ? [m.subscriptionId, m.frameId, m.port] : [])]);
-  const [exact, loose] = [new Map(after.mappings.map((m) => [at(after, m), m])), new Map(after.mappings.map((m) => [at(after, m, false), m]))];
-  return before.mappings.flatMap((m) => {
-    const now = exact.get(at(before, m)) ?? (m.frameId === undefined ? loose.get(at(before, m, false)) : undefined);
-    return (now && lostBy(before, after, m, now)) ?? [];
+  let written: Project | undefined;
+  return variablePairs(before, after).flatMap(([m, at, moved]) => {
+    // One without a path that went to another LRU has its old path written into it, as the edit itself does.
+    const now = moved && after.mappings[at].frameId === undefined ? (written ??= fixPaths(after, before)).mappings[at] : after.mappings[at];
+    return lostBy(before, after, m, now) ?? [];
   });
 }
+
+/**
+ * Each variable of before with where it is now in the list of after. A variable has no ID, so it is known by what it says,
+ * the closest first. `moved` is one of an LRU that another took the place of, under another ID.
+ */
+function variablePairs(before: Project, after: Project): [SoftwareMapping, number, boolean][] {
+  const uid = (p: Project, m: SoftwareMapping) => deviceById(p, m.device)?.uid ?? m.device;
+  const ids = (p: Project) => new Set(p.devices.map((d) => d.uid ?? d.id));
+  const [had, has] = [ids(before), ids(after)];
+  // Those of an LRU that only one of the two versions has are looked for among each other.
+  const lru = (p: Project, m: SoftwareMapping, other: Set<string>) => { const id = uid(p, m); return other.has(id) ? id : ''; };
+  type Says = (m: SoftwareMapping) => unknown[] | undefined;
+  const loose: Says = (m) => [m.signalId, m.variable];
+  const ways: [Says, Says][] = [
+    [(m) => [m.signalId, m.variable, m.subscriptionId, m.frameId, m.port], (m) => [m.signalId, m.variable, m.subscriptionId, m.frameId, m.port]],
+    // It got another source, as one of another LRU has.
+    [(m) => (m.frameId === undefined ? undefined : [m.signalId, m.variable, m.frameId, m.port]), (m) => [m.signalId, m.variable, m.frameId, m.port]],
+    // Its signal was replaced by another.
+    [(m) => (m.frameId === undefined ? undefined : [m.variable, m.frameId, m.port]), (m) => [m.variable, m.frameId, m.port]],
+    // One that said no path can have been given a source or a path by the edit.
+    [(m) => (m.frameId === undefined ? loose(m) : undefined), loose],
+  ];
+  const out: [SoftwareMapping, number, boolean][] = [];
+  const used = new Set<number>();
+  let left = before.mappings;
+  for (const [was, is] of ways) {
+    if (!left.length) break;
+    const free = new Map<string, number[]>();
+    after.mappings.forEach((m, i) => {
+      const says = used.has(i) ? undefined : is(m);
+      if (!says) return;
+      const key = JSON.stringify([lru(after, m, had), ...says]);
+      const same = free.get(key);
+      if (same) same.push(i); else free.set(key, [i]);
+    });
+    left = left.filter((m) => {
+      const says = was(m);
+      const at = says && free.get(JSON.stringify([lru(before, m, has), ...says]))?.shift();
+      if (at === undefined) return true;
+      used.add(at);
+      out.push([m, at, !has.has(uid(before, m))]);
+      return false;
+    });
+  }
+  // As the design had them, which is the order they are named in.
+  const order = new Map(before.mappings.map((m, i) => [m, i]));
+  return out.sort((x, y) => order.get(x[0])! - order.get(y[0])!);
+}
+
 /** The signal bindings alone. */
 export function changedBindings(before: Project, after: Project): { aside: SignalBinding[]; along: SignalBinding[] } {
   const { aside, along } = changedOfTargets(before, after);
@@ -308,17 +371,18 @@ export function changedBindings(before: Project, after: Project): { aside: Signa
 
 /** At most this many variables are named in a sentence. */
 const NAMED = 6;
-/** The sentences for the preview of an edit. None where it touches no name. */
-export function bindingEffect(before: Project, after: Project): string[] {
+/** The sentences for the preview of an edit, or with `made` for after it. None where it touches no name. */
+export function bindingEffect(before: Project, after: Project, made = false): string[] {
   const { aside: lost, along, variables } = changedNames(before, after);
   const aside = lost.map((x) => x.record);
   const out: string[] = [];
-  if (aside.length) { const x = byTarget(after, aside); out.push(`${x.many} will be set aside: ${x.each}. ${aside.length === 1 ? 'It is' : 'They are'} kept.`); }
-  if (along.length) { const x = byTarget(after, along); out.push(`${x.many} ${along.length === 1 ? 'goes' : 'go'} along to the new place: ${x.each}.`); }
+  const verb = (n: number) => (!made ? 'will be' : n === 1 ? 'was' : 'were');
+  if (aside.length) { const x = byTarget(after, aside); out.push(`${x.many} ${verb(aside.length)} set aside: ${x.each}. ${aside.length === 1 ? 'It is' : 'They are'} kept.`); }
+  if (along.length) { const x = byTarget(after, along); out.push(`${x.many} ${made ? 'went' : along.length === 1 ? 'goes' : 'go'} along to the new place: ${x.each}.`); }
   if (variables.length) {
     const names = variables.map(({ record: m }) => `${m.variable || m.simulation || 'one without a name'} of ${m.device}`);
     const more = names.length - NAMED;
-    out.push(`${plural(names.length, 'software variable')} will be set aside: ${more > 1 ? `${names.slice(0, NAMED).join(', ')} and ${more} more` : list(names)}. ${names.length === 1 ? 'It is' : 'They are'} kept.`);
+    out.push(`${plural(names.length, 'software variable')} ${verb(names.length)} set aside: ${more > 1 ? `${names.slice(0, NAMED).join(', ')} and ${more} more` : list(names)}. ${names.length === 1 ? 'It is' : 'They are'} kept.`);
   }
   return out;
 }

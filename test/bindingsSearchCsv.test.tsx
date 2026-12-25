@@ -64,7 +64,7 @@ describe('the search over all LRUs', () => {
   it('finds by signal name, signal ID, path of any target and requirement ID', () => {
     const { p, id } = bound();
     const found = (s: string) => searchAll(p, s).map((h) => [h.what, h.where, h.col]);
-    expect(found('bench_cas')).toEqual([['Bench HIL path', 'FCC-2 from ADC-L', id]]);
+    expect(found('bench_cas')).toEqual([['Bench HIL name', 'FCC-2 from ADC-L', id]]);
     expect(found('br-1')).toEqual([['Bench HIL requirement', 'FCC-2 from ADC-L', id]]);
     expect(found('srs-7')[0]).toEqual(['Requirement', 'FCC-2 from ADC-L', 'fsw']);
     // Also where nothing is bound yet: a row of every LRU that has the signal.

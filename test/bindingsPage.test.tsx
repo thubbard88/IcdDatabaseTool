@@ -203,7 +203,7 @@ describe('names that are not assigned', () => {
     expect(screen.getByRole('region', { name: 'Names that are not assigned' }).textContent).toContain('3 names of FCC-A are not assigned to a path');
     expect(document.querySelector('[data-head="fsw"]')!.textContent).toContain('2 not assigned');
     expect(screen.getByRole('columnheader', { name: /Bench HIL/ }).textContent).toContain('1 not assigned');
-    expect(document.querySelector('.bd-head')!.textContent).toContain('cas_old of Flight software is not assigned: CAN1 · CAN-A · 0x100 or CAN2 · CAN-A · 0x100');
+    expect(document.querySelector('.bd-head')!.textContent).toContain('cas_old of Flight software is not assigned: could be for CAN1 · CAN-A · 0x100 or CAN2 · CAN-A · 0x100');
     expect(screen.queryByRole('region', { name: 'Set aside' })).toBeNull();
     // They are on no row.
     expect(cell('Flight software', 'CAN1').textContent).toBe('+ Bind');
@@ -349,8 +349,8 @@ describe('Set aside', () => {
     expect(aside().textContent).toContain('The frame is gone, or no longer carries the signal (2)');
     const line = within(aside()).getByText('gone_cas').closest('li')!;
     expect(line.textContent).toContain('float32 · m/s · SRS-7');
-    expect(within(line).getAllByRole('button').map((b) => b.textContent)).toEqual([`Move to the path on CAN-A at CAN1 (${F1})`, `Move to the path on CAN-A at CAN2 (${F1})`, 'Remove']);
-    fireEvent.click(within(line).getByRole('button', { name: /at CAN2/ }));
+    expect(within(line).getAllByRole('button').map((b) => b.textContent)).toEqual([`Move to the path CAN1 · CAN-A · 0x100`, `Move to the path CAN2 · CAN-A · 0x100`, 'Remove']);
+    fireEvent.click(within(line).getByRole('button', { name: /path CAN2 · / }));
     expect(variablesAside(project())).toEqual([]);
     expect(mappingFor(project(), path(project(), 'P2'))).toMatchObject({ variable: 'gone_cas', unit: 'm/s', requirement: 'SRS-7' });
     expect(setAside(project())).toHaveLength(1);

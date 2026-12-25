@@ -8,6 +8,7 @@ import { deviceById } from '../lookup';
 import { bindingsAt, signalBindingsOf } from './bound';
 import { SIMULATION } from './columns';
 import { allTargets, BUILT_IN_TARGETS, isBuiltIn } from './data';
+import { bindingsOfDiscrete, discreteEnds, discreteGone, discreteNames, discreteRows } from './discretes';
 import { spotsOf, type Spot } from './fill';
 import { lastName } from './follow';
 import { placeOf, placeRecords } from './paths';
@@ -24,7 +25,8 @@ export interface Found {
   /** What matched, and what that is. */
   text: string;
   what: string;
-  signal: Signal;
+  /** The signal, or the discrete. */
+  signal: Pick<Signal, 'id' | 'name'>;
   /** "FCC-2", or "FCC-2 from ADC-C" where the LRU has the signal from several sources. */
   where: string;
   /** False when Signal bindings has no row for it. It leads to the list of names without a value, where that has it. */
@@ -105,7 +107,7 @@ export function searchAll(p: Project, search: string): Found[] {
 
   const targets = allTargets(p).filter((t) => !isBuiltIn(t.id) && !t.retired);
   if (p.signalBindings?.length) {
-    const names = (b: SignalBinding, t: Target) => ([[b.path, `${t.name} path`], ...(b.alternates ?? []).map((x) => [x, `${t.name} earlier name`] as const), [b.requirement, `${t.name} requirement`]] as const);
+    const names = (b: SignalBinding, t: Target) => ([[b.path, `${t.name} name`], ...(b.alternates ?? []).map((x) => [x, `${t.name} earlier name`] as const), [b.requirement, `${t.name} requirement`]] as const);
     const matches = (text: string | undefined, lru: string, from: string, signal: Signal): text is string => {
       const own = `${signal.name}\n${signal.id}\n${lru}\n${from}`.toLowerCase();
       // Words that are all in the signal's name are for its own hit, not for each of its bindings.
@@ -148,6 +150,39 @@ export function searchAll(p: Project, search: string): Found[] {
     // A search for an LRU alone would list everything it has.
     if (!words.some((w) => `${signal.name}\n${signal.id}`.toLowerCase().includes(w))) continue;
     add({ key: JSON.stringify(['signal', row.key]), text: signal.id.toLowerCase().includes(whole) ? signal.id : signal.name, what: 'Signal', ...at(item), col: FSW.key });
+  }
+  // Discretes, at each end: by the name of a target, or by their own.
+  if (p.discreteLinks.length) {
+    const shown = allTargets(p).filter((t) => !isBuiltIn(t.id) && !t.retired);
+    const holds = (text: string | undefined, own: string): text is string =>
+      !!text && hasWords(`${text}\n${own}`.toLowerCase(), words) && !hasWords(own.toLowerCase(), words);
+    const hit = (lru: string, discrete: { id: string; name: string }, where: string) => ({ signal: discrete, where, handled: true, screen: 'software' as const, param: `${lru}~${discrete.id}` });
+    for (const d of p.devices) {
+      for (const row of discreteRows(p, d.id)) {
+        const own = `${row.discrete.name}\n${row.discrete.id}\n${row.device}\n${row.from ?? ''}`;
+        const at = hit(row.device, row.discrete, `${row.device} on ${row.where}`);
+        let named = false;
+        for (const t of shown) {
+          for (const b of bindingsOfDiscrete(p, t.id, row)) {
+            for (const [text, what] of [[b.path, `${t.name} name`], ...(b.alternates ?? []).map((x) => [x, `${t.name} earlier name`])]) {
+              if (!holds(text, own)) continue;
+              add({ key: JSON.stringify([b.id, what, row.key]), text, what, ...at, col: t.id });
+              named = true;
+            }
+          }
+        }
+        if (named || !hasWords(own.toLowerCase(), words) || !words.some((w) => `${row.discrete.name}\n${row.discrete.id}`.toLowerCase().includes(w))) continue;
+        add({ key: JSON.stringify(['discrete', row.key]), text: row.discrete.id.toLowerCase().includes(whole) ? row.discrete.id : row.discrete.name, what: 'Discrete', ...at, col: shown[0]?.id ?? FSW.key });
+      }
+    }
+    for (const b of discreteNames(p)) {
+      const t = shown.find((x) => x.id === b.target);
+      if (!t || !discreteGone(p, b)) continue;
+      const discrete = discreteEnds(p).get(b.discreteId!)?.discrete ?? { id: b.discreteId!, name: b.discreteId! };
+      const lru = deviceById(p, b.device)?.id ?? lastName(p, b.device) ?? b.device;
+      if (!holds(b.path, `${discrete.name}\n${discrete.id}\n${lru}`)) continue;
+      add({ key: JSON.stringify([b.id]), text: b.path, what: `${t.name} name`, ...hit(lru, discrete, `${lru}, set aside`), target: { show: 'aside' }, col: t.id });
+    }
   }
   return levels.flat();
 }

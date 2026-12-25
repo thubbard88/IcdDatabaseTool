@@ -4,7 +4,8 @@ import { FLIGHT_SOFTWARE, mappingsOf, SIMULATION, type Column } from '../../lib/
 import { worked } from '../../lib/bindings/bound';
 import { removeNames } from '../../lib/bindings/moveNames';
 import { pathWords } from '../../lib/bindings/pathText';
-import { isNoPath, pathRowText, type PathRow } from '../../lib/bindings/rows';
+import { isDiscrete, isNoPath, pathRowText, type GridRow, type PathRow } from '../../lib/bindings/rows';
+import { DiscreteInspector } from './DiscreteInspector';
 import { nameText, targetOf, type Waiting } from '../../lib/bindings/waiting';
 import { Go } from '../../lib/router';
 import { noUnit, ownUnit } from '../../lib/softwareUnit';
@@ -19,23 +20,28 @@ import { WaitingNames, type ActOnNames } from './WaitingNames';
 
 interface Props {
   project: Project;
-  row: PathRow;
+  row: GridRow;
   column: Column;
   cell: Cell;
   /** Whether the grid has a column for simulation signals. Where it has none, the box for one is here. */
   simulationShown: boolean;
   /** The names of its signal that nobody has assigned to a path. */
   waiting: Waiting[];
-  onCommit: (row: PathRow, column: Column, field: string, value: string) => void;
-  refusalOf: (row: PathRow, column: Column, field: string, value: string) => string | undefined;
+  onCommit: (row: GridRow, column: Column, field: string, value: string) => void;
+  refusalOf: (row: GridRow, column: Column, field: string, value: string) => string | undefined;
   /** Back to the cell. */
   onLeave: () => void;
   onGive: (cell: Cell, source: Message) => void;
   onAct: ActOnNames;
 }
 
+export function BindingInspector(props: Props) {
+  const { row } = props;
+  return isDiscrete(row) ? <DiscreteInspector {...props} row={row} /> : <SignalInspector {...props} row={row} />;
+}
+
 /** The selected cell: what the target calls the signal at this path, what the ICD says of it, and the path itself. */
-export function BindingInspector({ project: p, row, column, cell, simulationShown, waiting, onCommit, refusalOf, onLeave, onGive, onAct }: Props) {
+function SignalInspector({ project: p, row, column, cell, simulationShown, waiting, onCommit, refusalOf, onLeave, onGive, onAct }: Props & { row: PathRow }) {
   const fields = column.apart ? [] : column.fields.map((f) => ({ of: column, ...f }));
   if (!simulationShown && column.key === 'fsw') fields.push(...SIMULATION.fields.map((f) => ({ of: SIMULATION, ...f })));
   const from = (m: Message) => sourceOf(p, m.id) ?? m.id;

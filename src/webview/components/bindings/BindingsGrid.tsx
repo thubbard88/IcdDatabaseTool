@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Cell } from '../../lib/bindings/cells';
 import type { Column } from '../../lib/bindings/columns';
-import { isNoPath, pathRowText, rowText, type PathRow } from '../../lib/bindings/rows';
+import { isDiscrete, isNoPath, pathRowText, rowText, subjectOf, type GridRow, type PathRow } from '../../lib/bindings/rows';
+import { noDiscretes } from '../../lib/bindings/data';
 import { HINTS } from '../../lib/hints';
 import { Go } from '../../lib/router';
 import { Hint } from '../Hint';
@@ -20,31 +21,31 @@ export interface At {
 interface Props {
   device: string;
   /** One for each path, those of one signal together where they are grouped. */
-  rows: PathRow[];
+  rows: GridRow[];
   /** Whether the paths of a signal stand under its name. */
   grouped: boolean;
   columns: Column[];
   /** By row, the cell of each column. */
-  cellOf: (row: PathRow, column: Column) => Cell;
+  cellOf: (row: GridRow, column: Column) => Cell;
   /** By the key of a column, what the configuration that is shown says of it: "Runs here" or "Records". */
   marks?: Record<string, string>;
   /** What each column has open: paths without a name that need one, where its head counts them, and names without a path. */
   openCount: (column: Column) => { unbound?: number; waiting: number };
-  read: (row: PathRow, column: Column, field: string) => string;
+  read: (row: GridRow, column: Column, field: string) => string;
   /** What stands at the head of a signal: its names that are not assigned to a path. */
-  notice: (row: PathRow) => ReactNode;
+  notice: (row: GridRow) => ReactNode;
   chosen?: At;
   onChoose: (at: At) => void;
-  onCommit: (row: PathRow, column: Column, value: string) => void;
+  onCommit: (row: GridRow, column: Column, value: string) => void;
   /** Why an entry in a cell would not be taken. */
-  refusalOf: (row: PathRow, column: Column, value: string) => string | undefined;
+  refusalOf: (row: GridRow, column: Column, value: string) => string | undefined;
   /** Where nothing can be entered, since the row has no path. */
   onNoPath: (row: PathRow) => void;
   /** In a narrow window, where the inspector is a drawer: the way to it from the chosen cell. */
   onProperties?: () => void;
 }
 
-type Item = { kind: 'head'; row: PathRow; notice: ReactNode } | { kind: 'row'; row: PathRow; index: number };
+type Item = { kind: 'head'; row: GridRow; notice: ReactNode } | { kind: 'row'; row: GridRow; index: number };
 const lineOf = (x: Item) => (x.kind === 'head' ? `head ${x.row.value}` : x.row.key);
 
 /** One row for each path, one column for each target. Arrows move, Enter or F2 edits. */
@@ -87,7 +88,7 @@ export function BindingsGrid({ device, rows, grouped, columns, cellOf, marks, op
     el.focus();
     el.scrollIntoView?.({ block: 'nearest' });
   });
-  const edit = (row: PathRow, col: string, seed?: string) => (isNoPath(row) ? onNoPath(row) : setEditing({ row: row.key, col, ...(seed === undefined ? {} : { seed }) }));
+  const edit = (row: GridRow, col: string, seed?: string) => (isDiscrete(row) && noDiscretes(columns.find((c) => c.key === col)!.target) ? undefined : isNoPath(row) ? onNoPath(row as PathRow) : setEditing({ row: row.key, col, ...(seed === undefined ? {} : { seed }) }));
 
   const onKeyDown = (e: KeyboardEvent<HTMLTableElement>) => {
     const from = (e.target as HTMLElement).closest<HTMLTableCellElement>('tbody [data-col]');
@@ -133,26 +134,31 @@ export function BindingsGrid({ device, rows, grouped, columns, cellOf, marks, op
     <button type="button" className="btn bd-props" onClick={(e) => { e.stopPropagation(); onProperties(); }}>Properties</button>
   );
 
-  const pathOf = (row: PathRow) => (row.path
+  const pathOf = (row: GridRow) => (isDiscrete(row)
+    ? <span className="bd-where mono">{row.where}</span>
+    : row.path
     ? <Go to="routing" param={row.path.messageId} target={{ realization: row.path.transmission, [row.role === 'Sends' ? 'publisher' : 'receiver']: row.device }} tabIndex={-1} className="bd-where mono" title="Show its route">{row.where}</Go>
     : <span className="bd-where"><span className="muted">No path yet</span> <Go to="routing" param={row.messages[0].id} tabIndex={-1}>Open Routing</Go></span>);
+  const subject = (row: GridRow) => (
+    <Go to={isDiscrete(row) ? 'discretes' : 'signals'} param={subjectOf(row).id} tabIndex={-1}>{subjectOf(row).name}</Go>
+  );
   const head = ({ row, notice: said }: Extract<Item, { kind: 'head' }>) => (
     <tr key={`head ${row.value}`} className="bd-head" data-line={`head ${row.value}`}>
       <th scope="rowgroup" colSpan={cols.length}>
         <div className="bd-head-of">
-          {grouped && <div><Go to="signals" param={row.signal.id} tabIndex={-1}>{row.signal.name}</Go>{row.from !== undefined && <span className="secondary"> from {row.from}</span>} <Id>{row.signal.id}</Id></div>}
+          {grouped && <div>{subject(row)}{row.from !== undefined && <span className="secondary"> from {row.from}</span>} <Id>{subjectOf(row).id}</Id></div>}
           {said}
         </div>
       </th>
     </tr>
   );
   const line = ({ row, index }: Extract<Item, { kind: 'row' }>) => (
-    <tr key={row.key} data-line={row.key} data-row={row.key} data-place={`binding ${row.key}`} data-signal={row.signal.id} data-message={row.messages.map((m) => m.id).join(' ')} aria-rowindex={drawn && index + 2} className={[shown?.row === row.key ? 'selected' : '', grouped ? 'bd-under' : ''].filter(Boolean).join(' ') || undefined}>
+    <tr key={row.key} data-line={row.key} data-row={row.key} data-place={`binding ${row.key}`} data-signal={row.signal?.id} data-message={row.messages.map((m) => m.id).join(' ')} aria-rowindex={drawn && index + 2} className={[shown?.row === row.key ? 'selected' : '', grouped ? 'bd-under' : ''].filter(Boolean).join(' ') || undefined}>
       <th scope="row" className="bd-signal" {...place(row.key, 'signal')}>
         {grouped ? <span className="sr-only">{rowText(row)}, </span> : (
           <>
-            <div><Go to="signals" param={row.signal.id} tabIndex={-1}>{row.signal.name}</Go></div>
-            <Id>{row.signal.id}</Id>
+            <div>{subject(row)}</div>
+            <Id>{subjectOf(row).id}</Id>
           </>
         )}
         <div>{pathOf(row)}</div>
