@@ -144,9 +144,9 @@ function GroupOf({ project: p, group: { title, items }, act, ask, remove }: { pr
 /** "[Mach] from ADC-L", with the bus and the port where the value has several paths. */
 function placeText(p: Project, v: Free): string {
   const several = [...placesOf(p, v.device).values()].filter((x) => x.signalId === v.signalId && x.subscriptionId === v.subscriptionId).length > 1;
-  return rowText(v.row) + (several ? ` ${pathText(v)}` : '');
+  return rowText(v.row) + (several ? ` ${onPath(v)}` : '');
 }
-const pathText = ({ path }: Free) => `on ${path.bus}${path.portName ? ` at ${path.portName}` : ''} (${path.frameId})`;
+const onPath = ({ path }: Free) => `on ${path.bus}${path.portName ? ` at ${path.portName}` : ''} (${path.frameId})`;
 
 /** All of a gone LRU to another, by signal and source, in one edit. It says first how many find their value there. */
 function ToAnotherLru({ project: p, items, act }: { project: Project; items: Aside[]; act: Act }) {
@@ -193,8 +193,8 @@ function Row({ project: p, aside: x, act, remove }: { project: Project; aside: A
       <div className="row">
         {reason === 'not-chosen' && <button type="button" className="btn" aria-label={`Choose its path again: ${name}`} onClick={() => act((q) => chooseAgain(q, b), `The path of ${nameText(b)} is chosen again`, [b])}>Choose its path again</button>}
         {next && <button type="button" className="btn" aria-label={`Move to ${rowText(next.row)}: ${name}`} onClick={() => move(next)}>Move to {signalName(p, next.signalId)}</button>}
-        {reason === 'replaced' && !next && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Move to ${placeText(p, v)}: ${name}`} onClick={() => move(v)}>Move to {signalName(p, v.signalId)} {pathText(v)}</button>)}
-        {moved && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Move to the path ${pathText(v)}: ${name}`} onClick={() => move(v)}>Move to the path {pathText(v)}</button>)}
+        {reason === 'replaced' && !next && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Move to ${placeText(p, v)}: ${name}`} onClick={() => move(v)}>Move to {signalName(p, v.signalId)} {onPath(v)}</button>)}
+        {moved && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Move to the path ${onPath(v)}: ${name}`} onClick={() => move(v)}>Move to the path {onPath(v)}</button>)}
         {reason === 'source-gone' && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Use the one from ${v.row.from}${placeText(p, v).slice(rowText(v.row).length)}: ${name}`} onClick={() => move(v)}>Use the one from {v.row.from}{placeText(p, v).slice(rowText(v.row).length)}</button>)}
         {(reason === 'taken' || moved) && !x.to.length && x.occupied.map(({ by }) => <button key={keyOfName(by)} type="button" className="btn" aria-label={`Use this one instead of ${nameText(by)}: ${name}`} onClick={() => act((q) => swapNames(q, b, by), `${nameText(b)} is used instead of ${nameText(by)}, which is set aside`, [b])}>Use this one instead{x.occupied.length > 1 ? ` of ${nameText(by)}` : ''}</button>)}
         {picking && <Picker project={p} aside={x} name={name} onMove={move} />}
