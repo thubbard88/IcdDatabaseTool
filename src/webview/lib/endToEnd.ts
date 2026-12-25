@@ -90,7 +90,7 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
       ];
     }), { screen: 'messages', param: messages[0]?.id, label: messages.length ? `Open ${calledWithSource(p, messages[0])}` : 'Open Messages' });
 
-  const lrus = trace.software;
+  const lrus = trace.byPath;
   const none: [boolean, string][] = [[false, 'No LRU publishes or receives it yet.']];
   /** Signal bindings at the first LRU that lacks the name. */
   const bindingsFor = (lacks: (u: (typeof lrus)[number]) => boolean): Stage['fix'] => {

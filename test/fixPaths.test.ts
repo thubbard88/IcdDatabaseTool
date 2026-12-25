@@ -162,6 +162,24 @@ describe('the record', () => {
     expect(placeOf(gone, gone.mappings[1])).toEqual({ at: 'gone' });
   });
 
+  it('never gives the ID of a port that is gone to another port without one, also when both change in one edit', () => {
+    const bare = (names: [string, string][]) => (p: Project): Project => ({ ...p, devices: p.devices.map((d) => (d.id === 'FCC-A' ? { ...d, ports: names.map(([name, bus]) => ({ name, bus })) } : d)) });
+    const fresh = bare([['CAN1', 'CAN-A'], ['CAN2', 'CAN-B']])(air());
+    for (const left of [[['CAN2', 'CAN-B']], [['CAN2', 'CAN-A']], [['NEW', 'CAN-A']], [['CAN2', 'CAN-B'], ['NEW', 'CAN-A']]] as [string, string][][]) {
+      const p = edit(fresh, bare(left));
+      const names = (x: Project) => [...x.mappings, ...x.signalBindings!].filter((m) => m.device === 'FCC-A' || m.device === FCCA);
+      const back = reopened(p);
+      const ports = back.devices.find((d) => d.id === 'FCC-A')!.ports.map((x) => x.id);
+      expect(new Set(ports).size).toBe(left.length);
+      expect(names(back)).toHaveLength(3);
+      for (const m of names(back)) {
+        expect(m.port).toBeDefined();
+        expect(ports).not.toContain(m.port);
+        expect(placeOf(back, m)).toEqual({ at: 'gone' });
+      }
+    }
+  });
+
   it('waits where the path has a variable already, so that neither is lost', () => {
     const p = air();
     const both = { ...p, mappings: [...p.mappings, variable('FCC-A', SAT, 'other', { subscriptionId: sub(p), frameId: F(1), port: 'P1' })] };

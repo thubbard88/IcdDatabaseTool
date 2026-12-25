@@ -2,7 +2,7 @@ import type { Device, DeviceType, Message, Project } from '../model/types';
 import { grouped, hasWords, number, text, wordsOf, type Group } from './catalogue';
 import type { Finding } from './checks';
 import { rolesOf } from './lookup';
-import { mappingFor } from './sources';
+import { coverage } from './coverage';
 
 /** The rows of the device catalogue, and how they are searched, filtered, grouped and sorted. */
 
@@ -34,7 +34,6 @@ const typeName = (t: DeviceType) => (t.revision ? `${t.name}, revision ${t.revis
 export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
   const types = new Map((p.deviceTypes ?? []).map((t) => [t.id, t]));
   const subsystems = new Map(p.subsystems.map((s) => [s.id, s.name]));
-  const known = new Set(p.signals.map((s) => s.id));
   const rows = new Map(p.devices.map((device): [string, DeviceRow] => {
     const type = types.get(device.typeId ?? '');
     return [device.id, {
@@ -44,14 +43,17 @@ export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
     }];
   }));
   for (const m of p.messages) {
-    const signals = m.signalIds.filter((id) => known.has(id));
     for (const [device, role] of rolesOf(p, m.id)) {
       const row = rows.get(device);
       if (!row) continue;
       (role === 'P' ? row.sends : row.receives).push(m);
-      row.signals += signals.length;
-      row.mapped += signals.filter((id) => mappingFor(p, device, id, m.id)).length;
     }
+  }
+  // By path, as on the LRU's own page.
+  for (const [device, row] of rows) {
+    const c = coverage(p, device);
+    row.signals = c.total;
+    row.mapped = c.mapped;
   }
   for (const f of findings) {
     if (f.level === 'Info') continue;

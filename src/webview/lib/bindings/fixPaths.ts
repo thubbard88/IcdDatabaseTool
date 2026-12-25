@@ -57,7 +57,9 @@ function portNow(was: Device, port: string, now: Device): number {
   const same = now.ports.indexOf(was.ports[at]);
   if (same >= 0) return same;
   const called = now.ports.findIndex((x) => x.name === port);
-  return called >= 0 || now.ports.length !== was.ports.length ? called : at;
+  if (called >= 0 || now.ports.length !== was.ports.length) return called;
+  // Another name in its place is a new name for it, unless it is that of another port, which has only moved up.
+  return was.ports.some((x) => x.name === now.ports[at].name) ? -1 : at;
 }
 
 /** Other hardware in the place of an LRU, or another LRU in its place: its ports are other records, and what it is wired to is not. */
@@ -263,6 +265,21 @@ function withPortIds(p: Project, waiting: Map<Named, { of: Device; name: string 
     return id === undefined ? x : { ...x, port: id };
   };
   return { ...p, devices, mappings: p.mappings.map(turn), ...(p.signalBindings ? { signalBindings: p.signalBindings.map(turn) } : {}) };
+}
+
+/**
+ * The project after names were written by path, as by an import: a port that was made since the last save has no ID, so a
+ * record says it by its name. Such a record and the port get the ID under which the port will be stored.
+ */
+export function givenPortIds(before: Project, after: Project): Project {
+  const had = new Set<Named>([...before.mappings, ...(before.signalBindings ?? [])]);
+  const waiting = new Map<Named, { of: Device; name: string }>();
+  for (const x of [...after.mappings, ...(after.signalBindings ?? [])]) {
+    if (had.has(x) || x.port === undefined) continue;
+    const of = lruOf(after, x.device);
+    if (of?.ports.some((y) => y.id === undefined && y.name === x.port)) waiting.set(x, { of, name: x.port });
+  }
+  return waiting.size ? withPortIds(after, waiting) : after;
 }
 
 /** Whether another variable of the same signal and LRU came or went. One that names no source is for what the others leave. */

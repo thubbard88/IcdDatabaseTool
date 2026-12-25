@@ -7,7 +7,10 @@ import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './bus
 import { orderGaps } from './byteOrder';
 import { codeNameFaults, enumClashes } from './codeNameChecks';
 import { historySteps, longHistory, type HistoryProblem } from './commits';
-import { coverage, deviceMessages } from './coverage';
+import { countsPaths, coverage, pathCover } from './coverage';
+import { placeRecords } from './bindings/paths';
+import { bindingsInUse } from './bindings/follow';
+import { signalBindingsOf } from './bindings/bound';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
 import { assessFrame, boundsProblems } from './encoding';
 import { addressTwins, beside00, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress, wordOn } from './frames';
@@ -16,7 +19,7 @@ import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
-import { messagesWith } from './lookup';
+import { messagesAt, messagesWith } from './lookup';
 import { portLabel, transmitterConflicts } from './ports';
 import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes, type ScheduleId } from './protocols';
 import type { Target } from './router';
@@ -145,6 +148,30 @@ export function checkedHistory(p: Project): HistoryProblem[] {
 export function historyWaits(p: Project): boolean {
   return !histories.get(p.committed)?.get(p.history)?.problems && longHistory(p);
 }
+
+/** The names of each LRU that are on no path and none that is gone: they are assigned by hand. Those set aside are not these. */
+function namesNotAssigned(p: Project): { device: string; names: string[] }[] {
+  const out = new Map<string, string[]>();
+  // In stored form, with IDs for names, paths cannot be listed.
+  if (p.devices.some((d) => d.name !== undefined)) return [];
+  const add = (of: string, signalId: string, name: string) => {
+    // A signal that the LRU no longer handles is listed as that, not here.
+    const d = deviceById(p, of);
+    if (!d || !messagesAt(p, d.id).some((m) => m.signalIds.includes(signalId))) return;
+    const own = out.get(d.id) ?? out.set(d.id, []).get(d.id)!;
+    own.push(`${signalId} ${name}`);
+  };
+  for (const { record: m, place } of placeRecords(p, p.mappings).off) {
+    if (place.at === 'gone') continue;
+    for (const name of [m.variable, m.simulation]) if (name?.trim()) add(m.device, m.signalId, name.trim());
+  }
+  const used = new Set(bindingsInUse(p));
+  for (const { record: b, place } of placeRecords(p, signalBindingsOf(p)).off) {
+    if (place.at !== 'gone' && used.has(b)) add(b.device, b.signalId, b.path);
+  }
+  return [...out].map(([device, names]) => ({ device, names }));
+}
+
 
 /** The deliveries are given by a caller that has them for this project already. */
 export function runChecks(p: Project, required = requiredDeliveries(p)): CheckReport {
@@ -474,12 +501,19 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     const c = coverage(p, d.id);
     if (c.mapped > 0 && c.mapped < c.total) {
       findings.push(finding('unmapped', d.id, {
-        item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} signals are not mapped to software.`, where: 'software', devices: [d.id],
-        evidence: deviceMessages(p, d.id).flatMap((m) => m.signals.filter((x) => !x.mapping).map((x) => x.signal.id)).sort().join(', '),
+        // "Signals" while each has one path, as it has always said.
+        item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} ${countsPaths(p, d.id) ? 'paths' : 'signals'} are not mapped to software.`, where: 'software', devices: [d.id],
+        evidence: pathCover(p, d.id).filter((x) => !x.mapping).map((x) => x.signalId).sort().join(', '),
         targets: [{ label: d.id, action: 'Open', screen: 'software', param: d.id }],
       }));
     }
   }
+
+  findings.push(...namesNotAssigned(p).map(({ device, names }) => finding('names-not-assigned', device, {
+    item: device, level: 'Warning', text: `${plural(names.length, 'name')} ${names.length === 1 ? 'is' : 'are'} not assigned to a path.`, where: 'software', devices: [device],
+    evidence: names.sort().join(', '),
+    targets: [{ label: device, action: 'Open', screen: 'software', param: device }],
+  })));
 
   // Without records it is a copy to calculate with, or as from before there were any.
   const kept = p.records && usesInstances(p.records) ? designOfStored(keptToShow(p)) : undefined;

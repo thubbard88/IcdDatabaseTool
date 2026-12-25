@@ -116,7 +116,7 @@ describe('the connection plan', () => {
     const simulation = simulationFiles(p)[0].make();
     expect(name).toBe('icd-connections-HIL-bench-01.json');
     expect(text.endsWith('}\n')).toBe(true);
-    expect(plan).toMatchObject({ format: 'icd-workbench-connections', formatVersion: 1, configuration: { id: BENCH, name: 'HIL bench 01' }, ready: false, observersReady: true, symbols: 'not checked' });
+    expect(plan).toMatchObject({ format: 'icd-workbench-connections', formatVersion: 2, configuration: { id: BENCH, name: 'HIL bench 01' }, ready: false, observersReady: true, symbols: 'not checked' });
     expect(plan.source).toEqual(JSON.parse(simulation).source);
     expect(plan.simulationFile.sha256).toBe(sha256(new TextEncoder().encode(simulation)));
     expect(plan.integration.sha256).toBe(integrationChecksum(p));
@@ -134,16 +134,16 @@ describe('the connection plan', () => {
     expect(byId.size).toBe(plan.variables.length);
     for (const v of plan.variables) {
       if (v.target !== FSW) expect(p.signalBindings!.find((b) => b.id === v.id)).toMatchObject({ device: v.lru, signalId: v.signal, path: v.path });
-      else expect(v.id).toBe([v.target, v.lru, v.signal, v.subscription].filter(Boolean).join('/'));
+      else expect(v.id).toBe([v.target, v.lru, v.signal, v.subscription, v.frame, v.port].filter(Boolean).join('/'));
       expect(sim.signals.map((s) => s.id)).toContain(v.signal);
       if (v.access === 'write') expect(sim.subscriptions.find((s) => s.id === v.subscription)).toMatchObject({ lru: v.lru });
     }
     const fields = plan.frames.flatMap((f) => f.fields.map((x) => ({ ...x, frame: f })));
     for (const x of fields) {
       expect(frames.find((f) => f.id === x.frame.frame)).toMatchObject({ transmission: x.frame.transmission });
-      expect(byId.get(x.variable!)).toMatchObject({ signal: x.signal, lru: x.frame.lru, access: 'read' });
+      expect(byId.get(x.variable!)).toMatchObject({ signal: x.signal, lru: x.frame.lru, frame: x.frame.frame, access: 'read' });
     }
-    for (const d of plan.deliveries) for (const w of d.writes) expect(byId.get(w.variable)).toMatchObject({ signal: w.signal, lru: d.lru, subscription: d.subscription, access: 'write' });
+    for (const d of plan.deliveries) for (const w of d.writes) expect(byId.get(w.variable)).toMatchObject({ signal: w.signal, lru: d.lru, subscription: d.subscription, frame: d.frame, port: d.port, access: 'write' });
     expect(plan.variables.filter((v) => !fields.some((x) => x.variable === v.id) && !plan.deliveries.some((d) => d.writes.some((w) => w.variable === v.id)))).toEqual([]);
   });
 
@@ -191,7 +191,11 @@ describe('the plan of a baseline', () => {
   it('sets aside in the working copy a value that is gone since', () => {
     const { plan } = connectionPlan(later, DESKTOP);
     expect(plan.variables.map((v) => v.signal)).not.toContain(SAT);
-    expect(plan.diagnostics).toMatchObject([{ code: 'set-aside', reason: 'signal-gone', signal: SAT, lru: ADL }]);
+    expect(plan.diagnostics).toMatchObject([
+      { code: 'set-aside', reason: 'signal-gone', signal: SAT, lru: ADL, target: SIL },
+      // FCC-A runs its flight software here, so a variable of it counts too.
+      { code: 'set-aside', reason: 'signal-gone', signal: SAT, lru: FCCA, target: FSW },
+    ]);
   });
   it('sets aside a binding of what the baseline does not have yet', () => {
     const data = { ...out, signalBindings: [...out.signalBindings!, bind(SIL, FCCA, 'ICD-SIG-0999', 'new', { subscriptionId: sub(out) })] };
@@ -230,7 +234,7 @@ describe('icd-workbench connections', () => {
     const out = join(scratch(), 'plan.json');
     const r = await ask('--configuration', 'HIL bench 01', '--out', out);
     expect(r.code).toBe(EXIT.failing);
-    expect(r.stdout).toContain('unbound: ADAHRS-L sends [Static Air Temp] and Bench HIL has no name for it.');
+    expect(r.stdout).toContain('unbound: ADAHRS-L sends [Static Air Temp] in ICD-PHY-0001-F1 on CAN-A, and Bench HIL has no name for it there. Enter one.');
     expect(r.stdout).toContain('not ready, 1 error');
     expect(read(out).ready).toBe(false);
     expect((await ask('--configuration', BENCH, '--out', out, '--fail-on', 'none')).code).toBe(EXIT.ok);

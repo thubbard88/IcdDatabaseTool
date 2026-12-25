@@ -17,7 +17,7 @@ const ROUNDING = 1e-9;
 export function readPlan(planText, simulationBytes) {
   const plan = JSON.parse(planText);
   if (plan.format !== 'icd-workbench-connections') throw new Error('This is not a connection plan made by ICD Workbench.');
-  if (plan.formatVersion !== 1) throw new Error(`The plan has format version ${plan.formatVersion}, and this program reads version 1.`);
+  if (plan.formatVersion !== 2) throw new Error(`The plan has format version ${plan.formatVersion}, and this program reads version 2.`);
   if (plan.ready !== true) throw new Error(`The plan is not ready, so it is not run:\n${plan.diagnostics.filter((d) => d.level === 'error' && !d.observer).map((d) => `- ${d.message}`).join('\n')}`);
   const file = readFile(Buffer.from(simulationBytes).toString('utf8'));
   const found = createHash('sha256').update(simulationBytes).digest('hex');
@@ -94,7 +94,7 @@ function parts(file, plan) {
   const deliveries = [];
   for (const d of plan.deliveries) {
     if (d.external) continue;
-    const who = `${d.frame} to ${names.get(d.lru)}`;
+    const who = `${d.frame} to ${names.get(d.lru)} at port ${d.port}`;
     if (sent.has(key(d.transmission, d.frame))) deliveries.push(d);
     else leftOut.add(`Delivery of ${who}: this program does not send that frame, so nothing is written from it.`);
   }
@@ -141,7 +141,7 @@ function records({ file, plan, events, sentLog, written, given, sent, key, until
     const signal = signals.get(o.signal);
     const who = `What ${targets.get(o.target)} records as ${o.path}`;
     let updates = [];
-    if (o.channel) { leftOut.push(`${who}: it is taken from an analog channel, which this example does not run.`); return []; }
+    if (o.channel && o.point === 'wire') { leftOut.push(`${who}: it is taken from an analog channel, which this example does not run.`); return []; }
     if (o.point === 'wire') {
       events.forEach((e, i) => {
         if (e.transmission !== o.transmission || e.frame.id !== o.frame || sentLog[i].lost) return;
@@ -157,10 +157,9 @@ function records({ file, plan, events, sentLog, written, given, sent, key, until
     } else {
       // The sender's variable as the table has it, in the ICD unit: when each frame takes it, and where none does, as the table changes.
       const rows = given.get(o.reads.id) ?? [];
-      const carrying = events.filter((e) => e.source === o.lru && e.frame.signals?.includes(o.signal));
-      const first = carrying[0]?.frame.id;
+      const carrying = events.filter((e) => e.source === o.lru && e.frame.id === o.frame);
       let last;
-      updates = (first ? carrying.filter((e) => e.frame.id === first) : rows.map((r) => ({ tMs: r.tMs }))).flatMap((e) => {
+      updates = (carrying.length ? carrying : rows.map((r) => ({ tMs: r.tMs }))).flatMap((e) => {
         const row = rows.findLast((r) => r.tMs <= e.tMs);
         if (!row) return [];
         if (!last || !freeze?.(e)) last = { madeMs: e.tMs, value: row.value === null ? null : onLine(o.reads.toIcd, row.value) };
@@ -202,14 +201,14 @@ export function runPlan(file, plan, rows, options = {}) {
     const lru = plan.lrus.find((l) => l.id === v.lru).name;
     if (!problems.has(k)) problems.set(k, { tMs, lru, variable: v.path, message: `${lru} ${v.path} ${text}.` });
   };
-  /** By transmission and frame: the event whose values were made last, and whether one of them could not be. */
+  /** By frame: the event whose values were made last, and whether one of them could not be. */
   const made = new Map();
   const values = (e, signal) => {
-    const at = key(e.transmission, e.frame.id);
+    const at = e.frame.id;
     if (made.get(at)?.e !== e) made.set(at, { e, bad: false });
     const { encoding } = e.frame;
     const field = encoding.fields.find((f) => f.signalId === signal.id);
-    const v = variables.get(sent.get(at).fields.find((x) => x.signal === signal.id)?.variable);
+    const v = variables.get(sent.get(key(transmissionOf.get(at), at)).fields.find((x) => x.signal === signal.id)?.variable);
     if (!field) return null;
     if (!v) return placeholder(encoding, field);
     const no = (row, text) => { report(v, row, e.tMs, text); made.get(at).bad = true; return placeholder(encoding, field); };
@@ -222,9 +221,22 @@ export function runPlan(file, plan, rows, options = {}) {
     return why ? no(row, why) : value;
   };
 
-  // The file with the frames of the plan only, and the subscriptions that are delivered to software.
+  // The file with the frames of the plan only, and what is delivered to software. Each delivery is read by itself: a
+  // value that comes by two paths is written into two variables, and one that is lost is not filled from the other. So
+  // each frame is a transmission of its own here, and each delivery a subscription to the signals that it writes.
   const assumed = new Set();
-  const paths = new Set(deliveries.map((d) => `${d.subscription} ${d.transmission}`));
+  const reading = new Map(deliveries.map((d) => [JSON.stringify([d.subscription, d.frame, d.port]), d]));
+  const transmissionOf = new Map(plan.frames.map((f) => [f.frame, f.transmission]));
+  const subscriptions = [...reading].flatMap(([id, d]) => {
+    const s = file.subscriptions.find((x) => x.id === d.subscription);
+    const path = s?.paths.find((x) => x.transmission === d.transmission);
+    if (!path) return [];
+    return [{ ...s, id, message: id, paths: [{ ...path, transmission: d.frame, to: path.to.filter((x) => x.port === d.port) }] }];
+  });
+  const messages = subscriptions.map((s) => {
+    const d = reading.get(s.id);
+    return { ...file.messages.find((m) => m.id === file.subscriptions.find((x) => x.id === d.subscription).message), id: s.id, signals: d.writes.map((w) => w.signal) };
+  });
   const part = {
     ...file,
     lrus: file.lrus.map((l) => {
@@ -232,18 +244,22 @@ export function runPlan(file, plan, rows, options = {}) {
       assumed.add(`Reads ${READ_HZ} times a second, because its rate is not known: ${l.name}.`);
       return { ...l, sampling: { ...l.sampling, rateHz: READ_HZ } };
     }),
-    transmissions: file.transmissions.map((t) => ({ ...t, frames: t.frames.filter((f) => sent.has(key(t.id, f.id))) })),
-    subscriptions: file.subscriptions.map((s) => ({ ...s, paths: s.paths.filter((p) => paths.has(`${s.id} ${p.transmission}`)) })).filter((s) => s.paths.length),
+    messages: [...file.messages, ...messages],
+    transmissions: file.transmissions.flatMap((t) => t.frames.filter((f) => sent.has(key(t.id, f.id))).map((f) => ({ ...t, id: f.id, frames: [f] }))),
+    subscriptions,
   };
   const events = [];
-  const onFrame = (e, bytes) => { events.push(e); options.onFrame?.(e, bytes); };
-  const result = run(part, { ...options, values, onFrame, drop: (e) => !!made.get(key(e.transmission, e.frame.id))?.bad || !!options.drop?.(e) });
+  // Outside, a frame is of the transmission that the files name.
+  const named = (e) => ({ ...e, transmission: transmissionOf.get(e.frame.id) });
+  const hooks = Object.fromEntries(['drop', 'freeze', 'jitterMs'].filter((k) => options[k]).map((k) => [k, (e) => options[k](named(e))]));
+  const onFrame = (e, bytes) => { events.push(named(e)); options.onFrame?.(named(e), bytes); };
+  const result = run(part, { ...options, ...hooks, values, onFrame, drop: (e) => !!made.get(e.frame.id)?.bad || !!hooks.drop?.(e) });
 
-  // What each receiver writes, by subscription and signal, where something fills the field at the sender.
+  // What each receiver writes, by delivery and signal, where something fills the field at the sender.
   const writing = new Map();
-  for (const d of deliveries) for (const w of d.writes) {
+  for (const [id, d] of reading) for (const w of d.writes) {
     const filled = sent.get(key(d.transmission, d.frame)).fields.find((x) => x.signal === w.signal)?.variable;
-    if (filled) writing.set(`${d.subscription} ${w.signal}`, variables.get(w.variable));
+    if (filled) writing.set(`${id} ${w.signal}`, variables.get(w.variable));
   }
   const names = new Map(plan.lrus.map((l) => [l.id, l.name]));
   const writes = result.reads.flatMap((r) => {
