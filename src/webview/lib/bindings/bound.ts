@@ -1,8 +1,12 @@
 import type { Project, Signal, SignalBinding } from '../../model/types';
 import { subscriptionId } from '../instances/form';
+import { beyondPath, same } from '../diff';
 import { deviceById } from '../lookup';
+import { once } from '../once';
 import { subscriptionOf } from '../sources';
 import { inverse } from '../units';
+import { ofSignals } from './data';
+import { pathKey, pathsOfValue, placeRecords, type PathAt } from './paths';
 import { convert, type Bound, type Kind } from './resolve/convert';
 import type { ValueRow } from './rows';
 
@@ -16,25 +20,44 @@ export function valueOf(p: Project, row: ValueRow): Pick<SignalBinding, 'device'
   return { ...at, subscriptionId: subscriptionOf(p, row.messages[0].id, row.device) ?? subscriptionId(row.messages[0].id, device) };
 }
 
+const isValue = (b: SignalBinding) => b.field === undefined || b.field === 'value';
 const keyOf = (target: string, b: Pick<SignalBinding, 'device' | 'signalId' | 'subscriptionId'>) => JSON.stringify([target, b.device, b.signalId, b.subscriptionId ?? null]);
 const indexes = new WeakMap<SignalBinding[], Map<string, SignalBinding[]>>();
+/** The bindings that are for signals, as one list for each project, by which `placeRecords` keeps its answer. */
+export const signalBindingsOf = once((p: Project): SignalBinding[] => ofSignals(p));
 
-/** The bindings of one target for one value: one, or several after a Git merge. */
+/** The bindings of one target for one path: one, or several after a Git merge. Never those of another path. */
+export const bindingsAt = (p: Project, target: string, path: PathAt): SignalBinding[] =>
+  (placeRecords(p, signalBindingsOf(p)).on.get(pathKey(path)) ?? []).filter((b) => b.target === target && isValue(b));
+
+/**
+ * The bindings of one target for one value: those that say no path, as in data from before, or those of its paths where
+ * every path has the same. Where the paths have different ones, or some have none, there is no answer. Nor is there for
+ * one that is marked `unassigned`. Who shows or writes a name for a path asks `bindingsAt`.
+ */
 export function bindingsOf(p: Project, target: string, row: ValueRow): SignalBinding[] {
   const all = p.signalBindings;
   if (!all) return [];
   let index = indexes.get(all);
   if (!index) {
     indexes.set(all, index = new Map());
-    for (const b of all) {
-      if (b.field !== undefined && b.field !== 'value') continue;
+    for (const b of signalBindingsOf(p)) {
+      if (!isValue(b)) continue;
       const key = keyOf(b.target, b);
       const known = index.get(key);
       if (known) known.push(b);
       else index.set(key, [b]);
     }
   }
-  return index.get(keyOf(target, valueOf(p, row))) ?? [];
+  const value = valueOf(p, row);
+  const own = index.get(keyOf(target, value)) ?? [];
+  if (own.every((b) => b.frameId === undefined && !b.unassigned)) return own;
+  if (own.some((b) => b.frameId !== undefined)) {
+    const each = pathsOfValue(p, value).map((x) => bindingsAt(p, target, x));
+    const says = ({ id: _id, ...b }: SignalBinding) => beyondPath(b);
+    if (each.some((x) => x.length && x.some((b) => b.frameId !== undefined))) return each.every((x) => x.length && same(says(x[0]), says(each[0][0]))) ? each[0] : [];
+  }
+  return own.filter((b) => b.frameId === undefined && !b.unassigned);
 }
 
 const figure = (n: number) => String(Number(n.toPrecision(6)));

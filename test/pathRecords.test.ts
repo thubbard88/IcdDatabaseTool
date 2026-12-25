@@ -311,8 +311,8 @@ describe('a folder', () => {
     expect(cas(await load())).toEqual(cas(p));
   });
   it('does not lose a path to filling in blanks', () => {
-    const p = given(base, { variable: '' });
-    expect(cas(fillMappings(p))).toEqual([expect.objectContaining({ ...CAN, variable: expect.stringMatching(/./) })]);
+    const p = named(given(base, { variable: '' }));
+    expect(cas(stored(fillMappings(p)))).toEqual([expect.objectContaining({ ...CAN, variable: expect.stringMatching(/./) })]);
   });
 });
 

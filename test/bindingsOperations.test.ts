@@ -46,16 +46,16 @@ const edited = (p: Project, e: (d: InstanceDesign, newId: NewId) => Edited): Pro
 };
 
 describe('a source changed by spreadsheet', () => {
-  it('takes the bindings of the received values along', async () => {
+  it('leaves the bindings with the source they were for, set aside, and offers the new one', async () => {
     const example = redundantExample();
     const p = bound(example, (name) => name === 'FCC-1');
     const right = example.messages.filter((m) => m.name.startsWith('AirData')).at(-1)!;
     const file = { Routing: `Message ID,LRU,Role,Interface input\n${right.id},FCC-1,Receives,Air data 1` };
     const asked = await planCsv(p, file);
     const got = await planCsv(p, file, { answers: { [asked.conflicts[0].key]: 'take' } });
-    const sources = (x: Project) => x.signalBindings!.map((b) => b.subscriptionId).sort();
-    expect(sources(got.project)).not.toEqual(sources(p));
-    attached(p, got.project);
+    expect(got.project.signalBindings).toEqual(p.signalBindings);
+    const aside = setAside(got.project);
+    expect(aside.map((x) => [x.reason, x.to.length])).toEqual(p.signalBindings!.map(() => ['source-gone', 0]));
   });
 });
 

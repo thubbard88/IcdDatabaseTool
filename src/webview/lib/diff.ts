@@ -70,7 +70,7 @@ const hasPath = (x: unknown) => isObj(x) && typeof x.frameId === 'string' && x.f
 function isWithPath(bare: unknown, x: unknown): boolean {
   return isObj(bare) && isObj(x) && !hasPath(bare) && hasPath(x) && bare.device === x.device && bare.signalId === x.signalId && (bare.subscriptionId === x.subscriptionId || bare.subscriptionId === undefined);
 }
-const beyondPath = (x: Obj) => Object.fromEntries(Object.entries(x).filter(([k]) => !(PATH_FIELDS as readonly string[]).includes(k)));
+export const beyondPath = (x: object) => Object.fromEntries(Object.entries(x).filter(([k]) => !(PATH_FIELDS as readonly string[]).includes(k)));
 
 /**
  * The variables that are one record in both lists though their keys differ, as one got its path between the two or lost

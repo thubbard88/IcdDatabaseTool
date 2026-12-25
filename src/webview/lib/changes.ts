@@ -1,4 +1,3 @@
-import { sourcesFollowed } from './bindings/follow';
 import { INTEGRATION_KEYS } from './bindings/data';
 import { KIND_WORD, recordName } from './bindings/words';
 import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
@@ -291,7 +290,8 @@ export function withWords(base: Project, c: Conflict, others: Project[]): ShownC
     const [l, o] = [local.get(k), disk.get(k)];
     const { path: name, before } = (l ?? o)!;
     return { path: early ? ['Committed', ...name] : name, base: short(before), local: short(l ? l.after : local === gone ? undefined : before), disk: short(o ? o.after : disk === gone ? undefined : before) };
-  });
+    // Both wrote down the same source for a variable: there is nothing to choose in it.
+  }).filter((x) => !c.also || x.base !== undefined || x.local !== undefined || x.disk !== undefined);
   return said.length ? { ...c, said } : plain;
 }
 
@@ -424,7 +424,7 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
 export function discardChanges(p: Project, ids: string[]): Project {
   const design = outcome(p, new Set(ids), 'discard');
   if (!standsAlone(p, design)) return p;
-  return sourcesFollowed(p, keepRemoved(p, withDesign(p, design)));
+  return keepRemoved(p, withDesign(p, design));
 }
 
 /**

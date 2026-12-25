@@ -131,7 +131,7 @@ describe('a recorder and edits of the design', () => {
 
     const before = { ...p, signalBindings: [chosen] };
     const after = { ...before, records: undefined, realizations: before.realizations.filter((r) => r.id !== 'ICD-PHY-0009') };
-    expect(bindingEffect(before, after)).toEqual(['1 signal binding in 1 target will lose the path it is recorded from: Recorder 1. It is kept, and asks for another path.']);
+    expect(bindingEffect(before, after)).toEqual(['1 signal binding in 1 target will be set aside: Recorder 1. It is kept.']);
     const gone = run(after, [chosen], configuration([FTI]));
     expect(codes(gone)).toEqual(['via-gone error']);
     expect(gone.observations).toEqual([]);

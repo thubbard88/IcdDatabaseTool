@@ -6,7 +6,9 @@ import { changeSource, subscribe, unsubscribe } from '../../src/webview/lib/inst
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { mappingFor } from '../../src/webview/lib/sources';
 import { sampleProject } from '../../src/webview/model/sample';
-import { copy, done, threeAdcs } from './fixtures';
+import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
+import { upgradeWith } from '../../src/webview/lib/instances/upgrade';
+import { copy, done, threeAdcs, withConfiguration } from './fixtures';
 
 /** FCC-1 reads ADC-L alone, and has a variable that names no source, as in every project from before. */
 const s = threeAdcs();
@@ -36,14 +38,15 @@ describe('the variable of a receiver', () => {
     expect(unsubscribe(start, sub(start, L)).notes).toHaveLength(1);
     expect(unsubscribe(s.d, sub(s.d, L)).notes).toEqual([]);
   });
-  it('goes along to another source, named or not', () => {
+  it('stays with the source it was for when another takes its place, named or not', () => {
     const plain = changeSource(start, sub(start, L), C);
-    expect(done(plain).mappings).toEqual(start.mappings);
-    expect(variable(plain.design, C)).toBe('cas');
+    expect(done(plain).mappings).toEqual([{ ...start.mappings[0], subscriptionId: sub(start, L) }]);
+    expect(variable(plain.design, C)).toBeUndefined();
+    expect(plain.notes.map((n) => n.text)).toEqual([`FCC-1 takes ADC-C.AirData_Status in place of ADC-L.AirData_Status. These variables stay with the old source and are set aside: cas for ${s.d.signals[0].name}. Give them to the new one where they are for it.`]);
     const named = done(changeSource(two.design, sub(two.design, L), s.messages[2]));
-    expect(variable(named, s.messages[2])).toBe('cas');
-    expect(variable(named, C)).toBeUndefined();
-    expect(checks(named)).toEqual([]);
+    expect(named.mappings).toEqual(two.design.mappings);
+    expect([variable(named, s.messages[2]), variable(named, C)]).toEqual([undefined, undefined]);
+    expect(checks(named).map((f) => f.text)).toEqual(['The variable cas of FCC-1 is for a source that is gone.']);
   });
   it('that the new source does not bring is named', () => {
     const d = copy(start);
@@ -52,7 +55,7 @@ describe('the variable of a receiver', () => {
     delete d.devices.find((x) => x.id === s.adcs[2])!.interfaceRevision;
     const moved = changeSource(d, sub(d, L), 'ICD-MSG-7000');
     expect(moved.problems).toEqual([]);
-    expect(moved.notes.map((n) => n.text)).toEqual([expect.stringMatching(/^ADC-R\.Other does not bring what these variables of FCC-1 hold: cas for .*They stay\.$/)]);
+    expect(moved.notes.map((n) => n.text)).toEqual([expect.stringMatching(/^FCC-1 takes ADC-R\.Other in place of ADC-L\.AirData_Status\. These variables stay with the old source and are set aside: cas for /)]);
   });
   it('that two messages share is kept for each of them', () => {
     const d = copy(start);
@@ -91,5 +94,27 @@ describe('what a merge can put together', () => {
     });
     expect(texts).toContain('FCC-2 reads different revisions of one message: ADC-L.AirData_Status 1.2, ADC-C.AirData_Status 1.3. It has no interface that says which it can read.');
     expect(texts).toContain('ADC-C.AirData_Status uses another definition revision than the interface of its LRU.');
+  });
+});
+
+describe('an upgrade that gives an input another source', () => {
+  it.each([['with its path', { frameId: 'ICD-PHY-0001-F1', port: 'P1' }], ['without a path', {}]])('leaves a variable %s with the old one', (_what, path) => {
+    const c = withConfiguration();
+    const [adc] = c.adcs;
+    // The second unit sends the next revision, which is all that the next interface accepts.
+    let d = c.d;
+    for (const id of [c.definition, c.configuration, c.interface]) d = done(release(d, id, 'A. Reviewer', '2026-12-24'));
+    d = done(reviseFrom(d, c.configuration, '2', c.newId));
+    const second = d.definitions[1].revisions[1].id;
+    d = done(editDefinition(d, second, (x) => ({ ...x, description: 'The next one.' }), c.newId));
+    d = { ...d, messages: d.messages.map((m) => (m.id === c.sources[1] ? { ...m, definition: second } : m)) };
+    d = done(reviseFrom(d, c.interface, '1.3', c.newId));
+    const next = d.interfaces[0].revisions[1].id;
+    d = done(editInterface(d, next, (x) => ({ ...x, inputs: x.inputs.map((i) => ({ ...i, accepts: [second] })) }), c.newId));
+    const old = sub(d, c.sources[0], adc);
+    d = { ...d, mappings: [{ device: adc, signalId: 'ICD-SIG-9001', subscriptionId: old, ...path, variable: 'cfg', type: '', requirement: '' }] };
+    const now = done(upgradeWith(d, [adc], next, { [`source:${old}`]: c.sources[1] }, c.newId));
+    expect(now.subscriptions.filter((x) => x.device === adc).map((x) => x.messageId)).toEqual([c.sources[1]]);
+    expect(now.mappings).toEqual(d.mappings);
   });
 });

@@ -112,11 +112,11 @@ Bus, label, address, bits, rate, names and encoding are never stored in a bindin
 
 Three rules:
 
-1. **A name moves only where the thing itself is the same.** That is a replaced LRU, and nothing else.
+1. **A name moves only where the thing itself is the same.** That is a replaced LRU, and nothing else. One exception: a flight software variable goes to the successor of a signal that is replaced, because the preview says so and the frame and port are the same, and its path or its mark `unassigned` stays as it is.
 2. An edit that takes a path away sets its names aside. They are kept as they are. If the path comes back, by Undo or a merge, they attach again, because the key is the same.
 3. Nothing moves to a sibling path, to a new frame or to a new source by itself. The preview of the edit lists old and new path side by side, and **Move these 14 names** does it in one click.
 
-A signal that is deleted takes its flight software variables with it, after the preview, as before. For every other reason a variable is kept and set aside like a binding.
+A signal that is deleted takes its flight software variables with it, after the preview, as before. So does an LRU that is deleted: the preview names all its variables, those without a path among them, and Undo brings them back. For every other reason a variable is kept and set aside like a binding.
 
 ### Names without a path
 
