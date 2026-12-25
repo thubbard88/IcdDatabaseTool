@@ -46,7 +46,7 @@ export interface Extras { pinned?: Ref[]; recent?: Ref[]; findings?: FindingInde
 
 const ICON: Record<ScreenId, string> = {
   philosophy: 'book', descriptions: 'note', signals: 'symbol-variable', messages: 'mail', routing: 'table', devices: 'server', buses: 'git-commit', discretes: 'symbol-boolean', analog: 'pulse',
-  connectors: 'plug', topology: 'type-hierarchy', health: 'heart', checks: 'checklist', timing: 'watch', software: 'symbol-field', requirements: 'list-ordered', code: 'code',
+  connectors: 'plug', topology: 'type-hierarchy', health: 'heart', checks: 'checklist', endtoend: 'arrow-both', timing: 'watch', software: 'symbol-field', requirements: 'list-ordered', code: 'code',
   changes: 'diff', baselines: 'tag',
 };
 
