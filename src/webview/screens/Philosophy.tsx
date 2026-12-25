@@ -7,6 +7,61 @@ import { screenLabel } from '../lib/screens';
 import { useProject } from '../model/store';
 import './philosophy.css';
 
+/** Keep the labels and destinations accessible when the diagram stacks in a narrow editor. */
+function SignalWorkflow() {
+  return (
+    <Panel title="Where do I start?" className="phil-workflow">
+      <figure aria-label="Typical workflow for a signal carried on a bus">
+        <div className="phil-step phil-start">
+          <strong>1 · Define the signal</strong>
+          <p>Start in <Go to="signals">Signals</Go> with the value the receiver needs, its units, range, update rate and maximum delay.</p>
+        </div>
+        <div className="phil-down" aria-hidden="true">↓</div>
+        <strong className="phil-gate">Are the sending and receiving LRUs connected?</strong>
+        <svg className="phil-fork" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M50 0 V10 H25 V20 M50 10 H75 V20" />
+        </svg>
+        <div className="phil-paths">
+          <div className="phil-step">
+            <strong>No · Set up the missing hardware</strong>
+            <p>Define ports in <Go to="devices" target={{ show: 'types' }}>LRU types</Go> and shared messages in <Go to="devices" target={{ show: 'interfaces' }}>Interfaces</Go>. Add the installed <Go to="devices">LRUs</Go>, then connect compatible ports in <Go to="buses">Buses</Go>.</p>
+          </div>
+          <div className="phil-step">
+            <strong>Yes · Reuse the existing path</strong>
+            <p>Open <Go to="topology">Topology</Go> and check the two ports, their directions and the bus they share. Reuse the message if it already carries this signal.</p>
+          </div>
+        </div>
+        <svg className="phil-fork" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M25 0 V10 H75 V0 M50 10 V20" />
+        </svg>
+        <div className="phil-down" aria-hidden="true">↓</div>
+        <div className="phil-step phil-route">
+          <strong>2 · Assign the message</strong>
+          <p>Group the signal in <Go to="messages">Messages</Go>. Choose the publisher and subscribers in <Go to="routing">Routing</Go>.</p>
+        </div>
+        <div className="phil-turn" aria-hidden="true"><span className="phil-down">↓</span></div>
+        <div className="phil-finish">
+          <div className="phil-step">
+            <strong>3 · Map it to the bus</strong>
+            <p>In <Go to="messages">Messages</Go>, select the bus and define the frame or word, identifier, bits, scale and transmit rate.</p>
+          </div>
+          <span className="phil-next" aria-hidden="true" />
+          <div className="phil-step">
+            <strong>4 · Connect software</strong>
+            <p>When software is involved, use <Go to="software">Signal bindings</Go> to map variables and review the connection plan.</p>
+          </div>
+          <span className="phil-next" aria-hidden="true" />
+          <div className="phil-step">
+            <strong>5 · Verify the path</strong>
+            <p>Run <Go to="checks">Checks</Go> and inspect <Go to="timing">Timing</Go> for each receiver. Correct any gaps before reviewing <Go to="changes">Changes</Go>.</p>
+          </div>
+        </div>
+        <figcaption className="secondary">For a direct connection, use <Go to="analog">Analog I/O</Go> or <Go to="discretes">Discretes</Go> instead of a bus frame.</figcaption>
+      </figure>
+    </Panel>
+  );
+}
+
 /** The opening page: what each layer means, before anything is edited in it. */
 export function Philosophy() {
   const { project } = useProject();
@@ -18,6 +73,8 @@ export function Philosophy() {
   return (
     <Page>
       <PageHead title="Philosophy" lede="The workbench describes one system four times over, and each layer answers a different question. They are kept apart on purpose: where two of them disagree, there is something to fix."><Go to="health">Health of this project</Go></PageHead>
+
+      <SignalWorkflow />
 
       <ol className="phil-layers" aria-label="Layers">
         {LAYERS.map((l) => (
