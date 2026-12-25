@@ -98,15 +98,16 @@ describe('deleting a signal', () => {
 });
 
 describe('deleting a frame', () => {
-  it('changes no name, and the cell says why it has no path', () => {
+  it('says which names it sets aside, keeps them with their path, and Undo attaches them again', () => {
     const p = bound(sample(), ['ADC-1', 'FCC-A']);
     const before = p.signalBindings;
     open(p, 'messages', 'ICD-MSG-0142');
     const frames = () => now.project.realizations.filter((r) => r.messageId === 'ICD-MSG-0142').length;
     const had = frames();
+    const said: string[] = [];
     for (let i = 0; i < had; i += 1) {
       press(/^Take off /);
-      expect(screen.getByRole('alertdialog').textContent).not.toContain('signal binding');
+      said.push(screen.getByRole('alertdialog').textContent!);
       press(/^(Confirm removal|Remove frame)$/);
     }
     expect(frames()).toBe(0);
@@ -114,10 +115,15 @@ describe('deleting a frame', () => {
     expect(bindings()!.map(({ frameId: _f, port: _p, unassigned: _u, ...b }) => b)).toEqual(before);
     const ofMessage = p.messages.find((m) => m.id === 'ICD-MSG-0142')!.signalIds;
     expect(bindings()!.filter((b) => ofMessage.includes(b.signalId)).every((b) => b.frameId !== undefined || b.unassigned)).toBe(true);
-    expect(setAside(now.project)).toEqual([]);
-    expect(text()).not.toContain('set aside');
+    // Whatever had a path is set aside, and it was said before, with the number.
+    const lost = setAside(now.project).filter((x) => x.reason === 'frame-gone');
+    expect(lost.length).toBeGreaterThan(0);
+    expect(said.join(' ')).toMatch(/\d+ signal bindings in 2 targets will be set aside: .*They are kept\./);
     go('software', 'FCC-A');
-    expect(text()).toContain('no frame carries it');
+    expect(aside().textContent).toContain(`The frame is gone, or no longer carries the signal (${lost.length})`);
+    for (let i = 0; i < had; i += 1) act(() => now.undo());
+    expect(now.project).toBe(p);
+    expect(setAside(now.project)).toEqual([]);
   });
 });
 
