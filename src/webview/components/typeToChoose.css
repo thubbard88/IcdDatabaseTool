@@ -1,4 +1,4 @@
-.choose { position: fixed; z-index: 1000; display: flex; flex-direction: column; max-width: min(560px, calc(100vw - 16px)); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 8px 24px var(--ground); color: var(--text); font-size: 13px; text-align: left; }
+.choose { position: fixed; z-index: 1000; display: flex; flex-direction: column; max-width: min(560px, calc(100vw - 16px)); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 8px 24px var(--shadow); color: var(--text); font-size: 13px; text-align: left; }
 .choose ul { list-style: none; margin: 0; padding: 4px; overflow-y: auto; min-height: 0; }
 .choose li { padding: 6px 10px; border-radius: 4px; overflow-wrap: anywhere; cursor: default; }
 .choose li.now { font-weight: 600; color: var(--strong); }
