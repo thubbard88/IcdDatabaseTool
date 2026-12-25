@@ -20,6 +20,8 @@ import { designBefore, findRevision, identityOf, labelOf, latestLabel } from '..
 import { changeId } from '../lib/diff';
 import { pagesOf, pageWith, type Slice } from '../lib/pages';
 import { cleanName, latest, moment, nameProblem, NOT_RECORDED, standingsIn, standingText } from '../lib/people';
+import { markOf, standingSaid } from '../lib/governed';
+import { RecordedWith } from '../components/governed/RecordedWith';
 import { list, plural } from '../lib/routing';
 import { renameNote } from '../lib/rename';
 import { useView } from '../lib/useView';
@@ -36,7 +38,9 @@ const when = (iso: string | undefined) => (iso ? moment(iso) : 'date not recorde
 
 export function Changes({ param }: ScreenProps) {
   const readOnly = useReadOnly();
-  const { project, saved, update, settle, saving, review, setReview } = useProject();
+  const { project, saved, update, settle, saving, review, setReview, source } = useProject();
+  const { governed } = source;
+  const account = governed?.account;
   // Typing the message makes a new project on every key. What was reviewed did not change, so it is not worked out again.
   const reviewed = useMemo(() => project, [project.committed, project.history, ...DESIGN_KEYS.map((k) => project[k])]);
   const items = pendingOf(reviewed);
@@ -89,9 +93,9 @@ export function Changes({ param }: ScreenProps) {
     setReview({ unchecked: review.unchecked.filter((id) => !ticked.has(id)) });
   };
   const commit = (all: string[]) => {
-    const info = { message, author: cleanName(you.name), request, date: new Date().toISOString() };
+    const info = { message, author: account ?? cleanName(you.name), request, date: new Date().toISOString() };
     // Before it is saved, or the editor asks for the name.
-    you.remember();
+    if (!account) you.remember();
     settle({
       act: 'commit', seen: project, change: (p) => commitChanges(p, all, info),
       done: (how) => {
@@ -109,8 +113,8 @@ export function Changes({ param }: ScreenProps) {
   const ask = (how: 'commit' | 'discard') => {
     if (how === 'commit') {
       if (!message.trim()) return setError('Enter a change message before committing.');
-      if (!you.name.trim()) return setError('Enter who is committing.');
-      const problem = nameProblem(you.name);
+      if (!account && !you.name.trim()) return setError('Enter who is committing.');
+      const problem = !account && nameProblem(you.name);
       if (problem) return setError(problem);
     }
     setError('');
@@ -167,7 +171,7 @@ export function Changes({ param }: ScreenProps) {
                         <span className={'mono ' + ITEM_TONE[kindOfItem(item)]}>{kindOfItem(item)}</span>
                       </span>
                       <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)}{shownId(item) && <> <span className="mono">{idsOf(item)}</span></>}</span>
-                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{standingText(standings.get(item.key)!)}</span>
+                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{standingSaid(governed, standings.get(item.key)!)}</span>
                     </button>
                   </div>
                 );
@@ -203,7 +207,7 @@ export function Changes({ param }: ScreenProps) {
                   <p className="muted" style={{ fontSize: 13 }}>What you type is kept when you save. It does not count as a change to the design.</p>
                   {error && <div id="commit-error" role="alert" className="error">{error}</div>}
                   <div className="row" style={{ gap: 14, alignItems: 'flex-end' }}>
-                    <NameField label="Author, required" you={you} style={{ flex: '1 1 160px' }} onEdit={() => setError('')} />
+                    {account ? <RecordedWith account={account} /> : <NameField label="Author, required" you={you} style={{ flex: '1 1 160px' }} onEdit={() => setError('')} />}
                     <label className="field" style={{ flex: '1 1 160px' }}>
                       <span>Change request, if there is one</span>
                       <input className="mono" readOnly={!!readOnly} title={readOnly} value={request} onChange={(e) => setRequest(e.target.value)} />
@@ -286,7 +290,7 @@ const refOf = (r: Revision | undefined) => (r ? identityOf(r) : WORKING);
 
 /** Past commits, found by item, and any two versions side by side. */
 function History() {
-  const { project, saved } = useProject();
+  const { project, saved, source } = useProject();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string>();
   const [from, setFrom] = useState(() => refOf(project.history[1] ?? project.history[0]));
@@ -318,10 +322,10 @@ function History() {
           <span>Find commits that touched an item, by name or ID</span>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>Names are recorded as given. Anyone who can edit the files can change them, so they are not proof of identity.</p>
+        {!source.governed && <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>Names are recorded as given. Anyone who can edit the files can change them, so they are not proof of identity.</p>}
         {marked.length > 0 && (
           <ul aria-label="Last saved" className="muted" style={{ margin: '0 0 12px', paddingLeft: 18, fontSize: 13 }}>
-            {marked.slice(0, MARKED_SHOWN).map((m) => <li key={m.key}>{kindLabel(m.collection)} {m.name}: {standingText(m.standing)}</li>)}
+            {marked.slice(0, MARKED_SHOWN).map((m) => <li key={m.key}>{kindLabel(m.collection)} {m.name}: {standingSaid(source.governed, m.standing)}</li>)}
             {marked.length > MARKED_SHOWN && <li>And {marked.length - MARKED_SHOWN} more. Search for a longer name or an ID.</li>}
           </ul>
         )}
@@ -330,7 +334,7 @@ function History() {
             <li key={identityOf(h)} style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
               <button type="button" className="btn" aria-expanded={open === identityOf(h)} onClick={() => setOpen(open === identityOf(h) ? undefined : identityOf(h))} style={{ marginRight: 10 }}><span className="mono">{label(h)}</span></button>
               <span>{h.message.split('\n')[0]}</span>
-              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{h.author || NOT_RECORDED} · {when(h.date)}{h.request ? ` · ${h.request}` : ''}</div>
+              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{h.author || NOT_RECORDED}{source.governed && h.author ? ` ${markOf(source.governed, 'commits', project.history.indexOf(h))}` : ''} · {when(h.date)}{h.request ? ` · ${h.request}` : ''}</div>
               {open === identityOf(h) && <RevisionDetail revision={h} />}
             </li>
           ))}

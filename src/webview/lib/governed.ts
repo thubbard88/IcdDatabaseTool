@@ -2,6 +2,7 @@ import type { GivenApproval, Governed, GovernedAct, GovernedEvent, HeldRight, Re
 import { LIMITS, said } from '../../storage/acts';
 import type { Project } from '../model/types';
 import { release, type Candidate } from './baselines';
+import { standingText, type Standing } from './people';
 import { list } from './routing';
 
 /**
@@ -31,6 +32,11 @@ const lacks = (g: Governed, to: string) => `The account "${g.account}" may not $
 
 /** Whether the server put the account and the time into a commit or a release, by its place in the list, newest first. */
 export const madeByAccount = (g: Governed, kind: 'commits' | 'releases', index: number): boolean => index < g[kind];
+
+/** Beside the author of a commit or of a release, by its place in the list. */
+export const markOf = (g: Governed, kind: 'commits' | 'releases', index: number): string => (madeByAccount(g, kind, index) ? ACCOUNT : RECORDED);
+/** `standingText`, with what the name in it is worth where the project is governed. */
+export const standingSaid = (g: Governed | undefined, s: Standing): string => standingText(s) + (g && (s.mark || s.outdated) ? ` ${RECORDED}` : '');
 
 /** Approvals that are asked for and not given for the design as it is committed. */
 export const missingRoles = (g: Governed): string[] => g.rules.required.filter((role) => !g.approvals.some((a) => a.counts && a.role === role));

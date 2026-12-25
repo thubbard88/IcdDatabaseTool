@@ -13,6 +13,7 @@ import { useProject, type Source } from '../model/store';
 import './saveBar.css';
 
 const SLOW_SAVE = 20_000;
+const SIGNED_IN = 'Commits, approvals, releases and accepted warnings are recorded with this account. Other changes get the name you gave, which nobody checks.';
 
 /** One of the three actions. It can be reached while it does nothing, so that the reason is read out too. */
 function Action({ name, why, tip, onDo, primary, children }: { name: string; why?: string; tip: string; onDo: () => void; primary?: boolean; children?: ReactNode }) {
@@ -116,6 +117,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
         </div>
         <div className="savebar-do">
           {name}
+          {source.governed && <span className="muted" title={SIGNED_IN}>Signed in as {source.governed.account}</span>}
           <button type="button" className="btn" aria-expanded={open} aria-controls={`${id}i`} onClick={() => setOpen(!open)}>Details</button>
           <Action name="Undo" why={source.readOnly ?? (edits === 0 ? 'There is nothing to undo.' : undefined)} tip="Takes back the last edit (Ctrl/Cmd+Z)" onDo={undo} />
           <span className="savebar-discard">
@@ -146,6 +148,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
             <dt>Conflicts</dt><dd>{conflicts.length}</dd>
             {project.integrationNewer !== undefined && <><dt>Targets and signal bindings</dt><dd className="warn">Made by a newer version of ICD Workbench. They are not read here, and saving leaves them as they are. Update the extension to see them.</dd></>}
             {!source.preview && <><dt>Your name on changes</dt><dd>{who}. It is recorded as you gave it, and is not a login. <button type="button" className="btn" onClick={() => setName()}>Change it</button></dd></>}
+            {source.governed && <><dt>Signed in as</dt><dd>{source.governed.account}. {SIGNED_IN}</dd></>}
           </dl>
         )}
       </div>
