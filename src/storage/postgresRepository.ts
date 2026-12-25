@@ -1,8 +1,11 @@
 import type { StoredProject } from './storedProject';
 import { saysPath, tidied } from '../model/integration';
 import { checkFormat } from './jsonFiles';
+import { RECORD_PARTS, tell, workingCopy } from './acts';
+import { ActRefused, asGoverned, editsIn, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
+import { GOVERNED, GOVERNED_FROM } from './postgresProtection';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
@@ -119,7 +122,10 @@ const WRITE = 'isolation level repeatable read';
 async function addSteps(c: Connection): Promise<void> {
   // Two people at once: the second finds the work done.
   await c.query(`select pg_advisory_xact_lock(hashtext('${SCHEMA}'))`);
-  for (const step of STEPS.slice(await tablesFormat(c))) await c.query(step);
+  const missing = STEPS.slice(await tablesFormat(c));
+  for (const step of missing) await c.query(step);
+  // New tables and views are open until the protection of governed projects has gone over them too.
+  if (missing.length && (await c.query('select to_regclass($1) is not null as there', [`${GOVERNED}.meta`])).rows[0].there) await c.query(`select ${GOVERNED}.protect()`);
 }
 
 /** Makes the tables, or brings them up to date. Does nothing when they are. */
@@ -153,11 +159,17 @@ const READ_STAMP = stampOf(['project_parts', ...TABLE_NAMES]);
 const READ_STAMP_WITH_RECORDS = stampOf(['project_parts', ...TABLE_NAMES, 'integration_records']);
 
 /** `marks` are those of integration records that are not read here, which a save puts back. */
-interface Held { id: string; format: number; content: Content; parts: Part[]; rows: Rows; records: IntegrationRow[]; newer?: number; marks: Content }
+interface Held { id: string; format: number; content: Content; parts: Part[]; rows: Rows; records: IntegrationRow[]; newer?: number; marks: Content; standing?: Standing }
 
 async function read(c: Connection, name: string, lock = ''): Promise<Held | undefined> {
-  const project = (await c.query(`select id, format from ${SCHEMA}.projects where name = $1 ${lock}`, [name])).rows[0] as { id: string; format: number } | undefined;
+  const standing = await standingOf(c, name);
+  // Only who may edit can lock the row. The functions of a governed project lock it by themselves.
+  const project = (await c.query(`select id, format from ${SCHEMA}.projects where name = $1 ${standing && !standing.mayEdit ? '' : lock}`, [name])).rows[0] as { id: string; format: number } | undefined;
   if (!project) return undefined;
+  if (isGoverned(project.format)) {
+    if (!standing) throw new Error(NO_RIGHT);
+    project.format -= GOVERNED_FROM;
+  }
   // Before the rest: records in a newer form may make no sense here.
   checkFormat(project.format, 'The format of the project');
   const parts = (await c.query(`select name, kind, value::text as value from ${SCHEMA}.project_parts where project_id = $1`, [project.id])).rows as unknown as Part[];
@@ -170,7 +182,8 @@ async function read(c: Connection, name: string, lock = ''): Promise<Held | unde
   const { lists, newer } = fromIntegrationRows(records);
   const design = fromRows(parts, rows);
   const { content, marks } = newer === undefined ? { content: design, marks: {} } : apartMarks(design);
-  return { ...project, content: { ...content, ...lists, ...(newer === undefined ? {} : { integrationNewer: newer }) }, parts, rows, records, newer, marks };
+  const whole = { ...content, ...lists, ...(newer === undefined ? {} : { integrationNewer: newer }) };
+  return { ...project, content: standing ? asGoverned(whole, standing) : whole, parts, rows, records, newer, marks, standing };
 }
 
 async function write(c: Connection, id: string, held: Pick<Held, 'parts' | 'rows' | 'records' | 'newer' | 'marks'>, content: Content): Promise<void> {
@@ -208,6 +221,23 @@ async function write(c: Connection, id: string, held: Pick<Held, 'parts' | 'rows
       on conflict (project_id, kind, id) do update set data = excluded.data`, [id, put.map((r) => r.kind), put.map((r) => r.id), put.map((r) => r.data)]);
   }
 }
+
+/** What identifies the content that is held. Of a governed project the rules, decisions and commits it was read with belong to it. */
+const revisionHeld = (held: Held): string => (held.standing ? revisionGoverned(held.content, held.standing) : revisionOf(held.content));
+const revisionGoverned = (content: Content, standing: Standing): string => revisionOf({ ...content, ' governed': numbersOf(standing) });
+
+const RECORD_TABLES = new Set<string>(RECORD_PARTS.flatMap((k) => (Object.hasOwn(TABLES, k) ? [TABLES[k].table] : [])));
+/** Without the records, which no save writes in a governed project. */
+const withoutRecords = (held: Held): Held => ({
+  ...held, parts: held.parts.filter((p) => !(RECORD_PARTS as readonly string[]).includes(p.name)),
+  rows: Object.fromEntries(Object.entries(held.rows).map(([t, rows]) => [t, RECORD_TABLES.has(t) ? [] : rows])),
+});
+
+/** Of a refusal that was recorded: the connection is fine, and there is no use in trying again. */
+class Refused extends Error {}
+
+/** `refused`: the server refused an act, which is recorded, and nothing else was written. */
+interface Published { revision: string; stamp: string; extras: Content; refused?: string }
 
 /** Someone else got in between: start over, and see what they did. */
 const OVERTAKEN = new Set<unknown>(['40001', '40P01', '23505']);
@@ -256,18 +286,23 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
   }
 
   private async readStamp(c: Connection) {
-    return (await c.query((await hasRecords(c)) ? READ_STAMP_WITH_RECORDS : READ_STAMP, [this.name])).rows[0].stamp as string;
+    const stamp = (await c.query((await hasRecords(c)) ? READ_STAMP_WITH_RECORDS : READ_STAMP, [this.name])).rows[0].stamp as string;
+    const standing = await standingOf(c, this.name);
+    // A right that is taken away changes no row of the project, but it is an event.
+    return standing ? `${stamp}:${standing.events}` : stamp;
   }
 
   private give(held: Held): Stored {
     const unknown = unknownIn(held.content);
     // As it is, of whatever shape: `checked` looks at it.
-    return { project: held.content as unknown as StoredProject, revision: revisionOf(held.content), ...(Object.keys(unknown).length ? { unknown } : {}) };
+    return { project: held.content as unknown as StoredProject, revision: revisionHeld(held), ...(Object.keys(unknown).length ? { unknown } : {}) };
   }
 
   private explain(e: unknown, doing: 'read' | 'save'): unknown {
     switch (sqlState(e)) {
       case '42501': return new Error(doing === 'save' ? `Nothing was written. The account "${this.options.user}" may read this project but not change it.` : `The account "${this.options.user}" may not read the ICD Workbench tables. Ask whoever runs the database for access.`);
+      // Names are unique among all projects, also those that are governed and hidden from this account.
+      case '23505': return (e as { constraint?: string }).constraint !== 'projects_name_key' ? e : new Error(`Nothing was written. There is a project named ${this.name} in this database already, which the account "${this.options.user}" may not see. Choose another name, or ask the project manager for a right in it.`);
       case '55P03': return new Error('Someone else is saving to this project. Try again in a moment.');
       default: return e;
     }
@@ -301,6 +336,8 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       if (format < TABLES_NEEDED) return undefined;
       // Nobody has a project open that is not there yet.
       const stored = units ? (await c.query(`select format from ${SCHEMA}.projects where name = $1`, [this.name])).rows[0]?.format as number | undefined : undefined;
+      // One that is governed is closed to those versions already.
+      if (stored !== undefined && isGoverned(stored)) return undefined;
       const asked = [...(records && format < TABLES_FORMAT ? [NEW_TABLE] : []), ...(stored !== undefined && stored < FORMAT_NEWER ? [NEW_VARIABLES] : [])];
       return asked.length ? asked.join('\n\n') : undefined;
     }).catch((e) => { throw this.explain(e, 'save'); });
@@ -315,6 +352,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
         try {
           // The table is made in the transaction of the save, so that a save that is refused changes nothing.
           const saved = await transaction(c, upgrade ? '' : WRITE, () => this.publish(c, own, base, unknown, upgrade));
+          if (saved.refused !== undefined) throw new Refused(saved.refused);
           this.stamp = saved.stamp;
           this.extras = saved.extras;
           return (this.known = saved.revision);
@@ -327,7 +365,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     }).catch((e) => { throw this.explain(e, 'save'); });
   }
 
-  private async publish(c: Connection, own: Content, base: string, unknown: Content | undefined, upgrade: boolean): Promise<{ revision: string; stamp: string; extras: Content }> {
+  private async publish(c: Connection, own: Content, base: string, unknown: Content | undefined, upgrade: boolean): Promise<Published> {
     await needTables(c);
     // Locks the project, so that of two saves at once the second waits, and then finds itself overtaken.
     const held = await read(c, this.name, 'for update');
@@ -337,12 +375,13 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     let target: Content = { ...plain(extras), ...own };
     // What is stored in a newer format is not part of what was read, and is not written.
     if (held?.newer !== undefined) target = { ...apartMarks(target).content, integrationNewer: held.newer };
-    const revision = revisionOf(target);
-    const current = held ? revisionOf(held.content) : EMPTY;
+    const revision = held?.standing ? revisionGoverned(target, held.standing) : revisionOf(target);
+    const current = held ? revisionHeld(held) : EMPTY;
     if (revision !== current) {
       if (current !== base) throw new ConflictError(held && this.give(held));
       if (held?.newer !== undefined ? holdsIntegration(target) : target.integrationNewer !== undefined) throw new Error('Nothing was written. This project has integration data made by a newer version of ICD Workbench, which was never read here, so it cannot be written again.');
       if (holdsIntegration(target) && !(await hasRecords(c))) throw new NoTable();
+      if (held?.standing) return this.publishGoverned(c, held, held.standing, target, revision);
       // It never goes back: what was stored with a unit or a path may still be asked for.
       const format = Math.max(held?.format ?? FORMAT, FORMAT, holdsNewer(target) ? FORMAT_NEWER : 0);
       const id = held?.id ?? ((await c.query(`insert into ${SCHEMA}.projects (name, format) values ($1, $2) returning id`, [this.name, format])).rows[0].id as string);
@@ -350,6 +389,37 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       await c.query(`update ${SCHEMA}.projects set format = $2, saved_at = now(), saved_by = current_user where id = $1`, [id, format]);
     }
     return { revision, stamp: await this.readStamp(c), extras: unknownIn(target) };
+  }
+
+  /** A save of a governed project: the edits go into the working copy, and what was done is asked of the server. All of it, or none. */
+  private async publishGoverned(c: Connection, held: Held, standing: Standing, target: Content, revision: string): Promise<Published> {
+    const told = tell(held.content, target);
+    if (told.refused !== undefined) throw new Error(`Nothing was written. ${told.refused}`);
+    const { acts, edit } = told;
+    const edits = editsIn(held.content, edit);
+    if (edits && !standing.mayEdit) throw new Error(`Nothing was written. This project is governed, and the account "${this.options.user}" has no right to edit it. Your edits are still in the workbench.`);
+    const bad = unstorable(acts.map((a): Part => ({ name: a.kind === 'commit' ? `The commit ${a.record.rev}` : a.kind === 'decide' ? 'The accepted warning' : a.kind === 'release' ? 'The release' : 'The approval', kind: 'value', value: JSON.stringify(a) })), {});
+    if (bad) throw new Error(`Nothing was written. ${bad} holds a character that a PostgreSQL database cannot store (NUL, or half of a two-part character). Remove it and save again.`);
+    await c.query('savepoint before');
+    try {
+      // Before the acts: whoever wrote the edits of a commit is an author of it, and not of the next one.
+      if (edits) {
+        await write(c, held.id, withoutRecords(held), workingCopy(edit));
+        await c.query(`update ${SCHEMA}.projects set format = $2 where id = $1`, [held.id, GOVERNED_FROM + Math.max(held.format, FORMAT, holdsNewer(target) ? FORMAT_NEWER : 0)]);
+      }
+      await perform(c, standing, acts);
+    } catch (e) {
+      if (!(e instanceof ActRefused)) throw e;
+      await c.query('rollback to savepoint before');
+      const left = edits ? ' Your edits are still in the workbench, and not stored.' : '';
+      if (e.index > 0) throw new Error(`${e.message}${left}`);
+      // The server recorded the attempt, and that went with the edits. Asked again without them, it gives the same answer, and that is kept.
+      return { revision: '', stamp: '', extras: {}, refused: await perform(c, standing, acts.slice(0, 1)).then(() => { throw new Error('Nothing was written. The server gave two answers. Try again.'); }, (again) => { if (again instanceof ActRefused) return `${again.message}${left}`; throw again; }) };
+    }
+    const now = (await read(c, this.name))!;
+    // The server puts in its own time, and the account for the name. Then what is stored is not what was handed in, and the next look brings it.
+    const alike = revisionOf(now.content) === revisionOf(target);
+    return { revision: alike ? revisionHeld(now) : revision, stamp: alike ? await this.readStamp(c) : '', extras: unknownIn(target) };
   }
 
   watch(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void } {

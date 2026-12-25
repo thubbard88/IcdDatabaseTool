@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../src/model/types';
 import { prepareSave } from '../src/extension/prepareSave';
@@ -143,4 +145,12 @@ it('works out the state of a release from its place, and leaves the records alon
 
 it('knows what the working copy is', () => {
   expect(Object.keys(workingCopy({ signals: [], history: [], approvals: [], nextRelease: '1', unknownThing: 1 }))).toEqual(['signals', 'nextRelease', 'unknownThing']);
+});
+
+it('never calls anything tamper-proof in what people read: the administrator of a database can change it all', () => {
+  const root = resolve(__dirname, '..');
+  const texts = ['README.md', 'CHANGELOG.md', 'package.json', ...['src', 'docs'].flatMap((d) => readdirSync(join(root, d), { recursive: true, encoding: 'utf8' }).map((f) => join(d, f)))]
+    .filter((f) => /\.(md|json|tsx?|sql|html)$/.test(f) && !f.startsWith(join('docs', 'design')));
+  expect(texts.length).toBeGreaterThan(100);
+  expect(texts.filter((f) => /tamper/i.test(readFileSync(join(root, f), 'utf8')))).toEqual([]);
 });

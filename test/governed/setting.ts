@@ -1,0 +1,81 @@
+import { randomBytes } from 'node:crypto';
+import type { Project } from '../../src/model/types';
+import { FORM } from '../../src/storage/names';
+import { connect } from '../../src/storage/postgresDriver';
+import { protectionScript } from '../../src/storage/postgresProtection';
+import { setUpTables, type Connection } from '../../src/storage/postgresRepository';
+import { EMPTY } from '../../src/storage/repository';
+import { checksum } from '../../src/webview/lib/sha256';
+import { sampleProject } from '../../src/webview/model/sample';
+import { postgresStorage, real, type Server } from '../postgresServer';
+
+/** A database with the protection, and people with an account each, for the tests of governed projects. */
+
+export const PEOPLE = ['manager', 'ann', 'bob', 'rita', 'rolf', 'max', 'eve'] as const;
+export type Who = (typeof PEOPLE)[number];
+export type Answer = { ok: boolean; why?: string; event?: number };
+export type Setting = Awaited<ReturnType<typeof setting>>;
+
+export const codeOf = (work: Promise<unknown>) => work.then(() => 'done', (e) => (e as { code: string }).code);
+
+/** `change`: for a fault put into the script. */
+export async function setting({ before = async (_c: Connection, _as: (name: string) => string) => {}, change = (sql: string) => sql } = {}) {
+  const run = randomBytes(4).toString('hex');
+  const as = (name: string) => `${name}_${run}`;
+  const server: Server = await real();
+  const c = await server.connect();
+  const password = randomBytes(12).toString('hex');
+  const at = {} as Record<Who, Connection>;
+  const stop = async () => {
+    for (const x of Object.values(at)) x.close();
+    c.close();
+    const names = [...PEOPLE, 'icd_members', 'icd_owner'].map(as);
+    const there = (await server.sql('select rolname::text as n from pg_roles where rolname = any ($1::text[])', [names])).map((r) => r.n);
+    if (there.length) { await server.sql(`drop owned by ${there.join(', ')} cascade`); await server.sql(`drop role ${there.join(', ')}`); }
+    await server.stop();
+  };
+  // Accounts belong to the whole server, so each run has names of its own.
+  const own = (sql: string) => sql.replace(/\bicd_(owner|members)\b/g, (x) => as(x));
+  try {
+    await setUpTables(c);
+    await c.query(PEOPLE.map((x) => `create role ${as(x)} login password '${password}';`).join('\n'));
+    await before(c, as);
+    await c.query(own(change(protectionScript())));
+    await c.query(`grant ${as('icd_members')} to ${PEOPLE.map(as).join(', ')}`);
+    for (const x of PEOPLE) at[x] = await connect(server.at('', as(x)), password, { encryption: 'auto' });
+  } catch (e) { await c.query('rollback'); await stop(); throw e; }
+
+  const rows = async (who: Who, sql: string, values?: unknown[]) => (await at[who].query(sql, values)).rows;
+  const call = async (who: Who, f: string, ...values: unknown[]) => (await rows(who, `select icd_governed.${f}(${values.map((_, i) => `$${i + 1}`)}) as a`, values))[0].a as Answer;
+  /** "denied", or how many rows a statement changed: under row security a refusal can be silent. */
+  const attempt = async (who: Who, sql: string, values?: unknown[]) => {
+    try { return (await at[who].query(`with x as (${sql} returning 1) select count(*)::int as n from x`, values)).rows[0].n as number; } catch (e) { return (e as { code: string }).code === '42501' ? 'denied' : Promise.reject(e); }
+  };
+  const state = async (p: number) => (await server.sql('select * from icd_governed.projects where project_id = $1', [p]))[0] as { commit_no: number; checksum: string; policy_no: number; decisions_no: number };
+  const events = async (p: number, action: string) => (await server.sql('select data from icd_governed.events where project_id = $1 and action = $2 order by number', [p, action])).map((r) => r.data as Record<string, any>);
+  const commit = async (p: number, who: Who, name: string) => {
+    const now = (await server.sql(`select value from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [p]))[0].value as { signals: object[] };
+    const next = { ...now, signals: now.signals.map((s, i) => (i ? s : { ...s, description: name })) };
+    return call(who, 'commit', p, (await state(p)).commit_no, JSON.stringify({ id: name, rev: name, format: FORM, message: name, design: checksum(next) }), JSON.stringify(next));
+  };
+  const approve = async (p: number, who: Who, role: string) => { const s = await state(p); return call(who, 'approve', p, s.commit_no, s.checksum, s.policy_no, s.decisions_no, role); };
+  const release = async (p: number, who: Who, label: string) => { const s = await state(p); return call(who, 'release', p, s.commit_no, s.checksum, s.policy_no, label, '{"errors":0,"warnings":0}', 'test'); };
+  const right = (p: number, who: Who, what: string, role = '', give = true) => call('manager', 'set_right', p, as(who), what, role, give, 'test');
+  const usualRights = async (p: number) => {
+    for (const [who, what, role] of [['ann', 'edit'], ['bob', 'edit'], ['rita', 'review', 'Systems'], ['rolf', 'review', 'Safety'], ['max', 'release'], ['eve', 'read']] as [Who, string, string?][]) {
+      const answer = await right(p, who, what, role);
+      if (!answer.ok) throw new Error(answer.why);
+    }
+  };
+  const project = async (given?: Project) => {
+    const s = postgresStorage(server);
+    await s.open().save(given ?? { ...sampleProject(), approvalRecords: [{ role: 'Systems', name: 'Rita', date: '2026-01-01', revision: 'r1', checksum: 'x' }] }, EMPTY);
+    return { id: Number((await server.sql('select id from icd_workbench.projects where name = $1', [s.path]))[0].id), name: s.path };
+  };
+  const governed = async (given?: Project) => {
+    const made = await project(given);
+    await server.sql(`select icd_governed.govern($1, $2, array['Systems', 'Safety'], false, 'test')`, [made.id, as('manager')]);
+    return made;
+  };
+  return { server, at, as, own, rows, call, attempt, state, events, commit, approve, release, right, usualRights, project, governed, stop };
+}

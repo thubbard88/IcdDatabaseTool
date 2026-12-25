@@ -1,6 +1,6 @@
 # Governed projects: who may approve and release, and records that stay
 
-The security design for issues #181 (reviewers whose identity is checked, separate rights to edit and to approve) and #182 (releases and audit history protected against changes). **Nothing of it is in the product.** The riskiest part, the rules on the server, has been tried: [test/governed](../../test/governed/governed.sql) holds a prototype in SQL and its tests.
+The security design for issues #181 (reviewers whose identity is checked, separate rights to edit and to approve) and #182 (releases and audit history protected against changes). **Nobody sees any of it yet.** Steps 3 and 4 are built: the rules on the server are the script in [postgresProtection.ts](../../src/storage/postgresProtection.ts), the connector uses its functions, and [test/governed](../../test/governed/governed.test.ts) tries both on a real server. Nothing in the workbench runs the script or makes a project governed. That is step 5.
 
 **In short.** A project in a PostgreSQL database can be made *governed*. Everyone then has rights in that project by the account they sign in with, and the server checks them. Editors go on writing the working copy as now. Commits, approvals, releases, accepted warnings, rules and rights can only be changed through functions on the server, which check who is calling, write down what happened, and never change what was written before. A project in a folder cannot have this: there, protected branches in Git do part of it.
 
@@ -65,6 +65,7 @@ Checked against format 4 (`origin/work/format-4`).
 | `project_parts` holds the committed design, the needed approvals and the blocking rule beside harmless values such as the draft of a commit message | A right to a table is a right to all its rows | Row security by the name of the part |
 | A row in `project_parts` says in which form a collection is held | Whoever may write the row `baselines` can have the workbench read releases of their own making, without touching the table `baselines` | The same: these names are closed as well |
 | `delete from projects` removes everything with it | The rights on the other tables are not asked | A governed project cannot be removed, except by an administrator who takes it out first |
+| Targets, signal bindings and configurations have a table of their own since format 4 of the tables | They are in no commit, checksum, approval or release ([signal-bindings.md](signal-bindings.md)) | They belong to the working copy: writing them needs the right to edit, ends no approval, and makes nobody an author of the design |
 | The views read as their owner | **Row security does not hold for them: an editor of project A sees messages of project B.** Shown in the prototype | Views get `security_invoker`. `create or replace view` in a later form of the tables may take it off again, so protection runs again after each change of the tables, and the server looks (2.7) |
 | The tables belong to whoever pressed "create" | An owner is not held by row security and can switch it off | They belong to an account nobody can sign in with |
 | `saved_by` is written by the workbench | It can hold any name | The server fills it in |
@@ -82,7 +83,7 @@ Two layers:
 - The account is `session_user`, which is who signed in. No setting and no `set role` changes it.
 - **The server must have asked for proof.** PostgreSQL 16 and later say how a session signed in (`system_user`), and say nothing when the server lets a name in unchecked ("trust"). Such a session has no rights in a governed project, not even to read. Tried by hand.
 - A right names the account and its internal number. When an account is removed and a new person gets the same name, the right does not count.
-- Administrators, and accounts that can create accounts, cannot be given rights in a project. They use a second account for that work.
+- Administrators, accounts that can create accounts, copy the whole server or reach its files or programs, and whoever may act for the owner of the database, cannot be given rights in a project. They use a second account for that work.
 - Everyone needs an account of their own. A connection pool that signs in for everybody makes all people one person, so it cannot be used with this.
 - Passwords stay in the secret storage of the editor. A server can check them against the directory of an organisation (LDAP) without a change here. Certificates per person and Kerberos need work in the connector and are not part of this.
 
@@ -114,7 +115,9 @@ and while it is not revoked.
 - **Self-approval.** The authors of a commit are who made it, and every account that wrote to the working copy since the commit before. Nobody in either group since the last release can approve, unless the rules of the project allow it.
 - **A release takes its content from the database**, not from the caller. It needs every approval, a label that was never used (capitals and spaces at the ends make no difference), and a design that still has its checksum.
 - A next release adds a row. The one before stays as it is, to the letter.
-- The rules must name at least one approval.
+- The rules must name at least one approval, and a project always has a project manager.
+- A record that the workbench could not read is refused, as it would stay for good.
+- **One save, all or nothing.** The connector writes the edits and calls the functions in one transaction. When the server refuses one of them, nothing of that save is stored: the edits stay unsaved in the workbench, with the reason. The refusal is recorded when it was the first act of the save. When an earlier act of the same save went through, the refusal is undone with it.
 - Approving and releasing take effect at once, not with the next **Save**. A release cannot be withdrawn any more, only followed by another. The screens have to say so.
 
 ### 2.5 The records
@@ -142,7 +145,9 @@ So the last number and sum go into the manifest of each exported release and int
 | The workbench cannot tell its rights | It opens read-only |
 | A table without row security, a view that shows all projects, a person above the rules with a right in the project, a rule switched off | Approvals and releases are refused, and the reason names it |
 | PostgreSQL older than 16 | A project cannot be made governed. Others work as now |
-| An older version of the workbench | Is shut out by the version of the tables. With direct SQL it could do no more than anyone |
+| An older version of the workbench | Is shut out of this project by its number: 1000 is added to the format of a governed project, which an older version takes for a newer form. The tables keep their version, so it goes on with the other projects in the database. With direct SQL it could do no more than anyone |
+| Rules in a newer form than this version knows | The project is left alone, and the message says to update |
+| A trigger, rule, right or function of the protection was changed or added | Approvals and releases are refused, and the reason names it, until an administrator runs `protect()` again |
 
 ### 2.8 Screens
 
@@ -198,57 +203,67 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 
 ## 5. What was tried
 
-`test/governed/governed.test.ts`, 24 tests, on PostgreSQL 17.7 over the real driver, each person with an account and password of their own. It passes with the tables of `main` and with those of format 4. It is skipped without a real server. CI has one.
+`test/governed`, on PostgreSQL 16.16, 17.7 and 18.7 over the real driver, each person with an account and password of their own. CI has the same three. Without a real server it is skipped.
+
+| File | |
+|---|---|
+| `governed.test.ts` | Each account, with the functions and with SQL of its own |
+| `connector.test.ts` | The same people through the connector and the session, from an edit to a release |
+| `managed.test.ts` | Set up by an administrator who is not a superuser, but may create accounts and owns the database |
 
 Shown, with the functions and with SQL of the person's own:
 
 - An editor cannot approve, release, set rules or give rights. Neither they nor a reviewer, release manager or reader can change, remove or add a commit, approval, release or event, or remove the project. That holds even with the grants from today's guide, and with PostgreSQL's own role for writing all tables.
-- An approval stops counting in each of the cases in 2.4.
+- An approval stops counting in each of the cases in 2.4, also when the design goes back to what was approved.
 - One project is not visible from another, in every table and view.
+- A save with edits and a refused act stores nothing, keeps the edits, and says what was refused.
+- An LRU and a bus get new names, are saved and committed. (`oldNames` holds the names from before LRUs had IDs. A rename does not touch it.)
+- An ordinary project beside a governed one is stored to the byte as in a database without the protection.
 - The other statements marked "tried" above.
 
-25 faults were put into the SQL, one at a time. For 21 a test failed. The other four:
+**Found on the way, and closed.** The prototype let an editor move a record from another project into this one without counting as an author. An account with today's `grant all` could empty a table, or add a trigger to it that then ran with the rights of the owner.
+
+55 faults were put into the script and the connector, one at a time. For 52 a test failed, for four of them only after a test was added. The other three:
 
 | Fault | |
 |---|---|
 | The rule against removing a project | A second barrier held |
-| The guard on the event table | Row security held. A test for the guard alone was added, and fails without it |
+| The number of the account in one of its two places | The other place held. With both gone a test fails |
 | The fixed search path of the functions | All names in them are written in full, so it is a second barrier. No test shows it |
-| Sessions that gave no proof of who they are | Needs a server set up to let one in. Tried by hand, not by a test |
 
-Time for 1080 signals and a design of 2.5 MB, server on the same computer: commit 0.3 s, approve 3 ms, release 0.4 s, verify 0.3 s. A save of one change took 85 ms, against 73 ms without the protection.
+Time in the prototype, for 1080 signals and a design of 2.5 MB, server on the same computer: commit 0.3 s, approve 3 ms, release 0.4 s, verify 0.3 s. A save of one change took 85 ms, against 73 ms without the protection. Not measured again since.
 
-**Not tried:** `pg_dump` and restore, for want of the program for this version. PostgreSQL 16 and 18. A managed service, where the administrator is not a full one. The embedded engine of the other tests, which has no sign-in. Nobody outside has reviewed the rules. That should happen before the word "protected" appears in the product.
+**Not tried:** `pg_dump` and restore of a governed project (step 6). A managed service: only an administrator with fewer rights on a server of our own. The embedded engine of the other tests, which has no sign-in. Nobody outside has reviewed the rules. That should happen before the word "protected" appears in the product.
 
 ## 6. Acceptance lines
 
-"P" is shown by the prototype, and has to be shown again in the product. The number is the step.
+The number is the step. Lines of steps 3 and 4 name their tests in `test/governed`. "C" is `connector.test.ts`, and the others are in `governed.test.ts`.
 
 ### #181
 
 | Line | Test |
 |---|---|
-| Unauthorized approval fails with direct access | P. *cannot approve, release, change the rules or give rights*; *changes the working copy with SQL, and nothing that is recorded* (4) |
-| Self-approval fails when not allowed | P. *is not for one's own work, also when another person committed it* (4) |
-| Bypass of a release fails | P. *is only for what was seen*, *refuses approvals and releases while a protection is off*, *lets a revocation win* (4) |
-| Editing the candidate or the rules invalidates approvals | P. *does not count after a new commit, other rules, another decision, a revocation or the loss of the right* (4) |
-| Revocation and rejected actions are traceable | P, with the limit in 2.5. The server log is a setting: guide, tried by hand (4) |
+| Unauthorized approval fails with direct access | *cannot approve, release, change the rules or give rights*; *changes the working copy with SQL, and nothing that is recorded* (4) |
+| Self-approval fails when not allowed | *is not for one’s own work, also when another person committed it*, *counts whoever moves a record in from another project as an author* (4) |
+| Bypass of a release fails | *is only for what was seen*, *refuses approvals and releases while a protection is off*, *lets a revocation win over a release that began before it*, C *keeps the edits and says what was refused* (4) |
+| Editing the candidate or the rules invalidates approvals | *does not count after a new commit, other rules, another decision, a revocation or the loss of the right* (4) |
+| Revocation and rejected actions are traceable | *cannot approve, release, change the rules or give rights* reads the refusals back, and C *takes an approval back, and keeps that it was given*, with the limit in 2.5. The server log is a setting: guide, tried by hand (4) |
 | Read-only users see a fitting screen | Screen tests with each set of rights (2) |
-| Role changes and failed sign-in fail closed | P for rights and for a new account with an old name (4). Screen and session tests for a refused password and unknown rights (2) |
-| Old projects keep a mode without this, and no identity is invented | P. *leaves a project without rules as it was*, *from before does not count* (4). Move the sample of each old format, and compare every earlier record (5) |
+| Role changes and failed sign-in fail closed | *gives no right to a new login with the name of an old one*, *counts for nothing in a session that gave no proof of who it is* (4). Screen and session tests for a refused password and unknown rights (2) |
+| Old projects keep a mode without this, and no identity is invented | *leaves a project without rules as it was*, *from before does not count*, C *beside it, an ordinary project is stored to the byte* (3, 4). Move the sample of each old format, and compare every earlier record (5) |
 | Together with the work on protected releases | This page |
 
 ### #182
 
 | Line | Test |
 |---|---|
-| Direct writes cannot alter releases or audit records, also by other ways | P. As above, and *is still held when given the rights to all tables*, *cannot become someone else* (4). The present connector, the last released extension, and SQL (5) |
-| Access across projects fails | P. *shows one project to nobody who has rights in another only*, over every table and view there is, so that a new one is included (4) |
-| A next release keeps the exact earlier one | P. *keeps a release to the letter* (4) |
+| Direct writes cannot alter releases or audit records, also by other ways | As above, and *is still held when given the rights to all tables*, *cannot become someone else* (4). The present connector, the last released extension, and SQL (5) |
+| Access across projects fails | *shows one project to nobody who has rights in another only*, over every table and view there is, so that a new one is included (4) |
+| A next release keeps the exact earlier one | *keeps a release to the letter*, C *goes from an edit to a release* (3, 4) |
 | Restore and replay show traceability | Back up, restore on the same and on another server, `verify`, confirm accounts. Rights and rules worked out from the events are those that hold (6) |
-| Changes are detected | P. *shows a change to a release, an event or the history* (4) |
-| Audit records can be queried by themselves | P reads them with SQL and checks the export without the database. The same from the command line tool (6) |
-| No claim of tamper-proofness | P shows the limit: *does not show it once all sums were worked out again*. A test that the texts of the product do not use the word (4) |
+| Changes are detected | *shows a change to a release, an event or the history* (4) |
+| Audit records can be queried by themselves | *does not show it once all sums were worked out again* reads them with SQL and checks the export without the database (4). The same from the command line tool (6) |
+| No claim of tamper-proofness | The same test shows the limit. *never calls anything tamper-proof* in `test/acts.test.ts` (4) |
 
 ## 7. Steps
 
@@ -259,8 +274,8 @@ Each can be merged by itself. Until step 5 nobody sees a governed project.
 | 1 | **Folders and Git.** The guide of section 3, and a command that checks that commits and releases were only added since another state. Names on screen are called recorded names | Nothing |
 | 2 | **Read-only.** The connector says what the account may do. The screens go by it. Useful at once with the readers of today | Format 4 on `main` |
 | 3 | **Built, and used from step 4 on** (`src/storage/acts.ts`). **Records apart from the working copy.** The connector tells a new commit, approval, release or decision from an edit. The state of a release is worked out. Ordinary projects are stored as now | 2 |
-| 4 | **The protection in the database**, from the prototype, as a script an administrator can read before running it. Its own version number. Tests on PostgreSQL 16, 17 and 18. The connector uses the functions | 3, decisions 1 to 4 |
-| 5 | **Moving a project over**, rights, rules and events on screen, earlier approvals marked | 4 |
+| 4 | **Built, and used from step 5 on** (`src/storage/postgresProtection.ts`, `src/storage/postgresGoverned.ts`). **The protection in the database**, from the prototype, as a script an administrator can read before running it. Its own version number. Tests on PostgreSQL 16, 17 and 18. The connector uses the functions | 3, decisions 1 to 4 |
+| 5 | **Moving a project over**, rights, rules and events on screen, earlier approvals marked. A reason asked for when an approval or a decision is taken back: until then the record says that none was asked for | 4 |
 | 6 | **Audit export and check** in the workbench and the command line tool. The last sum in the release manifest. Backup and restore with their tests. Guide | 5 |
 | 7 | **A review by someone else**, with the rights of an editor and the aim to approve. Then the texts of the product | 6, decision 5 |
 
