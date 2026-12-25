@@ -194,11 +194,12 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
 
       {exporting && isDbcBus(bus) && <ExportDbc bus={bus} onClose={() => setExporting(false)} />}
 
+      <UnsentOn bus={bus.name} />
+
       <Panel title="Bus loading" hint={HINTS.load} actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
         <LoadFigure bus={bus} load={load} unverified={!!schedule?.problems.length} />
         {schedule && <ScheduleHead bus={bus} schedule={schedule} />}
         {schedule ? <WordSchedule bus={bus} load={load} schedule={schedule} target={target} byMessage={byMessage} /> : byMessage}
-        <UnsentOn bus={bus.name} />
         {load.rows.length === 0 && (
           <div className="secondary" style={{ fontSize: 13, padding: '8px 10px' }}><p>No messages are assigned to this bus yet.</p><p>Whether its capacity is enough is not known until there are.</p></div>
         )}
