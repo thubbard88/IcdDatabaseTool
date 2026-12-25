@@ -83,7 +83,7 @@ describe('the page of a definition on Messages', () => {
     open(projectOf(s.d));
     const bar = () => [...document.querySelectorAll('.edit-bar [role=group] button')].map((x) => x.textContent);
     go('messages', s.d.messages[0].id);
-    expect(bar()).toEqual(['Edit message for all 2 LRUs', 'Change signals for all 2 LRUs', 'Delete message of ADC-L']);
+    expect(bar()).toEqual(['Edit message for all 2 LRUs', 'Add or remove signals for all 2 LRUs', 'Delete message of ADC-L']);
     expect(screen.getByText('AirData_Status 1.2 is released. A change to it goes into a new revision.')).toBeTruthy();
     expect(screen.getByText(/^From here down: the message as ADC-L sends it/).textContent).toContain('those of AirData_Status 1.2, so a change of them is for ADC-L and ADC-C.');
     press('Edit message for all 2 LRUs');
@@ -91,9 +91,9 @@ describe('the page of a definition on Messages', () => {
     expect(screen.getByRole('link', { name: 'Set ID or rate on ADC-C' })).toBeTruthy();
     // The only one on a working revision.
     go('messages', one.id);
-    expect(bar()).toEqual(['Edit message for ADC-R', 'Change signals for ADC-R', 'Delete message of ADC-R']);
+    expect(bar()).toEqual(['Edit message for ADC-R', 'Add or remove signals for ADC-R', 'Delete message of ADC-R']);
     expect(screen.queryByText(/A change to it goes into a new revision/)).toBeNull();
-    press('Change signals for ADC-R');
+    press('Add or remove signals for ADC-R');
     expect(screen.getByRole('heading', { name: 'Signals in AirData_Status 1.3 for ADC-R' })).toBeTruthy();
   });
   it('opens the form that the side bar asks for, also with the LRUs in the name of the button', async () => {
@@ -113,7 +113,7 @@ describe('the page of a definition on Messages', () => {
     const [m] = p.messages;
     expect(tree().getAllByRole('button', { name: m.name })).toHaveLength(1);
     expect(document.querySelector('.definition-page')).toBeNull();
-    expect([...document.querySelectorAll('.edit-bar [role=group] button')].map((x) => x.textContent)).toEqual(['Edit message', 'Change signals', 'Delete message']);
+    expect([...document.querySelectorAll('.edit-bar [role=group] button')].map((x) => x.textContent)).toEqual(['Edit message', 'Add or remove signals', 'Delete message']);
     go('messages', undefined, { definition: view.design.definitions[1].revisions[0].id.replace(/-R.*$/, '') });
     expect(document.querySelector('.definition-page')).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: p.messages[1].name })).toBeTruthy();
@@ -159,7 +159,7 @@ describe('an edit made below the page', () => {
     s.d.signals.push({ ...copy(s.d.signals[0]), id: 'ICD-SIG-7001', name: 'Extra_Signal' });
     open(projectOf(s.d));
     go('messages', s.messages[0]);
-    press('Change signals for all 3 LRUs');
+    press('Add or remove signals for all 3 LRUs');
     press('Add Extra_Signal');
     expect(screen.queryByText(/^Added Extra_Signal/)).toBeNull();
     press('Back', screen.getByRole('dialog'));

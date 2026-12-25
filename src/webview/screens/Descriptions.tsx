@@ -6,7 +6,7 @@ import { NEED_EDIT } from '../components/descriptions/Needs';
 import { ENTRY_EDIT } from '../components/descriptions/EntryForm';
 import '../components/descriptions/descriptions.css';
 import { InterfaceEditor, NEW_INTERFACE } from '../components/instances/InterfaceEditor';
-import { Ways, type Way } from '../components/descriptions/Ways';
+import { Ways, WAY_LABEL, type Way } from '../components/descriptions/Ways';
 import { TypeEditor } from '../components/interfaces/TypePanel';
 import { ImportPackage } from '../components/library/ImportPackage';
 import { Page, Panel } from '../components/ui';
@@ -48,6 +48,8 @@ export function Descriptions({ target }: ScreenProps) {
   // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
   const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
   const form = useRef<HTMLDivElement>(null);
+  /** The way whose form is open. The others are not offered beside it: "Add a description" leads back to them. */
+  const way = adding === 'choose' ? undefined : adding;
   const add = (what: Adding | undefined) => leaving(() => setAdding(what), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
   return (
     <Page>
@@ -55,25 +57,24 @@ export function Descriptions({ target }: ScreenProps) {
       <div className="desc-columns">
         <nav className="desc-list" aria-label="LRU descriptions">
           <h2>LRU descriptions</h2>
+          <button type="button" className="btn" aria-expanded={!!adding} onClick={() => add(adding === 'choose' ? undefined : 'choose')}>Add a description</button>
           <DescriptionList all={all} open={adding ? undefined : x} onOpen={choose} />
-          <button type="button" className="btn" aria-expanded={!!adding} onClick={() => add(adding ? undefined : 'choose')}>Add a description</button>
         </nav>
         <div ref={page} tabIndex={-1} className="desc-main">
           {adding || !all.length ? (
             <div className="stack">
               {!all.length && <div><StepOf step={1} /><h1>LRU descriptions</h1><p className="lede">What the specification of each LRU says, entered before anything is connected. No bus and no other LRU is needed.</p></div>}
               {named && !all.length && <Gone target={target!} />}
-              <Panel title="Add a description" note="What each way brings and needs">
+              <Panel title={way ? WAY_LABEL[way] : 'Add a description'} note={way ? undefined : 'What each way brings and needs'}>
                 <div className="stack">
-                  <Ways
-                    // A second press of the way that is open goes to its form. Hiding it would take away what was come for.
-                    open={adding} onForm={(way) => (adding === way ? form.current?.querySelector<HTMLElement>('input, select, textarea')?.focus() : add(way))}
+                  {!way && <Ways
+                    onForm={add}
                     onSheets={() => leaving(() => beginSheets(view.project, { opening, folder: source.folder }, { screen: 'descriptions' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT)}
-                  />
+                  />}
                   <div ref={form} className="stack">
-                  {adding === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => setAdding(undefined)} onApplied={(id) => open({ type: id, tab: 'ports' })} />}
-                  {adding === 'interface' && <InterfaceEditor view={view} onCancel={() => setAdding(undefined)} onDone={(id, text) => open({ interface: id }, text)} />}
-                  {adding === 'package' && <ImportPackage view={view} onCancel={() => setAdding(undefined)} onDone={(id, revision, text) => open({ interface: id, revision }, text)} />}
+                  {way === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => setAdding(undefined)} onApplied={(id) => open({ type: id, tab: 'ports' })} />}
+                  {way === 'interface' && <InterfaceEditor view={view} onCancel={() => setAdding(undefined)} onDone={(id, text) => open({ interface: id }, text)} />}
+                  {way === 'package' && <ImportPackage view={view} onCancel={() => setAdding(undefined)} onDone={(id, revision, text) => open({ interface: id, revision }, text)} />}
                   </div>
                 </div>
               </Panel>

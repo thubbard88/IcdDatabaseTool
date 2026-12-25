@@ -123,7 +123,7 @@ describe('taking a signal out of a message on an analog link', () => {
 
   it('is asked first, on the page', () => {
     open(`#/messages/${M}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Change signals' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add or remove signals' }));
     fireEvent.click(screen.getByRole('button', { name: `Take ${surfaceSignal.name} out` }));
     expect(screen.getByRole('alertdialog').textContent).toContain(`Removes the analog channel on ANA-SPL (${A}), with every figure stated for it.`);
   });

@@ -12,7 +12,7 @@ import { neededOn } from './expected/limits';
 import { definitionGaps } from './endToEnd';
 import { codeEntries, frameName, frameSignals } from './frames';
 import { carriesFrames } from './framing';
-import { carriesChannels } from './protocols';
+import { addressWords, carriesChannels } from './protocols';
 import type { Target } from './router';
 import { busByName, list, messageById, plural } from './routing';
 import { messageText } from './sources';
@@ -214,7 +214,10 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       if (!carriers.length && !to.length) reasons.push({ verdict: 'Failed', text: 'No frame or channel is known to carry it.' });
       for (const { realization: r, bus, frame, channel } of carriers) {
         const name = frame ? `${frameName(bus, frame) || frame.id} on ${bus.name}` : `${channel!.id} on ${bus.name}`;
-        for (const f of [...about((frame ?? channel!).id, PLACE_RULES), ...about(r.id, PLACE_RULES)]) reasons.push(failed(f, `${name}: ${f.text}`));
+        for (const f of [...about((frame ?? channel!).id, PLACE_RULES), ...about(r.id, PLACE_RULES)]) {
+          const other = f.rule === 'address-reused' && f.record !== r.id;
+          reasons.push(failed(f, other ? `${name}: ${f.item} has the same ${addressWords(bus).noun}.` : `${name}: ${f.text}`));
+        }
         for (const f of about((frame ?? channel!).id, RATE_RULES)) if (channel || f.targets.some((t) => t.target?.signal === s.id)) reasons.push(failed(f, `${name}: ${f.text}`));
         reasons.push(...(ofBus.get(bus.name) ?? []));
         if (!frame) continue;

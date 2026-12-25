@@ -44,8 +44,3 @@ it.each([['signal', 'signals'], ['message', 'messages'], ['device', 'devices'], 
   expect(currentRoute().param).toMatch(/^add\b/);
 });
 
-it('keeps the way to the descriptions apart from the add buttons', () => {
-  open('devices');
-  const row = within(main().getByRole('group', { name: 'LRUs of one kind' }));
-  expect([...row.getAllByRole('link'), ...row.getAllByRole('button')].map((b) => b.textContent)).toEqual(['LRU descriptions', 'Combine LRUs']);
-});

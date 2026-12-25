@@ -66,7 +66,7 @@ const FORMS: Form[] = [
   { name: 'Put on a bus', at: ['messages'], of: unsent, open: () => press(/^Put on a bus|^Add by hand/), box: /^Transmit rate/ , value: '7' },
   { name: 'Change what is sent', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press(/^Change what is sent|^Change (on|here)/); }, box: /^Send rate/, value: '7' },
   { name: 'Change what is needed', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press('Change what is needed'); }, box: /^Unit/ },
-  { name: 'Change several signals', at: ['messages'], open: () => press(/^Change several/), box: /^(New value|Value)/, value: '7' },
+  { name: 'Set rate or delay of several', at: ['messages'], open: () => press(/^Set rate or delay/), box: /^(New value|Value)/, value: '7' },
   { name: 'New LRU', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'New LRU type', at: ['descriptions'], open: () => { press('Add a description'); press('Start with the part and its ports'); }, box: /^Name|^Type name/, around: 'Add a description' },
   { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name' },
@@ -351,14 +351,14 @@ describe('the rule', () => {
     type(/^Description/, 'Typed by hand');
     asksFor(() => press(/^Not stated: enter|: change (?!description)/), /^Description/, 'Typed by hand');
   });
-  it('asks before Edit or Change several signals closes a form about one signal', () => {
+  it('asks before Edit or Set rate or delay of several closes a form about one signal', () => {
     show(sampleProject(), 'messages');
-    for (const go of [() => press(/^Edit \[/), () => press('Change several signals'), () => press('Close')]) {
+    for (const go of [() => press(/^Edit \[/), () => press('Set rate or delay of several'), () => press('Close')]) {
       press(/^Edit \[/);
       press(/^Change what is sent/);
       type(/^Send rate/, '7');
       asksFor(go, /^Send rate/, '7');
-      if (main().queryByRole('button', { name: 'Change several signals', expanded: true })) press('Change several signals');
+      if (main().queryByRole('button', { name: 'Set rate or delay of several', expanded: true })) press('Set rate or delay of several');
       if (main().queryByRole('button', { name: 'Close' })) press('Close');
     }
   });

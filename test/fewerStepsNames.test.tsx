@@ -51,7 +51,7 @@ describe('Name these paths', () => {
     expect(paths.length).toBeGreaterThan(3);
     let clicks = 0;
     const click = (name: string | RegExp) => { clicks += 1; act(() => { fireEvent.click(screen.getByRole('button', { name })); }); };
-    click('Name these paths...');
+    click('Name by a pattern...');
     act(() => { fireEvent.change(screen.getByRole('textbox', { name: 'Pattern' }), { target: { value: 'eicas_{signal}_{port}_{bus}' } }); });
     const preview = screen.getByRole('table', { name: 'Names to make' });
     expect(within(preview).getAllByRole('row').length - 1).toBe(paths.length);
@@ -67,7 +67,7 @@ describe('Name these paths', () => {
   it('leaves a path that has a name, and keeps what was changed in the preview', () => {
     const device = lru();
     open(unnamed(), device);
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Name these paths...' })); });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Name by a pattern...' })); });
     const boxes = () => within(screen.getByRole('table', { name: 'Names to make' })).getAllByRole<HTMLInputElement>('textbox', { name: /^Name for / });
     const all = boxes().length;
     paste(boxes()[0], 'first_one\nsecond_one\n');
@@ -291,7 +291,7 @@ describe('what Name these paths gives', () => {
   it('marks what cannot be used before Apply, and says which pasted lines have no row', () => {
     const device = lru();
     open(unnamed(), device);
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Name these paths...' })); });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Name by a pattern...' })); });
     const pattern = (value: string) => act(() => { fireEvent.change(screen.getByRole('textbox', { name: 'Pattern' }), { target: { value } }); });
     const apply = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Apply/ });
     pattern('one');
@@ -313,7 +313,7 @@ describe('what Name these paths gives', () => {
     open(unnamed(), device);
     paste(cell(0), 'kept\n\n');
     const [had] = store.project.mappings;
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Name these paths...' })); });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Name by a pattern...' })); });
     act(() => { fireEvent.click(screen.getByRole('button', { name: /^Apply/ })); });
     expect(store.project.mappings.find((m) => m.variable === 'kept')).toEqual(had);
     const count = screen.getByRole('grid').querySelectorAll('tbody tr[data-row]').length;

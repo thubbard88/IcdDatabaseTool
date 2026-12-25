@@ -44,7 +44,7 @@ export function FillBindings({ device, listed, onSaid }: {
   return (
     <Editing>
       <div className="stack bd-fill" role="group" aria-label="Fill in bindings">
-        <div ref={buttons} className="row">{button('name', 'Name these paths...')}{button('copy', 'Copy from a like LRU')}{button('suggest', 'Suggest bindings')}</div>
+        <div ref={buttons} className="row">{button('name', 'Name by a pattern...')}{button('copy', 'Copy from a like LRU')}{button('suggest', 'Suggest bindings')}</div>
         {way && (
           <>
             <label className="field">Target

@@ -34,7 +34,7 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <h2>Logical layer · signal requirements</h2>
         <div className="row">
-          <Editing>{signals.length > 1 && <button type="button" className="msg-btn plain" aria-expanded={many} onClick={() => leaving(() => { pick(); setMany(!many); }, 'many', 'sent', 'signal')}>Change several signals</button>}
+          <Editing>{signals.length > 1 && <button type="button" className="msg-btn plain" aria-expanded={many} onClick={() => leaving(() => { pick(); setMany(!many); }, 'many', 'sent', 'signal')}>Set rate or delay of several</button>}
           <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: message.id }, { messageId: message.id })}>Add signal from catalogue</button></Editing>
         </div>
       </div>

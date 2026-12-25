@@ -65,7 +65,7 @@ const description = (p: Project, target: Target) => { const out = open(p); act((
 describe('a project without interfaces', () => {
   it('has the pages of before, and a way to begin with', () => {
     open(sampleProject());
-    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'LRU descriptions' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Descriptions' }));
     expect(screen.getByRole('button', { name: 'Start with what it sends and needs' })).toBeTruthy();
     cleanup();
     open(sampleProject(), 'FCC-A');

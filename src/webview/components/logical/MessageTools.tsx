@@ -70,7 +70,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
             onFull={() => beginMessage(p, { opening, folder: source.folder }, { screen: 'messages', ...(m ? { param: m.id } : {}) })}
           /></Editing>
           <Editing>{button('subsystems', 'Subsystems')}</Editing><Go to="baselines" param={FILES} className="btn">Import and export</Go></div>
-        {m && <div className="row" role="group" aria-label={`Change ${called}`}><Editing>{button('edit', 'Edit message', shared && forAll(shared))}{button('signals', 'Change signals', shared && forAll(shared))}{button('delete', 'Delete message', shared && ` of ${publishedBy(p, m) || m.id}`)}</Editing></div>}
+        {m && <div className="row" role="group" aria-label={`Change ${called}`}><Editing>{button('edit', 'Edit message', shared && forAll(shared))}{button('signals', 'Add or remove signals', shared && forAll(shared))}{button('delete', 'Delete message', shared && ` of ${publishedBy(p, m) || m.id}`)}</Editing></div>}
       </div>
       {shared?.released && <p className="muted">{shared.name} is released. A change to it goes into a new revision.</p>}
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
@@ -82,7 +82,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
             edit((q) => addMessage(q, f), () => {
               applied('message');
               navigate('messages', id);
-              done(`Created ${f.name.trim()}. Next, use Change signals to fill it.`);
+              done(`Created ${f.name.trim()}. Next, use Add or remove signals to fill it.`);
             });
           }}
         />

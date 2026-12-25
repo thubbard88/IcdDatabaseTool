@@ -93,12 +93,8 @@ export function Devices({ param, target }: ScreenProps) {
           open={adding} onQuick={() => leaving(() => { setLast(undefined); setAdding(!adding); }, 'device')}
           onFull={() => leaving(() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); })}
         /></Editing>
+        <Editing><button type="button" className="btn" title="Make LRUs that were entered one by one installations of one description" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button></Editing>
       </PageHead>
-      <div className="row" role="group" aria-labelledby="one-kind">
-        <span id="one-kind" className="secondary">LRUs of one kind</span>
-        <Go to="descriptions" className="btn" title="What LRUs of one kind are and send and need, described once">LRU descriptions</Go>
-        <Editing><button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button></Editing>
-      </div>
       {said}
       {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setAdding(false); setLast({ id, made: true }); navigate('devices', id); }} />}
       <DeviceCatalogue view={view} onView={setView} selected={target?.device} />

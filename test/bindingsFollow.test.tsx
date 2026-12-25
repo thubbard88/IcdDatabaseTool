@@ -75,7 +75,7 @@ describe('deleting a signal', () => {
     const before = p.signalBindings;
     expect(before).toHaveLength(4);
     open(p, 'messages', 'ICD-MSG-0142');
-    press('Change signals');
+    press('Add or remove signals');
     press(`Take ${NAME} out`);
     expect(text()).toContain(COUNTS(2));
     press('Confirm');

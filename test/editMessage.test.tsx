@@ -56,7 +56,7 @@ describe('a new message', () => {
     press('Create message');
     expect(store.edits).toBe(1);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Fuel_Status');
-    press('Change signals');
+    press('Add or remove signals');
     press('Add [Mach]');
     const want = { id: NEW, name: 'Fuel_Status', subsystemId: 'fuel', description: 'Fuel on board.', signalIds: ['ICD-SIG-0613'], requirements: [] };
     const back = await reload(store.project);
@@ -112,7 +112,7 @@ describe('the signals in a message', () => {
 
   it('taking one out asks first, then takes it out of the frames and sets its variables aside', () => {
     open(clean(), AIR);
-    press('Change signals');
+    press('Add or remove signals');
     press('Take [Calibrated Airspeed] out');
     const box = screen.getByRole('alertdialog');
     expect(box.textContent).toContain('FCC-A, FCC-B and EICAS will no longer receive it');

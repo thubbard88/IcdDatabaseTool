@@ -132,7 +132,7 @@ describe('the message page', () => {
   it('sets one value on several signals as one step, each by its own rule', () => {
     const p = uncommitted();
     open(p);
-    press('Change several signals');
+    press('Set rate or delay of several');
     type('New value (Hz)', '200');
     expect(screen.getByText('Edited in place')).toBeTruthy();
     press('Review the change');

@@ -408,7 +408,7 @@ It takes the place of **Software** in the group Software, under the old address,
 | A filter or search finds nothing | What was searched, and **Clear filters** |
 | A cell without a binding | **+ Bind** in a needed cell of the running target, a quiet dash elsewhere |
 | A value without a path | One line, "No path yet", with the link to the message or to Routing. A name that is there, in grey, with **Move to…** and **Remove**. Nothing can be entered |
-| A name is not assigned | At the head of its signal: "`adc_in.cas_kt` is not assigned: CAN1 or A429 RX1", with **Assign**. Above the grid: "12 names are not assigned", with **Assign all…** by bus |
+| A name is not assigned | At the head of its signal: "`adc_in.cas_kt` is not assigned: CAN1 or A429 RX1", with **Assign**. Above the grid: "12 names are not assigned", with **Assign waiting names…** by bus |
 | Bindings are set aside | A section **Set aside (14)** below the grid, grouped by reason, each with its fix |
 | Integration data from a newer version | Columns of the design only, and a line that says why |
 | A baseline is being viewed | Design columns from the baseline, the others from today, with a line that says so |
@@ -534,7 +534,7 @@ The sheet **Software** of a spreadsheet goes by the same rules, with `Frame ID` 
 
 Search finds a name with its path, and the hit opens that row. **Copy from a like LRU** matches the output or input of the shared interface, the frame of the shared encoding and the type of the port. Where two paths fit, it proposes nothing. **Suggest** may show the name of a sibling path as an example, and never fills it in.
 
-**Name these paths...** (issue 370) stands above the grid with those two. It names every listed path that has no name from a pattern of `{signal}`, `{bus}`, `{lru}`, `{from}`, `{port}`, `{unit}` and `{message}`, with a type that holds the signal (`float32`, `bool`, `uint8`, `uint16` or larger) and the unit of the ICD. The preview lists every name, each can be changed, and a name that is taken, there twice or not valid in C is refused. One Apply, one Undo. A column copied from a spreadsheet can also be pasted onto the cells: it goes down from the chosen cell as one edit. Tab goes down the column to the next cell without a name.
+**Name by a pattern...** (issue 370) stands above the grid with those two. It names every listed path that has no name from a pattern of `{signal}`, `{bus}`, `{lru}`, `{from}`, `{port}`, `{unit}` and `{message}`, with a type that holds the signal (`float32`, `bool`, `uint8`, `uint16` or larger) and the unit of the ICD. The preview lists every name, each can be changed, and a name that is taken, there twice or not valid in C is refused. One Apply, one Undo. A column copied from a spreadsheet can also be pasted onto the cells: it goes down from the chosen cell as one edit. Tab goes down the column to the next cell without a name.
 
 ### Requirement IDs and texts
 

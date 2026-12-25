@@ -252,7 +252,7 @@ describe('names that are not assigned', () => {
 
   it('are assigned for all of one LRU, and for a bus at every LRU, each as one step', () => {
     open(twoBuses());
-    press('Assign all…');
+    press('Assign waiting names…');
     press('Assign 2 to the path on CAN-B');
     expect(variables()).toEqual([['FCC-A.0', 'ICD-PHY-0002-F1', 'P2'], ['FCC-A.1', 'ICD-PHY-0002-F1', 'P2'], ['FCC-B.0', undefined, undefined], ['FCC-B.1', undefined, undefined]]);
     act(() => { now.undo(); });
