@@ -6,6 +6,7 @@ import { LostVariables } from '../components/bindings/LostVariables';
 import { SetAside } from '../components/bindings/SetAside';
 import { CheckList } from '../components/bindings/CheckList';
 import { CsvPreview } from '../components/bindings/CsvPreview';
+import { FillBindings } from '../components/bindings/FillBindings';
 import { ConnectionPreview } from '../components/bindings/ConnectionPreview';
 import { ExportPlan } from '../components/bindings/ExportPlan';
 import { ResultLine } from '../components/bindings/ResultLine';
@@ -322,6 +323,7 @@ export function Software({ param, target }: ScreenProps) {
       {lostVariables(project, device).length + setAside(project).length + untargeted(project).length > 0 && <h2 className="bd-names">Names without a value</h2>}
       <LostVariables device={device} target={target} onSaid={setStatus} fallback={statusAt} />
       <SetAside target={target} />
+      {rows.length > 0 && <FillBindings key={device} device={device} onSaid={setStatus} />}
       <div ref={files} tabIndex={-1}>
         <Panel title="Bulk edit">
           <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
