@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 0.0.28
 
 - **Signal bindings can be filled in many at once** for one LRU and target: copied from a like LRU of the same interface, with a replacement of text in the paths, or suggested with the reason for each name. All are listed first, nothing that is there is changed, and one Undo takes them back (#294).
 - **Names in flight-test files.** A recorder keeps earlier names of each value, and the search finds them. Under **Manage targets** you export the catalogue of names, import it back, and test it against the channel list of a recording; `icd-workbench names export` and `names resolve` do the same (#292).
