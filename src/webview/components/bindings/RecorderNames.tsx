@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { catalogueOf, foundText, importNames, readChannels, resolveNames } from '../../lib/bindings/names';
+import { catalogueOf, foundText, importNames, readChannels, resolveNames, unassignedText } from '../../lib/bindings/names';
 import { plural } from '../../lib/routing';
 import { saveFile } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
@@ -18,9 +18,9 @@ export function RecorderNames({ target: t }: { target: Target }) {
   const namesAt = useRef<HTMLInputElement>(null);
 
   const exportIt = () => {
-    const { name, text, catalogue } = catalogueOf(p, t.id);
+    const { name, text, catalogue, unassigned } = catalogueOf(p, t.id);
     saveFile(name, text, 'application/json');
-    setSaid(`Catalogue ${catalogue.sha256.slice(0, 12)} of ${t.name}: ${plural(Object.keys(catalogue.names).length, 'name')}.`);
+    setSaid(`Catalogue ${catalogue.sha256.slice(0, 12)} of ${t.name}: ${plural(Object.keys(catalogue.names).length, 'name')}. ${unassignedText(unassigned)}`.trim());
   };
   const pick = (kind: Chosen['kind']) => async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -57,21 +57,21 @@ function tried<T>(f: () => T): { made: T; why?: never } | { why: string; made?: 
 }
 
 function Tested({ project: p, target: t, chosen, onClose }: Shown & { onClose: () => void }) {
-  const read = useMemo(() => tried(() => resolveNames(catalogueOf(p, t.id).catalogue, readChannels(chosen.text))), [p, t.id, chosen.text]);
+  const read = useMemo(() => tried(() => { const { catalogue, unassigned } = catalogueOf(p, t.id); return { found: resolveNames(catalogue, readChannels(chosen.text)), unassigned }; }), [p, t.id, chosen.text]);
   const signal = (id: string) => p.signals.find((s) => s.id === id)?.name ?? id;
   const lru = (id: string) => p.devices.find((d) => (d.uid ?? d.id) === id)?.id ?? id;
-  const open = read.made?.filter((x) => x.level === 'error').length ?? 0;
+  const open = read.made?.found.filter((x) => x.level === 'error').length ?? 0;
   return (
     <section className="stack bd-csv" aria-label="Test of the names">
       <p role="status">
-        <b>{chosen.file}</b>: {read.why ?? `${plural(read.made!.length, 'name')} looked up, ${open} unresolved.`} Nothing is changed.
+        <b>{chosen.file}</b>: {read.why ?? `${plural(read.made!.found.length, 'name')} looked up, ${open} unresolved. ${unassignedText(read.made!.unassigned)}`.trim()} Nothing is changed.
       </p>
-      {read.made && read.made.length > 0 && (
+      {read.made && read.made.found.length > 0 && (
         <div className="scroll-x bd-csv-list">
           <table className="t" aria-label="Names looked up">
             <thead><tr><th scope="col">LRU</th><th scope="col">Signal</th><th scope="col">Result</th></tr></thead>
             <tbody>
-              {[...read.made].sort((a, b) => Number(a.level === 'ok') - Number(b.level === 'ok')).slice(0, SHOWN).map((x) => (
+              {[...read.made.found].sort((a, b) => Number(a.level === 'ok') - Number(b.level === 'ok')).slice(0, SHOWN).map((x) => (
                 <tr key={x.id}><th scope="row">{lru(x.entry.lru)}</th><td>{signal(x.entry.signal)}</td><td className={x.level === 'ok' ? undefined : x.level}>{foundText(x.found)}</td></tr>
               ))}
             </tbody>

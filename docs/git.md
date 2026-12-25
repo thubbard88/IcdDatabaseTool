@@ -69,6 +69,20 @@ Approvals on the Baselines screen can still be used as notes. Where proof is nee
 
 The folder `integration/` holds [integration data](data-format.md#integration), which a commit and a release of the workbench leave out: commit it with `git` like the rest. Bindings that two people enter for different LRUs or targets merge by themselves. Where both added to one place, Git stops and names the file: keep the lines of both, with a comma between them. If both bound the same value, both bindings are kept, and one of them is to be removed.
 
+## Flight software variables
+
+Each LRU has a file of its own for its flight software variables, [`software/<LRU>.json`](data-format.md#software), and a second one in `committed/software/` for what is committed. Branches that add to different LRUs merge by themselves. Where two branches add to the same LRU, Git can stop, in one or in both of the files:
+
+```
+<<<<<<< HEAD
+{ "place": 8, "mapping": { ..., "variable": "added_here", ... } }
+=======
+{ "place": 8, "mapping": { ..., "variable": "added_there", ... } }
+>>>>>>> other
+```
+
+Keep the lines of both, with a comma between them, remove the three lines of Git, and do the same in the other file if Git stopped there too. Every line but the last one before `] }` ends in a comma, and no line is there twice. Two lines can have the same `place`. Where both lines are for the same signal, source and path, they are two names for one value: keep one of them. Then open the folder in the workbench, which names a file that is not right, before you `git add` and commit.
+
 ## What remains open
 
 - **Administrators of the repository** can change the rules, and GitHub itself is trusted. Keep a copy of the tags and the repository elsewhere if that matters.

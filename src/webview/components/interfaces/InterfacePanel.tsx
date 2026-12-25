@@ -6,6 +6,7 @@ import { Go, type Target } from '../../lib/router';
 import { busByName, busScreen, list, plural, trafficOn } from '../../lib/routing';
 import { carriesFrames, portFits } from '../../lib/protocols';
 import { leaving } from '../../lib/openEdits';
+import { useNamesAfterEdit } from '../bindings/BindingEffect';
 import { useProject } from '../../model/store';
 import type { Device, Project } from '../../model/types';
 import { Panel } from '../ui';
@@ -26,6 +27,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
   const { project, update } = useProject();
   const help = useId();
   const [refused, setRefused] = useState('');
+  const [names, watchNames] = useNamesAfterEdit(project);
   const define = useArrival<HTMLButtonElement>(target, target?.show === 'ports');
   const linked = target?.port ?? port;
   const portRow = useArrival<HTMLTableRowElement>(target, target?.port !== undefined);
@@ -55,7 +57,9 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
   const wire = (e: Endpoint, bus: string) => {
     const faults = bus ? wiringFaults(project, e, bus) : [];
     setRefused(faults.length ? `${e.name} was not wired to ${bus}. ${faults.join(' ')}` : '');
-    if (!faults.length) update((p) => wirePort(p, e, bus));
+    if (faults.length) return;
+    watchNames();
+    update((p) => wirePort(p, e, bus));
   };
 
   return (
@@ -82,7 +86,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
           <p style={{ marginBottom: 6 }}>{choosing ? `Make ${device.id} of the type ${project.deviceTypes?.find((t) => t.id === choosing)?.name}. Its wiring stays, and ports with the same name are matched.` : `Remove the LRU type from ${device.id}. Its wiring stays.`}</p>
           <RouteChanges changes={changes} />
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn primary" onClick={() => { update((p) => installType(p, device.id, choosing || undefined)); setChoosing(undefined); }}>Apply</button>
+            <button type="button" className="btn primary" onClick={() => { watchNames(); update((p) => installType(p, device.id, choosing || undefined)); setChoosing(undefined); }}>Apply</button>
             <button type="button" className="btn" onClick={() => setChoosing(undefined)}>Cancel</button>
           </div>
         </div>
@@ -133,7 +137,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
                     {!e.type && (
                       <div className="row" style={{ marginTop: 4 }}>
                         {type && free.length > 0 && (
-                          <select aria-label={`Match ${e.name} to`} value="" onChange={(ev) => update((p) => matchPort(p, e, ev.target.value))}>
+                          <select aria-label={`Match ${e.name} to`} value="" onChange={(ev) => { watchNames(); update((p) => matchPort(p, e, ev.target.value)); }}>
                             <option value="">Match to…</option>
                             {free.map((x) => <option key={x.id}>{x.id}</option>)}
                           </select>
@@ -156,6 +160,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
       {asked && asking?.what === 'rename' && <RenamePort key={asked.index} end={asked} onDone={done} />}
       {asked && asking?.what === 'remove' && <RemovePort key={asked.index} end={asked} onDone={done} />}
       <p role="status" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13, marginTop: said ? 8 : 0 }}>{said}</p>
+      {names}
       {refused && <p className="callout error" role="alert" style={{ marginTop: 10 }}>{refused}</p>}
     </Panel>
   );

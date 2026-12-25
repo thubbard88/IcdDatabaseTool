@@ -308,18 +308,21 @@ export function fixedProblem(stored: FileSet, target: FileSet, layout: Layout = 
 
 const list = (names: string[]) => (names.length > 6 ? `${names.slice(0, 6).join(', ')} and ${names.length - 6} more` : names.join(', '));
 
+/** Save is off without an edit, so there has to be one, even one that is taken back. */
+const CONVERT_BY_EDIT = 'change any value and change it back, such as the description of a signal, and press Save';
+
 /** `rest` are the files that no place of records has. Files of two forms next to each other, as when Git combined a branch from before a change of form with one from after. */
 function assertOneForm(rest: string[], layout: Layout, newest: Layout): void {
   const others = rest.filter((name) => isOwn(name, newest) && !layout.places.some((p) => holds(p, name)));
   if (!others.length) return;
   if (others.includes(CHANGES_FILE)) {
-    throw new ProjectFileError(`${CHANGES_FILE} is from before each commit had a file of its own, and it is next to files from after that. This comes from a Git merge of a branch that was not converted yet, and it may hold commits that are in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version and save it, then merge again.`);
+    throw new ProjectFileError(`${CHANGES_FILE} is from before each commit had a file of its own, and it is next to files from after that. This comes from a Git merge of a branch that was not converted yet, and it may hold commits that are in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version, ${CONVERT_BY_EDIT}, then merge again.`);
   }
   // The latest form that has them all: a branch can be from before several changes of form.
   const before = Array.from({ length: Math.max(0, layout.format - 2) }, (_, i) => layoutOf(layout.format - 1 - i, newest));
   const older = before.find((x) => x.format < layout.format && others.every((name) => x.places.some((p) => holds(p, name))));
   if (older) {
-    throw new ProjectFileError(`${list(others)} ${others.length === 1 ? 'is' : 'are'} from format ${older.format} of the folder, next to files in format ${layout.format}. This comes from a Git merge of a branch that was not converted yet, and what it changed is in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version and save it, then merge again.`);
+    throw new ProjectFileError(`${list(others)} ${others.length === 1 ? 'is' : 'are'} from format ${older.format} of the folder, next to files in format ${layout.format}. This comes from a Git merge of a branch that was not converted yet, and what it changed is in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version, ${CONVERT_BY_EDIT}, then merge again.`);
   }
   throw new ProjectFileError(`${PROJECT_FILE} says that the folder is in format ${layout.format}, but ${list(others)} ${others.length === 1 ? 'is' : 'are'} from a later one. Take ${PROJECT_FILE} from the later version too, then open the folder again.`);
 }

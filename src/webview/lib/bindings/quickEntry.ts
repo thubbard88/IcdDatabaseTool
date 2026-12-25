@@ -27,7 +27,7 @@ export function enterCell(p: Project, columns: Column[], row: ValueRow, typed: C
       return { refused: `${target.name} is retired. Restore it under Manage targets.`, column: typed, path };
     }
     column = found;
-    if (!path.trim()) return { refused: `Type a path after ${head}:`, column, path };
+    if (!path.trim()) return { refused: `Type a name after ${head}:`, column, path };
   }
   return { ...column.write(p, row, column.fields[0].key, path), column, path };
 }

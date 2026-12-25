@@ -135,7 +135,7 @@ export function copyPlan(p: Project, c: Column, { device, like, find, replace, o
     if (others.length > 1) { leave(`Several fit ${to.text} at ${device}: ${list(others.map((x) => x.path))}.`); continue; }
     if (isBound(p, c, to.on)) { leave(`${device} has ${nameAt(p, c, to.on) || 'a binding'} already. It is left as it is.`); continue; }
     const next = find ? path.split(find).join(replace) : path;
-    if (!next.trim()) { leave('The replacement leaves no path.'); continue; }
+    if (!next.trim()) { leave('The replacement leaves no name.'); continue; }
     const [had, got] = [record(to), record(from)];
     // A type that is stated already stays.
     const type = (c.fields.some((f) => f.key === 'type') ? had?.type || got?.type : '') || undefined;

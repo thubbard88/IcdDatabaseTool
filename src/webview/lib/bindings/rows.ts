@@ -3,11 +3,17 @@ import { deviceMessages } from '../coverage';
 import { list, publishersOf } from '../routing';
 import { isApart } from '../signalCatalogue';
 import { mappingFor, otherSources, subscriptionOf } from '../sources';
+import { pathsOfLru, placeOf, type Missing, type SignalPath } from './paths';
+import { pathText } from './pathText';
+import { portWithId } from './fixPaths';
+import { once } from '../once';
+import { isBinding, waitingAt } from './waiting';
 import { FIELDS, pathForNew, withoutEmpty, withOwnMapping, type MappingField } from './ofSource';
 
 /**
- * The rows of Signal bindings: one for each value of one LRU (docs/design/signal-bindings.md, section 4).
- * A value is a signal the LRU sends, however many messages carry it, or a signal it receives by one subscription.
+ * A value of one LRU: a signal it sends, however many messages carry it, or one it receives by one subscription. With a
+ * `path` it is one row of Signal bindings (docs/design/signal-bindings.md, section 4), and whoever reads or writes a name
+ * for it does so for that path alone.
  */
 export interface ValueRow {
   /** The same as long as the value is there. */
@@ -21,6 +27,43 @@ export interface ValueRow {
   from?: string;
   /** What the flight software of the LRU calls it. */
   mapping?: SoftwareMapping;
+  path?: SignalPath;
+}
+
+/** A row of the page: one path, or one line for a value that nothing carries yet. */
+export interface PathRow extends ValueRow {
+  /** The key of its value, by which rows are grouped. */
+  value: string;
+  /** The path in words. Empty without one. */
+  where: string;
+  /** How many paths the value has. */
+  among: number;
+  /** Set without a path: what a fault in the wiring takes away. No name can be entered there. */
+  noPath?: { missing: Missing[] };
+}
+export const isNoPath = (row: ValueRow): boolean => 'noPath' in row && row.noPath !== undefined;
+
+/** By the name of the port: one that was just made gets its ID with the first name that is entered for it, and its row stays the same. */
+export const rowKeyOf = ({ device, signalId, subscriptionId, frameId, portName, port }: SignalPath): string => JSON.stringify([device, signalId, subscriptionId ?? '', frameId, portName ?? port ?? '']);
+
+const known = once((_: Project) => new Map<string, PathRow[]>());
+/** The rows of one LRU: each path of each value, in the order of Routing, and a line for each value without one. */
+export function pathRows(p: Project, device: string): PathRow[] {
+  const all = known(p);
+  let own = all.get(device);
+  if (!own) {
+    all.set(device, (own = pathsOfLru(p, device).flatMap(({ value, paths }): PathRow[] => {
+      const base = { ...value.row, value: value.key, among: paths.length };
+      if (paths.length) {
+        return paths.map((path, i) => ({ ...base, key: paths.findIndex((x) => rowKeyOf(x) === rowKeyOf(path)) === i ? rowKeyOf(path) : path.key, path, where: pathText(p, path), mapping: mappingFor(p, path), messages: value.messages.filter((m) => m.id === path.messageId) }));
+      }
+      // With a target, so that it is asked for this source alone.
+      const place = placeOf(p, { device: value.lru, signalId: value.signal.id, subscriptionId: value.subscription, target: '' });
+      const mapping = waitingAt(p, value.key).map((x) => x.record).find((x) => !isBinding(x)) as SoftwareMapping | undefined;
+      return [{ ...base, key: value.key, where: '', mapping, noPath: { missing: ('missing' in place && place.missing) || [] } }];
+    })));
+  }
+  return own;
 }
 
 export function valueRows(p: Project, device: string): ValueRow[] {
@@ -44,13 +87,34 @@ export function valueRows(p: Project, device: string): ValueRow[] {
   return [...rows.values()];
 }
 
-/** "[Mach]", or "[Mach] from ADC-L": which row, in the label of a box or a cell. */
+/** "[Mach]", or "[Mach] from ADC-L": which value. */
 export const rowText = (row: ValueRow): string => row.signal.name + (row.from === undefined ? '' : ` from ${row.from}`);
+/** The same with the path, where the value has several: which row, in the label of a box or a cell. */
+export const pathRowText = (row: PathRow): string => rowText(row) + (row.among > 1 ? ` by ${row.where}` : '');
 
 export type { MappingField };
 
-/** The project with one field of a value's software mapping changed. The same project where nothing changes. */
+/** The same for the variable of one path. It says its path from then on, also where it said none before. */
+function withPathMapping(p: Project, row: ValueRow, path: SignalPath, field: MappingField, value: string): Project {
+  const cur = mappingFor(p, path);
+  if ((cur?.[field] ?? '') === value) return p;
+  const { unassigned: _open, ...had } = cur ?? { variable: '', type: '', requirement: '' };
+  const next = { ...had, device: row.device, signalId: path.signalId, [field]: value } as SoftwareMapping;
+  withoutEmpty(next);
+  if (FIELDS.every((f) => !next[f])) return { ...p, mappings: p.mappings.filter((m) => m !== cur) };
+  const { project, port } = portWithId(p, path.device, path.port);
+  if (path.subscriptionId === undefined) delete next.subscriptionId; else next.subscriptionId = path.subscriptionId;
+  next.frameId = path.frameId;
+  if (port === undefined) delete next.port; else next.port = port;
+  return { ...project, mappings: cur ? p.mappings.map((m) => (m === cur ? next : m)) : [...p.mappings, next] };
+}
+
+/**
+ * The project with one field changed of the software mapping of a path, or of a value where the row has none. The same
+ * project where nothing changes, and also where a value has several paths and it is not known which one is meant.
+ */
 export function withMapping(p: Project, row: ValueRow, field: MappingField, value: string): Project {
+  if (row.path) return withPathMapping(p, row, row.path, field, value);
   const { device, signal, messages: [message] } = row;
   if (otherSources(p, device, signal.id).length) return withOwnMapping(p, device, signal.id, message.id, { [field]: value });
   const cur = mappingFor(p, device, signal.id, message.id);
