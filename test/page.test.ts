@@ -19,8 +19,8 @@ it('allows its one script by a nonce that is new for every page and does not com
   expect(random).not.toHaveBeenCalled();
 });
 it('tells a page which run made it, and lets it read the file of that run', () => {
-  const html = workbenchPage('https://csp.example', (name) => `https://asset.example/${name}`, { id: '0badc0de', mark: 'https://host.example/alive' });
-  expect(html).toContain('<meta name="icd-run" content="0badc0de" data-mark="https://host.example/alive" data-control="https://asset.example/index.css">');
+  const html = workbenchPage('https://csp.example', (name) => `https://asset.example/${name}`, { id: '0badc0de', mark: 'https://host.example/alive', control: 'https://host.example/control' });
+  expect(html).toContain('<meta name="icd-run" content="0badc0de" data-mark="https://host.example/alive" data-control="https://host.example/control">');
   expect(html).toContain('connect-src https://csp.example');
   expect(page()).not.toContain('connect-src');
 });

@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
  *
  * With `run`, the page is told which run made it and the address of the file that lasts as long as that run: see alive.ts.
  */
-export function workbenchPage(cspSource: string, asset: (name: string) => string, run?: { id: string; mark: string }): string {
+export function workbenchPage(cspSource: string, asset: (name: string) => string, run?: { id: string; mark: string; control: string }): string {
   const nonce = randomBytes(24).toString('base64');
   const csp = [
     "default-src 'none'",
@@ -25,7 +25,7 @@ export function workbenchPage(cspSource: string, asset: (name: string) => string
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ICD Workbench</title>${run ? `
-<meta name="icd-run" content="${run.id}" data-mark="${run.mark}" data-control="${asset('index.css')}">` : ''}
+<meta name="icd-run" content="${run.id}" data-mark="${run.mark}" data-control="${run.control}">` : ''}
 <link rel="stylesheet" href="${asset('index.css')}">
 </head>
 <body>

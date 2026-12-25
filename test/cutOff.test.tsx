@@ -17,7 +17,7 @@ import { memoryStorage } from './storages';
 /* Issue #296: after a restart of the extensions an open tab stays, and nothing answers it. */
 
 const MARK = 'https://host.example/alive';
-const CONTROL = 'https://host.example/index.css';
+const CONTROL = 'https://host.example/control';
 const labelled = (baselineLabel: string): Project => ({ ...sampleProject(), baselineLabel });
 const handedOver = (link: string) => fromText((JSON.parse(decodeURIComponent(link.slice(link.indexOf('?') + 1))) as string[])[0]) as Handover;
 
@@ -77,10 +77,10 @@ describe('the file of a run', () => {
       markRun(dir, 'bbbbbbbb', { host, pid: 12 });
       writeFileSync(join(dir, 'elsewhere.11.cccccccc'), '');
       const third = markRun(dir, 'dddddddd', { host, pid: 13, alive: (pid) => pid !== 11 });
-      expect(readdirSync(dir).sort()).toEqual(['elsewhere.11.cccccccc', 'here.12.bbbbbbbb', 'here.13.dddddddd']);
+      expect(readdirSync(dir).sort()).toEqual(['control', 'elsewhere.11.cccccccc', 'here.12.bbbbbbbb', 'here.13.dddddddd']);
       third.remove();
       first.remove();
-      expect(readdirSync(dir).sort()).toEqual(['elsewhere.11.cccccccc', 'here.12.bbbbbbbb']);
+      expect(readdirSync(dir).sort()).toEqual(['control', 'elsewhere.11.cccccccc', 'here.12.bbbbbbbb']);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

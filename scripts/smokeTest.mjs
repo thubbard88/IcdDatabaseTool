@@ -438,7 +438,7 @@ try {
   await page.has('Unsaved changes · 1 edit');
   await addDevice('SMOKE-LATE');
   const marks = path.join(out, 'u/User/globalStorage', `${manifest.publisher}.${manifest.name}`, 'alive');
-  const [before] = fs.readdirSync(marks);
+  const [before] = fs.readdirSync(marks).filter((n) => n !== 'control');
   await now.command('Developer: Restart Extension Host');
   await until('the end of the run that made the page', () => !fs.existsSync(path.join(marks, before)));
   // At once, before the page can know: this edit is in the page alone.

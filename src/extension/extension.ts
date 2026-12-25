@@ -294,7 +294,7 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     });
     view.html = workbenchPage(view.cspSource, (name) => view.asWebviewUri(vscode.Uri.joinPath(root, 'assets', name)).toString(),
-      mark && { id: keptEdits.run, mark: view.asWebviewUri(vscode.Uri.file(mark.file)).toString() });
+      mark && { id: keptEdits.run, mark: view.asWebviewUri(vscode.Uri.file(mark.file)).toString(), control: view.asWebviewUri(vscode.Uri.file(mark.control)).toString() });
     panel.onDidDispose(() => {
       panel = undefined;
       find.drop();

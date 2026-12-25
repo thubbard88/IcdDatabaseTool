@@ -8,6 +8,9 @@ import * as path from 'node:path';
  * restart of the extensions an open tab stays, with nothing to answer it, and this is how its page finds out: the run
  * that ends removes its file, and for one that was killed the next run does.
  *
+ * Beside the marks is a file that stays. A page reads it to know that reading works at all. It is not one of the
+ * extension's own files, as after an update the editor may delete the folder of the version that made the page.
+ *
  * Knows nothing of the editor, so it can be tested on its own.
  */
 
@@ -22,6 +25,7 @@ function running(pid: number): boolean {
 
 export interface Mark {
   file: string;
+  control: string;
   /** At once, as the editor may not wait. */
   remove(): void;
 }
@@ -33,7 +37,10 @@ export function markRun(dir: string, run: string, { pid = process.pid, host = os
   for (const name of fs.readdirSync(dir)) {
     if (name.startsWith(here) && !alive(Number(name.slice(here.length).split('.')[0]))) fs.rmSync(path.join(dir, name), { force: true });
   }
+  // Without a dot, so that no name of a computer makes it one of the marks.
+  const control = path.join(dir, 'control');
+  fs.writeFileSync(control, '');
   const file = path.join(dir, `${here}${pid}.${run}`);
   fs.writeFileSync(file, '');
-  return { file, remove: () => fs.rmSync(file, { force: true }) };
+  return { file, control, remove: () => fs.rmSync(file, { force: true }) };
 }

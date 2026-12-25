@@ -15,7 +15,7 @@ export interface PageRun {
   run: string;
   /** Address of the file that is there while the run is. */
   mark: string;
-  /** Address of a file of the extension that is always there. */
+  /** Address of a file beside it that is always there. */
   control: string;
 }
 
