@@ -28,6 +28,7 @@
 - A message with no frame says **Without a frame yet**, a copy of generated code that is not complete is an **incomplete copy**, and the texts on Requirements are **proposed texts**.
 - A button that opens the ports of an LRU says **Open the ports of**, and the command **Define Physical Interface** is now **Open Ports of LRU**.
 - The screens say **bus** and **buses**, not "bus or link"; "link" is kept for discretes and analog.
+- **A form on Buses or Baselines that was cancelled or discarded opens blank.** Attach LRU kept the typed port, and Release the typed name.
 
 ## 0.0.25
 

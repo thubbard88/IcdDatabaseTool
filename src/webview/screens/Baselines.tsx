@@ -51,6 +51,8 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const open = () => {
     setCandidate(candidateOf(project));
     setLabel(project.nextRelease);
+    // A name that was typed and given up with the form does not come back.
+    you.setTyped('');
     setProblem('');
     setNotice(undefined);
   };

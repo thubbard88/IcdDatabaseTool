@@ -257,6 +257,8 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
     return focusHere(attachTo.current);
   }, [attaching, target]);
   useUnapplied('attach', `Attach LRU to ${bus.name}`, useChanged(attaching ? [device, port, role] : undefined));
+  // Given up by either button that closes the form, so the next opening is blank.
+  const closeAttach = () => { setAttaching(false); setDevice(''); setPort(''); setRole('Receiver'); setTried(false); };
   const chosen = free.some((d) => d.id === device) ? device : free[0]?.id ?? '';
   const single = singleTransmitter(bus.protocol);
   const portIssue = portProblem(project, chosen, port, bus.name, single ? role : undefined);
@@ -265,9 +267,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
     setTried(true);
     if (portIssue) return;
     update((p) => attachDevice(p, bus.name, chosen, port, single ? role : undefined));
-    setPort('');
-    setTried(false);
-    setAttaching(false);
+    closeAttach();
   };
   const load = busLoad(project, bus);
   const schedule = scheduleOf(project, bus);
@@ -382,7 +382,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
           <button
             type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={attaching}
             disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no LRUs yet' : free.length === 0 ? 'Every LRU is already attached' : undefined}
-            onClick={() => leaving(() => setAttaching(!attaching), 'attach')}
+            onClick={() => leaving(() => (attaching ? closeAttach() : setAttaching(true)), 'attach')}
           >
             Attach LRU
           </button>
@@ -411,7 +411,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
                 </label>
               )}
               <button type="submit" className="btn primary">Attach</button>
-              <button type="button" className="btn" onClick={() => { setAttaching(false); setTried(false); }}>Cancel</button>
+              <button type="button" className="btn" onClick={closeAttach}>Cancel</button>
             </div>
             {tried && portIssue && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>{portIssue}</p>}
           </form>

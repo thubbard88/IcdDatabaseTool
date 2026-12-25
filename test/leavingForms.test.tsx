@@ -476,3 +476,30 @@ describe('the rule', () => {
     expect(currentRoute().screen).toBe('messages');
   });
 });
+
+describe('a form on Buses or Baselines that was given up', () => {
+  const show = (p: Project, ...at: At) => { act(() => navigate('philosophy')); render(<ProjectProvider initial={p}><Grab /><Shell /></ProjectProvider>); act(() => navigate(...at)); };
+  const box = (label: string | RegExp) => main().getByLabelText<HTMLInputElement>(label);
+
+  it('opens blank after Cancel and after Discard the edits (#297)', () => {
+    show(sampleProject(), 'buses');
+    press('Attach LRU');
+    fireEvent.change(box(/^Port/), { target: { value: 'CAN9' } });
+    press('Cancel');
+    press('Attach LRU');
+    expect(box(/^Port/).value).toBe('');
+    fireEvent.change(box(/^Port/), { target: { value: 'CAN9' } });
+    press('Attach LRU');
+    answer('Discard the edits');
+    press('Attach LRU');
+    expect(box(/^Port/).value).toBe('');
+  });
+  it('asks for the name of who releases anew (#297)', () => {
+    show(releasable(), 'baselines');
+    press(/^Release /);
+    fireEvent.change(box('Released by'), { target: { value: 'Somebody' } });
+    press('Cancel');
+    press(/^Release /);
+    expect(box('Released by').value).toBe('');
+  });
+});
