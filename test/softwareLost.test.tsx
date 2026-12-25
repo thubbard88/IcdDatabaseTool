@@ -7,6 +7,7 @@ import { runChecks } from '../src/webview/lib/checks';
 import { reviewDelete } from '../src/webview/lib/deleteLru';
 import { navigate } from '../src/webview/lib/router';
 import { applyCsv, mappingsToCsv } from '../src/webview/lib/softwareCsv';
+import { mappingFor } from '../src/webview/lib/sources';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -61,7 +62,9 @@ describe('variables whose source is gone', () => {
     expect(cell().getAttribute('aria-label')).toMatch(/: not bound$/);
     press('Give to ADC-C: air_2.valid');
     const after = of('FCC-3', 'air_2.valid')[0];
-    expect(after).toEqual({ ...before, subscriptionId: expect.not.stringMatching(before.subscriptionId!) });
+    // It has the path of the new source, and nothing of the old one.
+    expect(after).toEqual({ ...before, subscriptionId: expect.not.stringMatching(before.subscriptionId!), frameId: expect.not.stringMatching(before.frameId!), port: expect.any(String) });
+    expect(mappingFor(now.project, { device: 'FCC-3', signalId: after.signalId, subscriptionId: after.subscriptionId, frameId: after.frameId!, port: after.port })).toBe(after);
     expect(cell().getAttribute('aria-label')).toContain('air_2.valid');
     expect(gone()).toHaveLength(4);
     press('Undo');
