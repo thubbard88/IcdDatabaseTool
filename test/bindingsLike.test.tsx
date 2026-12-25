@@ -77,14 +77,14 @@ describe('copy from a like LRU', () => {
     expect(next.project.mappings).toBe(p.mappings);
   });
 
-  it('refuses the whole copy where one program would have a path twice, with the paths', () => {
+  it('refuses the whole copy where one program would have a received value written into a path twice', () => {
     const { p, id } = bound();
-    const plain = asked({ find: '', replace: '' });
-    expect(copyPlan(p, column(p, id), plain).twice.map((t) => t.path)).toEqual(['ADC_L_ONE', 'ADC_L_TWO']);
+    const plain = asked({ find: '', replace: '', otherSource: true });
+    expect(copyPlan(p, column(p, id), plain).twice.map((t) => t.path)).toEqual(['ADC_L_CFG']);
     expect(copied(p, column(p, id), plain).project).toBe(p);
-    // Also two of the copy with each other.
-    expect(copyPlan(p, column(p, id), asked({ find: 'ONE', replace: 'TWO' })).twice.map((t) => t.path)).toEqual(['ADC_L_TWO']);
-    expect(copyPlan(p, column(p, id), asked({ find: 'ADC_L_ONE', replace: 'X' })).twice.map((t) => t.path)).toEqual(['ADC_L_TWO']);
+    // Values that are sent are read from their path, which the resolver allows.
+    expect(copyPlan(p, column(p, id), plain).shared.map((t) => t.path)).toEqual(['ADC_L_ONE', 'ADC_L_TWO']);
+    expect(copyPlan(p, column(p, id), asked({ find: 'ONE', replace: 'TWO' })).twice).toEqual([]);
   });
 
   it('lets two LRUs use one path where each is its own program', () => {
@@ -133,10 +133,16 @@ describe('suggested bindings', () => {
   });
 
   it('puts what the target calls the signal at another LRU first, where each LRU is its own program', () => {
-    const { p, id } = bound('lru');
+    const { p: start, id } = target(base, 'lru');
+    const p = bind(start, id, sent(start, 'ADC-L')[0], 'plant.one', { unit: 'm/s' });
     const [one] = suggestions(p, column(p, id), 'ADC-C').rows;
-    expect(one.candidates[0]).toMatchObject({ path: 'ADC_L_ONE', unit: 'm/s', why: 'Bench HIL calls it this at ADC-L.' });
+    expect(one.candidates[0]).toMatchObject({ path: 'plant.one', unit: 'm/s', why: 'Bench HIL calls it this at ADC-L.' });
     expect(one.candidates.length).toBeGreaterThan(1);
+    // A name that holds the name of that LRU comes after its own pattern.
+    const named = bound('lru');
+    const [other] = suggestions(named.p, column(named.p, named.id), 'ADC-C').rows;
+    expect(other.candidates[0].path).not.toBe('ADC_L_ONE');
+    expect(other.candidates.map((x) => x.path)).toContain('ADC_L_ONE');
   });
 });
 
@@ -159,11 +165,14 @@ describe('on the page', () => {
     show(p, 'ADC-C');
     fireEvent.click(screen.getByRole('button', { name: 'Copy from a like LRU' }));
     const panel = within(screen.getByRole('region', { name: 'Copy from a like LRU' }));
-    // Without a replacement the paths are taken.
-    expect(panel.getByRole('alert').textContent).toContain('ADC_L_ONE');
+    // Without a replacement, the received value of the other source would be written into a path that is taken.
+    const other = panel.getByRole('checkbox', { name: /another source/ });
+    fireEvent.click(other);
+    expect(panel.getByRole('alert').textContent).toContain('ADC_L_CFG');
     expect((panel.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(panel.getByLabelText('In the paths, replace'), { target: { value: '_L_' } });
     fireEvent.change(panel.getByLabelText('with'), { target: { value: '_C_' } });
+    fireEvent.click(other);
     expect(within(panel.getByRole('table', { name: 'Bindings to make' })).getAllByRole('row')).toHaveLength(3);
     expect(within(panel.getByRole('table', { name: 'Left out' })).getAllByRole('row')).toHaveLength(2);
     expect(now.signalBindings).toHaveLength(3);

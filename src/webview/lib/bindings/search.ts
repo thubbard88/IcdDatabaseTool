@@ -2,8 +2,10 @@ import type { Project, Signal } from '../../model/types';
 import { hasWords, wordsOf } from '../catalogue';
 import { once } from '../once';
 import type { Target as LinkTarget } from '../router';
+import { lostVariables } from '../sources';
 import { placeOfName, searchNames, whereOf, type SoftwareName } from '../softwareNames';
 import { bindingsOf } from './bound';
+import { SIMULATION } from './columns';
 import { allTargets, BUILT_IN_TARGETS, isBuiltIn } from './data';
 import { valueRows, type ValueRow } from './rows';
 
@@ -20,7 +22,7 @@ export interface Found {
   signal: Signal;
   /** "FCC-2", or "FCC-2 from ADC-C" where the LRU has the signal from several sources. */
   where: string;
-  /** False when Signal bindings has no row for it. */
+  /** False when Signal bindings has no row for it. It leads to the list of names without a value, where that has it. */
   handled: boolean;
   screen: 'software' | 'signals';
   param: string;
@@ -29,7 +31,7 @@ export interface Found {
   col: string;
 }
 
-const [FSW, SIM] = BUILT_IN_TARGETS;
+const [FSW] = BUILT_IN_TARGETS;
 
 /** Every row of every LRU. Made only once something is searched for. */
 const everyRow = once((p: Project): ValueRow[] => p.devices.flatMap((d) => valueRows(p, d.id)));
@@ -69,11 +71,13 @@ export function searchAll(p: Project, search: string): Found[] {
   };
 
   for (const n of searchNames(p, search)) {
-    const place = placeOfName(n);
+    // A name whose value is gone is dealt with in the list of the LRU that has it, where that lists it.
+    const lost = n.handled ? undefined : n.devices.find((d) => p.devices.some((x) => x.id === d) && lostVariables(p, d).some((x) => x.mapping === n.mapping));
+    const place = lost === undefined ? placeOfName(n) : { screen: 'software' as const, param: lost, target: { show: 'lost' as const } };
     add({
       key: JSON.stringify(['name', n.kind, n.text, n.devices[0], n.signal.id, n.mapping.subscriptionId ?? '']),
       text: n.text, what: WHAT[n.kind], signal: n.signal, where: whereOf(n), handled: n.handled,
-      ...place, col: n.kind === 'simulation signal' ? SIM.key : FSW.key,
+      ...place, col: n.kind === 'simulation signal' ? SIMULATION.key : FSW.key,
     });
     for (const r of rows) if (n.devices.includes(r.device) && r.signal.id === n.signal.id && (n.source === undefined || r.messages.some((m) => m.id === n.message))) listed.add(r.key);
   }

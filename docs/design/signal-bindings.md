@@ -389,7 +389,7 @@ An edit that replaces a thing moves no binding to where one of its target alread
 
 - By keyboard: arrows move in the grid, Enter or F2 edits, Escape leaves, Tab goes on to the inspector. Focus returns to the cell from the inspector, the picker and a visit to Routing, with filter and selection as they were.
 - The result line is announced when it changes. Every icon has a name.
-- In a narrow window the inspector is a drawer over the grid, and the preview folds.
+- In a narrow window the inspector is a drawer over the grid, opened by **Properties** at the selected cell, and the preview folds.
 - A grid of more than a few hundred rows draws only what is in view.
 
 ### Changes to the mockup

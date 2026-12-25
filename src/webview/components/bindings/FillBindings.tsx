@@ -102,8 +102,16 @@ function CopyFrom({ column, device, onDone }: Of) {
           </p>
           {refused && (
             <div className="callout warn" role="alert">
-              <p style={{ margin: 0 }}>Refused: a path would be there twice. Nothing is copied until no path is.</p>
+              <p style={{ margin: 0 }}>Refused: two received values would be written into one path. Nothing is copied while one would be.</p>
               <ul aria-label="Paths that would be there twice">{plan.twice.map((t) => <li key={t.path}><span className="mono">{t.path}</span>: {t.who.join('; ')}</li>)}</ul>
+            </div>
+          )}
+          {!refused && plan.shared.length > 0 && (
+            <div className={plan.shared.some((x) => x.both) ? 'callout warn' : 'muted'}>
+              <p style={{ margin: 0 }}>One path for several values, which is allowed:</p>
+              <ul aria-label="Paths for several values">
+                {plan.shared.map((x) => <li key={x.path}><span className="mono">{x.path}</span>: {x.who.join('; ')}{x.both && '. It would be both read and written, which Check connections warns of.'}</li>)}
+              </ul>
             </div>
           )}
           {plan.made.length > 0 && (

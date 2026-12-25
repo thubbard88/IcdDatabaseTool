@@ -87,6 +87,11 @@ function Imported({ project: p, target: t, chosen, onApply, onClose }: Shown & {
   const read = useMemo(() => tried(() => importNames(p, t.id, chosen.text)), [p, t.id, chosen.text]);
   const changes = read.made?.changes ?? [];
   const names = (b: { path: string; alternates?: string[] }) => [b.path, ...(b.alternates ?? [])].join(', ');
+  /** Whose names they are. */
+  const of = (id: string) => {
+    const b = p.signalBindings!.find((x) => x.id === id)!;
+    return { lru: p.devices.find((d) => (d.uid ?? d.id) === b.device)?.id ?? b.device, signal: p.signals.find((s) => s.id === b.signalId)?.name ?? b.signalId };
+  };
   return (
     <section className="stack bd-csv" aria-label="Import of names">
       <p role="status">
@@ -97,8 +102,8 @@ function Imported({ project: p, target: t, chosen, onApply, onClose }: Shown & {
       {changes.length > 0 && (
         <div className="scroll-x bd-csv-list">
           <table className="t" aria-label="Changes of the names">
-            <thead><tr><th scope="col">Now</th><th scope="col">From the file</th></tr></thead>
-            <tbody>{changes.slice(0, SHOWN).map((c) => <tr key={c.id}><td className="mono">{names(c.was)}</td><td className="mono">{names(c.now)}</td></tr>)}</tbody>
+            <thead><tr><th scope="col">LRU</th><th scope="col">Signal</th><th scope="col">Now</th><th scope="col">From the file</th></tr></thead>
+            <tbody>{changes.slice(0, SHOWN).map((c) => { const at = of(c.id); return <tr key={c.id}><th scope="row">{at.lru}</th><td>{at.signal}</td><td className="mono">{names(c.was)}</td><td className="mono">{names(c.now)}</td></tr>; })}</tbody>
           </table>
         </div>
       )}
