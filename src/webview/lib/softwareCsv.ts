@@ -1,8 +1,9 @@
 import type { Project, SoftwareMapping } from '../model/types';
 import { deviceMessages } from './coverage';
 import { parseCsv, toCsv } from './csv';
+import { withOwnMapping } from './bindings/ofSource';
 import { softwareFor } from './signalCatalogue';
-import { subscriptionOf } from './sources';
+import { otherSources, subscriptionOf } from './sources';
 
 /**
  * CSV import/export of one device's software mappings, keyed by signal ID.
@@ -36,12 +37,24 @@ export function applyCsv(p: Project, device: string, text: string): { mappings: 
     if (named) return uses.find((u) => u.subscriptionId === named || (u.subscriptionId === undefined && u.messages.some((m) => subscriptionOf(p, m.id, device) === named)));
     return uses.find((u) => u.subscriptionId === undefined) ?? (uses.length === 1 ? uses[0] : undefined);
   };
+  /** The message of a row that names one of several sources in different messages: it changes that one alone. */
+  const ownMessage = (signalId: string, named: string) => (named ? otherSources(p, device, signalId).find((m) => subscriptionOf(p, m.id, device) === named) : undefined);
   let mappings = p.mappings;
   let applied = 0;
   let skipped = 0;
   for (const r of body) {
     const signalId = (r[iId] ?? '').trim();
-    const use = valid.has(signalId) ? useFor(signalId, iSub < 0 ? '' : (r[iSub] ?? '').trim()) : undefined;
+    const named = iSub < 0 ? '' : (r[iSub] ?? '').trim();
+    const message = valid.has(signalId) ? ownMessage(signalId, named) : undefined;
+    if (message) {
+      mappings = withOwnMapping({ ...p, mappings }, device, signalId, message.id, {
+        variable: r[iVar] ?? '', type: iType < 0 ? '' : r[iType] ?? '', requirement: iReq < 0 ? '' : r[iReq] ?? '',
+        ...(iSim < 0 ? {} : { simulation: r[iSim] ?? '' }),
+      }).mappings;
+      applied++;
+      continue;
+    }
+    const use = valid.has(signalId) ? useFor(signalId, named) : undefined;
     if (!use) { skipped++; continue; }
     // What the row takes the place of, also when an earlier row of the file put it there.
     const source = use.subscriptionId ?? use.mapping?.subscriptionId;

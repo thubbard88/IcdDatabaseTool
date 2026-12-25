@@ -15,7 +15,7 @@ import { once } from './once';
 import { connectorFor } from './pins';
 import { busByName, deviceById, list, publishersOf, receiversOn, subscribersOf } from './routing';
 import { analogOf, pathsOf } from './shared';
-import { definitionKey, isShared, mappingFor, messageTexts, publishedBy, severalSources, sourceOf, subscriptionOf } from './sources';
+import { definitionKey, isShared, mappingFor, messageTexts, namedApart, otherSources, publishedBy, severalSources, sourceOf, subscriptionOf } from './sources';
 import { nameText, namesOfSignal, type SoftwareName } from './softwareNames';
 import { hasDelay, rateForDelay } from './endToEndDelay';
 import type { TimingPath } from './timing';
@@ -94,18 +94,22 @@ export interface SoftwareUse {
 /** "FCC-2", or "FCC-2 from ADC-C" where it has a variable for each source. */
 export const userOf = (u: Pick<SoftwareUse, 'device' | 'source'>) => (u.source === undefined ? u.device : `${u.device} from ${u.source}`);
 
-/** Whether what a device does with a message it reads is apart from another instance of the definition, which it reads or sends as well. */
-export const isApart = (p: Project, device: string, messageId: string) => severalSources(p, device).has(messageId)
-  || (isShared(p, messageId) && messagesAt(p, device).some((m) => m.id !== messageId && roleOf(p, m.id, device) === 'P' && definitionKey(p, m.id) === definitionKey(p, messageId)));
+/**
+ * Whether what a device does with a signal in a message it reads is apart: from another instance of the definition, which
+ * it reads or sends as well, or from another source of the signal that has been given a variable of its own.
+ */
+export const isApart = (p: Project, device: string, messageId: string, signalId: string) => severalSources(p, device).has(messageId)
+  || (isShared(p, messageId) && messagesAt(p, device).some((m) => m.id !== messageId && roleOf(p, m.id, device) === 'P' && definitionKey(p, m.id) === definitionKey(p, messageId)))
+  || (namedApart(p, device, signalId) && otherSources(p, device, signalId).some((m) => m.id === messageId));
 
 /** Every device that publishes or receives the signal, with its software variable if it has one. */
 export function softwareFor(p: Project, signalId: string): SoftwareUse[] {
   const out: SoftwareUse[] = [];
   for (const message of messagesWith(p, signalId)) {
     const add = (device: string, role: SoftwareUse['roles'][number]) => {
-      const subscriptionId = role === 'Receives' && isApart(p, device, message.id) ? subscriptionOf(p, message.id, device) : undefined;
+      const subscriptionId = role === 'Receives' && isApart(p, device, message.id, signalId) ? subscriptionOf(p, message.id, device) : undefined;
       let use = out.find((u) => u.device === device && u.subscriptionId === subscriptionId);
-      if (!use) out.push((use = { device, roles: [], messages: [], mapping: undefined, ...(subscriptionId === undefined ? {} : { subscriptionId, source: sourceOf(p, message.id) }) }));
+      if (!use) out.push((use = { device, roles: [], messages: [], mapping: undefined, ...(subscriptionId === undefined ? {} : { subscriptionId, source: sourceOf(p, message.id) ?? (list(publishersOf(p, message)) || 'nobody') }) }));
       use.mapping ??= mappingFor(p, device, signalId, message.id);
       if (!use.roles.includes(role)) use.roles.push(role);
       if (!use.messages.includes(message)) use.messages.push(message);
