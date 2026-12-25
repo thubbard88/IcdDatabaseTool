@@ -202,22 +202,23 @@ function lostPath(p: Project, x: LostPath): Finding {
   });
 }
 
-/** Rules that say at its frame why a header cannot hold it, in their own words. */
-const HEADER_CAUSES = new Set(['code-name', 'invalid-input', 'address', 'address-reused', 'payload', 'encoding']);
+/** What only the header generator finds. A frame that is not complete, or a name or ID that is wrong, has a finding of its own. */
+const ONLY_HEADERS = /is already declared by|^Two fields are named|has two values with the same name|neither a basic type nor an enumeration|does not fit the enumeration's type/;
 
 /**
  * What keeps a frame or channel out of a generated header and no other rule says, such as a name that is declared
  * twice. An error where the C header cannot have it, a warning where only C++ cannot.
  */
-function headerFaults(p: Project, sofar: Finding[]): Finding[] {
-  const said = new Set(sofar.filter((f) => HEADER_CAUSES.has(f.rule)).flatMap((f) => f.targets.flatMap((t) => [t.target?.frame, t.target?.channel].filter((x) => x !== undefined))));
+function headerFaults(p: Project): Finding[] {
   return codegenBuses(p).flatMap((bus) => {
     const headers = (['c', 'cpp'] as const).map((lang) => ({ lang, header: builtHeader(p, bus.name, lang, 'values') }));
     const out = new Map<string, { title: string; notes: string[]; inC: boolean }>();
     for (const { lang, header } of headers) {
-      for (const d of header.definitions.filter((x) => x.state === 'blocked' && !x.example && !said.has(x.frameId))) {
+      for (const d of header.definitions.filter((x) => x.state === 'blocked' && !x.example)) {
+        const notes = d.notes.filter((n) => ONLY_HEADERS.test(n));
+        if (!notes.length) continue;
         const known = out.get(d.frameId) ?? { title: d.title, notes: [], inC: false };
-        known.notes.push(...d.notes.filter((n) => !known.notes.includes(n)));
+        known.notes.push(...notes.filter((n) => !known.notes.includes(n)));
         known.inC ||= lang === 'c';
         out.set(d.frameId, known);
       }
@@ -384,7 +385,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     ],
   }))]);
 
-  findings.push(...headerFaults(p, findings));
+  findings.push(...headerFaults(p));
 
   // Addresses
   const addressed = frames.filter((x) => !x.r.example);
