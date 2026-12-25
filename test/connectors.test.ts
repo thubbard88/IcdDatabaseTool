@@ -7,7 +7,7 @@ import { BUILT_IN_TYPES, connectorLibrary, EMPTY_TYPE_FORM, findType, validateTy
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Connector } from '../src/webview/model/types';
-import { Connectors } from '../src/webview/screens/Connectors';
+import { Pins } from '../src/webview/components/connections/Pins';
 
 afterEach(cleanup);
 
@@ -196,7 +196,7 @@ describe('validateType', () => {
 });
 
 describe('Connectors screen', () => {
-  const view = (param?: string) => render(createElement(ProjectProvider, null, createElement(Connectors, { param })));
+  const view = (param?: string) => render(createElement(ProjectProvider, null, createElement(Pins, { param })));
 
   it('selects the LRU from param and edits a pin through the store', () => {
     view('FCC-A');

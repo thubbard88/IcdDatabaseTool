@@ -114,7 +114,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
                   </td>
                   <td>
                     <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} style={{ maxWidth: 130 }} onChange={(ev) => wire(e, ev.target.value)}>
-                      <option value="">Not wired</option>
+                      <option value="">Unconnected</option>
                       {e.bus && !buses.some((b) => b.name === e.bus) && <option value={e.bus}>{e.bus} (does not exist)</option>}
                       {buses.map((b) => <option key={b.name} value={b.name} disabled={e.missing && b.name !== e.bus}>{b.name}{b.name !== e.bus && wiringFaults(project, e, b.name).length ? ' (not possible)' : ''}</option>)}
                     </select>

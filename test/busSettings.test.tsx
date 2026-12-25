@@ -12,7 +12,7 @@ import { selectPath } from '../src/webview/lib/timingSelection';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
-import { Buses } from '../src/webview/screens/Buses';
+import { Connections } from '../src/webview/screens/Connections';
 import { fixture, prioritised } from './timingFixture';
 
 /** Settings that change how long a frame is, or how fast it is sent (#41). */
@@ -264,7 +264,7 @@ describe('frames that are not fully described', () => {
 
 describe('Buses screen', () => {
   afterEach(cleanup);
-  const show = (p: Project, param: string) => render(<ProjectProvider initial={p}><Buses param={param} /></ProjectProvider>);
+  const show = (p: Project, param: string) => render(<ProjectProvider initial={p}><Connections param={param} /></ProjectProvider>);
   it('lists and opens a bus with no bit rate, so its link works', () => {
     const p = sampleProject();
     delete busOf(p, 'ETH-AV1').bitRate;

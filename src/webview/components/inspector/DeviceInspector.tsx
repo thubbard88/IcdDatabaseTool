@@ -87,7 +87,7 @@ function Ports({ device: d }: { device: Device }) {
       <More label={`Ports of ${d.id}`} of={ports.map((e, i) => (
         <li key={i}>
           <Go to="devices" param={e.index === undefined ? d.id : portLabel(e)} aria-label={`Port ${portLabel(e)}`}>{e.name}</Go>{' '}
-          {e.bus ? <>on <Go to={busScreen(p, e.bus)} param={e.bus}>{e.bus}</Go></> : <span className="muted">not wired</span>}
+          {e.bus ? <>on <Go to={busScreen(p, e.bus)} param={e.bus}>{e.bus}</Go></> : <span className="muted">Unconnected</span>}
         </li>
       ))} />
     </Section>

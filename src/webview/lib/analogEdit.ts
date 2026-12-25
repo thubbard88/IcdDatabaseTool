@@ -305,7 +305,7 @@ export function addReceiver(p: Project, channelId: string, device: string, kind:
   return editChannel(project, channelId, (x) => ({ ...x, receivers: [...x.receivers, { device, port, kind, wiring: c.source.wiring }] }));
 }
 
-/** The port stays: it is a fact of the LRU, taken off on Devices or Buses. */
+/** The port stays: it is a fact of the LRU, taken off on Devices or Connections. */
 export const removeReceiver = (p: Project, channelId: string, device: string): Project => editChannel(p, channelId, (c) => ({ ...c, receivers: c.receivers.filter((r) => r.device !== device) }));
 
 /** Takes the channel out, and the realization with its last one. */

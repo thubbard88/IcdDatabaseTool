@@ -18,7 +18,7 @@ interface Need {
 }
 
 const signals = <Go to="signals">Signals</Go>;
-const buses = <Go to="buses">Buses</Go>;
+const buses = <Go to="buses">Connections</Go>;
 const devices = <Go to="devices">Installed LRUs</Go>;
 const messages = <Go to="messages">Messages</Go>;
 

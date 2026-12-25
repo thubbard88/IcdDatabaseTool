@@ -15,7 +15,7 @@ import { busByName } from '../src/webview/lib/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { BusType, Frame, Project } from '../src/webview/model/types';
-import { Buses } from '../src/webview/screens/Buses';
+import { Connections } from '../src/webview/screens/Connections';
 
 /** Every setting that any protocol declares, and those the example adds. */
 const settings = protocolNames().flatMap((protocol) => {
@@ -115,7 +115,7 @@ describe('bus settings', () => {
 
   it.each(protocolNames().filter((x) => valueOf(defaultsOf(x))))('shows a hint beside Draft and every setting of a %s bus', (protocol) => {
     const { p, bus } = withTraffic(protocol);
-    render(<ProjectProvider initial={p}><Buses param={bus} /></ProjectProvider>);
+    render(<ProjectProvider initial={p}><Connections param={bus} /></ProjectProvider>);
     for (const label of ['Provisional', 'Bus loading', ...busByName(p, bus)!.settings.map(([l]) => l)]) expect(screen.getByRole('button', { name: `About ${label}` })).toBeTruthy();
   });
 });
@@ -149,7 +149,7 @@ describe('settings of a bus type the project defines', () => {
 
 describe('the limit under the load bar', () => {
   it.each([[1, true, false], [50, false, false], [80, false, false], [100, false, true]])('is written under its mark at %i%%', (limit, hidesStart, hidesEnd) => {
-    render(<ProjectProvider initial={setBusSetting(sampleProject(), 'CAN-A', 'Load limit', `${limit}%`)}><Buses param="CAN-A" /></ProjectProvider>);
+    render(<ProjectProvider initial={setBusSetting(sampleProject(), 'CAN-A', 'Load limit', `${limit}%`)}><Connections param="CAN-A" /></ProjectProvider>);
     const label = screen.getByText(`limit ${limit}%`);
     const mark = screen.getByRole('img', { name: /^Bus load/ }).lastElementChild as HTMLElement;
     expect(mark.style.left).toBe(`${limit}%`);
@@ -200,7 +200,7 @@ describe('the hint button', () => {
   });
 
   it('leaves the setting it is about alone', () => {
-    render(<ProjectProvider initial={sampleProject()}><Buses param="CAN-A" /></ProjectProvider>);
+    render(<ProjectProvider initial={sampleProject()}><Connections param="CAN-A" /></ProjectProvider>);
     const box = screen.getByRole('checkbox', { name: 'Provisional' }) as HTMLInputElement;
     fireEvent.click(button());
     expect(box.checked).toBe(false);

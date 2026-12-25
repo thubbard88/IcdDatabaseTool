@@ -58,7 +58,7 @@ it('no screen has a colour of its own, which could not follow the theme', () => 
   const files = readdirSync('src/webview', { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).filter((f) => /^(components|screens)\/.*\.(css|tsx)$/.test(f));
   const fixed = files.flatMap((f) => [...readFileSync(`src/webview/${f}`, 'utf8').matchAll(/#[0-9a-f]{3}(?:[0-9a-f]{3})?\b|\b(?:rgb|hsl)a?\(/gi)].map((m) => `${f}: ${m[0]}`));
   // The face colour of power, which goes through shade() as that of a bus does.
-  expect(fixed).toEqual(['screens/Connectors.tsx: #f28b8b']);
+  expect(fixed).toEqual(['components/connections/Pins.tsx: #f28b8b']);
 });
 
 describe('stored colours', () => {
