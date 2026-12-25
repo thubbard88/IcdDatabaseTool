@@ -102,29 +102,30 @@ async function opening(dir: string, pictures: string, first: Project): Promise<v
   record('Folder: checked', known);
 }
 
-/** Each saves its own edits, and starts again from what another one saved. */
+/**
+ * All press Save at the same moment, five times. Each saves its own edit, and starts again from what another one saved. The next
+ * time is when all are through: with everybody saving without a pause, who is overtaken how often is a matter of luck, and
+ * the slowest of 20 took from 39 to 120 seconds on the same computers with the same program.
+ */
 async function together(name: string, open: () => ProjectRepository): Promise<void> {
   const times: number[] = [];
   let overtaken = 0;
-  await Promise.all(Array.from({ length: EDITORS }, async (_, who) => {
-    const r = open();
-    let { project: p, revision } = (await r.load())!;
-    for (let i = 0; i < 5; i++) {
-      const start = performance.now();
-      for (;;) {
-        try {
-          const edited = describe(p, 100 + who * 10 + i, `Editor ${who}, ${i}`);
-          revision = await r.save(edited, revision);
-          p = edited;
-          break;
-        } catch (e) {
-          if (!(e instanceof ConflictError)) throw e;
-          overtaken += 1;
-          ({ project: p, revision } = e.stored!);
-        }
+  const editors = await Promise.all(Array.from({ length: EDITORS }, async () => { const r = open(); const { project: p, revision } = (await r.load())!; return { r, p, revision }; }));
+  for (let i = 0; i < 5; i++) await Promise.all(editors.map(async (e, who) => {
+    const start = performance.now();
+    for (;;) {
+      try {
+        const edited = describe(e.p, 100 + who * 10 + i, `Editor ${who}, ${i}`);
+        e.revision = await e.r.save(edited, e.revision);
+        e.p = edited;
+        break;
+      } catch (x) {
+        if (!(x instanceof ConflictError)) throw x;
+        overtaken += 1;
+        ({ project: e.p, revision: e.revision } = x.stored!);
       }
-      times.push(performance.now() - start);
     }
+    times.push(performance.now() - start);
   }));
   const end = (await open().load())!.project;
   for (let who = 0; who < EDITORS; who++) for (let i = 0; i < 5; i++) if (end.signals[100 + who * 10 + i].description !== `Editor ${who}, ${i}`) throw new Error('An edit was lost.');

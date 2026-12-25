@@ -280,6 +280,16 @@ describe('a session', () => {
     expect(stored()).toBe(project.baselineLabel);
   });
 
+  it('is not watched for ever when it is closed in the moment its check ends', async () => {
+    const h = await started(true);
+    const checked = new Promise<void>((done) => {
+      posts.push = (m) => { if (m.type === 'checked') { void h.closed(); done(); } return Array.prototype.push.call(posts, m); };
+    });
+    await checked;
+    await new Promise((done) => setTimeout(done));
+    expect(tell).toBeUndefined();
+  });
+
   it('asks again on a refresh', async () => {
     const h = await started();
     access = async () => ({ edit: false, why: WHY });

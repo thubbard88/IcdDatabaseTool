@@ -121,6 +121,33 @@ describe('save', () => {
     expect([toFiles(next), toFiles({ ...old, baselineLabel: 'other' })]).toContainEqual(disk());
   });
 
+  it('saves on top of what somebody else stored, and keeps what a newer version put there', async () => {
+    put(old);
+    const [a, b] = [repo(), repo()];
+    const { revision } = (await a.load())!;
+    await b.load();
+    await b.save({ ...old, baselineLabel: 'other' }, revision);
+    const at = join(dir, 'project.json');
+    writeFileSync(at, JSON.stringify({ ...JSON.parse(disk()['project.json']), later: 'known later' }, null, 2));
+    const e = await a.save(next, revision).catch((x) => x) as ConflictError;
+    expect(e).toBeInstanceOf(ConflictError);
+    expect(leftovers()).toEqual([]);
+    // Twice, as the second goes by what is known from the first.
+    const theirs = e.stored!.project as Project;
+    const once = await a.save({ ...theirs, nextRelease: 'x' }, e.stored!.revision);
+    await a.save({ ...theirs, nextRelease: 'y' }, once);
+    expect(JSON.parse(disk()['project.json'])).toMatchObject({ baselineLabel: 'other', nextRelease: 'y', later: 'known later' });
+  });
+
+  it('is no conflict when somebody else stored the very same', async () => {
+    put(old);
+    const [a, b] = [repo(), repo()];
+    const { revision } = (await a.load())!;
+    const theirs = await b.save(next, (await b.load())!.revision);
+    expect(await a.save(next, revision)).toBe(theirs);
+    expect(leftovers()).toEqual([]);
+  });
+
   it('runs saves in the order they were asked for', async () => {
     put(old);
     const r = repo();

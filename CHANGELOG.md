@@ -1,5 +1,12 @@
 # Changes
 
+## Not released yet
+
+- **Unsaved edits are offered after a crash on Windows also when the editor is started again at once.** Now and then they were not, and nothing was said, as Windows had given the process number of the old window to a part of the new one. They were still on disk, and offered the next time (#357).
+- **The draft of all requirements takes a third of the time** in a very large project. It had become three times slower with 0.0.27 (#357).
+- **Whoever is overtaken by another save no longer holds up the others** while it is worked out what changed: the project folder is free again about five times sooner (#357).
+- **A project that was closed just as it had been checked is no longer watched on.** Since 0.0.30 its folder or database was asked for changes and rights until the editor ended. In a very large folder the rights are also asked for less often (#357).
+
 ## 0.0.30
 
 - **A project in a PostgreSQL database can be governed.** The server then checks, by the account each person signs in with, who may edit, approve and release. Nobody approves their own work unless the project manager allows it, any new commit ends the approvals, and commits, approvals and releases are protected against changes by users. It needs PostgreSQL 16 or newer and is switched on by the administrator of the database. Every other project works as before (#181) (#182).

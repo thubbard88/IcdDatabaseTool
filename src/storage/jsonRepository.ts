@@ -616,33 +616,27 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     const expected = toFiles(project, this.layout, about?.files);
     await this.checkWritable();
     await patiently(() => fs.mkdir(this.folder, { recursive: true }));
-    return this.withLock(async () => {
-      await this.recover();
-      const { files: disk } = await this.read();
-      const current = this.revision(disk);
+    /** The files to write in the place of those on the disk. */
+    const onto = (disk: FileSet | undefined): { target: FileSet; there: Extras | undefined } => {
       // It was never read, so there is nothing to write it from.
       if (project.integrationNewer !== undefined && !disk?.['integration/integration.json']) throw new Error('Nothing was written. This project has integration data made by a newer version of ICD Workbench, which is not in the folder any more and was never read here, so it cannot be written again. Take the folder "integration" back, for example from Git.');
-      let target: FileSet;
-      let there: Extras | undefined;
       try {
         // Which file a value not known here belongs in is not known either. project.json holds what belongs to the whole project.
         const own = disk === about?.files ? expected : toFiles(project, this.layout, disk);
-        there = disk && extrasOf(disk, this.layout, undefined, about);
-        target = ontoStored(own, disk, unknown ? { [PROJECT_FILE]: unknown } : this.extras, this.layout, there);
+        const there = disk && extrasOf(disk, this.layout, undefined, about);
+        return { there, target: ontoStored(own, disk, unknown ? { [PROJECT_FILE]: unknown } : this.extras, this.layout, there) };
       } catch (e) {
         throw new Error(`Nothing was written, because the stored files cannot be read. ${(e as Error).message}`);
       }
+    };
+    const done = await this.withLock(async () => {
+      await this.recover();
+      const { files: disk } = await this.read();
+      const current = this.revision(disk);
+      // Somebody else saved. Nothing will be written, so the others need not wait until it is worked out what to say.
+      if (current !== base) return { disk, current };
+      const { target, there } = onto(disk);
       if (disk && sameFiles(disk, target)) return (this.known = current);
-      if (current !== base) {
-        if (!disk) throw new ConflictError(undefined);
-        let project: StoredProject;
-        try {
-          project = fromFiles(disk, this.layout);
-        } catch (e) {
-          throw new Error(`Nothing was written, because the stored files have changed and cannot be read. ${(e as Error).message}`);
-        }
-        throw new ConflictError({ project, revision: current });
-      }
       const lost = disk && fixedProblem(disk, target, this.layout);
       if (lost) throw new Error(lost);
       const changed = [...new Set([...Object.keys(target), ...Object.keys(disk ?? {})])].filter((name) => disk?.[name] !== target[name]);
@@ -674,6 +668,21 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       this.about = { files: this.last, revision: this.known, extras: this.extras };
       return this.known;
     });
+    if (typeof done === 'string') return done;
+    const { disk, current } = done;
+    const { target, there } = onto(disk);
+    // What they saved is the very same.
+    if (disk && sameFiles(disk, target)) return (this.known = current);
+    if (!disk) throw new ConflictError(undefined);
+    let theirs: StoredProject;
+    try {
+      theirs = fromFiles(disk, this.layout);
+    } catch (e) {
+      throw new Error(`Nothing was written, because the stored files have changed and cannot be read. ${(e as Error).message}`);
+    }
+    // The next save is most likely made on these.
+    this.about = { files: disk, revision: current, extras: there! };
+    throw new ConflictError({ project: theirs, revision: current });
   }
 
   /**
@@ -751,12 +760,16 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     // Rights change without a change to any file, so they are asked for now and again.
     // The next is asked for once this one is answered, however long a slow disk takes.
     let rights: ReturnType<typeof setTimeout> | undefined;
-    const ask = () => {
-      rights = setTimeout(() => void this.access().then((a) => {
-        if (stopped) return;
-        onAccess!(a);
-        ask();
-      }), this.options.accessPollMs ?? 5000);
+    // A very large project has tens of thousands of folders to ask about, so that is done less often the longer it takes.
+    const ask = (tookMs = 0) => {
+      rights = setTimeout(() => {
+        const began = performance.now();
+        void this.access().then((a) => {
+          if (stopped) return;
+          onAccess!(a);
+          ask(performance.now() - began);
+        });
+      }, Math.max(this.options.accessPollMs ?? 5000, 20 * tookMs));
     };
     if (onAccess) ask();
     return { dispose: () => { stopped = true; clearTimeout(timer); clearTimeout(retry); clearTimeout(rights); watcher?.dispose(); } };

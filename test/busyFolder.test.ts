@@ -1,6 +1,5 @@
 // @vitest-environment node
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -47,18 +46,39 @@ it('two programs that save in turns, while a third reads, get every save through
 }, 60_000);
 
 describe.runIf(process.platform === 'win32')('on Windows', () => {
-  /** Opens a file as programs do that let others read it, but not replace it. Ends by itself. */
-  const hold = (name: string, ms: number) => new Promise<void>((held, failed) => {
-    const p = spawn('powershell', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${join(dir, name)}', 'Open', 'Read', 'Read'); 'held'; Start-Sleep -Milliseconds ${ms}; $f.Close()`]);
-    p.stdout.once('data', () => held());
-    p.once('error', failed);
-  });
-  it('a save waits for a program that has a file open for a moment', async () => {
+  // Held by this process, as Windows makes no difference: how long is then up to the test, and not to how fast a program starts and ends.
+  /** Of Node on Windows: nobody else may open the file. Its types do not know it. */
+  const EXLOCK = 0x10000000;
+  // 'r': others may do with the file what they want, and still it cannot be replaced. With EXLOCK they may not even read it.
+  const HOW = { 'to read it': 'r', 'for itself alone': EXLOCK | constants.O_RDWR };
+  const project = () => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')) as { nextRelease: string };
+  it.each(Object.entries(HOW))('a save waits for a program that has a file open for a moment %s', async (_name, how) => {
     const r = jsonRepository(dir);
     const { revision } = (await r.load())!;
-    await hold('project.json', 500);
+    const held = openSync(join(dir, 'project.json'), how);
+    let open = true;
+    const saved = r.save({ ...old, nextRelease: 'x' }, revision).then(() => expect(open).toBe(false));
+    await new Promise((done) => setTimeout(done, 500));
+    open = false;
+    closeSync(held);
+    await saved;
+    expect(project().nextRelease).toBe('x');
+  }, 30_000);
+  it('a save says so when a program keeps a file open, changes nothing, and works once that has ended', async () => {
+    const r = jsonRepository(dir);
+    const { revision } = (await r.load())!;
+    const held = openSync(join(dir, 'project.json'), 'r');
+    const began = performance.now();
+    try {
+      await expect(r.save({ ...old, nextRelease: 'x' }, revision)).rejects.toThrow(/^project\.json could not be written: E.*The stored files are as they were\.$/s);
+    } finally {
+      closeSync(held);
+    }
+    expect(performance.now() - began).toBeLessThan(10_000);
+    expect(project().nextRelease).toBe(old.nextRelease);
+    expect(readdirSync(dir).filter((n) => n.startsWith('.icd'))).toEqual([]);
     await r.save({ ...old, nextRelease: 'x' }, revision);
-    expect(JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).nextRelease).toBe('x');
+    expect(project().nextRelease).toBe('x');
   }, 30_000);
 });
 
