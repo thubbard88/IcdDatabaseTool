@@ -44,6 +44,8 @@ describe('variables whose source is gone', () => {
     // ADC-C brings all three, and each has a variable from it.
     expect(within(section()).queryByRole('button', { name: /^Give to/ })).toBeNull();
 
+    // In the first column, which a narrow window shows without scrolling (#297).
+    for (const b of within(section()).getAllByRole('button', { name: /^Clear: / })) expect(b.closest('th, td')).toBe(b.closest('tr')!.firstElementChild);
     press('Clear: air_2.cas_kt');
     expect(of('FCC-3', 'air_2.cas_kt')).toEqual([]);
     expect(gone()).toHaveLength(5);

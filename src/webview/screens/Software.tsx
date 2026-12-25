@@ -139,15 +139,14 @@ export function Software({ param, target }: ScreenProps) {
               <section ref={lostAt} tabIndex={-1} aria-label="Variables without a source">
                 <Panel title="Variables without a source" note={`The source of each is gone, or ${device} no longer gets its signal.`}>
                   <div style={{ overflowX: 'auto' }}>
-                    <table className="t" style={{ minWidth: 880 }}>
+                    <table className="t" style={{ minWidth: 720 }}>
                       <thead>
                         <tr>
-                          <th scope="col">Signal</th>
+                          <th scope="col">Signal and what to do</th>
                           <th scope="col">Software variable</th>
                           <th scope="col">Software type</th>
                           <th scope="col">Software requirement</th>
                           <th scope="col">Simulation signal</th>
-                          <th scope="col">What to do</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -156,15 +155,14 @@ export function Software({ param, target }: ScreenProps) {
                             <th scope="row">
                               <div><Go to="signals" param={x.mapping.signalId}>{signalById(view, x.mapping.signalId)?.name ?? x.mapping.signalId}</Go></div>
                               <Id>{x.mapping.signalId}</Id>
-                            </th>
-                            {FIELDS.map((f) => <td key={f} className="mono">{x.mapping[f]}</td>)}
-                            <td>
-                              <div className="row">
+                              {/* Under the name, so that no window is too narrow to show them. */}
+                              <div className="row" style={{ marginTop: 6 }}>
                                 <button type="button" className="btn" aria-label={`Clear: ${called(x)}`} onClick={() => clear([x])}>Clear</button>
                                 {x.sources.map((m) => <button key={m.id} type="button" className="btn" aria-label={`Give to ${sourceName(m)}: ${called(x)}`} onClick={() => giveLost(x, m)}>Give to {sourceName(m)}</button>)}
                               </div>
-                              {x.sources.length === 0 && <div className="muted" style={{ fontSize: 12 }}>No source can take it.</div>}
-                            </td>
+                              {x.sources.length === 0 && <div className="muted" style={{ fontSize: 12, fontWeight: 400 }}>No source can take it.</div>}
+                            </th>
+                            {FIELDS.map((f) => <td key={f} className="mono">{x.mapping[f]}</td>)}
                           </tr>
                         ))}
                       </tbody>

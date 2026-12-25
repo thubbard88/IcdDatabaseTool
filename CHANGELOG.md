@@ -34,6 +34,7 @@
 - **A project with nothing in it opens on Philosophy**, where the ways to start are, and not on the screen of the project before.
 - **Dates of releases, approvals, accepted warnings, commits and saves are shown in your time zone**, not in UTC. They are stored in UTC as before. Reports from the command line and from a release still give UTC, and say so.
 - **Step 3 of Add signal has one main button**, Continue. What mends a route is an ordinary button beside it.
+- **Clear and Give to are in sight in “Variables without a source”** on Software in a narrower window: they stand under the name of the signal.
 
 ## 0.0.25
 
