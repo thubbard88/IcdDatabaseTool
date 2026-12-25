@@ -19,6 +19,8 @@ interface Props {
   columns: Column[];
   /** By row, the cell of each column. */
   cellOf: (row: ValueRow, column: Column) => Cell;
+  /** By the key of a column, what the configuration that is shown says of it: "Runs here" or "Records". */
+  marks?: Record<string, string>;
   /** The values that each column is open on. */
   openCount: (column: Column) => number;
   read: (row: ValueRow, column: Column, field: string) => string;
@@ -28,7 +30,7 @@ interface Props {
 }
 
 /** One row for each value, one column for each target. Arrows move, Enter or F2 edits. */
-export function BindingsGrid({ device, rows, columns, cellOf, openCount, read, chosen, onChoose, onCommit }: Props) {
+export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, read, chosen, onChoose, onCommit }: Props) {
   const table = useRef<HTMLTableElement>(null);
   const [editing, setEditing] = useState<At>();
   const cols = ['signal', 'role', ...columns.map((c) => c.key)];
@@ -79,6 +81,7 @@ export function BindingsGrid({ device, rows, columns, cellOf, openCount, read, c
             {columns.map((c) => (
               <th key={c.key} scope="col" data-head={c.key}>
                 {c.name} {c.mark && <span className="bd-mark">{c.mark}</span>}
+                {marks?.[c.key] && <span className="bd-mark runs">{marks[c.key]}</span>}
                 {c.needed && <span className="bd-count">{openCount(c)} unbound</span>}
               </th>
             ))}

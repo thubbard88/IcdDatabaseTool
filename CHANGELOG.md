@@ -2,7 +2,8 @@
 
 ## Not released yet
 
-- **A project folder can hold targets, signal bindings and configurations**, in `integration/`, beside the design and no part of it. The save bar says how many are not saved and lists them. There is no screen to enter them yet. A database cannot hold them yet.
+- **Configurations on Signal bindings.** **Edit configurations** says what each LRU runs as: flight software or another target, real hardware, or off, with a default for the others and the recorders that are on. Choosing a configuration in the head of the page marks the column that **Runs here** and writes nothing to the project.
+- **A project folder can hold targets, signal bindings and configurations**, in `integration/`, beside the design and no part of it. The save bar says how many are not saved and lists them. There is no screen to enter targets or signal bindings yet. A database cannot hold them yet.
 - **A new bus type made while a bus is added keeps what you typed for the bus**, and is chosen in that form. Before, the form started afresh and the name was lost.
 - Forms, messages and checks say LRU where some said device. File names, spreadsheet headings and generated files stay as they are, and a warning accepted before stays accepted.
 - **The 17 tabs are now five groups**: Define, Hardware, Analyse, Software and Release. The side bar has the same groups.

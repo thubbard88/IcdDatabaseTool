@@ -11,6 +11,7 @@
 .bd-grid td[aria-selected='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
 .bd-grid td[data-col]:not(.bd-role) { min-width: 180px; cursor: pointer; overflow-wrap: anywhere; }
 .bd-mark { margin-left: 4px; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 3px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.bd-mark.runs { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .bd-count { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .bd-chip { display: inline-block; white-space: nowrap; padding: 1px 6px; border: 1px solid currentColor; border-radius: 3px; font-size: 11px; font-weight: 600; }
 .bd-chip.sends { color: var(--ok); }
@@ -23,6 +24,17 @@
 .bd-note.problem { color: var(--warn); }
 .bd-in { width: 100%; box-sizing: border-box; font-size: 12px; padding: 4px 6px; }
 .bd-drawer { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(420px, calc(100vw - 40px)); overflow-y: auto; padding: 14px; box-sizing: border-box; background: var(--panel); border-left: 1px solid var(--line-strong); box-shadow: -8px 0 24px var(--shadow); }
+.bd-config > p { margin: 4px 0 0; font-size: 13px; }
+.bd-config > .row { align-items: flex-end; }
+.bd-configs { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 24px); margin: auto; padding: 18px; overflow-y: auto; box-sizing: border-box; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 4px; }
+.bd-configs::backdrop { background: color-mix(in srgb, var(--ground) 70%, transparent); }
+.bd-configs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bd-configs-new, .bd-configs-of .row { align-items: flex-end; }
+.bd-configs td .row { align-items: center; }
+.bd-configs-of { margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line-strong); min-width: 0; }
+.bd-configs select, .bd-configs input[type='text'] { max-width: 100%; }
+.bd-configs .t th[scope='row'] { overflow-wrap: anywhere; font-weight: 400; }
+.bd-configs .bd-pick { width: 28px; }
 @media (max-width: 700px) {
   .bd-scroll { scroll-padding-left: 185px; }
   .bd-grid .bd-signal { width: 100px; min-width: 100px; max-width: 100px; }
