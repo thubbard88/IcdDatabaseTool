@@ -39,6 +39,7 @@ A plan is written also when something is wrong. Then `ready` is `false` and `dia
 | `external` | A port at which real hardware sends or receives. The bench has to connect it |
 | `observations` | Empty: what observers record is not worked out yet |
 | `diagnostics` | What is wrong or unsure, each with `code`, `level` (`error`, `warning`, `note`, `not-checked`), the `record` it is about and a `message` for a person |
+| `notInPlan` | The discretes of the design, which the plan does not hold |
 
 Records refer to each other by their permanent IDs. [connections.schema.json](connections.schema.json) is the JSON schema. All lists are sorted.
 
@@ -54,7 +55,20 @@ A field without `variable` has nothing that fills it. `writes` is empty at real 
 
 `publisher` is the LRU the value comes from. A publisher that is `off` in the configuration does not count: where Routing names several and all but one are off, the route is settled for this configuration, and `frames`, `deliveries` and `external` are those of that one. With several on, the plan has the error `publisher-not-settled` and the delivery names none.
 
-`channel` is true for an analog channel. It has no encoding in the file for simulation, and its scaling is in neither file: the warning `analog-not-encoded` says so.
+### Analog channels
+
+A value carried by an analog channel is in `frames` and `deliveries` like any other, with `"channel": true` and the ID of the channel in `frame`. The file for simulation has no channels, so the plan has what an adapter needs in place of an encoding:
+
+| Field | Holds |
+|---|---|
+| `quantity` | `voltage`, so the wire is in V, or `current`, so it is in mA |
+| `scaling` | `engLow`, `engHigh`, `elecLow`, `elecHigh`: two points of a straight line. `engLow` in the unit of the signal is `elecLow` on the wire |
+
+On the wire a value is `elecLow + (value − engLow) × (elecHigh − elecLow) / (engHigh − engLow)`. These are the two points of the channel under Analog I/O, from which the generated code takes its conversions too. The plan says nothing of the converters: their bits, ranges and thresholds are in the design. A channel without two such points has no `scaling`, and the warning `analog-not-encoded` says so.
+
+### What is not in the plan
+
+Discretes are not in the plan. `notInPlan.discretes` names those of the design by their IDs. Nor are symbols, how a receiver chooses between paths, and what the file for simulation lists as not modelled.
 
 The file for simulation describes the encodings of CAN, CAN FD and ARINC 429 frames only, and of those only where the layout is complete. Its `encoding` is `null` for any other frame, so an adapter does not know which bits to fill. For each such frame that software sends or receives, the warning `frame-not-encoded` says why. Take its layout from the Messages screen of the workbench. These warnings do not change `ready`.
 
