@@ -6,7 +6,8 @@ import { useArrival } from '../components/useArrival';
 import { calledNow, RequirementIds } from '../components/requirements/RequirementIds';
 import { Page, PageHead, Panel, Stat } from '../components/ui';
 import { pagesOf, pageWith } from '../lib/pages';
-import { REQUIREMENT_FORMULAS, patternOf, perOf, repeatedIds, requirementsCsv, templateOf, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
+import { placeOf } from '../lib/bindings/paths';
+import { formulasOf, patternOf, perOf, repeatedIds, requirementsCsv, templateOf, type RequirementFormula, type SignalRequirement } from '../lib/requirements';
 import { cameBack, Go, keepView, viewOf } from '../lib/router';
 import { requirementsOf } from '../lib/shared';
 import { saveFile } from '../lib/saveFile';
@@ -52,6 +53,13 @@ function FormulaRows({ title, rows }: { title: string; rows: RequirementFormula[
   );
 }
 
+/** Beside the text of a requirement, and in no export: nobody has said which path its variable is for. */
+function NotAssigned({ of: r }: { of: SignalRequirement }) {
+  const { project } = useProject();
+  if (!r.names || ['path', 'gone'].includes(placeOf(project, r.names).at)) return null;
+  return <div className="warn">{r.names.variable} is not assigned to a path. <Go to="software" param={`${r.names.device}~${r.signalId}`}>Signal bindings</Go></div>;
+}
+
 /** What is looked at. Going back to the screen brings it back; a link starts afresh. */
 interface View {
   signal: string;
@@ -73,6 +81,7 @@ export function Requirements({ param, target }: ScreenProps) {
   const { project } = useProject();
   const fixed = project.requirementIds !== undefined;
   const all = requirementsOf(project);
+  const formulas = formulasOf(project);
   // A link, or a search, can hold the ID from before the project changed to IDs that keep their meaning.
   const old = useMemo(() => (asked === undefined || all.some((r) => r.id === asked) ? undefined : calledNow(project, asked, param)), [project, all, asked, param]);
   const wanted = old?.now ?? asked;
@@ -178,13 +187,13 @@ export function Requirements({ param, target }: ScreenProps) {
                 <th scope="col" style={{ width: '9%' }}>Verification</th>
               </tr>
             </thead>
-            <FormulaRows title="High-level requirements (HLR): the logical layer" rows={REQUIREMENT_FORMULAS.filter((f) => f.level === 'HLR')} />
-            <FormulaRows title="Low-level requirements (LLR): the physical layer and software" rows={REQUIREMENT_FORMULAS.filter((f) => f.level === 'LLR')} />
+            <FormulaRows title="High-level requirements (HLR): the logical layer" rows={formulas.filter((f) => f.level === 'HLR')} />
+            <FormulaRows title="Low-level requirements (LLR): the physical layer and software" rows={formulas.filter((f) => f.level === 'LLR')} />
           </table>
         </div>
         <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
           {fixed ? 'In an ID, nnnn is the number of the signal, mmmm of the message, pppp of the message on its bus and Ff of the frame there. An analog channel has Aa in place of Ff. BUS and LRU are the names they had first. Where a signal is in several messages, the text names the message as well.'
-            : 'In an ID, nnnn is the signal number and BUS and LRU are their names. If two requirements would get the same ID, the earliest message keeps it and the others name theirs, as in LLR-0611-CAN-A.MSG-0143-010.'} An optional clause is left out when its value does not apply, and a value the database does not hold is written [TBD].
+            : 'In an ID, nnnn is the signal number and BUS and LRU are their names. If two requirements would get the same ID, the earliest message keeps it and the others name theirs, as in LLR-0611-CAN-A.MSG-0143-010.'} {formulas.some((f) => f.id.endsWith('_LRU-210')) && 'Where the paths of a signal have software variables of their own, pppp-Ff is the message on its bus and the frame there, and Pp the port of the receiver. '}An optional clause is left out when its value does not apply, and a value the database does not hold is written [TBD].
         </p>
       </Panel>
 
@@ -234,7 +243,7 @@ export function Requirements({ param, target }: ScreenProps) {
                   <tr key={r.id} aria-rowindex={g.at + 1 + g.from + i} {...(r.id === wanted ? { ref: row, className: 'selected', tabIndex: -1 } : {})}>
                     <th scope="row"><span className="mono" style={{ whiteSpace: 'nowrap' }}>{r.id}</span></th>
                     <td>{r.level}</td>
-                    <td>{old?.now === r.id && <div className="warn">{old.text}</div>}{r.text.includes('$') ? <RichText source={r.text} /> : r.text}{r.tbd && <div className="warn">Incomplete: contains [TBD]</div>}</td>
+                    <td>{old?.now === r.id && <div className="warn">{old.text}</div>}{r.text.includes('$') ? <RichText source={r.text} /> : r.text}{r.tbd && <div className="warn">Incomplete: contains [TBD]</div>}<NotAssigned of={r} /></td>
                     <td>{r.allocatedTo}</td>
                     <td><span className="mono">{r.traces.length ? r.traces.join(', ') : '—'}</span></td>
                     <td>{r.verification}</td>
