@@ -43,45 +43,45 @@ afterEach(cleanup);
 describe('routing inspector', () => {
   it('opens without changing the role or the project', () => {
     open(sampleProject(), 'routing');
-    press('FCC-A subscribes AirData_Status on CAN-A. Realized, capabilities not confirmed');
+    press('FCC-A is a receiver of AirData_Status on CAN-A. Delivered, capabilities not confirmed');
     expect(screen.getByRole('heading', { name: 'AirData_Status at FCC-A' })).toBeTruthy();
     expect(screen.getByText(/ADC-1 CAN1 → CAN-A → FCC-A CAN1, as ICD-PHY-0301/)).toBeTruthy();
     expect(store.dirty).toBe(false);
     press('Collapse properties');
-    expect(document.activeElement).toBe(button(/^FCC-A subscribes AirData_Status/));
+    expect(document.activeElement).toBe(button(/^FCC-A is a receiver of AirData_Status/));
   });
 
   it('proposes a connection, previews it, and applies it as one step', () => {
     open(spares(), 'routing');
-    press('EICAS subscribes FCC_ModeCmd, pending: no wiring carries it. Unrealized');
+    press('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Not delivered yet');
     const panel = within(screen.getByRole('region', { name: 'FCC_ModeCmd at EICAS' }));
     expect(panel.getAllByText(/EICAS has no CAN port that can receive/)[0].textContent).toMatch(/FCC-A CAN1 on CAN-A/);
     fireEvent.click(panel.getByRole('button', { name: 'FCC-A TX2 → EICAS RX3 over new bus A429-A' }));
     const preview = within(screen.getByRole('group', { name: 'Preview of the connection' }));
-    expect(preview.getByText(/FCC_ModeCmd to EICAS: Unrealized becomes Realized/)).toBeTruthy();
+    expect(preview.getByText(/FCC_ModeCmd to EICAS: Not delivered yet becomes delivered/)).toBeTruthy();
     expect(store.dirty).toBe(false);
-    expect(button('EICAS subscribes FCC_ModeCmd, pending: no wiring carries it. Unrealized')).toBeTruthy();
+    expect(button('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Not delivered yet')).toBeTruthy();
 
     // Review only looks at it.
     expect((preview.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
     press('Edit');
     fireEvent.click(preview.getByRole('button', { name: 'Apply' }));
-    expect(button('EICAS subscribes FCC_ModeCmd on A429-A. Realized')).toBeTruthy();
+    expect(button('EICAS is a receiver of FCC_ModeCmd on A429-A. Delivered')).toBeTruthy();
     expect(store.edits).toBe(1);
     expect(device('FCC-B').ports.some((x) => x.portId === 'TX2')).toBe(false);
     act(() => store.undo());
-    expect(button('EICAS subscribes FCC_ModeCmd, pending: no wiring carries it. Unrealized')).toBeTruthy();
+    expect(button('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Not delivered yet')).toBeTruthy();
     expect(store.project.buses).toHaveLength(7);
   });
 
   it('wiring without the message leaves it unrealized', () => {
     open(spares(), 'routing');
-    press('EICAS subscribes FCC_ModeCmd, pending: no wiring carries it. Unrealized');
+    press('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Not delivered yet');
     press('FCC-A TX2 → EICAS RX3 over new bus A429-A');
     fireEvent.click(screen.getByLabelText(/Also assign the message/));
     press('Edit');
     press('Apply');
-    expect(button('EICAS subscribes FCC_ModeCmd, pending: no wiring carries it. Unrealized')).toBeTruthy();
+    expect(button('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Not delivered yet')).toBeTruthy();
     expect(screen.getByText('Assign the message to A429-A.')).toBeTruthy();
   });
 
@@ -90,8 +90,8 @@ describe('routing inspector', () => {
     open(p, 'routing');
     press('Edit');
     press('EICAS no role AirData_Rates');
-    press('Subscribe');
-    expect(button('EICAS subscribes AirData_Rates, pending: no wiring carries it. Unknown')).toBeTruthy();
+    press('Receive');
+    expect(button('EICAS is a receiver of AirData_Rates, pending: no wiring carries it. Unknown')).toBeTruthy();
     expect(store.project.roles['ICD-MSG-0143'].EICAS).toBe('S');
     expect({ ...store.project, roles: p.roles }).toEqual(p);
   });
@@ -101,7 +101,7 @@ describe('links into the matrix', () => {
   it('open and focus the cell', () => {
     open(sampleProject(), 'routing', MODE, { receiver: 'EICAS' });
     expect(screen.getByRole('region', { name: 'FCC_ModeCmd at EICAS' })).toBeTruthy();
-    expect(document.activeElement).toBe(button('EICAS subscribes FCC_ModeCmd, pending: no wiring carries it. Unknown'));
+    expect(document.activeElement).toBe(button('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Unknown'));
     act(() => navigate('routing', AIR, { publisher: 'ADC-1' }));
     expect(document.activeElement).toBe(button('ADC-1 publishes AirData_Status on CAN-A and A429-TX3'));
     act(() => navigate('routing', AIR, { realization: 'ICD-PHY-0302' }));
@@ -109,16 +109,16 @@ describe('links into the matrix', () => {
   });
   it.each<[string, string, Target, RegExp]>([
     ['a message', 'GONE', { receiver: 'EICAS' }, /Message GONE no longer exists/],
-    ['a device', MODE, { receiver: 'GONE' }, /GONE is no longer a device/],
-    ['a role', MODE, { receiver: 'DCU' }, /DCU no longer subscribes to FCC_ModeCmd/],
-    ['a realization', MODE, { realization: 'GONE' }, /Realization GONE no longer exists/],
+    ['an LRU', MODE, { receiver: 'GONE' }, /GONE is no longer an LRU/],
+    ['a role', MODE, { receiver: 'DCU' }, /DCU is no longer a receiver of FCC_ModeCmd/],
+    ['a realization', MODE, { realization: 'GONE' }, /GONE no longer exists/],
   ])('say so when %s has gone', (_, param, target, text) => {
     open(sampleProject(), 'routing', param, target);
     expect(screen.getByText(text)).toBeTruthy();
   });
 });
 
-describe('interfaces on Devices', () => {
+describe('interfaces on LRUs', () => {
   it('wires one installation, and refuses what is not possible with the reason', () => {
     open(spares(), 'devices', 'FCC-A');
     const before = device('FCC-B');
@@ -143,7 +143,7 @@ describe('interfaces on Devices', () => {
     expect((screen.getByLabelText('Supported rates of A429 RX1') as HTMLInputElement).value).toBe('100 kbit/s');
     expect(store.dirty).toBe(false);
     press('Preview changes');
-    expect(screen.getByText('EICAS becomes an installation of this type.')).toBeTruthy();
+    expect(screen.getByText('EICAS will be of this type.')).toBeTruthy();
     expect(screen.getByText('No subscription is delivered differently.')).toBeTruthy();
     press('Apply');
     expect(store.edits).toBe(1);
@@ -159,21 +159,21 @@ describe('interfaces on Devices', () => {
     press('Remove CAN1 from the type');
     press('Preview changes');
     const effect = within(screen.getByRole('group', { name: 'Effect of the change' }));
-    expect(effect.getByText('2 installations affected:')).toBeTruthy();
+    expect(effect.getByText('2 LRUs affected:')).toBeTruthy();
     expect(effect.getAllByText(/CAN1, wired to CAN-A, will refer to a port that no longer exists/)).toHaveLength(2);
-    expect(effect.getByText(/AirData_Status to FCC-B: Realized becomes Unknown/)).toBeTruthy();
+    expect(effect.getByText(/AirData_Status to FCC-B: Delivered becomes unknown/)).toBeTruthy();
     expect(store.dirty).toBe(false);
-    fireEvent.click(effect.getByRole('button', { name: 'Apply to 2 installations' }));
+    fireEvent.click(effect.getByRole('button', { name: 'Apply to 2 LRUs' }));
     expect(device('FCC-B').ports[0]).toEqual({ name: 'CAN1', bus: 'CAN-A', portId: 'CAN1' });
     expect(screen.getByText(/Not in the LRU type/)).toBeTruthy();
     choose('Match CAN1 to', 'CAN2');
     expect(device('FCC-A').ports[0].portId).toBe('CAN2');
   });
 
-  it('says when the device does not exist, and leads to the others', () => {
+  it('says when the LRU does not exist, and leads to the others', () => {
     open(sampleProject(), 'devices', 'GONE');
-    expect(screen.getByText(/GONE is not a device in this project/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Device catalogue' }));
+    expect(screen.getByText(/GONE is not an LRU in this project/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
     fireEvent.click(screen.getByRole('link', { name: 'DCU' }));
     expect(screen.getByText('DCU · ports')).toBeTruthy();
   });

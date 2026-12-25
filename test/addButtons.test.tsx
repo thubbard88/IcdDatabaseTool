@@ -15,7 +15,7 @@ const open = (at: ScreenId) => { act(() => navigate(at)); render(<ProjectProvide
 beforeEach(() => { localStorage.clear(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
 afterEach(() => { if (screen.queryByRole('button', { name: 'Cancel draft' })) fireEvent.click(screen.getByRole('button', { name: 'Cancel draft' })); vi.restoreAllMocks(); });
 
-describe.each<[ScreenId, string, string]>([['signals', 'Add signal', 'Add a signal'], ['messages', 'Add message', 'Add a message'], ['devices', 'Add LRU', 'Add an LRU'], ['buses', 'Add bus', 'Add a bus or link']])('%s', (at, full, short) => {
+describe.each<[ScreenId, string, string]>([['signals', 'Add signal', 'Add a signal'], ['messages', 'Add message', 'Add a message'], ['devices', 'Add LRU', 'Add an LRU'], ['buses', 'Add bus', 'Add a bus']])('%s', (at, full, short) => {
   it('has one main button to add, and the short form beside it', () => {
     open(at);
     const adds = main().getAllByRole('button').filter((b) => /^(Add|New|Create|Quick add|Definition)\b/.test(b.textContent!) && b.closest('.page-head, .edit-bar-head'));

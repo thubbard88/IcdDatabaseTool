@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { ToHost, ToWebview } from '../storage/messages';
+import type { Handover, ToHost, ToWebview } from '../storage/messages';
+import { fromText } from '../webview/lib/delta';
+import { markRun, type Mark } from './alive';
 import { JsonRepository } from '../storage/jsonRepository';
 import { watchPattern } from '../storage/layout';
 import { checked } from '../storage/checked';
@@ -18,7 +20,7 @@ import { askForDatabase, connectTo, databaseLocation, type Questions, type Surro
 import { dataFolder } from './dataFolder';
 import { Find, type Shown } from './find';
 import { pick } from './picker';
-import type { Place } from './objectIndex';
+import type { Place } from '../webview/lib/objectIndex';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import { nameProblem } from '../webview/lib/people';
@@ -41,6 +43,10 @@ const SETTING = 'dataFolder';
 const settings = () => vscode.workspace.getConfiguration('icdWorkbench');
 const NAME_SETTING = 'userName';
 const SIGNAL_DRAFT = 'signalDraft';
+/** Run by the link on a page that is cut off, and not offered anywhere else. */
+const TAKE_OVER = 'icdWorkbench.takeOver';
+/** Of the workbench, as they are now. */
+const ourTabs = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputWebview && t.input.viewType.endsWith('icdWorkbench'));
 
 /** No Cancel: a project half in one form and half in another is no use, and an interrupted save is finished at the next opening. */
 const noticeOf = (what: Parameters<typeof savingNotice>[1]) => savingNotice((title, work) => void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `ICD Workbench: ${title}`, cancellable: false },
@@ -190,7 +196,16 @@ export function activate(context: vscode.ExtensionContext): void {
   const keptEdits = new KeptEdits(path.join((context.storageUri ?? context.globalStorageUri).fsPath, 'unsaved'), {
     onError: (e) => void vscode.window.showWarningMessage(`ICD Workbench: unsaved edits cannot be kept in case the window closes, so save often. ${e.message}`),
   });
-  ending = () => keptEdits.dispose();
+  // There before any page is made. Without it the workbench works, and only cannot tell when it is cut off.
+  let mark: Mark | undefined;
+  try {
+    mark = markRun(path.join(context.globalStorageUri.fsPath, 'alive'), keptEdits.run);
+  } catch (e) {
+    console.error(e);
+  }
+  // Tabs that are there already were left by an earlier run: nothing answers them.
+  let orphans = ourTabs();
+  ending = () => { mark?.remove(); return keptEdits.dispose(); };
   const pictures = new Pictures(path.join((context.storageUri ?? context.globalStorageUri).fsPath, 'pictures'));
 
   const host = new SessionHost(openRepository, {
@@ -224,7 +239,8 @@ export function activate(context: vscode.ExtensionContext): void {
     panel = vscode.window.createWebviewPanel('icdWorkbench', 'ICD Workbench', { viewColumn: vscode.ViewColumn.One, preserveFocus: keepFocus }, {
       enableScripts: true,
       retainContextWhenHidden: true,
-      localResourceRoots: [root],
+      localResourceRoots: [root, ...(mark ? [vscode.Uri.file(path.dirname(mark.file))] : [])],
+      enableCommandUris: [TAKE_OVER],
     });
     const view = panel.webview;
     /** Folders chosen for files, by the message that asked. */
@@ -280,12 +296,39 @@ export function activate(context: vscode.ExtensionContext): void {
         send({ type: 'error', message: (e as Error).message });
       }
     });
-    view.html = workbenchPage(view.cspSource, (name) => view.asWebviewUri(vscode.Uri.joinPath(root, 'assets', name)).toString());
+    view.html = workbenchPage(view.cspSource, (name) => view.asWebviewUri(vscode.Uri.joinPath(root, 'assets', name)).toString(),
+      mark && { id: keptEdits.run, mark: view.asWebviewUri(vscode.Uri.file(mark.file)).toString(), control: view.asWebviewUri(vscode.Uri.file(mark.control)).toString() });
     panel.onDidDispose(() => {
       panel = undefined;
       find.drop();
       void host.closed();
     }, null, context.subscriptions);
+  };
+
+  /** Opens the project again for a page that an earlier run made, with what was not saved in it. */
+  const takeOver = async (text: unknown) => {
+    try {
+      const sent = typeof text === 'string' ? fromText(text) as Handover : undefined;
+      // A link to this in a text of the project, or one that is not from a page: nothing is taken from it.
+      if (!sent || sent.run === keptEdits.run) return open();
+      const at = currentLocation();
+      if (sent.changes && sent.folder !== (at && labelOf(at))) throw new Error(`The edits of that tab are of ${sent.folder ?? 'a project with no folder'}, and the setting names another one now. Choose that one again, then press the button in the tab once more.`);
+      if (sent.changes && host.unsaved) {
+        panel?.reveal();
+        throw new Error('There are unsaved edits here. Save or discard them, then press the button in the other tab once more. It keeps its edits until then.');
+      }
+      // A page that is open here started without them.
+      if (sent.changes) panel?.dispose();
+      host.takeOver(at, sent);
+      if (sent.changes) await keptEdits.dropRun(at, sent.run);
+      // With one tab left behind it can only be the one that asked. With more, another may still hold edits.
+      const [left, ...more] = orphans.filter((t) => ourTabs().includes(t));
+      orphans = [];
+      if (left && !more.length) await vscode.window.tabGroups.close(left);
+      open();
+    } catch (e) {
+      complain(e);
+    }
   };
 
   const writeLocation = async (at: Location) => {
@@ -362,6 +405,7 @@ export function activate(context: vscode.ExtensionContext): void {
     tree,
     vscode.commands.registerCommand('icdWorkbench.refresh', () => { latest = undefined; sidebar.refresh(); if (panel) void host.refresh(); }),
     vscode.commands.registerCommand('icdWorkbench.open', open),
+    vscode.commands.registerCommand(TAKE_OVER, takeOver),
     // What an item in the side bar runs: show its record, then select the item, open it and keep the focus in the tree.
     vscode.commands.registerCommand('icdWorkbench.openItem', async (id: string, screen: string, param?: string, target?: Record<string, string>) => {
       open(screen, param, target, true);

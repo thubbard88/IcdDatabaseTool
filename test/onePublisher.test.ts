@@ -4,10 +4,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { publishersOf } from '../src/webview/lib/routing';
 import { sampleProject } from '../src/webview/model/sample';
+import { inWords } from './formatAnswers';
 import { onePublisherAnswers } from './onePublisherAnswers';
 
 describe('a project with exactly one publisher for each message', () => {
-  const before = JSON.parse(readFileSync(join(__dirname, 'onePublisherAnswers.json'), 'utf8')) as Record<string, unknown>;
+  const before = JSON.parse(inWords(readFileSync(join(__dirname, 'onePublisherAnswers.json'), 'utf8'))) as Record<string, unknown>;
   const now = onePublisherAnswers() as Record<string, unknown>;
 
   it('is what the sample is', () => {

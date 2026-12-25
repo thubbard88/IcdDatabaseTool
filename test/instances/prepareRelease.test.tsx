@@ -35,13 +35,14 @@ describe('working revisions in use', () => {
     expect(screen.getByText('1 message definition that a selected interface names goes with it.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Released by'), { target: { value: 'A. Reviewer' } });
     press('Release 2 revisions');
-    expect(now.edits).toBe(1);
+    expect([now.edits, now.dirty]).toEqual([0, false]);
     const d = keptDesign(now.project);
     expect([d.definitions[0].revisions[0], d.interfaces[0].revisions[0]].map((r) => [r.state, r.released?.by])).toEqual([['released', 'A. Reviewer'], ['released', 'A. Reviewer']]);
-    expect(screen.getByText(/2 revisions released\. That changes the design, so commit it/)).toBeTruthy();
+    expect(screen.getByText(/^Released .*AirData_Status 1\.2.*, and saved\. That changes the design, so commit it/)).toBeTruthy();
     expect(screen.queryByText(/The project has changed since this draft was checked/)).toBeNull();
+    const released = now.project;
     act(() => now.undo());
-    expect(now.project).toBe(p);
+    expect(now.project).toBe(released);
   });
   it('do not hold the release back, and are said again before it', () => {
     const s = threeAdcs({ released: false });

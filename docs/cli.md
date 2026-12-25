@@ -20,7 +20,7 @@ The results are those of an evaluation tool. Verify them independently before yo
 
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
-- `generate`, `export` and `simulation` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `generate`, `export`, `simulation` and `connections` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
 It reads folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Reading a database is planned to go through the same storage interface. It needs a way to pass the password that keeps it out of logs.
@@ -38,9 +38,9 @@ icd-workbench validate <folder> [--baseline <label>]
 icd-workbench timing <folder> [--baseline <label>]
 ```
 
-`validate` runs every check, as the Checks screen does. `timing` lists the delay of every signal to every LRU that subscribes to it.
+`validate` runs every check, as the Checks screen does. `timing` lists the delay of every signal to each of its receivers.
 
-A **critical path** is the way of a signal that has an end-to-end limit to one LRU. Both commands give each a verdict, as Health does: `Verified`, `Failed`, `Estimated`, `Unassessed`. A path without a limit is `N/A`. A signal with a limit in a message that no LRU subscribes to is `Unassessed`.
+A **critical path** is the way of a signal that has an end-to-end limit to one LRU. Both commands give each a verdict, as Health does: `Verified`, `Failed`, `Estimated`, `Unassessed`. A path without a limit is `N/A`. A signal with a limit in a message that has no receiver is `Unassessed`.
 
 A baseline is checked with the warnings that were accepted when it was released.
 
@@ -61,7 +61,7 @@ icd-workbench impact <folder> [--from <label>] [--to <label>] [--against <folder
 
 `impact` says which LRUs, software and requirements the changes reach.
 
-Records are matched by their permanent IDs. A folder that was last saved by version 0.0.18 or earlier may have no permanent IDs for devices. They are then given in the order of the list each time it is read, so save both folders with a current version before you compare them.
+Records are matched by their permanent IDs. A folder that was last saved by version 0.0.18 or earlier may have no permanent IDs for LRUs. They are then given in the order of the list each time it is read, so save both folders with a current version before you compare them.
 
 ### Check that records were only added
 
@@ -80,7 +80,7 @@ A commit, a release and a released revision stay as they are for good. This comp
 | `release-altered` | Error | A new release does not hold what its checksum says |
 | `release-label-reused` | Error | A new release has a label that is there already |
 | `revision-removed`, `revision-changed` | Error | A released revision of a message definition or an interface is gone, is not released any more, or differs in any field |
-| `old-name-changed` | Error | A device or bus in commits and releases of data format 1 now means another one |
+| `old-name-changed` | Error | An LRU or bus in commits and releases of data format 1 now means another one |
 | `approval-removed`, `approval-changed` | Warning | An approval that was recorded is gone or different |
 
 What it allows:
@@ -118,6 +118,20 @@ Without a baseline it makes the checks report, the requirements and the latency 
 `simulation` makes the [file for simulation, SIL and HIL](simulation.md) of the whole system, or one for each LRU that `--lru` names. With `--baseline` they are the files that the release has.
 
 Without `--out` these commands only say what they would write, with checksums. A file that is there with other content stays, and the command ends with exit code 1, unless you add `--replace`.
+
+### Connect what a configuration runs
+
+```
+icd-workbench connections <folder> --configuration <name or ID> [--baseline <label>] --out <file> [--replace]
+```
+
+Writes the [connection plan](connections.md) of one configuration, to the file that `--out` names. `--configuration` takes its ID, or its name when only one has it. An unknown name, or one that several have, ends with exit code 2 and lists the configurations.
+
+With `--baseline` the design is that of the baseline. The targets, signal bindings and configurations are always those of today.
+
+A plan that is not ready is written too. The command says so, lists the errors and ends with exit code 20, which `--fail-on none` turns off. A file that is there with other content stays, with exit code 1, unless you add `--replace`.
+
+With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `errors` (each with `code`, `record` and `message`) and `files`.
 
 ### Verify a release
 
@@ -184,10 +198,10 @@ This works for releases exported with a version that writes the source commit. A
 | Code | `outcome` | Meaning |
 |---|---|---|
 | 0 | `ok` | Nothing that `--fail-on` names was found |
-| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header is not ready, a release file was changed, a commit or a release is gone |
+| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone |
 | 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged |
 | 30 | `invalid` | The project, baseline or release cannot be read or used |
-| 2 | `usage` | The command is not written correctly, or names a baseline or bus that is not there |
+| 2 | `usage` | The command is not written correctly, or names a baseline, bus or configuration that is not there |
 | 1 | `fault` | The tool itself failed, or could not write a file. Node ends with 1 too when it cannot run the tool |
 
 `--fail-on` takes a list, separated by commas, or `none`. It only decides the exit code. The output is the same.
@@ -198,6 +212,7 @@ This works for releases exported with a version that writes the source commit. A
 | `timing` | `error`, `unassessed`, `estimated` | `error,unassessed` |
 | `diff` | `change`: any difference | `none` |
 | `impact` | `update`: an LRU has to be updated. `unknown`: the effect is not known | `none` |
+| `connections` | `not-ready`: the plan has an error | `not-ready` |
 | `generate` | `not-ready` | `not-ready` |
 | `export` | `skipped`: a file was not made because it is not ready | `none` |
 | `records` | `error`, `warning`: an approval is gone or was changed | `error` |
@@ -224,7 +239,7 @@ This works for releases exported with a version that writes the source commit. A
 
 ### Keys
 
-Every result has a `key`. It is made of the rule and the permanent IDs of the records, and does not change with a rename, a reworded text or another order in the files. Devices and buses are written as in `project.json`, for example `lone-device:{ICD-BUS-0004}`. This is the same key that an accepted warning is stored under. The keys of a few rules hold more, such as the text of a reference that leads nowhere, and the key of something not assessed ends in a checksum of its reason.
+Every result has a `key`. It is made of the rule and the permanent IDs of the records, and does not change with a rename, a reworded text or another order in the files. LRUs and buses are written as in `project.json`, for example `lone-device:{ICD-BUS-0004}`. This is the same key that an accepted warning is stored under. The keys of a few rules hold more, such as the text of a reference that leads nowhere, and the key of something not assessed ends in a checksum of its reason.
 
 Lists are in a fixed order: findings by level and then by key, everything else by key or path.
 
@@ -233,12 +248,12 @@ Lists are in a fixed order: findings by level and then by key, everything else b
 | Field | What it is |
 |---|---|
 | `findings` | Each with `key`, `rule`, `level` (`Error`, `Warning`, `Info`), `status` (`open`, `accepted`, or `reopened` when it was accepted on other evidence), `item`, `realizations`, `text`, `actual`, `expected`, and the `reason` why it was accepted |
-| `records` | In a finding: the records it is about, each with `kind` and `id`. The kind `part` is a realization, frame or channel |
+| `records` | In a finding: the records it is about, each with `kind` and `id`. The kind `part` is a message on a bus, a frame or a channel |
 | `realizations` | In a finding, and in `unassessed`: the IDs of the messages on a bus that `item` names, such as `ICD-PHY-0302` for `AirData_Status on A429-TX3`. Empty when `item` names something else. Go by these or by `key`, since names can change |
 | `unassessed` | What could not be judged or rests on an estimate: `key`, `item`, `realizations`, `text`, and the `screen` where it is fixed |
 | `passing` | Rules with nothing to report |
 | `assumptions` | What the load and timing figures take for granted |
-| `paths` | Critical paths, and in `timing` all of them: `key`, `message`, `signal` and `receiver` with `id` and `name`, `critical`, `limitMs`, `state`, `verdict`, `reasons`, `routes`. `receiver` is null when nobody subscribes |
+| `paths` | Critical paths, and in `timing` all of them: `key`, `message`, `signal` and `receiver` with `id` and `name`, `critical`, `limitMs`, `state`, `verdict`, `reasons`, `routes`. `receiver` is null when there is none |
 | `routes` | Each way over a `bus`: `realization`, `frame` or `channel`, `state`. When it was timed also `delayMs`, `complete`, `marginMs`, and in words `delay` and `margin`. While `complete` is false, `delayMs` is only the part that is known, or null when there is no limit to it |
 | `summary` | `errors`, `warnings`, `accepted`, `reopened`, `unassessed`, and `paths` by verdict. In `timing`, `withoutLimit` counts the paths that have no limit |
 

@@ -1,0 +1,4 @@
+/* Above the bars that stay at the top, which no longer do anything. */
+.cut-off { position: sticky; top: 0; z-index: 40; padding: 12px 28px; background: var(--sidebar); border-bottom: 2px solid var(--error); font-size: 13px; }
+.cut-off h2 { margin: 0 0 6px; }
+.cut-off p { margin: 0 0 8px; max-width: 90ch; }

@@ -2,7 +2,7 @@
 
 An ICD can leave the workbench as an Excel workbook or as CSV files, be changed in a spreadsheet program, and come back. A workbook that never came from here can be read too, with its own sheets and headings.
 
-**Import and export**, a button on Baselines, Signals, Messages, Devices and Buses, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, and on the first screen of an empty project.
+**Import and export**, a button on Baselines, Signals, Messages, LRUs and Buses, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, and on the first screen of an empty project.
 
 Two rules hold throughout:
 
@@ -83,7 +83,7 @@ An import does not move a transmission to another bus, and does not change the p
 
 - **What several LRUs share is on sheets of its own.** Message definitions, with Definition signals, Definition requirements, Definition frames and Definition fields, and Interfaces, with Interface outputs and Interface inputs. One row or group of rows is one *revision*. A message that is there once, and whose definition nobody has made a revision of, stays on the sheets of version 1.
 - **What one LRU has for itself stays with its messages.** On Messages, **Definition revision ID** says which revision an LRU sends. On Frames, a value is there only if it is set for that LRU. `(none)` takes it away, and the value of the definition holds again.
-- **LRUs** says which interface an LRU has, **Routing** which input a message is for, **Software** which source a variable is for, and **Receiver paths** which port and transmission a receiver uses, where that was chosen.
+- **LRUs** says which interface an LRU has, **Routing** which input a message is for, **Signal bindings** which source a variable is for, and **Receiver paths** which port and transmission a receiver uses, where that was chosen.
 
 Where a revision is asked for, write its ID, or its name and label, such as `AirData_Status 1.2`.
 
@@ -91,7 +91,7 @@ Where a revision is asked for, write its ID, or its name and label, such as `Air
 
 **To make a new revision in a file**, add a row to Message definitions with the same Name, another Revision, and in **Based on** the one it comes from. If the file has no signals and frames for it, they are copied. No LRU sends it until Messages says so.
 
-**A working revision that the project has stays working**, also when the file says that it is released. Its content is taken like any other. To release is what a person does in the workbench: at the message definition on Messages, or under Interfaces on Devices, with their name.
+**A working revision that the project has stays working**, also when the file says that it is released. Its content is taken like any other. To release is what a person does in the workbench: at the message definition on Messages, or under Interfaces on LRUs, with their name.
 
 **A revision that the project does not have yet can come in as released**, if its content is the one that was released. The file has a checksum for it. The import says how many come in as released, and which. If the content was changed or there is no checksum, the revision comes in as working, and the import says so. A checksum finds changes. It does not prove who made the file, and the name under **Released by** is only what the file says.
 
@@ -222,7 +222,7 @@ One row is one setting. What the Buses screen shows of each bus, one setting to 
 
 ### LRUs
 
-One row is one LRU. Every device that is installed.
+One row is one LRU. Every LRU that is installed.
 
 | Column | | What it is | What to write |
 |---|---|---|---|

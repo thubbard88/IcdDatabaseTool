@@ -1,19 +1,19 @@
-import { named } from '../storage/names';
-import { frameAddress, frameName } from '../webview/lib/frames';
-import { endpointsOf } from '../webview/lib/ports';
-import { screenOf, withBusTypes } from '../webview/lib/protocols';
-import { formerIds } from '../webview/lib/requirementIds';
-import { plural } from '../webview/lib/routing';
-import { aboutSignal, signalNumber, signalRequirements } from '../webview/lib/requirements';
-import type { Target } from '../webview/lib/router';
-import { pinOf, revisionIn, sharedOf, type Revised } from '../webview/lib/sharedRecords';
-import { placeOfName, softwareNames, whereOf } from '../webview/lib/softwareNames';
-import { calledWithSource, sourceOf } from '../webview/lib/sources';
-import type { Bus, Message, Project, Requirement, Signal } from '../webview/model/types';
+import { named } from '../../storage/names';
+import { frameAddress, frameName } from './frames';
+import { endpointsOf } from './ports';
+import { screenOf, withBusTypes } from './protocols';
+import { formerIds } from './requirementIds';
+import { plural } from './routing';
+import { aboutSignal, signalNumber, signalRequirements } from './requirements';
+import type { Target } from './router';
+import { pinOf, revisionIn, sharedOf, type Revised } from './sharedRecords';
+import { placeOfName, softwareNames, whereOf } from './softwareNames';
+import { calledWithSource, sourceOf } from './sources';
+import type { Bus, Message, Project, Requirement, Signal } from '../model/types';
 
-/** Everything in a project that has a place in the workbench, for Find Object. Pure: knows nothing of the editor. */
+/** Everything in a project that has a place in the workbench, for Find Object and the search box in the bar. Pure: knows nothing of the editor. */
 
-export type Kind = 'Device' | 'Bus' | 'Message' | 'Signal' | 'Port' | 'Frame' | 'Discrete' | 'Requirement' | 'Definition' | 'Interface' | 'Variable' | 'Simulation signal';
+export type Kind = 'LRU' | 'Bus' | 'Message' | 'Signal' | 'Port' | 'Frame' | 'Discrete' | 'Requirement' | 'Definition' | 'Interface' | 'Variable' | 'Simulation signal';
 
 /** Where the workbench shows a record. */
 export interface Place {
@@ -125,7 +125,7 @@ function build(p: Project): ObjectIndex {
   const rows: Row[] = [];
   const add = (entry: Entry, more?: string) => void rows.push(rowOf(entry, more));
 
-  for (const d of p.devices) add({ key: `device:${d.uid ?? d.id}`, kind: 'Device', name: d.id, id: d.uid ?? d.id, parent: d.title, place: { screen: 'devices', param: d.id }, node: deviceNode(d.id) });
+  for (const d of p.devices) add({ key: `device:${d.uid ?? d.id}`, kind: 'LRU', name: d.id, id: d.uid ?? d.id, parent: d.title, place: { screen: 'devices', param: d.id }, node: deviceNode(d.id) });
   for (const b of p.buses) add({ key: `bus:${b.id}`, kind: 'Bus', name: b.name, id: b.id, parent: b.kind, place: busPlace(b), node: `buses/bus:${b.id}` });
   for (const m of p.messages) {
     const from = sourceOf(p, m.id);

@@ -1,11 +1,12 @@
 import { ChangedDirectlyError, designOfStored, kept, keptToShow, withDesign } from '../../storage/records';
 import { settled } from '../../storage/names';
+import { sourcesFollowed } from './bindings/follow';
 import type { Project } from '../model/types';
 import type { Edited, InstanceDesign, NewId } from './instances/types';
 import { instanceIds, keepRemoved } from './usedIds';
 
 /** The project as an edit of its records leaves it, also one that is only tried. */
-export const projectWith = (p: Project, d: InstanceDesign): Project => settled(keepRemoved(p, withDesign(p, d)));
+export const projectWith = (p: Project, d: InstanceDesign): Project => sourcesFollowed(p, settled(keepRemoved(p, withDesign(p, d))));
 
 /**
  * One edit of the records of a project. With a problem the project stays the same object, as when nothing changed. A

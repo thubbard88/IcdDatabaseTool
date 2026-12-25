@@ -1,3 +1,4 @@
+import { bindingEffect } from './bindings/follow';
 import { freeCode } from '../../storage/requirementCodes';
 import type { Device, DeviceType, Port, PortType, Project } from '../model/types';
 import { copyOf, hasRates, keyed, NEW_TYPE, portProblems, typeOfDraft, typeProblemsOf, type LruDraft } from './addLru';
@@ -360,15 +361,15 @@ export function recordNotes(p: Project, d: ReplaceDraft): string[] {
 
 function startProblems(p: Project, d: ReplaceDraft): Problem[] {
   const old = deviceOf(p, d);
-  if (!old) return [{ field: 'old', text: d.old ? 'The device to replace is no longer in the project. Choose another.' : 'Choose the device to replace.' }];
+  if (!old) return [{ field: 'old', text: d.old ? 'The LRU to replace is no longer in the project. Choose another.' : 'Choose the LRU to replace.' }];
   const out = typeProblemsOf(p, d);
-  if (!d.identity) out.push({ field: 'identity-keep', text: `Say whether ${old.id} stays the same device, or a new one takes its place.` });
-  if (d.identity === 'keep' && d.typeId && d.typeId === old.typeId) out.push({ field: 'typeId', text: `${old.id} is an installation of that type already. Choose another type, or let a new device take its place.` });
+  if (!d.identity) out.push({ field: 'identity-keep', text: `Say whether ${old.id} stays the same LRU, or a new one takes its place.` });
+  if (d.identity === 'keep' && d.typeId && d.typeId === old.typeId) out.push({ field: 'typeId', text: `${old.id} is of that type already. Choose another type, or let a new LRU take its place.` });
   if (d.identity === 'new') {
     const name = d.device.name.trim();
-    const bad = name.toLowerCase() === old.id.toLowerCase() ? `Requirements and earlier releases mean the old device by ${old.id}. Give the new one a name of its own.` : deviceNameProblem(p, name) ?? renameProblem(p, 'devices', old.id, name);
+    const bad = name.toLowerCase() === old.id.toLowerCase() ? `Requirements and earlier releases mean the old LRU by ${old.id}. Give the new one a name of its own.` : deviceNameProblem(p, name) ?? renameProblem(p, 'devices', old.id, name);
     if (bad) out.push({ field: 'name', text: bad });
-    if (!(d.device.title.trim() || old.title)) out.push({ field: 'title', text: 'Say what the new device is.' });
+    if (!(d.device.title.trim() || old.title)) out.push({ field: 'title', text: 'Say what the new LRU is.' });
   }
   return out;
 }
@@ -574,7 +575,8 @@ export function reviewReplacement(p: Project, d: ReplaceDraft): ReplaceReview {
   const effect = effectOf(same, candidate, (f: Finding) => (mine(f) ? (f.rule.startsWith('routing-') ? 3 : STEP_OF[f.rule]) : undefined));
   const buses = unique(mappings.map((m) => m.connection.bus));
   return {
-    ...effect, items: compareDesigns(p, candidate),
+    // Against the project as it is: a new LRU is what bindings go along to.
+    ...effect, items: compareDesigns(p, candidate), bindings: bindingEffect(p, candidate),
     // What was measured against may hold a device that is not in the project yet, and cannot be opened.
     added: effect.added.map((x) => (x.target && missingParts(p, x.target).length ? { ...x, target: undefined } : x)),
     candidate, old, device, type, fit: old && interfaceFit(p, d.old, type), oldType: old && typeOf(p, old), mappings, inventory,
@@ -615,7 +617,7 @@ export function rebaseReplacement(p: Project, d: ReplaceDraft): { draft: Replace
     notes.push(`${type!.name} has no port ${to} any more. Choose again what takes ${key.split('|')[0]}.`);
     return false;
   }));
-  return { draft: { ...d, map, ids: { device: renew(d.ids.device, 'devices', 'The new device', d.identity === 'new'), type: renew(d.ids.type, 'deviceTypes', 'The new type', d.typeId === NEW_TYPE) } }, notes };
+  return { draft: { ...d, map, ids: { device: renew(d.ids.device, 'devices', 'The new LRU', d.identity === 'new'), type: renew(d.ids.type, 'deviceTypes', 'The new type', d.typeId === NEW_TYPE) } }, notes };
 }
 
 /** What a port or a connection does, in one line. */

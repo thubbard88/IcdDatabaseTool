@@ -6,6 +6,8 @@ The file depends on no simulator. It says what the ICD says, and where the ICD s
 
 **It is not a model of the aircraft or of a bus.** The times in it come from the [analyses](analysis.md) of the workbench, which is not a qualified tool.
 
+Which software runs which LRU, and what it calls each value, is not in this file. The [connection plan](connections.md) has that, and refers to this file for everything else.
+
 ## How to make it
 
 - **Code**, under **Simulation, SIL and HIL**: choose the working copy or a baseline, and the whole system or one LRU. Then **Save simulation file**.
@@ -90,7 +92,7 @@ Other messages on the same buses are left out. `notModelled` says how many frame
 
 ## The example harness
 
-[`examples/simulation/`](../examples/simulation) in the repository has a small harness in plain Node, which needs nothing else. It is not part of the extension. It sends every frame at its rate, takes it to the LRUs that subscribe, and reads it at their rates, in simulated time:
+[`examples/simulation/`](../examples/simulation) in the repository has a small harness in plain Node, which needs nothing else. It is not part of the extension. It sends every frame at its rate, takes it to its receivers, and reads it at their rates, in simulated time:
 
 ```sh
 node examples/simulation/run.mjs simulation.json --until 2000

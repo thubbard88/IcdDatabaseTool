@@ -113,7 +113,7 @@ describe('the load of a message with several publishers', () => {
   it('is a failure in Checks, and proves no delay on that bus', () => {
     render(<ProjectProvider initial={two()}><Buses param="CAN-A" /></ProjectProvider>);
     expect(screen.getAllByText('ADC-1 and DCU').length).toBeGreaterThan(0);
-    expect(runChecks(two()).findings.some((f) => f.level === 'Error' && /2 devices publish this message/.test(f.text))).toBe(true);
+    expect(runChecks(two()).findings.some((f) => f.level === 'Error' && /2 LRUs publish this message/.test(f.text))).toBe(true);
     const bounds = [...busBounds(two(), two().buses.find((b) => b.name === 'CAN-A')!).values()];
     expect(bounds.every((b) => b.status === 'unknown' && /is sent by ADC-1 and DCU/.test(b.reason))).toBe(true);
   });
@@ -187,8 +187,8 @@ describe('a signal added to a message with several publishers', () => {
     const p = two();
     const { container } = render(<MessageStep base={p} draft={draftFor(p)} edit={() => {}} problems={[]} />);
     expect(container.querySelector('.readonly')!.textContent).toBe('ADC-1 and DCU');
-    const roles = within(screen.getByRole('table', { name: 'Publish and subscribe' })).getAllByRole('row').slice(1).map((r) => r.textContent);
-    expect(roles.slice(0, 3)).toEqual(['ADC-1P, publishes', 'DCUP, publishes', expect.stringMatching(/S, subscribes$/)]);
+    const roles = within(screen.getByRole('table', { name: 'Who sends and who receives' })).getAllByRole('row').slice(1).map((r) => r.textContent);
+    expect(roles.slice(0, 3)).toEqual(['ADC-1P, publishes', 'DCUP, publishes', expect.stringMatching(/S, receiver$/)]);
     expect(screen.queryByRole('checkbox', { name: /^DCU/ })).toBeNull();
   });
 });

@@ -177,10 +177,10 @@ describe('the README', () => {
   });
 
   it('names every screen', () => {
-    for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes', 'Analog I/O', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) expect(readme).toContain(s);
+    for (const s of ['Philosophy', 'Signals', 'Messages', 'LRUs', 'Buses', 'Discretes', 'Analog I/O', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) expect(readme).toContain(s);
   });
 
-  it.each(['README.md', 'CHANGELOG.md', 'docs/data-format.md', 'docs/database.md', 'docs/install.md', 'docs/operations.md', 'docs/releasing.md', 'docs/simulink.md', 'docs/simulation.md', 'docs/design/simulation.md', 'docs/design/storage-backends.md'])('and %s only link to what is there', (name) => {
+  it.each(['README.md', 'CHANGELOG.md', 'docs/data-format.md', 'docs/database.md', 'docs/install.md', 'docs/operations.md', 'docs/releasing.md', 'docs/simulink.md', 'docs/simulation.md', 'docs/connections.md', 'docs/design/simulation.md', 'docs/design/storage-backends.md'])('and %s only link to what is there', (name) => {
     const text = read(name);
     const anchors = (md: string) => [...md.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-'));
     for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) {

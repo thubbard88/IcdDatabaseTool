@@ -44,5 +44,5 @@ export function NotCommitted() {
 export function NotCommittedLink() {
   const count = useNotCommitted();
   const doubt = useDoubt();
-  return count ? <Go to="changes" title="Since the last commit, unsaved edits included. Opens Changes">{plural(count, 'changed item')} not committed{doubt}</Go> : null;
+  return count ? <Go to="changes" title="Since the last commit, unsaved edits included. Opens Changes" aria-label={`${plural(count, 'changed item')} not committed${doubt}`}>{count}<span className="long"> changed {count === 1 ? 'item' : 'items'}</span> not committed{doubt}</Go> : null;
 }

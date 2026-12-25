@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ICD Workbench connection plan",
+  "description": "What one configuration connects. A field that is not there does not apply, or could not be worked out, and diagnostics says why. A reader ignores fields it does not know.",
+  "type": "object",
+  "required": ["format", "formatVersion", "generator", "source", "simulationFile", "integration", "configuration", "ready", "observersReady", "symbols", "lrus", "targets", "variables", "frames", "deliveries", "external", "observations", "diagnostics"],
+  "properties": {
+    "format": {"const": "icd-workbench-connections"},
+    "formatVersion": {"const": 1},
+    "generator": {"type": "string"},
+    "source": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["kind", "label", "id", "revision", "checksum"],
+          "properties": {
+            "kind": {"enum": ["baseline"]},
+            "label": {"type": "string"},
+            "id": {"type": "string", "minLength": 1},
+            "revision": {"type": "string"},
+            "checksum": {"$ref": "#/$defs/sha256"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "checksum"],
+          "properties": {"kind": {"enum": ["working copy"]}, "checksum": {"$ref": "#/$defs/sha256"}, "baseline": {"type": "string"}}
+        }
+      ]
+    },
+    "simulationFile": {"type": "object", "required": ["sha256"], "properties": {"sha256": {"$ref": "#/$defs/sha256"}}},
+    "integration": {"type": "object", "required": ["sha256"], "properties": {"sha256": {"$ref": "#/$defs/sha256"}}},
+    "configuration": {"type": "object", "required": ["id", "name"], "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string"}}},
+    "ready": {"type": "boolean", "description": "No connection has an error."},
+    "observersReady": {"type": "boolean"},
+    "symbols": {"const": "not checked", "description": "Nothing confirms that the software has the variables that are named."},
+    "lrus": {"type": "array", "items": {"$ref": "#/$defs/lru"}},
+    "targets": {"type": "array", "items": {"$ref": "#/$defs/target"}},
+    "variables": {"type": "array", "items": {"$ref": "#/$defs/variable"}},
+    "frames": {"type": "array", "items": {"$ref": "#/$defs/frame"}},
+    "deliveries": {"type": "array", "items": {"$ref": "#/$defs/delivery"}},
+    "external": {"type": "array", "items": {"$ref": "#/$defs/external"}},
+    "observations": {"type": "array", "description": "Empty: what observers record is not worked out yet.", "items": {"type": "object", "properties": {}}},
+    "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "ports": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+    "lru": {
+      "type": "object",
+      "required": ["id", "name", "runs"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string"}, "runs": {"enum": ["software", "hardware", "off"]}, "target": {"$ref": "#/$defs/id"}}
+    },
+    "target": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "key": {"type": "string"}, "name": {"type": "string"}, "kind": {"enum": ["software", "observer"]}, "names": {"enum": ["lru", "target"]}}
+    },
+    "line": {
+      "type": "object",
+      "required": ["scale", "offset", "basis"],
+      "properties": {"scale": {"type": "number"}, "offset": {"type": "number"}, "basis": {"enum": ["units", "stated", "assumed", "none"]}}
+    },
+    "variable": {
+      "type": "object",
+      "required": ["id", "lru", "signal", "target", "access", "path"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "lru": {"$ref": "#/$defs/id"},
+        "signal": {"$ref": "#/$defs/id"},
+        "subscription": {"$ref": "#/$defs/id"},
+        "target": {"$ref": "#/$defs/id"},
+        "access": {"enum": ["read", "write"]},
+        "path": {"type": "string"},
+        "type": {"type": "string"},
+        "unit": {"type": "string"},
+        "icdUnit": {"type": "string"},
+        "toIcd": {"$ref": "#/$defs/line"},
+        "fromIcd": {"$ref": "#/$defs/line"}
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": ["transmission", "frame", "lru", "bus", "ports", "fields"],
+      "properties": {
+        "transmission": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/id"},
+        "channel": {"const": true},
+        "lru": {"$ref": "#/$defs/id"},
+        "bus": {"$ref": "#/$defs/id"},
+        "ports": {"$ref": "#/$defs/ports"},
+        "fields": {"type": "array", "items": {"type": "object", "required": ["signal"], "properties": {"signal": {"$ref": "#/$defs/id"}, "variable": {"$ref": "#/$defs/id"}}}}
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "required": ["subscription", "transmission", "frame", "lru", "bus", "ports", "writes", "external", "physical"],
+      "properties": {
+        "subscription": {"$ref": "#/$defs/id"},
+        "transmission": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/id"},
+        "channel": {"const": true},
+        "lru": {"$ref": "#/$defs/id"},
+        "publisher": {"$ref": "#/$defs/id"},
+        "bus": {"$ref": "#/$defs/id"},
+        "ports": {"$ref": "#/$defs/ports"},
+        "writes": {"type": "array", "items": {"type": "object", "required": ["signal", "variable"], "properties": {"signal": {"$ref": "#/$defs/id"}, "variable": {"$ref": "#/$defs/id"}}}},
+        "external": {"type": "boolean"},
+        "physical": {"type": "boolean"}
+      }
+    },
+    "external": {
+      "type": "object",
+      "required": ["lru", "port", "bus", "direction", "frames"],
+      "properties": {"lru": {"$ref": "#/$defs/id"}, "port": {"$ref": "#/$defs/id"}, "bus": {"$ref": "#/$defs/id"}, "direction": {"enum": ["sends", "receives"]}, "frames": {"type": "array", "items": {"$ref": "#/$defs/id"}}}
+    },
+    "diagnostic": {
+      "type": "object",
+      "required": ["code", "level", "record", "message"],
+      "properties": {
+        "code": {"type": "string", "description": "What was found. frame-not-encoded and analog-not-encoded are warnings: the file for simulation has no encoding for that frame or channel."},
+        "level": {"enum": ["error", "warning", "note", "not-checked"]},
+        "record": {"$ref": "#/$defs/id"},
+        "lru": {"$ref": "#/$defs/id"},
+        "signal": {"$ref": "#/$defs/id"},
+        "subscription": {"$ref": "#/$defs/id"},
+        "target": {"$ref": "#/$defs/id"},
+        "reason": {"enum": ["lru-gone", "signal-gone", "subscription-gone", "not-sent", "not-received"]},
+        "message": {"type": "string"}
+      }
+    }
+  }
+}

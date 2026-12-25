@@ -68,9 +68,9 @@ it('exports pin lists from a baseline that has them, and says why not from anoth
 });
 
 it.each([
-  ['Import', 'Software variables of one LRU', 'Software mapping'], ['Export', 'Software variables of one LRU', 'Software mapping'], ['Export', 'Generated requirements', 'Generated requirements'],
+  ['Import', 'Software variables of one LRU', 'Signal bindings'], ['Export', 'Software variables of one LRU', 'Signal bindings'], ['Export', 'Generated requirements', 'Generated requirements'],
   ['Export', 'Latency report', '^Timing$'], ['Export', 'Checks report', 'Checks'], ['Export', 'C and C++ headers', 'Code generation'], ['Export', 'MATLAB files', 'Code generation'],
-  ['Export', 'Simulation file', 'Code generation'], ['Import', 'Interface package', 'Device catalogue'], ['Export', 'Interface package', 'Device catalogue'],
+  ['Export', 'Simulation file', 'Code generation'], ['Import', 'Interface package', 'LRU catalogue'], ['Export', 'Interface package', 'LRU catalogue'], ['Export', 'Connection plan', 'Signal bindings'],
 ])('%s, %s: leads to its place', (panel, name, to) => {
   open();
   fireEvent.click(way(panel, name).getByRole('link'));
@@ -86,13 +86,13 @@ it.each([
 const PLACES: Record<string, string> = {
   'components/files/Files.tsx': 'Pin lists', 'components/sheets/SheetExport.tsx': 'Spreadsheet', 'components/dbc/ExportDbc.tsx': 'CAN database', 'components/report/ReportPanel.tsx': 'Latency report',
   'screens/Requirements.tsx': 'Generated requirements', 'screens/Checks.tsx': 'Checks report', 'screens/Software.tsx': 'Software variables of one LRU', 'components/SimulinkExport.tsx': 'MATLAB files',
-  'components/WireCodecs.tsx': 'C and C++ headers', 'components/SimulationExport.tsx': 'Simulation file', 'components/library/ExportPackage.tsx': 'Interface package',
+  'components/WireCodecs.tsx': 'C and C++ headers', 'components/SimulationExport.tsx': 'Simulation file', 'components/library/ExportPackage.tsx': 'Interface package', 'components/bindings/ExportPlan.tsx': 'Connection plan',
   // Lists about a change that is being made, saved where it is made.
   'components/combine/NamesStep.tsx': '', 'components/requirements/RequirementIds.tsx': '',
 };
 it('has every place that saves a file', () => {
   const dir = 'src/webview/';
-  const found = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx') && /\bsave(File|Bytes)\(/.test(readFileSync(dir + f, 'utf8')));
+  const found = readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.tsx') && /\bsave(File|Bytes)\(/.test(readFileSync(dir + f, 'utf8')));
   expect(found.sort()).toEqual(Object.keys(PLACES).sort());
   open();
   for (const name of new Set(Object.values(PLACES))) if (name) expect(way('Export', name)).toBeTruthy();

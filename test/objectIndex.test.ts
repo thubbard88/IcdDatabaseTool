@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { objectIndex, type Entry } from '../src/extension/objectIndex';
+import { objectIndex, type Entry } from '../src/webview/lib/objectIndex';
 import { sidebarTree, type Node } from '../src/extension/sidebarTree';
 import { stored } from '../src/storage/names';
 import { emptyProject } from '../src/webview/model/empty';
@@ -20,7 +20,7 @@ describe('the object index', () => {
   it('holds every record that has a place', () => {
     expect(of('Signal').map((e) => e.id)).toEqual(p.signals.map((s) => s.id));
     expect(of('Message')).toHaveLength(p.messages.length);
-    expect(of('Device').map((e) => e.name)).toEqual(p.devices.map((d) => d.id));
+    expect(of('LRU').map((e) => e.name)).toEqual(p.devices.map((d) => d.id));
     expect(of('Bus').map((e) => e.name)).toEqual(p.buses.map((b) => b.name));
     expect(of('Frame').map((e) => e.id)).toEqual(p.realizations.flatMap((r) => r.frames.map((f) => f.id)));
     expect(of('Port').length).toBeGreaterThanOrEqual(p.devices.flatMap((d) => d.ports).length);
@@ -70,12 +70,12 @@ describe('the object index', () => {
     expect(two.get(`signal:${p.signals[0].id}`)).toBe('shared');
   });
 
-  it('finds a renamed device and bus under the same key, and under the new name only', () => {
+  it('finds a renamed LRU and bus under the same key, and under the new name only', () => {
     const adc = first('ADC-1');
     const after = objectIndex(rename(rename(p, 'devices', 'ADC-1', 'ADC-X'), 'buses', 'CAN-A', 'CAN-X'));
     expect(after.get(adc.key)).toMatchObject({ name: 'ADC-X', place: { screen: 'devices', param: 'ADC-X' } });
     expect(after.get(first('CAN-A').key)).toMatchObject({ name: 'CAN-X' });
-    expect(after.search('ADC-1').shown.filter((e) => e.kind === 'Device')).toEqual([]);
+    expect(after.search('ADC-1').shown.filter((e) => e.kind === 'LRU')).toEqual([]);
   });
 
   it('reads a project in stored form, as the extension holds it, the same way', () => {

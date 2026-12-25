@@ -39,7 +39,7 @@ describe('the way to shared definitions and back', () => {
     }
   }, 60_000);
 
-  it('keeps the order of devices in a row of roles, or changes no requirement by it', () => {
+  it('keeps the order of LRUs in a row of roles, or changes no requirement by it', () => {
     const p = storedSample();
     expect(projectRequirements({ ...p, ...thereAndBack(designOf(p)) })).toEqual(projectRequirements(p));
   });

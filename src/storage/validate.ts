@@ -97,6 +97,16 @@ const approval = obj({ role: key, name: str, date: str, revision: str, checksum:
 const namedDevice = either((v) => isObj(v) && typeof v.id === 'string' && /^ICD-DEV-\d+$/.test(v.id) && v.name !== undefined, obj({ name: key }, { code: str }), any);
 const both = (...checks: Check[]): Check => (v, path, out) => checks.forEach((c) => c(v, path, out));
 
+/** An ID of integration data is a part of a file's path, so it has this shape and no other. */
+const idOf = (kind: 'TGT' | 'BND' | 'CFG' | 'DEV'): Check => (v, path, out) => { if (typeof v !== 'string' || !new RegExp(`^ICD-${kind}-\\d+$`).test(v)) fail(out, path, `an ID such as ICD-${kind}-123456`, v); };
+/** One that is built in may say no more than what was changed of it. */
+const target: Check = (v, path, out) => {
+  const fields = { key: str, name: str, kind: oneOf('software', 'observer'), names: oneOf('lru', 'target'), place: num };
+  const more = { description: str, adapter: str, retired: bool };
+  const builtIn = isObj(v) && (v.id === 'ICD-TGT-0001' || v.id === 'ICD-TGT-0002');
+  obj({ id: idOf('TGT'), ...(builtIn ? {} : fields) }, builtIn ? { ...fields, ...more } : more)(v, path, out);
+};
+
 const COLLECTIONS: Record<string, Check> = {
   baselineLabel: str, baseline: str, nextRelease: str, commitDraft: str, approvals: list(str),
   samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
@@ -108,6 +118,13 @@ const COLLECTIONS: Record<string, Check> = {
   // Another scheme would give other IDs. Better not to open than to give out wrong ones.
   requirementIds: obj({ scheme: (v, path, out) => { if (v !== 2) fail(out, path, '2, the only way of making requirement IDs that this version knows', v); } }, { from: key, codes: record(key) }),
   dispositions: list(disposition),
+  targets: list(target),
+  signalBindings: list(obj({ id: idOf('BND'), target: idOf('TGT'), device: idOf('DEV'), signalId: key, path: key }, {
+    subscriptionId: key, field: oneOf('value'), type: str, unit: str, conversion: obj({ scale: num, offset: num }), requirement: str, note: str, optional: bool,
+    point: oneOf('variable', 'wire'), via: str, sample: either((v) => v === 'update', any, obj({ rateHz: num })), alternates: list(str),
+  })),
+  configurations: list(obj({ id: idOf('CFG'), name: str, default: key, lrus: record(key) }, { observers: list(key) })),
+  integrationNewer: num,
   approvalRecords: list(approval),
   removedIds: record(str),
   lastChanged: record(obj({ by: str, at: str }, { content: str })),
@@ -230,6 +247,8 @@ export interface ReferenceProblem {
   /** ID or name of the record to repair. */
   item: string;
   text: string;
+  /** The words that the ID of the finding is made of, where the text has other words now (#261). */
+  key?: string;
   where: 'signals' | 'messages' | 'devices' | 'buses' | 'routing' | 'software' | 'connectors' | 'discretes' | 'analog';
 }
 
@@ -242,24 +261,27 @@ export function repeated(xs: string[]): string[] {
   return [...twice];
 }
 
+/** An LRU was called a device, and a finding named by those words stays the same one. */
+const keyOf = (what: string, says: (word: string) => string) => (what === 'LRU' ? { key: says('device') } : {});
+
 /** Duplicate IDs, references to records that do not exist, and rates that are not positive. `references` is false where those are looked at by the table in lib/instances/references.ts. */
 export function referenceProblems(p: Design, references = true): ReferenceProblem[] {
   const out: ReferenceProblem[] = [];
   const dupes = (where: ReferenceProblem['where'], what: string, ids: string[]) =>
-    repeated(ids).forEach((id) => out.push({ item: id, text: `More than one ${what} has this ID.`, where }));
+    repeated(ids).forEach((id) => out.push({ item: id, text: `More than one ${what} has this ID.`, ...keyOf(what, (w) => `More than one ${w} has this ID.`), where }));
   dupes('signals', 'signal', p.signals.map((s) => s.id));
   dupes('messages', 'message', p.messages.map((m) => m.id));
   dupes('messages', 'subsystem', p.subsystems.map((s) => s.id));
   dupes('messages', 'realization', p.realizations.map((r) => r.id));
   dupes('messages', 'frame', p.realizations.flatMap((r) => r.frames.map((f) => f.id)));
   dupes('analog', 'analog channel', p.realizations.flatMap((r) => (r.channels ?? []).map((c) => c.id)));
-  dupes('devices', 'device', p.devices.map((d) => d.id));
+  dupes('devices', 'LRU', p.devices.map((d) => d.id));
   // Devices that share an ID or a name, which only a Git merge can bring about, are told apart by the ID behind the name.
-  for (const id of repeated(p.devices.flatMap((d) => (d.uid === undefined ? [] : [d.uid])))) out.push({ item: id, text: 'More than one device has this ID.', where: 'devices' });
+  for (const id of repeated(p.devices.flatMap((d) => (d.uid === undefined ? [] : [d.uid])))) out.push({ item: id, text: 'More than one LRU has this ID.', ...keyOf('LRU', (w) => `More than one ${w} has this ID.`), where: 'devices' });
   const shared = (where: 'devices' | 'buses', what: string, xs: { name: string; id?: string }[]) => {
-    for (const { name, id } of xs) if (id && name.endsWith(` (${id})`)) out.push({ item: name, text: `More than one ${what} has this name. Give one of them another.`, where });
+    for (const { name, id } of xs) if (id && name.endsWith(` (${id})`)) out.push({ item: name, text: `More than one ${what} has this name. Give one of them another.`, ...keyOf(what, (w) => `More than one ${w} has this name. Give one of them another.`), where });
   };
-  shared('devices', 'device', p.devices.map((d) => ({ name: d.id, id: d.uid })));
+  shared('devices', 'LRU', p.devices.map((d) => ({ name: d.id, id: d.uid })));
   shared('buses', 'bus', p.buses);
   dupes('buses', 'bus', p.buses.map((b) => b.id));
   dupes('buses', 'bus', p.buses.map((b) => b.name));
@@ -277,7 +299,8 @@ export function referenceProblems(p: Design, references = true): ReferenceProble
   const devices = new Set(p.devices.map((d) => d.id));
   const subsystems = new Set(p.subsystems.map((s) => s.id));
   const need = (set: { has(id: string): boolean }, id: string, what: string, item: string, where: ReferenceProblem['where']) => {
-    if (references && !set.has(id)) out.push({ item, text: `Refers to ${what} ${id || '(blank)'}, which does not exist.`, where });
+    const says = (w: string) => `Refers to ${w} ${id || '(blank)'}, which does not exist.`;
+    if (references && !set.has(id)) out.push({ item, text: says(what), ...keyOf(what, says), where });
   };
   const positive = (rate: number | undefined, item: string, where: ReferenceProblem['where']) => {
     if (rate !== undefined && !(rate > 0 && Number.isFinite(rate))) out.push({ item, text: `Has a rate of ${rate} Hz. A periodic rate must be above zero.`, where });
@@ -312,22 +335,22 @@ export function referenceProblems(p: Design, references = true): ReferenceProble
     }
     for (const c of r.channels ?? []) {
       need(signals, c.signalId, 'signal', c.id, 'analog');
-      for (const d of new Set([c.source.device, ...c.receivers.map((x) => x.device)])) need(devices, d, 'device', c.id, 'analog');
+      for (const d of new Set([c.source.device, ...c.receivers.map((x) => x.device)])) need(devices, d, 'LRU', c.id, 'analog');
     }
   }
   for (const [id, row] of Object.entries(p.roles)) {
     need(messages, id, 'message', `Routing of ${id}`, 'routing');
-    for (const [d, role] of Object.entries(row)) if (role) need(devices, d, 'device', `Routing of ${id}`, 'routing');
+    for (const [d, role] of Object.entries(row)) if (role) need(devices, d, 'LRU', `Routing of ${id}`, 'routing');
   }
   for (const m of p.mappings) {
-    need(devices, m.device, 'device', `Mapping ${m.device}, ${m.signalId}`, 'software');
+    need(devices, m.device, 'LRU', `Mapping ${m.device}, ${m.signalId}`, 'software');
     need(signals, m.signalId, 'signal', `Mapping ${m.device}, ${m.signalId}`, 'software');
   }
-  for (const c of p.connectors) need(devices, c.dev, 'device', `${c.dev} ${c.ref}`, 'connectors');
+  for (const c of p.connectors) need(devices, c.dev, 'LRU', `${c.dev} ${c.ref}`, 'connectors');
   for (const l of p.discreteLinks) {
     need(buses, l.bus, 'bus', l.bus, 'discretes');
-    need(devices, l.from, 'device', l.bus, 'discretes');
-    need(devices, l.to, 'device', l.bus, 'discretes');
+    need(devices, l.from, 'LRU', l.bus, 'discretes');
+    need(devices, l.to, 'LRU', l.bus, 'discretes');
   }
   return out;
 }

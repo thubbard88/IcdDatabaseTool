@@ -154,7 +154,7 @@ export function cHeader(w: WireBus, identity: string[]): string {
     out.push('', '/* Engineering values. */', 'typedef struct {', ...f.fields.flatMap((x) => [
       `    ${engType(prefix, x)} ${x.name};${x.unit ? ` /* ${say(x.unit)} */` : ''}`, ...(mayBeInvalid(x) ? [`    bool ${x.name}_valid; /* false: ${x.name} has no meaning */`] : []),
     ]), `} ${name}_eng_t;`, '');
-    out.push(...FUNCTIONS.map((fn) => `${signature(name, f, fn)};`), '');
+    out.push(...FUNCTIONS.flatMap((fn) => [...(fn === 'unpack' || fn === 'decode' ? unchecked(f) : []), `${signature(name, f, fn)};`]), '');
   }
   out.push('#ifdef __cplusplus', '}', '#endif', '', `#endif /* ${guard} */`, '');
   return out.join('\n');
@@ -193,6 +193,9 @@ function rawNote(f: WireFrame, x: WireField, i: number): string {
     ...(x.invalid.length ? [`invalid ${x.invalid.join(', ')}`] : []), ...(x.reserved.length ? [`reserved ${x.reserved.map(counts).join(', ')}`] : []),
   ].join('; ');
 }
+
+/** What a decoder of a word leaves to whoever calls it. */
+const unchecked = (f: WireFrame): string[] => (f.shares ?? []).map((s) => `/* ${say(`${s} This function does not check it.`)} */`);
 
 function signature(name: string, f: WireFrame, fn: (typeof FUNCTIONS)[number]): string {
   const [out, input] = isWord(f) ? ['uint32_t *word', 'uint32_t word'] : ['uint8_t *data, size_t size', 'const uint8_t *data, size_t size'];
@@ -300,7 +303,7 @@ export function labelByte(f: WireFrame, options: CodecOptions): bigint {
 function unpack(prefix: string, f: WireFrame, options: CodecOptions): string[] {
   const name = `${prefix}_${f.name}`;
   const word = isWord(f);
-  const out = [signature(name, f, 'unpack'), '{', ...f.fields.map((x, i) => `    ${bitsType(x)} v${i};`)];
+  const out = [...unchecked(f), signature(name, f, 'unpack'), '{', ...f.fields.map((x, i) => `    ${bitsType(x)} v${i};`)];
   const stop = (test: string, status: string) => out.push(`    if (${test}) { return ICD_WIRE_${status}; }`);
   stop(word ? 'raw == NULL' : 'data == NULL || raw == NULL', 'NULL');
   if (word) {
@@ -352,7 +355,7 @@ function through(prefix: string, f: WireFrame): string[] {
   const name = `${prefix}_${f.name}`;
   const data = isWord(f) ? 'word' : 'data, size';
   const both = (first: string, second: string) => ['{', `    ${name}_raw_t raw;`, `    const icd_wire_status_t status = ${name}_${first};`, first.startsWith('unpack') ? '    if (status != ICD_WIRE_OK) { return icd_end(field, ICD_WIRE_NO_FIELD, status); }' : '    if (status != ICD_WIRE_OK) { return status; }', `    return ${name}_${second};`, '}', ''];
-  return [signature(name, f, 'encode'), ...both('to_raw(eng, &raw, field)', `pack(&raw, ${data}, field)`), signature(name, f, 'decode'), ...both(`unpack(${data}, &raw)`, 'from_raw(&raw, eng, field)')];
+  return [signature(name, f, 'encode'), ...both('to_raw(eng, &raw, field)', `pack(&raw, ${data}, field)`), ...unchecked(f), signature(name, f, 'decode'), ...both(`unpack(${data}, &raw)`, 'from_raw(&raw, eng, field)')];
 }
 
 // ---------------------------------------------------------------------------

@@ -28,7 +28,7 @@ export function DeviceInspector({ id }: InspectorProps) {
   const of = (role: 'P' | 'S') => messages.filter((x) => x.role === role).map((x) => x.message);
   const receives = of('S');
   const choice = methodChoice(p, d);
-  const fromType = type && <Mark kind="inherited" from="the LRU type" title={`Set for ${type.name}, and so for every device of that type`} />;
+  const fromType = type && <Mark kind="inherited" from="the LRU type" title={`Set for ${type.name}, and so for every LRU of that type`} />;
   const part = (own: string | undefined, given: string | undefined) => (given?.trim() ? { value: given, mark: fromType } : { value: own });
 
   return (
@@ -36,7 +36,7 @@ export function DeviceInspector({ id }: InspectorProps) {
       <div>
         <h2 tabIndex={-1}>{d.id}</h2>
         {d.title && <p>{d.title}</p>}
-        <p><Go to="devices" param={d.id}>Open the device page</Go></p>
+        <p><Go to="devices" param={d.id}>Open the LRU page</Go></p>
       </div>
       <Section title="Identity">
         <Facts of={[
@@ -56,15 +56,15 @@ export function DeviceInspector({ id }: InspectorProps) {
       <Section title="Messages">
         <h4>Publishes {of('P').length}</h4>
         <Messages of={of('P')} device={d.id} role="P" />
-        <h4>Subscribes to {receives.length}</h4>
+        <h4>Receiver of {receives.length}</h4>
         <Messages of={receives} device={d.id} role="S" />
       </Section>
 
       <Section title="Sampling and software">
         <Facts of={[
           { label: 'Sample rate', value: d.sampling?.rateHz && `${d.sampling.rateHz} Hz`, optional: !receives.length, below: <Go to="devices" param={d.id} target={{ receiver: d.id }}>{d.sampling?.rateHz ? 'Change it' : 'Set it'}</Go> },
-          { label: 'Sampling method', value: choice.method?.label ?? <span className="error">{choice.id}, not in the project</span>, mark: choice.source === 'default' && <Mark kind="inherited" from="the default" title="No method is chosen for this device" /> },
-          { label: 'Signals mapped', value: software!.total ? <span className={software!.mapped < software!.total ? 'warn' : 'ok'}>{software!.mapped} of {software!.total}</span> : undefined, absent: 'It has no signals', optional: true, below: <Go to="software" param={d.id}>Software mapping</Go> },
+          { label: 'Sampling method', value: choice.method?.label ?? <span className="error">{choice.id}, not in the project</span>, mark: choice.source === 'default' && <Mark kind="inherited" from="the default" title="No method is chosen for this LRU" /> },
+          { label: 'Signals mapped', value: software!.total ? <span className={software!.mapped < software!.total ? 'warn' : 'ok'}>{software!.mapped} of {software!.total}</span> : undefined, absent: 'It has no signals', optional: true, below: <Go to="software" param={d.id}>Signal bindings</Go> },
         ]} />
       </Section>
 
@@ -98,7 +98,7 @@ function Messages({ of, device, role }: { of: Message[]; device: string; role: '
   const { project: p } = useProject();
   if (!of.length) return <p className="muted">None.</p>;
   return (
-    <More label={role === 'P' ? 'Published' : 'Subscribed to'} of={of.map((m) => {
+    <More label={role === 'P' ? 'Published' : 'Receiver of'} of={of.map((m) => {
       const buses = carrierBuses(p, m.id, device);
       return (
         <li key={m.id}>

@@ -174,7 +174,7 @@ describe('checks', () => {
     expect(f.targets.map((t) => t.target)).toEqual([{ ...REF, receiver: 'RX-2' }]);
     expect(f.devices).toEqual(['RX-2']);
   });
-  it('an incomplete result is not assessed, with a way to the device', () => {
+  it('an incomplete result is not assessed, with a way to the LRU', () => {
     const report = runChecks(withSignal(prioritised(fixture({ 'RX-1': undefined })), { endToEndMs: 500 }));
     expect(report.unassessed.find((u) => u.where === 'devices')).toMatchObject({ item: 'RX-1', param: 'RX-1', text: expect.stringMatching(/not configured.*incomplete/) });
     expect(report.passing).not.toContain(RULE);

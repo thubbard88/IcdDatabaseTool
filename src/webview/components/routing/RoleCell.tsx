@@ -1,11 +1,11 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
-import type { RouteEvaluation } from '../../lib/interfaces';
+import { STATUS_WORD, type RouteEvaluation } from '../../lib/interfaces';
 import { ROLES } from '../../lib/roleEdit';
 import { list } from '../../lib/routing';
 import type { Device, Message, Role } from '../../model/types';
 import { StatusBadge } from '../interfaces/RouteChanges';
 
-const WORD: Record<Role, string> = { '': 'no role', P: 'publishes', S: 'subscribes' };
+const WORD: Record<Role, string> = { '': 'no role', P: 'publishes', S: 'is a receiver of' };
 const LABEL: Record<Role, string> = { '': '–', P: 'PUB', S: 'SUB' };
 
 /** Whether hardware and wiring deliver a subscription, as the compact cells show it. In words in the legend. */
@@ -51,7 +51,7 @@ export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, 
 }) {
   const pending = role !== '' && buses.length === 0;
   const busText = list(buses);
-  const status = route && `${route.status}${route.status === 'Realized' && !route.confirmed ? ', capabilities not confirmed' : ''}`;
+  const status = route && `${STATUS_WORD[route.status]}${route.status === 'Realized' && !route.confirmed ? ', capabilities not confirmed' : ''}`;
   const says = `${d.id} ${WORD[role]} ${name}${pending ? ', pending: no wiring carries it' : role ? ` on ${busText}` : ''}${status ? `. ${status}` : ''}${sources > 1 ? `. One of its ${sources} sources` : ''}`;
   if (!detailed) {
     return (

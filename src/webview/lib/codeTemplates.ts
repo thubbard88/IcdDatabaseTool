@@ -37,6 +37,9 @@ typedef enum {
 {% endfor %}
 {% for m in messages %}
 /* {{ m.icd_id }}, {{ m.rate_hz }} Hz, {{ m.bytes }} bytes */
+{% for s in m.shares %}
+/* {{ s }} Check the SDI where the word is decoded. */
+{% endfor %}
 #define {{ bus.ident }}_{{ m.name | upper }}_ID {{ m.id }}u
 
 {% if m.payload %}
@@ -130,6 +133,9 @@ enum class {{ e.name }} : std::uint8_t {
 {% endfor %}
 {% for m in messages %}
 // {{ m.icd_id }}, {{ m.rate_hz }} Hz, {{ m.bytes }} bytes
+{% for s in m.shares %}
+// {{ s }} Check the SDI where the word is decoded.
+{% endfor %}
 {% if m.payload %}
 struct {{ m.name }} : ::icd::payload::{{ m.payload }} {
     static constexpr std::uint32_t kId = {{ m.id }};

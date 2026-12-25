@@ -22,7 +22,7 @@ import { draftId, usedIds } from './usedIds';
  */
 
 export type StepId = 1 | 2 | 3 | 4;
-export const STEPS: Step<StepId>[] = [{ id: 1, label: 'Device and type' }, { id: 2, label: 'Ports' }, { id: 3, label: 'Sampling and wiring' }, { id: 4, label: 'Review' }];
+export const STEPS: Step<StepId>[] = [{ id: 1, label: 'LRU and type' }, { id: 2, label: 'Ports' }, { id: 3, label: 'Sampling and wiring' }, { id: 4, label: 'Review' }];
 
 export const NEW_TYPE = '+';
 
@@ -356,5 +356,5 @@ export function rebaseLru(p: Project, d: LruDraft): { draft: LruDraft; notes: st
     notes.push(`${type.name} has no port ${port} any more. It was to be wired to ${bus}, which is left out.`);
     return false;
   }));
-  return { draft: { ...d, wires, ids: { device: renew(d.ids.device, 'devices', 'The device', true), type: renew(d.ids.type, 'deviceTypes', 'The new type', d.typeId === NEW_TYPE) } }, notes };
+  return { draft: { ...d, wires, ids: { device: renew(d.ids.device, 'devices', 'The LRU', true), type: renew(d.ids.type, 'deviceTypes', 'The new type', d.typeId === NEW_TYPE) } }, notes };
 }

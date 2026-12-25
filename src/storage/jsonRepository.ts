@@ -7,10 +7,11 @@ import * as path from 'node:path';
 import type { StoredProject } from './storedProject';
 import { checkFileFormat, checkFormat, conversionOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
+import { isIntegrationFile } from './integrationFiles';
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { ConflictError, EMPTY, ReadOnlyError, type Progress, type ProjectRepository, type Stored as StoredAs } from './repository';
+import { ConflictError, EMPTY, ReadOnlyError, type Progress, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -32,6 +33,14 @@ type Stored = StoredAs<StoredProject>;
 
 const LOCK = '.icd-lock';
 export const JOURNAL = '.icd-journal.json';
+/**
+ * The format a journal is given when it holds files of integration data. It is a number of the journal's own and says
+ * nothing about the folder, which stays in its format: finishing such a save converts nothing. It is 5 because version
+ * 0.0.25 sets aside a journal that names files it does not know, which would leave the save half done, but refuses one
+ * with a format above 4 and leaves it for a version that can finish it. When the folder gets a format 5 of its own
+ * (step 16 of docs/design/signal-bindings.md), this stays what it is.
+ */
+export const JOURNAL_OF_INTEGRATION = 5;
 /** Saves take milliseconds; a lock this old was left by a program that stopped. */
 const STALE_MS = 30_000;
 /** How soon a folder that another program held is tried again. */
@@ -297,7 +306,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     } catch {
       return; // Not a record of anything; `recover` sets it aside.
     }
-    if (held?.format !== undefined) checkFormat(held.format, `${JOURNAL} at format`, newest);
+    const ofIntegration = held?.format === JOURNAL_OF_INTEGRATION && Object.keys(held.files ?? {}).some(isIntegrationFile);
+    if (held?.format !== undefined && !ofIntegration) checkFormat(held.format, `${JOURNAL} at format`, newest);
     const project = held?.files?.[PROJECT_FILE];
     for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
   }
@@ -336,7 +346,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       return await work();
     } finally {
       clearInterval(alive);
-      if ((await this.text(LOCK).catch(() => undefined)) === token) await patiently(() => fs.rm(this.at(LOCK), { force: true }));
+      // One that cannot be removed is not believed after a while. What became of the save is not to be hidden by that.
+      if ((await this.text(LOCK).catch(() => undefined)) === token) await patiently(() => fs.rm(this.at(LOCK), { force: true })).catch(() => {});
     }
   }
 
@@ -542,6 +553,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       await this.recover();
       const { files: disk } = await this.read();
       const current = revisionOf(disk);
+      // It was never read, so there is nothing to write it from.
+      if (project.integrationNewer !== undefined && !disk?.['integration/integration.json']) throw new Error('Nothing was written. This project has integration data made by a newer version of ICD Workbench, which is not in the folder any more and was never read here, so it cannot be written again. Take the folder "integration" back, for example from Git.');
       let target: FileSet;
       try {
         // Which file a value not known here belongs in is not known either. project.json holds what belongs to the whole project.
@@ -564,23 +577,28 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       const lost = disk && fixedProblem(disk, target, this.layout);
       if (lost) throw new Error(lost);
       const changed = [...new Set([...Object.keys(target), ...Object.keys(disk ?? {})])].filter((name) => disk?.[name] !== target[name]);
-      const journal: Journal = { format: this.layout.format, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] ?? null }])) };
+      const format = changed.some(isIntegrationFile) ? Math.max(this.layout.format, JOURNAL_OF_INTEGRATION) : this.layout.format;
+      const journal: Journal = { format, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] ?? null }])) };
       await replaceFile(this.at(JOURNAL), JSON.stringify(journal));
       let writing = 'The folder';
       try {
         await this.putAll(journal, 'forward', (name) => { writing = name; }, progress);
       } catch (e) {
         const why = `${writing} could not be written: ${(e as Error).message}.`;
+        let back = false;
         try {
           await replaceFile(this.at(JOURNAL), JSON.stringify({ ...journal, direction: 'back' }));
+          back = true;
           await this.putAll(journal, 'back');
           await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
         } catch {
-          throw new Error(`${why} The files already written could not be put back yet; that is finished the next time the folder is opened.`);
+          const e = new Error(`${why} The files already written could not be put back yet; that is finished the next time the folder is opened.`);
+          // The record still says forward, so the next opening goes on with the save.
+          throw back ? e : unsure(e, `${why} The save is finished the next time the folder can be read.`);
         }
         throw new Error(`${why} The stored files are as they were.`);
       }
-      await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
+      await patiently(() => fs.rm(this.at(JOURNAL), { force: true })).catch((e: Error) => { throw unsure(e, `All files were written, but ${JOURNAL} could not be removed: ${e.message}.`); });
       this.extras = extrasOf(target, this.layout);
       return (this.known = revisionOf(target));
     });

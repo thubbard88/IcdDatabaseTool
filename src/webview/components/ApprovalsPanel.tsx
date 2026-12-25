@@ -10,6 +10,7 @@ import type { ApprovalRecord, Project } from '../model/types';
 import { ReleaseRule } from './ReleaseRule';
 import { Panel } from './ui';
 import { useChanged, useUnapplied } from './Unapplied';
+import { localDay } from '../lib/day';
 
 const small = { minHeight: 28, padding: '2px 10px' } as const;
 /** Who put the record in, where that was someone else than who approved. */
@@ -17,7 +18,7 @@ const recordedBy = (saved: Project, r: ApprovalRecord) => {
   const by = standingOf(saved, saved, ['approvalRecords', `${r.role}|${r.checksum}`]).mark?.by;
   return by && by !== r.name ? ` (recorded by ${by})` : '';
 };
-const givenBy = (p: Project, saved: Project, r: ApprovalRecord) => <>{r.name ? <>{r.name} <span className="muted">{NOT_VERIFIED}</span></> : 'Not recorded'}{recordedBy(saved, r)}, {r.date.slice(0, 10)}, for {approvedRevision(p, r)} <span className="mono muted">{r.checksum.slice(0, 12)}</span></>;
+const givenBy = (p: Project, saved: Project, r: ApprovalRecord) => <>{r.name ? <>{r.name} <span className="muted">{NOT_VERIFIED}</span></> : 'Not recorded'}{recordedBy(saved, r)}, {localDay(r.date)}, for {approvedRevision(p, r)} <span className="mono muted">{r.checksum.slice(0, 12)}</span></>;
 
 /** Who has approved the design as it is now, and who approved something it no longer is. */
 export function ApprovalsPanel() {

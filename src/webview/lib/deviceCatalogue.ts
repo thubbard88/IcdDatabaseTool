@@ -17,7 +17,7 @@ export interface DeviceRow {
   /** Messages it has a role in, delivered or not. */
   sends: Message[];
   receives: Message[];
-  /** Counted as on Software: a signal in two messages counts in each. */
+  /** Counted by message: a signal in two messages counts in each. */
   mapped: number;
   signals: number;
   errors: Finding[];

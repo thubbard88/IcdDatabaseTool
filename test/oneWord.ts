@@ -1,0 +1,30 @@
+const SAID: [RegExp, string][] = [
+  [/· draft, /g, '· provisional, '],
+  [/, draft link\b/g, ', provisional link'],
+  [/ subscribes to it\./g, ' is a receiver of it.'],
+  [/ subscribe to it\./g, ' are receivers of it.'],
+  [/\bNew realization\./g, 'New on this bus.'],
+  [/ subscribes but is on no bus that carries this message\./g, ' is a receiver of it, but is on no bus that carries this message.'],
+  [/ subscribes but its port on (.+?) can only transmit\./g, ' is a receiver of it, but its port on $1 can only transmit.'],
+  [/ subscribes, but none of the paths/g, ' is a receiver of it, but none of the paths'],
+  [/ subscribes on (.+?), but /g, ' can receive on $1, but '],
+  [/\bIt reaches no subscriber on\b/g, 'It reaches no receiver on'],
+  [/\bwhere no subscriber can receive it\./g, 'where none of its receivers can receive it.'],
+  [/\bPublished but no LRU subscribes\./g, 'Published but no LRU is a receiver of it.'],
+  [/\bevery subscriber\b/g, 'every receiver'],
+  [/\bpublisher to subscribers on its link\b/g, 'publisher to receivers on its link'],
+  // Not in the ID of a finding, which keeps the old words.
+  [/(?<!\/)\bRefers to device\b/g, 'Refers to LRU'],
+  [/(?<!\/)\bMore than one device has\b/g, 'More than one LRU has'],
+  [/,"Devices",/g, ',"LRUs",'],
+  [/\b(\d+) device(s?)\b/g, '$1 LRU$2'],
+  [/\bOnly one device is attached\b/g, 'Only one LRU is attached'],
+  [/\bno device subscribes\b/g, 'no LRU is a receiver of it'],
+  [/\bjoins this device to\b/g, 'joins this LRU to'],
+  // The screen that a finding leads to, in the CSV of Checks (#278).
+  [/"Software"(?=,"[^"]*","[^"]*","[^"]*","(?:unmapped:|reference:Mapping ))/g, '"Signal bindings"'],
+];
+/** Recorded answers in the words of today (#261). What a warning was accepted on keeps its words, so `evidence` is left as it is. An error cannot be accepted. */
+export const inWordsOfToday = <T>(v: T, key = ''): T => (typeof v === 'string' ? (key === 'evidence' ? v : SAID.reduce((t, [was, now]) => t.replace(was, now), v as string))
+  : Array.isArray(v) ? v.map((x) => inWordsOfToday(x as unknown))
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, inWordsOfToday(x as unknown, k === 'evidence' && (v as { level?: string }).level === 'Error' ? '' : k)])) : v) as T;

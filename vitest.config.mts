@@ -8,7 +8,8 @@ export default defineConfig({
   define: { __ICD_COMMIT__: JSON.stringify('c'.repeat(40)) },
   // The extension host's own module only exists inside VS Code: the tests that need it get this stand-in.
   resolve: { alias: { vscode: fileURLToPath(new URL('./test/vscodeStub.ts', import.meta.url)) } },
-  test: { environment: 'jsdom', include: ['test/**/*.test.{ts,tsx}'], css: false, setupFiles: ['test/setup.ts'],
+  // Dates are shown in the time zone of the computer, and tests name them: so every computer runs them in the same one.
+  test: { env: { TZ: 'UTC' }, environment: 'jsdom', include: ['test/**/*.test.{ts,tsx}'], css: false, setupFiles: ['test/setup.ts'],
     // The Windows computers of CI take several times as long as a desk computer.
     testTimeout: process.env.CI ? 30_000 : 5_000 },
 });

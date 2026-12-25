@@ -100,6 +100,7 @@ function frameCode(f: WireFrame, options: CodecOptions): string[] {
   const word = f.protocol === 'ARINC 429';
   const wire = word ? 'int' : 'bytes';
   const enums = f.fields.filter((x) => x.value.kind === 'enum');
+  const unchecked = (f.shares ?? []).map((s) => `# ${cleanText(`${s} This function does not check it.`)}`);
   return [
     '', `FRAMES[${text(n)}] = WireFrame(`,
     `    name=${text(n)}, title=${text(f.title)}, protocol=${text(f.protocol)}, address=${f.address}, extended=${f.extended === undefined ? 'None' : truth(f.extended)}, bytes=${f.bytes}, rate_hz=${real(f.rateHz)},`,
@@ -111,10 +112,10 @@ function frameCode(f: WireFrame, options: CodecOptions): string[] {
     ...f.fields.flatMap((x) => [`    ${x.name}: ${pyType(x)}${note([x.unit, x.value.kind === 'enum' ? x.value.type : undefined])}`, ...(mayBeInvalid(x) ? [`    ${x.name}_valid: bool  # False: ${x.name} has no meaning`] : [])]), '', '',
     `def ${n}_to_raw(eng: ${n}_eng) -> ${n}_raw:`, `    return ${n}_raw(*_to_raw(FRAMES[${text(n)}], _own(eng, ${n}_eng)))`, '', '',
     `def ${n}_pack(raw: ${n}_raw) -> ${wire}:`, `    return ${word ? '_pack_word' : '_pack_bytes'}(FRAMES[${text(n)}], _own(raw, ${n}_raw))`, '', '',
-    `def ${n}_unpack(${word ? 'word: int' : 'data: bytes'}) -> ${n}_raw:`, `    return ${n}_raw(*${word ? '_unpack_word' : '_unpack_bytes'}(FRAMES[${text(n)}], ${word ? 'word' : 'data'}))`, '', '',
+    ...unchecked, `def ${n}_unpack(${word ? 'word: int' : 'data: bytes'}) -> ${n}_raw:`, `    return ${n}_raw(*${word ? '_unpack_word' : '_unpack_bytes'}(FRAMES[${text(n)}], ${word ? 'word' : 'data'}))`, '', '',
     `def ${n}_from_raw(raw: ${n}_raw) -> ${n}_eng:`, `    return ${n}_eng(**_from_raw(FRAMES[${text(n)}], _own(raw, ${n}_raw)))`, '', '',
     `def ${n}_encode(eng: ${n}_eng) -> ${wire}:`, `    return ${n}_pack(${n}_to_raw(eng))`, '', '',
-    `def ${n}_decode(${word ? 'word: int' : 'data: bytes'}) -> ${n}_eng:`, `    return ${n}_from_raw(${n}_unpack(${word ? 'word' : 'data'}))`, '',
+    ...unchecked, `def ${n}_decode(${word ? 'word: int' : 'data: bytes'}) -> ${n}_eng:`, `    return ${n}_from_raw(${n}_unpack(${word ? 'word' : 'data'}))`, '',
   ];
 }
 

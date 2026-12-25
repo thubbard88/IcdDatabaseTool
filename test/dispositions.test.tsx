@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { named, stored } from '../src/storage/names';
@@ -12,6 +12,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { designOf } from '../src/storage/migrate';
 import { fromFiles, toFiles } from './present';
+import { openScreen } from './bar';
 
 const NOW = '2026-05-06T07:08:09Z';
 const sorted = (p: Project) => sortFindings(runChecks(p), p.dispositions);
@@ -137,10 +138,10 @@ describe('report', () => {
 
 describe('on screen', () => {
   afterEach(() => vi.unstubAllGlobals());
-  const go = (name: string) => fireEvent.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name }));
+  const go = openScreen;
   const acceptLone = () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accept warning for RS422-M1' }));
-    fireEvent.change(screen.getByLabelText('Reason for accepting RS422-M1'), { target: { value: 'Second device later' } });
+    fireEvent.change(screen.getByLabelText('Reason for accepting RS422-M1'), { target: { value: 'Second LRU later' } });
     fireEvent.change(screen.getByLabelText('Accepted by'), { target: { value: 'someone' } });
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
   };
@@ -153,7 +154,7 @@ describe('on screen', () => {
     expect(screen.getByText(/Unsaved changes · 1 edit/)).toBeTruthy();
     go('Messages');
     go('Checks');
-    expect(acceptedHere()).toMatch(/Second device later \(someone, /);
+    expect(acceptedHere()).toMatch(/Second LRU later \(someone, /);
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(acceptedHere()).toBe('');
     acceptLone();

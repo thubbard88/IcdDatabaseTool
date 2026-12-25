@@ -1,3 +1,4 @@
+import { SetAsideLine } from './bindings/SetAsideLine';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { latestLabel } from '../lib/commits';
 import { conflictId } from '../lib/diff';
@@ -5,10 +6,13 @@ import { clashWords, namesFrom } from '../lib/changeLines';
 import { plural } from '../lib/routing';
 import { WAITS } from '../lib/saveFile';
 import { Go } from '../lib/router';
+import { useIntegrationUnsaved } from './IntegrationUnsaved';
 import { NotCommitted, NotCommittedLink } from './NotCommitted';
 import { Stopped } from './Stopped';
 import { useProject, type Source } from '../model/store';
 import './saveBar.css';
+
+const SLOW_SAVE = 20_000;
 
 /** One of the three actions. It can be reached while it does nothing, so that the reason is read out too. */
 function Action({ name, why, tip, onDo, primary, children }: { name: string; why?: string; tip: string; onDo: () => void; primary?: boolean; children?: ReactNode }) {
@@ -21,24 +25,33 @@ function Action({ name, why, tip, onDo, primary, children }: { name: string; why
   );
 }
 
-/** The whole of it, never cut short: two folders can end in the same name. */
+/** The whole of it. Where there is no room the bar cuts the part around the name, as two folders can end in the same one: Details and the tip have it all. */
 function Place({ source: { folder, name, preview } }: { source: Source }) {
   if (preview) return <>Sample data, not saved</>;
   if (!folder) return <strong>No folder selected</strong>;
   // A path ends in the name, a database label starts with it.
   const at = name ? (folder.startsWith(name) ? 0 : folder.lastIndexOf(name)) : -1;
-  return at < 0 ? <>{folder}</> : <>{folder.slice(0, at)}<strong>{name}</strong>{folder.slice(at + name!.length)}</>;
+  const rest = (text: string) => text && <span className="savebar-rest">{text}</span>;
+  return at < 0 ? <>{rest(folder)}</> : <>{rest(folder.slice(0, at))}<strong>{name}</strong>{rest(folder.slice(at + name!.length))}</>;
 }
 
-/** Which project this is, where Save writes, what is unsaved, and Undo, Discard changes and Save for all of it. Shown on every screen. */
-export function SaveBar() {
+/** After where the open page is, which `children` say: which project this is, where Save writes, what is unsaved, and Undo, Discard changes and Save for all of it. Shown on every screen. */
+export function SaveBar({ children }: { children?: ReactNode }) {
   const { project, dirty, edits, undo, discard, save, chooseFolder, setName, notice, source, saving, failed, blocked, conflicts, opening } = useProject();
   const [open, setOpen] = useState(false);
   /** The opening of the project that the question is about. */
   const [asking, setAsking] = useState<object>();
   const id = useId();
   const bar = useRef<HTMLDivElement>(null);
+  const integration = useIntegrationUnsaved();
   const homeless = !source.preview && !source.folder;
+  // So that a save that gets no answer does not stand there without a word. It is not taken to have failed.
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!saving) { setLong(false); return; }
+    const timer = setTimeout(() => setLong(true), SLOW_SAVE);
+    return () => clearTimeout(timer);
+  }, [saving]);
   // The question goes when what it asked about has: saved, undone, or another project opened.
   const asks = asking === opening && dirty && !saving;
   useEffect(() => { if (asking && !asks) setAsking(undefined); }, [asking, asks]);
@@ -88,14 +101,16 @@ export function SaveBar() {
     <>
     <div ref={bar} className={'savebar' + (dirty ? ' dirty' : '')} role="region" aria-label="Project and unsaved changes">
       <div className="savebar-row">
+        {children}
         <div className="savebar-info">
           <span role="status" className={dirty ? 'warn' : 'muted'}>
             {saving ? 'Saving…' : dirty ? `Unsaved changes${edits ? ` · ${plural(edits, 'edit')}` : ''}` : 'No unsaved changes'}
           </span>
+          {integration.button}
           {blocked && <button type="button" className="btn savebar-conflicts" onClick={toConflicts}>{plural(conflicts.length, 'conflict')} to settle</button>}
           {trouble && <span className="error" role="status">{trouble}</span>}
-          {source.unchecked && !trouble && <span role="status" className="warn">Checking the folder. This is how it was last time</span>}
-          <span className="savebar-place" aria-live="polite"><span className="sr-only">Project: </span><Place source={source} />{!source.preview && source.folder && !source.stored && <span className="muted"> (nothing stored yet)</span>}</span>
+          {source.unchecked && !trouble && <span role="status" className="warn">Checking the folder<span className="long">. This is how it was last time</span></span>}
+          <span className="savebar-place" aria-live="polite" title={source.folder}><span className="sr-only">Project: </span><Place source={source} />{!source.preview && source.folder && !source.stored && <span className="muted"> (nothing stored yet)</span>}</span>
           <Stopped what="The number of changes" of={[project]} instead={<Go to="changes">Review changes</Go>}><NotCommittedLink /></Stopped>
           <span className="savebar-more muted">{revision} · {project.baselineLabel}</span>
         </div>
@@ -111,6 +126,9 @@ export function SaveBar() {
             : <Action name="Save" primary why={unsavable} tip={source.preview ? 'Keeps the edits in this page only (Ctrl/Cmd+S)' : `Saves to ${source.folder} (Ctrl/Cmd+S)`} onDo={store} />}
         </div>
       </div>
+      {integration.list}
+      <SetAsideLine />
+      {long && <p className="warn" role="status">There is no answer yet. A large project or a slow folder can take this long, and your edits stay here until it comes. If VS Code says that its extensions have stopped, restart them: this tab then says what to do.</p>}
       {failed && <p className="error" role="alert">Not saved. {failed}</p>}
       {notice && <p className="warn" role="alert">{notice}</p>}
       {asks && <Question name={source.name ?? source.folder ?? 'this project'} count={count} blocked={blocked} onKeep={closeQuestion} onDiscard={() => { discard(); closeQuestion(); }} />}
@@ -125,6 +143,7 @@ export function SaveBar() {
             <dt>Baseline</dt><dd>{project.baselineLabel}</dd>
             <dt>Unsaved edits</dt><dd>{edits}</dd>
             <dt>Conflicts</dt><dd>{conflicts.length}</dd>
+            {project.integrationNewer !== undefined && <><dt>Targets and signal bindings</dt><dd className="warn">Made by a newer version of ICD Workbench. They are not read here, and saving leaves them as they are. Update the extension to see them.</dd></>}
             {!source.preview && <><dt>Your name on changes</dt><dd>{who}. It is recorded as you gave it, and is not a login. <button type="button" className="btn" onClick={() => setName()}>Change it</button></dd></>}
           </dl>
         )}

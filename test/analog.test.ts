@@ -41,7 +41,7 @@ describe('storage', () => {
     const text = referenceProblems(lost).filter((x) => x.where === 'analog').map((x) => `${x.item}: ${x.text}`);
     expect(text).toContain(`${B}: More than one analog channel has this ID.`);
     expect(text).toContain(`${B}: Refers to signal ICD-SIG-9999, which does not exist.`);
-    expect(text).toContain(`${B}: Refers to device GONE, which does not exist.`);
+    expect(text).toContain(`${B}: Refers to LRU GONE, which does not exist.`);
   });
 });
 

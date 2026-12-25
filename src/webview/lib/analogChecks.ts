@@ -31,7 +31,7 @@ const RULES = {
   'specified-delay': 'Every analog source is updated often enough for the specified delay of its signal',
   'analog-shape': 'Every analog link has one channel for each signal and no frames',
   'analog-type': 'Every signal on an analog link is a number',
-  'analog-ends': 'Every analog channel joins the publisher to subscribers on its link',
+  'analog-ends': 'Every analog channel joins the publisher to receivers on its link',
   'analog-quantity': 'The ends of every analog channel are wired the same way',
   'analog-scaling': 'Every analog scaling covers its signal’s range',
   'analog-saturation': 'Every analog signal fits the range of each end',
@@ -168,9 +168,9 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
   if (message) {
     const [pubs, subs] = [publishersOf(p, message), subscribersOf(p, message)];
     if (!pubs.includes(c.source.device)) wrong.push(`${c.source.device} is the source but does not publish ${message.name}.`);
-    for (const r of c.receivers) if (!subs.includes(r.device)) wrong.push(`${r.device} is a receiver but does not subscribe to ${message.name}.`);
+    for (const r of c.receivers) if (!subs.includes(r.device)) wrong.push(`${r.device} has a receiver end here, but Routing does not make it a receiver of ${message.name}.`);
     const left = subs.filter((d) => !c.receivers.some((r) => r.device === d) && p.devices.find((y) => y.id === d)!.ports.some((y) => y.bus === bus.name));
-    if (left.length) skip(`${list(left)} ${left.length === 1 ? 'is' : 'are'} on the link and ${left.length === 1 ? 'subscribes' : 'subscribe'}, but the channel has no receiver end there.`);
+    if (left.length) skip(`${list(left)} ${left.length === 1 ? 'is' : 'are'} on the link and ${left.length === 1 ? 'is a receiver' : 'are receivers'} of ${message.name}, but the channel has no receiver end there.`);
   }
   if (!c.receivers.length) wrong.push('It has no receiver.');
   for (const { e } of ends) {

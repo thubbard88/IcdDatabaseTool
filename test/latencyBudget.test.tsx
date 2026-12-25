@@ -138,7 +138,7 @@ describe('the tabs', () => {
     press(/^Show \[Calibrated Airspeed\] to RX-1/);
     tab('Rate optimization');
     fireEvent.change(screen.getByLabelText('Frame rate, Hz'), { target: { value: '100' } });
-    for (const name of ['Bus utilization', 'Sampling error', 'Quantization error', 'End-to-end latency']) {
+    for (const name of ['Bus utilization', 'Sampling error', 'Quantization error', 'End-to-end delay']) {
       tab(name);
       heading('[Calibrated Airspeed] to RX-1');
       expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('airspeed');

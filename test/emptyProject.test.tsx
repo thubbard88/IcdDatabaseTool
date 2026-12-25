@@ -28,7 +28,7 @@ describe('an empty project', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { container } = open(`#/${id}`, emptyProject());
     // Philosophy explains the layers and Health counts nothing. Neither lacks a record of its own, so each only says where things stand.
-    expect(start()!.querySelector('h2')!.textContent).toMatch(id === 'philosophy' || id === 'health' ? /^This project is empty$/ : /yet$|^No devices to give connectors to$/);
+    expect(start()!.querySelector('h2')!.textContent).toMatch(id === 'philosophy' || id === 'health' ? /^This project is empty$/ : /yet$|^No LRUs to give connectors to$/);
     expect(within(start()!).getByRole('button', LOAD)).toBeTruthy();
     expect(container.textContent).not.toMatch(/undefined|NaN|FCC-A|ICD-SIG-0611/);
     expect(errors.mock.calls).toEqual([]);
@@ -41,7 +41,7 @@ describe('an empty project', () => {
     expect(screen.getByRole('group', { name: 'Latency report' })).toBeTruthy();
   });
 
-  it('offers no connector for a device that does not exist', () => {
+  it('offers no connector for an LRU that does not exist', () => {
     open('#/connectors', emptyProject());
     expect(screen.queryByRole('button', { name: 'Add connector' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Connector library' })).toBeTruthy();
@@ -60,14 +60,14 @@ describe('an empty project', () => {
     expect(screen.getByRole('button', LOAD)).toBeTruthy();
   });
 
-  it('sends people to Devices to make a device', () => {
+  it('sends people to LRUs to make an LRU', () => {
     const { unmount } = open('#/devices', emptyProject());
     expect(start()!.textContent).toContain('Press Add LRU');
     expect(screen.getByRole('button', { name: 'Quick add: basics only' })).toBeTruthy();
     unmount();
     for (const id of ['discretes', 'connectors', 'topology', 'routing', 'software']) {
       const { unmount: close } = open(`#/${id}`, emptyProject());
-      expect(within(start()!).getByRole('link', { name: 'Devices' }).getAttribute('href')).toBe('#/devices');
+      expect(within(start()!).getByRole('link', { name: 'LRUs' }).getAttribute('href')).toBe('#/devices');
       close();
     }
   });
@@ -147,23 +147,26 @@ it.each(SCREENS)('shows no first steps on $label of a filled project', ({ id }) 
 /** The sample with its FCC-A called NAV-1 everywhere. */
 const renamed = (): Project => JSON.parse(JSON.stringify(sampleProject()).replaceAll('FCC-A', 'NAV-1'));
 
-describe('a project without a device named FCC-A', () => {
-  it('opens Software on the first device, with its real coverage, and Devices on all of them', () => {
+/** As the column of flight software says it. */
+const unbound = () => document.querySelector('[data-head="fsw"] .bd-count')!.textContent;
+
+describe('a project without an LRU named FCC-A', () => {
+  it('opens Signal bindings on the first LRU, with its real coverage, and LRUs on all of them', () => {
     const p = renamed();
     const first = p.devices[0].id;
     const { mapped, total } = coverage(p, first);
     expect(total).toBeGreaterThan(0);
     const { unmount } = open('#/software', p);
     expect(screen.getByRole('button', { name: first, pressed: true })).toBeTruthy();
-    expect(screen.getByTestId('coverage-total').textContent).toBe(`${mapped} of ${total}`);
+    expect(unbound()).toBe(`${total - mapped} unbound`);
     unmount();
     open('#/devices', p);
-    const table = within(screen.getByRole('table', { name: 'Devices' }));
+    const table = within(screen.getByRole('table', { name: 'LRUs' }));
     expect(p.devices.every((d) => table.getByRole('link', { name: d.id }))).toBe(true);
     expect(table.getByRole('row', { name: new RegExp(`^${first} `) }).textContent).toContain(`${mapped} of ${total}`);
   });
 
-  it('shows software mapping for each device that uses the message, and only those', () => {
+  it('shows software mapping for each LRU that uses the message, and only those', () => {
     const p = renamed();
     open('#/messages/ICD-MSG-0142', p);
     const shown = screen.getAllByRole('group', { name: /^Software mapping of / }).map((g) => g.getAttribute('aria-label')!.replace('Software mapping of ', ''));
@@ -172,12 +175,12 @@ describe('a project without a device named FCC-A', () => {
     expect(screen.getByRole('group', { name: 'Software mapping of NAV-1' }).textContent).toContain('adc_in.cas_kt');
   });
 
-  it('says when the device a link names is not there, and offers the others', () => {
+  it('says when the LRU a link names is not there, and offers the others', () => {
     open('#/software/FCC-A', renamed());
-    expect(screen.getByText('FCC-A is not a device in this project. Choose one below.')).toBeTruthy();
-    expect(screen.queryByTestId('coverage-total')).toBeNull();
+    expect(screen.getByText('FCC-A is not an LRU in this project. Choose one below.')).toBeTruthy();
+    expect(screen.queryByRole('grid')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'NAV-1' }));
-    expect(screen.getByTestId('coverage-total').textContent).toBe('5 of 16');
+    expect(unbound()).toBe('11 unbound');
   });
 });
 

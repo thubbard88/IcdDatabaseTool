@@ -1,3 +1,4 @@
+import { INTEGRATION_KEYS, integrationChecksum, listsOf, tidied } from './bindings/data';
 import { withFreeCodes } from '../../storage/requirementCodes';
 import { designOf } from '../../storage/migrate';
 import { toInstances, toMessages } from '../../model/instances';
@@ -376,7 +377,7 @@ export interface ProjectMerge {
 }
 
 /** Marks of who changed what are made on saving, so there is never one of our own to combine: the stored ones hold. */
-const withoutCommits = ({ history: _history, committed: _committed, lastChanged: _marks, ...rest }: StoredProject) => rest;
+const withoutCommits = ({ history: _history, committed: _committed, lastChanged: _marks, integrationNewer: _newer, ...rest }: StoredProject) => ({ ...rest, ...listsOf(rest) });
 
 /** The committed design before, between and after the given newest records, oldest first. Undefined when they do not lead there. */
 function statesOf(p: StoredProject, newest: Revision[]): InstanceDesign[] | undefined {
@@ -429,7 +430,9 @@ function relabel(mine: Revision[], stored: Revision[], cited: Set<string>): stri
  * the conflicts name those.
  */
 export function mergeProjects(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge {
-  const { merged: both, conflicts, notes } = combined(before, ours, theirs, choose);
+  const made = combined(before, ours, theirs, choose);
+  const { conflicts, notes } = made;
+  const both = integrationBeside(made.merged, before, ours, theirs, notes);
   const [base, own, disk] = [before, ours, theirs].map((p) => designOfStored(kept(p)));
   const codes = withFreeCodes(kept(before), kept(theirs), both);
   // One may have taken a frame out of a definition while the other sent it once more.
@@ -441,6 +444,15 @@ export function mergeProjects(before: Project, ours: Project, theirs: Project, c
   const wrong = wrongTogether(own, disk, whole);
   const told = [...lost.map((n) => n.text), ...missed, ...(wrong.length ? [`Together the two versions do not fit yet, see Checks: ${wrong.slice(0, FIRST).join(' ')}${wrong.length > FIRST ? ` And ${wrong.length - FIRST} more.` : ''}`] : [])];
   return { merged, conflicts, notes: [...notes, ...codes.notes, ...told.map(say)] };
+}
+
+/** Integration data in the form it is stored in. Whether it can be read at all is a matter of what is stored, not of what was here. */
+function integrationBeside(merged: StoredProject, before: Project, ours: Project, theirs: Project, notes: string[]): StoredProject {
+  const next: StoredProject = tidied({ ...merged, integrationNewer: theirs.integrationNewer });
+  if (theirs.integrationNewer === undefined) { delete next.integrationNewer; return next; }
+  for (const key of INTEGRATION_KEYS) delete next[key];
+  if (integrationChecksum(before) !== integrationChecksum(ours)) notes.push('The stored integration data is now from a newer version of ICD Workbench. Your unsaved edits of targets, signal bindings and configurations could not be combined with it, and are not kept.');
+  return next;
 }
 
 function combined(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'>): Omit<ProjectMerge, 'merged'> & { merged: StoredProject } {

@@ -47,7 +47,7 @@ const canLayout: Layout = {
       code: { name: 'air_data_valid', value: 'bool', raw: 'u8' } },
     { tag: 'SRC', name: '[Source Select]', start: 53, len: 2, color: C.yellow, signalId: SIG.source, detail: 'bits 53–54 · 0 ADC1, 1 ADC2, 2 STBY',
       code: { name: 'source_select', value: 'SourceSelect', raw: 'u8' } },
-    { tag: 'CTR', name: 'RollingCounter (protocol)', start: 60, len: 4, color: C.cyan, detail: 'bits 60–63 · added by this realization, not a logical signal · wraps at 15',
+    { tag: 'CTR', name: 'RollingCounter (protocol)', start: 60, len: 4, color: C.cyan, detail: 'bits 60–63 · added by this frame, not a logical signal · wraps at 15',
       code: { name: 'rolling_counter', value: 'u8', raw: 'u8' } },
   ],
 };
@@ -210,7 +210,7 @@ Computed in kelvin, then reported in °C.`, type: 'float', unit: '°C', range: '
 
     messages: [
       { id: 'ICD-MSG-0142', name: 'AirData_Status', subsystemId: 'air',
-        description: 'Primary air data for flight control and crew display. A logical grouping of signals: each signal carries its own rate and latency requirement, and each realization below sets the rate actually transmitted.',
+        description: 'Primary air data for flight control and crew display. A logical grouping of signals: each signal carries its own rate and specified delay, and each frame below sets the rate actually transmitted.',
         signalIds: [SIG.cas, SIG.alt, SIG.mach, SIG.sat, SIG.valid, SIG.source],
         requirements: [{ id: 'SYS-REQ-2210', title: 'Air data to flight control' }, { id: 'SYS-REQ-2214', title: 'Air data latency budget' }] },
       { id: 'ICD-MSG-0143', name: 'AirData_Rates', subsystemId: 'air', description: 'Rates of change of the primary air data.',

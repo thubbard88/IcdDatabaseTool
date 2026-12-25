@@ -44,7 +44,7 @@ export function ImpactPanel({ project, items, title }: { project: Project; items
       {groups.map((g) => (
         <div key={g.role} className="scroll-x" style={{ marginTop: 12 }}>
           <table className="t" style={{ minWidth: 840 }}>
-            <caption style={{ textAlign: 'left', fontWeight: 600, marginBottom: 6 }}>{g.role}s</caption>
+            <caption style={{ textAlign: 'left', fontWeight: 600, marginBottom: 6 }}>{g.role === 'Publisher' ? 'Publishers' : 'Receivers'}</caption>
             <thead>
               <tr>
                 <th scope="col">LRU</th><th scope="col">Status</th><th scope="col">Signal</th><th scope="col">Route</th><th scope="col">Software</th>

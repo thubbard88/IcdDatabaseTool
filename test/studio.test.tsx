@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { Shell } from '../src/webview/App';
 import { navigate, parseHash, type Target } from '../src/webview/lib/router';
-import { SCREENS } from '../src/webview/lib/screens';
+import { screenLabel } from '../src/webview/lib/screens';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -122,7 +122,7 @@ describe('the three views', () => {
   it('have the names of the screens they open, and the README uses no others (#251)', () => {
     open(sampleProject(), `#/checks/${MSG}?realization=${PHY.realization}`);
     const names = within(views().getByRole('link', { name: 'Checks' }).parentElement!).getAllByRole('link').map((x) => x.textContent);
-    expect(names).toEqual(SCREENS.filter((x) => ['messages', 'timing', 'checks'].includes(x.id)).map((x) => x.label));
+    expect(names).toEqual(['messages', 'timing', 'checks'].map(screenLabel));
     const readme = readFileSync('README.md', 'utf8');
     for (const old of [/frame layout/i, /timing lab/i, /review queue/i]) { expect(readme).not.toMatch(old); expect(document.body.textContent).not.toMatch(old); }
   });
@@ -164,7 +164,7 @@ describe('the three views', () => {
     open({ ...p, realizations: p.realizations.filter((r) => r.messageId !== MSG) }, `#/messages/${MSG}`);
     const timing = views().getByText('Timing');
     expect(timing.getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByText(/No realization yet, so there is no timing/)).toBeTruthy();
+    expect(screen.getByText(/It is on no bus yet, so there is no timing/)).toBeTruthy();
     tab('Checks');
     expect(route()).toEqual({ screen: 'checks', param: MSG });
   });

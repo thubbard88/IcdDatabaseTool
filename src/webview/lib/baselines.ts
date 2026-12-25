@@ -9,11 +9,12 @@ import { approvalsAt, approvalsLacking } from './approvals';
 import { designAt } from './changes';
 import { runChecks } from './checks';
 import { latestLabel } from './commits';
+import { same } from './diff';
 import { checksOf, pendingCount } from './shared';
 import { toCsv, type Cell } from './csv';
 import { sortFindings, tally } from './dispositions';
 import { nameProblem } from './people';
-import { blocksRelease, sameRelease } from './releaseRule';
+import { blocksRelease } from './releaseRule';
 import { list, plural } from './routing';
 import { checksum } from './sha256';
 
@@ -52,17 +53,32 @@ const sums = new WeakMap<InstanceDesign, string[]>();
  */
 export const releaseBlockers = (p: Project, stored: Project = p): string[] => blockersOf(p, stored).map((x) => x.text);
 
-export interface Blocker { kind: 'errors' | 'pending' | 'empty' | 'approvals'; text: string }
+export interface Blocker { kind: 'errors' | 'pending' | 'empty' | 'approvals' | 'same'; text: string }
+
+/** In a sentence, or undefined when nothing blocks. */
+export const blockedText = (all: Blocker[]): string | undefined => (!all.length ? undefined : all[0].kind === 'same' ? `N${all[0].text.slice(1)}` : `Blocked by ${list(all.map((x) => x.text))}`);
+
+/** Whether another release would hold just what the last one does: the content, who approved it and the warnings accepted. */
+function sameAsLast(p: Project): boolean {
+  const last = p.baselines[0];
+  if (!last?.checksum || !sumsOf(p).includes(last.checksum)) return false;
+  const decisions = sortFindings(checksOf(p), p.dispositions).accepted.map((a) => a.decision);
+  // An old release may not say.
+  const { approvals = approvalsAt(p), validation } = last;
+  return same(approvals, approvalsAt(p)) && same(validation?.decisions ?? decisions, decisions);
+}
+
 /** The same, with what each is about. */
 export function blockersOf(p: Project, stored: Project = p): Blocker[] {
   const pending = pendingCount(p);
   const { errors } = tally(sortFindings(checksOf(p), p.dispositions));
   const lacking = blocksRelease(p, stored) ? approvalsLacking(p, stored) : [];
-  return [
+  const all: Blocker[] = [
     ...(errors ? [{ kind: 'errors' as const, text: plural(errors, 'error') }] : []),
     ...(pending ? [{ kind: 'pending' as const, text: plural(pending, 'uncommitted change') }] : isEmptyDesign(p.committed) ? [{ kind: 'empty' as const, text: 'an empty design' }] : []),
     ...(lacking.length ? [{ kind: 'approvals' as const, text: `${plural(lacking.length, 'missing approval')} (${list(lacking)})` }] : []),
   ];
+  return all.length || !sameAsLast(p) ? all : [{ kind: 'same', text: `nothing has changed since ${p.baselines[0].label}` }];
 }
 
 export function labelProblem(p: Project, label: string): string | undefined {
@@ -108,23 +124,6 @@ export function release(p: Project, candidate: Candidate, label: string, actor: 
       ...p, baseline: name, baselineLabel: `Baseline ${name} + working copy`, nextRelease: following(name),
       baselines: [baseline, ...p.baselines.map((b) => ({ ...b, state: 'Superseded' as const }))],
     },
-  };
-}
-
-/** True for the latest release while it has not been stored. A stored one stays for good. */
-export const canWithdraw = (p: Project, stored: Project, b: Baseline): boolean => b === p.baselines[0] && !stored.baselines.some((x) => sameRelease(x, b));
-
-/** Takes back a release that has not been stored, as when the project turns out to block it. */
-export function withdrawRelease(p: Project, stored: Project): Project {
-  const [last, ...rest] = p.baselines;
-  if (!last || !canWithdraw(p, stored, last)) return p;
-  const before = rest[0];
-  const known = stored.baselines[0];
-  const still = !!before && !!known && sameRelease(before, known);
-  return {
-    ...p, nextRelease: last.label, baseline: before?.label ?? '',
-    baselineLabel: still || !before ? stored.baselineLabel : `Baseline ${before.label} + working copy`,
-    baselines: rest.map((b, i) => (i ? b : { ...b, state: still ? known.state : 'Released' })),
   };
 }
 

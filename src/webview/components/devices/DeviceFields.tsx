@@ -49,8 +49,8 @@ export function IdentityPanel({ device }: { device: Device }) {
               <Fixed label={`${label}, from the LRU type`}>{given}</Fixed>
               {own && own !== given && (
                 <p className="warn" style={{ marginTop: 4, fontSize: 13 }}>
-                  {own} is recorded on the device itself and is not used.{' '}
-                  <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Clear the ${label.toLowerCase()} on the device`} onClick={() => update((p) => setDeviceText(p, device.id, field, ''))}>Clear it</button>
+                  {own} is recorded on the LRU itself and is not used.{' '}
+                  <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Clear the ${label.toLowerCase()} on the LRU`} onClick={() => update((p) => setDeviceText(p, device.id, field, ''))}>Clear it</button>
                 </p>
               )}
             </div>

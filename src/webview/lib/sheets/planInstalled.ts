@@ -1,3 +1,4 @@
+import { carried } from '../bindings/follow';
 import { recordsBehind } from '../../../storage/records';
 import type { Bus, Frame, Message, Realization } from '../../model/types';
 import { same } from '../diff';
@@ -170,11 +171,13 @@ export class Inputs {
   apply() {
     const { inputs, outputs } = this.pl.later;
     if (!inputs.size && !outputs.size) return;
+    const moved = new Map<string, string>();
     this.pl.change((next) => {
       for (const m of next.messages) if (outputs.has(m.id)) { const x = outputs.get(m.id); if (x === undefined) delete m.output; else m.output = x; }
       for (const s of next.subscriptions) { const x = inputs.get(`${s.messageId}|${s.device}`); if (!x) continue; if (x.input === undefined) delete s.input; else s.input = x.input; }
-      for (const { from, to } of this.ended) { const s = next.subscriptions.find((x) => x.messageId === to.messageId && x.device === to.device); if (s) for (const m of next.mappings) if (m.subscriptionId === from) m.subscriptionId = s.id; }
+      for (const { from, to } of this.ended) { const s = next.subscriptions.find((x) => x.messageId === to.messageId && x.device === to.device); if (!s) continue; moved.set(from, s.id); for (const m of next.mappings) if (m.subscriptionId === from) m.subscriptionId = s.id; }
     });
+    this.pl.q = carried(this.pl.q, { subscriptions: moved });
   }
 }
 

@@ -92,7 +92,7 @@ describe('deleting what an analog link uses', () => {
     expect(removeDevice(free, id).devices.some((d) => d.id === id)).toBe(false);
   });
 
-  it('leads from a device that reads another one to the channel', () => {
+  it('leads from an LRU that reads another one to the channel', () => {
     open('#/devices/DCU');
     fireEvent.click(screen.getByRole('button', { name: 'Delete DCU' }));
     fireEvent.click(screen.getByRole('link', { name: new RegExp(`reads.*${A}`) }));
@@ -100,7 +100,7 @@ describe('deleting what an analog link uses', () => {
   });
 
   it('is refused for its message', () => {
-    expect(messageReferences(base, M).map((x) => x.text)).toContain(`Realization ${R} puts it on ANA-SPL`);
+    expect(messageReferences(base, M).map((x) => x.text)).toContain(`It is on ANA-SPL (${R})`);
     expect(deleteMessage(base, M)).toBe(base);
   });
 });

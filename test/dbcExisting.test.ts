@@ -69,7 +69,7 @@ describe('the frame of the example', () => {
 
 describe('a node', () => {
   const text = 'BU_: ADC_1 FCC_A\nBO_ 80 Extra: 1 ADC_1\n SG_ Beat : 0|4@1+ (1,0) [0|15] "" FCC_A\nBA_DEF_ BO_ "GenMsgCycleTime" INT 0 1000;\nBA_DEF_DEF_ "GenMsgCycleTime" 100;\n';
-  it('is the device of that name, and gets no second port', () => {
+  it('is the LRU of that name, and gets no second port', () => {
     const p = sampleProject();
     const q = plan(p, text).project;
     expect(q.devices).toBe(p.devices);

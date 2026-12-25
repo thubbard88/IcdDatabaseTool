@@ -166,6 +166,39 @@ export interface LoadText {
   counts?: string;
 }
 
+/** What a frame is told from the others by, in a list of them. */
+export interface ScheduleId {
+  /** As it is written here, also where it cannot be used. */
+  text?: string;
+  /** Its place in the list. Missing when it cannot be used. */
+  order?: number;
+  doubt?: string;
+  /** A second part that tells two frames with one identifier apart, where the ICD records it. */
+  source?: string;
+  /** What to say about that part. */
+  note?: string;
+}
+
+/** For a bus whose frames are listed one by one, as the words of ARINC 429 are, and not only by message. */
+export interface ScheduleRule {
+  /** "Word schedule" */
+  title: string;
+  /** What one frame is called. */
+  unit: string;
+  /** Column of identifiers, and the noun for one. */
+  idTitle: string;
+  ids: string;
+  /** Text of the button that adds one. */
+  add: string;
+  idOf: (f: Frame) => ScheduleId;
+  /** The settings that its times rest on, in words. */
+  facts: (bus: BusView) => string[];
+  /** Setting in which somebody may have written who transmits. */
+  senderSetting: string;
+  /** Where the parts usually are, for a frame that nobody has laid out. */
+  parts: { name: string; start: number; len: number; id?: boolean; data?: boolean }[];
+}
+
 export interface Drawing {
   /** The byte order of `layout` is only a proposal, because nobody has said what the bus uses. */
   orderOpen?: boolean;
@@ -213,6 +246,8 @@ export interface Rules {
   singleTransmitter: boolean;
   packing: PackingRule | undefined;
   drawing: Drawing | undefined;
+  /** Undefined where the messages on the bus are list enough. */
+  schedule: ScheduleRule | undefined;
   ports: PortRule;
 }
 

@@ -65,6 +65,7 @@ export const rs422: CompleteEntry = {
     return `Assumes one start bit, ${take(bus, 'Data bits', dataBits)} data bits${take(bus, 'Parity', parity) ? ', one parity bit' : ''} and ${stop === 1 ? 'one stop bit' : `${stop} stop bits`}, with no gap between bytes.`;
   },
   singleTransmitter: false,
+  schedule: undefined,
   packing: {
     style: 'bits', capacityBits: PACKED_BYTES * 8,
     note: 'RS-422 sets no byte order, so this proposal uses little-endian, with bit 0 the least significant bit of byte 0. Confirm it with both units. Sync, length and checksum bytes are not drawn; add them to the layout as protocol fields.',

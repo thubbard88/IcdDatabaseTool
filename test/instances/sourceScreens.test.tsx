@@ -16,6 +16,7 @@ import { arrange, catalogueRows, DEFAULT_VIEW, matches, signalTrace } from '../.
 import { delayRows, arrange as arrangeDelays, DEFAULT_VIEW as DELAYS } from '../../src/webview/lib/delayView';
 import { pathLabel } from '../../src/webview/lib/timingCandidate';
 import { refKey, refOf, selectPath } from '../../src/webview/lib/timingSelection';
+import { valueRows } from '../../src/webview/lib/bindings/rows';
 import { unresolvedOf } from '../../src/webview/lib/unresolved';
 import { sampleProject } from '../../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
@@ -88,25 +89,34 @@ describe('Signals', () => {
 });
 const subscription = (i: number) => s.d.subscriptions.find((x) => x.messageId === s.messages[i] && x.device === s.fccs[1])!.id;
 
-describe('Software', () => {
-  const box = (from: string) => screen.getByLabelText(`Software variable for ${signal.name} in AirData_Status from ${from}`) as HTMLInputElement;
+describe('Signal bindings', () => {
+  const cell = (from: string) => screen.getByLabelText((l) => l.startsWith(`Flight software for ${signal.name} from ${from}: `));
+  const words = (from: string) => cell(from).getAttribute('aria-label')!.split(': ')[1];
+  const bind = (from: string, value: string) => {
+    fireEvent.keyDown(cell(from), { key: 'Enter' });
+    const box = screen.getByLabelText(`Software variable for ${signal.name} from ${from}`);
+    fireEvent.change(box, { target: { value } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+  };
   it('has a row for each source, and the second one is missing', () => {
     show({ ...base, mappings: [map('v')] }, <Software param="FCC-2" />);
-    expect([box('ADC-L').value, box('ADC-C').value, box('ADC-C').placeholder]).toEqual(['v', '', 'Not mapped']);
-    expect(screen.getByTestId('coverage-total').textContent).toBe('1 of 12');
+    expect([words('ADC-L'), words('ADC-C')]).toEqual(['v, does not say which source', 'not bound']);
+    expect(document.querySelector('[data-head="fsw"] .bd-count')!.textContent).toBe(`${valueRows(now, 'FCC-2').length - 1} unbound`);
   });
   it('edits the variable of one source only', () => {
     show({ ...base, mappings: [map('v')] }, <Software param="FCC-2" />);
-    fireEvent.change(box('ADC-C'), { target: { value: 'c' } });
-    expect([box('ADC-L').value, box('ADC-C').value]).toEqual(['v', 'c']);
-    fireEvent.change(box('ADC-L'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText(`Software type for ${signal.name} in AirData_Status from ADC-L`), { target: { value: '' } });
+    bind('ADC-C', 'c');
+    expect([words('ADC-L'), words('ADC-C')]).toEqual(['v, does not say which source', 'c, type not stated']);
+    bind('ADC-L', '');
+    const type = screen.getByLabelText(`Software type of ${signal.name} from ADC-L`);
+    fireEvent.change(type, { target: { value: '' } });
+    fireEvent.blur(type);
     expect(now.mappings.map((m) => [m.variable, m.subscriptionId])).toEqual([['c', subscription(1)]]);
-    expect([box('ADC-L').value, box('ADC-C').value]).toEqual(['', 'c']);
+    expect([words('ADC-L'), words('ADC-C')]).toEqual(['not bound', 'c, type not stated']);
   });
   it('arrives at the row of the source that a link names', () => {
     show(base, <Software param={`FCC-2~${cas}`} target={{ message: s.messages[1] }} />);
-    expect([...document.querySelectorAll('tr.selected')].map((x) => x.closest('[data-message]')!.getAttribute('data-message'))).toEqual([s.messages[1]]);
+    expect([...document.querySelectorAll('tr.selected')].map((x) => x.getAttribute('data-message'))).toEqual([s.messages[1]]);
   });
 });
 
@@ -164,9 +174,12 @@ describe('variables that do not say which source they are for', () => {
   const asked = () => checksOf(now).findings.filter((f) => f.rule === 'instance-mapping').length;
   const of = () => now.mappings.map((m) => [m.variable, m.subscriptionId]);
   const [left, centre] = s.messages.slice(0, 2).map((id) => s.d.subscriptions.find((x) => x.messageId === id && base.devices.find((y) => (y.uid ?? y.id) === x.device)!.id === 'FCC-2')!.id);
+  /** The fix is in the properties of the cell. */
+  const choose = (variable: string) => fireEvent.click(screen.getByLabelText((l) => l.endsWith(`: ${variable}, does not say which source`)));
   it('are given one in their row, as one edit', () => {
     show(two, <Software param="FCC-2" />);
     expect(asked()).toBe(2);
+    choose('air.x0');
     fireEvent.click(screen.getByRole('button', { name: 'It is from ADC-C: air.x0' }));
     expect(of()).toEqual([['air.x0', centre], ['air.x1', undefined]]);
     expect(asked()).toBe(1);
@@ -181,13 +194,14 @@ describe('variables that do not say which source they are for', () => {
   });
   it('are not offered a source that has a variable of its own', () => {
     show({ ...two, mappings: [two.mappings[0], { ...two.mappings[0], variable: 'own', subscriptionId: centre }] }, <Software param="FCC-2" />);
+    choose('air.x0');
     expect(screen.getAllByRole('button', { name: /^It is from/ }).map((x) => x.textContent)).toEqual(['It is from ADC-L']);
   });
   it('are not asked about where there is one source', () => {
     show({ ...two, mappings: two.mappings.map((m) => ({ ...m, device: 'FCC-1' })) }, <Software param="FCC-1" />);
     expect(screen.queryByRole('button', { name: /is from|are from/ })).toBeNull();
   });
-  it('are counted in the catalogue of devices as on Software', () => {
+  it('are counted in the catalogue of LRUs by message', () => {
     const p = { ...two, mappings: two.mappings.map((m) => ({ ...m, subscriptionId: left })) };
     expect(deviceRows(p, []).map((r) => [r.device.id, r.mapped, r.signals])).toEqual(p.devices.map((d) => { const c = coverage(p, d.id); return [d.id, c.mapped, c.total]; }));
     expect(coverage(p, 'FCC-2').mapped).toBe(2);

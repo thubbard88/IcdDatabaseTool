@@ -57,6 +57,27 @@ export function severalSources(p: Project, device: string): ReadonlySet<string> 
   return (several?.size ? several.get(idOf(p, device)) : undefined) ?? NONE;
 }
 
+/**
+ * The messages by which a device receives a signal, where it gets it from different LRUs in messages that are not all of
+ * one definition. Each of them is a value of its own, and can have a variable of its own. None where there is one source,
+ * or where the several are instances of one definition, which `severalSources` tells.
+ */
+export function otherSources(p: Project, device: string, signalId: string): Message[] {
+  if (!p.records) return [];
+  const all = messagesAt(p, device).filter((m) => m.signalIds.includes(signalId) && roleOf(p, m.id, device) === 'S');
+  if (all.length < 2 || new Set(all.map((m) => definitionKey(p, m.id))).size < 2) return [];
+  return new Set(all.map((m) => list(publishersOf(p, m))).filter(Boolean)).size < 2 ? [] : all;
+}
+
+/**
+ * Whether one of those has been given a variable by name. Until then the sources share the one variable they always had,
+ * and everything reads as it did.
+ */
+export function namedApart(p: Project, device: string, signalId: string): boolean {
+  const named = new Set(p.mappings.flatMap((m) => (m.device === device && m.signalId === signalId && m.subscriptionId !== undefined ? [m.subscriptionId] : [])));
+  return named.size > 0 && otherSources(p, device, signalId).some((m) => !isShared(p, m.id) && named.has(subscriptionOf(p, m.id, device)!));
+}
+
 /** Who publishes a message, where that has to be said to tell it from others of its definition. */
 export function sourceOf(p: Project, messageId: string): string | undefined {
   const m = isShared(p, messageId) ? messageById(p, messageId) : undefined;
@@ -129,6 +150,19 @@ export const givenSource = (p: Project, device: string, of: OpenVariable[], mess
   const subscriptionId = subscriptionOf(p, messageId, device);
   return { ...p, mappings: p.mappings.map((m) => (of.some((x) => x.mapping === m) ? { ...m, subscriptionId } : m)) };
 };
+
+/**
+ * The variables of a device that none of its tables shows: the source they are for is gone, or it no longer gets their
+ * signal at all. With each, the sources it receives that signal from now, and has no variable for.
+ */
+export function lostVariables(p: Project, device: string): OpenVariable[] {
+  const all = messagesAt(p, device).filter((m) => roleOf(p, m.id, device) !== '');
+  const uid = idOf(p, device);
+  const held = new Set(p.records?.subscriptions.filter((s) => s.device === uid).map((s) => s.id));
+  return p.mappings
+    .filter((m) => m.device === device && (m.subscriptionId ? !held.has(m.subscriptionId) : !all.some((x) => x.signalIds.includes(m.signalId))))
+    .map((mapping) => ({ mapping, sources: all.filter((x) => roleOf(p, x.id, device) === 'S' && x.signalIds.includes(mapping.signalId) && !mappingFor(p, device, mapping.signalId, x.id)) }));
+}
 
 /**
  * Whether a variable that names no source is for this one of several. It is for what the device publishes itself, or

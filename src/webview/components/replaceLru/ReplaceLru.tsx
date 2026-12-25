@@ -25,7 +25,7 @@ export interface StepProps {
 }
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
-  1: ['Choose the replacement', 'Which hardware comes in, and whether the installed position is still the same device afterwards.'],
+  1: ['Choose the replacement', 'Which hardware comes in, and whether the installed position is still the same LRU afterwards.'],
   2: ['Check the hardware ports', 'What the replacement can do. Connections are only given to ports that can take them.'],
   3: ['Place every connection', 'Each connection of the old hardware goes to a port of the new, is taken off, or stays open on purpose.'],
   4: ['Check sampling and records', 'Values that were entered for the old hardware. Nothing is taken over before you have looked at it.'],
@@ -91,7 +91,7 @@ function Done() {
     >
       <Panel title="What it is now">
         <KeyValue rows={[
-          ['Device', <span className="mono">{device.uid}</span>], ['LRU type', type?.name],
+          ['LRU', <span className="mono">{device.uid}</span>], ['LRU type', type?.name],
           ['Wired', works.length ? list(works.map((x) => `${x.name} to ${x.bus}`)) : 'No port'],
           ...(open.length ? [['Still open', <span className="warn">{list(open.map((x) => `${x.name} on ${x.bus}`))}</span>] as [string, React.ReactNode]] : []),
           ['Read rate', device.sampling?.rateHz ? `${device.sampling.rateHz} Hz` : <span className="warn">Not known</span>],

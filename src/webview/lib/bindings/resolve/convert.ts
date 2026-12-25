@@ -1,0 +1,91 @@
+import type { Signal, SignalBinding } from '../../../model/types';
+import { conversion, fits, inverse } from '../../units';
+import type { Code, Level, Line, Variable } from './types';
+
+/** Steps 5 and 6: whether a binding can be right, and the numbers that take its variable to the ICD value. */
+
+/**
+ * A bound of the range is converted in floating point, so one that is exactly the limit of a type can come out a few
+ * parts in 10^16 beyond it: 65535 as 65535.000000000007. Each bound is taken this part of itself, or this much where it
+ * is below 1, nearer to the inside of the range. That is far above any rounding, and far below a step of the types that
+ * hold ranges.
+ */
+export const RANGE_ROUNDING = 1e-9;
+const slack = (x: number) => RANGE_ROUNDING * Math.max(1, Math.abs(x));
+
+/** What a target says of one value: a signal binding, or the variable of the design. */
+export type Bound = Pick<SignalBinding, 'path' | 'type' | 'unit' | 'conversion'>;
+/** `binding` is a binding of the integration data, `flight` and `simulation` what the design holds. */
+export type Kind = 'binding' | 'flight' | 'simulation';
+
+export interface Problem { code: Code; level: Level; text: string }
+
+export interface Converted {
+  basis: Variable['basis'];
+  unit?: string;
+  toIcd?: Line;
+  fromIcd?: Line;
+  problems: Problem[];
+}
+
+const INTEGER_TYPES = /^u?int(8|16|32|64)$/;
+
+/** The ends of the range of a signal in ICD units, as far as the ICD gives them, and whether that is all of it. */
+function rangeOf(s: Signal): { ends: number[]; whole: boolean } {
+  if (s.type === 'bool') return { ends: [0, 1], whole: true };
+  if (s.type === 'enum') { const ends = (s.enumValues ?? []).map((v) => v.value); return { ends, whole: ends.length > 0 }; }
+  const ends = [s.min, s.max].filter((x): x is number => x !== undefined && Number.isFinite(x));
+  return { ends, whole: ends.length === 2 };
+}
+
+export function convert(s: Signal, b: Bound, kind: Kind): Converted {
+  const problems: Problem[] = [];
+  const add = (code: Code, level: Level, text: string) => problems.push({ code, level, text });
+  const type = b.type?.trim();
+  const made: Converted = { basis: 'none', problems, toIcd: { scale: 1, offset: 0 } };
+
+  if (!b.path.trim()) add('path-empty', 'error', 'has a binding without a path. Enter what the target calls it.');
+  if (s.type === 'float' || s.type === 'uint') {
+    if (kind !== 'binding') {
+      // The design has no unit for a variable: it is the ICD unit, which is what its data means.
+      Object.assign(made, { basis: 'units', unit: s.unit });
+    } else if (b.conversion) {
+      Object.assign(made, { basis: 'stated', unit: b.unit, toIcd: { scale: b.conversion.scale, offset: b.conversion.offset } });
+    } else if (!b.unit?.trim()) {
+      made.basis = 'assumed';
+      if (s.unit) add('unit-not-stated', 'not-checked', `states no unit, so ${s.unit} is assumed. State the unit of the variable.`);
+    } else {
+      const c = conversion(b.unit, s.unit);
+      Object.assign(made, { basis: 'units', unit: b.unit, toIcd: 'problem' in c ? undefined : c });
+      if ('problem' in c && c.problem === 'unit-unknown') {
+        const which = c.sides.map((x) => (x === 'from' ? `the unit ${b.unit} of the variable` : s.unit ? `the unit ${s.unit} of the ICD` : 'a signal without a unit')).join(' and ');
+        add('unit-unknown', 'error', `cannot be converted: the workbench does not know ${which}. Correct the unit, or state a conversion.`);
+      } else if ('problem' in c) add('unit-incompatible', 'error', `is in ${b.unit} and the ICD value in ${s.unit}, which measure different things. Correct the unit, or state a conversion.`);
+    }
+  }
+  const back = made.toIcd && inverse(made.toIcd);
+  if (made.toIcd && !back) {
+    add('unit-incompatible', 'error', 'has a stated conversion with a scale of 0, which gives every variable the same value. State another scale.');
+    delete made.toIcd;
+  }
+  made.fromIcd = back;
+
+  // The old simulation name has no type to check.
+  if (kind === 'simulation') return made;
+  if (!type) { add('type-not-checked', 'not-checked', 'has no type, so it is not known whether the variable can hold it. State the type.'); return made; }
+  if ((s.type === 'bool' || s.type === 'enum') && (type === 'float32' || type === 'float64')) {
+    add('type-mismatch', 'error', `is ${s.type === 'bool' ? 'a boolean' : 'an enumeration'} and the variable is a ${type}. Use a boolean or an integer type.`);
+    return made;
+  }
+  if (fits(type, 0, 0) === 'type-not-checked') { add('type-not-checked', 'not-checked', `is in a variable of the type ${type}, which the workbench does not check. See that it can hold the range.`); return made; }
+  if (!back) return made;
+  const { ends, whole } = rangeOf(s);
+  const held = ends.map((x) => x * back.scale + back.offset);
+  const [low, high] = [Math.min(...held), Math.max(...held)];
+  if (held.length && fits(type, low + slack(low), high - slack(high)) === 'range-too-small') {
+    add('range-too-small', 'error', `ranges from ${low} to ${high} as a variable, which ${type} cannot hold. Use a larger type, or another unit.`);
+  } else if (!whole && INTEGER_TYPES.test(type)) {
+    add('type-not-checked', 'not-checked', `has no full numeric range in the ICD, so it is not known whether ${type} holds it. Give the signal a minimum and a maximum.`);
+  }
+  return made;
+}

@@ -1,0 +1,51 @@
+import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
+import { checksum } from '../sha256';
+
+/**
+ * Integration data: targets, signal bindings and configurations, sections 5 and 6 of docs/design/signal-bindings.md.
+ * It is saved and can be undone like the design, but is no part of it: not in its checksum, Changes, a commit, an
+ * approval or a baseline. lib/bindings/edit.ts is the only place that changes it.
+ */
+
+export const INTEGRATION_KEYS = ['targets', 'signalBindings', 'configurations'] as const;
+export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
+export type Integration = Pick<Project, IntegrationKey>;
+
+/** The targets that read the design. A project stores one of them only when it was renamed or reordered. */
+export const BUILT_IN_TARGETS: readonly Required<Pick<Target, 'id' | 'key' | 'name' | 'kind' | 'names' | 'place'>>[] = [
+  { id: 'ICD-TGT-0001', key: 'fsw', name: 'Flight software', kind: 'software', names: 'lru', place: 1 },
+  { id: 'ICD-TGT-0002', key: 'sim', name: 'Simulation', kind: 'software', names: 'lru', place: 2 },
+];
+export const isBuiltIn = (id: string): boolean => BUILT_IN_TARGETS.some((t) => t.id === id);
+
+/** Every target, those built in included, in the order of the columns. */
+export function allTargets(p: Integration): Target[] {
+  const stored = p.targets ?? [];
+  const builtIn = BUILT_IN_TARGETS.map((b): Target => ({ ...b, ...stored.find((t) => t.id === b.id) }));
+  return [...builtIn, ...stored.filter((t) => !isBuiltIn(t.id))].sort((a, b) => (a.place ?? 0) - (b.place ?? 0) || (a.id < b.id ? -1 : 1));
+}
+
+export const byId = <T extends { id: string }>(xs: readonly T[]): T[] => [...xs].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+/** The project with its lists by ID, and without a key for one that is empty: the form in which it is stored and read. */
+export function tidied<P extends Integration>(p: P): P {
+  const next: P = { ...p };
+  for (const key of INTEGRATION_KEYS) {
+    const list = next[key] as { id: string }[] | undefined;
+    if (list?.length) (next as Record<string, unknown>)[key] = byId(list);
+    else delete next[key];
+  }
+  return next;
+}
+
+/** Each list, empty where the project has none. */
+export const listsOf = (p: Integration): Required<Integration> => ({ targets: p.targets ?? [], signalBindings: p.signalBindings ?? [], configurations: p.configurations ?? [] });
+
+/** Whether there is anything that a storage without a place for integration data would lose. */
+export const hasIntegration = (p: Integration & Pick<Project, 'integrationNewer'>): boolean => p.integrationNewer !== undefined || INTEGRATION_KEYS.some((k) => !!p[k]?.length);
+
+/** SHA-256 of the integration data as canonical JSON, whatever order its lists are in. */
+export function integrationChecksum(p: Integration): string {
+  const lists = listsOf(p);
+  return checksum({ targets: byId<Target>(lists.targets), signalBindings: byId<SignalBinding>(lists.signalBindings), configurations: byId<Configuration>(lists.configurations) });
+}

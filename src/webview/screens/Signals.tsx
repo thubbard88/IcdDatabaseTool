@@ -13,7 +13,7 @@ import { ValidityPanel } from '../components/logical/ValidityPanel';
 import { FramePlace } from '../components/frame/FramePlace';
 import { Hint } from '../components/Hint';
 import { RichText } from '../components/RichText';
-import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
+import { ChipGroup, Columns, Id, KeyValue, Lede, Page, Panel, Stat } from '../components/ui';
 import { FILES } from '../lib/files';
 import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
@@ -51,7 +51,7 @@ const rate = (s: Signal) => (s.onChange ? 'On change' : num(s.rateHz, 'Hz'));
 
 const GROUPS: { value: GroupKey; label: string }[] = [
   { value: 'subsystem', label: 'Subsystem' },
-  { value: 'publisher', label: 'Publishing device' },
+  { value: 'publisher', label: 'Publishing LRU' },
   { value: 'bus', label: 'Bus' },
   { value: 'type', label: 'Type' },
   { value: 'status', label: 'Status' },
@@ -65,7 +65,7 @@ const COLUMNS: { key: SortKey; label: string; width: string }[] = [
   { key: 'latency', label: 'Specified delay', width: '7%' },
   { key: 'usedBy', label: 'Used by', width: '15%' },
   { key: 'buses', label: 'On bus', width: '12%' },
-  { key: 'chain', label: 'End to end', width: '19%' },
+  { key: 'chain', label: 'Completeness', width: '19%' },
   { key: 'problems', label: 'Problems', width: '11%' },
 ];
 
@@ -121,7 +121,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
       <div className="page-head">
         <div>
           <h1>Signal catalogue</h1>
-          <p className="lede">Every signal, defined once and shared by every message, bus and device that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name.</p>
+          <Lede screen="Signal catalogue" text="Every signal, defined once and shared by every message, bus and LRU that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name." />
         </div>
         <div className="row">
           <button
@@ -155,7 +155,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
       )}
       <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
         <CatalogueToolbar
-          search={view.search} placeholder="Name, ID, unit, message, device, bus or software variable" onSearch={(search) => setView({ ...view, search })}
+          search={view.search} placeholder="Name, ID, unit, message, LRU, bus or software variable" onSearch={(search) => setView({ ...view, search })}
           groups={GROUPS} group={view.group} onGroup={(group) => setView({ ...view, group })}
         >
           <ChipGroup label="Show" options={STATUSES.map((x) => ({ value: x.value, label: `${x.label} ${counts[x.value]}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
@@ -232,7 +232,7 @@ function EndToEnd({ stages }: { stages: Stage[] }) {
   if (stages.every((x) => x.state === 'na')) return null;
   const done = stages.filter((x) => x.state === 'complete').length;
   return (
-    <Panel title="End to end" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
+    <Panel title="Completeness" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
       <ol className="sig-stages">
         {stages.map((x) => (
           <li key={x.key} className={'sig-stage ' + x.state}>
@@ -325,7 +325,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
               </Panel>
             ))}
             <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
-              {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then give that message a realization.</p>}
+              {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then put that message on a bus.</p>}
               {real.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
             </Panel>
             {examples.length > 0 && (
@@ -468,15 +468,15 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
   return (
     <Panel
       title="Software variables"
-      note={trace.software.length ? `${mapped} of ${plural(trace.software.length, trace.software.some((u) => u.source !== undefined) ? 'row' : 'device')} mapped` : undefined}
+      note={trace.software.length ? `${mapped} of ${plural(trace.software.length, trace.software.some((u) => u.source !== undefined) ? 'row' : 'LRU')} mapped` : undefined}
       actions={trace.software.length > 0 && !draft ? <button type="button" className="btn" onClick={start}>Map variables</button> : undefined}
     >
-      {trace.software.length === 0 ? <p className="muted">No device publishes or receives this signal yet. Route its message to a device first.</p> : (
+      {trace.software.length === 0 ? <p className="muted">No LRU publishes or receives this signal yet. Route its message to an LRU first.</p> : (
         <div className="scroll-x">
           <table className="t" style={{ minWidth: 820 }}>
             <thead>
               <tr>
-                <th scope="col" style={{ width: '12%' }}>Device</th><th scope="col" style={{ width: '16%' }}>Role</th>
+                <th scope="col" style={{ width: '12%' }}>LRU</th><th scope="col" style={{ width: '16%' }}>Role</th>
                 {MAP_FIELDS.map((f) => <th key={f.key} scope="col" style={{ width: '18%' }}>{f.label}</th>)}
               </tr>
             </thead>
@@ -497,7 +497,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
                   )) : (
                     <>
                       <td>
-                        <Go to="software" param={`${u.device}~${s.id}`} target={u.source === undefined ? undefined : { message: u.messages[0].id }} title={`Open ${u.device} software mapping at ${s.name}`}>
+                        <Go to="software" param={`${u.device}~${s.id}`} target={u.source === undefined ? undefined : { message: u.messages[0].id }} title={`Open ${u.device} signal bindings at ${s.name}`}>
                           {u.mapping?.variable ? <span className="mono">{u.mapping.variable}</span> : 'Not mapped'}
                         </Go>
                       </td>
@@ -517,7 +517,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
           <button type="button" className="btn primary" onClick={save}>Apply</button>
           <button type="button" className="btn" onClick={() => edit(undefined)}>Cancel</button>
           <span className="with-hint"><button type="button" className="btn" onClick={suggest}>Suggest names</button><Hint of={HINTS.suggestNames} /></span>
-          <span className="muted" style={{ fontSize: 13 }}>Suggest names fills empty boxes only. Clear every box in a row to unmap that device.</span>
+          <span className="muted" style={{ fontSize: 13 }}>Suggest names fills empty boxes only. Clear every box in a row to unmap that LRU.</span>
           <span role="status" className="secondary" style={{ fontSize: 13 }}>{said}</span>
           {heldBack(project, [s.id]) && <span className="warn" style={{ fontSize: 13 }}>{heldBack(project, [s.id])}</span>}
         </div>

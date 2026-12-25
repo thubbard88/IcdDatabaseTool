@@ -181,7 +181,7 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
       return [...new Set([...a.keys(), ...b.keys()])].map((key) => ({ key, before: a.get(key), after: b.get(key) }));
     });
     if (!found.length) {
-      untraced.push(`${item.name}: ${signals.length ? 'no device publishes or subscribes to it' : 'this kind of record is not traced to signals'}, so its effect on LRUs is not known.`);
+      untraced.push(`${item.name}: ${signals.length ? 'no LRU publishes it or is a receiver of it' : 'this kind of record is not traced to signals'}, so its effect on LRUs is not known.`);
       continue;
     }
     for (const { key, before: a, after: b } of found) {
@@ -190,7 +190,7 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
       const mine = item.changes.filter((c) => touches(c, item, base, versions));
       const prior = rows.get(key);
       const natures = [...new Set([...(prior?.natures ?? []), ...mine.map(natureOf)])];
-      const unknown = !base.bus ? 'No bus joins this device to the message, so its route is not known.' : !base.variable ? 'Not mapped to software, so what uses it is not known.' : undefined;
+      const unknown = !base.bus ? 'No bus joins this LRU to the message, so its route is not known.' : !base.variable ? 'Not mapped to software, so what uses it is not known.' : undefined;
       const documentation = natures.length > 0 && natures.every((n) => n === 'Documentation');
       const work = route !== 'Retained' || (natures.length > 0 && !documentation);
       const why = [
@@ -234,7 +234,7 @@ export function reasonOf(r: ImpactRow): string {
 /** Plain text for a review record. `candidate` names the exact content reviewed. */
 export function impactSummary(p: Project, items: ChangedItem[], impact: Impact, candidate: string): string {
   const row = (r: ImpactRow) =>
-    `- ${r.device}${deviceById(p, r.device)?.title ? ` (${deviceById(p, r.device)!.title})` : ''}, ${r.role.toLowerCase()} of ${r.signalName} in ${r.messageName}${r.bus ? ` on ${r.bus}${r.frame ? `, ${r.frame}` : ''}` : ''}: ${r.route.toLowerCase()} path. ${r.why}${r.variable ? ` Variable ${r.variable}.` : ''}${r.requirement ? ` Requirement ${r.requirement}.` : ''}${r.unknown ? ` UNKNOWN: ${r.unknown}` : ''}`;
+    `- ${r.device}${deviceById(p, r.device)?.title ? ` (${deviceById(p, r.device)!.title})` : ''}, ${r.role === 'Publisher' ? 'publisher' : 'receiver'} of ${r.signalName} in ${r.messageName}${r.bus ? ` on ${r.bus}${r.frame ? `, ${r.frame}` : ''}` : ''}: ${r.route.toLowerCase()} path. ${r.why}${r.variable ? ` Variable ${r.variable}.` : ''}${r.requirement ? ` Requirement ${r.requirement}.` : ''}${r.unknown ? ` UNKNOWN: ${r.unknown}` : ''}`;
   return [
     `Change impact. Candidate ${candidate}`,
     '',

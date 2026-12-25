@@ -7,7 +7,7 @@ import { COMBINE_LRUS } from '../src/webview/lib/combineSession';
 import { REPLACE_LRU } from '../src/webview/lib/replaceLruSession';
 import { describe, expect, it } from 'vitest';
 import { Find, type Answers, type Desk, type Row, type Shown } from '../src/extension/find';
-import type { Place } from '../src/extension/objectIndex';
+import type { Place } from '../src/webview/lib/objectIndex';
 import { stored } from '../src/storage/names';
 import { PREPARE_RELEASE } from '../src/webview/lib/prepareReleaseSession';
 import { rename } from '../src/webview/lib/rename';
@@ -112,7 +112,7 @@ describe('Find Object', () => {
 });
 
 describe('the task commands', () => {
-  it('open Devices on the device chosen: its messages, or its ports', async () => {
+  it('open LRUs on the LRU chosen: its messages, or its ports', async () => {
     const t = desk(p, { choose: 'ADC-1' });
     await t.find.publishedBy();
     await t.find.defineInterface();
@@ -149,12 +149,12 @@ describe('the task commands', () => {
     expect(none.opened).toEqual([{ screen: 'health', param: 'latency' }]);
   });
 
-  it('start the replacement of the device chosen, and say what hardware each has', async () => {
+  it('start the replacement of the LRU chosen, and say what hardware each has', async () => {
     const t = desk(p, { choose: 'ADC-1' });
     await t.find.replaceLru();
     expect(t.opened).toEqual([{ screen: 'devices', param: REPLACE_LRU, target: { show: 'new', device: p.devices.find((d) => d.id === 'ADC-1')!.uid } }]);
     expect(t.lists[0].rows.find((r) => r.label === 'ADC-1')!.description).toBe('no LRU type · 2 connections');
-    const none = desk(emptyProject(), { press: 'Open Devices' });
+    const none = desk(emptyProject(), { press: 'Open LRUs' });
     await none.find.replaceLru();
     expect(none.opened).toEqual([{ screen: 'devices' }]);
   });

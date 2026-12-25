@@ -1,0 +1,199 @@
+import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
+import { NUMBERS, type Numbers } from '../newNumbers';
+import { allTargets, byId, isBuiltIn, BUILT_IN_TARGETS, tidied, type IntegrationKey } from './data';
+
+/**
+ * The only place that changes integration data. Each function gives the project with the edit made, or says why it is
+ * not made; the one that was given is left as it is, so Undo takes it back like any other edit. A field given as
+ * undefined is taken out. What the design holds, such as whether a value is there to be bound, is not looked at: a
+ * binding whose value is gone is kept and set aside.
+ */
+
+export type Edited = { project: Project; id: string; refused?: never } | { refused: string; project?: never; id?: never };
+
+const NEWER = 'The integration data was made by a newer version of ICD Workbench, so it can be looked at here and not changed. Update the extension.';
+const gone = (what: string) => `That ${what} is not there any more.`;
+
+type Rec = { id: string };
+const listOf = <T extends Rec>(p: Project, key: IntegrationKey): T[] => (p[key] ?? []) as unknown as T[];
+/** The project with one list changed, or the one given when nothing is different. */
+function put(p: Project, key: IntegrationKey, id: string, next: Rec | undefined): Edited {
+  const list = listOf<Rec>(p, key);
+  const had = list.find((x) => x.id === id);
+  if (JSON.stringify(had) === JSON.stringify(next)) return { project: p, id };
+  const others = list.filter((x) => x.id !== id);
+  return { project: tidied({ ...p, [key]: next ? byId([...others, next]) : others }), id };
+}
+const without = <T extends object>(x: T): T => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== '' && v !== false && !(Array.isArray(v) && !v.length))) as T;
+const take = (prefix: string, have: Rec[], numbers: Numbers) => numbers.take(prefix, new Set(have.map((x) => x.id)));
+
+/* ---------- Signal bindings ---------- */
+
+function bindingProblem(p: Project, b: SignalBinding): string | undefined {
+  const target = allTargets(p).find((t) => t.id === b.target);
+  if (!target) return gone('target');
+  if (isBuiltIn(target.id)) return `The names of ${target.name} are part of the design, and are edited there.`;
+  if (!b.path) return 'Give a path: what the target calls this value.';
+  if (!/^ICD-DEV-\d+$/.test(b.device) || !b.signalId) return 'A binding is for one signal at one LRU.';
+  if (target.kind === 'observer' && (!b.point || b.sample === undefined)) return `${target.name} records, so a binding needs to say where it records and how often.`;
+  if (b.conversion && !(Number.isFinite(b.conversion.scale) && Number.isFinite(b.conversion.offset))) return 'A conversion needs a number for the scale and for the offset.';
+  return undefined;
+}
+
+export function addBinding(p: Project, fields: Omit<SignalBinding, 'id'>, numbers: Numbers = NUMBERS): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  const next: SignalBinding = without({ ...fields, id: take('ICD-BND-', p.signalBindings ?? [], numbers) });
+  const refused = bindingProblem(p, next);
+  return refused ? { refused } : put(p, 'signalBindings', next.id, next);
+}
+
+/** Also moves a binding to another value: it keeps its ID. */
+export function changeBinding(p: Project, id: string, patch: Partial<Omit<SignalBinding, 'id'>>): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  const had = p.signalBindings?.find((x) => x.id === id);
+  if (!had) return { refused: gone('signal binding') };
+  const next = without({ ...had, ...patch, id });
+  const refused = bindingProblem(p, next);
+  return refused ? { refused } : put(p, 'signalBindings', id, next);
+}
+
+export function removeBinding(p: Project, id: string): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  return p.signalBindings?.some((x) => x.id === id) ? put(p, 'signalBindings', id, undefined) : { refused: gone('signal binding') };
+}
+
+/* ---------- Many at once, for what is set aside (lib/bindings/follow.ts) ---------- */
+
+export type Many = { project: Project; done: number; refused?: string };
+
+/** Each to another value, keeping its ID. One whose new value has a binding of its target is left as it is. */
+export function moveBindings(p: Project, moves: { id: string; to: { device: string; signalId: string; subscriptionId?: string } }[]): Many {
+  let project = p;
+  let done = 0;
+  let refused: string | undefined;
+  for (const { id, to: { device, signalId, subscriptionId } } of moves) {
+    const b = project.signalBindings?.find((x) => x.id === id);
+    if (b && project.signalBindings!.some((x) => x.id !== id && x.target === b.target && x.device === device && x.signalId === signalId && x.subscriptionId === subscriptionId)) {
+      refused = 'Another binding of this target is there already.';
+      continue;
+    }
+    const made = changeBinding(project, id, { device, signalId, subscriptionId });
+    if (made.refused !== undefined) refused = made.refused;
+    else { project = made.project; done += 1; }
+  }
+  return { project, done, ...(refused ? { refused } : {}) };
+}
+
+/** The one takes the place of the other: each gets the value of the other. */
+export function swapBindings(p: Project, id: string, other: string): Many {
+  const [a, b] = [id, other].map((x) => p.signalBindings?.find((y) => y.id === x));
+  if (!a || !b) return { project: p, done: 0, refused: gone('signal binding') };
+  const place = ({ device, signalId, subscriptionId }: SignalBinding) => ({ device, signalId, subscriptionId });
+  const first = changeBinding(p, a.id, place(b));
+  if (first.refused !== undefined) return { project: p, done: 0, refused: first.refused };
+  const second = changeBinding(first.project, b.id, place(a));
+  return second.refused !== undefined ? { project: p, done: 0, refused: second.refused } : { project: second.project, done: 2 };
+}
+
+export function removeBindings(p: Project, ids: string[]): Many {
+  let project = p;
+  let done = 0;
+  let refused: string | undefined;
+  for (const id of ids) {
+    const made = removeBinding(project, id);
+    if (made.refused !== undefined) refused = made.refused;
+    else { project = made.project; done += 1; }
+  }
+  return { project, done, ...(refused ? { refused } : {}) };
+}
+
+/* ---------- Targets ---------- */
+
+/** Against the other targets: two columns are told apart by their heading, and quick entry by the key. */
+function targetProblem(p: Project, t: Target): string | undefined {
+  if (!t.name?.trim()) return 'Give a name.';
+  if (!/^\w+$/.test(t.key ?? '')) return 'A key is letters, digits and _.';
+  const others = allTargets(p).filter((x) => x.id !== t.id);
+  if (others.some((x) => x.key!.toLowerCase() === t.key!.toLowerCase())) return `Another target has the key ${t.key}.`;
+  if (others.some((x) => x.name === t.name)) return `Another target is called ${t.name}.`;
+  if (t.kind === 'observer' && t.names !== 'target') return 'A target that records is one program, so a path is used once in it.';
+  return undefined;
+}
+
+export function addTarget(p: Project, fields: Omit<Target, 'id' | 'place'> & { place?: number }, numbers: Numbers = NUMBERS): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  const place = fields.place ?? Math.max(0, ...allTargets(p).map((t) => t.place ?? 0)) + 1;
+  const next: Target = without({ ...fields, place, id: take('ICD-TGT-', p.targets ?? [], numbers) });
+  const refused = targetProblem(p, next);
+  return refused ? { refused } : put(p, 'targets', next.id, next);
+}
+
+/** Of a target that is built in only the name, key and place, and it is stored only while one of them is another. */
+export function changeTarget(p: Project, id: string, patch: Partial<Omit<Target, 'id' | 'kind'>>): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  const had = allTargets(p).find((t) => t.id === id);
+  if (!had) return { refused: gone('target') };
+  const builtIn = BUILT_IN_TARGETS.find((t) => t.id === id);
+  if (builtIn && Object.keys(patch).some((k) => !['name', 'key', 'place'].includes(k))) return { refused: `Of ${had.name} only the name, the key and the place can be changed.` };
+  const next: Target = without({ ...had, ...patch, id });
+  const refused = targetProblem(p, next);
+  if (refused) return { refused };
+  if (!builtIn) return put(p, 'targets', id, next);
+  const changed = (['key', 'name', 'place'] as const).filter((k) => next[k] !== undefined && next[k] !== builtIn[k]);
+  // What a newer version wrote there beside these stays.
+  const { key: _k, name: _n, kind: _d, names: _s, place: _p, ...more } = next;
+  return put(p, 'targets', id, changed.length || Object.keys(more).length > 1 ? { ...more, ...Object.fromEntries(changed.map((k) => [k, next[k]])) } : undefined);
+}
+
+/** Only one that nothing is entered for. One that is in use is retired, which keeps what it holds. */
+export function removeTarget(p: Project, id: string): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  if (isBuiltIn(id)) return { refused: 'A target that is built in cannot be removed.' };
+  const had = p.targets?.find((t) => t.id === id);
+  if (!had) return { refused: gone('target') };
+  const bound = p.signalBindings?.filter((b) => b.target === id).length ?? 0;
+  if (bound) return { refused: `${had.name} has ${bound === 1 ? 'a signal binding' : `${bound} signal bindings`}. Retire it, which keeps them, or remove them first.` };
+  const used = p.configurations?.find((c) => c.default === id || Object.values(c.lrus).includes(id) || c.observers?.includes(id));
+  if (used) return { refused: `The configuration ${used.name} uses ${had.name}. Retire it, or take it out of the configuration first.` };
+  return put(p, 'targets', id, undefined);
+}
+
+/* ---------- Configurations ---------- */
+
+function configurationProblem(p: Project, c: Configuration): string | undefined {
+  if (!c.name?.trim()) return 'Give a name.';
+  if (p.configurations?.some((x) => x.id !== c.id && x.name === c.name)) return `Another configuration is called ${c.name}.`;
+  return c.default ? undefined : 'Say what an LRU does that is not named: run as software of a target, be real hardware, or be off.';
+}
+const configuration = ({ observers, ...c }: Configuration): Configuration => ({ ...c, ...(observers?.length ? { observers } : {}) });
+
+export function addConfiguration(p: Project, fields: Omit<Configuration, 'id'>, numbers: Numbers = NUMBERS): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  const next = configuration({ ...fields, id: take('ICD-CFG-', p.configurations ?? [], numbers) });
+  const refused = configurationProblem(p, next);
+  return refused ? { refused } : put(p, 'configurations', next.id, next);
+}
+
+export function changeConfiguration(p: Project, id: string, patch: Partial<Omit<Configuration, 'id'>>): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  const had = p.configurations?.find((x) => x.id === id);
+  if (!had) return { refused: gone('configuration') };
+  const next = configuration({ ...had, ...patch, id });
+  const refused = configurationProblem(p, next);
+  return refused ? { refused } : put(p, 'configurations', id, next);
+}
+
+export function removeConfiguration(p: Project, id: string): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  return p.configurations?.some((x) => x.id === id) ? put(p, 'configurations', id, undefined) : { refused: gone('configuration') };
+}
+
+/* ---------- Taking one unsaved edit back ---------- */
+
+/** One record as it was in `saved`, whatever was done to it since: added, changed or removed. */
+export function takeBack(p: Project, saved: Project, key: IntegrationKey, id: string): Edited {
+  const was = listOf<Rec>(saved, key).find((x) => x.id === id);
+  if (was && key === 'signalBindings' && !allTargets(p).some((t) => t.id === (was as SignalBinding).target)) return { refused: 'Its target was removed. Take that back first.' };
+  if (!was && key === 'targets' && !isBuiltIn(id) && p.signalBindings?.some((b) => b.target === id)) return { refused: 'Signal bindings were entered for this target. Take those back first.' };
+  return put(p, key, id, was);
+}

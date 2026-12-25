@@ -14,7 +14,7 @@ export function Connections({ of: { bus, ends } }: { of: Connected }) {
   return (
     <div className="scroll-x">
       <table className="t" aria-label="Connections" style={{ minWidth: 460 }}>
-        <thead><tr><th scope="col">Device</th><th scope="col">Port</th><th scope="col">Direction</th><th scope="col">Not defined</th></tr></thead>
+        <thead><tr><th scope="col">LRU</th><th scope="col">Port</th><th scope="col">Direction</th><th scope="col">Not defined</th></tr></thead>
         <tbody>
           {ends.map((e) => {
             const open = gaps(e, busVariant(bus));

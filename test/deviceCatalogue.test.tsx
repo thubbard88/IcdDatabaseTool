@@ -25,8 +25,8 @@ const rows = deviceRows(p, checksOf(p).findings);
 const groups = (view: Partial<DeviceView>) => arrangeDevices(rows, { ...DEFAULT_DEVICE_VIEW, ...view }, p.buses.map((b) => b.name));
 const names = (view: Partial<DeviceView>) => groups(view).flatMap((g) => g.rows.map((r) => r.device.id));
 
-describe('device rows', () => {
-  it.each([['the sample', p], ['a large project', manyDevices(80, 12, 300)]])('agree with what the screens of one device work out, in %s', (_, q) => {
+describe('LRU rows', () => {
+  it.each([['the sample', p], ['a large project', manyDevices(80, 12, 300)]])('agree with what the screens of one LRU work out, in %s', (_, q) => {
     const { findings } = checksOf(q);
     for (const r of deviceRows(q, findings)) {
       const id = r.device.id;
@@ -88,28 +88,28 @@ const go = (hash: string) => act(() => { window.location.hash = hash; window.dis
 const open = (hash: string, q: Project = p) => { go(hash); return render(<ProjectProvider initial={q}><Grab /><Shell /></ProjectProvider>); };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
-const listed = () => within(screen.getByRole('table', { name: 'Devices' })).getAllByRole('rowheader').map((x) => x.querySelector('a')?.textContent).filter(Boolean);
+const listed = () => within(screen.getByRole('table', { name: 'LRUs' })).getAllByRole('rowheader').map((x) => x.querySelector('a')?.textContent).filter(Boolean);
 
-describe('the Devices screen', () => {
-  it('keeps search, sort and grouping through a visit to a device', () => {
+describe('the LRUs screen', () => {
+  it('keeps search, sort and grouping through a visit to an LRU', () => {
     open('#/devices');
     expect(listed()).toHaveLength(p.devices.length);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'flight' } });
     fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'type' } });
-    press('Device');
+    press('LRU');
     expect(listed()).toEqual(['FCC-B', 'FCC-A']);
     fireEvent.click(screen.getByRole('link', { name: 'FCC-B' }));
     expect(heading()).toBe('FCC-B');
     expect(screen.queryByRole('button', { name: 'ADC-1' })).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'Device catalogue' }));
+    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
     expect(listed()).toEqual(['FCC-B', 'FCC-A']);
-    expect(screen.getByText('2 of ' + p.devices.length + ' devices')).toBeTruthy();
+    expect(screen.getByText('2 of ' + p.devices.length + ' LRUs')).toBeTruthy();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'zzz' } });
     press('Clear the search and filter');
     expect(listed()).toHaveLength(p.devices.length);
   });
 
-  it('opens by name, permanent ID, earlier name and port, and says when there is no such device', () => {
+  it('opens by name, permanent ID, earlier name and port, and says when there is no such LRU', () => {
     const q = rename(p, 'devices', 'FCC-A', 'FLIGHT-1');
     for (const ref of ['FLIGHT-1', 'ICD-DEV-0004', 'FCC-A', 'FLIGHT-1%20CAN1']) {
       const { unmount } = open(`#/devices/${ref}`, q);
@@ -117,9 +117,9 @@ describe('the Devices screen', () => {
       unmount();
     }
     open('#/devices/NOBODY');
-    expect(screen.getByText(/NOBODY is not a device/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Device catalogue' }));
-    expect(heading()).toBe('Device catalogue');
+    expect(screen.getByText(/NOBODY is not an LRU/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
+    expect(heading()).toBe('LRU catalogue');
   });
 
   it('puts the focus on the sample rate for a link about a receiver', () => {
@@ -127,16 +127,16 @@ describe('the Devices screen', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Sample rate, Hz'));
   });
 
-  it('opens a new device, and after a delete returns to the catalogue and says how to undo it', () => {
+  it('opens a new LRU, and after a delete returns to the catalogue and says how to undo it', () => {
     open('#/devices');
     press('Quick add: basics only');
     fireEvent.change(within(screen.getByRole('form', { name: 'Add an LRU: basics only' })).getByLabelText('Name'), { target: { value: 'NEW-1' } });
-    press('Create device');
+    press('Create LRU');
     expect(heading()).toBe('NEW-1');
     expect(screen.getByText('Created NEW-1.')).toBeTruthy();
     press('Delete NEW-1');
     press('Confirm delete');
-    expect(heading()).toBe('Device catalogue');
+    expect(heading()).toBe('LRU catalogue');
     expect(screen.getByText(/Deleted NEW-1\. Undo brings it back/)).toBeTruthy();
     expect(listed()).not.toContain('NEW-1');
     act(() => store.undo());
@@ -161,7 +161,7 @@ describe('the Devices screen', () => {
     expect(heading()).toBe('FCC-A');
   });
 
-  it('has the LRU types on the catalogue, and defines one from a device', () => {
+  it('has the LRU types on the catalogue, and defines one from an LRU', () => {
     open('#/devices');
     expect(screen.queryByRole('table', { name: 'LRU types' })).toBeNull();
     press('LRU types');
@@ -173,14 +173,14 @@ describe('the Devices screen', () => {
     expect(screen.getByRole('form', { name: 'New LRU type' })).toBeTruthy();
   });
 
-  it('chooses among hundreds of devices from a list on Software and Connectors', () => {
+  it('chooses among hundreds of LRUs from a list on Software and Connectors', () => {
     const big = manyDevices(60, 12, 60);
     open('#/software', big);
-    const pick = screen.getByRole('combobox', { name: 'Device' });
+    const pick = screen.getByRole('combobox', { name: 'LRU' });
     fireEvent.change(pick, { target: { value: 'FCC-3' } });
     expect((pick as HTMLSelectElement).value).toBe('FCC-3');
     expect(screen.queryByRole('button', { name: 'FCC-3' })).toBeNull();
     go('#/connectors/PDU-2');
-    expect((screen.getByRole('combobox', { name: 'Device' }) as HTMLSelectElement).value).toBe('PDU-2');
+    expect((screen.getByRole('combobox', { name: 'LRU' }) as HTMLSelectElement).value).toBe('PDU-2');
   });
 });

@@ -341,7 +341,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   }));
   // In the old way both are one requirement, unless texts have to say which source they mean.
   const handled = (device: string) => [...new Set(trace.software.flatMap((u) => (u.device === device ? u.messages : [])))];
-  const apart = (u: SoftwareUse) => { const at = handled(u.device); return fixed || (at.length > 1 && at.some((m) => namesSource(p, m.id))); };
+  const apart = (u: SoftwareUse) => { const at = handled(u.device); return fixed || (at.length > 1 && (at.some((m) => namesSource(p, m.id)) || trace.software.some((x) => x.device === u.device && x.subscriptionId !== undefined))); };
   for (const all of trace.software) for (const u of apart(all) ? eachMessage(all) : [all]) {
     const code = codeOf(u.device);
     const [m] = u.messages;
@@ -349,7 +349,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const llr = section(fixed ? [`${code}_${messagePart(m.id)}`] : [tag(code), `LRU.${code}`, ...(apart(all) ? [`LRU.${code}.${short(m.id)}`] : [])], [2, apart(all) && !fixed ? m.id : '', '', code], u.messages.map((x) => `${idOf(u.device)} ${x.id}`), one ? { message: m.id } : undefined);
     const mapping = one ? mappingFor(p, u.device, s.id, m.id) : u.mapping;
     const from = apart(all) && definitionsIn(handled(u.device)) > 1 ? ` in logical message ${m.name}` : '';
-    const source = one && u.roles.includes('Receives') && (namesSource(p, m.id) || mapping?.subscriptionId !== undefined) ? ` received ${fromSource(m)}` : undefined;
+    const source = one && u.roles.includes('Receives') && (namesSource(p, m.id) || mapping?.subscriptionId !== undefined || u.subscriptionId !== undefined) ? ` received ${fromSource(m)}` : undefined;
     const variable = mapping?.variable ? `${mapping.variable}${mapping.type ? ` of type ${mapping.type}` : ''}` : TBD;
     const parents = u.messages.map((m) => provision(m.id));
     const own = mapping?.requirement ? [mapping.requirement] : [];
@@ -427,8 +427,8 @@ export interface RequirementFormula {
 
 export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
   { level: 'HLR', id: 'HLR-nnnn-01x', kind: 'Provision', per: 'message that carries the signal', verification: 'Test',
-    template: '<publisher> shall provide <signal> to <subscribers> in logical message <message>.',
-    source: 'Routing: the publishing and subscribing LRUs of the message' },
+    template: '<publisher> shall provide <signal> to <receivers> in logical message <message>.',
+    source: 'Routing: the publisher and the receivers of the message' },
   { level: 'HLR', id: 'HLR-nnnn-020', kind: 'Definition', per: 'signal', verification: 'Inspection',
     template: '<signal> shall represent the following quantity, expressed as <type> in <unit>: <description>.',
     source: 'Signal: type, unit and description' },
@@ -468,7 +468,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
 
   { level: 'LLR', id: 'LLR-nnnn-BUS-010', kind: 'Transmission', per: 'message and bus the signal is on', verification: 'Test',
     template: '<publisher> shall transmit <signal> on <bus> in <frame> at a rate of <frame rate> Hz.',
-    source: 'Realization: bus, frame or label, and its transmit rate' },
+    source: 'Frame on a bus: bus, frame or label, and its transmit rate' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-020', kind: 'Position', per: 'message and bus the signal is on', verification: 'Test',
     template: '<publisher> shall place <signal> in <bit position> of <frame>, occupying <length> bits. | <publisher> shall place <signal> in <bit position> of <frame>, <byte order>, occupying <length> bits.',
     source: 'Layout: the bits that generated code reads for the signal, including any sign bit' },
@@ -477,7 +477,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'Layout: raw type, scale and offset in the code entry of the field. A missing scale is 1 per count only where the raw value is a float, the value is an integer, or 1 per count holds the range and resolution' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-LRU-010', kind: 'Reception', per: 'message, bus and receiving LRU', verification: 'Test',
     template: '<receiver> shall receive <signal> from <frame> on <bus> at port <port>, connector <connector>. | <receiver> shall receive <signal> from <analog link> at port <port>, connector <connector>.',
-    source: 'Devices and Connectors: the port attached to the bus and its connector' },
+    source: 'LRUs and Connectors: the port attached to the bus and its connector' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-010', kind: 'Source variable', per: 'publishing LRU', verification: 'Test',
     template: '<LRU> software shall source the transmitted value of <signal> from software variable <variable> of type <type>.',
     source: 'Software mapping of that LRU' },
@@ -488,7 +488,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
   { level: 'LLR', id: 'LLR-nnnn-LRU-030', kind: 'Sampling', per: 'receiving LRU', verification: 'Analysis, Test',
     template: '<LRU> software shall sample <signal> at a rate of <sample rate> Hz using <sampling method>.',
     bySource: '<LRU> software shall sample <signal> received from <publisher> at a rate of <sample rate> Hz using <sampling method>.',
-    source: 'Devices: the LRU\'s sample rate and sampling method' },
+    source: 'LRUs: the LRU\'s sample rate and sampling method' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-040', kind: 'Stale and invalid handling', per: 'receiving LRU', verification: 'Test',
     template: '<LRU> software shall apply the stale and invalid handling of <HLR-080> and <HLR-090> to software variable <variable> of type <type>.',
     source: 'Software mapping of that LRU' },
@@ -504,7 +504,7 @@ export const patternOf = (f: RequirementFormula, p: Pick<Project, 'requirementId
   : f.id.replace('-01x', '-Mmmmm-010').replace(/^(HLR-nnnn)(-0[89]0)$/, '$1-Mmmmm$2').replace('-BUS-LRU-', '-BUS_Ppppp-Ff_LRU-').replace('-BUS-', '-BUS_Ppppp-Ff-').replace('nnnn-LRU-', 'nnnn-LRU_Mmmmm-'));
 
 /** Every way it is worded in this project. */
-export const templateOf = (f: RequirementFormula, p: Project): string => (f.bySource && p.messages.some((m) => namesSource(p, m.id)) ? `${f.template} | ${f.bySource}` : f.template);
+export const templateOf = (f: RequirementFormula, p: Project): string => (f.bySource && (p.messages.some((m) => namesSource(p, m.id)) || p.mappings.some((m) => m.subscriptionId !== undefined)) ? `${f.template} | ${f.bySource}` : f.template);
 
 /** What one requirement of this formula is written for. */
 export const perOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds ? f.per

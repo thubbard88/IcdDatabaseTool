@@ -26,7 +26,7 @@ const GROUPS: { value: GroupKey; label: string }[] = [
   { value: 'receiver', label: 'Receiving LRU' },
   { value: 'signal', label: 'Signal' },
   { value: 'subsystem', label: 'Subsystem' },
-  { value: 'publisher', label: 'Publishing device' },
+  { value: 'publisher', label: 'Publishing LRU' },
   { value: 'message', label: 'Logical message' },
   { value: 'bus', label: 'Bus' },
   { value: 'status', label: 'Timing status' },
@@ -108,7 +108,6 @@ export function ReceiverDelays({ delays, analog, selected, onSelect }: { delays:
             <button type="button" className="btn" disabled={group === 'none' || allOpen} aria-label="Expand all groups" onClick={() => change((v) => setGroups(v, keys, true))}>Expand all</button>
             <button type="button" className="btn" disabled={group === 'none' || noneOpen} aria-label="Collapse all groups" onClick={() => change((v) => setGroups(v, keys, false))}>Collapse all</button>
             <button type="button" className="btn" disabled={!isFiltered(view)} onClick={() => change(clearFilters)}>Clear filters</button>
-            <span className="secondary">From a new value at the publisher to its use at the receiver, at its slowest. Where the signal has an end-to-end limit, limit minus delay is the margin.</span>
           </div>
           <Definitions id={id} />
           <Paged searched what="paths" pages={pages} page={page} onPage={(x) => setTurned({ list, path: selected, page: x })}>
@@ -128,8 +127,9 @@ export function ReceiverDelays({ delays, analog, selected, onSelect }: { delays:
           </Paged>
         </div>
       )}
+      {rows.length > 0 && <p className="secondary" style={{ marginTop: 10, fontSize: 13 }}>From a new value at the publisher to its use at the receiver, at its slowest. Where the signal has an end-to-end limit, limit minus delay is the margin.</p>}
       <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-        Each LRU has one sampling method and rate, set on its <Go to="devices" target={review}>Devices</Go> page. Where an LRU has several tasks, that setting stands for the one that uses the signal.
+        Each LRU has one sampling method and rate, set on its <Go to="devices" target={review}>LRUs</Go> page. Where an LRU has several tasks, that setting stands for the one that uses the signal.
       </p>
     </Panel>
   );

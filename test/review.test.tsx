@@ -37,7 +37,7 @@ describe('does a target still resolve', () => {
     const at = (receiver: string) => missingParts(p, { screen: 'routing', param: 'ICD-MSG-0150', target: { receiver } });
     expect(at('EICAS')).toEqual([]);
     p.roles['ICD-MSG-0150'].EICAS = '';
-    expect(at('EICAS')).toMatchObject([{ deleted: false, text: 'EICAS no longer subscribes to FCC_ModeCmd.' }]);
+    expect(at('EICAS')).toMatchObject([{ deleted: false, text: 'EICAS is no longer a receiver of FCC_ModeCmd.' }]);
     expect(at('GONE')).toMatchObject([{ deleted: true }]);
     expect(missingParts(p, { ...FRAME, target: { ...FRAME.target, signal: 'ICD-SIG-0660' } })).toMatchObject([{ kind: 'signal', deleted: false }]);
   });
@@ -122,7 +122,7 @@ describe('review queue', () => {
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true });
   });
 
-  it('selects nothing by itself, and shows values, devices and the places to go for the selected finding', () => {
+  it('selects nothing by itself, and shows values, LRUs and the places to go for the selected finding', () => {
     open();
     expect(details().getByText(/Select a finding/)).toBeTruthy();
     tabTo('AirData_Status on CAN-A');
@@ -163,7 +163,7 @@ describe('review queue', () => {
     expect(list().scrollTop).toBe(40);
     expect(vi.mocked(window.scrollTo)).toHaveBeenLastCalledWith(0, 120);
     // Looked at is not accepted and not resolved.
-    expect(said()).toMatch(/Reviewed, still open: AirData_Status on CAN-A/);
+    expect(said()).toMatch(/Looked at, still open: AirData_Status on CAN-A/);
     expect(screen.getByLabelText('Whole project').textContent).toBe('Open errors3Open warnings11Accepted warnings0');
     expect(screen.getByText(/No unsaved changes/)).toBeTruthy();
   });

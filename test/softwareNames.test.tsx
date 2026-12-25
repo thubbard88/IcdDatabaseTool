@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { objectIndex } from '../src/extension/objectIndex';
+import { objectIndex } from '../src/webview/lib/objectIndex';
 import { stored } from '../src/storage/names';
 import { withDesign } from '../src/storage/records';
 import { arrange, catalogueRows, DEFAULT_VIEW, whyFound } from '../src/webview/lib/signalCatalogue';

@@ -30,6 +30,10 @@ export type Progress = (done: number, of: number) => void;
 /** Storage cannot be reached at the moment. Says nothing about what it holds. */
 export class UnreachableError extends Error {}
 
+/** Marks the error of a save that may have been stored all the same, or will be when storage is opened next. `why` is a sentence for somebody who committed or released. */
+export const unsure = <E extends Error>(e: E, why: string): E => Object.assign(e, { unsure: why });
+export const whyUnsure = (e: unknown): string | undefined => (e as { unsure?: string }).unsure;
+
 /** Something would have to be written, and storage was opened to read only. Nothing was written. */
 export class ReadOnlyError extends Error {}
 

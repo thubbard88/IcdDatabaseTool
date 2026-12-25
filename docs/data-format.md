@@ -24,6 +24,7 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`history/`](#history) | one file for each commit |
 | [`baselines/`](#baselines) | one file for each release |
 | [`committed/`](#committed) | the design as last committed, in files like the ones above |
+| [`integration/`](#integration) | targets, signal bindings and configurations. No part of the design. Absent until one is entered |
 
 Older folders have other files, see [Version 4](#version-4) and [Version 3](#version-3).
 
@@ -140,7 +141,7 @@ Do not change anything in `history/`, `baselines/` or `committed/`, or a file in
 | File | What it is |
 |---|---|
 | `.icd-lock` | There while something is being saved |
-| `.icd-journal.json` | The old and new text of the files being saved, and the format version of the new text. If a save is interrupted, it is finished from this the next time the folder is opened |
+| `.icd-journal.json` | The old and new text of the files being saved, and the format version of the new text, or 5 when [integration data](#interrupted-saves-of-integration-data) is among them. If a save is interrupted, it is finished from this the next time the folder is opened |
 | `.icd-tmp-<uuid>` | A file on its way to being renamed into place |
 | `.icd-lock-<uuid>` | A lock that was left behind, on its way out |
 | `.icd-journal-unused-<time>.txt` | What an interrupted save held, when it could not be finished because the files had changed since. The workbench names it in a warning. Delete it when nothing in it is needed |
@@ -150,6 +151,94 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 ```gitignore
 .icd-*
 ```
+
+## `integration/`
+
+Integration data: the names that other software has for signals. It is saved with Save and can be undone, but it is no part of the design: not in its checksum, not on the Changes screen, not in a commit, an approval or a baseline. Who last changed a record stands with the record, in `changed`, as `{ by, at }`; `people.json` says nothing about these records. A project in a [PostgreSQL database](database.md) cannot hold any yet, and a save of it there is refused. The design is [signal-bindings.md](design/signal-bindings.md), sections 5 and 6.
+
+The folder is made with the first record. When the last one is removed, `integration.json` stays. A file with a Git merge that is not finished is refused by name, as is a record whose ID another file holds as well. When the format is higher than this version knows, the design opens, and these files are neither read nor changed.
+
+## `integration/integration.json`
+
+`{ "format": 1 }`. The format of the folder `integration`, apart from that of the project.
+
+## `integration/targets/`
+
+One file for each target, `<id>.json`.
+
+### Target
+
+A target is a piece of software that has its own names for signals. Two are built in and read the design: Flight software (`ICD-TGT-0001`, key `fsw`) and Simulation (`ICD-TGT-0002`, key `sim`). A file for one of them holds only what was changed of `name`, `key` and `place`; every other file holds `key`, `name`, `kind`, `names` and `place`.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | `ICD-TGT-` and six digits |
+| `key` | text | no | Letters, digits and `_`. Prefix for quick entry and CSV |
+| `name` | text | no | Column heading |
+| `kind` | `software` or `observer` | no | Set once |
+| `names` | `lru` or `target` | no | `lru`: each LRU is a program of its own, so two may use one path. `target`: one program holds all |
+| `place` | number | no | Order of columns |
+| `description` | text | no | For people |
+| `adapter` | text | no | For people |
+| `retired` | true or false | no | Kept and hidden |
+
+## `integration/bindings/`
+
+`<target>/<LRU>.json`: the signal bindings of one LRU in one target, sorted by `id`, one on each line.
+
+```json
+{ "signalBindings": [
+{ "id": "ICD-BND-204518", "device": "ICD-DEV-0002", "signalId": "ICD-SIG-0611", "path": "ADAHRS_L_CAS", "type": "float32", "unit": "m/s" }
+] }
+```
+
+Two people who enter bindings for different LRUs or targets change different files. In one file the lines are sorted by random ID, so two added lines are seldom neighbours. Where they are, or where both make the file of one LRU, Git stops: keep both lines, and put a comma between them.
+
+### Signal binding
+
+What one target calls one value at one LRU.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | `ICD-BND-` and six digits. Stays when the binding moves to another value |
+| `target` | ID | yes | The folder the file is in. It is not written in the line |
+| `device` | ID | yes | The LRU |
+| `signalId` | ID | yes | |
+| `subscriptionId` | ID | no | Which source, for a received value. Absent for a sent one |
+| `field` | `value` | no | |
+| `path` | text, not empty | yes | What the target calls the value, to the letter |
+| `type` | text | no | Such as `float32` |
+| `unit` | text | no | |
+| `conversion` | object | no | ICD value = variable × `scale` + `offset` |
+| `conversion.scale` | number | yes | |
+| `conversion.offset` | number | yes | |
+| `requirement` | text | no | |
+| `note` | text | no | |
+| `optional` | true or false | no | Its absence is a warning, not an error |
+| `point` | `variable` or `wire` | no | Of an observer, and needed there |
+| `via` | realization ID | no | The path it reads from, where there are several |
+| `sample` | `"update"` or `{ "rateHz": n }` | no | Of an observer, and needed there |
+| `alternates` | list of text | no | Earlier names, in order |
+
+## `integration/configurations/`
+
+One file for each configuration, `<id>.json`.
+
+### Configuration
+
+For each LRU whether it runs as software of one target, is real hardware or is off.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | `ICD-CFG-` and six digits |
+| `name` | text | yes | |
+| `default` | text | yes | A target's ID, `hardware` or `off`: what an LRU does that `lrus` does not name |
+| `lrus` | object | yes | The same, by LRU ID |
+| `observers` | list of IDs | no | The observer targets that record |
+
+### Interrupted saves of integration data
+
+A save that touches `integration/` writes `"format": 5` into `.icd-journal.json`, though the folder stays in format 4. The number is the journal's own, and finishing such a save converts nothing. It is there for version 0.0.25, which shares folders with later ones: that version leaves `integration/` alone when it opens and saves a folder, but if it met an interrupted save that names such files, it would set the journal aside and leave the save half done. With the 5 it refuses the folder, saying that a newer version wrote it, and leaves the journal in place. Open the folder once with the newer version, which finishes the save; 0.0.25 then opens it again.
 
 ## `project.json`
 

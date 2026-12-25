@@ -120,9 +120,9 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       row('assignment', 'Physical assignment', 'signals in messages, and discretes', 'No message holds a signal, and there are no discretes.', assignments()),
       ...(given.length ? [row('inputs', 'Inputs', 'inputs of the interfaces of LRUs', 'No LRU has an interface with inputs.', given)] : []),
       row('encoding', 'Encoding', 'signals in frames and analog channels', 'No frame or analog channel holds a signal.', encodings()),
-      row('latency', 'Receiver latency', 'required deliveries, each to one receiver', 'No LRU subscribes to a signal, and there are no discretes.', latencies()),
+      row('latency', 'Receiver latency', 'required deliveries, each to one receiver', 'No signal has a receiver, and there are no discretes.', latencies()),
       row('load', 'Bus utilization', 'buses that carry frames', 'No bus carries frames.', loads()),
-      row('headers', 'Header generation', 'headers, in C and in C++ for each bus or link', 'Nothing is put on a bus or an analog link, so there is no header to generate.', headers()),
+      row('headers', 'Header generation', 'headers, in C and in C++ for each bus', 'Nothing is put on a bus or an analog link, so there is no header to generate.', headers()),
     ],
     unlimited: deliveries.signals.filter((x) => x.signal.endToEndMs === undefined).length,
   };
@@ -199,7 +199,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     }
     const signals = deliveries.placed.map(({ message: m, signal: s, carriers }): HealthItem => {
       const reasons: Reason[] = [];
-      for (const f of issues.get(m.id) ?? []) reasons.push(f.rule === 'routing-no-subscriber' ? { ...failed(f), verdict: 'Unassessed', text: `No device subscribes to ${messageText(p, m)}, so nobody can say where it has to go.` } : failed(f));
+      for (const f of issues.get(m.id) ?? []) reasons.push(f.rule === 'routing-no-subscriber' ? { ...failed(f), verdict: 'Unassessed', text: `${messageText(p, m)} has no receiver, so nobody can say where it has to go.` } : failed(f));
       const gone = retired.get(`retired-signal:${m.id}/${s.id}`);
       if (gone) reasons.push(failed(gone));
       const to = arriving.get(`${m.id}\n${s.id}`) ?? [];

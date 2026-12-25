@@ -39,7 +39,7 @@ describe('routes (#3)', () => {
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ name: 'M' });
     expect(found[0].devices.sort()).toEqual(['RX', 'TX']);
-    expect(found[0].detail).toMatch(/RX subscribes on B, but TX sends it only on A/);
+    expect(found[0].detail).toMatch(/RX can receive on B, but TX sends it only on A/);
     expect(receiversOn(p, p.messages[0], 'B')).toEqual([]);
     expect(timingPaths(p).filter((t) => t.receivers.length)).toEqual([]);
   });
@@ -51,7 +51,7 @@ describe('routes (#3)', () => {
   it('honours port direction, and lets ports without a role do both', () => {
     const one = [real('R1', 'A')];
     expect(routingIssues(network([port('A', 'Receiver')], [port('A')], one)).map((i) => i.detail).join()).toMatch(/TX publishes but its port on A can only receive/);
-    expect(routingIssues(network([port('A')], [port('A', 'Transmitter')], one)).map((i) => i.detail).join()).toMatch(/RX subscribes but its port on A can only transmit/);
+    expect(routingIssues(network([port('A')], [port('A', 'Transmitter')], one)).map((i) => i.detail).join()).toMatch(/RX is a receiver of it, but its port on A can only transmit/);
     expect(routingIssues(network([port('A', 'Transmitter')], [port('A', 'Receiver')], one))).toEqual([]);
     expect(routingIssues(network([port('A')], [port('A')], one))).toEqual([]);
   });

@@ -1,33 +1,40 @@
 import { useRef } from 'react';
-import { Go, NAV, navTarget, type Route } from '../lib/router';
+import { CONTENT, toContent } from '../lib/content';
+import { Go, screenIn, type Route } from '../lib/router';
+import { ABOUT, groupOf, GROUPS, type ScreenGroup } from '../lib/screens';
+import { useProject } from '../model/store';
+import { Counts } from './Counts';
+import { FindBox } from './FindBox';
+import { Stopped } from './Stopped';
+import './header.css';
 
-export function Header({ route, search, onSearch }: { route: Route; search: string; onSearch: (text: string) => void }) {
-  const box = useRef<HTMLInputElement>(null);
-  const onMessages = route.screen === 'messages';
+/** The groups of screens, and under them the screens of the open one. Philosophy is in no group: there the last one stays open. */
+export function Header({ route }: { route: Route }) {
+  const { project } = useProject();
+  const mine = groupOf(route.screen);
+  const last = useRef<ScreenGroup>(GROUPS[0]);
+  const group = mine ?? last.current;
+  last.current = group;
+  const part = group.parts?.find((x) => x.screen === route.screen && x.show === route.target?.show);
   return (
     <header className="header">
-      <div className="brand">ICD Workbench</div>
-      <nav aria-label="Screens">
-        {NAV.map((s) => (
-          <Go key={s.id} to={navTarget(s)} aria-current={s.id === route.screen || s.also?.includes(route.screen) ? 'page' : undefined}>
-            {s.label}
-          </Go>
-        ))}
-      </nav>
-      {onMessages ? (
-        <div className="search">
-          <label>
-            <span className="sr-only">Search messages</span>
-            <input ref={box} type="search" value={search} placeholder="Message, ID, bus, LRU or signal" onChange={(e) => onSearch(e.target.value)} />
-          </label>
-          {search !== '' && (
-            // The button goes once the box is empty, so the keyboard moves back to the box.
-            <button type="button" className="btn" onClick={() => { onSearch(''); box.current?.focus(); }}>Clear search</button>
-          )}
-        </div>
-      ) : (
-        <div className="spacer" />
-      )}
+      {/* Not followed as an address, which would be another screen. */}
+      <a className="skip" href={`#${CONTENT}`} onClick={(e) => { e.preventDefault(); toContent(); }}>Skip to content</a>
+      <div className="header-row">
+        <div className="brand">ICD Workbench</div>
+        <nav aria-label="Groups of screens">
+          {GROUPS.map((g) => <Go key={g.id} to={screenIn(g)} className={g === group ? 'open' : undefined} aria-current={g === mine ? 'true' : undefined}>{g.label}</Go>)}
+        </nav>
+        <Stopped what="The search" of={[project]}><FindBox /></Stopped>
+        <Go to={ABOUT.id} className="header-about" title="How the screens fit together" aria-current={route.screen === ABOUT.id ? 'page' : undefined}>{ABOUT.label}</Go>
+      </div>
+      <div className="header-row">
+        <nav aria-label="Screens">
+          {group.screens.map((s) => <Go key={s.id} to={s.id} aria-current={s.id === route.screen && !part ? 'page' : undefined}>{s.label}</Go>)}
+          {group.parts?.map((x) => <Go key={x.show} to={x.screen} target={{ show: x.show }} className="part" aria-current={x === part ? 'page' : undefined}>{x.label}</Go>)}
+        </nav>
+        <Stopped what="The number of problems" of={[project]} instead={<Go to="checks">Checks</Go>}><Counts /></Stopped>
+      </div>
     </header>
   );
 }

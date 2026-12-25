@@ -121,7 +121,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     const at: More = { devices: [s.device], message: s.messageId };
     if (!m || !device) { say('Error', 'reference', s.id, s.id, `${s.id} names ${m ? s.device : s.messageId}, which does not exist.`, { ...at, known: true }); continue; }
     const pair = JSON.stringify([s.messageId, s.device]);
-    if (pairs.has(pair)) say('Error', 'input', s.id, `${s.id}/twice`, `${nameOf(s.device)} subscribes to ${labelOf(m)} twice.`, at);
+    if (pairs.has(pair)) say('Error', 'input', s.id, `${s.id}/twice`, `${nameOf(s.device)} is a receiver of ${labelOf(m)} twice.`, at);
     pairs.add(pair);
     const own = pinOf(s.device);
     if (own) {

@@ -181,24 +181,13 @@ h1, h2, h3, p { margin: 0; }
 
 /* App shell */
 .app { min-height: 100vh; display: flex; flex-direction: column; }
-.header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
-.header .brand { font-weight: 600; font-size: 14px; }
-.header nav { display: flex; flex-wrap: wrap; gap: 2px; font-size: 13px; }
-.header nav a { padding: 7px 7px; border-radius: 4px; color: var(--nav); text-decoration: none; }
-.header nav a:hover { color: var(--strong); }
-.header nav a[aria-current='page'] { background: var(--selected); color: var(--strong); }
-.header .search { flex: 1 1 420px; min-width: 0; display: flex; align-items: center; gap: 8px; }
-.header .search label { flex: 0 1 420px; min-width: 0; }
-.header .search input { width: 100%; font-size: 13px; }
-/* The Clear button beside the box does this, and can be reached with the keyboard. */
-.header .search input::-webkit-search-cancel-button { display: none; }
-.header .spacer { flex: 1 1 0; }
 
 /* Page layout */
 .page { width: 100%; max-width: 1320px; margin: 0 auto; padding: 28px 28px 48px; display: flex; flex-direction: column; gap: 24px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .page-head h1, h1 { font-size: 26px; font-weight: 600; line-height: 1.2; }
 .page-head .lede { margin-top: 6px; color: var(--text-2); max-width: 760px; }
+.lede-more { padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 13px; text-decoration: underline; }
 .cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .cols > .main { flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
 .cols > .aside { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }

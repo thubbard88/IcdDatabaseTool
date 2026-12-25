@@ -27,10 +27,10 @@ import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../model/types';
 
-const LEDE = 'Who publishes and who subscribes to each message, and whether it is delivered. Select a cell for its route.';
+const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route.';
 
 type Mode = 'review' | 'edit';
-const MODES: { value: Mode; label: string }[] = [{ value: 'review', label: 'Review' }, { value: 'edit', label: 'Edit' }];
+const MODES: { value: Mode; label: string }[] = [{ value: 'review', label: 'View' }, { value: 'edit', label: 'Edit' }];
 const GROUPS: { value: MessageGroup; label: string }[] = [{ value: 'none', label: 'No grouping' }, { value: 'subsystem', label: 'Subsystem' }];
 /** Checks listed before the rest is asked for. */
 const FIRST = 20;
@@ -46,7 +46,7 @@ function AfterRole({ project: p, messageId, device, name }: { project: Project; 
   const buses = carrierBuses(p, messageId, device);
   return (
     <p className={`callout${buses.length ? '' : ' warn'}`}>
-      {device} now {role === 'P' ? 'publishes' : 'subscribes to'} {name ?? m.name}.{' '}
+      {device} {role === 'P' ? 'now publishes' : 'is now a receiver of'} {name ?? m.name}.{' '}
       {buses.length ? `${role === 'P' ? 'It can send it' : 'It receives it'} on ${list(buses)}.` : `It is pending: no wiring carries it ${role === 'P' ? 'from' : 'to'} ${device} yet, because a role wires nothing.`}{' '}
       <Go to="topology" param={m.id} target={role === 'P' ? { publisher: device } : { receiver: device }}>Show on Topology</Go>
       {!buses.length && <> · <Go to="devices" param={device}>Wire the ports of {device}</Go></>}
@@ -59,10 +59,10 @@ function Legend({ detailed }: { detailed: boolean }) {
   return (
     <span className="matrix-legend" role="note" aria-label="Legend">
       <span><b className="role-mark pub"><span>{detailed ? 'PUB' : 'P'}</span></b> publishes</span>
-      <span><b className="role-mark sub"><span>{detailed ? 'SUB' : 'S'}</span></b> subscribes</span>
+      <span><b className="role-mark sub"><span>{detailed ? 'SUB' : 'S'}</span></b> receiver</span>
       <span><b className="role-mark sub pending"><span>{detailed ? 'SUB' : 'S'}</span></b> pending: no wiring carries it</span>
       {detailed
-        ? <span>Realized: hardware and wiring deliver it. Not confirmed: that rests on capabilities nobody has defined.</span>
+        ? <span>Delivered: hardware and wiring deliver it. Not confirmed: that rests on capabilities nobody has defined.</span>
         : MARKS.map((x) => <span key={x.mark}><b className={x.tone}>{x.mark}</b> {x.says}</span>)}
     </span>
   );
@@ -88,7 +88,7 @@ export function Routing({ param, target }: ScreenProps) {
     setFresh(undefined);
   }, [fresh, setView]);
   const set = (change: Partial<MatrixView>) => setView({ ...view, ...change });
-  // Always opens in Review: only the switch leads to Edit.
+  // Always opens in View: only the switch leads to Edit.
   const [mode, setMode] = useState<Mode>('review');
   const editing = mode === 'edit';
   const members = useMemo(() => membersOf(design), [design]);
@@ -96,7 +96,7 @@ export function Routing({ param, target }: ScreenProps) {
   const recordAt = (c: RoleCellId) => ({ messageId: c.messageId, device: deviceById(project, c.device)?.uid ?? c.device });
   /** The view with nothing in the way of a message, the heading of its definition included. */
   const showing = (v: MatrixView, messageId?: string): MatrixView => ({ ...unfiltered(v), folded: v.folded.filter((id) => id !== members.get(messageId ?? '')?.family.id) });
-  // The properties beside the matrix apply nothing in Review either.
+  // The properties beside the matrix apply nothing in View either.
   const [told, tellEditing] = useView(EDITING, false);
   useEffect(() => { if (told !== editing) tellEditing(editing); }, [told, editing, tellEditing]);
   const large = isLarge(project);
@@ -319,7 +319,7 @@ export function Routing({ param, target }: ScreenProps) {
     project.messages.length === 0
       ? 'No messages to check yet.'
     : issues.length === 0
-      ? 'All messages have one publisher and at least one subscriber.'
+      ? 'All messages have one publisher and at least one receiver.'
       : issues.length === 1
         ? '1 open check'
         : `${issues.length} open checks`;
@@ -336,7 +336,7 @@ export function Routing({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Routing: publish / subscribe matrix" lede={LEDE}>
+      <PageHead title="Routing: who sends and who receives" lede={LEDE}>
         <button type="button" className="btn primary" title="Its signals, its route and its frames, step by step" onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'routing' }, at?.device ? { publisher: at.device } : undefined)}>{at?.device ? `Add message from ${at.device}` : 'Add message'}</button>
         <Go to="topology" style={{ fontSize: 14 }}>See it on Topology</Go>
       </PageHead>
@@ -357,30 +357,30 @@ export function Routing({ param, target }: ScreenProps) {
             </span>
           </div>
           <CatalogueToolbar
-            label="Search messages" search={view.search} placeholder="Name, ID, subsystem, signal, bus or device" onSearch={(search) => set({ search })}
+            label="Search messages" search={view.search} placeholder="Name, ID, subsystem, signal, bus or LRU" onSearch={(search) => set({ search })}
             groups={GROUPS} group={group} onGroup={(g) => set({ group: g })}
           >
             <label className="field" style={{ flex: '1 1 220px' }}>
-              <span>Search devices</span>
+              <span>Search LRUs</span>
               <input type="search" value={view.deviceSearch} placeholder="Name, title, type, bus or message" onChange={(e) => set({ deviceSearch: e.target.value })} />
             </label>
-            {choice('Bus or link', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
+            {choice('Bus', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
             {choice('Protocol', 'protocol', 'All protocols', protocols.map((value) => ({ value })))}
             {choice('Subsystem', 'subsystem', 'All subsystems', project.subsystems.map((x) => ({ value: x.id, label: x.name })))}
-            {choice('Device', 'device', 'All devices', project.devices.map((d) => ({ value: d.id })))}
+            {choice('LRU', 'device', 'All LRUs', project.devices.map((d) => ({ value: d.id })))}
             <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
               <input type="checkbox" checked={openOnly} onChange={(e) => set({ openOnly: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
               Only messages with open checks
             </label>
             <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
               <input type="checkbox" checked={withRole} onChange={(e) => set({ withRole: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
-              Only devices with a role in these messages
+              Only LRUs with a role in these messages
             </label>
-            <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>Devices as rows</button>
+            <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>LRUs as rows</button>
             <button type="button" className="btn" aria-pressed={detailed} title="Buses and delivery in words in each cell" onClick={() => set({ detailed: !detailed })}>Larger cells</button>
           </CatalogueToolbar>
           <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
-            <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'device')}.</span>
+            <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'LRU')}.</span>
             <Legend detailed={detailed} />
             {at && !inView(at) && (
               <span className="warn"> The filters hide the selected {at.device ? 'cell' : 'message'}. <button type="button" className="sig-link" onClick={() => { toCell.current = true; setView(showing(view, at.messageId)); }}>Show it</button></span>

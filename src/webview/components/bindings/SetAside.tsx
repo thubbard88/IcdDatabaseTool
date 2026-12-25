@@ -1,0 +1,206 @@
+import { useMemo, useState } from 'react';
+import { moveBindings, removeBindings, swapBindings, type Many } from '../../lib/bindings/edit';
+import { allTargets } from '../../lib/bindings/data';
+import { lastName, matchAt, occupantOf, setAside, untargeted, valuesOf, keyOf, type Aside, type Value } from '../../lib/bindings/follow';
+import { rowText } from '../../lib/bindings/rows';
+import { list, plural } from '../../lib/routing';
+import type { Target } from '../../lib/router';
+import { useProject } from '../../model/store';
+import type { Project } from '../../model/types';
+import { Ask } from '../logical/Ask';
+import { Panel } from '../ui';
+import { useArrival } from '../useArrival';
+import { bindingsStand, useSaid } from './useSaid';
+
+/**
+ * The bindings whose value is not in the design now, below the grid, for all LRUs: grouped by why, each with its fix
+ * (docs/design/signal-bindings.md, section 11, Set aside). Every fix is an ordinary edit, which Undo takes back.
+ */
+
+const many = (n: number) => plural(n, 'signal binding');
+const signalName = (p: Project, id: string) => p.signals.find((s) => s.id === id)?.name ?? p.removedIds?.[id] ?? id;
+/** An LRU that is gone is called by what it was last called, with its ID: by the last commit, what was removed since, or the old names. */
+function lruName(p: Project, id: string): string {
+  const here = p.devices.find((d) => (d.uid ?? d.id) === id)?.id;
+  if (here !== undefined) return here;
+  const was = lastName(p, id);
+  return was ? `${was} (${id})` : id;
+}
+const targetName = (p: Project, id: string) => allTargets(p).find((t) => t.id === id)?.name ?? id;
+const calledAs = (p: Project, x: Aside) => `${lruName(p, x.binding.device)} · ${signalName(p, x.binding.signalId)} · ${targetName(p, x.binding.target)}`;
+
+interface Group {
+  key: string;
+  title: string;
+  items: Aside[];
+}
+const ORDER = ['replaced', 'taken', 'source-gone', 'signal-gone', 'not-handled', 'lru-gone', 'target-gone'] as const;
+/** With the IDs where the successor kept the name. */
+function replacedBy(p: Project, from: string, to: string): string {
+  const [a, b] = [signalName(p, from), signalName(p, to)];
+  return a === b ? `${a} (${from}) was replaced by ${b} (${to})` : `${a} was replaced by ${b}`;
+}
+/** One group for each reason, and for a replaced signal and a gone LRU one for each. */
+function groupsOf(p: Project, all: Aside[]): Group[] {
+  const groups = new Map<string, Group>();
+  for (const x of [...all].sort((a, b) => ORDER.indexOf(a.reason) - ORDER.indexOf(b.reason))) {
+    const { device, signalId } = x.binding;
+    const [key, title] = x.reason === 'replaced' ? [`replaced ${signalId}`, replacedBy(p, signalId, x.successor!)]
+      : x.reason === 'lru-gone' ? [`lru ${device}`, `The LRU ${lruName(p, device)} is gone`]
+        : [x.reason, { taken: 'Another binding is in its place', 'source-gone': 'The source is gone, and the LRU has other sources of the signal', 'signal-gone': 'The signal is gone', 'not-handled': 'The LRU no longer sends or receives it', 'target-gone': 'Its target is not there' }[x.reason]];
+    const group = groups.get(key) ?? { key, title, items: [] };
+    group.items.push(x);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+interface Question { title: string; action: string; ids: string[]; make: (p: Project) => Many; done: string }
+type Act = (make: (p: Project) => Many, done: string) => void;
+
+export function SetAside({ target }: { target?: Target }) {
+  const { project, update } = useProject();
+  const at = useArrival<HTMLDivElement>(target, target?.show === 'aside');
+  const all = useMemo(() => [...setAside(project), ...untargeted(project)], [project]);
+  const [asking, setAsking] = useState<Question>();
+  const [status, setStatus] = useSaid();
+  // A question about bindings that are not set aside any more, as after Undo, is not asked.
+  const stale = !!asking && !asking.ids.every((id) => all.some((x) => x.binding.id === id));
+  if (stale) setAsking(undefined);
+  if (!all.length && !status) return null;
+
+  const act: Act = (make, done) => {
+    const made = make(project);
+    update((p) => make(p).project);
+    setAsking(undefined);
+    setStatus([made.done ? `${done}. Undo takes it back.` : '', made.refused].filter(Boolean).join(' '), made.done ? bindingsStand(project, made.project) : undefined);
+    // The button that was pressed is gone.
+    requestAnimationFrame(() => at.current?.focus());
+  };
+  /** At once for one, and after a question with the number for several. */
+  const remove = (items: Aside[]) => {
+    const ids = items.map((x) => x.binding.id);
+    const make = (p: Project) => removeBindings(p, ids);
+    const done = `Removed ${many(ids.length)}`;
+    if (ids.length === 1) act(make, done);
+    else setAsking({ title: `Remove ${many(ids.length)}?`, action: `Remove ${ids.length}`, ids, make, done });
+  };
+
+  return (
+    <div ref={at} tabIndex={-1} role="region" aria-label="Set aside">
+      <Panel title={`Set aside (${all.length})`} note={all.length ? 'Names in the targets you added, whose value is not in the design now. They are kept.' : undefined}>
+        <p role="status" className="muted">{status}</p>
+        {asking && !stale && (
+          <Ask title={asking.title} action={asking.action} onCancel={() => setAsking(undefined)} onDo={() => act(asking.make, asking.done)}>
+            <p>Undo takes it back until you save.</p>
+          </Ask>
+        )}
+        {groupsOf(project, all).map((g) => <GroupOf key={g.key} project={project} group={g} act={act} ask={setAsking} remove={remove} />)}
+      </Panel>
+    </div>
+  );
+}
+
+function GroupOf({ project: p, group: { title, items }, act, ask, remove }: { project: Project; group: Group; act: Act; ask: (q: Question) => void; remove: (items: Aside[]) => void }) {
+  const [first] = items;
+  const rows = <ul className="bd-aside">{items.map((x) => <Row key={x.binding.id} project={p} aside={x} act={act} remove={remove} />)}</ul>;
+  const movable = first.reason === 'replaced' ? items.filter((x) => x.to.length === 1) : [];
+  // Several of one target can want the same value: the first gets it.
+  const moves = movable.map((x) => ({ id: x.binding.id, to: x.to[0] }));
+  return (
+    <section className="bd-group" aria-label={title}>
+      <h3>{title} ({items.length})</h3>
+      <div className="row">
+        {movable.length > 1 && <button type="button" className="btn" onClick={() => ask({ title: `Move ${many(moves.length)} to ${signalName(p, first.successor!)}?`, action: `Move ${moves.length}`, ids: moves.map((m) => m.id), make: (q) => moveBindings(q, moves), done: `Moved ${many(moves.length)}` })}>Move all {movable.length} to {signalName(p, first.successor!)}</button>}
+        {items.length > 1 && <button type="button" className="btn" onClick={() => remove(items)}>Remove all {items.length}</button>}
+      </div>
+      {first.reason === 'lru-gone' && <ToAnotherLru project={p} items={items} act={act} />}
+      {/* The bindings of a gone LRU are one thing to deal with, and are listed on demand. */}
+      {first.reason === 'lru-gone' && items.length > 3 ? <details><summary>The {items.length} bindings</summary>{rows}</details> : rows}
+    </section>
+  );
+}
+
+/** All of a gone LRU to another, by signal and source, in one edit. It says first how many find their value there. */
+function ToAnotherLru({ project: p, items, act }: { project: Project; items: Aside[]; act: Act }) {
+  const [picked, setPicked] = useState('');
+  const bindings = items.map((x) => x.binding);
+  // Those where most find their value come first: after a replacement is taken back, that is the LRU that came back.
+  const offered = p.devices.map((d) => ({ uid: d.uid ?? d.id, name: d.id, moves: matchAt(p, bindings, d.uid ?? d.id) }))
+    .filter((x) => x.moves.length).sort((a, b) => b.moves.length - a.moves.length);
+  const to = offered.find((x) => x.uid === picked);
+  if (!offered.length) return <p className="muted">No other LRU has a free value of the same signal and source.</p>;
+  const n = to?.moves.length ?? 0;
+  return (
+    <div className="stack">
+      <label className="row">Move to another LRU
+        <select value={to ? picked : ''} onChange={(e) => setPicked(e.target.value)}>
+          <option value="">Choose…</option>
+          {offered.map((x) => <option key={x.uid} value={x.uid}>{x.name}: {x.moves.length} of {bindings.length}</option>)}
+        </select>
+      </label>
+      {to && (
+        <div className="row">
+          <span>{n} of {bindings.length} {n === 1 ? 'finds its value' : 'find their value'} on {to.name}. {bindings.length - n === 0 ? 'None stays set aside.' : `${bindings.length - n} ${bindings.length - n === 1 ? 'stays' : 'stay'} set aside.`}</span>
+          <button type="button" className="btn primary" onClick={() => act((q) => moveBindings(q, to.moves), `Moved ${many(n)} to ${to.name}`)}>Move {n}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Row({ project: p, aside: x, act, remove }: { project: Project; aside: Aside; act: Act; remove: (items: Aside[]) => void }) {
+  const { binding: b, reason } = x;
+  const name = calledAs(p, x);
+  const move = (to: Value) => act((q) => moveBindings(q, [{ id: b.id, to }]), `Moved ${b.path} to ${rowText(to.row)}`);
+  // Where nothing is offered to press, any value of the LRU that is free can be picked.
+  const picking = reason === 'signal-gone' || reason === 'not-handled' || (reason === 'replaced' && !x.to.length);
+  return (
+    <li data-binding={b.id}>
+      <div>{name} <span className="mono">{b.path}</span></div>
+      {x.occupied.length > 0 && <div className="bd-note">Another binding is in its place: {list(x.occupied.map((o) => o.by.path))}</div>}
+      <div className="row">
+        {reason === 'replaced' && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Move to ${rowText(v.row)}: ${name}`} onClick={() => move(v)}>Move to {signalName(p, v.signalId)}</button>)}
+        {reason === 'source-gone' && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Use the one from ${v.row.from}: ${name}`} onClick={() => move(v)}>Use the one from {v.row.from}</button>)}
+        {reason === 'taken' && x.occupied.map(({ by }) => <button key={by.id} type="button" className="btn" aria-label={`Use this one instead of ${by.path}: ${name}`} onClick={() => act((q) => swapBindings(q, b.id, by.id), `${b.path} is used instead of ${by.path}, which is set aside`)}>Use this one instead{x.occupied.length > 1 ? ` of ${by.path}` : ''}</button>)}
+        {picking && <Picker project={p} aside={x} name={name} onMove={move} />}
+        <button type="button" className="btn" aria-label={`Remove: ${name}`} onClick={() => remove([x])}>Remove</button>
+      </div>
+    </li>
+  );
+}
+
+/** The signal of a binding, and those that took its place. */
+function lineOf(p: Project, id: string): Set<string> {
+  const line = new Set<string>();
+  for (let next: string | undefined = id; next && !line.has(next); next = p.signals.find((s) => s.id === next)?.retiredBy) line.add(next);
+  return line;
+}
+
+/** Values of the same signal or its successor first, and the others only when they are asked for. */
+function Picker({ project: p, aside: { binding: b }, name, onMove }: { project: Project; aside: Aside; name: string; onMove: (to: Value) => void }) {
+  const [picked, setPicked] = useState('');
+  const [all, setAll] = useState(false);
+  const free = [...valuesOf(p, b.device).entries()].filter(([, v]) => !occupantOf(p, b, v));
+  if (!free.length) return <span className="muted">No value of {lruName(p, b.device)} is free.</span>;
+  const line = lineOf(p, b.signalId);
+  const related = free.filter(([, v]) => line.has(v.signalId));
+  const others = free.filter(([, v]) => !line.has(v.signalId));
+  const offered = all ? [...related, ...others] : related;
+  const to = offered.find(([key]) => key === picked)?.[1];
+  const option = ([key, v]: [string, Value]) => <option key={key} value={key}>{rowText(v.row)} ({v.row.role.toLowerCase()})</option>;
+  return (
+    <>
+      {!related.length && <span className="muted">No value of {signalName(p, b.signalId)} is free at {lruName(p, b.device)}.</span>}
+      {offered.length > 0 && (
+        <select aria-label={`Move to: ${name}`} value={to ? picked : ''} onChange={(e) => setPicked(e.target.value)}>
+          <option value="">Move to…</option>
+          {related.map(option)}
+          {all && others.length > 0 && <optgroup label="Other values">{others.map(option)}</optgroup>}
+        </select>
+      )}
+      {!all && others.length > 0 && <button type="button" className="btn" aria-label={`Other values: ${name}`} onClick={() => setAll(true)}>Other values</button>}
+      {to && <button type="button" className="btn" onClick={() => onMove(to)}>Move</button>}
+    </>
+  );
+}

@@ -1,4 +1,6 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { BindingEffect } from '../bindings/BindingEffect';
+import { editRecords } from '../../lib/editRecords';
 import { connectionsOf } from '../../lib/connections';
 import { publishOutput, setValue } from '../../lib/instances/installations';
 import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent } from '../../lib/instances/installed';
@@ -288,6 +290,7 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
                   {far.length > 0 && <optgroup label="Cannot be delivered as it is wired">{far.map(option)}</optgroup>}
                 </select>
                 <button type="button" className="btn primary" disabled={!picked} onClick={assign}>Use this source</button>
+                {choosing && picked && <ChangedSource project={project} id={choosing} messageId={picked} />}
                 <button type="button" className="btn" onClick={stop}>Cancel</button>
                 {missed && <p className="warn" role="status" style={{ flexBasis: '100%' }}>It cannot be delivered: {missed.why}. {missed.detail}</p>}
               </div>
@@ -297,4 +300,10 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
       )}
     </>
   );
+}
+
+/** What another source does to signal bindings, worked out by trying it. */
+function ChangedSource({ project, id, messageId }: { project: Project; id: string; messageId: string }) {
+  const after = useMemo(() => (project.signalBindings?.length ? editRecords(project, (d) => changeSource(d, id, messageId)).project : project), [project, id, messageId]);
+  return <BindingEffect before={project} after={after} />;
 }

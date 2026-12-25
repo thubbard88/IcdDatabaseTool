@@ -18,7 +18,7 @@ export function DeliveriesPanel({ project, deliveries }: { project: Project; del
   const proven = limited.length > 0 && limited.every((x) => x.state === 'proven');
   return (
     <Panel title="Required deliveries">
-      <p className="secondary" style={{ fontSize: 13, marginBottom: 8 }}>Each signal to each LRU that subscribes to it, and each discrete. <Go to="health" param="latency">All of them, with their results</Go></p>
+      <p className="secondary" style={{ fontSize: 13, marginBottom: 8 }}>Each signal to each of its receivers, and each discrete. <Go to="health" param="latency">All of them, with their results</Go></p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, lineHeight: 1.5 }}>
         {limited.length > 0 && <div className={proven ? 'ok' : 'warn'}>{countText(limited)}</div>}
         {free.length > 0 && <div>{unlimitedText(free)}</div>}

@@ -1,10 +1,11 @@
 import { realpath } from 'node:fs/promises';
+import { basename, dirname } from 'node:path';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { version } from '../../package.json';
 import { about, timing, TIMING_CLASSES, validate, VALIDATE_CLASSES } from './assess';
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
 import { readOptions } from '../webview/lib/provenance';
-import { EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
+import { connections, CONNECTIONS_CLASSES, EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
 import { Output } from './output';
 import { open, versionOf, type Opened } from './project';
 import { EXIT, exitCode, OUTCOME, Refusal, type Classes, type ExitCode, type Result } from './result';
@@ -106,6 +107,18 @@ export const COMMANDS: Record<string, Command> = {
     run: async (folder, v) => {
       const opened = await open(folder);
       return { result: await simulation(opened, one(v, 'baseline'), (v.lru as string[] | undefined) ?? [], await outputOf(v, folder)), opened, version: madeOf(v, opened) };
+    },
+  },
+  connections: {
+    usage: 'connections <folder> --configuration <name or ID> [--baseline <label>] --out <file> [--replace]', what: 'The connection plan of one configuration', options: { configuration: text, baseline: text, out: text, replace: flag }, classes: CONNECTIONS_CLASSES, failOn: ['not-ready'],
+    run: async (folder, v) => {
+      const [asked, file] = [one(v, 'configuration'), one(v, 'out')];
+      if (asked === undefined) throw new Refusal(EXIT.usage, 'Name the configuration with --configuration.');
+      if (file === undefined) throw new Refusal(EXIT.usage, 'Name the file to write with --out.');
+      const output = new Output(dirname(file), [folder], v.replace === true);
+      await output.check(basename(file));
+      const opened = await open(folder);
+      return { result: await connections(opened, one(v, 'baseline'), asked, output, file), opened, version: madeOf(v, opened) };
     },
   },
   'release verify': {

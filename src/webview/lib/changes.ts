@@ -1,3 +1,6 @@
+import { sourcesFollowed } from './bindings/follow';
+import { INTEGRATION_KEYS } from './bindings/data';
+import { KIND_WORD, recordName } from './bindings/words';
 import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
 import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from '../../storage/records';
 import { referenceProblems } from '../../storage/validate';
@@ -65,7 +68,7 @@ export interface ChangedRow {
 }
 
 const KIND: Record<Collection, string> = {
-  signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'Device', buses: 'Bus', realizations: 'Realization', roles: 'Routing',
+  signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'LRU', buses: 'Bus', realizations: 'Message on a bus', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type', requirementIds: 'Requirement IDs',
   definitions: 'Message definition', interfaces: 'LRU interface', subscriptions: 'Receiver', unplaced: 'Roles without a message',
 };
@@ -251,6 +254,11 @@ export function withWords(base: Project, c: Conflict, others: Project[]): ShownC
   // A choice about several records is only told as a whole.
   const whole = c.also ? { path, base: c.base, local: c.local, disk: c.disk } : shownConflict(base, c);
   const plain = { ...c, said: [{ ...whole, path: [['definitions', 'interfaces', 'subscriptions'].includes(whole.path[0]) ? kindLabel(whole.path[0] as Collection) : whole.path[0], ...whole.path.slice(1)] }] };
+  const integration = INTEGRATION_KEYS.find((k) => k === kind);
+  if (integration && record !== undefined) {
+    const name = recordName([base, ...others], integration, record);
+    return { ...plain, said: [{ ...whole, path: [KIND_WORD[integration], name, ...whole.path.slice(2)] }] };
+  }
   if (record === undefined || !(INSTANCE_KEYS as readonly string[]).includes(kind)) return plain;
   const s = keptToShow(base);
   const d = early ? knownHere(s.committed) : designOfStored(s);
@@ -413,7 +421,7 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
 export function discardChanges(p: Project, ids: string[]): Project {
   const design = outcome(p, new Set(ids), 'discard');
   if (!standsAlone(p, design)) return p;
-  return keepRemoved(p, withDesign(p, design));
+  return sourcesFollowed(p, keepRemoved(p, withDesign(p, design)));
 }
 
 /**
