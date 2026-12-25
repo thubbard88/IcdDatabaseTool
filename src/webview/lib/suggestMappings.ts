@@ -1,8 +1,11 @@
 import type { Project, Signal, SoftwareMapping } from '../model/types';
+import { withVariables, type VariableWrite } from './softwareCsv';
+import { mappingFor } from './sources';
+import type { SignalPath } from './bindings/paths';
 import { pathOf } from './bindings/data';
 import { signalById } from './lookup';
 import { list, publishersOf, sourcesOf } from './routing';
-import { softwareFor, type SoftwareUse } from './signalCatalogue';
+import { softwareByPath, type SoftwareUse } from './signalCatalogue';
 import { isShared } from './sources';
 
 /**
@@ -29,6 +32,8 @@ export function signalSlug(s: Signal): string {
 }
 
 export interface Suggestion {
+  /** The path, where each has a variable of its own. */
+  path?: SignalPath;
   device: string;
   signalId: string;
   variable: string;
@@ -42,7 +47,7 @@ export interface Suggestion {
 const takenIn = (p: Project) => new Set(p.mappings.map((m) => `${m.device}/${m.variable}`));
 
 /** What each LRU of one signal would be given. Fields that already have a value are returned as they are. '' where no name can be proposed. What is proposed is added to `taken`. */
-export function suggestFor(p: Project, signalId: string, taken = takenIn(p), uses = softwareFor(p, signalId)): Suggestion[] {
+export function suggestFor(p: Project, signalId: string, taken = takenIn(p), uses = softwareByPath(p, signalId)): Suggestion[] {
   const signal = signalById(p, signalId);
   if (!signal || signal.retiredBy) return [];
   const slug = signalSlug(signal);
@@ -77,13 +82,13 @@ export function suggestFor(p: Project, signalId: string, taken = takenIn(p), use
       for (let n = 2; taken.has(`${u.device}/${variable}`); n++) variable = `${base}_${n}`;
       taken.add(`${u.device}/${variable}`);
     }
-    return { device: u.device, signalId, variable, type: u.mapping?.type || (variable ? TYPES[signal.type] : ''), simulation: u.mapping?.simulation || simulationOf(u), ...(u.subscriptionId === undefined ? {} : { subscriptionId: u.subscriptionId }) };
+    return { device: u.device, signalId, variable, type: u.mapping?.type || (variable ? TYPES[signal.type] : ''), simulation: u.mapping?.simulation || simulationOf(u), ...(u.subscriptionId === undefined ? {} : { subscriptionId: u.subscriptionId }), ...(u.path ? { path: u.path } : {}) };
   });
 }
 
 /** Number of LRU mappings that lack a variable or a simulation signal, over signals in use. */
 export function missingMappings(p: Project): number {
-  return p.signals.filter((s) => !s.retiredBy).flatMap((s) => softwareFor(p, s.id)).filter((u) => !u.mapping?.variable || !u.mapping?.simulation).length;
+  return p.signals.filter((s) => !s.retiredBy).flatMap((s) => softwareByPath(p, s.id)).filter((u) => !u.mapping?.variable || !u.mapping?.simulation).length;
 }
 
 /** Why some names stay blank after filling: the messages with several publishers that the signals still without one are in. */
@@ -100,17 +105,25 @@ export function fillMappings(p: Project, signalIds: string[] = p.signals.map((s)
   const taken = takenIn(p);
   const filled = new Map<SoftwareMapping, SoftwareMapping>();
   const added: SoftwareMapping[] = [];
+  const byPath: VariableWrite[] = [];
   for (const id of new Set(signalIds)) {
-    const uses = softwareFor(p, id);
+    const uses = softwareByPath(p, id);
     for (const [i, s] of suggestFor(p, id, taken, uses).entries()) {
       const cur = uses[i].mapping;
       if (!cur && !s.variable && !s.simulation) continue;
       if (cur?.variable === s.variable && cur.type === s.type && (cur.simulation ?? '') === s.simulation) continue;
+      // A variable of one path is written there, and says so.
+      const on = uses[i].path;
+      if (on) {
+        byPath.push({ device: s.device, signalId: id, path: on, had: mappingFor(p, on), change: { variable: s.variable, type: s.type, simulation: s.simulation } });
+        continue;
+      }
       const source = s.subscriptionId ?? cur?.subscriptionId;
       const next: SoftwareMapping = { device: s.device, signalId: id, variable: s.variable, type: s.type, ...(cur?.unit ? { unit: cur.unit } : {}), requirement: cur?.requirement ?? '', ...(s.simulation ? { simulation: s.simulation } : {}), ...(source === undefined ? {} : { subscriptionId: source }), ...pathOf(cur) };
       if (cur) filled.set(cur, next);
       else added.push(next);
     }
   }
-  return filled.size || added.length ? { ...p, mappings: [...p.mappings.map((m) => filled.get(m) ?? m), ...added] } : p;
+  const next = filled.size || added.length ? { ...p, mappings: [...p.mappings.map((m) => filled.get(m) ?? m), ...added] } : p;
+  return byPath.length ? withVariables(next, byPath) : next;
 }

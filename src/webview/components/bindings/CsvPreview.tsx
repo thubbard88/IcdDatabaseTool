@@ -28,6 +28,7 @@ export function CsvPreview({ device, name, text, onDone }: { device: string; nam
         <b>{name}</b>: {changes.length ? `${count(rows, 'row')} would change something` : 'nothing would change'}
         {refused.length > 0 && `, ${count(refused.length, 'row')} cannot be applied`}. Nothing is changed yet.
       </p>
+      {read.note && <p>{read.note}</p>}
       {refused.length > 0 && (
         <div className="scroll-x bd-csv-list">
           <table className="t" aria-label="Rows that cannot be applied">

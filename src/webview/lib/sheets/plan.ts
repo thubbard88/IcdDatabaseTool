@@ -32,7 +32,7 @@ export interface Plan {
 export const planImport = (p: Project, rows: FileRow[], choices: Choices): Plan => withBusTypes(p.busTypes, () => {
   const pl = new Planner(p, rows, choices);
   // In the order in which one needs the other.
-  for (const step of [subsystems, signals, types, definitions, interfaces, buses, lrus, ports, messages, members, requirements, routing, software, transmissions, frames, paths, analog, connectors, discretes]) step(pl);
+  for (const step of [subsystems, signals, types, definitions, interfaces, buses, lrus, ports, messages, members, requirements, routing, transmissions, frames, paths, analog, software, connectors, discretes]) step(pl);
   const project = settled(p, pl.q);
   const wrong = project === p ? undefined : releasedChange(recordsBehind(p), recordsBehind(p), recordsBehind(project));
   return { project, rows: pl.told(), conflicts: pl.conflicts, notes: pl.notes, released: pl.released, kept: pl.kept, faults: [...pl.faults, ...(wrong ? [wrong] : []), ...(project === p ? [] : storeProblems(project))] };

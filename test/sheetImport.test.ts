@@ -44,7 +44,9 @@ describe('out and back', () => {
     const changed = [...renamed].filter(([x, y]) => x !== y).map(([x]) => x);
     expect(changed.every((x) => !/^ICD-PHY-\d+(-F\d+)?$/.test(x))).toBe(true);
     const plain = (rows: object[], move: boolean) => rows.map((r) => JSON.stringify(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, move && typeof v === 'string' ? renamed.get(v) ?? v : v])))).sort();
-    for (const s of SHEETS) expect(plain(b[s.key], false), s.name).toEqual(plain(a[s.key], true));
+    // A variable that said no path is given the one it is read on.
+    const read = b.software.map((r, i) => { const { frameId, port, sourceId, source, ...rest } = r; return 'frameId' in a.software[i] ? r : rest; });
+    for (const s of SHEETS) expect(plain(s.key === 'software' ? read : b[s.key], false), s.name).toEqual(plain(a[s.key], true));
   });
 
   it('exports a baseline with its revision, and not what came after it', async () => {

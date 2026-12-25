@@ -401,10 +401,13 @@ One row is one mapping. The variable each LRU keeps a signal in.
 | Signal |  | The signal, by name. Enough by itself when only one signal has the name. | Text |
 | Variable |  | Name of the variable. | Text |
 | Type |  | Type of the variable. | Text |
+| Unit |  | Version 2. What the variable is in. Without one it is in the unit of the signal. | Text |
 | Requirement |  | ID of the software requirement. | Text |
 | Simulation signal |  | The signal in the simulation that stands in for it. | Text |
 | Source message ID |  | Version 2. Which message brings the value, where the LRU has a variable for each source. | Text |
 | Source LRU |  | Version 2. Who sends that message, for the reader. | Text |
+| Frame ID |  | Version 2. The frame or analog channel that the variable is for, or “not assigned” where nobody has chosen one. Empty: the row is applied where the signal has one path. | Text |
+| Port |  | Version 2. The port at which the LRU receives that frame. Empty for a value that it sends. | Text |
 
 ### Connectors
 

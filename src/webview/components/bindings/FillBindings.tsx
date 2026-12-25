@@ -121,7 +121,7 @@ function CopyFrom({ column, device, onDone }: Of) {
                 <tbody>
                   {plan.made.map((x) => (
                     <tr key={x.row.key}>
-                      <th scope="row">{rowText(x.row)}</th>
+                      <th scope="row">{rowText(x.row)}{x.where && <div className="muted">{x.where}</div>}</th>
                       <td><span className="mono">{x.path}</span>{x.path !== x.was && <div className="muted">from {x.was}</div>}</td>
                       <td>{what(x)}</td>
                     </tr>
@@ -180,18 +180,20 @@ function Suggest({ column, device, onDone }: Of) {
           <table className="t" aria-label="Suggested names">
             <thead><tr><th scope="col">Make</th><th scope="col">Signal</th><th scope="col">Name and why</th></tr></thead>
             <tbody>
-              {rows.map(({ row, candidates, at }) => {
+              {rows.map(({ row, where, example, candidates, at }) => {
                 const x = candidates[at];
+                const called = rowText(row) + (where ? ` by ${where}` : '');
                 const why = refused.get(row.key);
                 return (
                   <tr key={row.key}>
-                    <td><input type="checkbox" aria-label={`Make ${rowText(row)}`} checked={!off[row.key]} onChange={(e) => setOff({ ...off, [row.key]: !e.target.checked })} /></td>
-                    <th scope="row">{rowText(row)}</th>
+                    <td><input type="checkbox" aria-label={`Make ${called}`} checked={!off[row.key]} onChange={(e) => setOff({ ...off, [row.key]: !e.target.checked })} /></td>
+                    <th scope="row">{rowText(row)}{where && <div className="muted">{where}</div>}</th>
                     <td>
                       {candidates.length > 1
-                        ? <select className="mono" aria-label={`Name for ${rowText(row)}`} value={at} onChange={(e) => setChoice({ ...choice, [row.key]: Number(e.target.value) })}>{candidates.map((c, i) => <option key={c.path} value={i}>{c.path}</option>)}</select>
+                        ? <select className="mono" aria-label={`Name for ${called}`} value={at} onChange={(e) => setChoice({ ...choice, [row.key]: Number(e.target.value) })}>{candidates.map((c, i) => <option key={c.path} value={i}>{c.path}</option>)}</select>
                         : <span className="mono">{x.path}</span>}
                       <div className="muted">{x.why}{what(x) && ` ${what(x)}.`}</div>
+                      {example && <div className="muted">For example, {example}</div>}
                       {why && <div className="error">Refused: {why}</div>}
                     </td>
                   </tr>
