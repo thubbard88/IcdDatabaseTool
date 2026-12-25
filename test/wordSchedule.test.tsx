@@ -105,6 +105,13 @@ describe('the word schedule of an ARINC 429 bus', () => {
     expect(within(screen.getByRole('group', { name: 'Buses' })).getByRole('button', { name: /A429-TX3/ }).querySelector('.warn')).toBeTruthy();
   });
 
+  it('names the bus of a word that was chosen on the bus shown first', () => {
+    const p = sampleProject();
+    show({ ...p, buses: [...p.buses].sort((a, b) => Number(b.name === 'A429-TX3') - Number(a.name === 'A429-TX3')) }, 'buses');
+    fireEvent.click(words().getByRole('button', { name: /205/ }));
+    expect(parseHash(window.location.hash)).toEqual({ screen: 'buses', param: 'A429-TX3', target: { realization: 'ICD-PHY-0302', frame: 'ICD-PHY-0302-F3' } });
+  });
+
   it('says so when the word that a link names is gone', () => {
     show(sampleProject(), 'buses', 'A429-TX3', { realization: 'ICD-PHY-0302', frame: 'ICD-PHY-0302-F9' });
     expect(loading().getByRole('status').textContent).toBe('That word is no longer on A429-TX3. Choose one in the list.');
