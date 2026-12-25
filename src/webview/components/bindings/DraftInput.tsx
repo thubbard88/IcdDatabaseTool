@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type InputHTMLAttributes } from 'react';
 import { flushSync } from 'react-dom';
+import { useReadOnly } from '../readOnly/Editing';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur' | 'onKeyDown'> & {
   value: string;
@@ -18,6 +19,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
  * The edit is applied as the focus leaves, so that each one is a step of Undo of its own.
  */
 export function DraftInput({ value, onCommit, onLeave, onBlurred, refusal, seed, ...rest }: Props) {
+  const readOnly = useReadOnly();
   const [draft, setDraft] = useState(seed);
   const [refused, setRefused] = useState<string>();
   const why = useId();
@@ -38,6 +40,8 @@ export function DraftInput({ value, onCommit, onLeave, onBlurred, refusal, seed,
     <>
     <input
       {...rest}
+      readOnly={!!readOnly || rest.readOnly}
+      title={readOnly ?? rest.title}
       value={draft ?? value}
       aria-invalid={refused ? true : undefined}
       aria-describedby={refused ? why : undefined}

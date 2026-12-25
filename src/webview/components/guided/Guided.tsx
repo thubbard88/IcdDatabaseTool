@@ -48,8 +48,19 @@ export function Guided<D, S extends number, H, X extends object>({ guide: own, f
   const body = !s ? <p className="muted">Opening a draft…</p>
     : guide.isApplied(s, project) ? done
       : isElsewhere(s, place) ? <Elsewhere guide={guide} />
-        : waits ? <Waiting guide={guide} for={waits} /> : children;
+        : source.readOnly ? <MayNot why={source.readOnly} modified={guide.isModified(s)} />
+          : waits ? <Waiting guide={guide} for={waits} /> : children;
   return <Page><div className="as">{body}</div></Page>;
+}
+
+/** Without the right to edit nothing can be added or changed here. A draft is left as it is. */
+function MayNot({ why, modified }: { why: string; modified: boolean }) {
+  return (
+    <Panel title="This cannot be done here now">
+      <p>{why}</p>
+      {modified && <p className="as-gap">What you entered is kept, and is here again once you may edit.</p>}
+    </Panel>
+  );
 }
 
 /** The draft was made for a folder that is not open now. Nothing in it may reach this one. */

@@ -11,6 +11,7 @@ import { ReleaseRule } from './ReleaseRule';
 import { Panel } from './ui';
 import { useChanged, useUnapplied } from './Unapplied';
 import { localDay } from '../lib/day';
+import { Editing } from './readOnly/Editing';
 
 const small = { minHeight: 28, padding: '2px 10px' } as const;
 /** Who put the record in, where that was someone else than who approved. */
@@ -50,6 +51,7 @@ export function ApprovalsPanel() {
   };
 
   return (
+    <Editing>
     <Panel title="Approvals" note={asked.length ? `${given} of ${asked.length} given for the design as it is now` : 'None asked for'}>
       <div className="stack">
         <p className="secondary" style={{ fontSize: 13 }}>
@@ -123,5 +125,6 @@ export function ApprovalsPanel() {
         </form>
       </div>
     </Panel>
+    </Editing>
   );
 }

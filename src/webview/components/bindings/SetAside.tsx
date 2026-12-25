@@ -11,6 +11,7 @@ import { Ask } from '../logical/Ask';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import { bindingsStand, useSaid } from './useSaid';
+import { Editing } from '../readOnly/Editing';
 
 /**
  * The bindings whose path is not in the design now, below the grid, for all LRUs: grouped by why, each with its fix
@@ -87,6 +88,7 @@ export function SetAside({ target }: { target?: Target }) {
   };
 
   return (
+    <Editing>
     <div ref={at} tabIndex={-1} role="region" aria-label="Set aside">
       <Panel title={`Set aside (${all.length})`} note={all.length ? 'Names in the targets you added, whose path is not in the design now. They are kept.' : undefined}>
         <p role="status" className="muted">{status}</p>
@@ -98,6 +100,7 @@ export function SetAside({ target }: { target?: Target }) {
         {groupsOf(project, all).map((g) => <GroupOf key={g.key} project={project} group={g} act={act} ask={setAsking} remove={remove} />)}
       </Panel>
     </div>
+    </Editing>
   );
 }
 

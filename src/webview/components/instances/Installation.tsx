@@ -23,6 +23,7 @@ import { UpgradeReview } from './UpgradeReview';
 import { ValueFrom } from './ValueFrom';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
@@ -50,6 +51,7 @@ export function Installation({ view, project, device, target }: { view: Instance
   };
 
   return (
+    <Editing>
     <>
       <Panel
         title={own && owner ? <Go to="devices" target={{ interface: owner.id, revision: own.id }}>Interface {own.name} {own.label}</Go> : 'Interface'} note={type?.name}
@@ -71,6 +73,7 @@ export function Installation({ view, project, device, target }: { view: Instance
       <Sends view={view} project={project} device={device} run={run} target={target} />
       <Needs view={view} project={project} device={device} run={run} />
     </>
+    </Editing>
   );
 }
 

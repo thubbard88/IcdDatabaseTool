@@ -41,6 +41,7 @@ import { givenSource, lostVariables, openVariables, sourceOf, type OpenVariable 
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import type { Message } from '../model/types';
+import { Editing } from '../components/readOnly/Editing';
 
 /** Signal bindings (docs/design/signal-bindings.md, section 11). Its address is still "software", so that links arrive. */
 
@@ -291,7 +292,7 @@ export function Software({ param, target }: ScreenProps) {
       {together.length > 0 && (
         <section className="callout warn stack" aria-label="Variables without a source">
           <p>{open.length} variables do not say which source they are for: {list(open.map((x) => x.mapping.variable || 'one without a name'))}.</p>
-          <div className="row">{together.map((m) => <button key={m.id} type="button" className="btn" onClick={() => give(open, m)}>All are from {from(m)}</button>)}</div>
+          <div className="row"><Editing>{together.map((m) => <button key={m.id} type="button" className="btn" onClick={() => give(open, m)}>All are from {from(m)}</button>)}</Editing></div>
         </section>
       )}
       {checking && resolved && (
@@ -336,7 +337,7 @@ export function Software({ param, target }: ScreenProps) {
             The bindings of {device}, of every target, can be filled in from a spreadsheet or a script: a row for each, keyed by signal ID. A file is shown before anything changes.
           </div>
           <div className="row">
-            <span className="with-hint"><button ref={fileButton} type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button><Hint of={HINTS.importCsv} /></span>
+            <span className="with-hint"><Editing><button ref={fileButton} type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button></Editing><Hint of={HINTS.importCsv} /></span>
             <UntilChecked><button type="button" className="btn" onClick={exportCsv}>Export CSV</button></UntilChecked>
             <input
               ref={fileRef}
@@ -351,7 +352,7 @@ export function Software({ param, target }: ScreenProps) {
               }}
             />
           </div>
-          {csv?.device === device && <CsvPreview device={device} name={csv.name} text={csv.text} onDone={csvDone} />}
+          {csv?.device === device && <Editing><CsvPreview device={device} name={csv.name} text={csv.text} onDone={csvDone} /></Editing>}
         </Panel>
       </div>
     </>

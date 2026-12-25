@@ -25,6 +25,7 @@ import { useProject } from '../model/store';
 import { useUnapplied } from '../components/Unapplied';
 import { UntilChecked } from '../components/UntilChecked';
 import { localDay } from '../lib/day';
+import { useReadOnly } from '../components/readOnly/Editing';
 
 export function Baselines(props: ScreenProps) {
   if (props.param === FILES) return <Files />;
@@ -33,6 +34,7 @@ export function Baselines(props: ScreenProps) {
 }
 
 function BaselinesScreen({ param, target }: ScreenProps) {
+  const readOnly = useReadOnly();
   const compare = useArrival<HTMLDivElement>(target, target?.show === 'compare');
   const { project, saved, settle, saving, dirty, opening, source } = useProject();
   const report = checksOf(project);
@@ -84,8 +86,8 @@ function BaselinesScreen({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="Baselines" lede="A baseline is a frozen copy of the whole committed ICD. The files for other teams come from one, so everybody builds from the same revision.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-        <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>
-        <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>
+        {!readOnly && <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>}
+        {!readOnly && <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>}
       </PageHead>
       <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>
 
@@ -96,7 +98,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
               title={`Release ${project.nextRelease}`}
               note={<span id="release-reason" className={!blockers.length ? 'ok' : blockers[0].kind === 'same' ? 'muted' : 'error'}>{blockedText(blockers) ?? 'Ready to release'}</span>}
             >
-              {candidate && (
+              {candidate && !readOnly && (
                 <form
                   className="callout" aria-label="Release" style={{ marginBottom: 14 }}
                   onSubmit={(e) => { e.preventDefault(); confirm(); }}
@@ -112,6 +114,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                   {(problem || labelProblem(project, label)) && <p className="error" role="alert" style={{ marginTop: 8 }}>{problem || labelProblem(project, label)}</p>}
                 </form>
               )}
+              {readOnly && <p className="warn" style={{ marginBottom: 10 }}>Nothing can be released here. {readOnly}</p>}
               <div style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 560 }}>
                   <thead>

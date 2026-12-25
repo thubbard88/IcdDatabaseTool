@@ -14,6 +14,7 @@ import { NameField, useYourName } from '../YourName';
 import './instances.css';
 import { useUnapplied } from '../Unapplied';
 import { localDay } from '../../lib/day';
+import { Editing } from '../readOnly/Editing';
 
 /** Working or released, by whom and when. */
 export function RevisionState({ revision: r }: { revision: AnyRevision }) {
@@ -115,18 +116,18 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
                   <td>
                     <RevisionState revision={r} />
                     {/* Final, so it stands with the state it ends and not among the edits. */}
-                    {r.state === 'working' && <div>{button('release', 'Release', 'Release', 'sig-link')}</div>}
+                    <Editing>{r.state === 'working' && <div>{button('release', 'Release', 'Release', 'sig-link')}</div>}</Editing>
                   </td>
                   <td>{uses ? uses(r) : count ? plural(count, 'record') : <span className="muted">Not used</span>}</td>
                   <td>
                     <div className="row">
                       {r.state === 'working' ? (
                         <>
-                          {onEdit && <button type="button" className="btn" aria-label={`Edit ${r.label}`} onClick={() => onEdit(r.id)}>Edit</button>}
+                          <Editing>{onEdit && <button type="button" className="btn" aria-label={`Edit ${r.label}`} onClick={() => onEdit(r.id)}>Edit</button>}</Editing>
                           {actions?.(r)}
-                          {button('remove', 'Remove')}
+                          <Editing>{button('remove', 'Remove')}</Editing>
                         </>
-                      ) : <>{button('revise', 'New revision', 'New revision from')}{actions?.(r)}</>}
+                      ) : <><Editing>{button('revise', 'New revision', 'New revision from')}</Editing>{actions?.(r)}</>}
                     </div>
                   </td>
                 </tr>
@@ -136,13 +137,13 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
         </table>
       </div>
       <p className="muted rev-note">A working revision can be edited, and is removed only when nothing uses it. A released one is never changed or removed. To change something, make a new revision from it.</p>
-      {at && open?.what === 'release' && (
+      <Editing>{at && open?.what === 'release' && (
         <ReleaseForm
           key={at.id} revision={at} problems={problemsOf(view.design, at.id)} note={releaseNote?.(at)} failed={notReleased} onCancel={close}
           onRelease={(by) => releaseNow(at.id, by)}
         />
-      )}
-      {at && open?.what === 'revise' && (
+      )}</Editing>
+      <Editing>{at && open?.what === 'revise' && (
         <ReviseForm
           key={at.id} from={at} first={nextLabel(revisions, at.label)} onCancel={close}
           onMake={(label) => {
@@ -151,7 +152,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
             if (mine) onSelect(mine.revisions[mine.revisions.length - 1].id);
           }}
         />
-      )}
+      )}</Editing>
       {at && open?.what === 'remove' && (revisionUses(view.design, at.id).length ? (
         <>
           <Problems title={`${at.name} ${at.label} cannot be removed while something uses it`} problems={revisionUses(view.design, at.id)} />

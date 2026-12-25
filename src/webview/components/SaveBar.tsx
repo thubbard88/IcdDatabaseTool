@@ -56,7 +56,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
   const asks = asking === opening && dirty && !saving;
   useEffect(() => { if (asking && !asks) setAsking(undefined); }, [asking, asks]);
 
-  const unsavable = !dirty ? 'There are no unsaved edits.' : source.unchecked ? WAITS : saving ? 'The save is under way.' : blocked ? 'Settle the conflicts first.' : undefined;
+  const unsavable = source.readOnly ? source.readOnly : !dirty ? 'There are no unsaved edits.' : source.unchecked ? WAITS : saving ? 'The save is under way.' : blocked ? 'Settle the conflicts first.' : undefined;
   const store = homeless ? chooseFolder : save;
 
   // Ctrl/Cmd+S saves. Ctrl/Cmd+Z undoes, except inside a text box, where it undoes typing.
@@ -117,11 +117,11 @@ export function SaveBar({ children }: { children?: ReactNode }) {
         <div className="savebar-do">
           {name}
           <button type="button" className="btn" aria-expanded={open} aria-controls={`${id}i`} onClick={() => setOpen(!open)}>Details</button>
-          <Action name="Undo" why={edits === 0 ? 'There is nothing to undo.' : undefined} tip="Takes back the last edit (Ctrl/Cmd+Z)" onDo={undo} />
+          <Action name="Undo" why={source.readOnly ?? (edits === 0 ? 'There is nothing to undo.' : undefined)} tip="Takes back the last edit (Ctrl/Cmd+Z)" onDo={undo} />
           <span className="savebar-discard">
             <Action name="Discard changes" why={!dirty ? 'There are no unsaved edits.' : saving ? 'The save is under way.' : undefined} tip="Gives up every unsaved edit. Asks first" onDo={() => setAsking(opening)} />
           </span>
-          {homeless
+          {source.readOnly ? null : homeless
             ? <Action name="Save to a folder…" primary why={unsavable} tip="Asks for the folder to save this project in (Ctrl/Cmd+S)" onDo={store} />
             : <Action name="Save" primary why={unsavable} tip={source.preview ? 'Keeps the edits in this page only (Ctrl/Cmd+S)' : `Saves to ${source.folder} (Ctrl/Cmd+S)`} onDo={store} />}
         </div>
@@ -141,6 +141,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
             {source.trouble && <><dt>Problem</dt><dd className="error">{trouble}. {source.trouble.message} The last version read is shown.</dd></>}
             <dt>Last commit</dt><dd>{revision}. <Stopped what="The number of changes" of={[project]} instead="What is not committed could not be counted"><NotCommitted /></Stopped></dd>
             <dt>Baseline</dt><dd>{project.baselineLabel}</dd>
+            {source.readOnly && <><dt>Rights</dt><dd className="warn">Read only. {source.readOnly}</dd></>}
             <dt>Unsaved edits</dt><dd>{edits}</dd>
             <dt>Conflicts</dt><dd>{conflicts.length}</dd>
             {project.integrationNewer !== undefined && <><dt>Targets and signal bindings</dt><dd className="warn">Made by a newer version of ICD Workbench. They are not read here, and saving leaves them as they are. Update the extension to see them.</dd></>}

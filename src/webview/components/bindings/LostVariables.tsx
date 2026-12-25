@@ -7,6 +7,7 @@ import type { Message } from '../../model/types';
 import { Id, Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import type { Stands } from './useSaid';
+import { Editing } from '../readOnly/Editing';
 
 /**
  * The variables of flight software, and their old simulation names, that no row of the grid shows: the source they are
@@ -42,6 +43,7 @@ export function LostVariables({ device, target, onSaid, fallback }: { device: st
   };
 
   return (
+    <Editing>
     <section ref={at} tabIndex={-1} aria-label="Variables without a source">
       <Panel title="Variables without a source" note={`Names of flight software and simulation, in the ICD, whose source is gone or whose signal ${device} no longer gets.`}>
         <div style={{ overflowX: 'auto' }}>
@@ -77,5 +79,6 @@ export function LostVariables({ device, target, onSaid, fallback }: { device: st
         {lost.length > 1 && <div className="row"><button type="button" className="btn" onClick={() => clear(lost)}>Clear all</button></div>}
       </Panel>
     </section>
+    </Editing>
   );
 }

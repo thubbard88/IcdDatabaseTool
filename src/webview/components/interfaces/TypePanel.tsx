@@ -9,6 +9,7 @@ import { Panel } from '../ui';
 import { PortTable, readType, rowOf } from './PortTable';
 import { RouteChanges } from './RouteChanges';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** A type being edited. Kept on screen only, until it is applied. */
 export interface TypeDraft {
@@ -29,7 +30,7 @@ export function TypePanel({ draft, onDraft: put }: { draft: TypeDraft | undefine
   const onDraft = (d: TypeDraft) => { if (d.type.id !== draft?.type.id) leaving(() => put(d), 'type'); };
   const copy = (t: DeviceType) => onDraft({ type: { ...t, id: nextTypeId(project), revision: '' }, note: `A copy of ${t.name}. Give it its own revision. No LRU uses it until you choose it for one.` });
   return (
-    <Panel title="LRU types" note="Hardware, defined once and installed as often as needed" actions={<button type="button" className="btn" onClick={() => onDraft({ type: { id: nextTypeId(project), name: '', ports: [] } })}>New LRU type</button>}>
+    <Panel title="LRU types" note="Hardware, defined once and installed as often as needed" actions={<Editing><button type="button" className="btn" onClick={() => onDraft({ type: { id: nextTypeId(project), name: '', ports: [] } })}>New LRU type</button></Editing>}>
       <p className="secondary" style={{ fontSize: 13, marginBottom: 12, maxWidth: 760 }}>An LRU type describes a kind of hardware and what its ports can do, once for every LRU of that type: it is not a connection between LRUs.</p>
       {types.length === 0 && !draft && <p className="muted" style={{ fontSize: 13 }}>No types yet. Define one from an LRU’s ports, or start a new one.</p>}
       {types.length > 0 && (
@@ -45,9 +46,9 @@ export function TypePanel({ draft, onDraft: put }: { draft: TypeDraft | undefine
                     <td>{t.partNumber || 'Not set'}</td><td>{t.revision || 'Not set'}</td><td>{t.ports.length}</td><td>{used.length > NAMED ? `${used.slice(0, NAMED).join(', ')} and ${used.length - NAMED} more` : list(used) || 'None'}</td>
                     <td>
                       <div className="row">
-                        <button type="button" className="btn" aria-label={`Edit ${t.name}`} onClick={() => onDraft({ type: t })}>Edit</button>
+                        <Editing><button type="button" className="btn" aria-label={`Edit ${t.name}`} onClick={() => onDraft({ type: t })}>Edit</button>
                         <button type="button" className="btn" aria-label={`Copy ${t.name}`} onClick={() => copy(t)}>Copy</button>
-                        {!used.length && <button type="button" className="btn danger" aria-label={`Delete ${t.name}`} onClick={() => update((p) => deleteType(p, t.id))}>Delete</button>}
+                        {!used.length && <button type="button" className="btn danger" aria-label={`Delete ${t.name}`} onClick={() => update((p) => deleteType(p, t.id))}>Delete</button>}</Editing>
                       </div>
                     </td>
                   </tr>
@@ -105,6 +106,7 @@ function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void 
   );
 
   return (
+    <Editing>
     <form ref={form} className="callout" aria-label={before ? `Edit ${before.name}` : 'New LRU type'} style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); setTried(true); setReviewing(!problems.length); }}>
       {draft.note && <p className="secondary" style={{ marginBottom: 10 }}>{draft.note}</p>}
       <div className="row" style={{ alignItems: 'flex-end' }}>{field('Name', 'name')}{field('Manufacturer', 'manufacturer')}{field('Part number', 'partNumber')}{field('Revision', 'revision')}</div>
@@ -132,5 +134,6 @@ function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void 
         </div>
       )}
     </form>
+    </Editing>
   );
 }

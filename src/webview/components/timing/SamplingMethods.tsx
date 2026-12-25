@@ -6,6 +6,7 @@ import { useProject } from '../../model/store';
 import type { SamplingMethod } from '../../model/types';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 const num = (text: string) => (text.trim() === '' ? NaN : Number(text));
 const factor = (n: number) => Number(n.toPrecision(3)).toString();
@@ -44,6 +45,7 @@ export function SamplingMethods() {
     </label>
   );
   return (
+    <Editing>
     <Panel title="Sampling methods" actions={<button type="button" className="btn" aria-expanded={adding} onClick={() => (adding ? leaving(close, 'sampling') : setAdding(true))}>Add method</button>}>
       {adding && (
         <form onSubmit={submit} noValidate aria-label={editing ? 'Change sampling method' : 'Add sampling method'} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
@@ -96,5 +98,6 @@ export function SamplingMethods() {
         </table>
       </div>
     </Panel>
+    </Editing>
   );
 }

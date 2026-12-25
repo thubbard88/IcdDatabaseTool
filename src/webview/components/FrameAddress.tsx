@@ -8,6 +8,7 @@ import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 import { useEdit } from './instances/SharedGate';
 import { useUnapplied } from './Unapplied';
+import { Editing } from './readOnly/Editing';
 
 /** Shows a frame's address on the bus, and lets it be set. Applied when the box is left or Enter is pressed. */
 export function FrameAddress({ frameId }: { frameId: string }) {
@@ -35,6 +36,7 @@ export function FrameAddress({ frameId }: { frameId: string }) {
     if (!edit((p) => setFrameAddress(p, frameId, text), undefined, own)) setText(saved);
   };
   return (
+    <Editing>
     <>
       <input
         className="mono" value={text} placeholder={addressWords(bus).placeholder} aria-label={`ID on the bus of ${label ? `${label}, ` : ''}${frameId}`}
@@ -43,5 +45,6 @@ export function FrameAddress({ frameId }: { frameId: string }) {
       />
       {shown && <div className="error" role="alert" style={{ fontSize: 12, marginTop: 4 }}>{shown}</div>}
     </>
+    </Editing>
   );
 }

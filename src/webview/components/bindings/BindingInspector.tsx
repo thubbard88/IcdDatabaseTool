@@ -13,6 +13,7 @@ import { bindingsOf, worked } from '../../lib/bindings/bound';
 import { changeBinding } from '../../lib/bindings/edit';
 import { DraftInput } from './DraftInput';
 import { TargetBinding, UNITS } from './TargetBinding';
+import { Editing } from '../readOnly/Editing';
 
 interface Props {
   project: Project;
@@ -45,6 +46,7 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
     onLeave();
   };
   return (
+    <Editing>
     <div className="stack">
       <div>
         <h3><Go to="signals" param={row.signal.id}>{row.signal.name}</Go></h3>
@@ -94,5 +96,6 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
         ))}
       </section>
     </div>
+    </Editing>
   );
 }

@@ -53,6 +53,8 @@ export interface Source extends Kept {
   trouble?: { offline: boolean; message: string };
   /** It is how the folder was when it was last open here, and the folder is still being read. */
   unchecked?: boolean;
+  /** The project cannot be edited, and why. See `Access` in storage/repository.ts. */
+  readOnly?: string;
 }
 
 interface Store {
@@ -214,6 +216,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const [run] = useState(() => (link ? pageRun() : undefined));
   const [cut, setCut] = useState<{ saving: boolean; act?: Act }>();
   const isCut = useRef(false);
+  /** `source.readOnly`, for what cannot wait for React to draw it. */
+  const locked = useRef<string | undefined>(undefined);
   const put = useCallback((next: State) => {
     if (next.working !== now.current?.working) NUMBERS.use(() => presentIds(next.working));
     exportsWait(!!next.unchecked);
@@ -263,14 +267,18 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const to = routeOf(m);
         navigate(to.screen, to.param, to.target);
       }
-      if (m.type === 'action' && s) ask(m, s.working, setNotice);
+      if (m.type === 'action' && s) {
+        if (locked.current) setNotice(locked.current);
+        else ask(m, s.working, setNotice);
+      }
       if (m.type === 'project') {
         if (s && m.session < s.session) return;
         if (s && m.reason === 'external' && m.session !== s.session) return;
         setError(undefined);
         // Nothing stored yet: start empty. Files that are damaged or incomplete never get here; the host reports them instead.
         const loaded = m.project ? named(received(m.project)) : emptyProject();
-        setSource({ folder: m.folder, name: m.name, kind: m.kind, stored: m.project !== undefined, user: m.user, unchecked: m.unchecked });
+        locked.current = m.readOnly;
+        setSource({ folder: m.folder, name: m.name, kind: m.kind, stored: m.project !== undefined, user: m.user, unchecked: m.unchecked, readOnly: m.readOnly });
         if (!s || m.reason === 'load') {
           s?.saving?.settling?.done({ ok: false, why: 'The project was opened again before the answer came. Look at its history to see whether it was stored.' });
           const opened = openedPaths(loaded);
@@ -301,6 +309,13 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       if (m.type === 'checked') {
         setSource((src) => ({ ...src, unchecked: undefined }));
         put({ ...s, unchecked: undefined });
+        return;
+      }
+      if (m.type === 'access') {
+        locked.current = m.readOnly;
+        setSource((src) => ({ ...src, readOnly: m.readOnly }));
+        // What was said about an edit that was refused no longer holds.
+        if (!m.readOnly) setNotice(undefined);
         return;
       }
       if (m.type === 'storage') {
@@ -426,6 +441,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (!s) { refused?.('No project is open, so nothing was changed.'); return false; }
     const working = edited(s.working, change);
     if (working === s.working) return true;
+    if (locked.current) { setNotice(locked.current); refused?.(locked.current); return false; }
     const settles = s.unchecked && (working.history !== s.working.history || working.baselines !== s.working.baselines);
     const why = settles ? 'The folder is still being checked. Commit or release once that is done.' : releasedChange(s.saved.records, s.working.records, working.records) ?? whileReleasing(s, working);
     if (why) { setNotice(why); refused?.(why); return false; }
@@ -441,7 +457,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const undo = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
-    if (!s?.past.length || isCut.current) return;
+    // A step that is taken back cannot be made again while nothing can be edited.
+    if (!s?.past.length || isCut.current || locked.current) return;
     const working = s.past[s.past.length - 1];
     const why = whileReleasing(s, working);
     if (why) setNotice(why);
@@ -470,7 +487,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const save = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
-    if (!s || s.working === s.saved || s.saving || s.conflict || s.unchecked || isCut.current) return;
+    if (!s || s.working === s.saved || s.saving || s.conflict || s.unchecked || isCut.current || locked.current) return;
     setNotice(undefined);
     // Checked here as well as in storage: on the way to the host NaN would turn into null.
     const problems = numberProblems(s.working);
@@ -493,6 +510,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const stop = (why: string) => done({ ok: false, why: `${NOT_DONE[act]} ${why}` });
     if (isCut.current) return stop(CUT_OFF);
     if (!s) return stop('No project is open.');
+    if (locked.current) return stop(locked.current);
     if (s.unchecked) return stop('The folder is still being checked. Try again once that is done.');
     if (s.saving) return stop('A save is under way. Try again once it is done.');
     if (s.conflict) return stop('Settle the conflicts in the bar at the top first.');
