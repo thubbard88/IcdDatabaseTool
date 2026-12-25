@@ -65,10 +65,13 @@ export function PortsStep({ base, seen, draft, edit, problems, ready, onSetup, r
         <Panel title={`Ports for ${bus}`} note={<span aria-live="polite">{plural(draft.wires.length, 'port')} chosen</span>}>
           {options.length > 8 && <label className="field" style={{ marginBottom: 12 }}><span>Find an LRU</span><input type="search" value={text} placeholder="Name, title or ID" onChange={(e) => setText(e.target.value)} /></label>}
           {added.map(({ edit: e, device, problem }) => (
-            <NewPortLine
-              key={draft.staged.indexOf(e)} project={hardware} device={device} typeId={e.typeId} port={e.port} bus={bus} field={`port-${draft.staged.indexOf(e)}`} problem={problem}
-              onChange={(part) => edit((d) => changePort(base, d, e, part))} onTakeBack={() => edit((d) => takeBack(base, d, d.staged.indexOf(e)))}
-            />
+            <div key={draft.staged.indexOf(e)} style={{ marginBottom: 14 }}>
+              <div className="as-route-head"><h3>{device}</h3><span className="muted">{seen.devices.find((x) => x.id === device)?.title}</span></div>
+              <NewPortLine
+                project={hardware} device={device} typeId={e.typeId} port={e.port} bus={bus} field={`port-${draft.staged.indexOf(e)}`} problem={problem}
+                onChange={(part) => edit((d) => changePort(base, d, e, part))} onTakeBack={() => edit((d) => takeBack(base, d, d.staged.indexOf(e)))}
+              />
+            </div>
           ))}
           {fit.filter((x) => order.has(x)).map((x) => (
             <fieldset key={x.device.id} className="as-route">
@@ -109,7 +112,7 @@ export function PortsStep({ base, seen, draft, edit, problems, ready, onSetup, r
             <div className="as-gap"><button type="button" className="btn" onClick={() => defineLruFor('add-bus', project, { opening, folder: source.folder }, '')}>Add an LRU for this bus</button></div>
           </>}
         </Panel>
-        <StagedPanel hardware={hardwareOf(base, draft)} staged={listed} problems={staged.map((x) => ({ ...x, index: listed.indexOf(draft.staged[x.index]) }))} onRemove={(i) => edit((d) => takeBack(base, d, d.staged.indexOf(listed[i])))} />
+        {(listed.length > 0 || !added.length) && <StagedPanel hardware={hardwareOf(base, draft)} staged={listed} problems={staged.map((x) => ({ ...x, index: listed.indexOf(draft.staged[x.index]) }))} onRemove={(i) => edit((d) => takeBack(base, d, d.staged.indexOf(listed[i])))} />}
       </aside>
     </div>
   );

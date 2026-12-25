@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { designOfStored, kept, withDesign } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
+import { newInstall } from '../src/webview/lib/installLru';
 import { removeDevice, wire } from '../src/webview/lib/instances/installations';
 import { installGuide } from '../src/webview/lib/installLruSession';
 import { navigate } from '../src/webview/lib/router';
+import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Bus, Project } from '../src/webview/model/types';
 import { done } from './instances/fixtures';
 import { ADAHRS, FCC, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
@@ -84,7 +86,6 @@ describe('receivers without a port', () => {
     expect(readers().getByRole('group', { name: 'New port of FCC-A for CAN-A' }).textContent).toMatch(/^New port CAN1 on CAN-A: CAN, Receive, 500 kbit\/s\. FCC-B is the same hardware and gets it too\./);
     apply();
     expect(clicks).toBeLessThanOrEqual(12);
-    console.log(`Install, four receivers without a port: ${clicks} clicks and choices`);
     allOn(store.project);
     expect(store.edits).toBe(1);
     act(() => store.undo());
@@ -128,5 +129,45 @@ describe('receivers without a port', () => {
     click(box());
     apply();
     expect(store.project.deviceTypes!.find((t) => t.name === 'Display 1')!.ports).toEqual([]);
+  });
+});
+
+describe('what the wizard says and fills in', () => {
+  it('reviews the receivers of each path, and names one that no path reaches', () => {
+    toReceivers(portless());
+    click(readers().getByRole('checkbox', { name: /^FCC-A/ }));
+    click(readers().getByRole('checkbox', { name: /^FCC-C/ }));
+    press('Add a CAN port for CAN-A to FCC-A');
+    press('Continue to review');
+    const rows = screen.getAllByRole('row').map((x) => x.textContent!).filter((x) => x.startsWith('ADAHRS-L'));
+    expect(rows.find((x) => x.includes('A429-TX1'))).toMatch(/HzFCC-C \(left out\)$/);
+    expect(rows.find((x) => x.includes('CAN1'))).toMatch(/HzFCC-A and FCC-C \(left out\)$/);
+  });
+
+  it('names the LRUs that have no input for it, instead of leaving them out without a word', () => {
+    const p = portless(true);
+    const d = designOfStored(kept(p));
+    // FCC-D runs on a specification that needs nothing.
+    const own = d.interfaces.find((x) => x.revisions[0].inputs.length)!;
+    const bare = { id: 'ICD-IFC-0909', revisions: [{ ...own.revisions[0], id: 'ICD-IFC-0909-R1', name: 'Bare', inputs: [], outputs: [] }] };
+    toReceivers(saved(withDesign(p, { ...d, interfaces: [...d.interfaces, bare], devices: d.devices.map((x) => (x.name === 'FCC-D' ? { ...x, interfaceRevision: 'ICD-IFC-0909-R1' } : x)) })));
+    const line = screen.getByText(/^1 LRU without a free input that accepts AirData/);
+    expect(line.closest('details')!.textContent).toContain('FCC-D');
+  });
+
+  it('chooses the only bus that fits a port, and calls the LRU what its hardware is', () => {
+    const p = portless();
+    const type = p.deviceTypes!.find((t) => t.id === ADAHRS)!;
+    const revision = designOfStored(kept(p)).interfaces[0].revisions[0].id;
+    const can: Bus = { ...sampleProject().buses.find((b) => b.protocol === 'CAN')!, id: 'ICD-BUS-0908' };
+    const on = (...buses: Bus[]) => saved(withDesign(p, { ...designOfStored(kept(p)), buses }));
+    const one = on(can);
+    const lru = newInstall(one, { revision }).lrus[0];
+    expect(lru.title).toBe(type.name);
+    expect(lru.wires).toEqual({ CAN1: can.id });
+    // With two, it is for a person to say.
+    const two = on(can, { ...can, id: 'ICD-BUS-0909', name: 'CAN-Y', code: 'CAN-Y' });
+    expect(newInstall(two, { revision }).lrus[0].wires).toEqual({});
+    expect(newInstall(one, { revision, title: 'My own words' }).lrus[0].title).toBe('My own words');
   });
 });

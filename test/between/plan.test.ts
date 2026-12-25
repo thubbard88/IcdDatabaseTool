@@ -1,3 +1,6 @@
+import { runChecks } from '../../src/webview/lib/checks';
+import { effectOf } from '../../src/webview/lib/guided/review';
+import { install } from '../../src/webview/lib/instances/installations';
 import { describe, expect, it } from 'vitest';
 import { keptDesign } from '../../src/storage/records';
 import { busesFor, firstBus, firstMessage, lrusFor, messagesFor, NEW_MESSAGE } from '../../src/webview/lib/between/choices';
@@ -198,4 +201,15 @@ describe('what the form begins with', () => {
     expect(on.offers.map((x) => x.label)).toEqual(['RA-1: CAN1 only transmits, no input accepts it yet', 'RA-2: CAN1 only transmits, no input accepts it yet', 'FCC-B']);
     expect(off).toMatchObject({ title: 'Not on CAN-B', offers: [{ label: 'GPWC-1: needs a new port, no input accepts it yet' }] });
   });
+});
+
+it('does not call an old finding new because a second sender put a name into its text', () => {
+  const t = trial();
+  // Sent at 20 Hz, so this finding names the message: "in RA_Height on CAN-B", and later "in RA_Height from RA-1 on CAN-B".
+  const base = { ...t.p, signals: t.p.signals.map((s) => ({ ...s, rateHz: 50 })) };
+  const slow = (p: Project) => runChecks(p).findings.filter((f) => f.text.startsWith('Sent at 20 Hz'));
+  const next = editRecords(base, (d, newId) => install(d, { name: 'RA-2', title: 'Second', typeId: RA, interfaceRevision: t.d.interfaces[0].revisions[0].id, diagram: { x: 0, y: 0 } }, newId)).project;
+  expect(slow(base).map((f) => f.text)[0]).toContain('in RA_Height on CAN-B');
+  expect(slow(next).map((f) => f.text)[0]).toContain('in RA_Height from RA-1 on CAN-B');
+  expect(effectOf(base, next, () => undefined).added.map((x) => x.finding.id)).not.toContain(slow(next)[0].id);
 });

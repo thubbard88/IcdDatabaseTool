@@ -149,9 +149,7 @@ export function noShared(p: Project, d: InstanceDesign, from: string, to: string
   const can = [...mine].filter((id) => { const bus = p.buses.find((x) => x.id === id)!; return !atBus(p, d, a, bus, 'send').why && !atBus(p, d, b, bus, 'receive').why; }).map((id) => p.buses.find((x) => x.id === id)!.name);
   const between = d.devices.filter((x) => { const y = on(x); return x !== a && x !== b && [...mine].some((id) => y.has(id)) && [...theirs].some((id) => y.has(id)); }).map((x) => deviceName(d, x.id));
   const some = (xs: string[]) => (xs.length > 3 ? `${xs.slice(0, 3).join(', ')} or ${xs.length - 3} more` : xs.join(' or '));
-  return [
-    `${deviceName(d, a.id)} and ${deviceName(d, b.id)} share no bus.`,
-    can.length ? `Choose ${some(can)}, and ${deviceName(d, b.id)} is connected to it.` : 'Choose the bus to connect them on.',
-    between.length ? `Or send it through an LRU that is on a bus of each: ${some(between)}.` : '',
-  ].filter(Boolean).join(' ');
+  const connect = can.length ? `Choose ${some(can)} to connect ${deviceName(d, b.id)} to it` : 'Choose the bus to connect them on';
+  const through = between.length ? `, or send it through ${some(between)}, on a bus of each` : '';
+  return `${deviceName(d, a.id)} and ${deviceName(d, b.id)} share no bus. ${connect}${through}.`;
 }

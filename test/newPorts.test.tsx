@@ -47,6 +47,8 @@ describe('the bus wizard', () => {
     press('Continue');
     press('Add a CAN port for CAN-X to DISP-1');
     expect(screen.getByRole('group', { name: 'New port of DISP-1 for CAN-X' }).textContent).toMatch(/^New port CAN1 on CAN-X: CAN, Bidirectional, 500 kbit\/s\. DISP-2 is the same hardware and gets it too\./);
+    expect(screen.getByRole('heading', { name: 'DISP-1' })).toBeTruthy();
+    expect(screen.queryByText(/used as it is/)).toBeNull();
     // The other one has it free now, and takes it with a tick.
     fireEvent.click(within(screen.getByRole('group', { name: 'DISP-2' })).getByRole('checkbox', { name: /^CAN1/ }));
     press('Change CAN1 of DISP-1');

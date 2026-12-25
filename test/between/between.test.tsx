@@ -233,7 +233,7 @@ it('says that two LRUs share no bus, and which one connects them', () => {
   click('Receive a new message');
   choose('From LRU', 'FCC-A');
   expect(chosen('Bus')).toBe('Choose a bus');
-  expect(within(form()).getByText('FCC-A and GPWC-1 share no bus. Choose CAN-B, and GPWC-1 is connected to it.')).toBeTruthy();
+  expect(within(form()).getByText('FCC-A and GPWC-1 share no bus. Choose CAN-B to connect GPWC-1 to it.')).toBeTruthy();
   choose('Bus', 'CAN-B');
   expect(within(form()).queryByText(/share no bus/)).toBeNull();
 });

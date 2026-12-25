@@ -4,7 +4,7 @@ import { fits } from '../units';
 import type { Column } from './columns';
 import { isBound, spotsOf, takenPaths } from './fill';
 import { rowKeyOf } from './rows';
-import type { Suggestions } from './suggest';
+import { refusedNames, type Suggestions } from './suggest';
 
 /**
  * Names for many paths of one LRU at once, made from a pattern such as `eicas_{signal}_{bus}`. Only a path without a
@@ -55,4 +55,17 @@ export function patternNames(p: Project, c: Column, device: string, pattern: str
     out.rows.push({ row, ...(where ? { where } : {}), candidates: [{ row, on, ...(where ? { where } : {}), path, type, unit, why: '' }] });
   }
   return out;
+}
+
+/** The word that tells apart most of the paths that the pattern gives one name, such as `{from}` for what two LRUs send. Undefined when none helps. */
+export function wordToAdd(p: Project, c: Column, device: string, pattern: string, only?: Set<string>): string | undefined {
+  const refused = (x: string) => { const s = patternNames(p, c, device, x, only); return refusedNames(s, s.rows.map((r) => r.candidates[0])).size; };
+  let least = refused(pattern);
+  if (!least) return undefined;
+  let best: string | undefined;
+  for (const word of PLACEHOLDERS.map((x) => `{${x}}`).filter((x) => !pattern.includes(x))) {
+    const n = refused(`${pattern.trim()}_${word}`);
+    if (n < least) { least = n; best = word; }
+  }
+  return best;
 }
