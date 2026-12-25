@@ -112,7 +112,7 @@ describe('from Buses', () => {
     const p = free();
     open(p, ['buses', ADD_BUS]);
     next();
-    press('Define ports of DCU');
+    press('Open the ports of DCU');
     expect(title()).toBe('Define the ports of DCU');
     press('Back without staging');
     expect(title()).toBe('Connect the ports');

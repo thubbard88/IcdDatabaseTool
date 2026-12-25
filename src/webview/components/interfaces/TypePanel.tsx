@@ -29,7 +29,7 @@ export function TypePanel({ draft, onDraft: put }: { draft: TypeDraft | undefine
   const onDraft = (d: TypeDraft) => { if (d.type.id !== draft?.type.id) leaving(() => put(d), 'type'); };
   const copy = (t: DeviceType) => onDraft({ type: { ...t, id: nextTypeId(project), revision: '' }, note: `A copy of ${t.name}. Give it its own revision. No LRU uses it until you choose it for one.` });
   return (
-    <Panel title="LRU types" note="Hardware, defined once and installed as often as needed" actions={<button type="button" className="btn" onClick={() => onDraft({ type: { id: nextTypeId(project), name: '', ports: [] } })}>New type</button>}>
+    <Panel title="LRU types" note="Hardware, defined once and installed as often as needed" actions={<button type="button" className="btn" onClick={() => onDraft({ type: { id: nextTypeId(project), name: '', ports: [] } })}>New LRU type</button>}>
       <p className="secondary" style={{ fontSize: 13, marginBottom: 12, maxWidth: 760 }}>An LRU type describes a kind of hardware and what its ports can do, once for every LRU of that type: it is not a connection between LRUs.</p>
       {types.length === 0 && !draft && <p className="muted" style={{ fontSize: 13 }}>No types yet. Define one from an LRU’s ports, or start a new one.</p>}
       {types.length > 0 && (

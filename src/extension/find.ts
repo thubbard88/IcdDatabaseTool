@@ -214,7 +214,7 @@ export class Find {
   }
 
   async defineInterface(): Promise<void> {
-    await this.device('Define Physical Interface', (p) => (d) => {
+    await this.device('Open Ports of LRU', (p) => (d) => {
       const type = typeOf(p, d);
       return `${plural(d.ports.length, 'port')} · ${type ? `LRU type ${type.name}` : 'no LRU type'}`;
     }, (e) => ({ ...e.place, target: { show: 'ports' } }));

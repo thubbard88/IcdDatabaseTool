@@ -44,7 +44,7 @@ export function PortsStep({ base, seen, draft, edit, problems, ready, onSetup }:
   const nested = isFor('add-bus', 'add-lru');
   const setupOf = (x: DeviceOption) => {
     const why = definedElsewhere(base, seen, x.device);
-    return why ? <p className="as-hint">{why}</p> : <div><button type="button" className="btn" onClick={() => onSetup(x.device.id)}>Define ports of {x.device.id}</button></div>;
+    return why ? <p className="as-hint">{why}</p> : <div><button type="button" className="btn" onClick={() => onSetup(x.device.id)}>Open the ports of {x.device.id}</button></div>;
   };
   const ruledOut = (x: DeviceOption) => x.ruledOut.length > 0 && <ul className="as-list">{x.ruledOut.map((y) => <li key={y.wire.port}>{y.why}</li>)}</ul>;
   return (

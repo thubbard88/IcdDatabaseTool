@@ -156,7 +156,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
     <Part title="Not defined">
       {plain && <p className="muted">This does not stand in the way, and defining it does not deliver the message.</p>}
       <Lines items={e.unknown} />
-      <div className="row" style={{ marginTop: 4 }}>{[...new Set([...e.publishers, receiver])].map((d) => <Go key={d} to="devices" param={d}>Define {d}</Go>)}</div>
+      <div className="row" style={{ marginTop: 4 }}>{[...new Set([...e.publishers, receiver])].map((d) => <Go key={d} to="devices" param={d}>Open the ports of {d}</Go>)}</div>
     </Part>
   );
   return (

@@ -13,7 +13,7 @@ import { Panel } from '../ui';
 const TONE: Record<RouteResult, string> = { Compatible: 'ok', 'Definition missing': 'warn', 'Wiring missing': 'warn', Incompatible: 'error' };
 /** The same pair as on the catalogues: only what is needed here, or a complete record. */
 const QUICK_BUS = 'Quick add a bus: only what this route needs';
-const actionText = (t: SetupTarget, known: boolean) => (t.screen === 'lru' ? (known ? `Define ${t.device}` : `Quick add ${t.device}: only what this route needs`) : t.screen === 'connect' ? 'Choose a connection' : t.bus ? `Complete ${t.bus}` : QUICK_BUS);
+const actionText = (t: SetupTarget, known: boolean) => (t.screen === 'lru' ? (known ? `Open the ports of ${t.device}` : `Quick add ${t.device}: only what this route needs`) : t.screen === 'connect' ? 'Choose a connection' : t.bus ? `Complete ${t.bus}` : QUICK_BUS);
 
 interface Props {
   publisher: string;

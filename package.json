@@ -115,7 +115,7 @@
       },
       {
         "command": "icdWorkbench.definePhysicalInterface",
-        "title": "ICD Workbench: Define Physical Interface"
+        "title": "ICD Workbench: Open Ports of LRU"
       },
       {
         "command": "icdWorkbench.prepareRelease",

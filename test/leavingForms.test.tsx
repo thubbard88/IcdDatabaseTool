@@ -380,7 +380,7 @@ describe('the rule', () => {
   it('asks before another type, method or bus type takes the place of the open one', () => {
     show({ ...shared(), samplingMethods: [{ id: 'mine', label: 'Mine', summary: '', delay: { nominal: 1, worst: 1 }, error: { order: 1, nominal: 1, worst: 1 } }] }, 'devices');
     press('LRU types');
-    press('New type');
+    press('New LRU type');
     type(/^Name|^Type name/, 'Typed by hand');
     asksFor(() => press('Edit ADC-500'), /^Name|^Type name/, 'Typed by hand');
     act(() => navigate('timing'));
@@ -393,7 +393,7 @@ describe('the rule', () => {
     press('Define a bus type');
     type('Bus type name', 'Typed by hand');
     press(QUICK_ADD);
-    asksFor(() => press('New bus type'), 'Bus type name', 'Typed by hand');
+    asksFor(() => press('Define a bus type'), 'Bus type name', 'Typed by hand');
     type('Bus type name', 'Typed by hand');
     asksFor(() => press('Define a bus type'), 'Bus type name', 'Typed by hand');
   });

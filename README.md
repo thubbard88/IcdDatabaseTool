@@ -108,7 +108,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | **ICD Workbench: Show Unassigned Signals** | Opens Signals on those that are in no message |
 | **ICD Workbench: Generate Latency Report** | Opens Timing with the report, to choose what it covers and save it |
 | **ICD Workbench: Compare with Baseline** | Asks for a baseline and compares the working copy with it |
-| **ICD Workbench: Define Physical Interface** | Asks for an LRU and opens its ports, where its LRU type is defined |
+| **ICD Workbench: Open Ports of LRU** | Asks for an LRU and opens its ports, where its LRU type is defined |
 | **ICD Workbench: Prepare Release** | Starts the guided release, or goes on with one that is not finished |
 
 Open, Choose Data Folder, Connect to Database and Refresh are also buttons at the top of the side bar. Copy Project is in the **...** menu there. All of them can be run while the workbench is closed.

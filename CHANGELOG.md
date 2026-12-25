@@ -25,6 +25,7 @@
 - The two modes of Routing are **View** and **Edit**. A finding that was opened and not settled says **Looked at, still open**.
 - A bus that is not settled is marked **Provisional**, not Draft.
 - A message with no frame says **Without a frame yet**, a copy of generated code that is not complete is an **incomplete copy**, and the texts on Requirements are **proposed texts**.
+- A button that opens the ports of an LRU says **Open the ports of**, and the command **Define Physical Interface** is now **Open Ports of LRU**.
 
 ## 0.0.25
 
