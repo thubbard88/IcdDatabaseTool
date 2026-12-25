@@ -3,7 +3,7 @@ import type { InstanceDesign } from '../model/instances';
 import type { StoredProject } from './storedProject';
 import { saysPath, tidied } from '../model/integration';
 import { checkFormat } from './jsonFiles';
-import { RECORD_PARTS, tell, tooLong, workingCopy } from './acts';
+import { deepText, RECORD_PARTS, tell, tooDeep, tooLong, workingCopy } from './acts';
 import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
@@ -432,6 +432,8 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     const bad = unstorable(acts.map((a): Part => ({ name: a.kind === 'commit' ? `The commit ${a.record.rev}` : a.kind === 'decide' ? 'The accepted warning' : a.kind === 'release' ? 'The release' : 'The approval', kind: 'value', value: JSON.stringify(a) })), {});
     if (bad) throw new Error(`Nothing was written. ${bad} holds a character that a PostgreSQL database cannot store (NUL, or half of a two-part character). Remove it and save again.`);
     for (const a of acts) { const long = tooLong(a, held.content.committed); if (long) throw new Error(`Nothing was written. ${long}`); }
+    const deep = edits && Object.entries(workingCopy(edit)).find(([, v]) => tooDeep(v))?.[0];
+    if (deep) throw new Error(`Nothing was written. ${deepText(`Something in "${deep}"`)} Your edits are still in the workbench.`);
     await c.query('savepoint before');
     try {
       // Before the acts: whoever wrote the edits of a commit is an author of it, and not of the next one.

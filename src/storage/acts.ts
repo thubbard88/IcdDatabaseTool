@@ -41,6 +41,8 @@ export const LIMITS = {
   reason: 10_000,
   /** A label, an ID, the name of an approval. */
   name: 200,
+  /** Which warning it is. It is in every list of events. */
+  finding: 10_000,
   /** What is said about one warning, or about what the checks found, as JSON. */
   record: 1_000_000,
   /** How many approvals can be asked for. */
@@ -48,11 +50,37 @@ export const LIMITS = {
   design: 200_000_000,
   /** A commit with its list of changes: this, and so many times the design before and after it. */
   changes: 5_000_000, changesTimes: 6,
+  /**
+   * How deep a record can be nested. The known fields of a design go 17 deep, and the examples 14. The page and the extension
+   * cannot take a project apart any more from about 2,300 on (measured with Node, whose stack is as large as that of the
+   * editor), so one deeper record would keep everybody from opening it.
+   */
+  depth: 64,
 } as const;
 /** "at most 10,000", for "can have … characters". */
 export const said = (n: number) => `at most ${n.toLocaleString('en-US')}`;
 
-/** What of an act is longer than a governed project takes, as the server would say it, and how long it is. */
+/** Characters that people do not see, or cannot tell from a plain space. */
+const UNSEEN: [from: number, to: number][] = [[0x1, 0x1f], [0x7f, 0xa0], [0xad, 0xad], [0x34f, 0x34f], [0x61c, 0x61c], [0x115f, 0x1160], [0x1680, 0x1680], [0x17b4, 0x17b5], [0x180b, 0x180f], [0x2000, 0x200f], [0x2028, 0x202f],
+  [0x205f, 0x206f], [0x2800, 0x2800], [0x3000, 0x3000], [0x3164, 0x3164], [0xfe00, 0xfe0f], [0xfeff, 0xfeff], [0xffa0, 0xffa0], [0xfff0, 0xfffc], [0x1d173, 0x1d17a], [0xe0000, 0xe0fff]];
+const ranges = (of: (code: number) => string) => UNSEEN.map(([a, b]) => (a === b ? of(a) : `${of(a)}-${of(b)}`)).join('');
+/** The same characters in a regular expression of PostgreSQL, within E''. */
+export const UNSEEN_SQL = ranges((c) => (c > 0xffff ? `\\\\U${c.toString(16).padStart(8, '0')}` : `\\\\u${c.toString(16).padStart(4, '0')}`));
+const HIDDEN = new RegExp(`[${ranges((c) => `\\u{${c.toString(16)}}`)}]`, 'u');
+/** Text that people tell apart by looking at it, as the server asks for in a label and in the name of an approval. */
+export const visible = (text: string): boolean => text !== '' && text === text.trim() && !HIDDEN.test(text);
+/** Text without a single character that people see. */
+export const blank = (text: string): boolean => [...text].every((c) => c === ' ' || HIDDEN.test(c));
+
+/** Whether anything lies deeper in a value than a governed project takes. Looks no further than that. */
+export function tooDeep(value: unknown, left: number = LIMITS.depth): boolean {
+  if (left <= 0) return true;
+  return typeof value === 'object' && value !== null && Object.values(value).some((x) => tooDeep(x, left - 1));
+}
+/** As the server says it too. */
+export const deepText = (what: string) => `${what} is nested deeper than the ${LIMITS.depth} levels that a governed project takes.`;
+
+/** What of an act is longer or deeper than a governed project takes, or cannot be seen, as the server would say it, and how long it is. */
 export function tooLong(act: Act, committed: unknown): string | undefined {
   const over = (what: string, text: unknown, most: number) => (typeof text === 'string' && text.length > most ? `${what} can have ${said(most)} characters, and this one has ${text.length.toLocaleString('en-US')}. Shorten it.` : undefined);
   const size = (x: unknown) => JSON.stringify(x)?.length ?? 0;
@@ -61,11 +89,13 @@ export function tooLong(act: Act, committed: unknown): string | undefined {
       const { message, id, rev } = act.record;
       const [design, record] = [size(act.design), size(act.record)];
       return over('The message of a commit', message, LIMITS.message) ?? over('The ID of a commit', id, LIMITS.name) ?? over('The label of a commit', rev, LIMITS.name)
+        ?? (typeof rev === 'string' && !visible(rev) ? 'The label of a commit cannot hold characters that cannot be seen.' : undefined)
+        ?? (tooDeep(act.design) || tooDeep(act.record) ? deepText('Something in the commit') : undefined)
         ?? (design > LIMITS.design ? 'The design is larger than a governed project takes.' : undefined)
         ?? (record > LIMITS.changes + LIMITS.changesTimes * (design + size(committed)) ? 'The commit says far more about its changes than the design holds.' : undefined);
     }
-    case 'decide': return over('A reason', act.decision.reason, LIMITS.reason) ?? (size(act.decision) > LIMITS.record ? 'What is said about the warning is longer than a governed project takes.' : undefined);
-    case 'release': return over('The label of a release', act.release.label, LIMITS.name) ?? over('The label of a release', act.next, LIMITS.name);
+    case 'decide': return over('A reason', act.decision.reason, LIMITS.reason) ?? over('The name of a warning', act.about, LIMITS.finding) ?? (tooDeep(act.decision) ? deepText('What is said about the warning') : undefined) ?? (size(act.decision) > LIMITS.record ? 'What is said about the warning is longer than a governed project takes.' : undefined);
+    case 'release': return over('The label of a release', act.release.label, LIMITS.name) ?? over('The label of a release', act.next, LIMITS.name) ?? (tooDeep(act.release.validation) ? deepText('What the checks found') : undefined);
     default: return undefined;
   }
 }

@@ -1,4 +1,4 @@
-import { LIMITS, RECORD_PARTS, said } from './acts';
+import { deepText, LIMITS, RECORD_PARTS, said, UNSEEN_SQL } from './acts';
 import { isOptional, STORED_KEYS } from './checked';
 import { INTEGRATION_FORMAT } from './integrationFiles';
 import { FORM } from './names';
@@ -51,12 +51,12 @@ const SHAPES = once({
 const REFERENCE = STEPS.join('\n').replaceAll(SCHEMA, 'icd_expected');
 
 /** Whether the part `x` of a project can be read, and whether the row `x` of a table can, which holds the collection `t.key` in the form `t.form`. */
-const PART_READS = `case x.kind when 'value' then known -> 'parts' -> x.name is null and x.value::text is json with unique keys or icd_governed.readable(x.value, known -> 'parts' -> x.name)
+const PART_READS = `case x.kind when 'value' then known -> 'parts' -> x.name is null and icd_governed.sound(x.value) or icd_governed.readable(x.value, known -> 'parts' -> x.name)
           else x.kind is not distinct from known -> 'tables' -> x.name ->> 'form' end`;
 const ROW_READS = `icd_governed.readable(case t.form when 'map' then json_build_object(x.record, x.data) when 'revised' then json_build_array(json_build_object('id', x.data -> 'of', 'revisions', json_build_array(x.data -> 'revision'))) else json_build_array(x.data) end, known -> 'parts' -> t.key)`;
 const INTEGRATION_READS = `case x.kind
-        when 'format' then coalesce(x.data ->> 'format' ~ '^[1-9][0-9]{0,8}$' and json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::integer <= ${INTEGRATION_FORMAT}, false)
-        else known -> 'integration' -> x.kind is null or x.data ->> 'id' is not distinct from x.id and icd_governed.readable(x.data, known -> 'integration' -> x.kind) end`;
+        when 'format' then coalesce(x.data ->> 'format' ~ '^[1-9][0-9]{0,8}$' and json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::integer <= ${INTEGRATION_FORMAT} and icd_governed.sound(x.data), false)
+        else known -> 'integration' -> x.kind is null and icd_governed.sound(x.data) or x.data ->> 'id' is not distinct from x.id and icd_governed.readable(x.data, known -> 'integration' -> x.kind) end`;
 /**
  * How a script for an administrator begins. Whoever made the tables may have left something in the database that runs as soon as an
  * administrator names it, so names of the server are looked for in the server alone, and nothing is read or called before it is known
@@ -80,6 +80,11 @@ export const LOOK_AT_OWNERS = `select format('%s belongs to %s', x.name, pg_get_
   if bad is not null then raise exception 'There is a schema icd_governed, but % instead of icd_owner. So this is not the protection as ICD Workbench makes it. Nothing in it was run. Find out who made it. Nothing was changed.', bad; end if;`;
 /** All that the tables of today consist of, to hold on to by name. */
 const HELD = ['meta', 'projects', 'project_parts', ...Object.values(TABLES).map((t) => t.table), 'integration_records', 'message_signals', 'routing', 'ports', 'frames', 'frame_fields', 'published_messages'].map((t) => `${SCHEMA}.${t}`).join(', ');
+/** What holds for every value `v` that is kept, whatever it is: a key only once, as the sum would count both and the program takes the last, no number or text that the program could not hold, and nothing nested so deep that it could not take it apart. */
+const SOUND = `v::text is json with unique keys and not jsonb_path_exists(v::jsonb, 'strict $.**{${LIMITS.depth} to last}')
+    and not jsonb_path_exists(v::jsonb, '$.** ? (@.type() == "number" && (@ > 1.7976931348623157e308 || @ < -1.7976931348623157e308))')`;
+/** How many refusals of one account are written down within a minute. */
+const REFUSALS = 60;
 /** What a refusal is called within the functions. */
 const REFUSED = 'ICD01';
 
@@ -225,6 +230,7 @@ create table icd_governed.refused (
   why text not null
 );
 create index on icd_governed.refused (project_id, number);
+create index on icd_governed.refused (project_id, login_id, at collate "C");
 
 -- Who wrote to the working copy, until a commit holds all that is in it. One that leaves edits out leaves their authors here.
 create table icd_governed.contributors (
@@ -343,12 +349,23 @@ begin
   return false;
 end $$;
 
--- A value as it came in. Beside its shape: a key only once, as the sum would count both and the program takes the last, and no number
--- or text that the program could not hold.
+-- What holds for any value that is kept: a key only once, as the sum would count both and the program takes the last, no number or text
+-- that the program could not hold, and no more than ${LIMITS.depth} levels, as from some thousand on the program could not take it apart.
+create function icd_governed.sound(v json) returns boolean language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
+begin
+  return v is not null and ${SOUND};
+exception when others then return false;
+end $$;
+-- Only for a refusal to say so.
+create function icd_governed.too_deep(v json) returns boolean language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
+begin
+  return coalesce(jsonb_path_exists(v::jsonb, 'strict $.**{${LIMITS.depth} to last}'), false);
+exception when statement_too_complex then return true; when others then return false;
+end $$;
+-- The same as sound(), and that it has its shape.
 create function icd_governed.readable(v json, s jsonb) returns boolean language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
 begin
-  return v is not null and s is not null and v::text is json with unique keys
-    and not jsonb_path_exists(v::jsonb, '$.** ? (@.type() == "number" && (@ > 1.7976931348623157e308 || @ < -1.7976931348623157e308))') and icd_governed.fits(v::jsonb, s);
+  return v is not null and s is not null and ${SOUND} and icd_governed.fits(v::jsonb, s);
 exception when others then return false;
 end $$;
 
@@ -359,7 +376,11 @@ $$;
 -- Text that people tell apart by looking at it: no control characters, no space but the plain one, nothing that is not seen. Letters of
 -- two alphabets that look alike are not found out.
 create function icd_governed.visible(t text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
-  select coalesce(t, '') <> '' and t = btrim(t) and t !~ E'[\\u0001-\\u001f\\u007f-\\u00a0\\u00ad\\u034f\\u061c\\u115f\\u1160\\u1680\\u17b4\\u17b5\\u180b-\\u180f\\u2000-\\u200f\\u2028-\\u202f\\u205f-\\u206f\\u2800\\u3000\\u3164\\ufe00-\\ufe0f\\ufeff\\uffa0\\ufff0-\\ufffc\\U0001d173-\\U0001d17a\\U000e0000-\\U000e0fff]'
+  select coalesce(t, '') <> '' and t = btrim(t) and t !~ E'[${UNSEEN_SQL}]'
+$$;
+-- Text without a single character that people see.
+create function icd_governed.blank(t text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select coalesce(regexp_replace(t, E'[ ${UNSEEN_SQL}]', '', 'g'), '') = ''
 $$;
 -- The same for two texts that are written differently and look the same: capitals, full-width letters, several spaces.
 create function icd_governed.look(t text) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$
@@ -425,6 +446,10 @@ begin
   end loop;
   select format('the row "%s" of the table integration_records', x.id) into bad from icd_workbench.integration_records x where x.project_id = p and not ${INTEGRATION_READS} limit 1;
   if bad is not null then return bad; end if;
+  -- One that a release could name and would not find.
+  select format('the row "%s" of the table dispositions', x.record) into bad from icd_workbench.dispositions x where x.project_id = p and (x.record is distinct from x.data ->> 'finding'
+    or x.copy <> 0 and not exists (select from icd_workbench.dispositions y where y.project_id = p and y.record = x.record and y.copy = 0)) limit 1;
+  if bad is not null then return bad; end if;
   bad := icd_governed.twice(p);
   return case when bad is not null then format('the LRU "%s", which is there twice, in the table devices', bad) end;
 end $$;
@@ -470,8 +495,12 @@ end $$;
 -- An error would undo the record of the attempt, so a refusal is an answer.
 create function icd_governed.refused_act(p bigint, what text, reason text) returns json language plpgsql set search_path = pg_catalog, pg_temp as $$
 begin
+  -- At most ${REFUSALS} of an account within a minute, so that nobody buries those of others. The answer is the same either way.
   insert into icd_governed.refused (project_id, at, login, login_id, signed_in, tried, why)
-    select p, to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), rolname, oid::bigint, system_user, what, reason from pg_catalog.pg_roles where rolname = session_user;
+    select p, to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), a.rolname, a.oid::bigint, system_user, what, reason || case when n.n = ${REFUSALS - 1} then ' (Further refusals of this account within a minute are not written down.)' else '' end
+    from pg_catalog.pg_roles a cross join lateral (select count(*) as n from icd_governed.refused r where r.project_id = p and r.login_id = a.oid::bigint
+      and r.at collate "C" > to_char((clock_timestamp() - interval '1 minute') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) n
+    where a.rolname = session_user and n.n < ${REFUSALS};
   return json_build_object('ok', false, 'why', case when icd_governed.may(p, 'read') then reason else 'There is no such project for this account.' end);
 end $$;
 
@@ -571,6 +600,8 @@ begin
       when length(content::text) > ${LIMITS.design} then 'The design is larger than a governed project takes.'
       when length(history_record ->> 'message') > ${LIMITS.message} then 'The message of a commit can have ${said(LIMITS.message)} characters.'
       when greatest(length(history_record ->> 'id'), length(history_record ->> 'rev')) > ${LIMITS.name} then 'The ID and the label of a commit can have ${said(LIMITS.name)} characters.'
+      when history_record ->> 'rev' <> '' and not icd_governed.visible(history_record ->> 'rev') or history_record ->> 'id' <> '' and not icd_governed.visible(history_record ->> 'id') then 'The ID and the label of a commit cannot hold characters that cannot be seen.'
+      when icd_governed.too_deep(content) or icd_governed.too_deep(history_record) then '${deepText('Something in the commit')}'
       when length(history_record::text) > ${LIMITS.changes} + ${LIMITS.changesTimes} * (length(content::text) + length(was::text)) then 'The commit says far more about its changes than the design holds.'
       when not icd_governed.is_design(content) then 'There is no design to commit.'
       when not icd_governed.readable(history_record, shape) or coalesce(history_record ->> 'id', '') = '' or json_typeof(history_record -> 'format') is distinct from 'number' or (history_record ->> 'format')::numeric <> ${FORM} then 'The commit is not one that ICD Workbench can read. It needs an ID, a label, a message and the form ${FORM}.'
@@ -649,7 +680,7 @@ begin
     why := case
       when s.project_id is null or not (icd_governed.may(p, 'manage') or coalesce(given.login = session_user and icd_governed.may(p, 'review', given.data ->> 'role'), false)) then 'This account may not revoke this approval.'
       when given.number is null then 'There is no such approval.'
-      when coalesce(btrim(reason), '') = '' then 'Give a reason.'
+      when icd_governed.blank(reason) then 'Give a reason.'
       when length(reason) > ${LIMITS.reason} then 'A reason can have ${said(LIMITS.reason)} characters.'
       when exists (select from icd_governed.events r where r.project_id = p and r.action = 'revoke' and (r.data ->> 'approval')::bigint = approval) then 'It is revoked already.'
     end;
@@ -686,10 +717,11 @@ begin
       when missing is not null then 'These approvals are missing: ' || missing || '.'
       when greatest(length(release_label), length(next_label)) > ${LIMITS.name} then 'The label of a release can have ${said(LIMITS.name)} characters.'
       when not icd_governed.visible(release_label) then 'Give the release a label, without characters that cannot be seen.'
+      when icd_governed.too_deep(validation) then '${deepText('What the checks found')}'
       when not icd_governed.readable(validation, icd_governed.shapes() -> 'validation') or generator is null then 'Say what the checks found, and which program made the release.'
       when length(generator) > ${LIMITS.name} or length((validation::jsonb - 'decisions')::text) > ${LIMITS.record}
         or (select count(*) > count(distinct x ->> 'finding') from json_array_elements(coalesce(validation -> 'decisions', '[]')) x) then 'What the checks found is longer than a release takes.'
-      when exists (select from json_array_elements(coalesce(validation -> 'decisions', '[]')) x where not exists (select from icd_workbench.dispositions d where d.project_id = p and d.record = x ->> 'finding')) then 'What the checks found names a warning that nobody accepted.'
+      when exists (select from json_array_elements(coalesce(validation -> 'decisions', '[]')) x where not exists (select from icd_workbench.dispositions d where d.project_id = p and d.record = x ->> 'finding' and d.copy = 0)) then 'What the checks found names a warning that nobody accepted.'
       when exists (select from icd_workbench.baselines b where b.project_id = p and icd_governed.look(b.record) = icd_governed.look(release_label)) then 'This label was used before.'
       when icd_governed.checksum(content) is distinct from s.checksum then 'The committed design was changed without a commit.'
     end;
@@ -728,7 +760,9 @@ begin
       when s.project_id is null or not icd_governed.may(p, 'edit') then 'This account may not edit.'
       when length(reason) > ${LIMITS.reason} then 'A reason can have ${said(LIMITS.reason)} characters.'
       when length(decision::text) > ${LIMITS.record} then 'What is said about the warning is longer than a governed project takes.'
-      when coalesce(about, '') = '' or coalesce(btrim(reason), '') = '' or decision is not null and (not icd_governed.readable(decision, icd_governed.shapes() -> 'parts' -> 'dispositions' -> 'list') or (decision ->> 'finding') is distinct from about) then 'Say what is decided, and why.'
+      when decision is not null and length(about) > ${LIMITS.finding} then 'The name of a warning can have ${said(LIMITS.finding)} characters.'
+      when icd_governed.too_deep(decision) then '${deepText('What is said about the warning')}'
+      when coalesce(about, '') = '' or icd_governed.blank(reason) or decision is not null and (not icd_governed.readable(decision, icd_governed.shapes() -> 'parts' -> 'dispositions' -> 'list') or (decision ->> 'finding') is distinct from about) then 'Say what is decided, and why.'
     end;
     if why is not null then perform icd_governed.refuse(why); end if;
     if decision is not null then decision := icd_governed.signed(decision, 'reviewer', 'date'); end if;
@@ -756,7 +790,7 @@ begin
     why := case
       when s.project_id is null or not icd_governed.may(p, 'manage') then 'This account may not change the rules.'
       when length(reason) > ${LIMITS.reason} then 'A reason can have ${said(LIMITS.reason)} characters.'
-      when not icd_governed.are_roles(roles) or allow_self is null or coalesce(btrim(reason), '') = '' then 'Name at least one approval and at most ${LIMITS.roles}, each by another name of at most ${said(LIMITS.name)} characters and without characters that cannot be seen, and give a reason.'
+      when not icd_governed.are_roles(roles) or allow_self is null or icd_governed.blank(reason) then 'Name at least one approval and at most ${LIMITS.roles}, each by another name of at most ${said(LIMITS.name)} characters and without characters that cannot be seen, and give a reason.'
     end;
     if why is not null then perform icd_governed.refuse(why); end if;
     update icd_governed.projects set policy_no = policy_no + 1, required = roles, self_approval = allow_self where project_id = p;
@@ -783,7 +817,9 @@ begin
     why := case
       when s.project_id is null or not icd_governed.may(p, 'manage') then 'This account may not give or take rights.'
       when length(reason) > ${LIMITS.reason} then 'A reason can have ${said(LIMITS.reason)} characters.'
-      when who is null or give is null or coalesce(btrim(reason), '') = '' or wanted is null or wanted not in ('read', 'edit', 'review', 'release', 'manage') or (wanted = 'review') <> (as_role <> '') or length(as_role) > ${LIMITS.name} then 'Say which right, and why.'
+      when who is null or give is null or icd_governed.blank(reason) or wanted is null or wanted not in ('read', 'edit', 'review', 'release', 'manage') or (wanted = 'review') <> (as_role <> '') or length(as_role) > ${LIMITS.name} then 'Say which right, and why.'
+      when give and as_role <> '' and not icd_governed.visible(as_role) then 'The name of the approval holds a character that cannot be seen.'
+      when not give and not exists (select from icd_governed.rights r where r.project_id = p and r.login = who and r.what = wanted and r.role = as_role) then 'The account does not have this right.'
       when give and (a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid)) then 'This account cannot have rights here.'
       when not give and wanted = 'manage' and not exists (select from icd_governed.rights r join pg_catalog.pg_roles x on x.oid = r.login_id and x.rolname = r.login
         where r.project_id = p and r.what = 'manage' and r.login <> who and x.rolcanlogin and coalesce(x.rolvaliduntil > now(), true) and not icd_governed.above(x.oid)) then 'A governed project needs a project manager. Give someone else that right first.'
@@ -817,7 +853,7 @@ begin
   -- Of a record that cannot be read nobody could open the project, and nobody could take it out any more.
   bad := icd_governed.unreadable(p);
   if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
-  if not icd_governed.are_roles(roles) or allow_self is null or coalesce(btrim(reason), '') = '' then raise exception 'Name at least one approval, say whether people may approve their own work, and give a reason.'; end if;
+  if not icd_governed.are_roles(roles) or allow_self is null or icd_governed.blank(reason) then raise exception 'Name at least one approval, say whether people may approve their own work, and give a reason.'; end if;
   select * into a from pg_catalog.pg_roles r where r.rolname = manager;
   if a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid) then raise exception 'The account % cannot be the project manager: it does not exist, cannot sign in, or is above the rules.', manager; end if;
   -- The parts that say where the records are. One that is not there yet would leave the records unread.

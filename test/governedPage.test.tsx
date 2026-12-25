@@ -320,9 +320,9 @@ describe('what the screens say', () => {
   });
 
   it('holds back what the server would refuse', () => {
-    expect([reasonProblem(' '), reasonProblem('x'), reasonProblem('x'.repeat(10_001))]).toEqual([expect.stringContaining('Give a reason'), undefined, expect.stringContaining('at most 10,000')]);
+    expect([reasonProblem('\u00a0\u200b'), reasonProblem(' '), reasonProblem('x'), reasonProblem('x'.repeat(10_001))]).toEqual([expect.stringContaining('Give a reason'), expect.stringContaining('Give a reason'), undefined, expect.stringContaining('at most 10,000')]);
     expect(['A'].map(() => rolesProblem(['A', 'B']))).toEqual([undefined]);
-    for (const bad of [[], ['A', 'a '], [' '], ['x'.repeat(201)], Array.from({ length: 51 }, (_, i) => `${i}`)]) expect(rolesProblem(bad)).toBeTruthy();
+    for (const bad of [[], ['A', 'a '], [' '], ['A\u200b'], ['x'.repeat(201)], Array.from({ length: 51 }, (_, i) => `${i}`)]) expect(rolesProblem(bad)).toBeTruthy();
   });
 
   it('asks for a release of what was reviewed, with what the checks find', () => {

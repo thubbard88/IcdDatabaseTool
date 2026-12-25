@@ -2,7 +2,7 @@ import type { Answer, Governed, GovernedAct, GovernedEvent, HeldRight, Question,
 import { checksum } from '../model/keys';
 import type { InstanceDesign } from '../model/instances';
 import type { ApprovalRecord, Baseline } from '../model/types';
-import { withStates, workingCopy, type Act } from './acts';
+import { deepText, tooDeep, withStates, workingCopy, type Act } from './acts';
 import { GOVERNED, GOVERNED_FROM, PROTECTION_FORMAT } from './postgresProtection';
 import type { Connection } from './postgresRepository';
 import type { Content } from './postgresRows';
@@ -97,12 +97,16 @@ export async function carryOut(c: Connection, s: Standing, act: GovernedAct, com
   switch (act.kind) {
     case 'approve': return call(c, 0, 'approve', s.project, s.commit, checksum(committed), s.policy, s.decisions, act.role);
     case 'revoke': return call(c, 0, 'revoke_approval', s.project, act.event, act.reason);
-    case 'release': return call(c, 0, 'release', s.project, s.commit, checksum(committed), s.policy, act.release.label, JSON.stringify(act.release.validation ?? null), act.release.generator ?? null, act.next ?? null);
+    case 'release':
+      if (tooDeep(act.release.validation)) throw new ActRefused(0, deepText('What the checks found'));
+      return call(c, 0, 'release', s.project, s.commit, checksum(committed), s.policy, act.release.label, JSON.stringify(act.release.validation ?? null), act.release.generator ?? null, act.next ?? null);
     case 'withdraw': return call(c, 0, 'decide', s.project, act.finding, null, act.reason);
     case 'right': return call(c, 0, 'set_right', s.project, act.account, act.right, act.role ?? '', act.give, act.reason);
     case 'rules':
       if (act.seen !== s.policy) throw new ActRefused(0, 'The rules were changed by somebody else meanwhile. Look at them, and change them again.');
       return call(c, 0, 'set_policy', s.project, act.required, act.selfApproval, act.reason);
+    // A page of another version than the host. To say nothing would look as if it had been done.
+    default: throw new Error(`Nothing was written. This version of ICD Workbench does not know the action "${String((act as { kind?: unknown }).kind)}". Reload the window.`);
   }
 }
 

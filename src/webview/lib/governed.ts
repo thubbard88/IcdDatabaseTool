@@ -1,5 +1,5 @@
 import type { GivenApproval, Governed, GovernedAct, GovernedEvent, HeldRight, Refusal, Right, RightName } from '../../model/governed';
-import { LIMITS, said } from '../../storage/acts';
+import { blank, LIMITS, said, visible } from '../../storage/acts';
 import type { Project } from '../model/types';
 import { release, type Candidate } from './baselines';
 import { list } from './routing';
@@ -9,7 +9,7 @@ import { list } from './routing';
  * would refuse, and it can still refuse what is on. See "For the screens of step 5" in docs/design/governed-projects.md.
  */
 
-export const PROTECTED = 'This project is protected against changes by users: only the server records commits, approvals, releases and accepted warnings, each with the account that did it. The database administrator can still change everything.';
+export const PROTECTED = 'This project is protected against changes by users: since it is governed, only the server records commits, approvals, releases and accepted warnings, each with the account that did it. The database administrator can still change everything.';
 /** Beside a name that the server put there. */
 export const ACCOUNT = '(account checked by the server)';
 /** Beside any other name in a governed project: a typed name, also that of who last changed something. */
@@ -67,7 +67,7 @@ export function releaseAct(p: Project, seen: Candidate, label: string, g: Govern
 
 /** What is wrong with a reason, which stays for good. */
 export function reasonProblem(text: string): string | undefined {
-  if (!text.trim()) return 'Give a reason. It is recorded with your account.';
+  if (blank(text)) return 'Give a reason. It is recorded with your account.';
   return text.length > LIMITS.reason ? `A reason can have ${said(LIMITS.reason)} characters.` : undefined;
 }
 
@@ -75,6 +75,7 @@ export function rolesProblem(roles: string[]): string | undefined {
   if (!roles.length) return 'A governed project asks for at least one approval.';
   if (roles.length > LIMITS.roles) return `A project can ask for ${said(LIMITS.roles)} approvals.`;
   if (roles.some((r) => !r.trim())) return 'Give each approval a name.';
+  if (roles.some((r) => !visible(r.trim()))) return 'The name of an approval holds a character that cannot be seen.';
   if (roles.some((r) => r.length > LIMITS.name)) return `The name of an approval can have ${said(LIMITS.name)} characters.`;
   return new Set(roles.map((r) => r.trim().toLowerCase())).size < roles.length ? 'Two approvals have the same name.' : undefined;
 }
@@ -84,6 +85,9 @@ export const selfApprovalText = (on: boolean): string => (on ? 'People may appro
 /** What a change of the rules does, to say before it is made. */
 export const RULES_END = 'Changing the rules cancels every approval that was given for the design as it is now.';
 export const WITHDRAW_ENDS = 'Accepting a warning, or taking that back, cancels every approval that was given for the design as it is now.';
+
+/** Said before a right to approve is taken away: only commits, accepted warnings and rules cancel an approval. */
+export const TAKE_AWAY_ENDS = 'Approvals this account gave do not count without the right. They count again if the right is given back before a new commit, a change to the accepted warnings or a change to the rules. To end one for good, take back the approval.';
 
 /** What was done, as a sentence without who and when. */
 export function eventText(e: GovernedEvent): string {
