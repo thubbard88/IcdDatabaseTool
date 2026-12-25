@@ -129,7 +129,7 @@ A record from 0.0.28 or older has no path. It is read by one rule:
 | Several | **Not assigned.** Kept and shown above the rows it could belong to, with **Assign** |
 | One, and another that only a fault in the wiring takes away | **Not assigned**, as with several. The row says which one is missing and why |
 
-The last line is for a frame that has the signal, on a bus that the LRU has a port on, where the port does not fit the bus: ports for classic CAN on a bus that was made CAN FD. Such a path is no row, and Checks reports it. But the name may have been meant for it, so it goes to no other path by itself.
+The last line is for a frame that has the signal, on a bus that both ends have a port on, where the port of either end does not fit the bus: ports for classic CAN on a bus that was made CAN FD. For a value that is sent the ports of the receivers do not matter, since the path of a sender is its own frame. Such a path is no row, and Checks reports it. But the name may have been meant for it, so it goes to no other path by itself.
 
 Nobody is asked to convert, and nothing is rewritten for its own sake: a mass edit would change the checksum of every design and end its approvals. But a rule that is read anew each time would let a name slip to another bus when the only path is replaced. So the path is written at the edit that would change the answer:
 

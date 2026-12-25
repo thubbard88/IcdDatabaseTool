@@ -1,7 +1,9 @@
 import { recordsBehind } from '../../../storage/records';
 import type { Device, Project } from '../../model/types';
-import { pathsTo, sentBy } from '../connections';
+import { pathsTo, sendsBy, sentBy, takesBy } from '../connections';
+import { devicesWith, realizationsOf } from '../lookup';
 import { once } from '../once';
+import { endpointsOf, portLabel, receives, sends, wiringFaults, type Endpoint } from '../ports';
 import { withBusTypes } from '../protocols';
 import { carriersOf, portId } from './resolve/routes';
 import { idOf, keyOf, valuesOfDevice, type Value } from './resolve/values';
@@ -10,6 +12,10 @@ import { idOf, keyOf, valuesOfDevice, type Value } from './resolve/values';
  * The physical paths of a project (docs/design/signal-bindings.md, section 4): for each value of each LRU, the frames or
  * analog channels it is sent in, or those that bring it to each of its ports. Which values there are is that of the
  * resolver, which connections there are is that of connections.ts, and nothing here looks at a configuration.
+ *
+ * The project has to be in the form the program works on, with names. The stored form, the last commit among it, is
+ * refused: a bus is not found there by what refers to it, a port that does not fit it would pass, and paths that are
+ * none would be listed. Read it with `named` or `namedDesign` of storage/names.ts.
  */
 
 /** What names one path, in the words a record stores it in. `device` and `signalId` are permanent IDs. */
@@ -74,7 +80,11 @@ function pathsOf(p: Project, v: Value): SignalPath[] {
 const read = once((p: Project): { p: Project } => ({ p: p.records ? p : { ...p, records: recordsBehind(p) } }));
 
 /** By permanent ID and by name: a binding says the one, a flight software variable in memory the other. */
-const devices = once((p: Project) => new Map(p.devices.flatMap((d): [string, Device][] => [[d.id, d], [idOf(d), d]])));
+const devices = once((p: Project) => {
+  // Every way in comes through here. Only the stored form has a `name` beside the ID.
+  if (p.devices.some((d) => d.name !== undefined)) throw new Error('These paths cannot be listed: the project is in stored form, with IDs for names. Read it with named() or namedDesign() of storage/names.ts first.');
+  return new Map(p.devices.flatMap((d): [string, Device][] => [[d.id, d], [idOf(d), d]]));
+});
 
 interface OfLru {
   values: ValuePaths[];
@@ -115,7 +125,7 @@ export function pathsOfValue(p: Project, value: { device: string; signalId: stri
 }
 
 /** Every value of every LRU with its paths, in the order of the project. */
-export const pathsOfProject = (p: Project): ValuePaths[] => whole(p).values;
+export const pathsOfProject = (p: Project): ValuePaths[] => (devices(p), whole(p).values);
 const whole = once((p: Project) => ({ values: p.devices.flatMap((d) => pathsOfLru(p, idOf(d))) }));
 
 /** The path with this key, where the design has it. */
@@ -137,29 +147,71 @@ export interface NameRecord {
   target?: string;
 }
 
+/** A path that would be there, did the ports at both ends fit the bus. It is no row. */
+export interface Missing {
+  frameId: string;
+  bus: string;
+  /** As in SignalPath, but also for a value that is sent. */
+  port: string;
+  portName: string;
+  /** Why the port at fault does not fit, as Checks says it: this one, or that of the publisher at the other end. */
+  reason: string;
+}
+
 /** Where a record belongs. */
 export type Place =
   | { at: 'path'; path: SignalPath }
   /** It has a path that the design has not: it is set aside. */
   | { at: 'gone' }
   /** It has no path, and there is none it could have. */
-  | { at: 'none' }
-  /** It has no path, and could have any of these. */
-  | { at: 'several'; choices: SignalPath[] }
+  | { at: 'none'; missing?: Missing[] }
+  /**
+   * It has no path, and could have any of these. Also where there is one, and `missing` has others that a fault in the
+   * wiring takes away: the name may have been meant for one of those.
+   */
+  | { at: 'several'; choices: SignalPath[]; missing?: Missing[] }
   /** Nobody has chosen one, and it takes none by itself, however many there are. */
   | { at: 'unassigned'; choices: SignalPath[] };
 
 /**
- * The paths that a record without one could belong to: those of its LRU, signal and source. A variable that names no
- * source is for whoever shows it today (mappingFor in sources.ts), which can be a value that is received.
- * For such a variable the record has to be one of the project.
+ * The frames with a value that only the wiring keeps from being paths of it: that of a port of its LRU, or for a value
+ * that is received that of the publisher at the other end. Both ends have a port on the bus. A port that may not take
+ * part by design is no such fault: its direction, what its interface lets in, a port or path that is chosen.
  */
-function choicesFor(p: Project, record: NameRecord, signalId: string): SignalPath[] {
-  const values = ofLru(p, record.device)?.bySignal.get(signalId) ?? [];
+function missingOf(p: Project, v: Value, paths: SignalPath[]): (Missing & { transmission: string })[] {
+  const sent = v.subscription === undefined;
+  const faultsOf = (e: Endpoint) => (e.missing ? [`${portLabel(e)} refers to a port its LRU type does not have.`] : wiringFaults(p, e, e.bus));
+  return v.messages.flatMap(({ id }) => realizationsOf(p, id).flatMap((r) => {
+    const frames = carriersOf(p, r).filter((c) => c.signals.includes(v.signal.id));
+    if (!frames.length) return [];
+    const own = endpointsOf(p, v.device).filter((e) => e.bus === r.bus && (sent ? sends(e) && sendsBy(p, v.device, e, r) : receives(e) && takesBy(p, v.device, e, r)));
+    // What a sender sends is its own frame, whoever can take it.
+    const others = sent ? [] : devicesWith(p, id, 'P').flatMap((d) => endpointsOf(p, d).filter((e) => e.bus === r.bus && sends(e) && sendsBy(p, d, e, r))).map(faultsOf);
+    if (!sent && !others.length) return [];
+    // One publisher's port that is in order brings the frame.
+    const theirs = others.every((x) => x.length) ? others.flat() : [];
+    return own.flatMap((e) => {
+      const faults = [...faultsOf(e), ...theirs];
+      if (!faults.length) return [];
+      const port = portId(p, e);
+      return frames.filter((c) => !paths.some((x) => x.frameId === c.id && (sent || x.port === port)))
+        .map((c) => ({ frameId: c.id, bus: r.bus, port, portName: e.name, reason: [...new Set(faults)].join(' '), transmission: r.id }));
+    });
+  }));
+}
+
+/**
+ * The paths that a record without one could belong to: those of its LRU, signal and source, and those that are missing
+ * there. A variable that names no source is for whoever shows it today (mappingFor in sources.ts), which can be a value
+ * that is received. For such a variable the record has to be one of the project.
+ */
+function choicesFor(project: Project, record: NameRecord, signalId: string): { choices: SignalPath[]; missing: (Missing & { transmission: string })[] } {
+  const values = ofLru(project, record.device)?.bySignal.get(signalId) ?? [];
   const mine = record.target === undefined && record.subscriptionId === undefined
     ? values.filter((x) => x.value.row.mapping && !x.value.row.mapping.subscriptionId)
     : values.filter((x) => x.value.subscription === record.subscriptionId);
-  return mine.flatMap((x) => x.paths);
+  const { p } = read(project);
+  return { choices: mine.flatMap((x) => x.paths), missing: withBusTypes(p.busTypes, () => mine.flatMap((x) => missingOf(p, x.value, x.paths))) };
 }
 
 /** Where a record belongs. With `frameId` it says so itself; without, the one rule of section 4 reads it. */
@@ -171,16 +223,18 @@ export function placeOf(p: Project, record: NameRecord): Place {
     const path = device && ofLru(p, record.device)?.byKey.get(pathKey({ device: idOf(device), signalId, subscriptionId, frameId, port }));
     return path ? { at: 'path', path } : { at: 'gone' };
   }
-  let choices = choicesFor(p, record, signalId);
+  let { choices, missing } = choicesFor(p, record, signalId);
   if (record.unassigned) return { at: 'unassigned', choices };
-  if (record.via !== undefined && choices.length) {
+  if (record.via !== undefined && (choices.length || missing.length)) {
     const by = choices.filter((x) => x.transmission === record.via);
+    const lost = missing.filter((x) => x.transmission === record.via);
     // A transmission that does not bring it leaves the choice to a person, also among one.
-    if (!by.length) return { at: 'unassigned', choices };
-    choices = by;
+    if (!by.length && !lost.length) return { at: 'unassigned', choices };
+    [choices, missing] = [by, lost];
   }
-  if (!choices.length) return { at: 'none' };
-  return choices.length === 1 ? { at: 'path', path: choices[0] } : { at: 'several', choices };
+  const less = missing.length ? { missing: missing.map(({ transmission: _of, ...rest }) => rest) } : {};
+  if (!choices.length) return { at: 'none', ...less };
+  return choices.length === 1 && !missing.length ? { at: 'path', path: choices[0] } : { at: 'several', choices, ...less };
 }
 
 /** Records by where they belong. */
