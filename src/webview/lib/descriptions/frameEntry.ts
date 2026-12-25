@@ -18,6 +18,8 @@ export interface FrameRow {
   /** Empty: unsigned, or signed for a signal that goes below zero with no offset. */
   raw: '' | RawType;
   scale: string; offset: string;
+  /** Counts that a value of a frame that is changed never takes. They have no box. */
+  invalid?: string; reserved?: string;
 }
 export interface FrameDraft {
   address: string; rate: string; bytes: string;
@@ -25,6 +27,8 @@ export interface FrameDraft {
   byteOrder: '' | 'little' | 'big';
   /** How the start bits of a Motorola frame are counted: as in a DBC file (the default), or from the top bit of byte 0. */
   numbering?: 'dbc' | 'top';
+  /** The frame is there already, and nobody has said its byte order. */
+  orderOpen?: boolean;
   rows: FrameRow[]; message: MessagePick;
 }
 
@@ -104,7 +108,7 @@ export function enterFrame(p: Project, d: InstanceDesign, place: Place, x: Frame
       const numeric = isNumeric(s.type);
       return {
         signalId: s.id, frameId: id, raw: rawFor(row, s), start: motorolaStart(x, row.start), width: row.width.trim() || (s.type === 'bool' ? '1' : ''),
-        scale: numeric ? row.scale.trim() || (row.signal.id ? s.resolution ?? '' : '') : '1', offset: numeric ? row.offset.trim() || '0' : '0', invalid: '', reserved: '', basis: encodingBasis(s),
+        scale: numeric ? row.scale.trim() || (row.signal.id ? s.resolution ?? '' : '') : '1', offset: numeric ? row.offset.trim() || '0' : '0', invalid: row.invalid ?? '', reserved: row.reserved ?? '', basis: encodingBasis(s),
       };
     }),
   };

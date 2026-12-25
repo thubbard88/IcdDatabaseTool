@@ -27,7 +27,7 @@ import { signalById } from '../routing';
 /** Where it is entered. Without a revision, the description says only its ports so far, and the edit begins the rest. */
 export interface Place { type: DeviceType; port: PortType; revisionId?: string; /** Present where the unit expects it, and does not send it. */ expects?: Expects }
 /** A signal that exists, or with an empty ID a new one. */
-export interface SignalPick { id: string; form: SignalForm; /** Values of a new enumeration, as typed. */ values: string }
+export interface SignalPick { id: string; form: SignalForm; /** Values of a new enumeration, as typed. */ values: string; /** The signal that is there already, where a word or frame is changed. */ was?: string }
 /** A message that the description sends, or with an empty `output` a new one. */
 export interface MessagePick { output: string; name: string; subsystem: string; newSubsystem: string }
 export interface WordDraft {
@@ -37,6 +37,8 @@ export interface WordDraft {
   scale: string;
   signal: SignalPick;
   message: MessagePick;
+  /** The other flags of a word that is changed, with their bits. */
+  others?: { id: string; first: string; last: string }[];
 }
 
 /** Whether what goes through a port is sent in words, as ARINC 429 is. */
@@ -176,7 +178,7 @@ const said = (f: Frame, tag: string, bits: string, text: string): Frame => (!tex
 });
 
 /** A frame that says nothing of its signals carries all of the message. That is written down before the list changes, or it would seem to carry the new one too. */
-const explicit = (x: DefinitionContent): DefinitionContent =>
+export const explicit = (x: DefinitionContent): DefinitionContent =>
   ({ ...x, encodings: x.encodings.map((e) => (e.frames.length === 1 && !e.frames[0].signalIds ? { ...e, frames: [{ ...e.frames[0], signalIds: [...x.signalIds] }] } : e)) });
 
 export interface Entry {
