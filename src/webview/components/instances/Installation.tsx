@@ -243,7 +243,7 @@ const Needs = (props: PartProps) => <Panel title="Needs"><NeedsTable {...props} 
 export function NeedsTable({ view, project, device, run }: PartProps) {
   const rows = neededOf(view.design, device);
   return (
-    iv className="scroll-x">
+    <div className="scroll-x">
       <table className="t" aria-label="Needs" style={{ minWidth: 560 }}>
         <thead><tr><th scope="col">Input<Owner by="inherited" /></th><th scope="col">Source<Owner by="installation" /></th><th scope="col">Delivery</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
         <tbody>
