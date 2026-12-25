@@ -3,6 +3,7 @@ import type { ScreenProps } from '../App';
 import { DescriptionList } from '../components/descriptions/DescriptionList';
 import { DescriptionPage, SECTIONS } from '../components/descriptions/DescriptionPage';
 import { NEED_EDIT } from '../components/descriptions/Needs';
+import { ENTRY_EDIT } from '../components/descriptions/WordForm';
 import '../components/descriptions/descriptions.css';
 import { InterfaceEditor, NEW_INTERFACE } from '../components/instances/InterfaceEditor';
 import { TypeEditor } from '../components/interfaces/TypePanel';
@@ -37,8 +38,8 @@ export function Descriptions({ target }: ScreenProps) {
   const page = useArrival<HTMLDivElement>(target, fromLink() && (section === 'revisions' ? !x?.owner : named || target?.show === 'new'));
   const open = (t: Target | undefined, text = '') => { setSaid(text); setAdding(undefined); select(t); if (text) line.current?.focus(); };
   // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
-  const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT);
-  const add = (what: Adding | undefined) => leaving(() => setAdding(what), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT);
+  const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
+  const add = (what: Adding | undefined) => leaving(() => setAdding(what), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
   return (
     <Page>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
@@ -67,7 +68,8 @@ export function Descriptions({ target }: ScreenProps) {
               </Panel>
             </div>
           ) : x ? (
-            <DescriptionPage key={x.key} view={view} all={all} description={x} section={section}
+            <DescriptionPage // The first word of a description begins its specification, which changes its key and must not remake the page.
+              key={x.type && all.filter((y) => y.type === x.type).length === 1 ? x.type.id : x.key} view={view} all={all} description={x} section={section}
               revision={x.owner?.revisions.some((r) => r.id === target?.revision) ? target?.revision : undefined} onOpen={open}
               // An address of the part "LRU types" that names one opened its editor, and still does.
               editPorts={target?.type && !target.interface && !target.tab ? target : undefined} />
