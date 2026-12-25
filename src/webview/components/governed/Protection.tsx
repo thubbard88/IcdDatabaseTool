@@ -7,16 +7,22 @@ import { Go } from '../../lib/router';
 import { list } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { ChipGroup, Page, PageHead, Panel } from '../ui';
-import { ActButton, ActForm, useActOff, useSaid } from './Act';
+import { ActButton, ActForm, useActOff, useSaid, useTimesBack } from './Act';
 
 /** The page about the protection of a governed project, a part of Baselines. Everybody who can open the project sees all of it. */
 
+/** What rights and rules are, for when the server is away. */
+const CHANGED = 'changed here';
+
 type Got<K extends keyof Answers> = { answer?: Answers[K]; failed?: string };
 
-/** Asks again whenever `again` changes. With `keep` the last answer stays up until the next one is there. */
+/** Asks again whenever `again` changes, and what failed once the server is back. With `keep` the last answer stays up until the next one is there. */
 function useAsked<K extends 'protection' | 'rights'>(about: K, again: string, keep?: boolean): Got<K> {
   const { inquire } = useProject();
   const [got, setGot] = useState<Got<K>>({});
+  const back = useTimesBack();
+  const [retry, setRetry] = useState(0);
+  useEffect(() => { if (back && got.failed !== undefined) setRetry(back); }, [back]);
   useEffect(() => {
     let wanted = true;
     if (!keep) setGot({});
@@ -25,7 +31,7 @@ function useAsked<K extends 'protection' | 'rights'>(about: K, again: string, ke
       (e: Error) => { if (wanted) setGot({ failed: e.message }); },
     );
     return () => { wanted = false; };
-  }, [about, again, keep, inquire]);
+  }, [about, again, retry, keep, inquire]);
   return got;
 }
 
@@ -74,7 +80,7 @@ function State({ answer, failed }: Got<'protection'>) {
 const sameRight = (a: HeldRight, b: HeldRight) => a.account === b.account && a.right === b.right && a.role === b.role;
 
 function Rights({ g, answer, failed, onChanged }: Got<'rights'> & { g: Governed; onChanged: () => void }) {
-  const off = useActOff();
+  const off = useActOff(CHANGED);
   const [giving, setGiving] = useState(false);
   const [taking, setTaking] = useState<HeldRight>();
   const [say, said] = useSaid();
@@ -97,7 +103,7 @@ function Rights({ g, answer, failed, onChanged }: Got<'rights'> & { g: Governed;
                     </div>
                     {taking && sameRight(taking, r) && (
                       <ActForm
-                        label={`Take away ${rightText(r)} from ${account}`} confirm="Take away" reason why={not}
+                        label={`Take away ${rightText(r)} from ${account}`} confirm="Take away" reason why={not} done={CHANGED}
                         before={r.right === 'review' ? <p className="warn">{TAKE_AWAY_ENDS}</p> : r.right === 'manage' && account === g.account ? <p className="warn">You can then no longer change rights or rules.</p> : undefined}
                         act={(reason) => ({ act: { kind: 'right', account, right: r.right, role: r.right === 'review' ? r.role : undefined, give: false, reason } })}
                         onDone={() => { setTaking(undefined); say('Taken away.'); onChanged(); }} onCancel={() => setTaking(undefined)}
@@ -126,7 +132,7 @@ function Give({ g, onDone, onCancel }: { g: Governed; onDone: () => void; onCanc
   const role = roles.includes(chosen) ? chosen : roles[0];
   return (
     <ActForm
-      label="Give a right" confirm="Give the right" reason changed={account !== ''}
+      label="Give a right" confirm="Give the right" reason done={CHANGED} changed={account !== ''}
       why={manageBlocker(g) ?? (account.trim() ? undefined : 'Give the account, exactly as it signs in.')}
       act={(reason) => ({ act: { kind: 'right', account, right, role: right === 'review' ? role : undefined, give: true, reason } })}
       onDone={onDone} onCancel={onCancel}
@@ -148,7 +154,7 @@ function Nobody({ roles, held }: { roles: string[]; held?: HeldRight[] }) {
 }
 
 function Rules({ g, held, onChanged }: { g: Governed; held?: HeldRight[]; onChanged: () => void }) {
-  const off = useActOff();
+  const off = useActOff(CHANGED);
   const [editing, setEditing] = useState<Governed['rules']>();
   const [say, said] = useSaid();
   const not = manageBlocker(g);
@@ -174,7 +180,7 @@ function ChangeRules({ g, seen, held, onDone, onCancel }: { g: Governed; seen: G
   const same = self === seen.selfApproval && JSON.stringify(required) === JSON.stringify(seen.required);
   return (
     <ActForm
-      label="Change the rules" confirm="Confirm" reason changed={!same} before={<p className="warn">{RULES_END}</p>}
+      label="Change the rules" confirm="Confirm" reason done={CHANGED} changed={!same} before={<p className="warn">{RULES_END}</p>}
       why={manageBlocker(g) ?? rolesProblem(roles) ?? (same ? 'Nothing is changed.' : undefined)}
       act={(reason) => ({ act: { kind: 'rules', seen: seen.number, required, selfApproval: self, reason } })}
       onDone={onDone} onCancel={onCancel}
@@ -211,7 +217,7 @@ function Logs() {
 interface Line { number: number; at: string; account: string; said: string; reason?: string }
 
 function Log({ about }: { about: Tab }) {
-  const { inquire } = useProject();
+  const { inquire, project } = useProject();
   const [lines, setLines] = useState<Line[]>();
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState('');
@@ -222,7 +228,7 @@ function Log({ about }: { about: Tab }) {
       let older: boolean;
       if (about === 'events') {
         const answer = await inquire({ about, before });
-        [got, older] = [answer.list.map((e) => ({ ...e, said: eventText(e) })), answer.more];
+        [got, older] = [answer.list.map((e) => ({ ...e, said: eventText(e, project) })), answer.more];
       } else {
         const answer = await inquire({ about, before });
         [got, older] = [answer.list.map((r) => ({ ...r, said: refusalText(r) })), answer.more];
@@ -234,6 +240,9 @@ function Log({ about }: { about: Tab }) {
     }
   };
   useEffect(() => { void read(); }, []);
+  // What could not be read is asked for again once the server is back: the list, or the earlier part of it.
+  const back = useTimesBack();
+  useEffect(() => { if (back && failed) void read(lines?.at(-1)?.number); }, [back]);
   return (
     <>
       {!lines ? !failed && <p className="muted">Asking…</p> : !lines.length ? <p className="muted">None.</p> : (

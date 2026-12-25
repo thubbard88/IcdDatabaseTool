@@ -8,6 +8,7 @@ import { DEFAULT_CODEC } from '../../lib/codec/cCodec';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { CodecChoices } from '../WireCodecs';
 import { UntilChecked } from '../UntilChecked';
+import { UnsavedAccepted } from '../governed/UnsavedAccepted';
 import { AT_ONCE } from '../governed/Release';
 import { missingRoles } from '../../lib/governed';
 import type { Governed } from '../../../model/governed';
@@ -49,6 +50,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
             ...(working.length ? [['Working revisions', <span className="warn">{plural(working.length, 'revision')} in use {working.length === 1 ? 'is' : 'are'} not released. The baseline keeps an exact copy</span>] as [string, ReactNode]] : []),
             ['Earlier baselines', base.baselines.length ? `${list(base.baselines.map((x) => x.label))} ${base.baselines.length === 1 ? 'stays' : 'stay'} as released` : undefined],
           ]} />
+          {governed && <UnsavedAccepted project={base} saved={saved} />}
         </Panel>
 
         <Panel title="Files" note={`${wanted.length} of ${files.length} selected`}>

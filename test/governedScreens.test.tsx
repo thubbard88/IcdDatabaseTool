@@ -28,6 +28,8 @@ let refusal: string | undefined;
 let gate: Promise<void> | undefined;
 let tellChange: (s: Stored) => void;
 let tellError: (e: Error) => void;
+let tellFine: () => void;
+let tellAccess: (a: Access) => void;
 let running: Promise<unknown>[];
 let here: boolean;
 let now: ReturnType<typeof import('../src/webview/model/store').useProject>;
@@ -79,7 +81,7 @@ function server(): ProjectRepository {
       if (refusal) throw new Error(refusal);
       return { about: q.about, answer: answers[q.about]! } as never;
     },
-    watch: (onChange, onError) => { [tellChange, tellError] = [onChange, onError]; return { dispose: () => {} }; },
+    watch: (onChange, onError, onFine, onAccess) => { [tellChange, tellError, tellFine, tellAccess] = [onChange, onError, () => onFine!(false), onAccess!]; return { dispose: () => {} }; },
   };
 }
 
@@ -307,6 +309,44 @@ describe('approvals', () => {
     expect(acts).toHaveLength(1);
   });
 
+  it('says once that an approval no longer counts', async () => {
+    is.approvals = [approval({ event: 2, name: 'sam', counts: false, revision: 'r123' }), approval({ event: 6, name: 'sam', counts: false, revision: 'r123' }), approval({ event: 8, name: 'sam', counts: false, revision: 'r124' })];
+    await approvalsScreen();
+    expect(page().match(/sam approved r123\. It no longer counts\./g)).toHaveLength(1);
+    expect(page()).toContain('sam approved r124. It no longer counts.');
+  });
+
+  it('says in the bar what was refused when the form that asked is gone', async () => {
+    Object.assign(is, { rights: review('Systems') });
+    await open(baselines);
+    await press('Approve Systems');
+    let go!: () => void;
+    gate = new Promise((r) => { go = r; });
+    refusal = 'Systems is given already.';
+    fireEvent.click(button('Confirm approval'));
+    is.approvals = [approval()];
+    act(() => tellAccess(access()));
+    expect(screen.queryByRole('form')).toBeNull();
+    go();
+    await settled();
+    expect(now.notice).toBe('Systems is given already.');
+  });
+
+  it('keeps in the bar that nothing was approved, when the change that stopped it is found once more', async () => {
+    await approvalsScreen();
+    act(() => void now.update(describeSignal('mine')));
+    await press('Approve Systems');
+    put({ ...held.project, signals: held.project.signals.map((s, i) => (i === 1 ? { ...s, description: 'theirs' } : s)) });
+    await press('Confirm approval');
+    const said = /^Nothing was done\. The project changed meanwhile\. Look at what came in, and then try again\. The stored files changed\./;
+    expect(now.notice).toMatch(said);
+    expect(within(screen.getByRole('form')).getByRole('alert').textContent).toContain('Nothing was done.');
+    await act(async () => tellChange(stored()));
+    expect(now.notice).toMatch(said);
+    await press('Confirm approval');
+    expect([acts.length, now.notice]).toEqual([2, undefined]);
+  });
+
   it('are the same in Prepare a release', async () => {
     is.rights = review('Systems');
     await open(async () => {
@@ -376,6 +416,32 @@ describe('release', () => {
     await toLast();
     await press(`Release ${held.project.nextRelease}`);
     expect(acts.map((a) => a.kind === 'release' && [a.release.validation!.accepted, a.release.validation!.decisions])).toEqual([[0, []], [0, []]]);
+  });
+
+  it('says that an accepted warning which is not saved will not be recorded, and counts what will be', async () => {
+    releaser();
+    const [one, two] = runChecks(held.project).findings.filter((f) => f.level === 'Warning');
+    held.project = acceptWarning(held.project, one, 'meant', ME, THEN);
+    const accept = () => act(() => void now.update((p) => acceptWarning(p, two, 'this too', ME, THEN)));
+    const says = '1 accepted warning is not saved. A release records only what is saved. To have it in it, save first. That cancels the approvals';
+    await open(baselines);
+    expect(page()).not.toContain('not saved. A release');
+    accept();
+    expect(page()).toContain(says);
+    expect(page()).toContain(', 1 accepted with a reason');
+    cleanup();
+    await prepare();
+    accept();
+    await settled();
+    const again = screen.queryByRole('button', { name: 'Check against the project now' });
+    if (again) fireEvent.click(again);
+    await press('Continue');
+    expect(page()).toContain(says);
+    expect(page()).toContain('Accepted warnings1');
+    await press('Continue');
+    await press('Continue to review');
+    expect(page()).toContain(says);
+    expect(page()).toMatch(/open warnings?, 1 accepted/);
   });
 
   it('is off with the reason: the right, then the approvals, then what blocks any release', async () => {
@@ -603,6 +669,46 @@ describe('the page Protection', () => {
     expect(acts[2]).not.toHaveProperty('role', 'Safety');
   });
 
+  it('says while the server is away what cannot be done, and asks again once it is back', async () => {
+    refusal = 'No route.';
+    await protection();
+    expect(page()).toContain('The state of the protection could not be found out. No route.');
+    goOffline();
+    for (const name of ['Give a right', 'Change the rules']) expect(why(name)).toBe('Nothing can be changed here until storage can be reached again. No route.');
+    refusal = undefined;
+    const before = asked.length;
+    act(() => tellFine());
+    await settled();
+    expect(asked.slice(before).map((q) => q.about).sort()).toEqual(['events', 'protection', 'rights']);
+    expect(page()).not.toContain('No route.');
+    expect(page()).toContain('The protection is in place');
+    expect(why('Take away Approve: Systems from rita')).toBeNull();
+    // What was answered is not asked again.
+    goOffline();
+    expect(why('Take away Approve: Systems from rita')).toContain('Nothing can be changed here until');
+    const count = asked.length;
+    act(() => tellFine());
+    await settled();
+    expect(asked).toHaveLength(count);
+  });
+
+  it('shows an accepted warning as Checks does, by the names of LRUs and buses', async () => {
+    const [w] = runChecks(held.project).findings.filter((f) => f.level === 'Warning');
+    held.project = acceptWarning(held.project, w, 'meant', ME, THEN);
+    const bus = held.project.buses[0];
+    answers.events = { list: [
+      { number: 3, at: THEN, account: 'ann', action: 'decide', about: w.id, accepted: true },
+      { number: 2, at: THEN, account: 'ann', action: 'decide', about: `lone-device:{${bus.id}}`, accepted: false },
+      { number: 1, at: THEN, account: 'ann', action: 'decide', about: 'lone-device:{ICD-BUS-9999}', accepted: true },
+    ], more: false };
+    await protection();
+    const said = screen.getByRole('list', { name: 'Events' }).textContent!;
+    expect(said).toContain(`Accepted the warning "${w.item}: ${w.text}".`);
+    expect(said).toContain(`Took back that the warning lone-device:${bus.name} is accepted.`);
+    expect(said).toContain('Accepted the warning lone-device:ICD-BUS-9999.');
+    expect(said).not.toContain('{');
+  });
+
   it('closes a form whose typed values are given up for another', async () => {
     await protection();
     await press('Give a right');
@@ -674,5 +780,54 @@ describe('the page Protection', () => {
     await protection({ governed: false });
     expect(page()).not.toContain(PROTECTED);
     expect(asked).toEqual([]);
+  });
+});
+
+describe('a press of Commit', () => {
+  const setting = async () => {
+    await open(changes);
+    act(() => void now.update((p) => ({ ...describeSignal('mine')(p), commitDraft: 'why it changed' })));
+  };
+  const commitButton = () => button(/^Commit \d+ change/);
+  const theirs = async () => {
+    put({ ...held.project, signals: held.project.signals.map((s, i) => (i === 1 ? { ...s, description: 'theirs' } : s)) });
+    await act(async () => tellChange(stored()));
+  };
+  const typed = () => (screen.getByLabelText(/Change message/) as HTMLTextAreaElement).value;
+
+  it('is not lost when a change comes in between pressing the button and letting it go', async () => {
+    await setting();
+    const pressed = commitButton();
+    fireEvent.pointerDown(pressed);
+    await theirs();
+    // Nothing moves under the pointer.
+    expect([now.notice, now.project.signals[1].description === 'theirs']).toEqual([undefined, false]);
+    fireEvent.pointerUp(pressed);
+    fireEvent.click(pressed);
+    await settled();
+    await act(() => new Promise((r) => { setTimeout(r, 20); }));
+    expect(now.notice).toMatch(/^Nothing was committed\./);
+    expect([now.project.signals[1].description, typed(), held.project.history.length]).toEqual(['theirs', 'why it changed', releasable().history.length]);
+    await press(/^Commit \d+ change/);
+    expect([held.project.history[0].message, now.dirty]).toEqual(['why it changed', false]);
+  });
+
+  it('says so when a change takes away the question what has to go with it', async () => {
+    await setting();
+    const bus = now.project.buses[0];
+    act(() => void now.update((p) => ({ ...p, buses: [...p.buses, { ...bus, id: 'ICD-BUS-7777', name: 'NEW-BUS' }], devices: p.devices.map((d, i) => (i ? d : { ...d, ports: [...d.ports, { name: 'P77', bus: 'NEW-BUS' }] })) } as Project)));
+    const box = screen.getAllByRole('checkbox').find((x) => /NEW-BUS/.test(x.getAttribute('aria-label')!) && /^Include/.test(x.getAttribute('aria-label')!))!;
+    fireEvent.click(box);
+    fireEvent.click(commitButton());
+    expect(screen.getByRole('alertdialog', { name: 'Confirm commit' })).toBeTruthy();
+    await theirs();
+    expect(screen.queryByRole('alertdialog', { name: 'Confirm commit' })).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe('Nothing was committed. The project changed while the question was open. Look at it as it is, and try again.');
+    expect(typed()).toBe('why it changed');
+    fireEvent.click(commitButton());
+    expect(screen.queryByText(/while the question was open/)).toBeNull();
+    fireEvent.click(button('Commit together'));
+    await settled();
+    expect(held.project.history[0].message).toBe('why it changed');
   });
 });

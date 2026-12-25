@@ -92,6 +92,10 @@ async function call(c: Connection, index: number, f: string, ...values: unknown[
   if (!ok) throw new ActRefused(index, why ?? 'The server refused it.');
 }
 
+/** What `icd_governed.set_right` says of an account that is not there, cannot sign in or is above the rules. */
+const NO_RIGHTS_HERE = 'This account cannot have rights here.';
+const CHECK_ACCOUNT = 'Check that it is spelled exactly as it signs in, capitals included, and that the administrator of the database gave it icd_members, to edit, or icd_readers. An administrator of the database needs a second account.';
+
 /** Has the server carry out what is no part of a save. `committed` is the design that was on screen. */
 export async function carryOut(c: Connection, s: Standing, act: GovernedAct, committed: InstanceDesign): Promise<void> {
   switch (act.kind) {
@@ -101,7 +105,10 @@ export async function carryOut(c: Connection, s: Standing, act: GovernedAct, com
       if (tooDeep(act.release.validation)) throw new ActRefused(0, deepText('What the checks found'));
       return call(c, 0, 'release', s.project, s.commit, checksum(committed), s.policy, act.release.label, JSON.stringify(act.release.validation ?? null), act.release.generator ?? null, act.next ?? null);
     case 'withdraw': return call(c, 0, 'decide', s.project, act.finding, null, act.reason);
-    case 'right': return call(c, 0, 'set_right', s.project, act.account, act.right, act.role ?? '', act.give, act.reason);
+    case 'right': return call(c, 0, 'set_right', s.project, act.account, act.right, act.role ?? '', act.give, act.reason).catch((e) => {
+      // The server does not say which of its reasons it is, and most often it is a letter.
+      throw e instanceof ActRefused && e.why === NO_RIGHTS_HERE ? new ActRefused(0, `${e.why} ${CHECK_ACCOUNT}`) : e;
+    });
     case 'rules':
       if (act.seen !== s.policy) throw new ActRefused(0, 'The rules were changed by somebody else meanwhile. Look at them, and change them again.');
       return call(c, 0, 'set_policy', s.project, act.required, act.selfApproval, act.reason);

@@ -52,9 +52,8 @@ export function Approvals({ g }: { g: Governed }) {
                     <ActButton why={why} label={`Approve ${role}`} expanded={approving?.role === role} onClick={() => open(() => setApproving(approving?.role === role ? undefined : { role, seen: candidateOf(project) }))}>Approve</ActButton>
                   </div>
                 )}
-                {g.approvals.filter((a) => a.role === role && !a.counts).map((a, i) => (
-                  <div key={a.event ?? `old${i}`} className="muted">{a.verified ? `${a.name} approved ${a.revision}. It no longer counts.` : `${a.name} ${BEFORE}`}</div>
-                ))}
+                {/* Given, taken back and given again says the same twice. */}
+                {[...new Set(g.approvals.filter((a) => a.role === role && !a.counts).map((a) => (a.verified ? `${a.name} approved ${a.revision}. It no longer counts.` : `${a.name} ${BEFORE}`)))].map((x) => <div key={x} className="muted">{x}</div>)}
                 {approving?.role === role && !given.length && (
                   <ActForm
                     label={`Approve ${role}`} confirm="Confirm approval" why={approveBlocker(g, project, role)}

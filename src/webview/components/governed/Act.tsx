@@ -12,13 +12,25 @@ import './governed.css';
  * inside `<Editing>` or `<Releasing>`: a reviewer usually cannot edit.
  */
 
-/** Why nothing can be asked of the server now, whatever it is. */
-export function useActOff(): string | undefined {
+/** Why nothing can be asked of the server now, whatever it is. `done` says what cannot be done while it is away. */
+export function useActOff(done?: string): string | undefined {
   const { saving, blocked, source } = useProject();
   if (saving) return 'The save is under way.';
   if (source.unchecked) return WAITS;
   if (blocked) return 'Settle the conflicts first.';
-  return source.trouble?.offline ? noRelease(source.trouble.message) : undefined;
+  return source.trouble?.offline ? noRelease(source.trouble.message, done) : undefined;
+}
+
+/** Grows each time the server can be reached again. */
+export function useTimesBack(): number {
+  const away = !!useProject().source.trouble?.offline;
+  const was = useRef(away);
+  const [times, setTimes] = useState(0);
+  useEffect(() => {
+    if (was.current && !away) setTimes((n) => n + 1);
+    was.current = away;
+  }, [away]);
+  return times;
 }
 
 /** A button that can be reached while it does nothing, with the reason beside it, so that it is read out and keeps the focus. */
@@ -48,6 +60,8 @@ interface FormProps {
   reason?: boolean;
   /** Why this cannot be done, beside what holds for every act. */
   why?: string;
+  /** What it does, for when the server is away: "changed". */
+  done?: string;
   /** Something else than the reason was typed. */
   changed?: boolean;
   /** Said right above the button. */
@@ -58,9 +72,9 @@ interface FormProps {
 }
 
 /** The question before something is done at once. A refusal is shown here, and what was typed stays. */
-export function ActForm({ label, confirm, act, reason, why, changed, before, onDone, onCancel, children }: FormProps) {
+export function ActForm({ label, confirm, act, reason, why, done, changed, before, onDone, onCancel, children }: FormProps) {
   const { govern } = useProject();
-  const off = useActOff();
+  const off = useActOff(done);
   const [text, setText] = useState('');
   const [refused, setRefused] = useState('');
   const id = useId();

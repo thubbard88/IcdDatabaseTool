@@ -8,6 +8,7 @@ import { useProject } from '../../model/store';
 import { Frame, Guided } from '../guided/Guided';
 import { useYourName } from '../YourName';
 import { useActOff } from '../governed/Act';
+import { UnsavedAccepted } from '../governed/UnsavedAccepted';
 import { releaseAct, releaseBlocker } from '../../lib/governed';
 import { ApprovalsStep } from './ApprovalsStep';
 import { AssessmentStep } from './AssessmentStep';
@@ -48,7 +49,9 @@ function Workflow() {
   const states = useMemo(() => releaseStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
   const [opened] = useState(() => new Date().toISOString());
   const { candidate, label, by, against, mode, codecs, simulink, simulation } = draft;
-  const review = useMemo(() => (step === 4 ? reviewRelease(base, { ...draft, candidate, label, by, against }, around, opened) : undefined), [step, base, candidate, label, by, against, around]);
+  // In a governed project the server knows only the accepted warnings that are saved, and the release holds those.
+  const recorded = useMemo(() => (governed ? { ...base, dispositions: saved.dispositions } : base), [base, saved.dispositions, !!governed]);
+  const review = useMemo(() => (step === 4 ? reviewRelease(recorded, { ...draft, candidate, label, by, against }, around, opened) : undefined), [step, recorded, candidate, label, by, against, around]);
   const files = useMemo(() => review?.baseline && releaseFiles(review.baseline, mode, { codecs, simulink, simulation }), [review, mode, codecs, simulink, simulation]);
   const edit = (change: (d: ReleaseDraft) => ReleaseDraft) => releaseGuide.edit(change);
   const inFolder = !source.preview;
@@ -88,7 +91,7 @@ function Workflow() {
               onTake={() => { edit((d) => takeCandidate(base, d)); releaseGuide.patch({ confirmed: {}, notes: [] }); }}
             />
           );
-          case 2: return <AssessmentStep base={base} />;
+          case 2: return <AssessmentStep base={recorded} unsaved={governed && <UnsavedAccepted project={base} saved={saved} />} />;
           case 3: return <ApprovalsStep base={base} saved={saved} />;
           case 4: return review && <ConfirmStep {...{ base, draft, edit, review, files }} by={releasedBy(draft, around)} saved={saved} folder={s.filesTo} preview={!inFolder} governed={governed} onFolder={(folder) => releaseGuide.patch({ filesTo: folder })} />;
         }

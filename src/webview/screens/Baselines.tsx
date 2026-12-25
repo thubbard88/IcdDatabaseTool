@@ -27,6 +27,7 @@ import { list, plural } from '../lib/routing';
 import { IMPORT_SHEETS } from '../lib/sheets/session';
 import { useProject } from '../model/store';
 import { useUnapplied } from '../components/Unapplied';
+import { UnsavedAccepted } from '../components/governed/UnsavedAccepted';
 import { UntilChecked } from '../components/UntilChecked';
 import { localDay } from '../lib/day';
 import { useNoRelease, useReadOnly } from '../components/readOnly/Editing';
@@ -45,7 +46,9 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const compare = useArrival<HTMLDivElement>(target, target?.show === 'compare');
   const { project, saved, settle, saving, dirty, opening, source } = useProject();
   const report = checksOf(project);
-  const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
+  // Where the project is governed, the server records in a release what is saved, and no more.
+  const recorded = source.governed ? saved.dispositions : project.dispositions;
+  const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, recorded)), [report, recorded]);
   const pending = useMemo(() => pendingCount(project), [project]);
   const { governed } = source;
   // Where the project is governed, the server says which approvals are missing, not the records in the file.
@@ -153,6 +156,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                       <td>
                         <Go to="checks">Open checks</Go>
                         {(warnings + accepted > 0 || report.unassessed.length > 0) && <div className="muted" style={{ fontSize: 13 }}>{plural(warnings, 'open warning')}{reopened > 0 ? `, ${reopened} of them reopened` : ''}, {accepted} accepted with a reason and {report.unassessed.length} not assessed. They do not block. The numbers and the accepted reasons are recorded in the release.</div>}
+                        {governed && <UnsavedAccepted project={project} saved={saved} />}
                       </td>
                     </tr>
                     {governed ? (

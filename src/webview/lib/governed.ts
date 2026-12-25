@@ -4,6 +4,9 @@ import type { Project } from '../model/types';
 import { release, type Candidate } from './baselines';
 import { standingText, type Standing } from './people';
 import { list } from './routing';
+import { sortFindings } from './dispositions';
+import { checksOf } from './shared';
+import { namesOf, unmarkText } from '../../storage/names';
 
 /**
  * What the screens of a governed project say, and why something in them is off. The server decides: what is off here it
@@ -95,11 +98,28 @@ export const selfApprovalText = (on: boolean): string => (on ? 'People may appro
 export const RULES_END = 'Changing the rules cancels every approval that was given for the design as it is now.';
 export const WITHDRAW_ENDS = 'Accepting a warning, or taking that back, cancels every approval that was given for the design as it is now.';
 
+/** Accepted warnings that are not saved, or not as they are now, and what the release makes of them. */
+export function unsavedAccepted(p: Project, saved: Project): string | undefined {
+  if (p.dispositions === saved.dispositions) return undefined;
+  const kept = new Map((saved.dispositions ?? []).map((d) => [d.finding, d]));
+  const n = sortFindings(checksOf(p), p.dispositions).accepted.filter(({ decision: d }) => { const was = kept.get(d.finding); return !was || was.reason !== d.reason || was.evidence !== d.evidence; }).length;
+  return n ? `${n} accepted ${n === 1 ? 'warning is' : 'warnings are'} not saved. A release records only what is saved. To have ${n === 1 ? 'it' : 'them'} in it, save first. That cancels the approvals, which then have to be given again.` : undefined;
+}
+
 /** Said before a right to approve is taken away: only commits, accepted warnings and rules cancel an approval. */
 export const TAKE_AWAY_ENDS = 'Approvals this account gave do not count without the right. They count again if the right is given back before a new commit, a change to the accepted warnings or a change to the rules. To end one for good, take back the approval.';
 
+/** An accepted warning, which the events know by the IDs of LRUs and buses, in the words of Checks. When nothing says those any more, by its name there. */
+export function warningText(p: Project, about: string): string {
+  const finding = unmarkText(namesOf(p, p), about);
+  const known = p.dispositions?.find((d) => d.finding === finding) ?? checksOf(p).findings.find((f) => f.id === finding);
+  // What is gone has no name, and stands there with its ID.
+  return known ? `"${known.item}: ${known.text}"` : finding.replace(/\{(?:id:)?([^{}]+)\}/g, '$1');
+}
+
 /** What was done, as a sentence without who and when. */
-export function eventText(e: GovernedEvent): string {
+export function eventText(e: GovernedEvent, p?: Project): string {
+  const about = p && e.about !== undefined ? warningText(p, e.about) : e.about;
   switch (e.action) {
     case 'governed': return `Governed the project, with ${e.manager ?? 'nobody'} as project manager.`;
     case 'protected': return 'Put the protection in place again.';
@@ -107,7 +127,7 @@ export function eventText(e: GovernedEvent): string {
     case 'approve': return `Gave the approval ${e.role} for ${e.revision}.`;
     case 'revoke': return `Took back the approval of event ${e.approval}.`;
     case 'release': return `Released ${e.label} from ${e.revision}.`;
-    case 'decide': return e.accepted ? `Accepted the warning ${e.about}.` : `Took back that the warning ${e.about} is accepted.`;
+    case 'decide': return e.accepted ? `Accepted the warning ${about}.` : `Took back that the warning ${about} is accepted.`;
     case 'policy': return `Set the rules: ${list(e.required ?? [])} to approve. ${selfApprovalText(!!e.selfApproval)}`;
     case 'right': return `${e.given ? 'Gave' : 'Took'} the right ${rightText({ right: e.right!, role: e.role ?? '' })} ${e.given ? 'to' : 'from'} ${e.to}.`;
   }

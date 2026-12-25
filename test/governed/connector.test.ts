@@ -281,6 +281,10 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
     expect(await s.rows('eve', 'select icd_governed.verify($1)', [id])).toEqual([]);
   });
 
+  it('says what to look at when an account cannot have rights', async () => {
+    for (const account of [s.as('eve').toUpperCase(), s.server.at('').user]) expect((await failure(acts('manager', { kind: 'right', account, right: 'read', give: true, reason: 'x' }))).message).toMatch(/This account cannot have rights here\. Check that it is spelled exactly as it signs in.*icd_members, to edit, or icd_readers\./);
+  });
+
   it('changes rights and rules, and answers what the screens ask', async () => {
     const was = (await load('manager')).revision;
     await does('ann', (p) => described(p, 'meanwhile'));
