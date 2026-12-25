@@ -1,30 +1,40 @@
+import { useMemo, useRef } from 'react';
 import type { Signal } from '../../model/types';
+import type { Wire } from '../../lib/descriptions/resembles';
+import type { InstanceView } from '../../lib/instances/view';
 import type { SignalPick } from '../../lib/descriptions/entry';
 import { isNumeric, type Problems, type SignalForm } from '../../lib/newSignal';
 import { Field } from './Field';
+import { Resembles } from './Resembles';
 
 /**
  * The signal in the bits that are being entered: one that exists, or a new one. This is the one place where the signal of
  * an entry is chosen.
  */
-export function SignalChoice({ legend = 'Signal in these bits', signals, value, problems, onChange }: { legend?: string; signals: Signal[]; value: SignalPick; problems: Problems; onChange: (x: SignalPick) => void }) {
+export function SignalChoice({ legend = 'Signal in these bits', view, wire, value, problems, onChange }: { legend?: string; view: InstanceView; wire: Wire; value: SignalPick; problems: Problems; onChange: (x: SignalPick) => void }) {
   const { form } = value;
   const set = (change: Partial<SignalForm>) => onChange({ ...value, form: { ...form, ...change } });
+  const { signals } = view.project;
+  // Kept while something else is typed, as a project can hold thousands.
+  const options = useMemo(() => signals.filter((s) => !s.retiredBy).map((s: Signal) => <option key={s.id} value={s.id}>{s.name} · {s.type}{s.unit ? ` · ${s.unit}` : ''}{s.range ? ` · ${s.range}` : ''}</option>), [signals]);
+  const chooser = useRef<HTMLSelectElement>(null);
+  const name = useRef<HTMLInputElement>(null);
+  // The button that was pressed goes away, so the focus goes to the box that it changed.
+  const pick = (id: string) => { onChange({ ...value, id }); chooser.current?.focus(); };
   return (
     <fieldset className="entry-signal">
       <legend>{legend}</legend>
       <div className="entry-fields">
         <Field label="Choose one, or make a new one" problem={problems.signal}>
           {(about) => (
-            <select {...about} value={value.id} onChange={(e) => onChange({ ...value, id: e.target.value })}>
+            <select {...about} ref={chooser} value={value.id} onChange={(e) => onChange({ ...value, id: e.target.value })}>
               <option value="">New signal</option>
-              {signals.filter((s) => !s.retiredBy).map((s) => <option key={s.id} value={s.id}>{s.name} · {s.type}{s.unit ? ` · ${s.unit}` : ''}{s.range ? ` · ${s.range}` : ''}</option>)}
+              {options}
             </select>
           )}
         </Field>
         {!value.id && <>
-          {/* Signals that resemble the name typed here belong below it (issue 307, T10). Until then a name that exists is refused. */}
-          <Field label="Name of the new signal" problem={problems.name}>{(about) => <input {...about} value={form.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
+          <Field label="Name of the new signal" problem={problems.name}>{(about) => <input {...about} ref={name} value={form.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
           <Field label="Type">
             {(about) => (
               <select {...about} value={form.type} onChange={(e) => set({ type: e.target.value as Signal['type'] })}>
@@ -40,6 +50,7 @@ export function SignalChoice({ legend = 'Signal in these bits', signals, value, 
           {form.type === 'enum' && <Field label="Values" problem={problems.values}>{(about) => <input {...about} value={value.values} placeholder="ADC1, ADC2, STBY or 0 OFF, 1 ON" onChange={(e) => onChange({ ...value, values: e.target.value })} />}</Field>}
         </>}
       </div>
+      <Resembles view={view} wire={wire} value={value} onReuse={pick} onNew={() => pick('')} onName={() => name.current?.focus()} />
     </fieldset>
   );
 }

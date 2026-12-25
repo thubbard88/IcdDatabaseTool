@@ -20,7 +20,8 @@ const ofRow = (problems: Problems, i: number): Problems => Object.fromEntries(Ob
 
 /** One CAN or CAN FD frame on a port: its ID, length and rate, the signals in its payload, and the message it belongs to. */
 export function FrameForm(props: EntryProps) {
-  const { view: { design: d, project }, place } = props;
+  const { view, place } = props;
+  const { design: d, project } = view;
   const [x, setX] = useState<Typed>(() => ({ address: '', rate: '', bytes: '8', byteOrder: '', rows: [emptyRow()], message: firstMessage(props) }));
   const set = (change: Partial<Typed>) => setX((y) => ({ ...y, ...change }));
   const setRow = (i: number, change: Partial<FrameRow>) => set({ rows: x.rows.map((r, n) => (n === i ? { ...r, ...change } : r)) });
@@ -53,7 +54,11 @@ export function FrameForm(props: EntryProps) {
           const type = signal?.type ?? row.signal.form.type;
           return (
             <div key={row.key} className="entry-row">
-              <SignalChoice legend={`Signal ${i + 1}`} signals={project.signals} value={row.signal} problems={own} onChange={(signal) => setRow(i, { signal })} />
+              <SignalChoice legend={`Signal ${i + 1}`} view={view} wire={{
+                at: `frame ${x.address.trim()}`, bits: row.start.trim() ? `from bit ${row.start.trim()}, ${row.width.trim() || (type === 'bool' ? '1' : 'no')} bits` : '',
+                scale: isNumeric(type) ? row.scale.trim() || signal?.resolution || '' : '', offset: isNumeric(type) ? row.offset.trim() : '', rate: x.rate.trim(),
+                other: [row.raw && RAW_LABEL[row.raw], x.byteOrder && `${x.byteOrder}-endian`].filter(Boolean).join(', '),
+              }} value={row.signal} problems={own} onChange={(signal) => setRow(i, { signal })} />
               <div className="entry-fields">
                 <Field label="Start bit, from 0" problem={own.start}>{(about) => <input {...about} inputMode="numeric" value={row.start} onChange={(e) => setRow(i, { start: e.target.value })} />}</Field>
                 <Field label="Length in bits" problem={own.width}>{(about) => <input {...about} inputMode="numeric" placeholder={type === 'bool' ? '1' : ''} value={row.width} onChange={(e) => setRow(i, { width: e.target.value })} />}</Field>

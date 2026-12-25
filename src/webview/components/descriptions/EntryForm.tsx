@@ -56,7 +56,7 @@ export function EntryForm({ view, place, onAdded, onClose, title, note, what, pi
   const { design: d, project } = view;
   const outputs = place.revisionId ? interfaceRevision(d, place.revisionId)?.outputs ?? [] : [];
   const [tried, setTried] = useState(0);
-  const [preview, setPreview] = useState<{ of: string; edit: ReturnType<typeof make>; another: boolean }>();
+  const [preview, setPreview] = useState<{ of: string; at: typeof project; edit: ReturnType<typeof make>; another: boolean }>();
   const [failed, setFailed] = useState<{ of: string; why: string[] }>();
   const form = useRef<HTMLFormElement>(null);
   const now = JSON.stringify(typed);
@@ -82,7 +82,7 @@ export function EntryForm({ view, place, onAdded, onClose, title, note, what, pi
     setTried((n) => n + 1);
     if (Object.keys(tryOut.problems).length || tryOut.result.problems.length) return;
     const edit = make();
-    if (installed) return setPreview({ of: now, edit, another });
+    if (installed) return setPreview({ of: now, at: project, edit, another });
     const result = view.run(edit);
     setFailed({ of: now, why: result.problems });
     if (!result.problems.length) done(result, another);
@@ -121,7 +121,8 @@ export function EntryForm({ view, place, onAdded, onClose, title, note, what, pi
         {list.length ? <><p><strong>Will be created:</strong></p><ul>{list.map((y) => <li key={y}>{y}</li>)}</ul></> : <p className="muted">What will be created is listed here once the {about} is complete.</p>}
         <p className="muted">Nothing is put on a bus.{footnote}</p>
       </div>
-      {preview?.of === now && place.revisionId && <SharedEdit view={view} revisionId={place.revisionId} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
+      {/* A change of the project takes it back too: the edit was made for the signals that were there. */}
+      {preview?.of === now && preview.at === project && place.revisionId && <SharedEdit view={view} revisionId={place.revisionId} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
       <Problems title="Nothing was changed" problems={failed?.of === now ? failed.why : []} />
       <div className="row">
         <button type="submit" className="btn primary">Save</button>
