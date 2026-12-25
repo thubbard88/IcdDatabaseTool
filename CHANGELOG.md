@@ -12,6 +12,9 @@
 - **The search on Signal bindings finds rows in every LRU** by signal name or ID, the path any target uses, or a requirement ID, and names the source where an LRU has several.
 - **A CSV file is shown before it changes anything**, with the rows that are refused and why. It has a row for each binding of every target, and a column that is absent clears nothing: before, a file without `type` or `requirement` cleared them.
 - **A receiver is marked R** on Routing, Messages and LRUs, where it was S or SUB.
+## Not released yet
+
+- **A very large project no longer stands still after it is opened while its commit history is checked.** The check is done in parts, and shorter. Until it is done the bar, Health and Checks say that they are working, and an LRU's problems are Not known. In a project of 10,000 signals the longest pause of the page went from about 3.9 to 1.6 seconds.
 
 ## 0.0.27
 

@@ -4,7 +4,7 @@ import { labelOf, nameOf, sameLocation, type Location } from '../storage/locatio
 import { withDelta, type Delta } from '../webview/lib/delta';
 import { keptToShow, received, type Sent } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, whyUnsure, type ProjectRepository, type Stored } from '../storage/repository';
-import { historyProblems } from '../webview/lib/commits';
+import { checkedHistory, historyWaits, stepHistory } from '../webview/lib/checks';
 import { diff } from '../webview/lib/diff';
 import { NOT_DONE, onTopOf, UNSURE } from '../webview/lib/lasting';
 import { withMarks } from '../webview/lib/people';
@@ -85,6 +85,8 @@ interface Session {
   trouble?: { offline: boolean; message: string };
   /** What was last said about its commit history, so that it is not repeated on every reload. */
   warned?: string;
+  /** What was last read, and is being held against its history. */
+  doubted?: Stored;
   /** The latest that was read, while a question about kept edits is open and nothing is shown yet. */
   first?: Stored;
   /** A picture is shown, and what is stored has not been read yet. Settles when that is done, or failed. */
@@ -195,7 +197,26 @@ export class SessionHost {
   /** Says what there is to say about what was read. */
   private remark(s: Session, stored: Stored | undefined) {
     if (stored?.warning) this.ui.error(stored.warning);
-    const doubt = stored ? historyProblems(stored.project).map((x) => x.text).join(' ') : '';
+    s.doubted = stored;
+    this.doubt(s, stored);
+  }
+
+  /** Whether the history explains the design. A long one is gone through in parts, so that the window can do other things in between. */
+  private doubt(s: Session, stored: Stored | undefined) {
+    let doubt = '';
+    try {
+      if (stored && historyWaits(stored.project)) {
+        stepHistory(stored.project);
+        // Not for one that was closed, or read again since.
+        setTimeout(() => { if (this.active === s && s.doubted === stored) this.doubt(s, stored); });
+        return;
+      }
+      if (stored) doubt = checkedHistory(stored.project).map((x) => x.text).join(' ');
+    } catch (e) {
+      // Between two parts there is nobody to hand it to, and silence would say that the two agree.
+      this.ui.error(`The commit history could not be held against the committed design. ${(e as Error).message}`);
+      return;
+    }
     if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
     s.warned = doubt;
   }

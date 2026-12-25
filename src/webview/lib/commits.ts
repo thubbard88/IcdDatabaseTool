@@ -16,7 +16,7 @@ import { newIdFor } from './instances/present';
 import type { InstanceDesign, NewId, Note } from './instances/types';
 import { withFreeIds } from './newIds';
 import { withFreeParts } from './newParts';
-import { checksum } from './sha256';
+import { checksum, type Written } from './sha256';
 
 /**
  * The commit records of a project: what tells them apart, how two people's
@@ -42,7 +42,7 @@ export function identityOf(r: Revision): string {
 export const newIdentity = (r: Omit<Revision, 'id' | 'rev' | 'design'>): string => checksum(r).slice(0, 24);
 
 /** The checksum of a design in the form it is given in. Of one with records, as it is in memory, it is that of the records. */
-export const designSum = (d: Design | InstanceDesign): string => checksum(isKept(d) ? Object.fromEntries(INSTANCE_KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) : d.records ? keptDesign(d) : designOf(d as Project));
+export const designSum = (d: Design | InstanceDesign, written?: Written): string => checksum(isKept(d) ? Object.fromEntries(INSTANCE_KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) : d.records ? keptDesign(d) : designOf(d as Project), written);
 
 const numberOf = (rev: string) => Number(/^r(\d+)$/.exec(rev)?.[1] ?? 0);
 
@@ -145,6 +145,8 @@ export class Rewind {
   private old: OldForm | undefined;
   /** What was undone and has no place yet, in the form named. */
   private waiting: { form: Form; all: Waiting[] } = { form: 'records', all: [] };
+  /** Going back leaves most records as they are, so their texts are written once for all the checksums. */
+  private written: Written = new WeakMap();
   constructor(private now: InstanceDesign, private readonly names: Project['oldNames']) {}
   private form(r: Revision): Design | InstanceDesign {
     const form = formOf(r);
@@ -159,9 +161,9 @@ export class Rewind {
   /** Whether this is the design that the record left, in the form that the record is in. A version up to 0.0.21 does not know `requirementIds`, and works out the sum without it. */
   left(r: Revision): boolean {
     const d = this.form(r);
-    if (designSum(d) === r.design) return true;
+    if (designSum(d, this.written) === r.design) return true;
     const { requirementIds, ...rest } = d;
-    return requirementIds !== undefined && designSum(rest as Design) === r.design;
+    return requirementIds !== undefined && designSum(rest as Design, this.written) === r.design;
   }
   /** The first value a record says it left behind that the design does not hold. */
   mismatch(r: Revision, but: (c: Change) => boolean = () => false) { return r.changes?.find((c) => !this.has(r, c) && !but(c)); }
@@ -177,6 +179,7 @@ export class Rewind {
     const other = new Rewind(this.now, this.names);
     other.read = this.read;
     other.old = this.old;
+    other.written = this.written;
     other.redo({ ...r, changes });
     return other;
   }
@@ -282,6 +285,10 @@ export function designBefore(p: Past, index: number): Design | undefined {
 
 /** A checksum of the whole design takes time, so only the newest records are checked by it. */
 const SUMS_CHECKED = 20;
+/** Records to go through for all of them from which it is done in steps: about a third of a second. By size, so that a project always behaves the same. */
+const MANY = 60_000;
+export const longHistory = ({ history, committed: d }: Project): boolean =>
+  !!d && history.slice(0, SUMS_CHECKED).filter((r) => r.design).length * (d.signals.length + d.messages.length + d.realizations.length + d.mappings.length) >= MANY;
 
 export interface HistoryProblem {
   /** What is wrong and with which record, whatever the wording. */
@@ -294,6 +301,15 @@ export interface HistoryProblem {
  * merge that was settled by hand and lost a record. In words for the user.
  */
 export function historyProblems(p: Project): HistoryProblem[] {
+  const steps = historySteps(p);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+
+/** The same, with a stop before each checksum of the whole design, for whoever has something else to do in between. */
+export function* historySteps(p: Project): Generator<void, HistoryProblem[], void> {
   const { history, committed, oldNames } = keptToShow(p);
   const out: HistoryProblem[] = [];
   const say = (kind: string, r: Revision, text: string) => out.push({ about: `${kind}/${identityOf(r)}`, text });
@@ -323,12 +339,14 @@ export function historyProblems(p: Project): HistoryProblem[] {
     if (!r.changes) break;
     if (sums > 0 && r.design && line[i]) {
       sums -= 1;
+      yield;
       if (!d.left(r)) {
         say('design', r, `The committed design is not what ${name(r)} left. A change came in without a commit record, or its record was lost.`);
         sums = 0;
       }
     } else if (sums > 0 && r.design) {
       sums -= 1;
+      yield;
       const then = rewindTo({ history, committed, oldNames }, i);
       if (!then && history.slice(i).every((x) => x.changes || !x.parents)) say('version', r, `The design that ${name(r)} left cannot be worked out any more. A change came in without a commit record, or its record was lost.`);
     }
