@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { alike, changePort, encodingFor, fittingEncodings, installProblems, isSent, lacking, lruField, missingPorts, nameOf, newPortsAt, portField, portsFor, portsUsed, readersFor, sendOf, sentBy, sourcesFor, takeBack, toldByPort, wireKey, withAlike, withNewPorts, withPort, withReaders, without, type Choice, type LruForm, type SendForm, type Sent } from '../../lib/installLru';
 import type { InterfaceOutput } from '../../lib/instances/types';
 import { definitionRevision, deviceName } from '../../lib/instances/values';
+import { inputsText } from '../../lib/guided/hardware';
 import { aPort } from '../../lib/newPort';
 import { addressWords } from '../../lib/protocols';
 import { list, plural } from '../../lib/routing';
@@ -145,14 +146,14 @@ function Output({ base, at, draft, edit, editLru, problems, lru: l, name, output
           more={(c) => <>
             {portsAt(c.key).map((e) => (
               <NewPortLine
-                key={portField(e)} project={at.p} device={deviceOf(c)} typeId={e.typeId} port={e.port} bus={at.bus(e.forBus?.id)?.name ?? ''} field={portField(e)} directions={['Receive', 'Bidirectional']}
+                key={portField(e)} project={at.p} device={deviceOf(c)} typeId={e.typeId} port={e.port} bus={at.bus(e.forBus?.id)?.name ?? ''} field={portField(e)} directions={['Receive', 'Bidirectional']} also={inputsText(at.p, e.inputs)}
                 problem={portProblems.find((x) => x.field === portField(e))?.text}
                 onChange={(part) => edit((d) => changePort(d, e, part))} onTakeBack={() => edit((d) => takeBack(base, d, e))}
               />
             ))}
             {/* Where the delivery itself says which port it needs, nothing is said twice. */}
             {lacks(c).filter((x) => !x.why || !c.detail).map((x) => (x.why ? <p key={x.bus.id} className={c.reached ? 'muted' : 'warn'}>{x.name} has no free port for {x.bus.name}. {x.why}</p>
-              : <button key={x.bus.id} type="button" className="btn" aria-label={`Add ${aPort(x.bus.protocol)} for ${x.bus.name} to ${x.name}`} onClick={() => edit((d) => withNewPorts(base, d, (m) => m.device === x.device && m.bus.id === x.bus.id))}>Add {aPort(x.bus.protocol)} for {x.bus.name}</button>))}
+              : <button key={x.bus.id} type="button" className="btn" aria-label={x.port ? undefined : `Add ${aPort(x.bus.protocol)} for ${x.bus.name} to ${x.name}`} onClick={() => edit((d) => withNewPorts(base, d, (m) => m.device === x.device && m.bus.id === x.bus.id))}>{x.port ? `Let ${c.label} arrive at ${x.port}` : `Add ${aPort(x.bus.protocol)} for ${x.bus.name}`}</button>))}
           </>}
           end={missing.length > 1 && <button type="button" className="btn" onClick={() => edit((d) => withNewPorts(base, d))}>Add {missing.length > 2 ? `all ${missing.length}` : 'both'} missing ports</button>}
           rest={without(at, choices)}

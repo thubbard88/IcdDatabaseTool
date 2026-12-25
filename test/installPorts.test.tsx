@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { designOfStored, kept, withDesign } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
-import { newInstall } from '../src/webview/lib/installLru';
+import { applyInstall, lookUp, missingPorts, newInstall, reviewInstall, stagedEdits, takeBack, withNewBus, withNewPorts, withReaders, type InstallDraft } from '../src/webview/lib/installLru';
 import { removeDevice, wire } from '../src/webview/lib/instances/installations';
 import { installGuide } from '../src/webview/lib/installLruSession';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Bus, Project } from '../src/webview/model/types';
+import type { Bus, PortType, Project } from '../src/webview/model/types';
 import { done } from './instances/fixtures';
 import { ADAHRS, FCC, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
@@ -121,6 +121,36 @@ describe('receivers without a port', () => {
     expect(readers().getByRole('button', { name: 'Add a CAN port for CAN-A to FCC-A' })).toBeTruthy();
   });
 
+  it('get the port named at an input that lists where it arrives, unless its specification is released', () => {
+    const named = (released: boolean) => {
+      const p = portless(true);
+      const d = designOfStored(kept(p));
+      const rx: PortType = { id: 'RX1', protocol: 'ARINC 429', direction: 'Receive', rates: [100_000] };
+      return saved(withDesign(p, {
+        ...d, deviceTypes: d.deviceTypes!.map((t) => (t.id === FCC ? { ...t, ports: [rx] } : t)),
+        devices: d.devices.map((x) => ({ ...x, ports: [{ id: 'P1', name: 'RX1', portId: 'RX1', bus: '' }] })),
+        interfaces: d.interfaces.map((x, i) => (i ? { ...x, revisions: x.revisions.map((r) => ({ ...r, ...(released ? { state: 'released' as const } : {}), inputs: r.inputs.map((input) => ({ ...input, ports: ['RX1'] })) })) } : x)),
+      }));
+    };
+    toReceivers(named(true));
+    click(readers().getByRole('checkbox', { name: /^FCC-A, Air data L/ }));
+    expect(readers().queryByRole('button', { name: /^Add a CAN port/ })).toBeNull();
+    expect(readers().getByText(/Air data L arrives at RX1 only, and RX1 is wired to/)).toBeTruthy();
+    cleanup(); installGuide.end();
+
+    const p = named(false);
+    toReceivers(p);
+    click(readers().getByRole('checkbox', { name: /^FCC-A, Air data L/ }));
+    press('Add a CAN port for CAN-A to FCC-A');
+    expect(readers().getByRole('group', { name: 'New port of FCC-A for CAN-A' }).textContent).toContain('Air data L of FCC-700 interface 1.0 arrives there too.');
+    apply();
+    const inputs = designOfStored(kept(store.project)).interfaces[1].revisions[0].inputs;
+    expect(inputs.map((i) => i.ports)).toEqual([['RX1', 'CAN1'], ['RX1'], ['RX1']]);
+    expect(store.project.devices.find((x) => x.id === 'FCC-A')!.ports.map((x) => [x.name, x.bus])).toEqual([['RX1', 'A429-A'], ['CAN1', 'CAN-A']]);
+    act(() => store.undo());
+    expect(store.project).toBe(p);
+  });
+
   it('are not given a port once they are not ticked any more', () => {
     toReceivers(portless());
     const box = () => readers().getByRole('checkbox', { name: /^FCC-C/ });
@@ -129,6 +159,34 @@ describe('receivers without a port', () => {
     click(box());
     apply();
     expect(store.project.deviceTypes!.find((t) => t.name === 'Display 1')!.ports).toEqual([]);
+  });
+});
+
+describe('two new buses of one kind', () => {
+  /** The new LRU sends on two CAN ports, and FCC-B has a CAN1 that its hardware does not know. */
+  function twoCan(): Project {
+    const p = portless();
+    const d = designOfStored(kept(p));
+    return saved(withDesign(p, {
+      ...d, deviceTypes: d.deviceTypes!.map((t) => (t.id === ADAHRS ? { ...t, ports: [...t.ports, { ...t.ports.find((q) => q.id === 'CAN1')!, id: 'CAN2' }] } : t)),
+      devices: d.devices.map((x) => (x.name === 'FCC-B' ? { ...x, ports: [{ id: 'P1', name: 'CAN1', bus: '' }] } : x)),
+      interfaces: d.interfaces.map((x, i) => (i ? x : { ...x, revisions: x.revisions.map((r) => ({ ...r, outputs: r.outputs.map((o) => ({ ...o, ports: [...o.ports, 'CAN2'] })) })) })),
+    }));
+  }
+  it('give two ports, each for its own bus, also when one is taken back', () => {
+    const p = twoCan();
+    const revision = designOfStored(kept(p)).interfaces[0].revisions[0].id;
+    let x = newInstall(p, { revision, name: 'ADAHRS-L' });
+    for (const id of ['CAN1', 'CAN2']) { const at = lookUp(p, x); x = withNewBus(at, x, x.lrus[0].id, at.type!.ports.find((t) => t.id === id)!); }
+    const output = lookUp(p, x).own!.outputs[0].id;
+    const fcc = p.devices.find((y) => y.id === 'FCC-A')!.uid!;
+    x = withNewPorts(p, withReaders(x, x.lrus[0].id, output, [fcc]));
+    const portsOf = (d: InstallDraft) => { const done = applyInstall(true, p, d, reviewInstall(p, d).evidence); return done.ok ? done.project.devices.find((y) => y.id === 'FCC-A')!.ports.map((y) => [y.name, y.bus]) : done; };
+    // CAN1 is a name in use on the other LRU of the hardware, which can get the port too.
+    expect(portsOf(x)).toEqual([['CAN2', 'CAN-A'], ['CAN3', 'CAN-B']]);
+    const less = takeBack(p, x, stagedEdits(x).find((e) => e.kind === 'port')!);
+    expect(portsOf(less)).toEqual([['CAN3', 'CAN-B']]);
+    expect(missingPorts(lookUp(p, less), less).map((m) => m.bus.name)).toEqual(['CAN-A']);
   });
 });
 

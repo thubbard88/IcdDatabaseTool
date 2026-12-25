@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { busGuide } from '../src/webview/lib/addBusSession';
-import { newPort } from '../src/webview/lib/newPort';
+import { aPort, newPort } from '../src/webview/lib/newPort';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Bus, PortType, Project } from '../src/webview/model/types';
@@ -33,6 +33,10 @@ describe('a new port', () => {
     expect(newPort(bus('CAN', { bitRate: 250_000, settings: [['Variant', 'Classic CAN 2.0']] }), 'Receive', [port('CAN1', 'Bidirectional', 'CAN')])).toEqual({ id: 'CAN2', protocol: 'CAN', variant: 'Classic CAN 2.0', direction: 'Receive', rates: [250_000] });
     expect(newPort(bus('ARINC 429'), 'Receive', [port('TX1', 'Transmit'), port('RX1', 'Receive')]).id).toBe('RX2');
     expect(newPort(bus('ARINC 429'), 'Receive', [port('TX1', 'Transmit')]).id).toBe('ARINC429 RX1');
+  });
+  it('keeps the number apart from a protocol that ends in one', () => {
+    expect(newPort(bus('RS-422'), 'Bidirectional', []).id).toBe('RS422 1');
+    expect(['CAN', 'ARINC 429', 'RS-422', 'Ethernet'].map(aPort)).toEqual(['a CAN port', 'an ARINC 429 port', 'an RS-422 port', 'an Ethernet port']);
   });
   it('never has a name that the LRU uses, in any case of letters', () => {
     expect(newPort(bus('CAN'), 'Receive', [port('CAN1', 'Receive', 'CAN')], ['can2']).id).toBe('CAN3');

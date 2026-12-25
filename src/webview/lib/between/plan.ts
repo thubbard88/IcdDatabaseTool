@@ -69,7 +69,7 @@ export interface PortWay {
 
 /** The port that the hardware gets where none is free. */
 const portMade = (d: InstanceDesign, device: InstalledDevice, bus: Bus, way: Way): PortType =>
-  newPort(bus, singleTransmitter(bus.protocol) ? (way === 'send' ? 'Transmit' : 'Receive') : 'Bidirectional', typeOf(d, device)?.ports ?? [], device.ports.map((x) => x.name));
+  newPort(bus, singleTransmitter(bus.protocol) ? (way === 'send' ? 'Transmit' : 'Receive') : 'Bidirectional', typeOf(d, device)?.ports ?? [], d.devices.filter((x) => x === device || (device.typeId !== undefined && x.typeId === device.typeId)).flatMap((x) => x.ports.map((y) => y.name)));
 
 /**
  * How an LRU gets at a bus: a port on it that can do this, one that can be made to do both, a free port, or a new one, in
