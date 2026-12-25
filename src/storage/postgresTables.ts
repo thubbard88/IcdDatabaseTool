@@ -299,4 +299,4 @@ export const TABLES_FORMAT = STEPS.length;
 export const TABLES_NEEDED = 3;
 
 /** What an administrator can run by hand, in one transaction, on a database whose tables are in this form. */
-export const setUpScript = (from = 0) => `begin;\n\n${STEPS.slice(from).join('\n')}\ncommit;\n`;
+export const setUpScript = (from = 0) => `begin;\n-- Names of the server are looked for in the server alone, whatever somebody else named like them.\nset local search_path = pg_catalog, pg_temp;\n\n${STEPS.slice(from).join('\n')}\ncommit;\n`;

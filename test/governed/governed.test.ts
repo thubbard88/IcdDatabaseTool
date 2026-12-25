@@ -484,12 +484,12 @@ describe.skipIf(!hasReal)('a governed project', () => {
 
   it('counts for nothing in a session that gave no proof of who it is', async (t) => {
     // Such a session, where the server lets connections over its own socket in unasked, as the images of PostgreSQL do.
-    await s.server.sql('create extension if not exists dblink');
+    await s.server.sql('create extension if not exists dblink schema public');
     const [{ way }] = await s.server.sql(`select format('host=%s port=%s dbname=%s user=%s', split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port'), current_database(), $1::text) as way`, [as('ann')]);
-    const there = await s.server.sql(`select who, proof from dblink($1, 'select session_user::text, system_user') as x (who text, proof text)`, [way]).catch(() => undefined);
+    const there = await s.server.sql(`select who, proof from public.dblink($1, 'select session_user::text, system_user') as x (who text, proof text)`, [way]).catch(() => undefined);
     if (!there) return t.skip();
     expect(there).toEqual([{ who: as('ann'), proof: null }]);
-    const seen = await s.server.sql(`select * from dblink($1, 'select (select count(*) from icd_workbench.signals where project_id = ${p}), icd_governed.may(${p}, ''edit''), icd_governed.commit(${p}, 1, ''{}'', ''{}'')::text') as x (n bigint, may boolean, answer text)`, [way]);
+    const seen = await s.server.sql(`select * from public.dblink($1, 'select (select count(*) from icd_workbench.signals where project_id = ${p}), icd_governed.may(${p}, ''edit''), icd_governed.commit(${p}, 1, ''{}'', ''{}'')::text') as x (n bigint, may boolean, answer text)`, [way]);
     expect(seen).toEqual([{ n: '0', may: false, answer: expect.stringContaining('There is no such project for this account.') }]);
   });
 });

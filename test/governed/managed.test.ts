@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { connect } from '../../src/storage/postgresDriver';
+import { moveOverScript } from '../../src/storage/postgresMoveOver';
 import { protectionScript } from '../../src/storage/postgresProtection';
 import { setUpTables } from '../../src/storage/postgresRepository';
 import { EMPTY } from '../../src/storage/repository';
@@ -29,6 +30,14 @@ it.skipIf(!hasReal)('is set up by an administrator who is not a superuser', asyn
     const [{ id }] = (await dba.query(`select id from icd_workbench.projects where name = 'p'`)).rows;
     await dba.query(`select icd_governed.govern($1, $2, '{Systems}', false, 'test')`, [id, as('ann')]);
     expect((await open(as('ann')).load())!.project.signals.length).toBeGreaterThan(0);
+    // The next one with the script, which finds the protection there. Another administrator is not the one who made it.
+    const second = postgresRepository('q', { connect: () => connect(server.at('', as('ann')), password, { encryption: 'auto' }), user: as('ann') });
+    await second.save(releasable(), EMPTY);
+    const script = own(moveOverScript({ project: 'q', manager: as('ann'), required: ['Systems'], selfApproval: false, reason: 'r' }));
+    await expect(server.sql(script)).rejects.toThrow(`These accounts belong to ${as('icd_owner')}, and so could have changed all that the protection rests on: ${as('dba')}. If that is another administrator, run this with that account.`);
+    await server.sql('rollback');
+    await dba.query(script);
+    expect((await second.load())!.project.signals.length).toBeGreaterThan(0);
     const ann = await connect(server.at('', as('ann')), password, { encryption: 'auto' });
     try {
       expect((await ann.query('select icd_governed.problems($1)', [id])).rows).toEqual([]);

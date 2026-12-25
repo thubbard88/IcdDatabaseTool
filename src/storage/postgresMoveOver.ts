@@ -1,4 +1,4 @@
-import { protectionForms, PROTECTION_FORMAT } from './postgresProtection';
+import { BEGIN, ENCODING, LOOK_AT_MEMBERS, LOOK_AT_OWNERS, protectionForms, PROTECTION_FORMAT } from './postgresProtection';
 
 /** Makes a project of a database governed: what an administrator reads, and then runs with psql or any other tool for PostgreSQL. */
 
@@ -20,31 +20,34 @@ const text = (s: string) => `${s.includes('\\') ? 'E' : ''}'${s.replaceAll('\\',
 const shown = (s: string) => JSON.stringify(s);
 
 /** One transaction. Whatever fails in it raises an error, and then nothing of it is kept. */
-export const moveOverScript = (m: MoveOver): string => `-- Makes the project ${shown(m.project)} governed, with the account ${shown(m.manager)} as project manager.
+export const moveOverScript = (m: MoveOver): string => `${ENCODING}
+-- Makes the project ${shown(m.project)} governed, with the account ${shown(m.manager)} as project manager.
 -- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
 -- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.
---   1. It looks for the project and the account of the project manager.
+--   1. It looks for the tables, the account of the project manager, and who could have changed what it is about to use. It asks the
+--      server only, and runs nothing that somebody else left in the database.
 --   2. It puts the protection into the database, where it is not there yet. That changes no record. Accounts that own the
 --      tables of ICD Workbench lose them, and go on working as members of icd_members.
 --   3. It looks through every record of the project, seals the earlier ones as they are, and governs the project.
 --      Earlier approvals stay to the letter, are marked as not verified and never count.
 -- A governed project is not made an ordinary one again. The way back is a copy, made with "ICD Workbench: Copy Project".${m.check ? '\n-- THIS ONE ONLY TRIES IT: at the end it takes everything back.' : ''}
 
-begin isolation level read committed;
+${BEGIN}
 select set_config('icd_move.project', ${text(m.project)}, true) as project, set_config('icd_move.manager', ${text(m.manager)}, true) as manager;
 
 -- 1 ------------------------------------------------------------------------------------------------
 do $icd_look$
 declare
-  held integer;
+  bad text;
   who pg_catalog.pg_roles;
 begin
   if to_regclass('icd_workbench.projects') is null then raise exception 'This database has no tables for ICD Workbench. Is it the right one? Nothing was changed.'; end if;
-  select format into held from icd_workbench.projects where name = current_setting('icd_move.project');
-  if held is null then raise exception 'There is no project "%" in this database, or this account may not see it. Nothing was changed.', current_setting('icd_move.project'); end if;
-  if held >= 1000 then raise exception 'The project "%" is governed already. Nothing was changed.', current_setting('icd_move.project'); end if;
   select * into who from pg_catalog.pg_roles where rolname = current_setting('icd_move.manager');
   if who.oid is null or not who.rolcanlogin then raise exception 'There is no account "%" that can sign in. Make it first. Nothing was changed.', current_setting('icd_move.manager'); end if;
+  if to_regnamespace('icd_governed') is not null then
+  ${LOOK_AT_MEMBERS}
+  ${LOOK_AT_OWNERS}
+  end if;
 end $icd_look$;
 
 -- 2 ------------------------------------------------------------------------------------------------
@@ -56,9 +59,14 @@ $icd_protection$;
   end if;
 end $icd_put$;
 do $icd_look$
+declare
+  held integer;
 begin
   if (select format from icd_governed.meta) <> ${PROTECTION_FORMAT} then raise exception 'The protection in this database is of another form than this script knows. Use the version of ICD Workbench that fits it. Nothing was changed.'; end if;
   if (select shape <> icd_governed.shape() from icd_governed.meta) then raise exception 'The protection in this database is not as it was set up. Look at what was changed, and then run: select icd_governed.protect(); Nothing was changed.'; end if;
+  select format into held from icd_workbench.projects where name = current_setting('icd_move.project');
+  if held is null then raise exception 'There is no project "%" in this database, or this account may not see it. Nothing was changed.', current_setting('icd_move.project'); end if;
+  if held >= 1000 then raise exception 'The project "%" is governed already. Nothing was changed.', current_setting('icd_move.project'); end if;
 end $icd_look$;
 
 -- 3 ------------------------------------------------------------------------------------------------

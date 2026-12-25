@@ -34,7 +34,7 @@ The security design for issues #181 (reviewers whose identity is checked, separa
 - **Someone using another person's account**: a shared password, an unlocked computer. The server knows accounts, not people.
 - **Two accounts of one person**, or two people who agree to approve anything.
 - **Names and times inside the design and in marks.** "Last changed by" in the working copy, and who released a revision of a shared definition, are recorded names, as an editor can write any. Who committed them is proven.
-- **An editor who holds others up.** Whoever may write can lock the tables, change or remove every project in the database that is not governed, and fill the working copy with nonsense. Records are not affected.
+- **An editor who holds others up.** Whoever may write can lock the tables, change or remove every project in the database that is not governed, and fill the working copy with nonsense. Records are not affected: what could keep the workbench from opening the project is refused (2.4).
 - **A wrong list of changes in a commit.** The server stores the design and checks its sum, and does not work out whether the changes named in the commit are those.
 - **A wrong statement about the checks.** The checks run in the workbench, not on the server. The server records the numbers of errors and warnings as the statement of the release manager's account. Anyone can run the checks on the release again.
 - **A changed workbench** on a reviewer's own computer, which shows one design and approves another. The approval names the checksum, so it can be found out afterwards.
@@ -123,16 +123,20 @@ What it had not finished is undone. `idle_in_transaction_session_timeout`, set f
 
 and while it is not revoked.
 
+**A right that is given back brings the approval back**, when nothing else in this list changed meanwhile. Only commits, accepted warnings and rules cancel an approval for good (section 8, decision 4). Whoever wants an approval gone for good takes it back, with a reason. The screen says so beside **Take away**.
+
 - The checksum is the one the workbench shows and prints. The server works it out itself from what is stored, and compares it with what the reviewer saw. For a design of 2.5 MB that takes 0.3 s.
 - **Self-approval.** The authors of a commit are who made it, and every account whose edits may be in it. An account that wrote to the working copy stays an author of each commit until one holds all that is in the working copy, so that nobody approves an edit of theirs that an earlier commit left out. That can also name somebody whose edit is not in the commit. Nobody who is an author of a commit since the last release can approve, unless the rules of the project allow it. Authors are kept by name and by number, so neither a new name nor an account made anew helps.
 - **An edit under way holds up a commit**, and one that began before the last commit, rule or right fails and starts over.
 - **Whoever accepts a warning may approve.** The events show both, with the same account. The owner is asked whether that should be refused.
 - **Names and times come from the server** in a commit, an accepted warning and a release, whatever the caller says. The accepted warnings in a release are copied from the records.
-- **A release takes its content from the database**, not from the caller. It needs every approval, a label that was never used (capitals, spaces and other forms of the same letters make no difference, and characters that cannot be seen are refused; letters of two alphabets that look alike are not found out), and a design that still has its checksum.
+- **A release takes its content from the database**, not from the caller. It needs every approval, a label that was never used and that people can read (capitals, spaces and other forms of the same letters make no difference, and characters that cannot be seen are refused; letters of two alphabets that look alike are not found out), and a design that still has its checksum.
 - A next release adds a row. The one before stays as it is, to the letter.
 - The rules must name at least one approval, and a project always has a project manager.
-- **The server refuses what the workbench could not read.** The checks of the program on what it reads (`src/storage/validate.ts`) are part of the script as data, and the server holds commits, accepted warnings, releases and each row of the working copy to them. It also refuses an LRU that would be in the working copy twice. That was tried with thousands of odd records, and it is no proof that no other way is left.
-- **Limits of size**, as records stay for good (`LIMITS` in `src/storage/acts.ts`): a message 100,000 characters, a reason 10,000, a label, ID or name of an approval 200, 50 approvals, 1,000,000 for one accepted warning or for what the checks found, 200,000,000 for a design, and a commit with its changes six times the design before and after it. The workbench says so before it sends anything.
+- **The server refuses what the workbench could not read.** The checks of the program on what it reads (`src/storage/validate.ts`) are part of the script as data, and the server holds commits, accepted warnings, releases and each row of the working copy to them. It also refuses an LRU that would be in the working copy twice. That was tried with thousands of odd records, and it is no proof that no other way is left. A part or a kind of record that this version does not know is taken as it is, within the limits below.
+- **Limits of size**, as records stay for good (`LIMITS` in `src/storage/acts.ts`): a message 100,000 characters, a reason 10,000, a label, ID or name of an approval 200, 50 approvals, 1,000,000 for one accepted warning or for what the checks found, 200,000,000 for a design, and a commit with its changes six times the design before and after it. The name of an accepted warning can have 10,000. The workbench says so before it sends anything.
+- **A limit of depth: 64 levels**, for every record that is kept, for the working copy, and for a project that is to be governed. JSON can be nested without end, also in a field that no version knows, and a program that takes it apart runs out of stack. Measured with Node, whose stack is as large as that of the editor and its page: the first thing to fail does so at about 2,300 levels (comparing the history with the design), the project as a whole at about 5,600. The known fields of a design go 17 deep, the examples 14, and a design does not get deeper by getting larger. `test/acts.test.ts` holds the limit to both. The real editor and its page were not measured.
+- **Names that stay for good can be seen.** The ID and label of a commit, the label of a release and the name of an approval hold no character that people cannot see, and a reason holds at least one that they can.
 - **The list of changes in a commit is what the caller says.** The server refuses a commit without one, or an empty one when the design changed, and does not work out whether the list is right. The workbench does, for the newest commits, and warns in Checks and when the project is opened. A reviewer compares the design with the last release and does not rely on the list.
 - A version of the workbench that stores something new in a known field so needs a new form of the protection.
 - **What the server made of a save comes back with it.** The account and the time that it put into a commit are not a change by somebody else, so the edits after it and the steps of Undo stay.
@@ -144,7 +148,7 @@ and while it is not revoked.
 One table of events for each project. Rows are added, never changed. An event holds: its number without gaps, the time of the server in UTC, the account and its number, how it signed in, the action, the IDs concerned, checksums before and after, the reason where one is asked for, and a sum over all of that and the sum of the event before.
 
 - Recorded: commit, approval, revocation, release, accepted warning and its withdrawal, rules, rights, and moving over.
-- **Refused attempts** are in a table beside the events (`icd_governed.refused`), as writing an event needs the lock of the project. They have a number, the time, the account, what was tried and why it was refused. Nobody but the owner can change them, and there is no sum over them: `verify` does not notice one that an administrator removed.
+- **Refused attempts** are in a table beside the events (`icd_governed.refused`), as writing an event needs the lock of the project. They have a number, the time, the account, what was tried and why it was refused. Nobody but the owner can change them, and there is no sum over them: `verify` does not notice one that an administrator removed. Of one account at most 60 within a minute are written down, and the last of them says so: more would bury those of others. What is asked is answered the same.
 - Not recorded: reading, and each edit of the working copy. For those there are the commit and its changes.
 - An account without any right in a project leaves nothing in its events, and cannot hold it up.
 - **A refused attempt can stay out.** The refusal is part of a transaction, and a person with SQL can undo the transaction (tried). A direct write to a table that is refused leaves nothing in the events either. The second goes to the log of the server, which names the account when `log_line_prefix` holds `%u` (tried). And an update or a removal of rows that row security closes is no error in PostgreSQL: it changes nothing, says "0 rows", and is written down nowhere. The guide will say so.
@@ -171,7 +175,14 @@ So the last number and sum go into the manifest of each exported release and int
 | A trigger, rule, right or function of the protection was changed or added | Approvals and releases are refused, and the reason names it, until an administrator has looked and runs `protect()` again. The same after an update of the server to a new main version, which may write its rules differently |
 | The tables are not as ICD Workbench makes them when the script is run: a condition, default, index, key, inheriting table, publication, view, function or type of somebody else | The script stops and names the first one. It makes the tables beside them for a moment and compares. An index that an administrator added has to go too |
 
-### 2.8 Screens
+### 2.8 Known limits
+
+- **A reader can fill the list of refusals**, with 60 in a minute for as long as they like. Each line names their account. Nobody can remove lines, an administrator neither without switching a trigger off.
+- **Numbers of refusals have gaps.** They count over all projects in the database, so a gap tells that something was refused in another project, or was undone. It tells nothing more.
+- **A call that ends in an error leaves no refusal**, like one that was undone: a text with the character NUL, something that is no JSON, or JSON too deep for the server itself. The transaction of the caller is over then, so it holds nobody up.
+- **The extension carries out what its page asks for**, a release included, and does not ask again. The page runs only scripts of the extension, and shows names and reasons as text. In a notification of the editor, `[text](command:…)` would be a link that runs a command. The extension takes such links apart in every notification, whoever wrote the text.
+
+### 2.9 Screens
 
 - What a person may not do is off, with the reason beside it: "You can read this project. Editing needs the right to edit."
 - An approval shows the account and that the server checked it. One from before is shown as a recorded name that does not count.
@@ -204,9 +215,14 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 
 1. Back up. Ask everyone to save.
 2. `icd-workbench govern --project … --manager … --approval … --reason … --out govern.sql` writes the script ([cli.md](../cli.md)). The tool has no driver for PostgreSQL, as it runs with Node alone, and so it connects to nothing and never sees a password. With `--check` the script takes everything back at the end.
-3. Read the script and run it with `psql`. It looks for the project and the manager, adds the protection where the database has none, looks through every record, and governs the project. When something is not as it has to be, it stops with the reason and nothing is changed. The protection changes no record. Accounts that owned the tables lose them and become members of `icd_members`.
+3. Read the script and run it with `psql`. It looks at the tables and the manager, adds the protection where the database has none, looks through every record, and governs the project. When something is not as it has to be, it stops with the reason and nothing is changed. The protection changes no record. Accounts that owned the tables lose them and become members of `icd_members`.
 4. The project manager gives the rights.
 
+- **The script trusts nothing that is there before it has looked.** Whoever made the tables may have left something that runs with the rights of the administrator: a view in place of a table, a condition of an index, a type with a function that turns it into text, a policy, a function named like one of the server, a schema `icd_governed` of their own (all tried, `prepared.test.ts`). So the script looks for the names of the server in the server alone. It asks only the catalogs of the server until it has taken over the schema, locked the tables by name and compared them with what ICD Workbench makes. A protection that is there is used only when all of it belongs to `icd_owner`, and nobody but administrators belongs to that role.
+- **What it cannot close**, and what the administrator does about it:
+  - *What somebody left elsewhere in the database* stays there. The script does not call it, but a statement of the administrator's own could, also one that only reads `icd_workbench` before the project is governed. Best is that the administrator makes the schema and the tables, in a database in which nobody else may create anything ([database.md](../database.md#set-up-the-database)).
+  - *An account that may create accounts* could have made `icd_owner`, `icd_members` or `icd_readers` beforehand. Roles belong to the whole server. The script stops when somebody else belongs to `icd_owner`, which can also be another administrator. For the other two, look before the first run that they are not there: `select rolname from pg_roles where rolname like 'icd\_%'`.
+  - *What the tables hold* is taken as it is, and sealed as it was on that day.
 - **A record that the workbench could not read stops it**, and the message names the row. Before a project is governed, anybody who may write to the tables could have put one in, and afterwards nobody could take it out.
 
 - Every earlier commit, approval and release stays to the letter, and is sealed: a later change shows in `verify`. Sealing says "it was like this on that day", not that it was right.
@@ -235,6 +251,8 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 | `governed.test.ts` | Each account, with the functions and with SQL of its own |
 | `connector.test.ts` | The same people through the connector and the session, from an edit to a release |
 | `attacks.test.ts`, `shapes.test.ts` | What a review found, and what the server takes |
+| `recheck.test.ts`, `kept.test.ts` | What the second and the third review found about records that stay |
+| `prepared.test.ts` | What somebody can leave in the database for the administrator |
 | `managed.test.ts` | Set up by an administrator who is not a superuser, but may create accounts and owns the database |
 
 Shown, with the functions and with SQL of the person's own:
@@ -413,7 +431,7 @@ A part of Baselines, linked from the approvals, the rules and the details in the
 | **Give a right**: account (typed exactly as it signs in), right (the five of `RIGHTS`), for Approve one of `rules.required`, reason | `govern({ kind: 'right', account, right, role, give: true, reason }, done)`. `role` only with Approve | `manageBlocker(governed)`; no account; `reasonProblem` |
 | **Take away** at each right, with a reason | The same with `give: false` | `manageBlocker(governed)` |
 
-Below: "The account also needs a role in the database: icd_members to edit, icd_readers for everything else. The administrator of the database gives it." Taking away a right to approve says before: "Approvals this account gave no longer count." Taking away one's own Project manager right says: "You can then no longer change rights or rules."
+Below: "The account also needs a role in the database: icd_members to edit, icd_readers for everything else. The administrator of the database gives it." Taking away a right to approve says before: `TAKE_AWAY_ENDS`. Taking away one's own Project manager right says: "You can then no longer change rights or rules."
 
 **Rules.** `governed.rules`: the approvals, and "People may approve their own work", yes or no.
 

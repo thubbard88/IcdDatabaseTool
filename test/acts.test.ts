@@ -4,15 +4,17 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../src/model/types';
 import { prepareSave } from '../src/extension/prepareSave';
-import { tell, withStates, workingCopy, type Act } from '../src/storage/acts';
+import { blank, LIMITS, tell, tooDeep, tooLong, visible, withStates, workingCopy, type Act } from '../src/storage/acts';
 import { plain, type Content } from '../src/storage/postgresRows';
-import { kept } from '../src/storage/records';
+import { kept, received, toSend } from '../src/storage/records';
+import { shapeOf, type Shape } from '../src/storage/validate';
 import { approve, removeApproval } from '../src/webview/lib/approvals';
 import { candidateOf, release } from '../src/webview/lib/baselines';
 import { addBinding } from '../src/webview/lib/bindings/edit';
 import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { runChecks } from '../src/webview/lib/checks';
+import { historyProblems } from '../src/webview/lib/commits';
 import { acceptWarning, withdrawDecision } from '../src/webview/lib/dispositions';
 import { checksum } from '../src/webview/lib/sha256';
 import { made, seeded, withIntegration } from './integrationFixture';
@@ -145,6 +147,45 @@ it('works out the state of a release from its place, and leaves the records alon
 
 it('knows what the working copy is', () => {
   expect(Object.keys(workingCopy({ signals: [], history: [], approvals: [], nextRelease: '1', unknownThing: 1 }))).toEqual(['signals', 'nextRelease', 'unknownThing']);
+});
+
+describe('how deep a record can be', () => {
+  const nested = (levels: number): unknown => JSON.parse('['.repeat(levels) + ']'.repeat(levels));
+
+  it('is counted in levels, and no further than has to be', () => {
+    for (const [value, deep] of [[1, false], [nested(LIMITS.depth), false], [nested(LIMITS.depth + 1), true], [{ a: nested(LIMITS.depth - 1) }, false], [{ a: nested(LIMITS.depth) }, true], [nested(100_000), true]] as const) expect(tooDeep(value)).toBe(deep);
+  });
+
+  it('is far above what the fields of a project need, and far below what the page and the extension can take apart', () => {
+    /** Levels of the fields that are known. What a field may hold that takes anything is not counted. */
+    const levels = (x: Shape): number => {
+      if (typeof x === 'string' || 'oneOf' in x || 'like' in x || 'is' in x) return 0;
+      if ('list' in x) return 1 + levels(x.list);
+      if ('map' in x) return 1 + levels(x.map);
+      if ('tuple' in x) return 1;
+      if ('revised' in x) return 3 + levels(x.revised);
+      if ('all' in x) return Math.max(...x.all.map(levels));
+      if ('when' in x) return Math.max(levels(x.then), levels(x.else));
+      return 1 + Math.max(0, ...[...Object.values(x.must), ...Object.values(x.may)].map(levels));
+    };
+    expect(levels(shapeOf('committed'))).toBe(17);
+    // A release in the list of releases holds a design two levels down.
+    expect((levels(shapeOf('committed')) + 2) * 3).toBeLessThan(LIMITS.depth);
+    const p = kept(releasable()) as unknown as { history: object[]; committed: object };
+    const deep = nested(LIMITS.depth * 10);
+    const shown = received(JSON.parse(JSON.stringify(toSend(received({ ...p, committed: { ...p.committed, q: deep }, history: p.history.map((h, i) => (i ? h : { ...h, q: deep, changes: [{ path: ['signals', 'x'], after: deep }] })) } as never)))));
+    runChecks(shown);
+    historyProblems(shown);
+    checksum({ q: deep } as never);
+  });
+});
+
+it('tells text that people can see and read', () => {
+  for (const good of ['r7', 'Prüfung 2', '安全']) expect([good, visible(good), blank(good)]).toEqual([good, true, false]);
+  for (const odd of ['', ' a', 'a\u200b', '\u202e7r', 'a\nb', 'a\u00a0b', '\u{e0001}a']) expect([odd, visible(odd)]).toEqual([odd, false]);
+  for (const none of ['', ' ', '\u00a0', ' \u200b\n\t', '\u3164']) expect([none, blank(none)]).toEqual([none, true]);
+  const commitOf = (rev: string) => tooLong({ kind: 'commit', record: { rev, id: 'x', message: 'm' }, design: {} } as unknown as Act, {});
+  expect([commitOf('r7'), commitOf('r7\u200b')]).toEqual([undefined, 'The label of a commit cannot hold characters that cannot be seen.']);
 });
 
 it('never calls anything tamper-proof in what people read: the administrator of a database can change it all', () => {
