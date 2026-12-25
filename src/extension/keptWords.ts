@@ -2,6 +2,7 @@ import { compareDesigns, kindLabel } from '../webview/lib/changes';
 import { keptToShow } from '../storage/records';
 import { diff } from '../webview/lib/diff';
 import { plural } from '../webview/lib/routing';
+import { countedWords, unsavedIntegration } from '../webview/lib/bindings/words';
 import { emptyProject } from '../webview/model/empty';
 import type { Found, Unsaved } from './keptEdits';
 
@@ -17,7 +18,9 @@ export function timeText(t: Date, now = new Date()): string {
 }
 
 /** Parts of a project that are not its design. */
-const BESIDE: Record<string, string> = { history: 'commits', committed: 'commits', baselines: 'releases', dispositions: 'accepted warnings', approvalRecords: 'approvals', approvals: 'approvals', commitDraft: 'the text of the next commit', library: 'the library', targets: 'targets', signalBindings: 'signal bindings', configurations: 'configurations' };
+const BESIDE: Record<string, string> = { history: 'commits', committed: 'commits', baselines: 'releases', dispositions: 'accepted warnings', approvalRecords: 'approvals', approvals: 'approvals', commitDraft: 'the text of the next commit', library: 'the library' };
+/** Counted, as the save bar counts them. */
+const COUNTED = ['targets', 'signalBindings', 'configurations'];
 const ITS_OWN = ['lastChanged', 'removedIds', 'oldNames', 'integrationNewer'];
 
 /** One line for each record that was changed, and one for what else was. */
@@ -29,9 +32,12 @@ export function changeLines({ stored = emptyProject(), project }: Unsaved): stri
   });
   const [a, b] = [keptToShow(stored), keptToShow(project)] as unknown as Record<string, unknown>[];
   const collections = new Set(items.flatMap((i) => i.changes.map((c) => c.path[0])));
-  const beside = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !ITS_OWN.includes(k) && !collections.has(k) && diff(a[k], b[k], [k]).length).map((k) => BESIDE[k] ?? 'the settings of the project');
+  const beside = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !ITS_OWN.includes(k) && !COUNTED.includes(k) && !collections.has(k) && diff(a[k], b[k], [k]).length).map((k) => BESIDE[k] ?? 'the settings of the project');
+  const counted = unsavedIntegration(stored, project);
+  const rest = [...(counted.length ? [countedWords(counted)] : []), ...new Set(beside)].join(', ');
+  const also = !rest ? [] : lines.length ? [`Also ${rest}`] : [rest[0].toUpperCase() + rest.slice(1)];
   const more = lines.length - SHOWN;
-  return [...lines.slice(0, SHOWN), ...(more > 0 ? [`And ${plural(more, 'more record')}`] : []), ...(beside.length ? [`Also ${[...new Set(beside)].join(', ')}`] : [])];
+  return [...lines.slice(0, SHOWN), ...(more > 0 ? [`And ${plural(more, 'more record')}`] : []), ...also];
 }
 
 export interface Question { message: string; detail: string }
