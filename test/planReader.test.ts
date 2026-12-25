@@ -107,7 +107,7 @@ describe('the example reader with a connection plan', () => {
     const observed = connected({ onLoss: 'mark invalid' });
     const project = {
       ...observed.project,
-      targets: [...observed.project.targets, { id: INSIDE, key: 'log', name: 'Logger', kind: 'observer' as const, names: 'target' as const }],
+      targets: [...observed.project.targets!, { id: INSIDE, key: 'log', name: 'Logger', kind: 'observer' as const, names: 'target' as const }],
       signalBindings: [...observed.project.signalBindings, watch(RECORDER, ADL, 'REC_WIRE', { point: 'wire' }), watch(INSIDE, ADL, 'REC_SENDER', { point: 'variable' }), watch(RECORDER, FCCA, 'REC_RECEIVER', { point: 'variable', subscriptionId: sub(observed.project) })],
       configurations: [{ ...observed.project.configurations![0], observers: [RECORDER, INSIDE] }],
     };
