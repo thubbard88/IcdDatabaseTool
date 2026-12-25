@@ -4,12 +4,9 @@ Design pictures for issue #307, drawn with the sample project. They show intent,
 
 | Step | Picture | Shows |
 |---|---|---|
-| 1 | `1-empty-project.png` | An empty project, starting from an LRU description |
-| 1 | `1-lru-description.png` | One description: ports, signals in messages, packing per port, state of each message |
-| 1 | `1-a429-words-and-bindings.png` | ARINC 429 packing as one row per word, and signal bindings as a column per target |
-| 2 | `2-installed-lru.png` | An installed LRU: what comes from the description and what is set here |
-| 2 | `2-connections.png` | One screen for buses, links, ports and pins |
-| 3 | `3-receives.png` | The messages that reach an LRU, with both layers |
-| 3 | `3-hard-block-and-names.png` | A message that is not defined cannot be ticked; names in the receiver |
-| 3 | `3-subscription-compared.png` | One subscription: what the receiver needs beside what the sender sends |
+| | `0-the-four-steps.png` | The four steps, where each thing is entered, and the order of the screens |
+| 1 | `1-describe-the-lru.png` | One LRU description: ports, signals in messages, packing per port, needs, and whether each message is ready |
+| 2 | `2-install-and-connect.png` | Installed LRUs and Connections: buses, links, ports and pins |
+| 2 | `2-installed-lru.png` | An installed LRU: what comes from the description, what is set here, and its names in software |
+| 3 | `3-subscribe.png` | Receives: the messages that reach an LRU, the hard block, and the names in the receiver |
 | 4 | `4-end-to-end.png` | One signal of one LRU from end to end |
