@@ -3,6 +3,9 @@
 ## Not released yet
 
 - **Discretes have rows on Signal bindings**, at the LRU that sets each one and the LRU that reads it, with names for your own targets and recorders, in CSV, search, **Set aside** and the connection plan (`discretes`). A flight software variable or simulation signal of a discrete cannot be stored yet, so those cells say so and the connection is not complete. A plan with a name for a discrete is of format 3, which the reader of 0.0.29 refuses: update the programs that read it. Other plans stay at 2 (#338).
+- **Unsaved edits are offered after a crash on Windows also when the editor is started again at once.** Now and then they were not, and nothing was said, as Windows had given the process number of the old window to a part of the new one. They were still on disk, and offered the next time (#357).
+- **The draft of all requirements takes a third of the time** in a very large project. It had become three times slower with 0.0.27 (#357).
+- **Whoever is overtaken by another save no longer holds up the others** while it is worked out what changed: the project folder is free again about five times sooner (#357).
 
 ## 0.0.29
 
