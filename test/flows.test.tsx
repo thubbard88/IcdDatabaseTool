@@ -121,6 +121,7 @@ describe('a role set on Routing', () => {
     const row = roles.getAllByRole('row').find((r) => r.textContent!.startsWith('DCU'))!;
     expect(row.textContent).toMatch(/AirData_Status \(not delivered[^)]*EICAS\)/);
     expect(lines(container)).toContain('DCU to EICAS');
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     const box = screen.getByRole('checkbox', { name: /^Show messages that no wiring delivers yet/ });
     fireEvent.click(box);
     expect(lines(container)).toEqual([]);

@@ -14,6 +14,7 @@ import type { PageAddress } from '../storage/messages';
 import { CONTENT } from './lib/content';
 import { currentRoute, pinnedRoute } from './lib/currentName';
 import { guideAt } from './lib/guided';
+import { endVisit } from './lib/intros';
 import { keepFocusInView } from './lib/focusInView';
 import { arrived } from './lib/returnSpot';
 import { belongTo, pinEntry, takeArrival, useRoute, type Route, type Target } from './lib/router';
@@ -76,6 +77,8 @@ function Workbench() {
   belongTo(opening);
   const route = useNamedRoute(project);
   const Screen = screens[route.screen];
+  // Leaving a screen folds its introduction. Its cleanup runs before the next screen notes its own.
+  useLayoutEffect(() => endVisit, [route.screen]);
   const finding = route.screen === 'checks' ? undefined : route.target?.finding;
   const gone = useGone(route);
 

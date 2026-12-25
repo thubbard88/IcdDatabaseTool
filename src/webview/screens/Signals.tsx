@@ -13,7 +13,7 @@ import { ValidityPanel } from '../components/logical/ValidityPanel';
 import { FramePlace } from '../components/frame/FramePlace';
 import { Hint } from '../components/Hint';
 import { RichText } from '../components/RichText';
-import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
+import { ChipGroup, Columns, Id, KeyValue, Lede, Page, Panel, Stat } from '../components/ui';
 import { FILES } from '../lib/files';
 import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
@@ -120,7 +120,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
       <div className="page-head">
         <div>
           <h1>Signal catalogue</h1>
-          <p className="lede">Every signal, defined once and shared by every message, bus and device that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name.</p>
+          <Lede screen="Signal catalogue" text="Every signal, defined once and shared by every message, bus and device that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name." />
         </div>
         <div className="row">
           <button

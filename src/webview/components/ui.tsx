@@ -1,5 +1,6 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Hint as HintText } from '../lib/hints';
+import { keepIntro, startsOpen } from '../lib/intros';
 import { Hint } from './Hint';
 
 /** Shared building blocks. Classes come from theme.css. */
@@ -8,13 +9,33 @@ export function Page({ children }: { children: ReactNode }) {
   return <main className="page">{children}</main>;
 }
 
-/** Page title row: heading and lede on the left, actions on the right. */
-export function PageHead({ title, lede, children }: { title: ReactNode; lede?: ReactNode; children?: ReactNode }) {
+/** The first sentence of an introduction, and the rest of it. A full stop ends one only when a capital follows. */
+const sentences = (text: string) => /^([\s\S]*?[.?!])\s+(?=[A-Z])([\s\S]+)$/.exec(text)?.slice(1) ?? [text];
+
+/** The introduction of a screen: its first sentence, and the rest behind a button once it has been seen. `screen` names it in what is remembered. */
+export function Lede({ screen, text }: { screen: string; text: string }) {
+  const [first, rest] = sentences(text);
+  const [open, setOpen] = useState(() => startsOpen(screen));
+  const id = useId();
+  useEffect(() => { if (rest) keepIntro(screen, open); }, [screen, rest, open]);
+  if (!rest) return <p className="lede">{first}</p>;
+  return (
+    <p className="lede">
+      {first}
+      <span id={id} hidden={!open}> {rest}</span>{' '}
+      <button type="button" className="lede-more" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>More about this screen</button>
+    </p>
+  );
+}
+
+/** Page title row: heading and lede on the left, actions on the right. `memory` names the screen where the title does not. */
+export function PageHead({ title, lede, memory, children }: { title: string; lede?: string; memory?: string; children?: ReactNode }) {
+  const screen = memory ?? title;
   return (
     <div className="page-head">
       <div>
         <h1>{title}</h1>
-        {lede && <p className="lede">{lede}</p>}
+        {lede && <Lede key={screen} screen={screen} text={lede} />}
       </div>
       {children && <div className="row">{children}</div>}
     </div>
