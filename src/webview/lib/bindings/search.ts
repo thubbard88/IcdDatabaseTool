@@ -105,7 +105,7 @@ export function searchAll(p: Project, search: string): Found[] {
 
   const targets = allTargets(p).filter((t) => !isBuiltIn(t.id) && !t.retired);
   if (p.signalBindings?.length) {
-    const names = (b: SignalBinding, t: Target) => ([[b.path, `${t.name} path`], ...(b.alternates ?? []).map((x) => [x, `${t.name} earlier name`] as const), [b.requirement, `${t.name} requirement`]] as const);
+    const names = (b: SignalBinding, t: Target) => ([[b.path, `${t.name} name`], ...(b.alternates ?? []).map((x) => [x, `${t.name} earlier name`] as const), [b.requirement, `${t.name} requirement`]] as const);
     const matches = (text: string | undefined, lru: string, from: string, signal: Signal): text is string => {
       const own = `${signal.name}\n${signal.id}\n${lru}\n${from}`.toLowerCase();
       // Words that are all in the signal's name are for its own hit, not for each of its bindings.

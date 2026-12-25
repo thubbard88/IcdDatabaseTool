@@ -178,7 +178,7 @@ A target is a piece of software that has its own names for signals. Two are buil
 | `key` | text | no | Letters, digits and `_`. Prefix for quick entry and CSV |
 | `name` | text | no | Column heading |
 | `kind` | `software` or `observer` | no | Set once |
-| `names` | `lru` or `target` | no | `lru`: each LRU is a program of its own, so two may use one path. `target`: one program holds all |
+| `names` | `lru` or `target` | no | `lru`: each LRU is a program of its own, so two may use one name. `target`: one program holds all |
 | `place` | number | no | Order of columns |
 | `description` | text | no | For people |
 | `adapter` | text | no | For people |
@@ -212,7 +212,7 @@ What one target calls one value at one LRU.
 | `unassigned` | `true` | no | In place of `frameId`: the name belongs to no path until a person gives it one |
 | `discreteId` | ID | no | A [discrete](#discretesjson), in place of `signalId`, `subscriptionId` and the path. Kept, and not shown yet |
 | `field` | `value` | no | |
-| `path` | text, not empty | yes | What the target calls the value, to the letter |
+| `path` | text, not empty | yes | The name: what the target calls the value, to the letter. The field, and the CSV column of the same name, are called `path`. That is not the physical path, which is `frameId` and `port` |
 | `type` | text | no | Such as `float32` |
 | `unit` | text | no | |
 | `conversion` | object | no | ICD value = variable × `scale` + `offset` |
