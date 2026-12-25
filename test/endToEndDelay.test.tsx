@@ -39,8 +39,8 @@ describe('the end-to-end delay is the specified delay, the bus and the receiver'
   it('500 bytes at 500 kbaud take 10 ms with one stop bit and 11 ms with two', () => {
     expect(delay(serial('1')).frameMs).toBeCloseTo(10, 9);
     expect(delay(serial('2')).frameMs).toBeCloseTo(11, 9);
-    expect(steps(serial('1')).Transmission).toBe('500 bytes × 10 bits / 500000 bit/s = 10 ms');
-    expect(steps(serial('2')).Transmission).toBe('500 bytes × 11 bits / 500000 bit/s = 11 ms');
+    expect(steps(serial('1'))['Transmission Time']).toBe('500 bytes × 10 bits / 500000 bit/s = 10 ms');
+    expect(steps(serial('2'))['Transmission Time']).toBe('500 bytes × 11 bits / 500000 bit/s = 11 ms');
   });
   it('adds the specified delay, the transmission and one period of the receiver', () => {
     for (const [stop, bus] of [['1', 10], ['2', 11]] as const) {
@@ -52,7 +52,7 @@ describe('the end-to-end delay is the specified delay, the bus and the receiver'
     expect(delaySteps(delay(serial()))).toEqual([
       ['Specified delay', '20 ms'],
       ['Wait for the bus', '0 ms, nothing else is sent on S-1'],
-      ['Transmission', '500 bytes × 10 bits / 500000 bit/s = 10 ms'],
+      ['Transmission Time', '500 bytes × 10 bits / 500000 bit/s = 10 ms'],
       ['Receiver period', '1000 / 50 Hz = 20 ms'],
       ['Reconstruction', '0 ms, Zero-order hold (ZOH)'],
       ['End-to-end delay', '20 + 0 + 10 + 20 + 0 = 50 ms'],
@@ -174,7 +174,7 @@ describe('the sample', () => {
     window.location.hash = '#/timing';
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<ProjectProvider initial={serial()}><Shell /></ProjectProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Transmission' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Transmission Time' }));
     expect(screen.getByText('500 bytes × 10 bits / 500000 bit/s = 10 ms')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Bus transfer only' })).toBeNull();
     const table = within(screen.getByRole('region', { name: 'Signal paths' }));

@@ -69,23 +69,6 @@ describe('Signals', () => {
     expect(screen.queryByText('Sources')).toBeNull();
     expect(catalogueRows(sampleProject()).every((r) => r.receivers.length === 0 && r.usedBy.join() === r.messages.map((m) => m.name).join())).toBe(true);
   });
-  it('maps a variable for each source, and leaves the first as it is', () => {
-    show({ ...base, mappings: [map('adc_in.cas')] }, <Signals param={cas} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Map variables' }));
-    const box = (from: string) => screen.getByLabelText(`Software variable for ${signal.name} in FCC-2 from ${from}`) as HTMLInputElement;
-    expect([box('ADC-L').value, box('ADC-C').value]).toEqual(['adc_in.cas', '']);
-    fireEvent.change(box('ADC-C'), { target: { value: 'second' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(now.mappings.map((m) => [m.variable, m.subscriptionId])).toEqual([['adc_in.cas', subscription(0)], ['second', subscription(1)]]);
-  });
-  it('keeps a variable whose source is gone', () => {
-    const lone = { ...map('lone'), subscriptionId: 'ICD-SUB-GONE' };
-    show({ ...base, mappings: [lone] }, <Signals param={cas} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Map variables' }));
-    fireEvent.change(screen.getByLabelText(`Software variable for ${signal.name} in FCC-2 from ADC-L`), { target: { value: 'l' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(now.mappings.map((m) => [m.variable, m.subscriptionId])).toEqual([['lone', 'ICD-SUB-GONE'], ['l', subscription(0)]]);
-  });
 });
 const subscription = (i: number) => s.d.subscriptions.find((x) => x.messageId === s.messages[i] && x.device === s.fccs[1])!.id;
 

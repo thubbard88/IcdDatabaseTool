@@ -250,7 +250,7 @@ function Parts({ signal: s, chosen: { carried, place }, to }: { signal: Signal; 
     { label: 'Specified delay', value: s.latencyMs === undefined ? undefined : ms(s.latencyMs) },
     ...(d && !analog ? [
       { label: 'Wait for the bus, slowest', value: d.accessMs && ms(d.accessMs.worst), absent: 'No limit', mark: COMPUTED },
-      { label: 'Transmission', value: ms(d.frameMs), mark: COMPUTED },
+      { label: 'Transmission Time', value: ms(d.frameMs), mark: COMPUTED },
     ] : []),
     { label: `Sample rate of ${to.receiver}`, value: device?.sampling?.rateHz === undefined ? undefined : `${device.sampling.rateHz} Hz`, mark: <Mark kind="inherited" from={to.receiver} title={`Set for ${to.receiver}, and so for everything it receives`} /> },
     { label: 'Nominal delay', value: d?.nominalMs === undefined ? undefined : ms(d.nominalMs), absent: 'Not known', mark: COMPUTED },

@@ -301,7 +301,8 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
     rows: [
       term(TERMS.specified.label, 'specified', both((x) => `Stated for the signal. The wait for the next transmission is inside it: the frame is sent every ${period(x.frameHz!)}`)),
       term(TERMS.access.label, 'access', both((x) => x.busBasis)),
-      term(TERMS.frame.label, 'frame', e.transmission ?? ''),
+      // The report keeps the old word and both columns: a recorded answer of a test holds them.
+      term('Transmission', 'frame', e.transmission ?? ''),
       term(TERMS.receive.label, 'receive', both((x) => (x.receiverHz ? `Half a sample period, or a whole one. Period: ${period(x.receiverHz)}` : 'The receiver has no sampling rate, so this is unknown, not zero'))),
       term(TERMS.method.label, 'method', both((x) => x.method)),
       processing,

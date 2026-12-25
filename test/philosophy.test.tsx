@@ -39,6 +39,11 @@ describe('Philosophy', () => {
     expect(within(panel).getAllByRole('rowheader').map((x) => x.textContent)).toEqual(['Message definition', 'Interface', 'Installation', 'Source', 'Subscription']);
     expect(within(panel).getByRole('img').getAttribute('aria-label')).toContain('FCC-2 takes Air data 1 from ADC-L and Air data 2 from ADC-C');
   });
+  it('does not let a shared bus pass for a subscription', () => {
+    open();
+    const yes = screen.getByText('Yes · Reuse the existing path').parentElement!;
+    expect(yes.textContent).toContain('Sharing a bus does not make an LRU a receiver.');
+  });
   it('says where to start when there are no signals', () => {
     const p = sampleProject();
     open({ ...p, signals: [], messages: [], realizations: [], mappings: [], roles: {} });
