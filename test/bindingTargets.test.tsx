@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SaveBar } from '../src/webview/components/SaveBar';
 import { addBinding, addTarget } from '../src/webview/lib/bindings/edit';
+import { made, seeded } from './integrationFixture';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
@@ -196,14 +197,18 @@ describe('Targets and their cells', () => {
     expect(heads()[0]).toMatch(/^HIL/);
   });
 
-  it('makes a target that records, without a column, and says that its bindings come later', () => {
+  it('offers no kind that records, and keeps one that the files have, said to come later', () => {
     setup();
     click('+ Add target');
-    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'observer' } });
-    add('Recorder', 'rec');
-    expect(now.targets![0]).toMatchObject({ kind: 'observer', names: 'target' });
+    expect(screen.queryByLabelText('Kind')).toBeNull();
+    add('Bench two', 'two');
+    expect(now.targets![0]).toMatchObject({ kind: 'software' });
+    cleanup();
+    setup(made(addTarget(named(sampleProject()), { key: 'rec', name: 'Recorder', kind: 'observer', names: 'target' }, seeded())).project);
     expect(screen.queryByRole('columnheader', { name: /Recorder/ })).toBeNull();
-    expect(screen.getByText(/Recorder: a target that records has no column yet/)).toBeTruthy();
+    expect(screen.getByText('Recorder: Recorders come in a later version.')).toBeTruthy();
+    click('Manage targets');
+    expect(document.querySelector('.bd-targets')!.textContent).toContain('Recorders come in a later version');
   });
 
   it('holds type, unit, a worked conversion, requirement and note in the inspector', () => {

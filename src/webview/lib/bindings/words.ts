@@ -78,8 +78,10 @@ export function unsavedIntegration(saved: Project, working: Project): Unsaved[] 
 }
 
 const MANY: Record<IntegrationKey, string> = { signalBindings: 'signal binding', targets: 'target', configurations: 'configuration' };
-/** "3 signal bindings and 1 configuration not saved" */
-export function unsavedWords(unsaved: Unsaved[]): string {
+/** "3 signal bindings and 1 configuration" */
+export function countedWords(unsaved: Unsaved[]): string {
   const counts = INTEGRATION_KEYS.map((k) => [k, unsaved.filter((x) => x.key === k).length] as const).sort(([a], [b]) => Object.keys(MANY).indexOf(a) - Object.keys(MANY).indexOf(b));
-  return `${list(counts.filter(([, n]) => n).map(([k, n]) => plural(n, MANY[k])))} not saved`;
+  return list(counts.filter(([, n]) => n).map(([k, n]) => plural(n, MANY[k])));
 }
+/** "3 signal bindings and 1 configuration not saved" */
+export const unsavedWords = (unsaved: Unsaved[]): string => `${countedWords(unsaved)} not saved`;

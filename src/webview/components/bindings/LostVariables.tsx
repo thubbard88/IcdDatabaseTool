@@ -6,6 +6,7 @@ import { useProject } from '../../model/store';
 import type { Message } from '../../model/types';
 import { Id, Panel } from '../ui';
 import { useArrival } from '../useArrival';
+import type { Stands } from './useSaid';
 
 /**
  * The variables of flight software, and their old simulation names, that no row of the grid shows: the source they are
@@ -16,7 +17,7 @@ import { useArrival } from '../useArrival';
 const FIELDS = ['variable', 'type', 'requirement', 'simulation'] as const;
 
 /** `fallback` takes the focus once the last one is dealt with, and the section with it. */
-export function LostVariables({ device, target, onSaid, fallback }: { device: string; target?: Target; onSaid: (text: string) => void; fallback: RefObject<HTMLElement | null> }) {
+export function LostVariables({ device, target, onSaid, fallback }: { device: string; target?: Target; onSaid: (text: string, stands?: Stands) => void; fallback: RefObject<HTMLElement | null> }) {
   const at = useArrival<HTMLElement>(target, target?.show === 'lost');
   const { project, update } = useProject();
   const lost = lostVariables(project, device);
@@ -25,23 +26,24 @@ export function LostVariables({ device, target, onSaid, fallback }: { device: st
   const signal = (x: OpenVariable) => signalById(project, x.mapping.signalId)?.name ?? x.mapping.signalId;
   const called = (x: OpenVariable) => x.mapping.variable || `${signal(x)}, without a variable name`;
   const sourceName = (m: Message) => sourceOf(project, m.id) ?? messageText(project, m);
-  const say = (text: string) => {
-    onSaid(text);
+  /** `of` are the mappings that were changed: the message goes when they are back. */
+  const say = (text: string, of: OpenVariable[]) => {
+    onSaid(text, (p) => of.every((x) => !p.mappings.includes(x.mapping)));
     // The button that was pressed is gone.
     requestAnimationFrame(() => (at.current ?? fallback.current)?.focus());
   };
   const clear = (of: OpenVariable[]) => {
     update((p) => ({ ...p, mappings: p.mappings.filter((m) => !of.some((x) => x.mapping === m)) }));
-    say(`${list(of.map(called))} cleared. Undo takes it back.`);
+    say(`${list(of.map(called))} cleared. Undo takes it back.`, of);
   };
   const give = (x: OpenVariable, m: Message) => {
     update((p) => givenSource(p, device, [x], m.id));
-    say(`${called(x)} is from ${sourceName(m)}. Undo takes it back.`);
+    say(`${called(x)} is from ${sourceName(m)}. Undo takes it back.`, [x]);
   };
 
   return (
     <section ref={at} tabIndex={-1} aria-label="Variables without a source">
-      <Panel title="Variables without a source" note={`The source of each is gone, or ${device} no longer gets its signal.`}>
+      <Panel title="Variables without a source" note={`Names of flight software and simulation, in the ICD, whose source is gone or whose signal ${device} no longer gets.`}>
         <div style={{ overflowX: 'auto' }}>
           <table className="t" style={{ minWidth: 720 }}>
             <thead>

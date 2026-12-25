@@ -8,8 +8,9 @@ import type { Project, Target } from '../../model/types';
 import { useUnapplied } from '../Unapplied';
 import { DraftInput } from './DraftInput';
 
-const NEW = { name: '', key: '', kind: 'software' as 'software' | 'observer', names: 'lru' as 'lru' | 'target' };
-const KIND = { software: 'Software', observer: 'Records only' };
+/** Recorders are not offered until their bindings are built (issue 291). */
+const NEW = { name: '', key: '', names: 'lru' as 'lru' | 'target' };
+const LATER = 'Recorders come in a later version';
 const NAMES = { lru: 'One program per LRU', target: 'One program for all' };
 
 /** The targets: add, rename, change the key, order, retire and restore. Nothing is deleted. */
@@ -42,7 +43,7 @@ export function TargetManager({ adding, onClose }: { adding: boolean; onClose: (
     </label>
   );
   const add = () => {
-    const fields = { ...draft, name: draft.name.trim(), key: draft.key.trim(), names: draft.kind === 'observer' ? 'target' as const : draft.names };
+    const fields = { ...draft, kind: 'software' as const, name: draft.name.trim(), key: draft.key.trim() };
     if (make((x) => addTarget(x, fields), `${fields.name} is added. Save to keep it.`)) setDraft(NEW);
   };
 
@@ -58,7 +59,7 @@ export function TargetManager({ adding, onClose }: { adding: boolean; onClose: (
             {box(t, 'name', 'Name')}
             {box(t, 'key', 'Key')}
             <div className="bd-about muted">
-              {[isBuiltIn(t.id) ? 'Built in' : KIND[t.kind ?? 'software'], isBuiltIn(t.id) ? undefined : plural(bound(t.id), 'signal binding'), t.retired ? 'retired, and hidden' : undefined].filter(Boolean).join(' · ')}
+              {[isBuiltIn(t.id) ? 'Built in' : t.kind === 'observer' ? LATER : 'Software', isBuiltIn(t.id) ? undefined : plural(bound(t.id), 'signal binding'), t.retired ? 'retired, and hidden' : undefined].filter(Boolean).join(' · ')}
             </div>
             <div className="row">
               <button type="button" className="btn" aria-label={`Move ${t.name} earlier`} disabled={i === 0} onClick={() => make((x) => movedTarget(x, t.id, -1), '')}>↑</button>
@@ -81,22 +82,13 @@ export function TargetManager({ adding, onClose }: { adding: boolean; onClose: (
         <label className="field"><span>Name of the new target</span><input className="bd-in" autoFocus={adding} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
         <label className="field"><span>Its key</span><input className="bd-in mono" value={draft.key} onChange={(e) => setDraft({ ...draft, key: e.target.value })} /></label>
         <label className="field">
-          <span>Kind</span>
-          <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as typeof draft.kind })}>
-            {Object.entries(KIND).map(([v, words]) => <option key={v} value={v}>{words}</option>)}
+          <span>Paths</span>
+          <select value={draft.names} onChange={(e) => setDraft({ ...draft, names: e.target.value as typeof draft.names })}>
+            {Object.entries(NAMES).map(([v, words]) => <option key={v} value={v}>{words}</option>)}
           </select>
         </label>
-        {draft.kind === 'software' && (
-          <label className="field">
-            <span>Paths</span>
-            <select value={draft.names} onChange={(e) => setDraft({ ...draft, names: e.target.value as typeof draft.names })}>
-              {Object.entries(NAMES).map(([v, words]) => <option key={v} value={v}>{words}</option>)}
-            </select>
-          </label>
-        )}
         <button type="submit" className="btn primary">Add target</button>
       </form>
-      {draft.kind === 'observer' && <p className="muted">A target that records can be made now. Its bindings come later.</p>}
       {refused && <p className="bd-refused" role="alert">{refused}</p>}
       {status && <p className="muted" role="status">{status}</p>}
     </section>

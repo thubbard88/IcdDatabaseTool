@@ -28,7 +28,7 @@ export function TargetBar({ columns, hidden, onHidden, open, onOpen: setOpen }: 
       <button type="button" className="btn" aria-expanded={open === 'add'} onClick={() => toggle('add')}>+ Add target</button>
       {open && <TargetManager key={open} adding={open === 'add'} onClose={() => show()} />}
       {!p.targets?.some((t) => !allTargets({}).some((x) => x.id === t.id)) && <p className="muted bd-whole">Add a target to name these signals in a simulation or on a bench.</p>}
-      {recorders.length > 0 && <p className="muted bd-whole">{recorders.map((t) => t.name).join(', ')}: a target that records has no column yet. Its bindings come later.</p>}
+      {recorders.length > 0 && <p className="muted bd-whole">{recorders.map((t) => t.name).join(', ')}: Recorders come in a later version.</p>}
     </>
   );
 }

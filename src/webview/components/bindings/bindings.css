@@ -1,15 +1,22 @@
 /* Signal bindings: the grid, its cells and the inspector. */
 .bd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.bd-scroll { overflow-x: auto; scroll-padding-left: 290px; }
-.t.bd-grid { overflow: visible; min-width: 560px; }
-.bd-grid td[data-col], .bd-grid th[data-col] { scroll-margin: 8px; }
+.bd-scroll { overflow-x: auto; container-type: inline-size; scroll-snap-type: x mandatory; --bd-held: 290px; scroll-padding-left: 290px; }
+.t.bd-grid { overflow: visible; }
+/* No margin on the left: it would show the end of the column before, under Signal and Role. */
+.bd-grid td[data-col], .bd-grid th[data-col] { scroll-margin: 8px 8px 8px 0; }
 .bd-grid tbody td:focus-visible, .bd-grid tbody th:focus-visible { outline-offset: -2px; }
 .bd-grid .bd-signal, .bd-grid .bd-role { position: sticky; z-index: 1; background: var(--panel); }
 .bd-grid .bd-signal { left: 0; width: 190px; min-width: 190px; max-width: 190px; overflow-wrap: anywhere; }
 .bd-grid .bd-role { left: 190px; width: 100px; min-width: 100px; max-width: 100px; border-right: 1px solid var(--line-strong); overflow-wrap: anywhere; }
 .bd-grid tr.selected > .bd-signal, .bd-grid tr.selected > .bd-role { background: var(--selected); }
 .bd-grid td[aria-selected='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
-.bd-grid td[data-col]:not(.bd-role) { min-width: 180px; cursor: pointer; overflow-wrap: anywhere; }
+.bd-grid td[data-col]:not(.bd-role) { cursor: pointer; overflow-wrap: anywhere; }
+/* The columns of targets share what Signal and Role leave, so that a whole number of them is in view and no part of one shows. */
+.bd-grid td[data-col]:not(.bd-role), .bd-grid th[data-head] { --bd-n: 1; box-sizing: border-box; scroll-snap-align: start; width: calc((100cqw - var(--bd-held)) / var(--bd-n)); min-width: calc((100cqw - var(--bd-held)) / var(--bd-n)); }
+@container (min-width: 650px) { .bd-grid td[data-col]:not(.bd-role), .bd-grid th[data-head] { --bd-n: 2; } }
+@container (min-width: 830px) { .bd-grid td[data-col]:not(.bd-role), .bd-grid th[data-head] { --bd-n: 3; } }
+@container (min-width: 1010px) { .bd-grid td[data-col]:not(.bd-role), .bd-grid th[data-head] { --bd-n: 4; } }
+@container (min-width: 1190px) { .bd-grid td[data-col]:not(.bd-role), .bd-grid th[data-head] { --bd-n: 5; } }
 .bd-mark { margin-left: 4px; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 3px; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .bd-mark.runs { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .bd-count { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -50,11 +57,13 @@
 .bd-configs select, .bd-configs input[type='text'] { max-width: 100%; }
 .bd-configs .t th[scope='row'] { overflow-wrap: anywhere; font-weight: 400; }
 .bd-configs .bd-pick { width: 28px; }
-@media (max-width: 700px) {
-  .bd-scroll { scroll-padding-left: 185px; }
-  .bd-grid .bd-signal { width: 100px; min-width: 100px; max-width: 100px; }
-  .bd-grid .bd-role { left: 100px; width: 84px; min-width: 84px; max-width: 84px; }
+/* In a narrow window Signal and Role give room, so that two targets fit. */
+@media (max-width: 1000px) {
+  .bd-scroll { --bd-held: 200px; scroll-padding-left: 200px; }
+  .bd-grid .bd-signal { width: 112px; min-width: 112px; max-width: 112px; }
+  .bd-grid .bd-role { left: 112px; width: 88px; min-width: 88px; max-width: 88px; }
   .bd-grid .bd-signal, .bd-grid .bd-role { padding-left: 6px; padding-right: 6px; }
+  @container (min-width: 460px) { .bd-grid td[data-col]:not(.bd-role), .bd-grid th[data-head] { --bd-n: 2; } }
 }
 /* Set aside: a list, so that the actions wrap under their text and are never cut off. */
 .bd-group h3 { overflow-wrap: anywhere; }
@@ -80,3 +89,6 @@
 .bd-node { flex: 1 1 160px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 4px; overflow-wrap: anywhere; }
 .bd-node-title { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 .bd-arrow { align-self: center; color: var(--accent); }
+/* What quick entry bound for another column: in view wherever the page is scrolled to. */
+.bd-bound { position: sticky; bottom: 8px; z-index: 2; margin: 8px 0 0; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); font-size: 13px; overflow-wrap: anywhere; }
+.bd-names { margin: 12px 0 0; }
