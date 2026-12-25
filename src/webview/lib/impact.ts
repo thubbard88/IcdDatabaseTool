@@ -12,8 +12,10 @@ import { once } from './once';
 import { carriesChannels, withBusTypes } from './protocols';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { checksum } from './sha256';
-import { signalTrace } from './signalCatalogue';
+import { signalTrace, byWords } from './signalCatalogue';
 import { calledWithSource, mappingFor } from './sources';
+import { tellsPaths } from './coverage';
+import { pathsByMessage } from './bindings/paths';
 import { outcomeText } from './timing';
 
 /**
@@ -33,8 +35,13 @@ export interface ImpactPath {
   bus?: string;
   realizationId?: string;
   frame?: string;
+  /** Where the paths of the value have different ones, each with its path. */
   variable?: string;
   requirement?: string;
+  /** Each, where the paths have more than one. */
+  requirements?: string[];
+  /** A path of several is not mapped. */
+  halfMapped?: boolean;
   /** Timing margin at this LRU in words, or its delay when the signal has no end-to-end limit. */
   margin?: string;
   loadText?: string;
@@ -73,6 +80,22 @@ const loadTexts = once((p: Project) => new Map([...p.buses].reverse().map((b) =>
 /** Each version is looked at with its own bus types, which can differ under one name. */
 const pathsOf = (p: Project, signalId: string): ImpactPath[] => withBusTypes(p.busTypes, () => pathsIn(p, signalId));
 
+/** What the variables of the paths by which one transmission brings the signal are called, where they are not all one. */
+function variablesOn(p: Project, device: string, signalId: string, messageId: string, transmission: string): Partial<ImpactPath> {
+  if (!tellsPaths(p)) return {};
+  const paths = pathsByMessage(p, device, signalId, messageId).filter((x) => x.transmission === transmission);
+  const all = paths.map((path) => ({ path, mapping: mappingFor(p, path) }));
+  const variables = new Set(all.map((x) => x.mapping?.variable || undefined));
+  const requirements = [...new Set(all.flatMap((x) => x.mapping?.requirement || []))];
+  if (!all.some((x) => x.mapping)) return {};
+  return {
+    variable: variables.size > 1 ? all.map((x) => `${x.mapping?.variable || 'not mapped'} by ${byWords(x.path)}`).join(', ') : [...variables][0],
+    requirement: requirements.join(', ') || undefined,
+    ...(requirements.length > 1 ? { requirements } : {}),
+    ...(variables.size > 1 && variables.has(undefined) ? { halfMapped: true } : {}),
+  };
+}
+
 function pathsIn(p: Project, signalId: string): ImpactPath[] {
   const trace = signalTrace(p, signalId);
   if (!trace) return [];
@@ -85,7 +108,7 @@ function pathsIn(p: Project, signalId: string): ImpactPath[] {
       if (!on.length) return [{ ...base, key: [role, device, signalId, m.id].join('|') }];
       const margin = (i: (typeof on)[number]) => { const r = i.timing?.results.find((x) => x.receiver === device); return r && outcomeText(r); };
       return on.map((i) => ({
-        ...base, key: [role, device, signalId, m.id, i.realization.id].join('|'),
+        ...base, ...variablesOn(p, device, signalId, m.id, i.realization.id), key: [role, device, signalId, m.id, i.realization.id].join('|'),
         bus: i.bus.name, realizationId: i.realization.id, frame: i.frame ? frameName(i.bus, i.frame) || undefined : undefined,
         margin: role === 'Subscriber' ? margin(i) : undefined, loadText: loadTexts(p).get(i.bus.name),
       }));
@@ -190,7 +213,7 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
       const mine = item.changes.filter((c) => touches(c, item, base, versions));
       const prior = rows.get(key);
       const natures = [...new Set([...(prior?.natures ?? []), ...mine.map(natureOf)])];
-      const unknown = !base.bus ? 'No bus joins this LRU to the message, so its route is not known.' : !base.variable ? 'Not mapped to software, so what uses it is not known.' : undefined;
+      const unknown = !base.bus ? 'No bus joins this LRU to the message, so its route is not known.' : !base.variable ? 'Not mapped to software, so what uses it is not known.' : base.halfMapped ? 'Not mapped to software on every path, so what uses it is not known.' : undefined;
       const documentation = natures.length > 0 && natures.every((n) => n === 'Documentation');
       const work = route !== 'Retained' || (natures.length > 0 && !documentation);
       const why = [
@@ -207,7 +230,7 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
     }
   }
   const list = inRank([...rows.values()]);
-  const requirements = [...new Set(list.filter((r) => r.action !== 'None').flatMap((r) => [r.before?.requirement, r.after?.requirement].filter((x): x is string => !!x)))];
+  const requirements = [...new Set(list.filter((r) => r.action !== 'None').flatMap((r) => [r.before, r.after].flatMap((x) => x?.requirements ?? x?.requirement ?? [])))];
   const unused: string[] = [];
   // Each by itself: a list of LRUs that another change reaches must not look like all there is to say.
   for (const i of notRead(changed, before, after)) {

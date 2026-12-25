@@ -1,4 +1,7 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { mappingFor } from '../lib/sources';
+import { withVariables, type VariableWrite } from '../lib/softwareCsv';
+import type { SignalPath } from '../lib/bindings/paths';
 import { AddButtons } from '../components/AddButtons';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
@@ -24,6 +27,7 @@ import { plural } from '../lib/routing';
 import {
   DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace, userOf, whyFound,
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
+  byWords,
 } from '../lib/signalCatalogue';
 import { carriedBy } from '../lib/signalPlaces';
 import { ownUnit } from '../lib/softwareUnit';
@@ -417,24 +421,26 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
   const s = trace.signal;
   type Draft = Record<string, Record<MapField, string>>;
   /** An LRU that has the signal from several sources has a row, and a variable, for each. */
-  const rowOf = (x: Pick<SoftwareMapping, 'device' | 'subscriptionId'>) => JSON.stringify([x.device, x.subscriptionId ?? '']);
+  const rowOf = (x: Pick<SoftwareMapping, 'device' | 'subscriptionId'> & { path?: SignalPath }) => JSON.stringify([x.device, x.subscriptionId ?? '', x.path?.key ?? '']);
+  /** A path with a variable of its own has a row too. */
+  const uses = trace.byPath;
   /** The row a stored mapping is shown in. One that names no source is in the row that has it. */
-  const shownIn = new Map(trace.software.flatMap((u) => (u.mapping ? [[u.mapping, rowOf(u)] as const] : [])));
+  const shownIn = new Map(uses.flatMap((u) => (u.mapping && !u.path ? [[u.mapping, rowOf(u)] as const] : [])));
   const [draft, setDraft] = useState<Draft>();
   useUnapplied('software', 'Software names', useChanged(draft));
   /** What Suggest names did, until the boxes change again. */
   const [said, setSaid] = useState('');
   const edit = (next: Draft | undefined) => { setDraft(next); setSaid(''); };
   const start = () =>
-    edit(Object.fromEntries(trace.software.map((u) => [rowOf(u), {
+    edit(Object.fromEntries(uses.map((u) => [rowOf(u), {
       variable: u.mapping?.variable ?? '', type: u.mapping?.type ?? '', requirement: u.mapping?.requirement ?? '', simulation: u.mapping?.simulation ?? '',
     }])));
   /** The project as it would be with what is in the boxes. */
   const withBoxes = (p: Project, boxes: Draft): Project => {
     const others = p.mappings.filter((m) => !(m.signalId === s.id && (shownIn.get(m) ?? (m.frameId === undefined ? rowOf(m) : '')) in boxes));
-    const mine = trace.software.flatMap((u): SoftwareMapping[] => {
+    const mine = uses.flatMap((u): SoftwareMapping[] => {
       const d = boxes[rowOf(u)];
-      if (!d) return [];
+      if (!d || u.path) return [];
       const v = { variable: d.variable.trim(), type: d.type.trim(), requirement: d.requirement.trim(), simulation: d.simulation.trim() };
       if (!v.variable && !v.type && !v.requirement && !v.simulation) return [];
       const { simulation, ...rest } = v;
@@ -442,7 +448,14 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
       const source = u.mapping?.frameId === undefined ? u.subscriptionId : u.mapping.subscriptionId;
       return [{ device: u.device, signalId: s.id, ...rest, ...(u.mapping?.unit ? { unit: u.mapping.unit } : {}), ...(simulation ? { simulation } : {}), ...(source === undefined ? {} : { subscriptionId: source }), ...pathOf(u.mapping) }];
     });
-    return { ...p, mappings: [...others, ...mine] };
+    // A row of one path writes there, and only what was changed in its boxes.
+    const byPath = uses.flatMap((u): VariableWrite[] => {
+      const d = boxes[rowOf(u)];
+      if (!d || !u.path) return [];
+      const change = Object.fromEntries(MAP_FIELDS.filter(({ key }) => d[key].trim() !== (u.mapping?.[key] ?? '')).map(({ key }) => [key, d[key].trim()]));
+      return Object.keys(change).length ? [{ device: u.device, signalId: s.id, path: u.path, had: mappingFor(p, u.path), change }] : [];
+    });
+    return withVariables({ ...p, mappings: [...others, ...mine] }, byPath);
   };
   const save = () => {
     if (!draft) return;
@@ -466,16 +479,16 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
     setSaid(filled ? `Filled ${plural(filled, 'box', 'boxes')}. Not stored until you press Apply.`
       : s.retiredBy ? 'Nothing filled. No names are suggested for a retired signal.' : 'Nothing to fill. Every box it can fill has text.');
   };
-  const mapped = trace.software.filter((u) => u.mapping?.variable).length;
+  const mapped = uses.filter((u) => u.mapping?.variable).length;
   const cell = (value: string | undefined, missing: ReactNode) => (value ? <span className="mono">{value}</span> : missing);
 
   return (
     <Panel
       title="Software variables"
-      note={trace.software.length ? `${mapped} of ${plural(trace.software.length, trace.software.some((u) => u.source !== undefined) ? 'row' : 'LRU')} mapped` : undefined}
-      actions={trace.software.length > 0 && !draft ? <button type="button" className="btn" onClick={start}>Map variables</button> : undefined}
+      note={!uses.length ? undefined : uses.some((u) => u.path) ? `${mapped} of ${plural(uses.length, 'path')} with a variable` : `${mapped} of ${plural(uses.length, uses.some((u) => u.source !== undefined) ? 'row' : 'LRU')} mapped`}
+      actions={uses.length > 0 && !draft ? <button type="button" className="btn" onClick={start}>Map variables</button> : undefined}
     >
-      {trace.software.length === 0 ? <p className="muted">No LRU publishes or receives this signal yet. Route its message to an LRU first.</p> : (
+      {uses.length === 0 ? <p className="muted">No LRU publishes or receives this signal yet. Route its message to an LRU first.</p> : (
         <div className="scroll-x">
           <table className="t" style={{ minWidth: 820 }}>
             <thead>
@@ -485,9 +498,9 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
               </tr>
             </thead>
             <tbody>
-              {trace.software.map((u) => (
+              {uses.map((u) => (
                 <tr key={rowOf(u)}>
-                  <th scope="row"><Go to="devices" param={u.device}>{u.device}</Go>{u.source !== undefined && <div className="muted">from {u.source}</div>}</th>
+                  <th scope="row"><Go to="devices" param={u.device}>{u.device}</Go>{u.source !== undefined && <div className="muted">from {u.source}</div>}{u.path && <div className="muted">by {byWords(u.path)}</div>}</th>
                   <td>{u.roles.join(', ')}<div className="muted">{(u.messages.length > 1 ? messageTexts(project, u.messages) : u.messages.map((m) => m.name)).join(', ')}</div></td>
                   {draft ? MAP_FIELDS.map((f) => (
                     <td key={f.key}>
@@ -501,7 +514,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
                   )) : (
                     <>
                       <td>
-                        <Go to="software" param={`${u.device}~${s.id}`} target={u.source === undefined ? undefined : { message: u.messages[0].id }} title={`Open ${u.device} signal bindings at ${s.name}`}>
+                        <Go to="software" param={`${u.device}~${s.id}`} target={u.path ? { message: u.path.messageId } : u.source === undefined ? undefined : { message: u.messages[0].id }} title={`Open ${u.device} signal bindings at ${s.name}`}>
                           {u.mapping?.variable ? <span className="mono">{u.mapping.variable}</span> : 'Not mapped'}
                         </Go>
                       </td>
