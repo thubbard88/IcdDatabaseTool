@@ -61,7 +61,6 @@ export function Installation({ view, project, device, target, apart }: { view: I
   };
 
   return (
-    <Editing>
     <>
       <Panel
         title="This installation"
@@ -74,7 +73,7 @@ export function Installation({ view, project, device, target, apart }: { view: I
           <div className="row">
             <span>{x.redundancy ? <>Redundancy group {x.redundancy.group}, channel {x.redundancy.channel}</> : <span className="muted">In no redundancy group</span>}</span>
             <Owner by="installation" />
-            <button type="button" className="btn" aria-expanded={labelling} onClick={() => leaving(() => setLabelling(!labelling), 'group')}>{x.redundancy ? 'Change group' : 'Set group'}</button>
+            <Editing><button type="button" className="btn" aria-expanded={labelling} onClick={() => leaving(() => setLabelling(!labelling), 'group')}>{x.redundancy ? 'Change group' : 'Set group'}</button></Editing>
           </div>
           {labelling && <GroupForm key={name} device={x} onCancel={() => setLabelling(false)} onSet={(to) => { if (run((d) => setRedundancy(d, device, to), 'Group changed.')) setLabelling(false); }} />}
           {names}
@@ -87,7 +86,6 @@ export function Installation({ view, project, device, target, apart }: { view: I
       <Sends view={view} project={project} device={device} run={run} target={target} />
       <Receives view={view} project={project} device={device} />
     </>
-    </Editing>
   );
 }
 
@@ -98,12 +96,12 @@ function GroupForm({ device, onSet, onCancel }: { device: InstalledDevice; onSet
   const go = (e: FormEvent) => { e.preventDefault(); onSet({ group, channel }); };
   return (
     <form className="callout stack" aria-label="Redundancy group" onSubmit={go} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}>
-      <div className="row">
+      <Editing><div className="row">
         <label className="field"><span>Group</span><input autoFocus type="text" autoComplete="off" placeholder="ADC" value={group} onChange={(e) => setGroup(e.target.value)} /></label>
         <label className="field"><span>Channel</span><input type="text" autoComplete="off" placeholder="L" value={channel} onChange={(e) => setChannel(e.target.value)} /></label>
-      </div>
+      </div></Editing>
       <p className="muted">Labels for people. They sort and name LRUs, and connect nothing. Leave both empty to take it out of its group.</p>
-      <div className="row"><button type="submit" className="btn primary">Set</button><button type="button" className="btn" onClick={onCancel}>Cancel</button></div>
+      <div className="row"><Editing><button type="submit" className="btn primary">Set</button></Editing><button type="button" className="btn" onClick={onCancel}>Cancel</button></div>
     </form>
   );
 }
@@ -143,7 +141,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
                   <tr key={output!.id}>
                     <th scope="row">{what}</th>
                     <td colSpan={6}><div className="row"><span className={output!.required ? 'error' : 'muted'}>{output!.required ? 'Required, and not published' : 'Optional, not published'}</span>
-                      <button type="button" className="btn" aria-label={`Publish ${what}`} onClick={() => run((d, newId) => publishOutput(d, device, output!.id, newId), `Publishes ${what}. It is on no bus yet.`)}>Publish</button></div></td>
+                      <Editing><button type="button" className="btn" aria-label={`Publish ${what}`} onClick={() => run((d, newId) => publishOutput(d, device, output!.id, newId), `Publishes ${what}. It is on no bus yet.`)}>Publish</button></Editing></div></td>
                   </tr>
                 );
               }
@@ -159,11 +157,11 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
                   <th scope="row">
                     {again ? <span className="sr-only">{what?.name}</span> : <><Go to="messages" param={m.id}>{what?.name ?? m.id}</Go> <span className="muted">{what?.label}</span></>}
                     <div className="mono muted">{r?.id ?? m.id}</div>
-                    {r && !again && configurable(design, m).some((c) => c !== 'layout') && <button type="button" className="btn inst-small" aria-label={`Set values of ${what?.name}`} aria-expanded={setting === m.id} onClick={() => leaving(() => setSetting(setting === m.id ? undefined : m.id), 'installation')}>Set values</button>}
+                    {r && !again && configurable(design, m).some((c) => c !== 'layout') && <Editing><button type="button" className="btn inst-small" aria-label={`Set values of ${what?.name}`} aria-expanded={setting === m.id} onClick={() => leaving(() => setSetting(setting === m.id ? undefined : m.id), 'installation')}>Set values</button></Editing>}
                     {!output && !again && (
                       <div className="row"><span className="error">Not an output of its description</span>
                         {free.filter((o) => o.definition === m.definition || design.definitions.some((x) => [o.definition, m.definition].every((y) => x.revisions.some((z) => z.id === y)))).map((o) => (
-                          <button key={o.id} type="button" className="btn" title={o.id} onClick={() => run((d, newId) => publishOutput(d, device, o.id, newId, m.id), `${what?.name} is now the output ${o.id}.`)}>Make it the output {definitionRevision(design, o.definition)?.name} {definitionRevision(design, o.definition)?.label}</button>
+                          <Editing key={o.id}><button type="button" className="btn" title={o.id} onClick={() => run((d, newId) => publishOutput(d, device, o.id, newId, m.id), `${what?.name} is now the output ${o.id}.`)}>Make it the output {definitionRevision(design, o.definition)?.name} {definitionRevision(design, o.definition)?.label}</button></Editing>
                         ))}
                       </div>
                     )}
@@ -234,10 +232,10 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
               <>
                 <div><SourcedValue figure={specified.text === undefined ? specified : { ...specified, text: v.inherited ?? specified.text }} mono={setting === 'address'} /></div>
                 {v.inherited !== undefined && (
-                  <button
+                  <Editing><button
                     type="button" className="btn inst-small" aria-label={`Use ${v.inherited} for ${v.frames.join(', ')}`}
                     onClick={() => run(inTurn(v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
-                  >Use {v.inherited}</button>
+                  >Use {v.inherited}</button></Editing>
                 )}
               </>
             )}
@@ -320,7 +318,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
           {first}
           <td role="cell" data-label="Source">{input?.required ? <span className="error">No source yet</span> : <span className="muted">Not used</span>}</td>
           <td role="cell" data-label="State">{input?.required ? <><span className="badge warn">Unresolved</span><div className="muted">Stays here and in Routing. No subscription is made for it.</div></> : <span className="muted">No subscription</span>}</td>
-          <td role="cell"><button ref={button} type="button" className="btn" aria-label={`Assign ${label}`} aria-expanded={choosing === ''} onClick={() => start('')}>Assign</button></td>
+          <td role="cell"><Editing><button ref={button} type="button" className="btn" aria-label={`Assign ${label}`} aria-expanded={choosing === ''} onClick={() => start('')}>Assign</button></Editing></td>
         </tr>
       )}
       {sources.map((s, i) => {
@@ -346,11 +344,11 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
               ))}
             </td>
             <td role="cell">
-              <div className="row">
+              <div className="row"><Editing>
                 {input && <button ref={button} type="button" className="btn" aria-label={`Change source of ${label}`} aria-expanded={choosing === s.id} onClick={() => start(s.id)}>Change source</button>}
                 {!input && inputsFor(design, s).map((to) => <button key={to.id} type="button" className="btn" onClick={() => run((d) => setInput(d, s.id, to.id), `${to.name} now reads ${source}.`)}>Read it at {to.name}</button>)}
                 <button type="button" className="btn" aria-label={`Take ${source} off`} onClick={() => run((d) => unsubscribe(d, s.id), `${name} no longer reads ${source}.`)}>Take off</button>
-              </div>
+              </Editing></div>
             </td>
           </tr>
         );
@@ -362,14 +360,14 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
               <div className="row"><span>No {choosing ? 'other ' : ''}LRU publishes what {label} accepts.</span><button type="button" className="btn" onClick={stop}>Close</button></div>
             ) : (
               <div className="row" onKeyDown={(e) => { if (e.key === 'Escape') stop(); }}>
-                <label htmlFor={uid}>Source for {label}</label>
+                <Editing><label htmlFor={uid}>Source for {label}</label>
                 <select id={uid} autoFocus value={picked} onChange={(e) => setPicked(e.target.value)}>
                   <option value="">Choose…</option>
                   {near.map(option)}
                   {far.length > 0 && <optgroup label="Cannot be delivered as it is wired">{far.map(option)}</optgroup>}
                   {barred.length > 0 && <optgroup label="Not available, so it cannot be chosen" disabled>{barred.map(({ m, arrival }) => <option key={m.id} value={m.id} disabled>{sourceText(sourceLabel(design, m), arrival)}</option>)}</optgroup>}
                 </select>
-                <button type="button" className="btn primary" disabled={!picked} onClick={assign}>Use this source</button>
+                <button type="button" className="btn primary" disabled={!picked} onClick={assign}>Use this source</button></Editing>
                 {choosing && picked && <ChangedSource project={project} id={choosing} messageId={picked} />}
                 <button type="button" className="btn" onClick={stop}>Cancel</button>
                 {barred.length > 0 && <ul className="as-list" style={{ flexBasis: '100%' }}>{barred.map(({ m, barred: why }) => <li key={m.id}>{sourceLabel(design, m)} cannot be chosen. {why}</li>)}</ul>}

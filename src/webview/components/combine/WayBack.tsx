@@ -8,6 +8,7 @@ import type { InstanceView } from '../../lib/instances/view';
 import { list } from '../../lib/routing';
 import { Panel } from '../ui';
 import './combine.css';
+import { Editing } from '../readOnly/Editing';
 
 export interface WayBackSaid { ok: boolean; text: string }
 
@@ -39,7 +40,7 @@ export function WayBack({ view: { design: d, run }, device, bare = false, said: 
     <>
       {pin && (
         <div className="row">
-          <button type="button" className="btn" onClick={() => act((x) => dropInterface(x, device), `${name} has no description any more. It sends and reads what it did.`)}>Take the description off {name}</button>
+          <Editing><button type="button" className="btn" onClick={() => act((x) => dropInterface(x, device), `${name} has no description any more. It sends and reads what it did.`)}>Take the description off {name}</button></Editing>
           <span className="muted" style={{ fontSize: 12 }}>It keeps all it sends and reads.</span>
         </div>
       )}
@@ -48,7 +49,7 @@ export function WayBack({ view: { design: d, run }, device, bare = false, said: 
           {shared.map((x) => (
             <li key={x.m.id}>
               {x.name} is defined once for {x.with}.{' '}
-              {!pin && <button type="button" className="sig-link" aria-label={`Separate ${x.name}`} onClick={() => act((y, newId) => separate(y, x.m.id, newId), `${x.name} of ${name} has a definition of its own, with the values and names it had.`)}>Separate it</button>}
+              {!pin && <Editing><button type="button" className="sig-link" aria-label={`Separate ${x.name}`} onClick={() => act((y, newId) => separate(y, x.m.id, newId), `${x.name} of ${name} has a definition of its own, with the values and names it had.`)}>Separate it</button></Editing>}
             </li>
           ))}
         </ul>

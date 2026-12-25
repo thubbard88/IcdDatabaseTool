@@ -160,9 +160,9 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
           </span>
         }
       >
-        <Editing>{adding && schedule && <AddWord bus={bus} rule={schedule.rule} onNew={newMessage} onClose={() => { setAdding(false); addButton.current?.focus(); }} onAdded={(at) => { setAdding(false); addButton.current?.focus(); showRecord(bus.name); select(at); }} />}</Editing>
+        {adding && schedule && <AddWord bus={bus} rule={schedule.rule} onNew={newMessage} onClose={() => { setAdding(false); addButton.current?.focus(); }} onAdded={(at) => { setAdding(false); addButton.current?.focus(); showRecord(bus.name); select(at); }} />}
         <p role="status" className={said?.name === bus.name ? 'ok' : 'sr-only'}>{said?.name === bus.name ? `Renamed ${said.was} to ${said.name}.` : ''}</p>
-        <Editing>{renaming && <Rename kind="buses" name={bus.name} onCancel={() => { setRenaming(false); renameButton.current?.focus(); }} onRename={(name) => { update((p) => rename(p, 'buses', bus.name, name)); setRenaming(false); renameButton.current?.focus(); setSaid({ was: bus.name, name }); onRenamed(); }} />}</Editing>
+        {renaming && <Rename kind="buses" name={bus.name} onCancel={() => { setRenaming(false); renameButton.current?.focus(); }} onRename={(name) => { update((p) => rename(p, 'buses', bus.name, name)); setRenaming(false); renameButton.current?.focus(); setSaid({ was: bus.name, name }); onRenamed(); }} />}
         {bus.code && (project.requirementIds ? calledInIds(project, bus) !== tag(bus.name) : bus.code !== bus.name) && <p className="muted" style={{ fontSize: 13 }}>IDs of requirements call it {project.requirementIds ? `${calledInIds(project, bus)}. That stays, whatever its name is.` : `${bus.code}, its first name.`}</p>}
         {!known && (
           <div className="callout warn row" style={{ marginBottom: 12 }}>
@@ -216,10 +216,10 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
           </button></Editing>
         }
       >
-        <Editing>{attaching && (
+        {attaching && (
           <form onSubmit={attach} noValidate style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
             <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
-              <label className="field">
+              <Editing><label className="field">
                 <span>LRU</span>
                 <select value={chosen} onChange={(e) => setDevice(e.target.value)}>
                   {free.map((d) => <option key={d.id} value={d.id}>{d.id}</option>)}
@@ -238,13 +238,13 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
                   </select>
                 </label>
               )}
-              <button type="submit" className="btn primary">Attach</button>
+              <button type="submit" className="btn primary">Attach</button></Editing>
               <button type="button" className="btn" onClick={closeAttach}>Cancel</button>
             </div>
             {port.trim() && <AgreeList agreement={agreement} />}
             {tried && agreement.reason && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>Not added. {agreement.reason}</p>}
           </form>
-        )}</Editing>
+        )}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
           {devices.map((d) => (
             <li key={d.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', alignItems: 'baseline' }}>

@@ -4,6 +4,7 @@ import { emptyForm, isNumeric } from '../../lib/newSignal';
 import { EntryForm, firstMessage, type EntryProps } from './EntryForm';
 import { Field } from './Field';
 import { SignalChoice } from './SignalChoice';
+import { Editing } from '../readOnly/Editing';
 
 /** One word on a port, as the specification lists it, with the signal in it and the message it belongs to. */
 export function WordForm(props: EntryProps) {
@@ -21,7 +22,7 @@ export function WordForm(props: EntryProps) {
       footnote={x.signal.id ? '' : ` The new signal takes its rate${numeric ? ' and resolution' : ''} from the word.`}
     >
       {(problems) => <>
-        <div className="entry-fields">
+        <Editing><div className="entry-fields">
           <Field label="Label, octal" problem={problems.label}>{(about) => <input {...about} autoFocus className="mono" placeholder="206" value={x.label} onChange={(e) => set({ label: e.target.value })} />}</Field>
           <Field label="Rate (Hz)" problem={problems.rate}>{(about) => <input {...about} inputMode="decimal" value={x.rate} onChange={(e) => set({ rate: e.target.value })} />}</Field>
           <Field label="SDI, bits 9–10" problem={problems.sdi}>{(about) => <input {...about} placeholder="00 = all receivers" value={x.sdi} onChange={(e) => set({ sdi: e.target.value })} />}</Field>
@@ -29,7 +30,7 @@ export function WordForm(props: EntryProps) {
           <Field label="First data bit" problem={problems.first}>{(about) => <input {...about} inputMode="numeric" placeholder="11" value={x.first} onChange={(e) => set({ first: e.target.value })} />}</Field>
           {!numeric && <Field label="Last data bit" problem={problems.last}>{(about) => <input {...about} inputMode="numeric" placeholder="The first" value={x.last} onChange={(e) => set({ last: e.target.value })} />}</Field>}
           {numeric && <Field label="Scale, per count" problem={problems.scale}>{(about) => <input {...about} inputMode="decimal" placeholder={signal?.resolution ?? ''} value={x.scale} onChange={(e) => set({ scale: e.target.value })} />}</Field>}
-        </div>
+        </div></Editing>
         <p className="muted">{numeric ? 'Encoding BNR: the data ends at bit 28, and bit 29 is the sign.' : 'Encoding discrete: bool and enum signals can share a word.'}</p>
         <SignalChoice view={view} wire={{
           at: `word, label ${x.label.trim()}`, bits: x.first.trim() ? (numeric ? `bits ${x.first.trim()}–28 and sign bit 29` : `bits ${x.first.trim()}–${x.last.trim() || x.first.trim()}`) : '',

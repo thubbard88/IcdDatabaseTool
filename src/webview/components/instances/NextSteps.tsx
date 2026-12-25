@@ -4,6 +4,7 @@ import type { DefinitionRevision, InstanceDesign, InterfaceRevision } from '../.
 import { Go } from '../../lib/router';
 import { list } from '../../lib/routing';
 import './instances.css';
+import { Editing } from '../readOnly/Editing';
 
 const Open = ({ of, revision: r }: { of: Behind; revision: InterfaceRevision }) => <Go to="descriptions" target={{ interface: of.owner.id, revision: r.id }}>{r.name} {r.label}</Go>;
 
@@ -27,7 +28,7 @@ export function NextSteps({ design, revision: r, onGuide }: { design: InstanceDe
       <h3>Next steps: nobody sends {r.name} {r.label} yet</h3>
       <ol className="edit-list">{steps.map(([key, text]) => <li key={key}>{text}</li>)}</ol>
       {left.receivers.length > 0 && <p className="secondary">In this order every receiver can read what it gets at every step.</p>}
-      {onGuide && left.senders.length > 0 && <div className="row" style={{ marginTop: 8 }}><button type="button" className="btn primary" onClick={onGuide}>Upgrade step by step</button><span className="secondary">All of this as one edit.</span></div>}
+      {onGuide && left.senders.length > 0 && <div className="row" style={{ marginTop: 8 }}><Editing><button type="button" className="btn primary" onClick={onGuide}>Upgrade step by step</button></Editing><span className="secondary">All of this as one edit.</span></div>}
     </section>
   );
 }

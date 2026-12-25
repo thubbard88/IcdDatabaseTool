@@ -12,6 +12,7 @@ import { Problems } from '../instances/Revisions';
 import { SharedEdit } from '../instances/SharedEdit';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { Field } from './Field';
+import { Editing } from '../readOnly/Editing';
 
 /** The key of the forms by which a word or a frame is entered. */
 export const ENTRY_EDIT = 'description/entry';
@@ -95,7 +96,7 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
       <div className="panel-head"><h2>{title}</h2><span className="note">{note}</span></div>
       {copy && <p className="callout">{copy.note}</p>}
       {children(problems)}
-      <div className="entry-fields">
+      <Editing><div className="entry-fields">
         <Field label="Message it belongs to" problem={problems.message}>
           {(x) => (
             <select {...x} value={pick.output} onChange={(e) => set({ output: e.target.value })}>
@@ -119,7 +120,7 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
           )}
           {pick.subsystem === NEW_SUBSYSTEM && <Field label="Name of the new subsystem" problem={problems.newSubsystem}>{(x) => <input {...x} value={pick.newSubsystem} onChange={(e) => set({ newSubsystem: e.target.value })} />}</Field>}
         </>}
-      </div>
+      </div></Editing>
       {(problems.word || problems.frame) && <p className="error" role="alert">{problems.word ?? problems.frame}</p>}
       <div className="entry-preview" role="region" aria-label="What will be created">
         {list.length ? <><p><strong>Will be created:</strong></p><ul>{list.map((y) => <li key={y}>{y}</li>)}</ul></> : <p className="muted">What will be created is listed here once the {about} is complete.</p>}
@@ -129,8 +130,8 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
       {preview?.of === now && preview.at === project && place.revisionId && <SharedEdit view={view} revisionId={place.revisionId} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
       <Problems title="Nothing was changed" problems={failed?.of === now ? failed.why : []} />
       <div className="row">
-        <button type="submit" className="btn primary">Save</button>
-        <button type="submit" className="btn" value="another">Save and add another</button>
+        <Editing><button type="submit" className="btn primary">Save</button>
+        <button type="submit" className="btn" value="another">Save and add another</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
     </form>

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { dbcBuses } from '../../lib/dbc/draft';
+import { Editing } from '../readOnly/Editing';
 
 /** A way to add a description that opens a form here or starts an import. */
 export type Way = 'type' | 'interface' | 'package';
@@ -23,7 +24,7 @@ export function Ways({ open, onForm, onSheets }: { /** The form that is open. */
       <ul className="desc-ways">
         {WAYS.map(({ key, label, text }) => (
           <li key={key}>
-            <button type="button" className="btn" aria-describedby={`desc-way-${key}`} aria-expanded={key === 'sheets' ? undefined : open === key} onClick={() => (key === 'sheets' ? onSheets() : onForm(key))}>{label}</button>
+            <Editing><button type="button" className="btn" aria-describedby={`desc-way-${key}`} aria-expanded={key === 'sheets' ? undefined : open === key} onClick={() => (key === 'sheets' ? onSheets() : onForm(key))}>{label}</button></Editing>
             <p id={`desc-way-${key}`} className="secondary">{text}</p>
           </li>
         ))}

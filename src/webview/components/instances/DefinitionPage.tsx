@@ -95,14 +95,14 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
         actions={r.state === 'working' && !editing && <Editing><button type="button" className="btn" onClick={() => leave(() => { setSaid(''); setOpen({ what: 'all', id: r.id }); })}>{installed.length > 1 ? `Edit for all ${installed.length}` : 'Edit'}</button></Editing>}
       >
         {editing
-          ? <Editing><DefinitionForm key={`${r.id} ${missing?.box ?? ''}`} view={view} revision={r} installations={installed.length} arrive={missing?.box && boxOf(...missing.box)} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} /></Editing>
+          ? <DefinitionForm key={`${r.id} ${missing?.box ?? ''}`} view={view} revision={r} installations={installed.length} arrive={missing?.box && boxOf(...missing.box)} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} />
           : <Content d={d} revision={r} />}
       </Panel>
       <Panel
         title="Sent by" note={plural(installed.length, 'installation')}
         actions={revisions.length > 1 && all.some((m) => !byInterface(d, m)) && <Editing><button type="button" className="btn" aria-expanded={open?.what === 'move'} onClick={() => leave(() => { setSaid(''); setOpen(open?.what === 'move' ? undefined : { what: 'move', id: r.id }); })}>Move to another revision</button></Editing>}
       >
-        <Editing>{open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}</Editing>
+        {open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}
         {behind.length > 0 && <p className="muted">{list(behind.map((m) => nameOf(d, m)))} can send a newer revision, by a revision of {behind.length === 1 ? 'its interface. Upgrade it' : 'their interfaces. Upgrade them'} on <Go to="devices">Installed LRUs</Go>.</p>}
         {!installed.length ? <p className="muted">No LRU sends this revision.</p> : (
           <Installations project={view.project} d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => leave(() => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); })} />

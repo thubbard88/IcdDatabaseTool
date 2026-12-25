@@ -24,6 +24,7 @@ import { Panel } from '../ui';
 import { takesWords } from '../../lib/descriptions/entry';
 import { takesFrames } from '../../lib/descriptions/frameEntry';
 import { MissingLinks } from './Complete';
+import { Editing } from '../readOnly/Editing';
 
 /** What a field's note says beside where it is. Its own bit numbers are dropped, as the position is given already. */
 const meaning = (detail = '') => detail.split(' · ').filter((x) => x && !/^bits? \d/.test(x)).map((x) => `, ${x}`).join('');
@@ -68,14 +69,14 @@ const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplica
               <Go to="signals" param={id}>{s?.name ?? id}</Go>{' '}
               {place && f.layout ? <span className="muted">{position(f.layout, place.field)}</span> : <span className="warn">no bits</span>}
               {step?.text !== undefined && <span className="desc-step"> <SourcedValue figure={step} label="step" /></span>}
-              {onDuplicate && row.signalIds.length > 1 && <button type="button" className="btn inst-small desc-dup" disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} aria-label={`Duplicate ${s?.name ?? id} of ${what}`} onClick={() => onDuplicate(row, packing, id)}>Duplicate signal</button>}
+              {onDuplicate && row.signalIds.length > 1 && <Editing><button type="button" className="btn inst-small desc-dup" disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} aria-label={`Duplicate ${s?.name ?? id} of ${what}`} onClick={() => onDuplicate(row, packing, id)}>Duplicate signal</button></Editing>}
             </div>
           );
         })}
       </td>
       <td>{folded ? <span className="muted">Folded</span> : other.length ? other.map((x) => <div key={x.tag}>{x.name} <span className="muted">{f.layout ? position(f.layout, x) : ''}{meaning(x.detail)}</span></div>) : <span className="muted">None</span>}</td>
       {onDuplicate && <td>
-        <button type="button" className="btn inst-small" disabled={released || shared} aria-describedby={released ? 'desc-sends-released' : shared ? why : undefined} aria-label={`Duplicate ${what}`} onClick={() => onDuplicate(row, packing)}>Duplicate</button>
+        <Editing><button type="button" className="btn inst-small" disabled={released || shared} aria-describedby={released ? 'desc-sends-released' : shared ? why : undefined} aria-label={`Duplicate ${what}`} onClick={() => onDuplicate(row, packing)}>Duplicate</button></Editing>
         {shared && !released && <div id={why} className="muted desc-why">{several(row)}</div>}
       </td>}
     </tr>
@@ -302,7 +303,7 @@ export function Sends({ d, revision, type, place, sent, onAdd, onRevisions, onDe
     <>
       <Panel title="Sends" note="By port, then word or frame, then signal">
         <div className="stack" ref={table}>
-          {!revision && <p>So far only the part and its ports are described. <button type="button" className="sig-link" onClick={onDescribe}>Say what it sends and needs</button></p>}
+          {!revision && <p>So far only the part and its ports are described. <Editing><button type="button" className="sig-link" onClick={onDescribe}>Say what it sends and needs</button></Editing></p>}
           {entry && released && <p id="desc-sends-released" className="muted">Revision {revision.label} is released and cannot be changed. Make a new revision under Revisions. <button type="button" className="sig-link" onClick={onRevisions}>Open Revisions</button></p>}
           {sent.length > 0 && (
             <Finding looking={looking} onChange={setLooking} said={said} protocols={[...new Set(ports.map((x) => x.protocol))]} directions={[...new Set(ports.map((x) => x.direction ?? UNSTATED))]}>
@@ -323,7 +324,7 @@ export function Sends({ d, revision, type, place, sent, onAdd, onRevisions, onDe
               <section key={port.id} aria-label={`Port ${port.id}`} className="stack">
                 <h3 className="desc-port">
                   <button type="button" className="btn fold inst-small" aria-expanded={open} aria-label={`Contents of port ${port.id}`} onClick={() => turn(key)}>Port {port.id}</button> <span className="muted">{speed(port)}{!open && ` · ${countOf(mine)} ${unitOf(mine)[countOf(mine) === 1 ? 0 : 1]} folded`}</span>
-                  {onAdd && (takesWords(port) || takesFrames(port)) && <button type="button" className="btn" aria-label={`Add ${takesWords(port) ? 'word' : 'frame'} on ${port.id}`} disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} onClick={() => onAdd(port.id)}>Add {takesWords(port) ? 'word' : 'frame'}</button>}
+                  {onAdd && (takesWords(port) || takesFrames(port)) && <Editing><button type="button" className="btn" aria-label={`Add ${takesWords(port) ? 'word' : 'frame'} on ${port.id}`} disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} onClick={() => onAdd(port.id)}>Add {takesWords(port) ? 'word' : 'frame'}</button></Editing>}
                 </h3>
                 {open && (mine.length ? mine.map(message) : <p className="muted">Nothing is sent through it.</p>)}
               </section>
