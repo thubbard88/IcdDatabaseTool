@@ -39,7 +39,7 @@ The description of every object names its baseline. So objects of two baselines 
 | `messages` | For each message: its objects, IDs, address, payload, the rate it is sent at, publishers and receivers. In the file of an LRU also whether it is sent or received |
 | `signals` | The signal behind each element, its unit in the words of the ICD, and the rate it is needed at |
 | `wire` | For each raw count: place, length, scale, offset, rate, byte order, and the invalid and reserved counts |
-| `mappings` | Variable, type, requirement and simulation name from **Software** |
+| `mappings` | Variable, type, requirement and simulation name from **Signal bindings** |
 
 A `_raw` object is not a picture of the payload: Simulink decides how it lies in memory. The place of each bit is only in `wire`. `byte_order` is empty when it does not matter, and says `not recorded` when the layout leaves it open.
 

@@ -83,7 +83,7 @@ An import does not move a transmission to another bus, and does not change the p
 
 - **What several LRUs share is on sheets of its own.** Message definitions, with Definition signals, Definition requirements, Definition frames and Definition fields, and Interfaces, with Interface outputs and Interface inputs. One row or group of rows is one *revision*. A message that is there once, and whose definition nobody has made a revision of, stays on the sheets of version 1.
 - **What one LRU has for itself stays with its messages.** On Messages, **Definition revision ID** says which revision an LRU sends. On Frames, a value is there only if it is set for that LRU. `(none)` takes it away, and the value of the definition holds again.
-- **LRUs** says which interface an LRU has, **Routing** which input a message is for, **Software** which source a variable is for, and **Receiver paths** which port and transmission a receiver uses, where that was chosen.
+- **LRUs** says which interface an LRU has, **Routing** which input a message is for, **Signal bindings** which source a variable is for, and **Receiver paths** which port and transmission a receiver uses, where that was chosen.
 
 Where a revision is asked for, write its ID, or its name and label, such as `AirData_Status 1.2`.
 

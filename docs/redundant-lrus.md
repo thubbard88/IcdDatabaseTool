@@ -40,7 +40,7 @@ You have ADC-L, ADC-C and ADC-R in your project already, entered one by one, eac
 
 Combine the senders before the receivers, because an input names the message definition that it accepts. The receivers can then be combined in the same way: the FCCs, for example. Look at the inputs that are proposed for them. They get names such as **AirData_Status 1**, which you can change afterwards with **Edit** at the interface.
 
-An FCC that reads two of the ADCs keeps its software variables: each source gets the one that was there. Give one of them another name on **Software** if the program keeps the sources apart.
+An FCC that reads two of the ADCs keeps its software variables: each source gets the one that was there. Give one of them another name on **Signal bindings** if the program keeps the sources apart.
 
 Message IDs, frame IDs, buses, receivers and requirement IDs stay. The way back is on the page of each LRU, under **Shared interface**: **Take the interface off ADC-C**, and then **Separate it** for the message.
 
@@ -57,7 +57,7 @@ FCC-1 is to read the new one at **Air data 2**, which is free. The interface tak
 3. **Sends and reads.** Its `AirData_Status` goes out on that bus, with the layout, the rate and the CAN ID of the definition. ADC-C sends the CAN ID 0x18F there already, so press **Use 0x190**. Then tick who receives it: FCC-1 at Air data 2. An FCC can be ticked only at an input that is free. Nobody reads a new LRU by itself.
 4. **Review.** Then apply it.
 
-Two warnings are left. Give the new ports their pins on **Connectors**, and give FCC-1 variables for the new source on **Software**: "3 of 6 signals are not mapped to software."
+Two warnings are left. Give the new ports their pins on **Connectors**, and give FCC-1 variables for the new source on **Signal bindings**: "3 of 6 signals are not mapped to software."
 
 If you keep an ID that is used twice, the review shows the error and asks you to tick **Apply with this error open**. Checks reports it until one of the two has another ID. An LRU can have an ID of its own only because the interface allows it. If it did not, you would need a new revision of the interface that does.
 
@@ -69,7 +69,7 @@ A source that comes in at the wrong port is not delivered either. With ADC-S on 
 
 Open the LRU on the **LRUs** screen and press **Delete ADC-S**. A review says what goes with it: its use of the interface, its wiring, its messages and where they are sent, what it receives, its software variables, and its connectors. It also names each LRU that loses a source, and what Checks will report then. **Confirm delete** does all of it in one step, which Undo takes back.
 
-The interface and the message definition stay, as the other LRUs use them. So do the variables of a receiver that lost its source. Clear those on **Software**, or give them another source.
+The interface and the message definition stay, as the other LRUs use them. So do the variables of a receiver that lost its source. Clear those on **Signal bindings**, or give them another source.
 
 If something else still needs the LRU, such as a discrete link to another LRU, nothing is deleted. The review names it, with a link to where you settle it.
 
@@ -147,7 +147,7 @@ Another source for an input is chosen on the page of the FCC, under **Needs**, w
 - **Find Object.** Type `AirData_Status ADC-C` for the message of ADC-C, or the name or ID of an interface, a definition or a revision. A software variable that is for one of the sources names it: "Variable of FCC-1 from ADC-1 for [Calibrated Airspeed]".
 - **Signals** and **Timing** name the source wherever several LRUs send the same message. Each source has its own delay, and one that does not arrive is listed as not delivered.
 - **The page of an LRU** begins with a drawing, **Connections**: each port with its bus, and the LRUs it exchanges messages with there. A port without a wire, and a message that does not arrive, are shown in it.
-- **Software** has a variable for each source that an LRU reads. Where one does not say which source it is for, **It is from ADC-L** settles it, and **All are from ADC-L** settles several at once.
+- **Signal bindings** has a variable for each source that an LRU reads. Where one does not say which source it is for, **It is from ADC-L** settles it, and **All are from ADC-L** settles several at once.
 - **Changes** says a change once, with everybody it is for: "1.3 · Rate, for ADC-L, ADC-C, ADC-R", or "FCC-2: Air data 2" with the source before and after.
 - **Philosophy** has a drawing of the four words.
 - **Import and export**, on Baselines, writes workbooks and CSV files with sheets for definitions, interfaces and their revisions. See [spreadsheet.md](spreadsheet.md#shared-definitions-and-interfaces).
