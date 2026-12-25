@@ -7,7 +7,7 @@ import { releasedChange } from '../lib/instances/edit';
 import { withWords, type ShownConflict } from '../lib/changes';
 import { conflictId, diff } from '../lib/diff';
 import { NUMBERS } from '../lib/newNumbers';
-import { NOT_DONE, onTopOf, UNSURE, type Act } from '../lib/lasting';
+import { NOT_DONE, onTopOf, UNSURE, withoutUsed, type Act } from '../lib/lasting';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { ask } from '../lib/askedActions';
@@ -179,7 +179,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   }, []);
 
   /** Takes in a newer stored version without losing, or silently overwriting, anything edited here. */
-  const takeIn = useCallback((s: State, disk: Project, revision: string) => {
+  const takeIn = useCallback((as: State, disk: Project, revision: string) => {
+    const s = as.working === as.saved ? as : { ...as, working: withoutUsed(disk, as.working) };
     if (s.working === s.saved) {
       const gone = missingFrom(s.saved.history, disk.history);
       if (gone.length) setNotice(`The stored files changed, and their history no longer holds ${gone.join(', ')}.`);

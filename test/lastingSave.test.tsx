@@ -84,6 +84,8 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 20 });
 });
 
+/** From the second file on nothing can be written, so the save can neither go on nor be put back. */
+const breaks = () => { let writes = 0; onWrite = () => { if (++writes > 1) { chmodSync(dir, 0o555); throw new Error('disk gone'); } }; };
 const commit = (message = 'why') => { type(/Change message, required/, message); press(/^Commit \d+ changes?$/); };
 const release = () => { press('Release 2.4'); press('Confirm release'); };
 
@@ -134,9 +136,7 @@ describe('Commit', () => {
   it.skipIf(process.platform === 'win32')('that may have been stored all the same is not called lost, and shows once the folder is read', async () => {
     await mount('changes');
     act(() => void now.update(describeSignal('mine')));
-    let writes = 0;
-    // From the second file on nothing can be written, so the save can neither go on nor be put back.
-    onWrite = () => { if (++writes > 1) { chmodSync(dir, 0o555); throw new Error('disk gone'); } };
+    breaks();
     commit();
     await settled();
     expect(main()).toMatch(/It is not known whether the commit was stored\. .*disk gone/);
@@ -202,6 +202,25 @@ describe('Commit', () => {
     await save();
     expect(label((await onDisk()).project)).toBe('r119 2.3');
   });
+
+  it('takes its message along when something else was edited meanwhile', async () => {
+    await mount('changes');
+    act(() => void now.update(describeSignal('mine')));
+    commit();
+    act(() => void now.update(describeSignal('later', 1)));
+    await settled();
+    expect([label(now.project), now.project.commitDraft, now.edits]).toEqual(['r119 2.3', '', 1]);
+  });
+
+  it('is made only of the project that was on screen', async () => {
+    await mount('changes');
+    const seen = now.project;
+    act(() => void now.update(describeSignal('mine')));
+    const said: unknown[] = [];
+    act(() => now.settle({ act: 'commit', seen, change: (p) => ({ ...p, nextRelease: 'x' }), done: (how) => said.push(how) }));
+    expect(said).toEqual([{ ok: false, why: 'Nothing was committed. The project changed just now. Look at it as it is, and try again.' }]);
+    expect(posted.some((m) => m.type === 'save')).toBe(false);
+  });
 });
 
 describe('closing right after', () => {
@@ -234,6 +253,18 @@ describe('closing right after', () => {
     expect(errors.join()).toMatch(/Nothing was committed\. .*disk full/);
     expect(asked.map((a) => a.message)).toEqual(['The ICD Workbench was closed with unsaved changes.']);
     expect(label((await onDisk()).project)).toBe('r118 2.3');
+  });
+  it.skipIf(process.platform === 'win32')('does not call it lost when that is not known', async () => {
+    await mount('changes');
+    act(() => void now.update(describeSignal('mine')));
+    breaks();
+    commit();
+    const closing = host.closed();
+    answer = 'Discard';
+    await act(() => closing);
+    chmodSync(dir, 0o755);
+    expect(errors.join()).toMatch(/It is not known whether the commit was stored\. .*disk gone/);
+    expect(errors.join()).not.toMatch(/Nothing was committed/);
   });
   it('keeps an edit made after the commit, on top of it', async () => {
     await mount('changes');
