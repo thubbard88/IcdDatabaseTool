@@ -1,0 +1,327 @@
+{
+  "sum": "9e9dae00137be9954015f75db29d2ceea9612d77e5d33a8eec1a99c14eaafe4e",
+  "commit": {
+    "rev": "r119",
+    "id": "692eeabbdedb00d6a1d9df8e",
+    "format": 4,
+    "parents": [
+      "cd9f384e30dcfc02e1c5b8c8"
+    ],
+    "message": "First commit",
+    "author": "Test Engineer",
+    "date": "2026-12-01T09:00:00.000Z",
+    "changes": [
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0611",
+          "description"
+        ],
+        "before": "Airspeed corrected for instrument and position error, from impact pressure $q_c$ with sea-level standard pressure $p_0$ and speed of sound $a_0$.\n\n$$V_c = a_0 \\sqrt{5\\left[\\left(\\frac{q_c}{p_0} + 1\\right)^{2/7} - 1\\right]}$$\n\nValid for subsonic flight, $M < 1$.",
+        "after": "First edit."
+      },
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0614",
+          "retiredBy"
+        ],
+        "after": "ICD-SIG-0618"
+      },
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0618"
+        ],
+        "after": {
+          "id": "ICD-SIG-0618",
+          "name": "[Static Air Temp]",
+          "description": "Outside air temperature with the ram rise removed, from total air temperature $T_t$, Mach number $M$ and probe recovery factor $k$.\n\n$$T_s = \\frac{T_t}{1 + 0.2\\,k\\,M^2}$$\n\nComputed in kelvin, then reported in °C.",
+          "type": "float",
+          "unit": "°C",
+          "range": "−100 to 60",
+          "resolution": "0.25",
+          "min": -100,
+          "max": 60,
+          "rateHz": 5,
+          "latencyMs": 200,
+          "endToEndMs": 400,
+          "bandwidthHz": 0.5,
+          "maxRate": 1,
+          "replaces": "ICD-SIG-0614",
+          "validWhen": "[Air Data Valid] is true",
+          "positiveDirection": "Warmer"
+        },
+        "prev": "ICD-SIG-0616"
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0142",
+          "revisions",
+          "ICD-DEF-0142-R1",
+          "signalIds"
+        ],
+        "before": [
+          "ICD-SIG-0611",
+          "ICD-SIG-0612",
+          "ICD-SIG-0613",
+          "ICD-SIG-0614",
+          "ICD-SIG-0615",
+          "ICD-SIG-0616"
+        ],
+        "after": [
+          "ICD-SIG-0611",
+          "ICD-SIG-0612",
+          "ICD-SIG-0613",
+          "ICD-SIG-0618",
+          "ICD-SIG-0615",
+          "ICD-SIG-0616"
+        ]
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0142",
+          "revisions",
+          "ICD-DEF-0142-R1",
+          "encodings",
+          "ICD-DEF-0142-E0301",
+          "frames",
+          "ICD-DEF-0142-E0301-F1",
+          "layout",
+          "fields",
+          "SAT",
+          "len"
+        ],
+        "before": 9,
+        "after": 10
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0142",
+          "revisions",
+          "ICD-DEF-0142-R1",
+          "encodings",
+          "ICD-DEF-0142-E0301",
+          "frames",
+          "ICD-DEF-0142-E0301-F1",
+          "layout",
+          "fields",
+          "SAT",
+          "signalId"
+        ],
+        "before": "ICD-SIG-0614",
+        "after": "ICD-SIG-0618"
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0142",
+          "revisions",
+          "ICD-DEF-0142-R1",
+          "encodings",
+          "ICD-DEF-0142-E0301",
+          "frames",
+          "ICD-DEF-0142-E0301-F1",
+          "layout",
+          "fields",
+          "SAT",
+          "detail"
+        ],
+        "before": "bits 42–50 · unsigned · 0.5 °C/LSB · offset −100 °C",
+        "after": "bits 42–51 · unsigned · 0.25 °C/LSB · offset −100 °C"
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0142",
+          "revisions",
+          "ICD-DEF-0142-R1",
+          "encodings",
+          "ICD-DEF-0142-E0301",
+          "frames",
+          "ICD-DEF-0142-E0301-F1",
+          "layout",
+          "fields",
+          "SAT",
+          "code",
+          "scale"
+        ],
+        "before": 0.5,
+        "after": 0.25
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0142",
+          "revisions",
+          "ICD-DEF-0142-R1",
+          "encodings",
+          "ICD-DEF-0142-E0301",
+          "frames",
+          "ICD-DEF-0142-E0301-F1",
+          "layout",
+          "fields",
+          "VLD",
+          "start"
+        ],
+        "before": 51,
+        "after": 52
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0142",
+          "revisions",
+          "ICD-DEF-0142-R1",
+          "encodings",
+          "ICD-DEF-0142-E0301",
+          "frames",
+          "ICD-DEF-0142-E0301-F1",
+          "layout",
+          "fields",
+          "VLD",
+          "detail"
+        ],
+        "before": "bit 51 · 1 = valid",
+        "after": "bit 52 · 1 = valid"
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0142",
+          "revisions",
+          "ICD-DEF-0142-R1",
+          "encodings",
+          "ICD-DEF-0142-E0301",
+          "frames",
+          "ICD-DEF-0142-E0301-F1",
+          "layout",
+          "fields",
+          "SRC",
+          "start"
+        ],
+        "before": 52,
+        "after": 53
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0142",
+          "revisions",
+          "ICD-DEF-0142-R1",
+          "encodings",
+          "ICD-DEF-0142-E0301",
+          "frames",
+          "ICD-DEF-0142-E0301-F1",
+          "layout",
+          "fields",
+          "SRC",
+          "detail"
+        ],
+        "before": "bits 52–53 · 0 ADC1, 1 ADC2, 2 STBY",
+        "after": "bits 53–54 · 0 ADC1, 1 ADC2, 2 STBY"
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0142",
+          "revisions",
+          "ICD-DEF-0142-R1",
+          "encodings",
+          "ICD-DEF-0142-E0302",
+          "frames",
+          "ICD-DEF-0142-E0302-F4",
+          "signalIds"
+        ],
+        "before": [
+          "ICD-SIG-0614"
+        ],
+        "after": [
+          "ICD-SIG-0618"
+        ]
+      },
+      {
+        "path": [
+          "definitions",
+          "ICD-DEF-0170"
+        ],
+        "after": {
+          "id": "ICD-DEF-0170",
+          "revisions": [
+            {
+              "name": "Crew_Alerts",
+              "subsystemId": "crew",
+              "description": "Crew alerting state. For the crew alerting display.",
+              "signalIds": [],
+              "requirements": [],
+              "id": "ICD-DEF-0170-R1",
+              "label": "1",
+              "state": "working",
+              "encodings": [
+                {
+                  "id": "ICD-DEF-0170-E0307",
+                  "frames": [
+                    {
+                      "id": "ICD-DEF-0170-E0307-F1",
+                      "rateHz": 10,
+                      "payloadBytes": 64
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "prev": "ICD-DEF-0164"
+      },
+      {
+        "path": [
+          "messages",
+          "ICD-MSG-0170"
+        ],
+        "after": {
+          "id": "ICD-MSG-0170",
+          "definition": "ICD-DEF-0170-R1",
+          "publisher": "ICD-DEV-0003"
+        },
+        "prev": "ICD-MSG-0164"
+      },
+      {
+        "path": [
+          "realizations",
+          "ICD-PHY-0307"
+        ],
+        "after": {
+          "id": "ICD-PHY-0307",
+          "messageId": "ICD-MSG-0170",
+          "bus": "ICD-BUS-0003",
+          "frames": [
+            {
+              "id": "ICD-PHY-0307-F1",
+              "of": "ICD-DEF-0170-E0307-F1"
+            }
+          ],
+          "title": "{ICD-BUS-0003} · UDP · 64-byte payload · transmitted at 10 Hz · ICD-PHY-0307",
+          "encodingId": "ICD-DEF-0170-E0307"
+        },
+        "prev": "ICD-PHY-0306"
+      },
+      {
+        "path": [
+          "subscriptions",
+          "ICD-SUB-0150-0003"
+        ],
+        "after": {
+          "id": "ICD-SUB-0150-0003",
+          "messageId": "ICD-MSG-0150",
+          "device": "ICD-DEV-0003"
+        },
+        "prev": "ICD-SUB-0150-0005"
+      }
+    ],
+    "design": "62b4975a97cb5cedd4adffe582f6a3266cbfc7c644a75b0ffbda0d160bfe1fca"
+  }
+}

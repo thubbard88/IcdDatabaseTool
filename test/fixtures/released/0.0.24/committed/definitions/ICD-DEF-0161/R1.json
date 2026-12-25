@@ -1,0 +1,30 @@
+{
+  "place": 4,
+  "order": 1,
+  "of": "ICD-DEF-0161",
+  "revision": {
+    "id": "ICD-DEF-0161-R1",
+    "name": "SurfacePos_Left",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "flight",
+    "description": "Left surface position from the data concentrator.",
+    "signalIds": [
+      "ICD-SIG-0660",
+      "ICD-SIG-0661"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-0161-E0305",
+        "frames": [
+          {
+            "id": "ICD-DEF-0161-E0305-F1",
+            "rateHz": 100,
+            "payloadBytes": 8
+          }
+        ]
+      }
+    ]
+  }
+}

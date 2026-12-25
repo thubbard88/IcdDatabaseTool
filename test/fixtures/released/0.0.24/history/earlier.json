@@ -1,0 +1,17 @@
+{
+  "sum": "565c228d9b1b3c356bce0843d9786903f9ae73cdd53b0b08148d8ccd8147a032",
+  "commits": [
+    {
+      "rev": "r118",
+      "message": "Baseline 2.3 released"
+    },
+    {
+      "rev": "r117",
+      "message": "Add SurfacePos messages for DCU"
+    },
+    {
+      "rev": "r116",
+      "message": "Move AirData_Rates to 100 Hz"
+    }
+  ]
+}

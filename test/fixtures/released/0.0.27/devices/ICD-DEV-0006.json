@@ -1,0 +1,21 @@
+{
+  "place": 7,
+  "device": {
+    "id": "ICD-DEV-0006",
+    "name": "PTA",
+    "title": "Pitch trim actuator",
+    "diagram": {
+      "x": 480,
+      "y": -40
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "CMD",
+        "bus": "ICD-BUS-0007",
+        "role": "Receiver"
+      }
+    ],
+    "code": "PTA"
+  }
+}

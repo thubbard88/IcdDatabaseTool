@@ -1,0 +1,96 @@
+{
+  "place": 1,
+  "message": {
+    "id": "ICD-MSG-0142",
+    "definition": "ICD-DEF-0142-R1",
+    "publisher": "ICD-DEV-0001"
+  },
+  "realizations": [
+    {
+      "place": 1,
+      "realization": {
+        "id": "ICD-PHY-0301",
+        "title": "{ICD-BUS-0001} · frame ID 0x18F · DLC 8 · transmitted at 50 Hz · ICD-PHY-0301",
+        "messageId": "ICD-MSG-0142",
+        "bus": "ICD-BUS-0001",
+        "frames": [
+          {
+            "id": "ICD-PHY-0301-F1",
+            "of": "ICD-DEF-0142-E0301-F1"
+          }
+        ],
+        "rateNote": "One frame at 50 Hz meets all six update rates. The specified delay is checked on Checks and Timing. [Mach] is sent 2× and [Static Air Temp] 10× faster than required.",
+        "note": "Intel byte order; bit 0 is the least significant bit of byte 0.",
+        "encodingId": "ICD-DEF-0142-E0301"
+      }
+    },
+    {
+      "place": 2,
+      "realization": {
+        "id": "ICD-PHY-0302",
+        "title": "{ICD-BUS-0002} · label 206 of 4 · high speed · ICD-PHY-0302",
+        "messageId": "ICD-MSG-0142",
+        "bus": "ICD-BUS-0002",
+        "frames": [
+          {
+            "id": "ICD-PHY-0302-F1",
+            "of": "ICD-DEF-0142-E0302-F1"
+          },
+          {
+            "id": "ICD-PHY-0302-F2",
+            "of": "ICD-DEF-0142-E0302-F2"
+          },
+          {
+            "id": "ICD-PHY-0302-F3",
+            "of": "ICD-DEF-0142-E0302-F3"
+          },
+          {
+            "id": "ICD-PHY-0302-F4",
+            "of": "ICD-DEF-0142-E0302-F4"
+          }
+        ],
+        "rateNote": "Each label is sent at its own signal rate: 206 and 203 at 50 Hz, 205 at 25 Hz, 213 at 5 Hz.",
+        "note": "One label per signal: 206 airspeed, 203 altitude, 205 Mach, 213 temperature.",
+        "encodingId": "ICD-DEF-0142-E0302"
+      }
+    },
+    {
+      "place": 9,
+      "realization": {
+        "id": "EXAMPLE-ETH",
+        "title": "{ICD-BUS-0003} · UDP port 5142 · 24-byte payload · big-endian",
+        "messageId": "ICD-MSG-0142",
+        "bus": "ICD-BUS-0003",
+        "example": true,
+        "frames": [
+          {
+            "id": "EXAMPLE-ETH-F1",
+            "of": "ICD-DEF-0142-EEXAMPLE-ETH-F1"
+          }
+        ],
+        "rateNote": "One datagram at 50 Hz carries all six signals.",
+        "note": "Example only: ADC-1 is not attached to ETH-AV1. Ethernet, IP and UDP headers are not drawn.",
+        "encodingId": "ICD-DEF-0142-EEXAMPLE-ETH"
+      }
+    },
+    {
+      "place": 10,
+      "realization": {
+        "id": "EXAMPLE-SER",
+        "title": "{ICD-BUS-0004} · frame ID 0x21 · 15 bytes · 115200 baud, 8N1",
+        "messageId": "ICD-MSG-0142",
+        "bus": "ICD-BUS-0004",
+        "example": true,
+        "frames": [
+          {
+            "id": "EXAMPLE-SER-F1",
+            "of": "ICD-DEF-0142-EEXAMPLE-SER-F1"
+          }
+        ],
+        "rateNote": "One frame at 50 Hz is 7500 of 115200 bit times per second: 6.5% of the link.",
+        "note": "Example only: ADC-1 is not attached to RS422-M1. Each byte is sent as start bit, 8 data bits, stop bit.",
+        "encodingId": "ICD-DEF-0142-EEXAMPLE-SER"
+      }
+    }
+  ]
+}

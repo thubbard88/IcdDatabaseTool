@@ -1,0 +1,8 @@
+{
+  "id": "ICD-CFG-123757",
+  "name": "Bench 01",
+  "default": "hardware",
+  "lrus": {
+    "ICD-DEV-0004": "ICD-TGT-107919"
+  }
+}

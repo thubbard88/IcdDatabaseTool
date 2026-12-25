@@ -1,0 +1,69 @@
+{
+  "formatVersion": 4,
+  "baselineLabel": "Baseline T1 + working copy",
+  "baseline": "T1",
+  "nextRelease": "T2",
+  "approvals": [
+    "Systems approval",
+    "Flight control software approval",
+    "Air data supplier approval"
+  ],
+  "approvalRecords": [
+    {
+      "role": "Air data supplier approval",
+      "name": "Test Approver",
+      "date": "2026-12-02T12:00:00.000Z",
+      "revision": "r120",
+      "checksum": "8f84fdc9de1dfeb45b2f45b01cf1636c6fd0f243d4a22a0b4836dd27e988ea88"
+    },
+    {
+      "role": "Flight control software approval",
+      "name": "Test Approver",
+      "date": "2026-12-02T12:00:00.000Z",
+      "revision": "r120",
+      "checksum": "8f84fdc9de1dfeb45b2f45b01cf1636c6fd0f243d4a22a0b4836dd27e988ea88"
+    },
+    {
+      "role": "Systems approval",
+      "name": "Test Approver",
+      "date": "2026-12-02T12:00:00.000Z",
+      "revision": "r120",
+      "checksum": "8f84fdc9de1dfeb45b2f45b01cf1636c6fd0f243d4a22a0b4836dd27e988ea88"
+    }
+  ],
+  "commitDraft": "",
+  "oldNames": {
+    "devices": {
+      "ADC-1": "ICD-DEV-0001",
+      "DCU": "ICD-DEV-0002",
+      "EICAS": "ICD-DEV-0003",
+      "FCC-A": "ICD-DEV-0004",
+      "FCC-B": "ICD-DEV-0005",
+      "PTA": "ICD-DEV-0006",
+      "SPT-L": "ICD-DEV-0007"
+    },
+    "buses": {
+      "CAN-A": "ICD-BUS-0001",
+      "A429-TX3": "ICD-BUS-0002",
+      "ETH-AV1": "ICD-BUS-0003",
+      "RS422-M1": "ICD-BUS-0004",
+      "DISC-J4": "ICD-BUS-0005",
+      "ANA-SPL": "ICD-BUS-0006",
+      "ANA-TRIM": "ICD-BUS-0007"
+    }
+  },
+  "releases": [
+    {
+      "file": "t1-1f93603db53b.json",
+      "state": "Released"
+    },
+    {
+      "file": "2.3-8771a6c04174.json",
+      "state": "Superseded"
+    },
+    {
+      "file": "2.2-914204c25f3f.json",
+      "state": "Superseded"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "place": 7,
+  "order": 1,
+  "of": "ICD-DEF-0164",
+  "revision": {
+    "id": "ICD-DEF-0164-R1",
+    "name": "PitchTrim_Cmd",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "flight",
+    "description": "Rate command to the pitch trim actuator.",
+    "signalIds": [
+      "ICD-SIG-0671"
+    ],
+    "requirements": [],
+    "encodings": []
+  }
+}

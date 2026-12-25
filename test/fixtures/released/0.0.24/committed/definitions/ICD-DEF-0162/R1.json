@@ -1,0 +1,30 @@
+{
+  "place": 5,
+  "order": 1,
+  "of": "ICD-DEF-0162",
+  "revision": {
+    "id": "ICD-DEF-0162-R1",
+    "name": "SurfacePos_Right",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "flight",
+    "description": "Right surface position from the data concentrator.",
+    "signalIds": [
+      "ICD-SIG-0662",
+      "ICD-SIG-0663"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-0162-E0306",
+        "frames": [
+          {
+            "id": "ICD-DEF-0162-E0306-F1",
+            "rateHz": 100,
+            "payloadBytes": 8
+          }
+        ]
+      }
+    ]
+  }
+}

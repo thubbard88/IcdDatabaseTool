@@ -1,0 +1,35 @@
+{
+  "place": 2,
+  "device": {
+    "id": "ICD-DEV-0004",
+    "name": "FCC-A",
+    "title": "Flight control, ch. A",
+    "diagram": {
+      "x": 480,
+      "y": 216
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "CAN1",
+        "bus": "ICD-BUS-0001"
+      },
+      {
+        "id": "P2",
+        "name": "DISC OUT",
+        "bus": "ICD-BUS-0005"
+      },
+      {
+        "id": "P3",
+        "name": "AOUT1",
+        "bus": "ICD-BUS-0007",
+        "role": "Transmitter"
+      }
+    ],
+    "sampling": {
+      "rateHz": 50,
+      "method": "zoh"
+    },
+    "code": "FCC-A"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "ICD-TGT-107919",
+  "key": "hil",
+  "name": "Bench HIL",
+  "kind": "software",
+  "names": "target",
+  "place": 3
+}

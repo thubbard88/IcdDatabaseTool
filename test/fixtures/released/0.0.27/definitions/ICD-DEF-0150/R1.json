@@ -1,0 +1,30 @@
+{
+  "place": 3,
+  "order": 1,
+  "of": "ICD-DEF-0150",
+  "revision": {
+    "id": "ICD-DEF-0150-R1",
+    "name": "FCC_ModeCmd",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "flight",
+    "description": "Flight control mode command from the channel in control.",
+    "signalIds": [
+      "ICD-SIG-0650",
+      "ICD-SIG-0651"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-0150-E0304",
+        "frames": [
+          {
+            "id": "ICD-DEF-0150-E0304-F1",
+            "rateHz": 20,
+            "payloadBytes": 4
+          }
+        ]
+      }
+    ]
+  }
+}
