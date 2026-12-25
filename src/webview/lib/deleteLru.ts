@@ -73,7 +73,7 @@ export function reviewDelete(p: Project, d: InstanceDesign, id: string): DeleteR
     const rest = !still.length ? 'Nothing else brings it that data.' : `It still has ${list(still.map((x) => label(x.from)))}${none.length ? `, which does not bring ${list(none.map(signal))}` : ''}.`;
     return {
       text: `${who} no longer gets ${label(s.messageId)}${input ? ` at ${input.name}` : ''}. ${rest}${left.length ? ` These variables stay without a source: ${variables(left)}. Clear them, or give them another source.` : ''}`,
-      ...(left.length ? { screen: 'software', param: who } : { screen: 'devices', param: s.device }),
+      ...(left.length ? { screen: 'software', param: who, target: { show: 'lost' } } : { screen: 'devices', param: s.device }),
     };
   });
 

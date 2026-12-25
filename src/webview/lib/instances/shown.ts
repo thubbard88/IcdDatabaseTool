@@ -33,7 +33,7 @@ export function shownFindings(p: Project, d: InstanceDesign): ShownFinding[] {
     const where = f.rule === 'released' || f.rule === 'reference' ? (message ? 'messages' : devices.length ? (d.mappings.some((m) => m.subscriptionId === f.item) ? 'software' : 'devices') : 'messages') : WHERE[f.rule];
     const byDevice = where === 'devices' || where === 'software';
     const item = byDevice ? devices[0] ?? f.item : f.realization ?? (message ? messageText(p, message) : f.item);
-    const targets = byDevice ? devices.map((x): FindingTarget => ({ label: x, action: 'Open', screen: where, param: x }))
+    const targets = byDevice ? devices.map((x): FindingTarget => ({ label: x, action: 'Open', screen: where, param: x, ...(where === 'software' && f.rule === 'reference' ? { target: { show: 'lost' } } : {}) }))
       : [{
         label: item, action: where === 'routing' ? 'Inspect route' : f.frame ? 'Open frame' : 'Open', screen: where, param: message?.id,
         ...(where === 'routing' && devices[0] ? { target: { receiver: devices[0] } } : f.realization ? { target: { realization: f.realization, ...(f.frame ? { frame: f.frame } : {}) } } : {}),
