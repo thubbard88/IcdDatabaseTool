@@ -426,6 +426,47 @@ try {
   await until('the catalogue, as the device is gone', () => page.on(`return d.querySelector('h1')?.textContent.includes('Device catalogue')`));
   if (data() !== stored) throw new Error('The data folder was changed without a save');
   done('Discard gives them up, and nothing is offered after it');
+
+  // The extensions are restarted under an open tab. Nothing answers it any more: it says so, and hands over what is not saved.
+  const addDevice = async (name) => {
+    await page.click('header a, nav a', 'Devices');
+    await page.click('button', 'Quick add: basics only');
+    await until('the device form', () => page.on(`return type('Name', '${name}')`));
+  };
+  await addDevice('SMOKE-CUT');
+  await page.click('button', 'Create device');
+  await page.has('Unsaved changes · 1 edit');
+  await addDevice('SMOKE-LATE');
+  const marks = path.join(out, 'u/User/globalStorage', `${manifest.publisher}.${manifest.name}`, 'alive');
+  const [before] = fs.readdirSync(marks);
+  await now.command('Developer: Restart Extension Host');
+  await until('the end of the run that made the page', () => !fs.existsSync(path.join(marks, before)));
+  // At once, before the page can know: this edit is in the page alone.
+  await page.click('button', 'Create device');
+  await page.has('This tab is cut off');
+  await page.has('Your 2 unsaved edits can be taken along');
+  await page.click('button', 'Undo');
+  await page.has('Unsaved changes · 2 edits');
+  await now.shot('7-cut-off');
+  // A real click: the editor follows no other on a link to a command.
+  const at = async (run, find) => run(`(() => { ${find} })()`);
+  const view7 = await until('the cut off page', async () => { for (const t of (await targets()).filter((x) => x.type === 'iframe' && x.url.startsWith('vscode-webview:'))) { const c = await connect(t); if (await c.run(`!!document.getElementById('active-frame')?.contentDocument?.querySelector('.cut-off a')`).catch(() => false)) return c; } });
+  const link = await at(view7.run, `const f = document.getElementById('active-frame'), r = f.contentDocument.querySelector('.cut-off a').getBoundingClientRect(), o = f.getBoundingClientRect(); return { x: o.x + r.x + r.width / 2, y: o.y + r.y + r.height / 2 };`);
+  const frame = await at(now.w.run, `const r = [...document.querySelectorAll('iframe.webview')].find((f) => f.getBoundingClientRect().width > 0).getBoundingClientRect(); return { x: r.x, y: r.y };`);
+  for (const type of ['mousePressed', 'mouseReleased']) await now.w.send('Input.dispatchMouseEvent', { type, x: frame.x + link.x, y: frame.y + link.y, button: 'left', clickCount: 1 });
+  // The old tab goes, and with it its page. Until then the new page is not the only one there is.
+  await until('the old page gone, and a new one', async () => { const pages = (await targets()).filter((x) => x.type === 'iframe' && x.url.startsWith('vscode-webview:')); return pages.length === 1 && (await (await connect(pages[0])).run(`(() => { const d = document.getElementById('active-frame')?.contentDocument; return !!d?.querySelector('header') && !d.querySelector('.cut-off'); })()`)); });
+  if (await now.w.run(`[...document.querySelectorAll('.tabs-container .tab')].filter((t) => t.textContent.includes('ICD Workbench')).length`) !== 1) throw new Error('The tab that was cut off stays beside the new one');
+  page = await now.page();
+  await page.has('Unsaved changes');
+  await page.click('header a, nav a', 'Devices');
+  await page.has('SMOKE-CUT');
+  await page.has('SMOKE-LATE');
+  if (data() !== stored) throw new Error('The data folder was changed without a save');
+  await page.click('button', 'Save');
+  await page.has('No unsaved changes');
+  if (!data().includes('SMOKE-CUT') || !data().includes('SMOKE-LATE')) throw new Error('Not all of what was handed over was saved');
+  done('after Restart Extension Host the open tab says that it is cut off, and hands every unsaved edit to a new one');
 } catch (e) {
   console.log('FAIL ' + e.message);
   for (const [name, read] of focusLogs) {
