@@ -36,7 +36,7 @@ const noCan = (): Project => {
 const endAll = () => { busGuide.end(); lruGuide.end(); endDraft(); };
 
 const toReview = () => {
-  press('Add bus and connect');
+  press('Add bus');
   type('Name', 'CAN-H'); next();
   fireEvent.click(port('ADC-1', /^CAN2/)); fireEvent.click(port('FCC-A', /^CAN2/)); next();
   press('Continue to review');
@@ -71,14 +71,14 @@ describe('from Buses', () => {
   });
   it('refuses a setting that cannot be read, and takes the focus there', async () => {
     open(free());
-    press('Add bus and connect');
+    press('Add bus');
     type('Bit rate', 'fast'); next();
     expect(title()).toBe('Choose the protocol and its settings');
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Bit rate')));
   });
   it('shows only the settings of the protocol, and keeps what was typed on Back', () => {
     open(free());
-    press('Add bus and connect');
+    press('Add bus');
     expect(screen.queryByLabelText('Stop bits')).toBeNull();
     type('Protocol', 'RS-422'); type('Stop bits', '2'); next();
     press('Back');
@@ -120,7 +120,7 @@ describe('from Buses', () => {
   });
   it('still has the quick way', () => {
     open(free());
-    press('Add bus or link');
+    press('Quick add: basics only');
     expect(screen.getByRole('button', { name: 'Create bus' })).toBeTruthy();
   });
 });
@@ -137,7 +137,7 @@ describe('from Topology', () => {
 });
 
 describe('with an LRU that is missing', () => {
-  const start = () => { press('Add bus and connect'); type('Name', 'CAN-H'); next(); fireEvent.click(port('ADC-1', /^CAN2/)); press('Add an LRU for this bus'); };
+  const start = () => { press('Add bus'); type('Name', 'CAN-H'); next(); fireEvent.click(port('ADC-1', /^CAN2/)); press('Add an LRU for this bus'); };
   const define = () => { type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('Hardware it is', FCC.id); next(); next(); };
   it('defines it, wires it to the new bus and applies both together', () => {
     const p = free();
@@ -194,7 +194,7 @@ describe('for an LRU being added', () => {
 
 describe('for a signal', () => {
   const toRoute = () => {
-    press('New signal');
+    press('Add signal');
     type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Minimum update rate, Hz', '20');
     next();
     press('Create a message');
@@ -208,7 +208,7 @@ describe('for a signal', () => {
     open(p, ['signals']);
     toRoute();
     expect(route().getByText('Definition missing')).toBeTruthy();
-    fireEvent.click(route().getByRole('button', { name: 'Add a bus step by step' }));
+    fireEvent.click(route().getByRole('button', { name: 'Add a bus' }));
     next();
     expect([port('ADC-1', /^CAN2/).checked, port('FCC-A', /^CAN2/).checked]).toEqual([true, true]);
     next(); press('Continue to review'); acceptErrors();
@@ -222,7 +222,7 @@ describe('for a signal', () => {
   it('gives up everything that was being made when the first of a chain is given up', () => {
     open(noCan(), ['signals']);
     toRoute();
-    fireEvent.click(route().getByRole('button', { name: 'Add a bus step by step' }));
+    fireEvent.click(route().getByRole('button', { name: 'Add a bus' }));
     type('Name', 'CAN-H'); next();
     press('Add an LRU for this bus');
     type('Name', 'FCC-C');

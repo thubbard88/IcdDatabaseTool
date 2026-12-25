@@ -7,9 +7,12 @@ import { hasDelay } from '../../lib/endToEndDelay';
 import { shade } from '../../lib/shade';
 import { DelayOutcome } from '../timing/Status';
 import { KeyValue } from '../ui';
+import { calledWithSource } from '../../lib/sources';
+import { useProject } from '../../model/store';
 
 /** One analog channel of a signal, on the signal's own page. */
 export function AnalogImplementation({ impl, channel: c, signal }: { impl: Implementation; channel: AnalogChannel; signal: Signal }) {
+  const { project } = useProject();
   const { bus, realization: r, message } = impl;
   const unit = signal.unit ? ` ${signal.unit}` : '';
   const x = c.scaling;
@@ -36,13 +39,13 @@ export function AnalogImplementation({ impl, channel: c, signal }: { impl: Imple
       <div className="sig-chain">
         {end('source', c.source, c.source.updateRateHz)}
         <span className="sig-arrow" aria-hidden="true">→</span>
-        <div className="sig-node"><div className="label">Message</div><Go to="messages" param={message.id}>{message.name}</Go><div className="mono muted">{message.id}</div></div>
+        <div className="sig-node"><div className="label">Message</div><Go to="messages" param={message.id}>{calledWithSource(project, message)}</Go><div className="mono muted">{message.id}</div></div>
         <span className="sig-arrow" aria-hidden="true">→</span>
         {c.receivers.length ? c.receivers.map((e) => end('receiver', e, e.sampleRateHz)) : <span className="warn">No receiver</span>}
       </div>
       <div className="sig-grid">
         <KeyValue rows={[
-          ['Channel', <Go to="analog" param={bus.name} target={{ realization: r.id, channel: c.id }}>{c.id} on Analog I/O</Go>],
+          ['Channel', <Go to="analog" param={bus.name} target={{ realization: r.id, channel: c.id }}>{signal.name} on Analog I/O</Go>],
           ['Carried as', c.quantity === 'current' ? 'Current' : 'Voltage'],
           ['Scaling', x ? `${digits(x.elecLow)} ${unitOf(c)} = ${digits(x.engLow)}${unit}, ${digits(x.elecHigh)} ${unitOf(c)} = ${digits(x.engHigh)}${unit}` : undefined],
         ]} />

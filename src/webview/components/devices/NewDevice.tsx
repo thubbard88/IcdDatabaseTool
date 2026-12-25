@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { quickTitle } from '../../lib/addWords';
 import { addDevice, deviceNameProblem } from '../../lib/deviceEdit';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
+import { useChanged, useUnapplied } from '../Unapplied';
+import { applied } from '../../lib/openEdits';
 
 /** Asks for the name of a new device and what hardware it is. */
 export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => void; onCancel: () => void }) {
@@ -12,6 +15,7 @@ export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => 
   const [typeId, setTypeId] = useState('');
   // The problem is shown from the first attempt on, so that an empty form does not open with an error.
   const [tried, setTried] = useState(false);
+  useUnapplied('device', quickTitle('an LRU'), useChanged([name, title, typeId]));
   const box = useRef<HTMLInputElement>(null);
   const uid = useId();
   useEffect(() => box.current?.focus(), []);
@@ -20,9 +24,9 @@ export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => 
   const problem = deviceNameProblem(project, name);
   const shown = tried || name.trim() ? problem : undefined;
   return (
-    <Panel title="New device">
+    <Panel title={quickTitle('an LRU')}>
       <form
-        className="stack" aria-label="New device" noValidate
+        className="stack" aria-label={quickTitle('an LRU')} noValidate
         onSubmit={(e) => {
           e.preventDefault();
           if (problem) {
@@ -31,6 +35,7 @@ export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => 
             return;
           }
           update((p) => addDevice(p, name, title, typeId || undefined));
+          applied('device');
           onCreated(name.trim());
         }}
         onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}

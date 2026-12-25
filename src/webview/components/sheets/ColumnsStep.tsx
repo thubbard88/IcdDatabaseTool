@@ -20,26 +20,31 @@ function columnsIn(grid: Grid, heading: number): { i: string; title: string; exa
 
 export function ColumnsStep({ draft, edit, problems }: StepProps) {
   const files = filesOf(draft);
+  const [open, setOpen] = useState<boolean>();
   if (!files) return null;
   const ours = !!infoOf(files);
   const sources = new Map(sourcesOf(files).map((s) => [s.from, s]));
   const change = (i: number, next: (u: Use) => Use) => edit((d) => withUses(d, (us) => us.map((u, j) => (j === i ? next(u) : u))));
+  // A file from here in which every heading is still the one it was written with.
+  const settled = ours && !problems.length && draft.uses.every((u) => { const s = sources.get(u.from); return !s || (!!u.to && Object.keys(u.columns).length === columnsIn(s.grid, u.heading).length && !Object.keys(u.same).length); }) && new Set(draft.uses.map((u) => u.from)).size === draft.uses.length;
+  const sheets = draft.uses.map((use, i) => {
+    const s = sources.get(use.from);
+    if (!s) return null;
+    const again = draft.uses.findIndex((u) => u.from === use.from) < i;
+    return (
+      <OneSheet
+        key={`${i}/${use.from}`} at={i} use={use} place={s.place} grid={s.grid} again={again} folded={ours && !problems.some((p) => p.field?.startsWith(useField(i, '')))} problems={problems}
+        onChange={(next) => change(i, next)}
+        onAgain={() => edit((d) => withUses(d, (us) => [...us.slice(0, i + 1), { ...use, to: '', columns: {}, units: {}, same: {} }, ...us.slice(i + 1)]))}
+        onRemove={again ? () => edit((d) => withUses(d, (us) => us.filter((_, j) => j !== i))) : undefined}
+      />
+    );
+  });
   return (
     <div className="as-main">
+      {ours && <p className="callout">{settled ? 'ICD Workbench wrote this file, and every sheet and column in it is known. There is nothing to do in this step.' : 'ICD Workbench wrote this file. Not everything in it is as it was written. Look at the sheets below.'}</p>}
       {Object.keys(draft.answers).length + draft.without.length > 0 && <p className="callout">A change here makes other rows. What you decided in the next step is then asked again.</p>}
-      {draft.uses.map((use, i) => {
-        const s = sources.get(use.from);
-        if (!s) return null;
-        const again = draft.uses.findIndex((u) => u.from === use.from) < i;
-        return (
-          <OneSheet
-            key={`${i}/${use.from}`} at={i} use={use} place={s.place} grid={s.grid} again={again} folded={ours && !problems.some((p) => p.field?.startsWith(useField(i, '')))} problems={problems}
-            onChange={(next) => change(i, next)}
-            onAgain={() => edit((d) => withUses(d, (us) => [...us.slice(0, i + 1), { ...use, to: '', columns: {}, units: {}, same: {} }, ...us.slice(i + 1)]))}
-            onRemove={again ? () => edit((d) => withUses(d, (us) => us.filter((_, j) => j !== i))) : undefined}
-          />
-        );
-      })}
+      {ours ? <details open={open ?? !settled} onToggle={(e) => setOpen(e.currentTarget.open)}><summary>{plural(sources.size, 'sheet')} and their columns</summary><div className="as-main as-gap">{sheets}</div></details> : sheets}
     </div>
   );
 }

@@ -1,10 +1,12 @@
 import { canonical } from '../sha256';
-import { encodingLabel, inputsFor, isReached, neededOf, setEncoding, setInput, sourceLabel, sourcesFor } from './installed';
+import { arrivalAt, sourceText } from '../routeCause';
+import { encodingLabel, inputsFor, neededOf, setEncoding, setInput, sourceLabel, sourcesFor } from './installed';
 import { setValue, upgrade } from './installations';
-import { inTurn } from './sharedEdit';
+import { asProject, inTurn } from './sharedEdit';
 import { changeSource, subscribe, unsubscribe } from './subscriptions';
+import type { Project } from '../../model/types';
 import type { Edited, InstanceDesign, NewId } from './types';
-import { definitionRevision, deviceName, deviceOf, effectiveFrame, interfaceRevision, messageLabel, messageOf, notPermitted, outputOf } from './values';
+import { definitionRevision, deviceName, deviceOf, effectiveFrame, inputsOf, interfaceRevision, messageLabel, messageOf, notPermitted, outputOf } from './values';
 
 /** Moving installations to another revision of their interface, with what a person decides on the way, as one edit. */
 
@@ -30,7 +32,13 @@ interface OpenChoice extends Choice {
 function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[]): OpenChoice[] {
   const out: OpenChoice[] = [];
   const old = new Set(before.messages.map((m) => m.id));
-  const sources = (device: string, input: string, instead?: string) => sourcesFor(d, device, input, instead).filter((m) => old.has(m.id)).map((m) => ({ value: m.id, label: `${sourceLabel(d, m)}${isReached(d, device, input, m.id) ? '' : ' (not on its bus)'}` }));
+  // By the rule of the delivery itself. Made only where there is something to choose.
+  let made: Project | undefined;
+  const arrival = (device: string, input: string, messageId: string) => arrivalAt(made ??= asProject(d), messageId, deviceName(d, device), inputsOf(d, device).find((i) => i.id === input));
+  const sources = (device: string, input: string, instead?: string) => {
+    const all = sourcesFor(d, device, input, instead).filter((m) => old.has(m.id)).map((m) => { const x = arrival(device, input, m.id); return { value: m.id, label: sourceText(sourceLabel(d, m), x), why: x.why }; });
+    return [...all.filter((x) => !x.why), ...all.filter((x) => x.why)].map(({ value, label }) => ({ value, label }));
+  };
   const off = { value: OFF, label: 'Take it off' };
   const keep = 'Keep it, as an error';
   for (const device of devices) {
@@ -57,7 +65,7 @@ function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[
         } else {
           out.push({
             key: `input:${s.id}`, device, text: `${name} reads ${messageLabel(d, m)}, and ${now} has no input for it.`, otherwise: keep,
-            options: [...inputsFor(d, s).map((i) => ({ value: i.id, label: `Read it at ${i.name}${isReached(d, device, i.id, s.messageId) ? '' : ' (not on its bus)'}` })), off], step: (x, to) => (to === OFF ? unsubscribe(x, s.id) : setInput(x, s.id, to)),
+            options: [...inputsFor(d, s).map((i) => { const { why } = arrival(device, i.id, s.messageId); return { value: i.id, label: `Read it at ${i.name}${why ? `: ${why}` : ''}` }; }), off], step: (x, to) => (to === OFF ? unsubscribe(x, s.id) : setInput(x, s.id, to)),
           });
         }
       }
@@ -148,7 +156,7 @@ function changesIn(before: InstanceDesign, after: InstanceDesign, device: string
     for (const r of sent) {
       const old = before.realizations.find((x) => x.id === r.id);
       if (!old) continue;
-      const where = `${r.id} on ${after.buses.find((x) => x.id === r.bus)?.name ?? r.bus}`;
+      const where = `${name} on ${after.buses.find((x) => x.id === r.bus)?.name ?? r.bus}${sent.some((x) => x !== r && x.bus === r.bus) ? ` (${r.id})` : ''}`;
       const gone = old.frames.filter((f) => !r.frames.some((x) => x.id === f.id));
       const go = (ids: string[]) => `${ids.join(', ')} ${ids.length === 1 ? 'goes' : 'go'}.`;
       if (gone.length) add(`${where}: ${go(gone.map((f) => f.id))}`, `${name}: ${go(gone.map((f) => f.of ?? f.id))}`);

@@ -1,0 +1,15 @@
+/* A table whose rows fit a narrow editor: each is a block there, with its state beside its name and the rest below, as in the preview of a spreadsheet (.as-rows).
+   The roles of the table are written out, as another display takes them away. */
+.nr { container-type: inline-size; overflow-x: auto; scroll-padding-block: 8px; }
+.nr table { min-width: 560px; }
+@container (max-width: 559px) {
+  .nr table { min-width: 0; display: block; }
+  .nr thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nr tbody { display: block; }
+  .nr tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .nr tbody tr > * { padding: 0; border: 0; grid-column: 1 / -1; overflow-wrap: anywhere; }
+  .nr tbody tr > .nr-name { grid-area: 1 / 1; }
+  .nr tbody tr > .nr-state { grid-area: 1 / 2; }
+  .nr tbody tr > .nr-text { grid-row: 2; }
+  .nr tbody tr > :empty { display: none; }
+}

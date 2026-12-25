@@ -72,7 +72,7 @@ describe('from start to end', () => {
   });
   it('starts from Messages and from a device on Routing, and goes back there', () => {
     open(hardware(), ['messages', 'ICD-MSG-0143']);
-    press('Add message step by step');
+    press('Add message');
     expect(title()).toBe('Name the message and choose its signals');
     press('Cancel draft');
     expect(parseHash(window.location.hash)).toMatchObject({ screen: 'messages', param: 'ICD-MSG-0143' });
@@ -165,6 +165,21 @@ describe('what is missing', () => {
     expect(screen.getByText('All compatible, nothing to set up')).toBeTruthy();
     expect(messageGuide.current()!.draft.staged).toHaveLength(1);
   });
+  it('changes the type of an LRU of this draft without a review', () => {
+    fromBus(hardware());
+    content(); next(); lrus(['FCC-A']);
+    type('Short name of the LRU', 'HMU-1'); press('Add as receiver');
+    const define = () => fireEvent.click(within(screen.getByRole('region', { name: 'Route to HMU-1' })).getByRole('button', { name: /^(Quick add|Define) HMU-1/ }));
+    const reviewed = () => screen.queryByRole('checkbox', { name: 'I have reviewed what this does to every installation' });
+    define();
+    type('What it is', 'Heater monitor'); type('LRU type', '+'); type('Type name', 'Heater monitor unit');
+    press('Add port'); type('ID of port 1', 'CAN X'); press('Stage and return');
+    define();
+    type('Direction of CAN X', 'Bidirectional'); type('Supported rates of CAN X', '500 kbit/s');
+    expect(reviewed()).toBeNull();
+    press('Stage and return');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
   it('defines a signal in Add Signal, and makes one message', () => {
     const p = hardware();
     fromBus(p);
@@ -210,7 +225,7 @@ describe('what is missing', () => {
     if (as === 'receiver') lrus(['FCC-A']); else lrus([]);
     type('Short name of the LRU', 'HMU-1'); press(`Add as ${as}`);
     // Offered beside the list, and again at each route that needs it.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Define HMU-1 step by step' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add HMU-1' })[0]);
     expect(title()).toBe('Name the LRU and its hardware');
     expect(value('Name')).toBe('HMU-1');
     type('Name', name); type('What it is', 'Heater monitor'); type('Hardware it is', '+'); type('Type name', 'Heater monitor unit'); next();
@@ -239,9 +254,9 @@ describe('what is missing', () => {
     const p = hardware({ without: ['ADC-1', 'FCC-A', 'FCC-B'] });
     const bare: Project = { ...p, buses: p.buses.filter((b) => b.protocol !== 'CAN'), realizations: p.realizations.filter((r) => !r.bus.startsWith('CAN')), devices: p.devices.map((d) => ({ ...d, ports: d.ports.map((x) => ({ ...x, bus: '' })) })) };
     open(bare);
-    press('Add message step by step');
+    press('Add message');
     content(); next(); lrus(['FCC-A']);
-    press('Add a bus step by step');
+    press('Add a bus');
     expect(title()).toBe('Choose the protocol and its settings');
     type('Name', 'CAN-H'); next(); next(); press('Continue to review');
     acceptErrors();

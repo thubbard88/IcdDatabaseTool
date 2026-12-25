@@ -44,7 +44,7 @@ const reload = async (p: Project) => {
 describe('a new message', () => {
   it('is created with its subsystem, filled, saved, reloaded and listed in Changes', async () => {
     open(clean());
-    press('New message');
+    press('Quick add: basics only');
     press('Create message');
     expect(document.activeElement).toBe(screen.getByLabelText('Name'));
     expect(store.dirty).toBe(false);
@@ -68,7 +68,7 @@ describe('a new message', () => {
   it('works in a project that has none', () => {
     const p = { ...clean(), messages: [], subsystems: [], realizations: [], roles: {} };
     open({ ...p, committed: designOf(stored(p)) });
-    press('New message');
+    press('Quick add: basics only');
     type('Name', 'First');
     type('Name of the new subsystem', 'Main');
     press('Create message');

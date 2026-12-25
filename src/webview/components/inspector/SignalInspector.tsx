@@ -12,9 +12,10 @@ import { signalRequirements } from '../../lib/requirements';
 import { Go } from '../../lib/router';
 import { selectSignal } from '../../lib/selection';
 import { busByName, busScreen, list, plural, signalById } from '../../lib/routing';
-import { definitionKey, messageText, messageTexts } from '../../lib/sources';
+import { calledWithSource, isShared, definitionKey, messageText, messageTexts, realizationText } from '../../lib/sources';
 import { carriedBy, chosenPlace, pathTo, reachOf, type Carried, type Chosen, type Reach } from '../../lib/signalPlaces';
 import { missingParts } from '../../lib/targets';
+import { inPanel, leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import type { Project, Requirement, Signal } from '../../model/types';
 import { FastestChange } from '../logical/FastestChange';
@@ -156,7 +157,7 @@ function Places({ signal: s, carried, chosen }: { signal: Signal; carried: Carri
                 </button>
               );
             })}
-            {c.without.map((r) => <p key={r.id} className="warn">{r.id} on {r.bus}: no frame carries this signal.</p>)}
+            {c.without.map((r) => <p key={r.id} className="warn">{realizationText(p, r)}: no frame carries this signal.</p>)}
             {!c.places.length && !c.without.length && <p className="warn">Not on a bus.</p>}
           </li>
         ))}
@@ -202,8 +203,8 @@ function Place({ signal: s, chosen, shown, receiver, onHold }: { signal: Signal;
           mark: row.key === 'rate' ? (channel ? undefined : <Mark kind="inherited" from="the frame" title="Set for the frame, and so for every signal in it" />) : COMPUTED,
         }))} />
         <div className="row">
-          {f && item && <button type="button" className="btn" aria-expanded={!!changing} onClick={() => setChanging(changing ? undefined : {})}>Change what is sent</button>}
-          {f ? <Go to="messages" param={carried.message.id} target={{ realization: r.id, frame: f.id, ...(field ? { field } : {}), signal: s.id }}>Open in the frame layout</Go>
+          {f && item && <button type="button" className="btn" aria-expanded={!!changing} onClick={() => leaving(() => setChanging(changing ? undefined : {}), inPanel('sent'), inPanel('signal'))}>Change what is sent</button>}
+          {f ? <Go to="messages" param={carried.message.id} target={{ realization: r.id, frame: f.id, ...(field ? { field } : {}), signal: s.id }}>Open the frame in Messages</Go>
             : <Go to="analog" param={r.bus} target={{ realization: r.id, channel: channel!.id }}>Open the analog channel</Go>}
           <Go to={busScreen(p, r.bus)} param={r.bus}>Open {r.bus}</Go>
         </div>
@@ -279,12 +280,12 @@ function Requirements({ project: p, signal: s, carried }: { project: Project; si
   // What is linked to a definition is linked for every LRU that sends it.
   const own = s.requirements ?? [];
   const once = carried.filter((c, i) => carried.findIndex((x) => definitionKey(p, x.message.id) === definitionKey(p, c.message.id)) === i);
-  const inherited = once.flatMap((c) => c.message.requirements.map((r, i) => line(r, `${c.message.id} ${i}`, fromMessage(c.message.name))));
+  const inherited = once.flatMap((c) => c.message.requirements.map((r, i) => line(r, `${c.message.id} ${i}`, fromMessage(isShared(p, c.message.id) ? c.message.name : calledWithSource(p, c.message)))));
   return (
     <Section title="Requirements">
       {own.length + inherited.length === 0 ? <p className="warn">No requirement linked.</p> : <ul className="inspector-list" aria-label="Linked requirements">{own.map((r, i) => line(r, String(i)))}{inherited}</ul>}
       {made.length > 0 && <p><Go to="requirements" param={s.id}>{plural(made.length, 'generated requirement')}</Go>{open ? <span className="warn">, {open} incomplete</span> : null} {COMPUTED}</p>}
-      {once.map((c) => <p key={c.message.id}><Go to="messages" param={c.message.id}>Link one to {c.message.name}</Go></p>)}
+      {once.map((c) => <p key={c.message.id}><Go to="messages" param={c.message.id}>Link one to {isShared(p, c.message.id) ? c.message.name : calledWithSource(p, c.message)}</Go></p>)}
     </Section>
   );
 }

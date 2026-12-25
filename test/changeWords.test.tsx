@@ -118,9 +118,9 @@ describe('shared records', () => {
   const p = redundantExample();
   it('say which revision changed how, and for whom', () => {
     const { p: q, up } = next(p);
-    expect(text(pendingItems(q))).toContain('AirData_Status | 1.3 · rate, not used yet: 50 Hz -> 100 Hz');
+    expect(text(pendingItems(q))).toContain('AirData_Status | 1.3 · Rate, not used yet: 50 Hz -> 100 Hz');
     const said = text(pendingItems(up(q)));
-    expect(said).toContain('AirData_Status | 1.3 · rate, for ADC-L, ADC-C, ADC-R: 50 Hz -> 100 Hz');
+    expect(said).toContain('AirData_Status | 1.3 · Rate, for ADC-L, ADC-C, ADC-R: 50 Hz -> 100 Hz');
     expect(said).toContain('ADC-C | sends: AirData_Status 1.2 -> AirData_Status 1.3');
     // Said once, by the revision that brings it.
     expect(said.filter((x) => x.includes('100 Hz'))).toHaveLength(1);
@@ -129,7 +129,7 @@ describe('shared records', () => {
     const { p: q, up } = next(p);
     const made = commitChanges(q, all(q), { message: 'Revision 1.3', author: 'A', date: '2026-01-01T00:00:00Z' });
     expect(text(pendingItems(up(made))).filter((x) => x.startsWith('ADC-L'))).toEqual([
-      'ADC-L | sends: AirData_Status 1.2 -> AirData_Status 1.3', 'ADC-L | AirData_Status · rate: 50 Hz -> 100 Hz', 'ADC-L | interface: ADC-500 air data 1.2 -> ADC-500 air data 1.3',
+      'ADC-L | sends: AirData_Status 1.2 -> AirData_Status 1.3', 'ADC-L | AirData_Status · Rate: 50 Hz -> 100 Hz', 'ADC-L | interface: ADC-500 air data 1.2 -> ADC-500 air data 1.3',
     ]);
   });
   it('say another source as one change of one input', () => {
@@ -137,7 +137,7 @@ describe('shared records', () => {
     expect(text(pendingItems(edited(p, (d) => changeSource(d, sub.id, 'ICD-MSG-0203'))))).toEqual(['FCC-2: Air data 2 | source: ADC-C.AirData_Status -> ADC-R.AirData_Status']);
   });
   it('say what is set for one LRU, and what it stands over', () => {
-    expect(text(pendingItems(edited(p, (d) => setValue(d, 'ICD-PHY-0402-F1', 'address', { address: '0x190' }))))).toEqual(['ADC-C.AirData_Status on CAN-B | address, set here: 0x18F, from the definition -> 0x190']);
+    expect(text(pendingItems(edited(p, (d) => setValue(d, 'ICD-PHY-0402-F1', 'address', { address: '0x190' }))))).toEqual(['ADC-C.AirData_Status on CAN-B | ID on the bus, set here: 0x18F, from the definition -> 0x190']);
     expect(text(pendingItems(edited(p, (d) => wire(d, id(p, 'ADC-C'), 'P1', ''))))).toEqual(['ADC-C | ports › CAN1 › bus: CAN-B -> (blank)']);
   });
   it('say a release with who made it', () => {
@@ -183,10 +183,10 @@ describe('shared records', () => {
     const made = commitChanges(now, all(now), { ...info, message: 'Faster' });
     render(<ProjectProvider initial={made}><Changes /></ProjectProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'r1' }));
-    expect(screen.getByRole('rowheader', { name: '1.3 · rate, for ADC-L, ADC-C, ADC-R' }).closest('tr')!.textContent).toContain('50 Hz100 Hz');
+    expect(screen.getByRole('rowheader', { name: '1.3 · Rate, for ADC-L, ADC-C, ADC-R' }).closest('tr')!.textContent).toContain('50 Hz100 Hz');
     expect(designAt(made, 'r1')).toBeDefined();
     const at = ['definitions', 'ICD-DEF-0001', 'revisions', keptDesign(made).definitions[0].revisions[1].id, 'encodings', 'ICD-DEF-0001-E1', 'frames', 'ICD-DEF-0001-E1-F1', 'rateHz'];
-    expect(shownConflict(made, { path: at, base: 50, local: 100, disk: 25 })).toEqual({ path: ['Message definition', 'AirData_Status', '1.3 · rate, for ADC-L, ADC-C, ADC-R'], base: '50 Hz', local: '100 Hz', disk: '25 Hz' });
+    expect(shownConflict(made, { path: at, base: 50, local: 100, disk: 25 })).toEqual({ path: ['Message definition', 'AirData_Status', '1.3 · Rate, for ADC-L, ADC-C, ADC-R'], base: '50 Hz', local: '100 Hz', disk: '25 Hz' });
   });
   it('say of a variable under another source only what else is different', () => {
     const sub = keptDesign(p).subscriptions.find((x) => x.id === 'ICD-SUB-0202-0005')!;
@@ -219,7 +219,7 @@ describe('shared records', () => {
     const { p: q, up } = next(p);
     const r = up(q);
     render(<ProjectProvider initial={r}><Changes /></ProjectProvider>);
-    expect(screen.getByRole('checkbox', { name: 'Include 1.3 · rate, for ADC-L, ADC-C, ADC-R' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Include 1.3 · Rate, for ADC-L, ADC-C, ADC-R' })).toBeTruthy();
     expect(screen.getByRole('button', { name: `Commit ${countRows(pendingItems(r))} changes` })).toBeTruthy();
     expect(within(screen.getByRole('group', { name: 'Changed items' })).getByRole('checkbox', { name: 'Include Device ADC-C' })).toBeTruthy();
   });

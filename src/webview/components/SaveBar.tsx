@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { latestLabel } from '../lib/commits';
 import { conflictId } from '../lib/diff';
-import { showValue } from '../lib/changes';
+import { clashWords, namesFrom } from '../lib/changeLines';
 import { plural } from '../lib/routing';
-import { pendingOf } from '../lib/shared';
+import { WAITS } from '../lib/saveFile';
+import { Go } from '../lib/router';
+import { NotCommitted, NotCommittedLink } from './NotCommitted';
 import { Stopped } from './Stopped';
 import { useProject, type Source } from '../model/store';
 import './saveBar.css';
@@ -41,7 +43,7 @@ export function SaveBar() {
   const asks = asking === opening && dirty && !saving;
   useEffect(() => { if (asking && !asks) setAsking(undefined); }, [asking, asks]);
 
-  const unsavable = !dirty ? 'There are no unsaved edits.' : saving ? 'The save is under way.' : blocked ? 'Settle the conflicts first.' : undefined;
+  const unsavable = !dirty ? 'There are no unsaved edits.' : source.unchecked ? WAITS : saving ? 'The save is under way.' : blocked ? 'Settle the conflicts first.' : undefined;
   const store = homeless ? chooseFolder : save;
 
   // Ctrl/Cmd+S saves. Ctrl/Cmd+Z undoes, except inside a text box, where it undoes typing.
@@ -92,7 +94,9 @@ export function SaveBar() {
           </span>
           {blocked && <button type="button" className="btn savebar-conflicts" onClick={toConflicts}>{plural(conflicts.length, 'conflict')} to settle</button>}
           {trouble && <span className="error" role="status">{trouble}</span>}
+          {source.unchecked && !trouble && <span role="status" className="warn">Checking the folder. This is how it was last time</span>}
           <span className="savebar-place" aria-live="polite"><span className="sr-only">Project: </span><Place source={source} />{!source.preview && source.folder && !source.stored && <span className="muted"> (nothing stored yet)</span>}</span>
+          <Stopped what="The number of changes" of={[project]} instead={<Go to="changes">Review changes</Go>}><NotCommittedLink /></Stopped>
           <span className="savebar-more muted">{revision} · {project.baselineLabel}</span>
         </div>
         <div className="savebar-do">
@@ -115,6 +119,7 @@ export function SaveBar() {
           <dl className="savebar-details">
             <dt>Project</dt><dd><Place source={source} /></dd>
             <dt>Kept in</dt><dd>{source.preview ? 'This page only. Nothing is stored' : homeless ? 'Memory only, until you save it to a folder' : source.kind === 'postgres' ? 'A database' : 'A folder of files'}</dd>
+            {source.unchecked && <><dt>State</dt><dd>How the folder was when it was last open here. {trouble ? 'It could not be read since then.' : 'It is being read now.'} Edits can begin. Save, commit, release and export wait for it.</dd></>}
             {source.trouble && <><dt>Problem</dt><dd className="error">{trouble}. {source.trouble.message} The last version read is shown.</dd></>}
             <dt>Last commit</dt><dd>{revision}. <Stopped what="The number of changes" of={[project]} instead="What is not committed could not be counted"><NotCommitted /></Stopped></dd>
             <dt>Baseline</dt><dd>{project.baselineLabel}</dd>
@@ -129,8 +134,6 @@ export function SaveBar() {
     </>
   );
 }
-
-const NotCommitted = () => <>{plural(pendingOf(useProject().project).length, 'change')} not committed</>;
 
 /** Keeping the edits has the focus, so Enter pressed once too often loses nothing. */
 function Question({ name, count, blocked, onKeep, onDiscard }: { name: string; count: string; blocked: boolean; onKeep: () => void; onDiscard: () => void }) {
@@ -151,7 +154,8 @@ function Question({ name, count, blocked, onKeep, onDiscard }: { name: string; c
 
 /** Values changed both here and in the stored files. Each needs an answer before anything can be saved. */
 function Conflicts() {
-  const { conflicts, resolve } = useProject();
+  const { project, conflicts, resolve } = useProject();
+  const nameOf = useMemo(() => namesFrom(project.committed, project), [project]);
   const [choice, setChoice] = useState<Record<string, 'local' | 'disk'>>({});
   const open = conflicts.filter((c) => !choice[conflictId(c)]).length;
   return (
@@ -166,21 +170,21 @@ function Conflicts() {
           <tbody>
             {conflicts.flatMap((c) => {
               const id = conflictId(c);
-              const cell = (v: unknown) => (v === undefined ? <span className="muted">(none)</span> : <pre className="mono" style={{ margin: 0, whiteSpace: 'pre-wrap', maxHeight: 160, overflow: 'auto' }}>{showValue(v)}</pre>);
-              return c.said.map((said, i) => (
+              const cell = (v: string | undefined) => (v === undefined ? <span className="muted">(none)</span> : <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 160, overflow: 'auto' }}>{v}</div>);
+              return c.said.map((said, i) => { const { label, text } = clashWords(said.path, nameOf); return (
                 <tr key={`${i}/${id}`}>
-                  <th scope="row" className="mono">{said.path.join(' › ')}</th>
-                  <td>{cell(said.base)}</td><td>{cell(said.local)}</td><td>{cell(said.disk)}</td>
+                  <th scope="row">{label}</th>
+                  {[said.base, said.local, said.disk].map((v, n) => <td key={n}>{cell(v === undefined ? undefined : text(v))}</td>)}
                   {i === 0 && (
                     <td rowSpan={c.said.length}>
-                      <div role="radiogroup" aria-label={`Keep for ${said.path.join(' ')}${c.said.length > 1 ? ` and ${c.said.length - 1} more` : ''}`}>
+                      <div role="radiogroup" aria-label={`Keep for ${label}${c.said.length > 1 ? ` and ${c.said.length - 1} more` : ''}`}>
                         <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'local'} onChange={() => setChoice({ ...choice, [id]: 'local' })} /> Mine</label>
                         <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'disk'} onChange={() => setChoice({ ...choice, [id]: 'disk' })} /> Stored</label>
                       </div>
                     </td>
                   )}
                 </tr>
-              ));
+              ); });
             })}
           </tbody>
         </table>

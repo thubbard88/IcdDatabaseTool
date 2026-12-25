@@ -1,9 +1,9 @@
 import { NEW_TYPE, typeOfDraft, type LruDraft } from '../../lib/addLru';
 import { lruGuide } from '../../lib/addLruSession';
 import { NEW_SUBSYSTEM } from '../../lib/editMessage';
-import { canInstall } from '../../lib/installLru';
+import { canInstall, interfacesOf } from '../../lib/installLru';
 import { beginInstall } from '../../lib/installLruSession';
-import { plural } from '../../lib/routing';
+import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { Pick, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';
@@ -31,14 +31,15 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
   const setType = (part: Partial<LruDraft['type']>) => edit((d) => ({ ...d, type: { ...d.type, ...part } }));
   const { project, opening, source } = useProject();
   // What was typed goes along, so nothing of this draft is lost but the hardware, which the interface says.
-  const install = () => {
+  const install = (revision?: string) => {
     const origin = lruGuide.current()?.origin ?? { screen: 'devices' as const };
     lruGuide.end();
-    beginInstall(project, { opening, folder: source.folder }, origin, { name: f.name, title: f.title });
+    beginInstall(project, { opening, folder: source.folder }, origin, { name: f.name, title: f.title, ...(revision ? { revision } : {}) });
   };
   const types = base.deviceTypes ?? [];
   const isNew = draft.typeId === NEW_TYPE;
   const type = isNew ? undefined : typeOfDraft(base, draft);
+  const offered = type ? interfacesOf(base, type.id) : [];
   const installed = type ? base.devices.filter((d) => d.typeId === type.id).map((d) => d.id) : [];
   return (
     <div className="as-body two">
@@ -46,7 +47,7 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
         {!lruGuide.current()?.caller && canInstall(base) && (
           <div className="callout" role="note">
             <p>This project has interfaces. From one of them you can install several LRUs at once, with what each sends and reads.</p>
-            <button type="button" className="btn" style={{ marginTop: 8 }} onClick={install}>Install from an interface</button>
+            <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => install()}>Install from an interface</button>
           </div>
         )}
         <Panel title="This device">
@@ -72,6 +73,12 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
               {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}
               <option value={NEW_TYPE}>New type</option>
             </Pick>
+            {type && offered.length > 0 && (
+              <div className="callout" role="note" style={{ gridColumn: '1 / -1' }}>
+                <p>{type.name} has the {offered.length === 1 ? 'interface' : 'interfaces'} {list(offered.map((r) => r.name))}. Without {offered.length === 1 ? 'it' : 'one'} this LRU sends nothing until you add messages by hand.</p>
+                {!lruGuide.current()?.caller && <div className="row" style={{ marginTop: 8 }}>{offered.map((r) => <button key={r.id} type="button" className="btn" onClick={() => install(r.id)}>Install from {r.name}</button>)}</div>}
+              </div>
+            )}
             {isNew && <TypeFields type={draft.type} onChange={setType} problems={problems} />}
             {type && !type.partNumber && <Text field="hardwarePart" label="Part number of this device, if known" value={f.hardwarePart} onChange={(hardwarePart) => set({ hardwarePart })} problems={problems} hint="The type gives none. It is kept on this device only" />}
           </div>

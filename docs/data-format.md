@@ -265,6 +265,7 @@ A piece of hardware, defined once and installed as many times as needed.
 | `partNumber` | text | no | Part number |
 | `revision` | text | no | Hardware revision |
 | `ports` | list of [port types](#port-type) | yes | What its ports can do |
+| `libraryIds` | list of text | no | IDs it has in [library packages](design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-LRU-0001`. Written by an import, as on a [signal](#signal) |
 
 ### Port type
 
@@ -395,6 +396,7 @@ A list of signals. A signal is what a value means, whatever carries it.
 | `requirements` | list of [requirements](#requirement) | no | Requirements it answers itself, besides those of its message |
 | `retiredBy` | text | no | On a retired signal: ID of the signal that replaced it |
 | `replaces` | text | no | On a replacement: ID of the signal it replaced |
+| `libraryIds` | list of text | no | IDs it has in [library packages](design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-SIG-0611`. Written by an import. One that starts with `/` is the ID in this project, for a signal that was here before the import |
 
 Once a signal is in a baseline, its type, unit, range, resolution, rate, specified delay, end-to-end limit, bandwidth and fastest change should not change. Make a new signal with `replaces`, and set `retiredBy` on the old one, which stays in the file. Two exceptions: `endToEndMs` and `maxRate` are newer than the rest, so each can be added to such a signal as long as neither the committed design nor a baseline has a value for it.
 
@@ -505,6 +507,7 @@ What a message is, once, however many LRUs send it. `definitions/ICD-DEF-0142/R1
 | `released.date` | text | yes | ISO 8601 date and time |
 | `released.checksum` | text | yes | SHA-256 of the revision without its state |
 | `basedOn` | text | no | ID of the revision it was copied from |
+| `origin` | an [origin](#origin) | no | On a released revision that came with a library package: where it is from. Covered by the checksum |
 | `name` | text | yes | `AirData_Status`. Also used in generated code |
 | `subsystemId` | text | yes | ID of a subsystem |
 | `description` | text | no | What it is for |
@@ -512,6 +515,18 @@ What a message is, once, however many LRUs send it. `definitions/ICD-DEF-0142/R1
 | `requirements` | list of [requirements](#requirement) | yes | May be empty |
 | `encodings` | list of [encodings](#encoding) | yes | The ways it is put on a bus |
 | `aside` | object | no | Values of an older folder under a name that has another meaning now, kept as they were. Any other record can have this too |
+
+### Origin
+
+Where a revision that came with a [library package](design/supplier-libraries.md) is from. Written once, by the import.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | Its ID in every package, with the namespace of the project it is from: `example-avionics-482137/ICD-DEF-0142-R1` |
+| `label` | text | yes | Its label there |
+| `supplier` | text | yes | Name of the supplier |
+| `source` | text | no | Document of the supplier |
+| `hash` | text | yes | SHA-256 of the package that brought it |
 
 ### Encoding
 
@@ -1009,7 +1024,7 @@ What every LRU of one kind sends and receives, defined once. A device names the 
 |---|---|---|---|
 | `id` | text, not empty | yes | `ICD-IFC-0001-R1` |
 | `label` | text | yes | For people. Unique within the interface |
-| `state` | `working` or `released` | yes | As for a [definition revision](#definition-revision), and so are `released` and `basedOn` |
+| `state` | `working` or `released` | yes | As for a [definition revision](#definition-revision), and so are `released`, `basedOn` and `origin` |
 | `name` | text | yes | Name on screen |
 | `description` | text | no | What it is for |
 | `typeIds` | list of text | yes | IDs of the [device types](#device-type) it runs on |

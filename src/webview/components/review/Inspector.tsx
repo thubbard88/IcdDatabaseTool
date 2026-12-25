@@ -56,7 +56,7 @@ export function Inspector({ project, finding: f, earlier, reviewed, onLeave, onD
     <section aria-label="Finding details">
       <Panel title="Finding details" note={reviewed ? 'Reviewed, still open' : 'Open'}>
         <div className="stack" style={{ fontSize: 13 }}>
-          <div className="row"><Level level={f.level} /><strong style={{ overflowWrap: 'anywhere' }}>{f.item}</strong></div>
+          <div className="row"><Level level={f.level} /><strong style={{ overflowWrap: 'anywhere' }}>{f.item}</strong>{f.record && <span className="mono muted">{f.record}</span>}</div>
           <p>{f.text}</p>
           <dl className="kv">
             {f.actual !== undefined && <div><dt>Found</dt><dd className={f.level === 'Error' ? 'error' : undefined}>{f.actual}</dd></div>}

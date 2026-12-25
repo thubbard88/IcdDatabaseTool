@@ -20,7 +20,7 @@ The results are those of an evaluation tool. Verify them independently before yo
 
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
-- `generate` and `export` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `generate`, `export` and `simulation` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
 It reads folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Reading a database is planned to go through the same storage interface. It needs a way to pass the password that keeps it out of logs.
@@ -95,6 +95,7 @@ It does not look at the rest of the design, at accepted warnings, or at which ap
 ```
 icd-workbench generate <folder> [--baseline <label>] [--bus <name>]... [--lang c|cpp] [--members values|raw] [--drafts] [--out <folder> [--replace]]
 icd-workbench export <folder> [--baseline <label>] [--without <file>]... [--option <name>=<value>]... [--out <folder> [--replace]]
+icd-workbench simulation <folder> [--baseline <label>] [--lru <name>]... [--out <folder> [--replace]]
 ```
 
 `generate` makes the C and C++ headers with the built-in templates. A header that is not ready for integration is held back, with the reasons. `--drafts` makes it all the same, marked as not for integration. `--members` says what the structs hold: engineering values or raw counts.
@@ -110,10 +111,13 @@ icd-workbench export <folder> [--baseline <label>] [--without <file>]... [--opti
 | `codec-python` | With codecs: `yes` adds them [in Python](wire-codecs.md#python) |
 | `codec-wireshark` | With codecs: `yes` adds [Wireshark dissectors](wire-codecs.md#wireshark) for CAN and CAN FD |
 | `simulink` | `yes` adds [MATLAB files for Simulink](simulink.md) |
+| `simulation` | `yes` adds [files for simulation, SIL and HIL](simulation.md): the whole system, and each LRU |
 
 Without a baseline it makes the checks report, the requirements and the latency report of the working copy. `--without` leaves files out, by the `key` in the JSON, such as `latency-pdf`.
 
-Without `--out` both only say what they would write, with checksums. A file that is there with other content stays, and the command ends with exit code 1, unless you add `--replace`.
+`simulation` makes the [file for simulation, SIL and HIL](simulation.md) of the whole system, or one for each LRU that `--lru` names. With `--baseline` they are the files that the release has.
+
+Without `--out` these commands only say what they would write, with checksums. A file that is there with other content stays, and the command ends with exit code 1, unless you add `--replace`.
 
 ### Verify a release
 
@@ -228,9 +232,10 @@ Lists are in a fixed order: findings by level and then by key, everything else b
 
 | Field | What it is |
 |---|---|
-| `findings` | Each with `key`, `rule`, `level` (`Error`, `Warning`, `Info`), `status` (`open`, `accepted`, or `reopened` when it was accepted on other evidence), `item`, `text`, `actual`, `expected`, and the `reason` why it was accepted |
+| `findings` | Each with `key`, `rule`, `level` (`Error`, `Warning`, `Info`), `status` (`open`, `accepted`, or `reopened` when it was accepted on other evidence), `item`, `realizations`, `text`, `actual`, `expected`, and the `reason` why it was accepted |
 | `records` | In a finding: the records it is about, each with `kind` and `id`. The kind `part` is a realization, frame or channel |
-| `unassessed` | What could not be judged or rests on an estimate: `key`, `item`, `text`, and the `screen` where it is fixed |
+| `realizations` | In a finding, and in `unassessed`: the IDs of the messages on a bus that `item` names, such as `ICD-PHY-0302` for `AirData_Status on A429-TX3`. Empty when `item` names something else. Go by these or by `key`, since names can change |
+| `unassessed` | What could not be judged or rests on an estimate: `key`, `item`, `realizations`, `text`, and the `screen` where it is fixed |
 | `passing` | Rules with nothing to report |
 | `assumptions` | What the load and timing figures take for granted |
 | `paths` | Critical paths, and in `timing` all of them: `key`, `message`, `signal` and `receiver` with `id` and `name`, `critical`, `limitMs`, `state`, `verdict`, `reasons`, `routes`. `receiver` is null when nobody subscribes |
@@ -271,6 +276,10 @@ Lists are in a fixed order: findings by level and then by key, everything else b
 | `allowed` | Changes to earlier records that are in order: `key` and `text` |
 | `added` | `commits` and `releases` that are new, each with `id` and `label` |
 | `summary` | `errors`, `warnings`, `commitsAdded`, `releasesAdded` |
+
+### `simulation`
+
+`files` as above, and in `summary` `made` and `failed`.
 
 ### `release verify`
 

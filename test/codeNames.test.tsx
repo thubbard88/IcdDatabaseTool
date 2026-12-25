@@ -216,7 +216,7 @@ describe('on screen', () => {
   it('Add signal stays at the step, with the message at the field', () => {
     navigate('signals');
     render(<ProjectProvider initial={hardware()}><Spy /><Shell /></ProjectProvider>);
-    press('New signal');
+    press('Add signal');
     type('Name', 'Heater Mode');
     press('Enumeration');
     type('Name of value 1', 'Full power');

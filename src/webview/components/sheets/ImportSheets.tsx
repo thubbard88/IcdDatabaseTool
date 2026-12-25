@@ -1,14 +1,17 @@
 import { useMemo } from 'react';
 import { applyImport, importProblems, importStates, planOf, reviewImport, type SheetDraft, type StepId } from '../../lib/sheets/draft';
+import type { Plan } from '../../lib/sheets/plan';
 import { sheetGuide } from '../../lib/sheets/session';
 import type { Session } from '../../lib/guided/session';
 import type { Problem } from '../../lib/guided/steps';
+import { plural } from '../../lib/routing';
 import { navigate, type Target } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { PreviewConflicts, PreviewCounts, PreviewKept, PreviewNotes, PreviewRows } from '../guided/ImportPreview';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
+import { Panel } from '../ui';
 import { ColumnsStep } from './ColumnsStep';
 import { FilesStep } from './FilesStep';
 
@@ -27,7 +30,7 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 };
 const CONFLICTS: Record<string, string> = {
   twice: 'One record in several rows that differ', name: 'The same ID with another name', other: 'The same name with another ID', several: 'A name that several records have', gone: 'IDs that were used before',
-  fixed: 'Signals with a fixed definition', unit: 'Another unit', publisher: 'Another publisher',
+  fixed: 'Signals with a fixed definition', unit: 'Another unit', publisher: 'Another publisher', source: 'Another source for an input',
 };
 const NONE_LEFT = 'Every cell of the file was understood and has a place.';
 
@@ -54,10 +57,11 @@ function Workflow({ session: s }: { session: Session<SheetDraft, StepId> }) {
             <div className="as-body two">
               <div className="as-main">
                 <PreviewCounts rows={review.plan.rows} />
+                <ComeReleased released={review.plan.released} />
                 <PreviewNotes notes={review.plan.notes} none={NONE_LEFT} />
                 <FindingsPanel review={review} accepted={accepted} onAccept={(x) => sheetGuide.patch({ accepted: x })} onStep={go} />
               </div>
-              <aside className="as-side" aria-label="About the change"><EditsPanel items={review.items} /><OneEdit /></aside>
+              <aside className="as-side" aria-label="About the change"><EditsPanel of={review} /><OneEdit /></aside>
             </div>
           );
         }
@@ -72,11 +76,24 @@ function CompareStep({ base, draft, edit, problems }: StepProps) {
   return (
     <div className="as-main">
       <PreviewCounts rows={plan.rows} />
+      <ComeReleased released={plan.released} />
       <PreviewConflicts conflicts={plan.conflicts} kinds={CONFLICTS} problems={problems} onAnswer={(keys, value) => edit((d) => ({ ...d, answers: { ...d.answers, ...Object.fromEntries(keys.map((k) => [k, value])) } }))} />
+      <PreviewNotes notes={plan.notes} none={NONE_LEFT} />
       <PreviewRows title="Rows of the file" rows={plan.rows} without={draft.without} onTake={(key, on) => edit((d) => ({ ...d, without: on ? d.without.filter((k) => k !== key) : [...d.without, key] }))} />
       <PreviewKept kept={plan.kept} />
-      <PreviewNotes notes={plan.notes} none={NONE_LEFT} />
     </div>
+  );
+}
+
+/** Said by itself, as nobody can edit them after the import. */
+function ComeReleased({ released }: { released: Plan['released'] }) {
+  if (!released.length) return null;
+  const one = released.length === 1;
+  return (
+    <Panel title="Revisions that come in as released" note={String(released.length)}>
+      <p><strong>{plural(released.length, 'new revision')} {one ? 'comes' : 'come'} in as released.</strong> {one ? 'It is not in the project yet, and its content is' : 'They are not in the project yet, and their content is'} the one that was released. {one ? 'It' : 'They'} cannot be edited after the import. The names are what the file says, and are not verified.</p>
+      <ul className="as-list">{released.map((x, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}>{x.name}{x.by && `, released by ${x.by}`}</li>)}</ul>
+    </Panel>
   );
 }
 

@@ -52,7 +52,7 @@ export function FileStep({ base, draft, edit, problems }: StepProps) {
             <>
               <p id={controlId('bus')} tabIndex={-1}>The project has no CAN or CAN FD bus. Add one first, with its bit rate and the length of its IDs. This draft is kept.</p>
               {problemOf(problems, 'bus').map((x) => <p key={x} className="as-error">{x}</p>)}
-              <button type="button" className="btn as-gap" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'buses', param: IMPORT_DBC })}>Add bus and connect</button>
+              <button type="button" className="btn as-gap" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'buses', param: IMPORT_DBC })}>Add bus</button>
             </>
           )}
         </Panel>

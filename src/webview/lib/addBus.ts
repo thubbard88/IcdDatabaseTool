@@ -13,7 +13,7 @@ import { busByName, deviceById, list } from './routing';
 import { draftId, usedIds } from './usedIds';
 
 /**
- * The draft behind Buses, Add bus and connect: a new bus with its settings,
+ * The draft behind Buses, Add bus: a new bus with its settings,
  * and the free ports that are wired to it. A port in use is never moved, and a
  * port that does not exist is never made up.
  */

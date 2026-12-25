@@ -1,4 +1,4 @@
-import type { Message, Project, SoftwareMapping } from '../model/types';
+import type { Message, Project, Realization, SoftwareMapping } from '../model/types';
 import type { Records } from './instances/types';
 import { deviceById, mappingOf, messageById, messagesAt, roleOf } from './lookup';
 import { once } from './once';
@@ -49,6 +49,8 @@ export const definitionKey = (p: Project, messageId: string): string => [...(kno
 
 /** Subscription.id of a device to a message. */
 export const subscriptionOf = (p: Project, messageId: string, device: string): string | undefined => knownOf(p)?.subscription.get(pair(messageId, idOf(p, device)));
+/** Message.id of a subscription. */
+export const messageOf = (p: Project, subscriptionId: string): string | undefined => knownOf(p)?.messageOf.get(subscriptionId);
 /** The messages that a device reads beside another instance of the same definition. */
 export function severalSources(p: Project, device: string): ReadonlySet<string> {
   const several = knownOf(p)?.several;
@@ -62,8 +64,33 @@ export function sourceOf(p: Project, messageId: string): string | undefined {
 }
 /** " from ADC-L", or nothing where there is one source. */
 export const fromSource = (p: Project, messageId: string): string => { const x = sourceOf(p, messageId); return x === undefined ? '' : ` from ${x}`; };
-/** "AirData_Status from ADC-L", or the name alone. While nobody publishes it, its ID tells it apart. */
-export const messageText = (p: Project, m: Message): string => (isShared(p, m.id) && !publishersOf(p, m).length ? `${m.name} (${m.id})` : m.name + fromSource(p, m.id));
+
+/**
+ * What the name of a message does not say, where others go by the same one: instances of its definition, or messages of
+ * LRUs that were set up one by one and share nothing yet. `id` while its publisher does not tell it apart either.
+ */
+const beside = once((p: Project) => {
+  const named = new Map<string, Message[]>();
+  for (const m of p.messages) { const same = named.get(m.name); if (same) same.push(m); else named.set(m.name, [m]); }
+  const out = new Map<string, { from: string; id: boolean }>();
+  for (const same of named.values()) {
+    if (same.length < 2 && !isShared(p, same[0].id)) continue;
+    const from = same.map((m) => list(publishersOf(p, m)));
+    const times = new Map<string, number>();
+    for (const x of from) times.set(x, (times.get(x) ?? 0) + 1);
+    same.forEach((m, i) => out.set(m.id, { from: from[i], id: !from[i] || times.get(from[i])! > 1 }));
+  }
+  return out;
+});
+const withId = (p: Project, m: Message) => (beside(p).get(m.id)?.id ? ` (${m.id})` : '');
+/** Who publishes a message, where its name does not say which one is meant. Nothing while nobody does. */
+export const publishedBy = (p: Project, m: Message): string | undefined => beside(p).get(m.id)?.from || undefined;
+/** "ADC-L.AirData_Status", or the name alone where that says it. For display: nothing refers to it. */
+export const calledWithSource = (p: Project, m: Message): string => { const from = publishedBy(p, m); return (from ? `${from}.` : '') + m.name + withId(p, m); };
+/** The same in a sentence: "AirData_Status from ADC-L". */
+export const messageText = (p: Project, m: Message): string => { const from = publishedBy(p, m); return m.name + (from ? ` from ${from}` : '') + withId(p, m); };
+/** "AirData_Status from ADC-L on CAN-A": what a realization is called wherever its ID alone would say nothing. */
+export const realizationText = (p: Project, r: Pick<Realization, 'messageId' | 'bus'>): string => { const m = messageById(p, r.messageId); return `${m ? messageText(p, m) : r.messageId} on ${r.bus}`; };
 /** One text for each definition: "AirData_Status from ADC-L, ADC-C and ADC-R". */
 export function messageTexts(p: Project, messages: Message[]): string[] {
   const together = new Map<string, Message[]>();
@@ -102,6 +129,19 @@ export const givenSource = (p: Project, device: string, of: OpenVariable[], mess
   const subscriptionId = subscriptionOf(p, messageId, device);
   return { ...p, mappings: p.mappings.map((m) => (of.some((x) => x.mapping === m) ? { ...m, subscriptionId } : m)) };
 };
+
+/**
+ * The variables of a device that none of its tables shows: the source they are for is gone, or it no longer gets their
+ * signal at all. With each, the sources it receives that signal from now, and has no variable for.
+ */
+export function lostVariables(p: Project, device: string): OpenVariable[] {
+  const all = messagesAt(p, device).filter((m) => roleOf(p, m.id, device) !== '');
+  const uid = idOf(p, device);
+  const held = new Set(p.records?.subscriptions.filter((s) => s.device === uid).map((s) => s.id));
+  return p.mappings
+    .filter((m) => m.device === device && (m.subscriptionId ? !held.has(m.subscriptionId) : !all.some((x) => x.signalIds.includes(m.signalId))))
+    .map((mapping) => ({ mapping, sources: all.filter((x) => roleOf(p, x.id, device) === 'S' && x.signalIds.includes(mapping.signalId) && !mappingFor(p, device, mapping.signalId, x.id)) }));
+}
 
 /**
  * Whether a variable that names no source is for this one of several. It is for what the device publishes itself, or

@@ -1,5 +1,49 @@
 # Changes
 
+## 0.0.25
+
+- **Import and export has a page of its own**, one button away from Baselines, Signals, Messages, Devices and Buses. It lists every file that can go in or out, and starts it or leads to where it is made. The exports that were on Baselines and export are there now, and that screen is called Baselines.
+- **Spreadsheets hold message definitions, interfaces and their revisions**, so a project with shared records can be exported and imported as well. A file changes only working revisions. A released one stays as it is, and a file never marks a working revision that the project has as released. See [docs/spreadsheet.md](docs/spreadsheet.md#shared-definitions-and-interfaces).
+- **An import shows a cell that it does not take on the row of that cell**, and counts it in the summary. The row said No change before, and the reason was only at the end of the page. Rows without a change are no longer shown first. This holds for spreadsheets, and the order of the page for DBC files too.
+- **Signals, Messages, Devices and Buses have the same two buttons to add a record.** **Add signal**, **Add message**, **Add LRU** and **Add bus** lead step by step to a complete one. **Quick add: basics only** makes a bare one that you complete later. They replace New signal and Definition only, Add message step by step and New message, New device, and Add bus and connect and Add bus or link.
+- In the side bar, **Add** opens the guided steps for every kind of record, and **Quick add: basics only** the short form. Before, Add did the one for a signal and the other for the rest.
+- On Devices, Interfaces, LRU types and Combine LRUs have a row of their own.
+- **Files for simulation, SIL and HIL**: one JSON file with the LRUs, buses, messages, rates, encodings and receivers, for the whole system or one LRU. Code, a release and the command line tool make it. It depends on no simulator and lists what the ICD does not say. See [docs/simulation.md](docs/simulation.md).
+- Import DBC no longer asks for a decision about a message that is left out whatever the answer is.
+- **A form with values that are not applied asks before you leave it**, by the menu, a link, Back and Forward, the side bar, or the button that opened it or opens another form in its place: Discard the edits, or Keep editing. Before, what was typed was lost without a word. The steps of a guided workflow keep their draft as before.
+- **A project opens on the page that you left**, and the save bar says on every screen how many changed items are not committed.
+- **A large folder shows its project at once, as it was last time**, and is read behind that. The bar at the top says so. You can look around and begin to edit, while save, commit, release and export wait until the folder has been read. For this a picture of the project is kept on your computer, not encrypted. See [docs/operations.md](docs/operations.md#a-large-folder-opens-in-two-steps).
+- Opening a large project holds up the editor for less time: the check of its commit history takes less than half as long.
+- **A signal can be found by its software variable, software requirement or simulation signal**, in the search on Signals and with Find Object. Software has a search over all LRUs.
+- **Variables whose source is gone are listed on Software**, where you clear them or give them another source. Before, they blocked a release and could not be reached.
+- **The Routing matrix shows more at one look**: a letter and a mark in each cell with a legend, and the filters in one row above it. The choice of a role is no longer cut off in the last row.
+- Rows and links on Checks, Routing and Properties name a message and its bus, with the ID beside it.
+- **An empty project offers to start with a signal**, on the first page and in the side bar. The ways to start can be hidden, and keep out of the way of a workflow that is open. Add signal lets you name the first LRU where it asks for a publisher.
+- **The hardware step of Add signal takes one visit to each form.** The ports of a new LRU show which fields the route needs, with usual values to choose from. A type that only LRUs of this draft use needs no review of other installations. A receiver without a read rate has a button to set it.
+- A signal is no longer reported as sent faster than required when its specified delay needs that rate.
+- **Ports are added, renamed and removed on the page of an LRU.** Before a port that is wired is removed, you see which messages no longer arrive. Where the ports come from an LRU type, the page says so and opens that type.
+- **The panel of a route in Routing says first why the message does not arrive**, and offers only what mends it, such as attaching the LRU to the bus that carries the message, with the form filled in.
+- **Changes shows a replaced signal as one change**, with the old and the new value of each field that differs, what needs attention, and each LRU once for each path. A comparison with a baseline shows it as one item too.
+- **Changes shows fields under the names that they have where you edit them**, and a new record field by field. **Show as stored** gives the names and values of the files. Guided workflows, comparisons, and the question when somebody else changed the same value use the same names.
+- Reports count the changed items as Changes does.
+- **An interface can go to another project as a library package**, with its messages, signals and LRU types. **Export** on a released revision on Devices writes the file, and **Import package** reads it, after showing what it would do. A new version is added beside the old one, and no LRU moves to it by itself. See [docs/design/supplier-libraries.md](docs/design/supplier-libraries.md).
+- **A frame names only the LRUs that send it on its bus.** Buses, Topology, Timing and the frame on Messages also named an LRU that publishes the same message on another bus only. The load was not affected: it counted only those that can send.
+- **A generated requirement to transmit on a bus goes to the LRUs that can send there.** This changes the text and the allocation of the low-level requirements to transmit, place and encode a signal on a bus, and only where a message has several publishers and some of them cannot send on that bus. They were named too, which was wrong. While nobody can send there, the requirement stays with whoever publishes the message, and Checks says that they cannot transmit. IDs and links stay. A release has no such message, as several publishers are an error, so its texts stay too.
+
+**LRUs that are there more than once**
+
+- **An LRU can be deleted in one step**, with the messages, wiring and variables that only it has. A review shows first what goes and what stays.
+- Lists of sources and receivers say which ones can be delivered, and why the others cannot. Installing an LRU can wire a free port of a receiver as well. Add LRU says what is lost without the interface of the chosen LRU type, and leads to it.
+- **Upgrade step by step** gives LRUs a new revision of a shared message in one edit: what changes, the interfaces that send and accept it, and the LRUs that move to it. Before, each of these was made on its own page, about 30 clicks for seven LRUs. One Undo takes it back, and nothing is released.
+- **An edit of a released message goes to the revision that is in work after it**, if there is one: Change 1.3, which is in work. Only what you changed goes there, and you see first which LRUs have it. A new revision is still offered, and the question says that it would not have what is new in 1.3. Before, a 1.4 without it was made without a word.
+- A new revision of a shared message lists its next steps, with links. Upgrading a sender before its receivers gives a warning that names them.
+- With a shared message, each button on Messages says whether it changes the message for all LRUs or for one. The frame ID of a released message can be set for one LRU, where its interface allows it.
+- Where several LRUs send a message of the same name, every screen and the list of changes say which LRU it is from.
+- "Sent by" on Messages shows where a message does not arrive, for example after a wire was cut.
+- A finding about a subscription to a message that was deleted names the LRUs that subscribe to it.
+- Add signal: the review also recognizes the findings of a message whose name several LRUs share.
+- "Upgrade LRUs" is now the one name for moving LRUs to another revision of their interface. **Release** stands beside the state of a revision, away from Edit and Remove, because it is final.
+
 ## 0.0.24
 
 - **Two people can both commit when each works in a Git clone.** Each commit and each release now has a file of its own, and the committed design is split like the other files. Two branches that each hold commits merge with nothing to settle, also with GitHub's merge button. The workbench then shows the commits of both in one order, the same on every computer, and every version is what its author left. See [the README](README.md#working-on-git-branches) for how a team works, and for what still makes Git stop: above all, two branches that each add a signal or a bus at the end of the list.

@@ -6,7 +6,7 @@ import { moveFrames } from './settle';
 import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, MessageDefinition, NewId, PublishedMessage, Records, Subscription, Transmission, UnplacedRole } from './types';
 import { frameOver } from './values';
 
-export type RecordKind = 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface';
+export type RecordKind = 'signal' | 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface';
 
 /**
  * The records as the workbench of today reads them, and the edits it makes. Messages with their content, roles and
@@ -228,12 +228,20 @@ export function setMessage(d: Records, at: number, m: Message): Records {
   const old = revisionsOf(d).get(d.messages[at].definition);
   if (!old) return refuse(`The definition of ${m.id} is not there, so it cannot be changed.`);
   const { id: _id, ...content } = m;
-  const { id, label, state, released, basedOn, encodings } = old;
-  const next = withRevision(d, { ...setAside(content, NEW.message), id, label, state, ...(released ? { released } : {}), ...(basedOn === undefined ? {} : { basedOn }), encodings } as DefinitionRevision);
+  const { id, label, state, released, basedOn, origin, encodings } = old;
+  const next = withRevision(d, { ...setAside(content, NEW.message), id, label, state, ...(released ? { released } : {}), ...(basedOn === undefined ? {} : { basedOn }), ...(origin ? { origin } : {}), encodings } as DefinitionRevision);
   return messageReadsAs(next, at, m);
 }
 
-const offered = (d: Records, revision: string, encoding?: string) => d.interfaces.some((x) => x.revisions.some((r) => r.outputs.some((o) => o.definition === revision && (encoding === undefined || o.encodings.includes(encoding))) || r.inputs.some((i) => encoding === undefined && i.accepts.includes(revision))));
+const offered = (d: Pick<Records, 'interfaces'>, revision: string, encoding?: string) => d.interfaces.some((x) => x.revisions.some((r) => r.outputs.some((o) => o.definition === revision && (encoding === undefined || o.encodings.includes(encoding))) || r.inputs.some((i) => encoding === undefined && i.accepts.includes(revision))));
+
+/** The definitions that stay when messages go: one goes with its last instance, unless it was released or an interface names it. */
+export function definitionsWithout(d: Pick<Records, 'definitions' | 'interfaces' | 'messages'>, gone: PublishedMessage[]): MessageDefinition[] {
+  const out = new Set(gone);
+  const used = new Set(d.messages.filter((m) => !out.has(m)).map((m) => m.definition));
+  const were = new Set(gone.map((m) => m.definition));
+  return d.definitions.filter((x) => !x.revisions.some((r) => were.has(r.id)) || x.revisions.some((r) => used.has(r.id) || r.state === 'released' || offered(d, r.id)));
+}
 
 /** Takes a message out with its roles. Its definition goes with the last instance, unless it was released or an interface names it. */
 export function removeMessage(d: Records, messageId: string): Records {
@@ -247,10 +255,7 @@ export function removeMessage(d: Records, messageId: string): Records {
   });
   const bare = setRow({ ...d, realizations: realizations.some((r, i) => r !== d.realizations[i]) ? realizations : d.realizations }, messageId, undefined);
   const messages = bare.messages.filter((m) => m.id !== messageId);
-  const used = new Set(messages.map((m) => m.definition));
-  const were = new Set(gone.map((m) => m.definition));
-  const definitions = d.definitions.filter((x) => !x.revisions.some((r) => were.has(r.id)) || x.revisions.some((r) => used.has(r.id) || r.state === 'released' || offered(d, r.id)));
-  return { ...bare, messages, definitions };
+  return { ...bare, messages, definitions: definitionsWithout(d, gone) };
 }
 
 /** Takes an encoding out of its definition once nothing sends it any more. */

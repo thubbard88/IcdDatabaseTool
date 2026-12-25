@@ -1,3 +1,4 @@
+import { FILES } from './files';
 import type { ScreenId } from './checks';
 import { screenLabel } from './dispositions';
 import { frameName } from './frames';
@@ -5,7 +6,8 @@ import { guideAt } from './guided';
 import { navigate, currentRoute, select, type Route, type Target } from './router';
 import { busOf, deviceOf } from './lookup';
 import { busByName, deviceById, messageById, signalById } from './routing';
-import { calledWithSource, recordsOf, revisionIn, type Revised } from './sharedRecords';
+import { recordsOf, revisionIn, type Revised } from './sharedRecords';
+import { calledWithSource } from './sources';
 import type { Project } from '../model/types';
 
 /**
@@ -82,6 +84,7 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
   const orGone = (name: string | undefined, id: string) => name ?? `${id}, not in the project`;
   const guide = guideAt(r);
   if (guide) out.push({ label: guide.rules.doing });
+  else if (r.param === FILES) out.push({ label: 'Import and export' });
   else if (r.param !== undefined) {
     const [head, signal] = r.param.split('~');
     out.push({ label: record(head) ?? head });

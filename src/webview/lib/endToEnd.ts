@@ -2,7 +2,7 @@ import type { Project, Signal } from '../model/types';
 import type { ScreenId } from './checks';
 import { carriesChannels } from './protocols';
 import { publishersOf, subscribersOf } from './routing';
-import { messageText } from './sources';
+import { calledWithSource, messageText, publishedBy, realizationText } from './sources';
 import { userOf, type Implementation, type SignalTrace } from './signalCatalogue';
 
 /**
@@ -70,7 +70,7 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
       ];
     }), { screen: 'routing', label: 'Open Routing' });
 
-  const at = (i: Implementation) => `${i.bus.name}${i.source === undefined ? '' : ` from ${i.source}`}`;
+  const at = (i: Implementation) => { const from = publishedBy(p, i.message) ?? i.source; return i.bus.name + (from === undefined ? '' : ` from ${from}`); };
   const real = trace.implementations.filter((i) => !i.realization.example);
   const physical = make('physical', messages.length === 0
     ? [[false, 'Nothing to place on a bus until a message carries it.']]
@@ -81,14 +81,14 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
       return [
         ...impls.map((i): [boolean, string] => [
           !!i.field || !!i.channel || i.realization.frames.some((f) => f.signalIds?.includes(s.id)),
-          carriesChannels(i.bus) ? `No analog channel for it on ${at(i)}.` : `No bit position for it in ${messageText(p, m)} on ${i.bus.name}.`,
+          carriesChannels(i.bus) ? `No analog channel for it on ${at(i)}.` : `No bit position for it in ${realizationText(p, { messageId: m.id, bus: i.bus.name })}.`,
         ]),
         ...impls.filter((i) => i.rateOk === false).map((i): [boolean, string] => [false, `Sent at ${i.sentHz} Hz on ${at(i)}; it needs ${s.rateHz} Hz.`]),
         ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, i.timing!.status === 'overloaded' ? `No limit can be put on its delay on ${at(i)}.` : `Misses its end-to-end limit on ${at(i)}.`]),
         ...impls.filter((i) => i.timing?.slow).map((i): [boolean, string] => [false, `Updated too slowly on ${at(i)} for its specified delay of ${s.latencyMs} ms.`]),
         ...subscribersOf(p, m).map((d): [boolean, string] => [reached.has(d), `${d} receives ${messageText(p, m)} but no bus carries it there.`]),
       ];
-    }), { screen: 'messages', param: messages[0]?.id, label: messages.length ? `Open ${messages[0].name}` : 'Open Messages' });
+    }), { screen: 'messages', param: messages[0]?.id, label: messages.length ? `Open ${calledWithSource(p, messages[0])}` : 'Open Messages' });
 
   const lrus = trace.software;
   const none: [boolean, string][] = [[false, 'No LRU publishes or receives it yet.']];

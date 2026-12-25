@@ -2,7 +2,7 @@ import type { Project } from '../../model/types';
 import { createGuide, type Origin, type Place } from '../guided/session';
 import { confirmImport, importProblems, importStates, isImported, newImport, rebaseImport, STEPS, type SheetDraft, type StepId } from './draft';
 
-/** Address of the workflow, below Baselines and export. */
+/** Address of the workflow, below Baselines. */
 export const IMPORT_SHEETS = 'import:spreadsheet';
 
 export const sheetGuide = createGuide<SheetDraft, StepId>({

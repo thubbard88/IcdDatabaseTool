@@ -7,6 +7,7 @@ import type { Project } from '../../model/types';
 import { DEFAULT_CODEC } from '../../lib/codec/cCodec';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { CodecChoices } from '../WireCodecs';
+import { UntilChecked } from '../UntilChecked';
 
 interface Props {
   base: Project;
@@ -54,6 +55,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
               <label key={key} className="as-check"><input type="checkbox" checked={!!draft.codecs?.[key]} onChange={(e) => { const on = e.target.checked; edit((d) => (d.codecs ? { ...d, codecs: { ...d.codecs, [key]: on } } : d)); }} /><span>{says}</span></label>
             ))}
             <label className="as-check"><input type="checkbox" checked={!!draft.simulink} onChange={(e) => { const simulink = e.target.checked || undefined; edit((d) => ({ ...d, simulink })); }} /><span>MATLAB files for Simulink, one for each bus and each LRU</span></label>
+            <label className="as-check"><input type="checkbox" checked={!!draft.simulation} onChange={(e) => { const simulation = e.target.checked || undefined; edit((d) => ({ ...d, simulation })); }} /><span>Files for simulation, SIL and HIL: the whole system and each LRU</span></label>
           </div>
           <div className="scroll-x">
             <table className="t" aria-label="Files to make" style={{ minWidth: 620 }}>
@@ -79,7 +81,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
         <Panel title="Where the files go">
           {preview ? <p style={{ fontSize: 13 }}>Your browser downloads each file to its own place for downloads. The extension can write them to one folder.</p> : (
             <div className="row">
-              <button type="button" className="btn" onClick={() => void chooseExportFolder().then((f) => f && onFolder(f))}>{folder ? 'Choose another folder' : 'Choose a folder'}</button>
+              <UntilChecked><button type="button" className="btn" onClick={() => void chooseExportFolder().then((f) => f && onFolder(f))}>{folder ? 'Choose another folder' : 'Choose a folder'}</button></UntilChecked>
               <span className="mono" role="status" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>{folder ? `${folder.path}/${below}/` : <span className="muted">{wanted.length ? 'Not chosen yet' : 'Not needed without files'}</span>}</span>
             </div>
           )}

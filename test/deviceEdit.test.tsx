@@ -76,10 +76,10 @@ describe('editing a device', () => {
 describe('creating a device', () => {
   it('makes one from an LRU type, as one Undo step, and shows it', () => {
     open(start());
-    click('New device');
+    click('Quick add: basics only');
     click('Create device');
     expect(screen.getByText('Give the device a name.')).toBeTruthy();
-    const form = within(screen.getByRole('form', { name: 'New device' }));
+    const form = within(screen.getByRole('form', { name: 'Add an LRU: basics only' }));
     fireEvent.change(form.getByLabelText('Name'), { target: { value: 'fcc-a' } });
     expect(form.getByText('A device named FCC-A already exists.')).toBeTruthy();
     fireEvent.change(form.getByLabelText('Name'), { target: { value: 'ADC-2' } });
@@ -110,13 +110,12 @@ describe('creating a device', () => {
 });
 
 describe('deleting a device', () => {
-  it('is refused with everything that refers to it, and nothing changes', () => {
+  it('is refused with what something else needs, and nothing changes', () => {
     open(start(), 'FCC-A');
     click('Delete FCC-A');
     const box = screen.getByRole('alertdialog', { name: 'FCC-A cannot be deleted yet' });
-    for (const text of ['It publishes FCC_ModeCmd', 'It subscribes to AirData_Status', 'Its port CAN1 is wired to CAN-A', 'Its connector J1 has 5 pins in use']) expect(within(box).getByText(text)).toBeTruthy();
+    for (const text of ['It publishes FCC_ModeCmd', 'It subscribes to AirData_Status', 'Its port CAN1 is wired to CAN-A', 'Its connector J1 has 5 pins in use']) expect(within(box).queryByText(text)).toBeNull();
     expect(within(box).getByRole('link', { name: /^Discrete link DISC-J4 runs from it to FCC-B\. Deleting the link/ }).getAttribute('href')).toBe('#/discretes/DISC-J4');
-    expect(within(box).getByText(/5 signals are mapped to its software/)).toBeTruthy();
     expect(within(box).queryByRole('button', { name: /Confirm/ })).toBeNull();
     const p = now.project;
     expect(removeDevice(p, 'FCC-A')).toBe(p);

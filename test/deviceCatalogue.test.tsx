@@ -129,8 +129,8 @@ describe('the Devices screen', () => {
 
   it('opens a new device, and after a delete returns to the catalogue and says how to undo it', () => {
     open('#/devices');
-    press('New device');
-    fireEvent.change(within(screen.getByRole('form', { name: 'New device' })).getByLabelText('Name'), { target: { value: 'NEW-1' } });
+    press('Quick add: basics only');
+    fireEvent.change(within(screen.getByRole('form', { name: 'Add an LRU: basics only' })).getByLabelText('Name'), { target: { value: 'NEW-1' } });
     press('Create device');
     expect(heading()).toBe('NEW-1');
     expect(screen.getByText('Created NEW-1.')).toBeTruthy();

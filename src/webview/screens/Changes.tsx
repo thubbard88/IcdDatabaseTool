@@ -4,13 +4,17 @@ import { keptToShow } from '../../storage/records';
 import { DESIGN_KEYS } from '../../storage/validate';
 import { ImpactPanel } from '../components/ImpactPanel';
 import { Paged } from '../components/Paged';
+import { ReplacedAttention } from '../components/ReplacedAttention';
 import { NameField, useYourName } from '../components/YourName';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import {
-  commitChanges, compareDesigns, countRows, coupled, designAt, discardChanges, groupChanges, historyOf, markedItems, kindLabel, nextRevision, shownId, showValue,
+  commitChanges, countRows, coupled, designAt, discardChanges, groupChanges, historyOf, markedItems, kindLabel, nextRevision, shownId, showValue,
   type ChangedItem, type ChangedRow, type Coupling,
 } from '../lib/changes';
-import { pendingOf } from '../lib/shared';
+import { eachNamed, kindOf, linesOf, namesFrom, type Line } from '../lib/changeLines';
+import type { NameOf } from '../lib/fieldWords';
+import { idsOf, ITEM_TONE, joinReplaced, kindOfItem } from '../lib/replacedSignals';
+import { comparedOf, pendingOf } from '../lib/shared';
 import { designBefore, findRevision, identityOf, labelOf, latestLabel } from '../lib/commits';
 import { changeId } from '../lib/diff';
 import { pagesOf, pageWith, type Slice } from '../lib/pages';
@@ -20,11 +24,12 @@ import { renameNote } from '../lib/rename';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import type { Revision } from '../model/types';
+import { useUnapplied } from '../components/Unapplied';
+import { UntilChecked } from '../components/UntilChecked';
 
 export { nextRevision };
 
 const heading = { fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 } as const;
-const TONE = { added: 'ok', modified: 'warn', removed: 'error' } as const;
 const when = (iso: string | undefined) => (iso ? moment(iso) : 'date not recorded');
 
 export function Changes({ param }: ScreenProps) {
@@ -37,6 +42,7 @@ export function Changes({ param }: ScreenProps) {
   const setMessage = (commitDraft: string) => update((p) => (p.commitDraft === commitDraft ? p : { ...p, commitDraft }));
   const you = useYourName();
   const [request, setRequest] = useState('');
+  useUnapplied('commit', 'Change request', request.trim() !== '');
   const [error, setError] = useState('');
   const [asked, setAsking] = useState<{ how: 'commit' | 'discard'; coupling: Coupling; of: typeof project }>();
   // What has to go together was worked out for these changes. After another edit, or Undo, it may be something else.
@@ -52,11 +58,13 @@ export function Changes({ param }: ScreenProps) {
   const count = useMemo(() => rowsWith(ticked), [items, ticked]);
   const total = useMemo(() => countRows(items), [items]);
   const chosen = items.filter((i) => i.changes.some((c) => !unchecked.has(changeId(c))));
-  const find = (key: string | undefined) => items.find((i) => i.key === key || (key && (i.id === key || i.label === key || i.name === key)));
+  const find = (key: string | undefined) => items.find((i) => i.key === key || (key && (i.id === key || i.label === key || i.name === key || i.replacedBy === key || i.changes.some((c) => c.path.slice(0, 2).join('/') === key))));
   const current = find(review.view) ?? find(param) ?? items[0];
   // The impact is worked out again for each new list, so typing a commit message must not make one.
   const shown = useMemo(() => (current ? [current] : []), [current]);
   const baseRev = latestLabel(project.history);
+  const nameOf = useMemo(() => namesFrom(reviewed.committed, reviewed), [reviewed]);
+  const [stored, setStored] = useState(false);
 
   // Whose saved work is waiting here.
   const standings = useMemo(() => { const of = standingsIn(reviewed, saved); return new Map(items.map((i) => [i.key, latest(i.changes.map((c) => of(c.path.slice(0, 2))))])); }, [items, reviewed, saved]);
@@ -103,7 +111,7 @@ export function Changes({ param }: ScreenProps) {
   const long = pagesOf([items.length]).length > 1;
   const [looking, setLooking] = useView('changes/search', '');
   const words = useDeferredValue(long ? looking : '').toLowerCase().split(/\s+/).filter(Boolean);
-  const found = words.length ? items.filter((i) => { const text = `${i.name} ${i.kind} ${kindLabel(i.collection)} ${i.label} ${standingText(standings.get(i.key)!)}`.toLowerCase(); return words.every((w) => text.includes(w)); }) : items;
+  const found = words.length ? items.filter((i) => { const text = `${i.name} ${kindOfItem(i)} ${i.replacedBy ?? ''} ${kindLabel(i.collection)} ${i.label} ${standingText(standings.get(i.key)!)}`.toLowerCase(); return words.every((w) => text.includes(w)); }) : items;
   const pages = pagesOf([found.length]);
   // The page that was turned to, until another item is reviewed or the list is another one.
   const [turned, setTurned] = useView<{ of?: string; page: number }>('changes/page', { page: 0 });
@@ -143,9 +151,9 @@ export function Changes({ param }: ScreenProps) {
                     <button type="button" onClick={() => setReview({ ...review, view: item.key })} aria-pressed={isCur} className="change-pick">
                       <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                         <span style={{ fontWeight: 500 }}>{item.name}</span>
-                        <span className={'mono ' + TONE[item.kind]}>{item.kind}</span>
+                        <span className={'mono ' + ITEM_TONE[kindOfItem(item)]}>{kindOfItem(item)}</span>
                       </span>
-                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)}{shownId(item) && <> <span className="mono">{shownId(item)}</span></>}</span>
+                      <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{kindLabel(item.collection)}{shownId(item) && <> <span className="mono">{idsOf(item)}</span></>}</span>
                       <span className="muted" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>{standingText(standings.get(item.key)!)}</span>
                     </button>
                   </div>
@@ -159,9 +167,10 @@ export function Changes({ param }: ScreenProps) {
           <div className="stack" style={{ gap: 24 }}>
             {current ? (
               <>
-                <Panel title={`${current.name} · what changed`} note={`${baseRev ?? 'Last commit'} → working copy`}>
+                <Panel title={current.replacedBy ? `${current.name} replaced: ${current.label} by ${current.replacedBy}` : `${current.name} · what changed`} note={`${baseRev ?? 'Last commit'} → working copy`} actions={<StoredButton on={stored} set={setStored} />}>
                   {renameNote(current.changes) && <p className="callout warn" style={{ marginBottom: 12 }}>{renameNote(current.changes)}</p>}
-                  <ChangeTable rows={current.rows} before={baseRev ?? 'Last commit'} after="Working copy" selected={ticked} onInclude={include} />
+                  <ChangeTable rows={current.rows} original={current.stored} stored={stored} nameOf={nameOf} before={baseRev ?? 'Last commit'} after="Working copy" selected={ticked} onInclude={include} />
+                  {current.replacedBy && <ReplacedAttention project={reviewed} id={current.id} />}
                 </Panel>
                 <ImpactPanel key={current.key} project={reviewed} items={shown} title={`Impact of ${current.name}`} />
               </>
@@ -187,9 +196,9 @@ export function Changes({ param }: ScreenProps) {
                       <input className="mono" value={request} onChange={(e) => setRequest(e.target.value)} />
                     </label>
                     <button type="button" className="btn" disabled={!selected.length || !!asking} onClick={() => ask('discard')}>Discard selected</button>
-                    <button type="button" className="btn primary" disabled={!selected.length || !!asking} onClick={() => ask('commit')}>Commit {plural(count, 'change')}</button>
+                    <UntilChecked><button type="button" className="btn primary" disabled={!selected.length || !!asking} onClick={() => ask('commit')}>Commit {plural(count, 'change')}</button></UntilChecked>
                   </div>
-                  <div className="muted" style={{ fontSize: 13 }}>{plural(count, 'value')} selected in {plural(chosen.length, 'item')}, of {total} in {n}.{others.length > 0 && ` Includes changes last saved by ${list(others)}.`}</div>
+                  <div className="muted" style={{ fontSize: 13 }}>{count === total ? total === 1 ? 'The one change is selected.' : `All ${total} changes selected.` : `${count} of ${total} changes selected.`}{others.length > 0 && ` Includes changes last saved by ${list(others)}.`}</div>
                   {asking && (
                     <div className="callout warn" role="alertdialog" aria-label={`Confirm ${asking.how}`}>
                       {also.length > 0 && (
@@ -199,11 +208,11 @@ export function Changes({ param }: ScreenProps) {
                           <p className="secondary" style={{ fontSize: 13 }}>{asking.coupling.reasons.slice(0, 4).join(' ')}</p>
                         </>
                       )}
-                      <p>{asking.how === 'commit' ? `Commit ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')}?` : `Put ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'value')} back to what was last committed? Undo brings them back until you save.`}</p>
+                      <p>{asking.how === 'commit' ? `Commit ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')}?` : `Put ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')} back to what was last committed? Undo brings them back until you save.`}</p>
                       <div className="row" style={{ marginTop: 8 }}>
-                        <button type="button" className={asking.how === 'commit' ? 'btn primary' : 'btn danger'} onClick={() => (asking.how === 'commit' ? commit : discard)([...selected, ...asking.coupling.extra])}>
+                        <UntilChecked><button type="button" className={asking.how === 'commit' ? 'btn primary' : 'btn danger'} onClick={() => (asking.how === 'commit' ? commit : discard)([...selected, ...asking.coupling.extra])}>
                           {asking.how === 'commit' ? 'Commit together' : 'Confirm discard'}
-                        </button>
+                        </button></UntilChecked>
                         <button type="button" className="btn" onClick={() => setAsking(undefined)}>Keep as they are</button>
                       </div>
                     </div>
@@ -219,8 +228,16 @@ export function Changes({ param }: ScreenProps) {
   );
 }
 
-function ChangeTable({ rows, before, after, selected, onInclude }: { rows: ChangedRow[]; before: string; after: string; selected?: ReadonlySet<string>; onInclude?: (ids: string[], on: boolean) => void }) {
-  const value = (v: unknown) => (v === undefined ? <span className="muted">(none)</span> : <pre className="mono" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 180, overflow: 'auto' }}>{showValue(v)}</pre>);
+/** The names and values of the files, for whoever has to find them there. */
+const StoredButton = ({ on, set }: { on: boolean; set: (on: boolean) => void }) => <button type="button" className="btn" aria-pressed={on} onClick={() => set(!on)}>Show as stored</button>;
+const asStored = (r: ChangedRow): Line => ({ key: r.key, label: r.field, kind: kindOf(r), ...(r.before === undefined ? {} : { before: showValue(r.before) }), ...(r.after === undefined ? {} : { after: showValue(r.after) }), ids: r.ids, span: 1, about: r.field });
+
+function ChangeTable({ rows: told, original = told, stored, nameOf, before, after, selected, onInclude }: { rows: ChangedRow[]; original?: ChangedRow[]; stored: boolean; nameOf?: NameOf; before: string; after: string; selected?: ReadonlySet<string>; onInclude?: (ids: string[], on: boolean) => void }) {
+  const rows = stored ? original : told;
+  const lines = useMemo(() => rows.flatMap((r) => (stored ? [asStored(r)] : linesOf(r, nameOf))), [rows, stored, nameOf]);
+  const value = (v: string | undefined) => (v === undefined ? <span className="muted">(none)</span> : <div className={stored ? 'mono' : undefined} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 260, overflow: 'auto' }}>{v}</div>);
+  // One that came or went as a whole has nothing on the other side, which is said once.
+  const cell = (l: Line, side: 'before' | 'after') => { const none = l.span !== 1 && l[side] === undefined; return none && !l.span ? null : <td rowSpan={none ? l.span : 1}>{value(l[side])}</td>; };
   return (
     <div style={{ overflowX: 'auto' }}>
       <table className="t" style={{ minWidth: 620 }}>
@@ -231,13 +248,13 @@ function ChangeTable({ rows, before, after, selected, onInclude }: { rows: Chang
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r.key}>
-              {onInclude && <td><input type="checkbox" checked={r.ids.every((id) => selected!.has(id))} onChange={(e) => onInclude(r.ids, e.target.checked)} aria-label={`Include ${r.field}`} /></td>}
-              <th scope="row" className="mono">{r.field}</th>
-              <td>{r.nature}</td>
-              <td>{value(r.before)}</td>
-              <td>{value(r.after)}</td>
+          {lines.map((l) => (
+            <tr key={l.key}>
+              {onInclude && l.span && <td rowSpan={l.span}><input type="checkbox" checked={l.ids.every((id) => selected!.has(id))} onChange={(e) => onInclude(l.ids, e.target.checked)} aria-label={`Include ${l.about}`} /></td>}
+              <th scope="row" className={stored ? 'mono' : undefined}>{l.label}</th>
+              {l.span && <td rowSpan={l.span}>{l.kind}</td>}
+              {cell(l, 'before')}
+              {cell(l, 'after')}
             </tr>
           ))}
         </tbody>
@@ -313,7 +330,7 @@ function History() {
         </div>
         {comparing && (!a || !b
           ? <p className="warn" style={{ marginTop: 12 }}>{title(!a ? from : to)} cannot be rebuilt: a later commit did not record what it changed.</p>
-          : <ItemList items={compareDesigns(a, b)} before={title(from)} after={title(to)} />)}
+          : <ItemList items={comparedOf(a, b)} nameOf={namesFrom(a, b)} before={title(from)} after={title(to)} />)}
       </Panel>}
     </>
   );
@@ -322,21 +339,23 @@ function History() {
 function RevisionDetail({ revision: h }: { revision: Revision }) {
   const { project } = useProject();
   // Said of the versions on both sides of it. Where those cannot be worked out, as it was recorded.
-  const items = useMemo(() => {
-    if (!h.changes) return [];
+  const [items, nameOf] = useMemo((): [ChangedItem[], NameOf?] => {
+    if (!h.changes) return [[]];
     const [was, is] = [designBefore(keptToShow(project), findRevision(project.history, identityOf(h))), designAt(project, identityOf(h))];
-    return was && is ? groupChanges(was, is, h.changes, project, h.format ?? 1) : groupChanges(project.committed, project, h.changes, project, 0);
+    return was && is ? [joinReplaced(groupChanges(was, is, h.changes, project, h.format ?? 1), was, is), namesFrom(was, is)] : [groupChanges(project.committed, project, h.changes, project, 0), namesFrom(project.committed, project)];
   }, [project, h]);
   return (
     <div style={{ marginTop: 10 }}>
       <p style={{ whiteSpace: 'pre-wrap', marginBottom: 10 }}>{h.message}</p>
       {h.changes?.length === 0 ? <p className="muted">The stored version already held everything this commit changed when the two were combined.</p>
-        : h.changes ? <ItemList items={items} before="Before" after={labelOf(project.history, h)} /> : <p className="muted">What this commit changed was not recorded.</p>}
+        : h.changes ? <ItemList items={items} nameOf={nameOf} before="Before" after={labelOf(project.history, h)} /> : <p className="muted">What this commit changed was not recorded.</p>}
     </div>
   );
 }
 
-function ItemList({ items, before, after }: { items: ChangedItem[]; before: string; after: string }) {
+function ItemList({ items: given, nameOf, before, after }: { items: ChangedItem[]; nameOf?: NameOf; before: string; after: string }) {
+  const items = eachNamed(given);
+  const [stored, setStored] = useState(false);
   // The items are made anew each time this is drawn, so what names them tells whether they are others.
   const of = `${before}|${after}|${items.length}`;
   const [turned, setTurned] = useState({ of, page: 0 });
@@ -347,10 +366,11 @@ function ItemList({ items, before, after }: { items: ChangedItem[]; before: stri
   return (
     <Paged what="changed values" pages={pages} page={page} onPage={(x) => setTurned({ of, page: x })}>
     <div className="stack" style={{ gap: 16, marginTop: 12 }}>
+      <div><StoredButton on={stored} set={setStored} /></div>
       {pages[page].map(part).map((i) => (
         <section key={i.key} aria-label={i.name}>
-          <h3 style={heading}>{kindLabel(i.collection)} {i.name}{shownId(i) && <> <span className="mono">{shownId(i)}</span></>} · {i.kind}{i.from > 0 && ', continued'}</h3>
-          <ChangeTable rows={i.rows} before={before} after={after} />
+          <h3 style={heading}>{kindLabel(i.collection)} {i.name}{shownId(i) && <> <span className="mono">{idsOf(i)}</span></>} · {kindOfItem(i)}{i.from > 0 && ', continued'}</h3>
+          <ChangeTable rows={i.rows} original={i.stored && (i.from > 0 ? [] : i.stored)} stored={stored} nameOf={nameOf} before={before} after={after} />
         </section>
       ))}
     </div>

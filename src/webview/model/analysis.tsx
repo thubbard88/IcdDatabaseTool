@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Analyst, type Analysis } from '../lib/analyst';
+import type { CheckReport } from '../lib/checks';
 import { outcomeOf, type Outcome } from '../lib/guided/review';
 import { useProject } from './store';
 import type { Project } from './types';
@@ -22,11 +23,16 @@ function useReport(project: Project): Omit<Analysis, 'retry'> {
 }
 /** What an edit that is not made yet would do to all that Checks shows, for a review. In a large project it is worked out a moment later. */
 export function useOutcome(before: Project, after: Project = before): { state: Analysis['state']; outcome?: Outcome; error?: string } {
+  const { state, reports: [a, b] = [], error } = useReports(before, after);
+  const outcome = useMemo(() => a && b && outcomeOf(a, b), [a, b]);
+  return { state, outcome, error };
+}
+
+/** The reports of two versions of the project, once both are there. */
+export function useReports(before: Project, after: Project): { state: Analysis['state']; reports?: [CheckReport, CheckReport]; error?: string } {
   const [was, now] = [useReport(before), useReport(after)];
   const state = was.state === 'failed' || now.state === 'failed' ? 'failed' : was.state === 'pending' || now.state === 'pending' ? 'pending' : 'current';
-  const [a, b] = state === 'current' ? [was.results!.report, now.results!.report] : [];
-  const outcome = useMemo(() => a && b && outcomeOf(a, b), [a, b]);
-  return { state, outcome, error: was.error ?? now.error };
+  return { state, error: was.error ?? now.error, ...(state === 'current' ? { reports: [was.results!.report, now.results!.report] } : {}) };
 }
 
 /** Says in words when results are not of the project on screen. Nothing while they are. */

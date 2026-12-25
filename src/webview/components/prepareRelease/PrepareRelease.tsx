@@ -43,9 +43,9 @@ function Workflow() {
   const problems = useMemo(() => problemsByStep(base, draft, around), [base, draft, around]);
   const states = useMemo(() => releaseStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
   const [opened] = useState(() => new Date().toISOString());
-  const { candidate, label, by, against, mode, codecs, simulink } = draft;
+  const { candidate, label, by, against, mode, codecs, simulink, simulation } = draft;
   const review = useMemo(() => (step === 4 ? reviewRelease(base, { ...draft, candidate, label, by, against }, around, opened) : undefined), [step, base, candidate, label, by, against, around]);
-  const files = useMemo(() => review?.baseline && releaseFiles(review.baseline, mode, { codecs, simulink }), [review, mode, codecs, simulink]);
+  const files = useMemo(() => review?.baseline && releaseFiles(review.baseline, mode, { codecs, simulink, simulation }), [review, mode, codecs, simulink, simulation]);
   const edit = (change: (d: ReleaseDraft) => ReleaseDraft) => releaseGuide.edit(change);
   const inFolder = !source.preview;
   const wanted = !!files?.some((f) => !draft.off.includes(f.key));
@@ -57,6 +57,7 @@ function Workflow() {
       applyLabel={`Release ${label.trim()} and save`}
       promise="Nothing is released, saved or written until you confirm the last step."
       apply={(live) => {
+        if (source.unchecked) return { ok: false, why: 'blocked', text: 'The folder is still being checked. Release once that is done.' };
         if (inFolder && wanted && !s.filesTo) return { ok: false, why: 'blocked', text: 'Choose a folder for the files first, or select no files.' };
         const got = applyRelease(live === seen, base, draft, around, new Date().toISOString());
         // What an earlier try left behind is not about this one.

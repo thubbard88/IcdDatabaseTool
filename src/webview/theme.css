@@ -211,6 +211,19 @@ h1, h2, h3, p { margin: 0; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .panel-head .note { font-size: 13px; color: var(--muted); }
 .scroll-x { overflow-x: auto; scroll-padding-block: 8px; }
+/* The ports of an LRU type need 1240px as a table. With less, each port is a block of named fields, so that none is out of sight. */
+.port-table { container-type: inline-size; margin-top: 12px; }
+@container (max-width: 1239px) {
+  .port-table :is(table, tbody) { display: block; }
+  .port-table thead { display: none; }
+  .port-table tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 10px 12px; align-items: start; padding-block: 12px; border-bottom: 1px solid var(--line); }
+  .port-table tr:last-child { border-bottom: 0; }
+  .port-table .t td { padding: 0; border: 0; }
+  .port-table .t td:last-child { align-self: end; }
+  .port-table .t td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
+  .port-table :is(input, select) { width: 100% !important; }
+}
+.port-need { font-size: 12px; }
 
 /* Table */
 .t { width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 13px; }
@@ -235,6 +248,12 @@ h1, h2, h3, p { margin: 0; }
 .btn:hover { border-color: var(--accent); color: var(--strong); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+/* The lesser of two ways to do a thing */
+.btn.quiet { border-color: transparent; color: var(--accent); }
+.btn.quiet:hover, .btn.quiet[aria-expanded='true'] { border-color: var(--accent); }
+/* Opens and closes a panel below it */
+.btn.fold::before { content: '▸'; content: '▸' / ''; font-size: 16px; line-height: 1; }
+.btn.fold[aria-expanded='true']::before { content: '▾'; content: '▾' / ''; }
 .btn.danger { color: var(--error); }
 .btn:disabled, .btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 
@@ -245,7 +264,7 @@ h1, h2, h3, p { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 36px; padding: 7px 12px; border-radius: 4px; border: 1px solid var(--line-strong); background: transparent; color: var(--nav); font-size: 13px; }
 .chip:hover { border-color: var(--accent); }
-.chip[aria-pressed='true'], .chip[aria-selected='true'] { background: var(--selected); border-color: var(--accent); color: var(--strong); }
+.chip[aria-pressed='true'], .chip[aria-selected='true'], .btn[aria-pressed='true'] { background: var(--selected); border-color: var(--accent); color: var(--strong); }
 
 /* Form fields */
 input[type='text'], input[type='search'], input[type='number'], input:not([type]), select, textarea { background: var(--ground); border: 1px solid var(--line-strong); border-radius: 4px; color: var(--text); padding: 7px 10px; font-size: 13px; }
@@ -262,9 +281,9 @@ textarea { width: 100%; resize: vertical; }
 .callout.warn { border-color: var(--warn); }
 .callout.error { border-color: var(--error); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
-.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stat .label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.stat .value { font-size: 15px; font-weight: 600; }
+.stat .value { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 
 /* What to create first, above a screen with nothing to show */
 .start-here { width: calc(100% - 56px); max-width: 1264px; margin: 24px auto 0; border-color: var(--accent); font-size: 14px; line-height: 1.5; }

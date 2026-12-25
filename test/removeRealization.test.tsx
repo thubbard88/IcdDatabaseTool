@@ -203,7 +203,7 @@ describe('on the Messages screen', () => {
     expect(real(store.project, A429)).toBeUndefined();
     expect(store.edits).toBe(1);
     const said = screen.getByRole('status');
-    expect(said.textContent).toBe(`Removed ${A429} on A429-TX3. Undo brings it back until you save.`);
+    expect(said.textContent).toBe(`Removed AirData_Status from A429-TX3 (${A429}). Undo brings it back until you save.`);
     expect(document.activeElement).toBe(said);
     expect(screen.queryByRole('alert')).toBeNull();
     act(() => store.undo());

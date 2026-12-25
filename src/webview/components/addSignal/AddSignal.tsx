@@ -9,6 +9,7 @@ import { userOf, withoutVariable } from '../../lib/signalCatalogue';
 import { useProject } from '../../model/store';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { KeyValue, Panel } from '../ui';
+import { calledWithSource } from '../../lib/sources';
 import { FrameStep } from './FrameStep';
 import { MessageStep } from './MessageStep';
 import { ReviewStep } from './ReviewStep';
@@ -65,7 +66,7 @@ function Workflow({ session: s }: { session: Session }) {
                 {defined && <Panel title={defined.name} note={draft.signal.mode === 'new' ? 'New definition' : 'From the catalogue'}><Definition signal={defined} /></Panel>}
                 <FindingsPanel review={review} accepted={s.accepted} onAccept={(accepted) => patchSession({ accepted })} onStep={go} />
               </div>
-              <aside className="as-side" aria-label="About the change"><EditsPanel items={review.items} /></aside>
+              <aside className="as-side" aria-label="About the change"><EditsPanel of={review} /></aside>
             </div>
           ) : <ReviewStep base={base} draft={draft} review={review} accepted={s.accepted} onAccept={(accepted) => patchSession({ accepted })} onStep={go} />);
         }
@@ -93,7 +94,7 @@ function Done({ session: s }: { session: Session }) {
     >
       <Panel title="What was added">
         <KeyValue rows={[
-          ['Signal', <span className="mono">{id}</span>], ['Message', message?.name],
+          ['Signal', <span className="mono">{id}</span>], ['Message', message && calledWithSource(project, message)],
           ['Received by', message ? list(subscribersOf(project, message)) : undefined],
           ['Sent on', frames.map((a) => <div key={a.bus}>{a.bus}, {a.label ? `label ${a.label}` : a.address || 'no ID'}, {a.rateHz} Hz</div>)],
           ['Software variables', unmapped.length ? <span className="warn">Pending in {list(unmapped.map(userOf))}</span> : 'Complete'],

@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
+import { receiversBehind } from '../../lib/instances/adoption';
 import { trialIds } from '../../lib/instances/sharedEdit';
 import { upgradeWith, type Picks } from '../../lib/instances/upgrade';
-import { deviceName, interfaceRevision } from '../../lib/instances/values';
+import { deviceName, interfaceRevision, messageOf } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
+import { ReceiversFirst } from './NextSteps';
+import { AffectedBy } from '../library/AffectedBy';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
 import './installation.css';
 
@@ -37,7 +40,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
     const ids = key ? key.split(' ') : [];
     if (!ids.length) return undefined;
     const done = upgradeWith(design, ids, target, picks, trialIds());
-    return { ...done, parts: partsOf(design, done, ids), project: projectWith(project, done.design) };
+    return { ...done, parts: partsOf(design, done, ids), behind: receiversBehind(done.design, done.design.messages.filter((m) => messageOf(design, m.id)?.definition !== m.definition)), project: projectWith(project, done.design) };
   }, [design, project, key, target, picks]);
   const outcome = useOutcome(project, trial?.project);
 
@@ -52,10 +55,10 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
 
   return (
     <section
-      ref={box} tabIndex={-1} className="callout stack" aria-label={`Upgrade ${name}`}
+      ref={box} tabIndex={-1} className="callout stack" aria-label={`Upgrade LRUs: ${name}`}
       onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}
     >
-      <h3>Upgrade {name}</h3>
+      <h3>Upgrade LRUs: {name}</h3>
       <label className="field" style={{ maxWidth: 320 }}>
         <span>To revision</span>
         <select value={target} onChange={(e) => { setTarget(e.target.value); setPicks({}); }}>
@@ -74,6 +77,8 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
         </fieldset>
       )}
       {trial && <ReviewParts parts={trial.parts} picks={picks} onPicks={setPicks} />}
+      {trial && <ReceiversFirst behind={trial.behind} />}
+      {trial && !trial.problems.length && <AffectedBy before={design} after={trial.design} title="What else this affects" />}
       <ReviewEnd
         trial={trial} outcome={outcome} failed={failed} stays="Wiring, sources that still fit and values set here stay, unless you chose otherwise above."
         apply={chosen.length === 1 ? `Upgrade ${deviceName(design, chosen[0])}` : `Upgrade ${plural(chosen.length, 'LRU')}`} onApply={apply} onCancel={onCancel}

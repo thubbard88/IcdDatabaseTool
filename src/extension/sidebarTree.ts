@@ -5,9 +5,10 @@ import { carriesLevels, screenOf } from '../webview/lib/protocols';
 import { directionOf, endpointsOf, gaps, wiringFaults, type Endpoint } from '../webview/lib/ports';
 import { carrierBuses, roleOf, signalById } from '../webview/lib/routing';
 import type { Target } from '../webview/lib/router';
-import { pinOf, publishedBy, revisionIn, sharedOf } from '../webview/lib/sharedRecords';
-import { sourceOf } from '../webview/lib/sources';
+import { pinOf, revisionIn, sharedOf } from '../webview/lib/sharedRecords';
+import { publishedBy, sourceOf } from '../webview/lib/sources';
 import { countText, keyOf, type Counts, type FindingIndex, type Kind, type Ref } from './explorerFindings';
+import { isEmptyProject } from '../webview/model/empty';
 import type { DefinitionRevision, InterfaceRevision } from '../webview/lib/instances/types';
 import type { Bus, Discrete, DiscreteLink, Device, Message, Project, Realization } from '../webview/model/types';
 
@@ -294,6 +295,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
   const total = found && (found.total.errors || found.total.warnings) ? found.total : undefined;
 
   return [
+    ...(isEmptyProject(stored) ? [{ id: 'start', label: 'Start with a signal', description: 'nothing stored yet', tooltip: 'Nothing is stored in this project yet. Add signal leads through the first signal, its message, its LRUs and its bus.', icon: 'add', open: { screen: 'signals', param: 'add-signal' } }] : []),
     screens,
     ...listed('pinned', 'Pinned', 'pinned', extras.pinned),
     ...listed('recent', 'Recent', 'history', extras.recent),

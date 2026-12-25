@@ -11,6 +11,14 @@ import { definitionRevision, deviceName, deviceOf, messageLabel, messageOf, notP
 /** Whether the interface of its LRU decides which revision a message has. */
 export const byInterface = (d: InstanceDesign, m: PublishedMessage): boolean => deviceOf(d, m.publisher)?.interfaceRevision !== undefined;
 
+/** Whether a revision of the interface of its LRU sends a newer revision of the message than the LRU does now. */
+export function upgradeWaits(d: InstanceDesign, m: PublishedMessage): boolean {
+  const now = deviceOf(d, m.publisher)?.interfaceRevision;
+  const order = d.definitions.find((x) => x.revisions.some((r) => r.id === m.definition))?.revisions.map((r) => r.id) ?? [];
+  const sends = d.interfaces.find((x) => x.revisions.some((r) => r.id === now))?.revisions.flatMap((r) => r.outputs.map((o) => o.definition)) ?? [];
+  return now !== undefined && sends.some((id) => order.indexOf(id) > order.indexOf(m.definition));
+}
+
 /** Moves the given messages, and no other. Messages, transmissions and frames that stay keep their IDs. */
 export const moveInstances = (d: InstanceDesign, messageIds: string[], revisionId: string, newId: NewId): Edited => edit(d, (next, notes) => {
   const to = definitionRevision(next, revisionId);

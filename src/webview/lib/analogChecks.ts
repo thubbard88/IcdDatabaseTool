@@ -8,6 +8,7 @@ import { contactIds } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
 import { analogEndFaults, bandwidthFaults, isPositive, limitFaults } from './inputFaults';
 import { messagesWith } from './lookup';
+import { realizationText } from './sources';
 import { carriesChannels } from './protocols';
 import { busByName, list, messageById, plural, publishersOf, signalById, subscribersOf } from './routing';
 
@@ -82,9 +83,9 @@ export function analogChecks(p: Project, paths = analogPaths(p)): AnalogReport {
     const channels = channelsOf(p, r);
     if (!bus || (!carriesChannels(bus) && !channels.length)) continue;
     const message = messageById(p, r.messageId);
-    const item = `${r.id} on ${r.bus}`;
-    const target: FindingTarget = { label: r.id, action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } };
-    const shape = (about: string, text: string) => judge('analog-shape', `${r.id}/${about}`, { item, level: 'Error', text, devices: [], targets: [target] });
+    const item = realizationText(p, r);
+    const target: FindingTarget = { label: item, action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } };
+    const shape = (about: string, text: string) => judge('analog-shape', `${r.id}/${about}`, { item, record: r.id, level: 'Error', text, devices: [], targets: [target] });
     if (!carriesChannels(bus)) { shape('channels', `It has analog channels, but ${bus.name} is ${bus.protocol}.`); continue; }
     if (r.frames.length) shape('frames', `It has ${plural(r.frames.length, 'frame')}, but an analog link carries no frames.`);
     const seen = new Set<string>();
@@ -96,7 +97,7 @@ export function analogChecks(p: Project, paths = analogPaths(p)): AnalogReport {
       seen.add(c.signalId);
     }
     const lost = (message?.signalIds ?? []).filter((id) => !seen.has(id));
-    if (lost.length) add('not-carried', r.id, { item, level: 'Warning', text: `No analog channel carries ${list(lost.map((id) => signalById(p, id)?.name ?? id))}.`, evidence: [...lost].sort().join(', '), devices: [], targets: [{ label: r.bus, action: 'Open', screen: 'analog', param: r.bus }] });
+    if (lost.length) add('not-carried', r.id, { item, record: r.id, level: 'Warning', text: `No analog channel carries ${list(lost.map((id) => signalById(p, id)?.name ?? id))}.`, evidence: [...lost].sort().join(', '), devices: [], targets: [{ label: r.bus, action: 'Open', screen: 'analog', param: r.bus }] });
   }
 
   for (const x of analogItems(p)) channelChecks(p, x, judge, (text, rule) => {

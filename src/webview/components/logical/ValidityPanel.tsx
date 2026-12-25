@@ -5,6 +5,7 @@ import type { Signal } from '../../model/types';
 import { useUnfinished } from '../inspector/unfinished';
 import { KeyValue, Panel } from '../ui';
 import './logical.css';
+import { useChanged, useUnapplied } from '../Unapplied';
 
 const FIELDS: { key: keyof Validity; label: string; hint: string }[] = [
   { key: 'validWhen', label: 'Valid when', hint: 'A condition, for example [Air Data Valid] is true' },
@@ -18,6 +19,7 @@ const FIELDS: { key: keyof Validity; label: string; hint: string }[] = [
 export function ValidityPanel({ signal: s }: { signal: Signal }) {
   const { update } = useProject();
   const [draft, setDraft] = useState<Validity>();
+  useUnapplied('validity', 'Validity, loss and owner', useChanged(draft));
   useUnfinished(!!draft);
   const button = useRef<HTMLButtonElement>(null);
   const close = () => {

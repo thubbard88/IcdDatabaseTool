@@ -6,13 +6,14 @@ import { formerIds } from '../webview/lib/requirementIds';
 import { plural } from '../webview/lib/routing';
 import { aboutSignal, signalNumber, signalRequirements } from '../webview/lib/requirements';
 import type { Target } from '../webview/lib/router';
-import { calledWithSource, pinOf, revisionIn, sharedOf, type Revised } from '../webview/lib/sharedRecords';
-import { sourceOf } from '../webview/lib/sources';
+import { pinOf, revisionIn, sharedOf, type Revised } from '../webview/lib/sharedRecords';
+import { placeOfName, softwareNames, whereOf } from '../webview/lib/softwareNames';
+import { calledWithSource, sourceOf } from '../webview/lib/sources';
 import type { Bus, Message, Project, Requirement, Signal } from '../webview/model/types';
 
 /** Everything in a project that has a place in the workbench, for Find Object. Pure: knows nothing of the editor. */
 
-export type Kind = 'Device' | 'Bus' | 'Message' | 'Signal' | 'Port' | 'Frame' | 'Discrete' | 'Requirement' | 'Definition' | 'Interface';
+export type Kind = 'Device' | 'Bus' | 'Message' | 'Signal' | 'Port' | 'Frame' | 'Discrete' | 'Requirement' | 'Definition' | 'Interface' | 'Variable' | 'Simulation signal';
 
 /** Where the workbench shows a record. */
 export interface Place {
@@ -163,10 +164,13 @@ function build(p: Project): ObjectIndex {
   const link = (r: Requirement, of: string, name: string, place: Place, node: string | undefined) => add({ key: `link:${of}:${r.id}`, kind: 'Requirement', name: r.title || r.id, id: r.id, parent: `Linked from ${name}`, place, node });
   for (const m of p.messages) for (const r of m.requirements) link(r, m.id, nameOf(m), { screen: 'messages', param: m.id }, messageNode(m));
   for (const s of p.signals) for (const r of s.requirements ?? []) link(r, s.id, s.name, { screen: 'signals', param: s.id }, signalNode(s.id));
-  for (const x of p.mappings) {
-    const id = x.requirement?.trim();
-    const s = signals.get(x.signalId);
-    if (id && s && uids.has(x.device)) add({ key: `software:${uids.get(x.device)}:${x.signalId}:${id}`, kind: 'Requirement', name: id, id, parent: `Software of ${x.device} › ${s.name}`, place: { screen: 'software', param: `${x.device}~${x.signalId}` }, node: deviceNode(x.device) });
+  for (const n of softwareNames(p)) {
+    const [device, uid] = [n.mapping.device, uids.get(n.mapping.device)];
+    if (uid === undefined) continue;
+    const of = `${uid}:${n.signal.id}`;
+    const [kind, key, what]: [Kind, string, string] = n.kind === 'software requirement' ? ['Requirement', `software:${of}:${n.text}`, 'Software']
+      : n.kind === 'variable' ? ['Variable', `variable:${of}:${n.mapping.subscriptionId ?? ''}`, 'Variable'] : ['Simulation signal', `simulation:${n.signal.id}:${n.message ?? ''}:${n.text}`, 'Simulation signal'];
+    add({ key, kind, name: n.text, id: n.text, parent: `${what} of ${whereOf(n)} for ${n.signal.name}${n.handled ? '' : ' · not routed there any more'}`, place: placeOfName(n), node: deviceNode(device) }, `${n.signal.id}\n${n.devices.join('\n')}`);
   }
 
   /** Definitions and interfaces, each with its revisions. */

@@ -1,0 +1,114 @@
+# Files for simulation, SIL and HIL
+
+ICD Workbench can write down the interfaces of a project in one JSON file, from which a simulation, a software-in-the-loop or a hardware-in-the-loop bench can be configured. Nobody then has to enter messages, rates and bit positions a second time.
+
+The file depends on no simulator. It says what the ICD says, and where the ICD says nothing, it says that.
+
+**It is not a model of the aircraft or of a bus.** The times in it come from the [analyses](analysis.md) of the workbench, which is not a qualified tool.
+
+## How to make it
+
+- **Code**, under **Simulation, SIL and HIL**: choose the working copy or a baseline, and the whole system or one LRU. Then **Save simulation file**.
+- **Prepare a release**, last step: tick **Files for simulation, SIL and HIL**. The folder `simulation` of the package then has `icd-simulation.json` for the whole system and `icd-simulation-lru-<name>.json` for each LRU. The manifest has their checksums and the option, so `release verify` makes them again and compares.
+- [The command line tool](cli.md): `icd-workbench simulation path/to/icd --lru ADC-L --out bench`.
+
+A file is made also when the ICD has gaps. They are listed in it.
+
+## What is in the file
+
+| Part | Holds |
+|---|---|
+| `format`, `formatVersion` | `icd-workbench-simulation` and 1 |
+| `generator` | The version of the workbench that made it |
+| `source` | The baseline with its ID, revision and checksum, or the working copy with the checksum of its content |
+| `scope` | The whole system, or the ID of one LRU |
+| `lrus` | Each installed LRU with its ports, interface, redundancy group and channel, and how it samples |
+| `buses` | Protocol, bit rate and settings |
+| `signals` | Type, unit, range, values, specified delay, end-to-end limit, and what a receiver does with stale and lost data |
+| `messages` | A message as **one LRU publishes it**, with its signals and the software variables of the publisher |
+| `transmissions` | A message on one bus: the ports it is sent by, and each frame with its ID, rate, jitter, size, time on the bus and encoding |
+| `subscriptions` | One LRU that reads one message from one source, by which transmissions and ports it arrives, and into which software variables |
+| `notModelled` | What the file does not hold |
+
+Records refer to each other by their permanent IDs. Names are there for people. [simulation.schema.json](simulation.schema.json) is the JSON schema.
+
+`formatVersion` goes up when a field is removed, renamed or changes its meaning. A new field does not change it, so ignore what you do not know.
+
+The same content and options give the same bytes with the same version of the workbench. There is no date in the file.
+
+### Identical LRUs
+
+Three air data computers that send the same message definition are three entries in `lrus`, three in `messages` and three in `transmissions`. A flight control computer that reads two of them has two `subscriptions`, each with its `source` and its own software variables. Whether data is stale goes by subscription, so one source can be lost while the other is not.
+
+`redundancy` holds the group and the channel, for people. Nothing follows from it. Which source an LRU uses is not in the ICD.
+
+### Stale and lost
+
+| Field | Read from | Is |
+|---|---|---|
+| `stale.afterMs` | **Stale after** | A time, when the text is one with its unit: `100 ms`, `0.5 s` |
+| `loss.use` | **Value on loss** | `hold` for "the last valid value", `invalid` for "mark invalid", or a `value`: a number, with no unit or that of the signal, `true` or `false`, or the name of a value of the enumeration |
+
+`text` always holds what was entered. Other words are not guessed at: the field is `null`, and `notModelled` names the signal. To have it read, enter one of the forms above.
+
+### Times, and what they rest on
+
+| Field | `basis` | Means |
+|---|---|---|
+| `specifiedDelay` | `stated` | Entered for the signal. The ICD does not record whether it was measured |
+| `busTime` | `bounded` | `worstMs` is a proven bound under the assumptions in [analysis.md](analysis.md), such as a bus without errors |
+| | `estimated` | A real case can take longer |
+| `sampling.method` | `stated` | Chosen for the LRU |
+| | `assumed` | Nobody has chosen one, so the workbench counts with zero-order hold |
+
+`busTime.transmissionMs` is the frame alone. `worstMs` is the longest from being queued to being received. `sampling.rateHz` is how often the LRU reads.
+
+The workbench knows whether a figure was measured, assumed or from a datasheet only for analog links, and those are not in this file.
+
+### Encodings
+
+`encoding` says where each bit of each value is and what it means. It is the description that the [wire codecs](wire-codecs.md) are made from, explained there under "One description of a frame". There is one for CAN, CAN FD and ARINC 429. If anything about a frame is open, it has none, and `notModelled` gives the reasons.
+
+### What is not modelled
+
+`null` in the file always means: needed, and not known. It is never a usual value or zero. Each one is named in `notModelled`, which lists, by `code`, what is missing and for which records:
+
+| `why` | Means |
+|---|---|
+| `not-stated` | The ICD could say it, and does not. Fill it in and export again |
+| `words-only` | It is there in words that are not read as a rule |
+| `not-in-file` | The ICD has it, and this file has no place for it: analog channels, discrete links, encodings on other buses, and in a file for one LRU the other frames on its buses |
+| `outside-icd` | No ICD says it. These entries are in every file: how an LRU chooses between its sources, what values it sends and how it fills counters and checksums, when in its period it sends and reads, how a bus behaves with errors, and what a failed LRU sends |
+
+Read this list before you use the file. A software variable that nobody has entered is not in the list.
+
+## A file for one LRU
+
+It holds the LRU, everything it sends and reads, its buses, and the LRUs at the other end, marked `peer`, with only the ports that matter. For a bench with one real LRU, the peers are what has to be simulated.
+
+Other messages on the same buses are left out. `notModelled` says how many frames there are, and `busTime` does count them.
+
+## The example harness
+
+[`examples/simulation/`](../examples/simulation) in the repository has a small harness in plain Node, which needs nothing else. It is not part of the extension. It sends every frame at its rate, takes it to the LRUs that subscribe, and reads it at their rates, in simulated time:
+
+```sh
+node examples/simulation/run.mjs simulation.json --until 2000
+node examples/simulation/run.mjs simulation.json --cut ADC-C/CAN1@500
+node examples/simulation/run.mjs simulation.json --drop ADC-L@200-400 --freeze ADC-R@600 --jitter 3
+```
+
+| Option | Hook in `harness.mjs` | What happens |
+|---|---|---|
+| `--cut <LRU>/<port>` or `--cut <bus>` | `cuts` | The wire is open: at a sender nobody receives it, at a receiver only that one loses it |
+| `--drop <LRU>` | `drop` | Frames of this LRU are lost |
+| `--freeze <LRU>` | `freeze` | Frames go on arriving with old values. This is never `stale`, and `ageMs` shows it |
+| `--jitter <ms>` | `jitterMs` | Every second frame is sent later |
+| | `values` | The values that each LRU sends |
+| | `onFrame` | Called with the bytes of each frame. Connect the driver of a real bus here |
+
+`@500-800` limits a fault to a time in ms. None of this changes the ICD or the file.
+
+Each read has a `state`: `ok`, `stale`, `invalid`, `none` while nothing has arrived, or `unjudged` when the ICD does not say after what time the signal is stale.
+
+**What it is not.** Frames do not wait for each other, there are no errors on the bus, and clocks are exact. Where the file has `null`, the harness has to choose something, and prints what it assumed. Its figures are no bounds and no evidence: use it to see how the file is read, and to test the wiring of a bench of your own.

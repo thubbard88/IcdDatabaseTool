@@ -1,10 +1,12 @@
+import { QUICK_ADD } from './addWords';
 import type { ScreenId } from './checks';
 import type { Project } from '../model/types';
 import { currentRoute, navigate } from './router';
+import { leaving } from './openEdits';
 
 /** What the side bar's menu asks for: the workbench opens the form or the question it already has for it, and the person goes on from there. */
 export interface AskedAction {
-  action: 'add' | 'edit' | 'delete';
+  action: 'add' | 'quick' | 'edit' | 'delete';
   kind: 'device' | 'bus' | 'message' | 'signal';
   param?: string;
 }
@@ -13,11 +15,12 @@ const SCREEN: Record<AskedAction['kind'], ScreenId> = { device: 'devices', bus: 
 
 /** The names of the buttons that open it, the first one found being pressed. */
 export function buttonsFor({ action, kind, param }: AskedAction): string[] {
+  if (action === 'quick') return [QUICK_ADD];
   switch (`${action} ${kind}`) {
-    case 'add device': return ['New device'];
-    case 'add bus': return ['Add bus or link'];
-    case 'add message': return ['New message'];
-    case 'add signal': return ['New signal'];
+    case 'add device': return ['Add LRU'];
+    case 'add bus': return ['Add bus'];
+    case 'add message': return ['Add message'];
+    case 'add signal': return ['Add signal'];
     case 'edit message': return ['Edit message'];
     case 'edit signal': return ['Edit definition', 'Replace signal'];
     case 'delete device': return [`Delete ${param}`];
@@ -40,7 +43,8 @@ function has(p: Project, { kind, param }: AskedAction): boolean {
   return p.signals.some((x) => x.id === param);
 }
 
-const nameOf = (b: HTMLElement) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim();
+/** `data-ask` is the name without the LRUs that a button of a shared record adds. */
+const nameOf = (b: HTMLElement) => (b.dataset.ask ?? b.getAttribute('aria-label') ?? b.textContent ?? '').trim();
 /** Out of sight: in a hidden box, such as an editor the properties panel keeps for another record. */
 const hidden = (b: HTMLElement) => !!b.closest('[hidden], [aria-hidden="true"], [inert]');
 
@@ -52,13 +56,12 @@ const hidden = (b: HTMLElement) => !!b.closest('[hidden], [aria-hidden="true"], 
 export function ask(a: AskedAction, project: Project, say: (text: string) => void, doc: Document = document): void {
   const names = buttonsFor(a);
   if (!names.length) return;
-  const param = a.action === 'add' ? undefined : a.param;
+  const param = a.action === 'add' || a.action === 'quick' ? undefined : a.param;
   if (!has(project, a)) {
     say(`${LABEL[a.kind]} ${a.param} is not in the working copy, so there is nothing to ${a.action}. It may have been deleted and not saved.`);
     return;
   }
   const screen = SCREEN[a.kind];
-  navigate(screen, param);
   const same = () => { const r = currentRoute(); return r.screen === screen && r.param === param; };
   let tries = 0;
   const press = () => {
@@ -72,5 +75,8 @@ export function ask(a: AskedAction, project: Project, say: (text: string) => voi
     else if (++tries < TRIES) setTimeout(press, 50);
     else say(`The button "${names[0]}" was not found on the page of ${a.param ?? LABEL[a.kind]}.`);
   };
-  setTimeout(press, 0);
+  const go = () => { navigate(screen, param); setTimeout(press, 0); };
+  // On the page itself nothing is left.
+  if (same()) go();
+  else leaving(go);
 }

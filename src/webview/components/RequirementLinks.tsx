@@ -1,7 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { addLink, linkProblems, oneLine, removeLink, webAddress, type LinkForm } from '../lib/requirementLinks';
+import { calledWithSource } from '../lib/sources';
+import { useProject } from '../model/store';
+import { leaving } from '../lib/openEdits';
 import { useEdit } from './instances/SharedGate';
 import type { Message } from '../model/types';
+import { useChanged, useUnapplied } from './Unapplied';
 
 const BLANK: LinkForm = { id: '', title: '', url: '' };
 const FIELDS: [key: keyof LinkForm, label: string, example: string][] = [
@@ -10,8 +14,10 @@ const FIELDS: [key: keyof LinkForm, label: string, example: string][] = [
 
 /** The system requirements a message is linked to, with adding and removing. Give it the message's ID as key: what is typed belongs to one message. */
 export function RequirementLinks({ message }: { message: Message }) {
+  const { project: p } = useProject();
   const edit = useEdit();
   const [form, setForm] = useState<LinkForm>();
+  useUnapplied('requirement', 'Link a requirement', useChanged(form));
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState<{ id: string; linked: boolean }>();
   const uid = useId();
@@ -72,7 +78,7 @@ export function RequirementLinks({ message }: { message: Message }) {
       <p aria-live="polite" className={said ? 'secondary' : 'sr-only'} style={{ margin: 0 }}>{said}</p>
       {form && (
         <form
-          aria-label={`Link a requirement to ${message.name}`} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+          aria-label={`Link a requirement to ${calledWithSource(p, message)}`} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
           onSubmit={(e) => { e.preventDefault(); add(); }}
           onKeyDown={(e) => { if (e.key === 'Escape') close(); }}
         >
@@ -95,7 +101,7 @@ export function RequirementLinks({ message }: { message: Message }) {
       )}
       <div>
         {/* Stays while the form is open, so that the focus has somewhere to return to. */}
-        <button ref={opener} type="button" className="msg-btn dashed" aria-expanded={open} onClick={() => { if (open) close(); else { setDone(undefined); setForm(BLANK); } }}>
+        <button ref={opener} type="button" className="msg-btn dashed" aria-expanded={open} onClick={() => { if (open) leaving(close, 'requirement'); else { setDone(undefined); setForm(BLANK); } }}>
           Link a requirement
         </button>
       </div>

@@ -1,10 +1,16 @@
 import { host, onHostMessage } from '../model/host';
 
+/** What is on screen is not known to be what is stored. The buttons wait for that (UntilChecked), and nothing gets past them here. */
+let unchecked = false;
+export const exportsWait = (yes: boolean): void => { unchecked = yes; };
+export const WAITS = 'Waits until the folder has been checked.';
+
 /**
  * Saves text as a file. Inside the extension the host asks where to put it,
  * because a webview cannot download. In a browser it is a normal download.
  */
 export function saveFile(name: string, text: string, type = 'text/csv'): void {
+  if (unchecked) return;
   const link = host();
   if (link) {
     link.postMessage({ type: 'export', name, text });
@@ -40,7 +46,7 @@ export interface ExportFolder { id: number; path: string }
 /** Asks where several files should go. Undefined when that is dismissed. Only inside the extension: a browser has its own place for downloads. */
 export function chooseExportFolder(): Promise<ExportFolder | undefined> {
   const link = host();
-  if (!link) return Promise.resolve(undefined);
+  if (!link || unchecked) return Promise.resolve(undefined);
   const id = nextId++;
   return new Promise((resolve) => {
     const stop = onHostMessage((m) => {
@@ -58,6 +64,7 @@ export function chooseExportFolder(): Promise<ExportFolder | undefined> {
  */
 export function saveBytes(name: string, bytes: Uint8Array, type: string, folder?: ExportFolder): Promise<SaveResult> {
   const failed = (e: unknown): SaveResult => ({ outcome: 'failed', message: e instanceof Error ? e.message : String(e) });
+  if (unchecked) return Promise.resolve({ outcome: 'failed', message: WAITS });
   const link = host();
   if (!link) {
     try {

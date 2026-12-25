@@ -11,6 +11,7 @@ import '../frame/frameSettings.css';
 import { Problems } from './Revisions';
 import { ValueFrom } from './ValueFrom';
 import './instances.css';
+import { useUnapplied } from '../Unapplied';
 
 const WORD: Record<Setting, string> = { address: 'ID on the bus', rate: 'rate', layout: 'layout' };
 
@@ -22,6 +23,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
   const [failed, setFailed] = useState<string[]>([]);
   const [said, setSaid] = useState('');
   const plan = useMemo(() => ownEdit(d, typed), [d, typed]);
+  useUnapplied('installation', 'Values of this LRU', plan.differs || Object.keys(plan.problems).length > 0);
   const ready = plan.differs && !Object.keys(plan.problems).length;
   const effect = useMemo(() => {
     const tried = ready ? plan.edit(d, trialIds()) : undefined;
@@ -60,7 +62,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
       {sent.map((r) => {
         const bus = d.buses.find((b) => b.id === r.bus);
         return (
-          <div key={r.id} className="stack" role="group" aria-label={`${r.id} on ${bus?.name ?? r.bus}`}>
+          <div key={r.id} className="stack" role="group" aria-label={`${revision.name} on ${bus?.name ?? r.bus}`}>
             <h4>{bus?.name ?? r.bus} <span className="mono muted">{r.id}</span></h4>
             {r.frames.map((f) => {
               const whole = effectiveFrame(d, r, f);

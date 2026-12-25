@@ -38,6 +38,7 @@ const bare = (s: string) => wordy(s).replace(/[.:*]+$/, '');
 /** How well a heading fits a column: its own heading, the same without the unit, or another name for it. */
 function fit(c: Column, heading: string): number {
   if (wordy(c.heading) === wordy(heading)) return 3;
+  if (c.since) return 0;
   const { name } = parted(heading);
   if (bare(parted(c.heading).name) === bare(name)) return 2;
   return c.names?.some((x) => bare(x) === bare(heading) || bare(x) === bare(name)) ? 1 : 0;
@@ -99,7 +100,7 @@ export function propose(files: ReadFile[]): Use[] {
     if (!grid.rows.length) return [none];
     const named = SHEETS.find((s) => wordy(s.name) === wordy(grid.name));
     if (named) return [readAs(grid, from, named.key)];
-    const fits = SHEETS.map((s) => ({ s, use: readAs(grid, from, s.key) })).map(({ s, use }) => {
+    const fits = SHEETS.filter((s) => !s.since).map((s) => ({ s, use: readAs(grid, from, s.key) })).map(({ s, use }) => {
       const keys = Object.values(use.columns);
       const [has, needs] = [new Set(keys), s.columns.filter((c) => c.needed)];
       return { use, all: needs.every((c) => has.has(c.key)), hits: keys.length };

@@ -5,9 +5,9 @@ import { NOT_IN_IT, SHEETS } from './columns';
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 export const columnTables = (): string => [
   ...SHEETS.map((s) => [
-    `### ${s.name}`, '', `One row is one ${s.row}. ${s.about}`, '',
+    `### ${s.name}`, '', `${s.since ? 'Version 2. ' : ''}One row is one ${s.row}. ${s.about}`, '',
     '| Column | | What it is | What to write |', '|---|---|---|---|',
-    ...s.columns.map((c) => `| ${c.heading} | ${c.needed ? 'needed' : ''} | ${cell(c.about)} | ${cell(allowed(c))} |`), '',
+    ...s.columns.map((c) => `| ${c.heading} | ${c.needed ? 'needed' : ''} | ${!s.since && c.since ? 'Version 2. ' : ''}${cell(c.about)} | ${cell(allowed(c))} |`), '',
   ].join('\n')),
   '## What a spreadsheet does not hold', '', ...NOT_IN_IT.map((x) => `- ${x}`), '',
 ].join('\n');

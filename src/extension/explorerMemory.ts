@@ -16,10 +16,11 @@ export function readMemory(value: unknown): Memory {
   return { pinned: list(v.pinned), recent: list(v.recent).slice(0, RECENT) };
 }
 
-/** One key for each project, from where it is kept. A project in another place has its own. */
-export function memoryKey(at: Location): string {
-  return `icdWorkbench.explorer:${at.kind === 'folder' ? 'folder:' + at.path : 'postgres:' + accountOf(at) + ':' + at.project}`;
+/** One key for each project, from where it is kept. A project in another place has its own, and those without a place share one. */
+export function projectKey(what: string, at: Location | undefined): string {
+  return `icdWorkbench.${what}:${!at ? '' : at.kind === 'folder' ? 'folder:' + at.path : 'postgres:' + accountOf(at) + ':' + at.project}`;
 }
+export const memoryKey = (at: Location): string => projectKey('explorer', at);
 
 const same = (a: Ref, b: Ref) => keyOf(a) === keyOf(b);
 

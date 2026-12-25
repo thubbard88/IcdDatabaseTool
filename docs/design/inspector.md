@@ -17,6 +17,7 @@ None of them is part of the project, so none is saved, undone or marked as a cha
 - The address is the only place that holds it. `selectedOn(route, project)` in `lib/selection.ts` reads it. A link, a click, Back and a reload select in the same way.
 - It goes by permanent IDs, with the path to what is meant: `message`, `realization`, `frame` or `channel`, and `receiver`. To open the exact record from elsewhere, link to that address: `<Go to="signals" target={{ signal, message, realization, frame, receiver }}>`.
 - `select(target)` changes the selection. It adds no step to go back over. `navigate()` and `Go` open a page and do add one.
+- A screen that shows one record at a time, such as Buses or Software, calls `showRecord(param)` when another is chosen on it. That too adds no step.
 - A link brings the selected row into view, and may clear a filter that hides it or say that it is hidden. A choice made on the page or in the panel, and Back, leave the scroll position, the filters and the focus alone. `useRows` does this. A screen with rows of its own asks `byLink()` and `cameBack()` in `lib/router.tsx`.
 - Where a record can be reached in several ways and the address does not say which, nothing is chosen. The panel lists them and asks. `chosenPlace` in `lib/signalPlaces.ts` does this for signals. Never take the first publisher, frame or receiver.
 - What is gone is said to be gone, by its ID. No other record is shown in its place. `missingParts` in `lib/targets.ts` finds what is missing.
@@ -27,6 +28,7 @@ None of them is part of the project, so none is saved, undone or marked as a cha
 
 - Entries go by permanent IDs, also where an address uses a name. After a rename, Back opens the same device and not the one that has the name now.
 - Another data folder empties the history, the views and the selection.
+- The open page is told to the extension, which keeps the last one of each project in the workspace storage of the editor (`lastPlace.ts`) and opens the project there. A record that is gone leads to its screen. An empty project begins on Philosophy. A guided workflow is not kept: its draft is offered on every page.
 - Keep a view with `useView('<screen>', initial)`, or `'<screen>/<part>'` for more than one. The key has to start with the ID of the screen, or it is not brought back.
 - Give each row `data-place`, made of permanent IDs, so that the focus finds it. Give a box that scrolls by itself `data-scroll="<name>"`.
 - What is drawn late, such as findings, calls `drawnLate()` in `lib/returnSpot.ts` once it is there, so that the scroll position and focus can be put back.

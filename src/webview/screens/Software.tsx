@@ -2,16 +2,19 @@ import { HINTS } from '../lib/hints';
 import { saveFile } from '../lib/saveFile';
 import { useEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { FindName } from '../components/FindName';
 import { Hint } from '../components/Hint';
+import { useArrival } from '../components/useArrival';
 import { Columns, Id, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { coverage, deviceMessages } from '../lib/coverage';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
-import { Go } from '../lib/router';
-import { list, roleOf } from '../lib/routing';
+import { Go, showRecord } from '../lib/router';
+import { list, roleOf, signalById } from '../lib/routing';
 import { isApart } from '../lib/signalCatalogue';
-import { givenSource, mappingFor, messageText, openVariables, sourceOf, subscriptionOf, type OpenVariable } from '../lib/sources';
+import { givenSource, lostVariables, mappingFor, messageText, openVariables, sourceOf, subscriptionOf, type OpenVariable } from '../lib/sources';
 import { useProject } from '../model/store';
 import type { Message, SoftwareMapping } from '../model/types';
+import { UntilChecked } from '../components/UntilChecked';
 
 type Field = 'variable' | 'type' | 'requirement' | 'simulation';
 const FIELDS: Field[] = ['variable', 'type', 'requirement', 'simulation'];
@@ -25,6 +28,9 @@ const css = `
 `;
 
 export function Software({ param, target }: ScreenProps) {
+  const files = useArrival<HTMLDivElement>(target, target?.show === 'files');
+  const lostAt = useArrival<HTMLElement>(target, target?.show === 'lost');
+  const statusAt = useRef<HTMLSpanElement>(null);
   const { project, update } = useProject();
   // The address is a device, or "device~signal" to arrive at one signal's row. `target` names the message where the LRU has the signal from several sources.
   const [paramDevice, focusSignal] = (param ?? '').split('~');
@@ -34,6 +40,7 @@ export function Software({ param, target }: ScreenProps) {
     setLastParam(paramDevice);
     if (paramDevice) setDevice(paramDevice);
   }
+  const pickDevice = (id: string) => { setDevice(id); showRecord(id); };
   const known = project.devices.some((d) => d.id === picked);
   // Without a choice the first device is shown. One that was asked for and is not there is reported instead.
   const device = known ? picked : picked ? '' : project.devices[0]?.id ?? '';
@@ -76,6 +83,22 @@ export function Software({ param, target }: ScreenProps) {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-message="${m.id}"] [data-signal="${at}"] input`)?.focus());
   };
 
+  const lost = lostVariables(view, device);
+  const called = (x: OpenVariable) => x.mapping.variable || `${signalById(view, x.mapping.signalId)?.name ?? x.mapping.signalId}, without a variable name`;
+  const sourceName = (m: Message) => sourceOf(view, m.id) ?? messageText(view, m);
+  /** The button that was pressed is gone. */
+  const stay = () => requestAnimationFrame(() => (lostAt.current ?? statusAt.current)?.focus());
+  const clear = (of: OpenVariable[]) => {
+    change(working.filter((m) => !of.some((x) => x.mapping === m)));
+    setStatus(`${list(of.map(called))} cleared. Undo takes it back.`);
+    stay();
+  };
+  const giveLost = (x: OpenVariable, m: Message) => {
+    update((p) => givenSource(p, device, [x], m.id));
+    setStatus(`${called(x)} is from ${sourceName(m)}. Undo takes it back.`);
+    stay();
+  };
+
   const exportCsv = () => saveFile(`software-mapping-${device}.csv`, mappingsToCsv(view, device));
 
   const importCsv = async (file: File) => {
@@ -95,7 +118,7 @@ export function Software({ param, target }: ScreenProps) {
       <Page>
         {head}
         {picked && <p className="callout warn" role="status">{picked} is not a device in this project.{project.devices.length > 0 && ' Choose one below.'}</p>}
-        {project.devices.length > 0 ? <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} /> : <p className="muted">No devices in this project.</p>}
+        {project.devices.length > 0 ? <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} /> : <p className="muted">No devices in this project.</p>}
       </Page>
     );
   }
@@ -104,13 +127,53 @@ export function Software({ param, target }: ScreenProps) {
     <Page>
       <style>{css}</style>
       {head}
+      <FindName />
       <div className="sw-bar">
-        <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={setDevice} />
-        {status && <span role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
+        <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
+        {status && <span ref={statusAt} tabIndex={-1} role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
       </div>
       <Columns
         main={
           <>
+            {lost.length > 0 && (
+              <section ref={lostAt} tabIndex={-1} aria-label="Variables without a source">
+                <Panel title="Variables without a source" note={`The source of each is gone, or ${device} no longer gets its signal.`}>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="t" style={{ minWidth: 880 }}>
+                      <thead>
+                        <tr>
+                          <th scope="col">Signal</th>
+                          <th scope="col">Software variable</th>
+                          <th scope="col">Software type</th>
+                          <th scope="col">Software requirement</th>
+                          <th scope="col">Simulation signal</th>
+                          <th scope="col">What to do</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lost.map((x, i) => (
+                          <tr key={i}>
+                            <th scope="row">
+                              <div><Go to="signals" param={x.mapping.signalId}>{signalById(view, x.mapping.signalId)?.name ?? x.mapping.signalId}</Go></div>
+                              <Id>{x.mapping.signalId}</Id>
+                            </th>
+                            {FIELDS.map((f) => <td key={f} className="mono">{x.mapping[f]}</td>)}
+                            <td>
+                              <div className="row">
+                                <button type="button" className="btn" aria-label={`Clear: ${called(x)}`} onClick={() => clear([x])}>Clear</button>
+                                {x.sources.map((m) => <button key={m.id} type="button" className="btn" aria-label={`Give to ${sourceName(m)}: ${called(x)}`} onClick={() => giveLost(x, m)}>Give to {sourceName(m)}</button>)}
+                              </div>
+                              {x.sources.length === 0 && <div className="muted" style={{ fontSize: 12 }}>No source can take it.</div>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {lost.length > 1 && <div className="row"><button type="button" className="btn" onClick={() => clear(lost)}>Clear all</button></div>}
+                </Panel>
+              </section>
+            )}
             {together.length > 0 && (
               <section className="callout warn stack" aria-label="Variables without a source">
                 <p>{open.length} variables do not say which source they are for: {list(open.map((x) => x.mapping.variable || 'one without a name'))}.</p>
@@ -200,13 +263,14 @@ export function Software({ param, target }: ScreenProps) {
                 ))}
               </div>
             </Panel>
+            <div ref={files} tabIndex={-1}>
             <Panel title="Bulk edit">
               <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
                 Mappings can be filled in from a spreadsheet or a script through the API, keyed by signal ID.
               </div>
               <div className="row">
                 <span className="with-hint"><button type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button><Hint of={HINTS.importCsv} /></span>
-                <button type="button" className="btn" onClick={exportCsv}>Export CSV</button>
+                <UntilChecked><button type="button" className="btn" onClick={exportCsv}>Export CSV</button></UntilChecked>
                 <input
                   ref={fileRef}
                   type="file"
@@ -221,6 +285,7 @@ export function Software({ param, target }: ScreenProps) {
                 />
               </div>
             </Panel>
+            </div>
           </>
         }
       />

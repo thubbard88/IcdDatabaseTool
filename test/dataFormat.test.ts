@@ -92,7 +92,8 @@ describe('the data format reference', () => {
 
   it.each<[string, Record<string, boolean>]>([
     ['Definition revision', revision('DefinitionContent')],
-    ['Interface revision', without(revision('InterfaceContent'), 'released', 'basedOn')],
+    ['Interface revision', without(revision('InterfaceContent'), 'released', 'basedOn', 'origin')],
+    ['Origin', records.get('Origin')!],
     ['Encoding', records.get('Encoding')!],
     ['Published message', records.get('PublishedMessage')!],
     ['Subscription', records.get('Subscription')!],
@@ -179,7 +180,7 @@ describe('the README', () => {
     for (const s of ['Philosophy', 'Signals', 'Messages', 'Devices', 'Buses', 'Discretes', 'Analog I/O', 'Connectors', 'Topology', 'Routing', 'Timing', 'Software', 'Requirements', 'Code', 'Checks', 'Changes', 'Baselines']) expect(readme).toContain(s);
   });
 
-  it.each(['README.md', 'CHANGELOG.md', 'docs/data-format.md', 'docs/database.md', 'docs/install.md', 'docs/operations.md', 'docs/releasing.md', 'docs/simulink.md', 'docs/design/storage-backends.md'])('and %s only link to what is there', (name) => {
+  it.each(['README.md', 'CHANGELOG.md', 'docs/data-format.md', 'docs/database.md', 'docs/install.md', 'docs/operations.md', 'docs/releasing.md', 'docs/simulink.md', 'docs/simulation.md', 'docs/design/simulation.md', 'docs/design/storage-backends.md'])('and %s only link to what is there', (name) => {
     const text = read(name);
     const anchors = (md: string) => [...md.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-'));
     for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) {

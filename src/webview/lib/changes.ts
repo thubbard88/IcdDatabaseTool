@@ -42,6 +42,10 @@ export interface ChangedItem {
   changes: Change[];
   /** What is shown of them. */
   rows: ChangedRow[];
+  /** ID of the signal that took the place of this one. Then the rows are what differs between the two: see replacedSignals.ts. */
+  replacedBy?: string;
+  /** Where the rows are of several records, what each of these has stored. */
+  stored?: ChangedRow[];
 }
 /** One value, in the words people know. */
 export interface ChangedRow {
@@ -56,6 +60,8 @@ export interface ChangedRow {
   ids: string[];
   /** Said for a shared record, in words that hold its values as well. */
   shared?: boolean;
+  /** The path with names in place of the IDs that `path` has. */
+  at?: string[];
 }
 
 const KIND: Record<Collection, string> = {
@@ -65,6 +71,8 @@ const KIND: Record<Collection, string> = {
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
+/** The collection that a path or its label begins with. */
+export const collectionOf = (said: string | undefined): Collection | undefined => (said === undefined ? undefined : Object.hasOwn(KIND, said) ? (said as Collection) : (Object.keys(KIND) as Collection[]).find((k) => KIND[k] === said));
 /** The ID to show beside the name of an item. A software mapping has none, only a key made of three others. */
 export const shownId = (i: Pick<ChangedItem, 'collection' | 'label'>): string => (i.collection === 'mappings' ? '' : i.label);
 
@@ -93,22 +101,30 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
   /** In a version with names, or for a device that is gone, the ID stays as it is. */
   const deviceName = (id: string) => { const x = devices().get(id); return x ? x.name ?? x.id : id; };
   const busName = (ref: string) => buses().get(ref)?.name ?? ref;
+  const named = later(() => { const times = new Map<string, number>(); for (const m of d.messages) times.set(m.name, (times.get(m.name) ?? 0) + 1); return times; });
+  /** "ADC-1.AirData_Status" where another message has the name, and its ID where nobody publishes it. */
+  const messageName = (id: string) => {
+    const name = messages().get(id)?.name;
+    if (name === undefined || named().get(name)! < 2) return name;
+    const by = Object.entries(d.roles[id] ?? {}).flatMap(([device, role]) => (role === 'P' ? [deviceName(device)] : []));
+    return by.length ? `${by.join(' and ')}.${name}` : `${name} (${id})`;
+  };
   return (collection, id) => {
     switch (collection) {
       case 'devices': { const x = devices().get(id); return x && (x.name ?? x.id); }
       case 'discreteLinks': return d.discreteLinks.some((l) => l.bus === id) ? busName(id) : undefined;
       case 'signals': return signals().get(id)?.name;
-      case 'messages': return messages().get(id)?.name;
-      case 'roles': return messages().get(id)?.name;
+      case 'messages': return messageName(id);
+      case 'roles': return messageName(id);
       case 'definitions': return definitions().get(id)?.revisions.at(-1)?.name;
       case 'interfaces': return interfaces().get(id)?.revisions.at(-1)?.name;
-      case 'subscriptions': { const s = subscriptions().get(id); return s && `${messages().get(s.messageId)?.name ?? s.messageId} to ${deviceName(s.device)}`; }
+      case 'subscriptions': { const s = subscriptions().get(id); return s && `${messageName(s.messageId) ?? s.messageId} to ${deviceName(s.device)}`; }
       case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
       case 'buses': return buses().get(id)?.name;
       case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
       case 'realizations': {
         const r = realizations().get(id);
-        return r && `${messages().get(r.messageId)?.name ?? r.messageId} on ${busName(r.bus)}`;
+        return r && `${messageName(r.messageId) ?? r.messageId} on ${busName(r.bus)}`;
       }
       case 'mappings': {
         const [device, signalId, subscription] = id.split('|');
@@ -156,7 +172,7 @@ export function groupChanges(before: AnyDesign, after: AnyDesign, changes: Chang
     }
     showWith(c, was, now);
     const { path, before: had, after: has } = shownOf(c);
-    item.rows.push({ key: `${item.rows.length}/${changeId(c)}`, path, field: x.field ?? fieldOf(c), nature: natureOf(c), ...(had === undefined ? {} : { before: had }), ...(has === undefined ? {} : { after: has }), ids: x.from.map(changeId), ...(x.shared ? { shared: true } : {}) });
+    item.rows.push({ key: `${item.rows.length}/${changeId(c)}`, path, field: x.field ?? fieldOf(c), nature: natureOf(c), ...(had === undefined ? {} : { before: had }), ...(has === undefined ? {} : { after: has }), ids: x.from.map(changeId), ...(x.shared ? { shared: true } : {}), ...(x.at ? { at: x.at } : {}) });
     for (const f of x.from) if (!item.changes.includes(f)) { item.changes.push(f); showWith(f, was, now); }
   }
   return [...out.values()];
@@ -169,8 +185,6 @@ export const countRows = (items: ChangedItem[]): number => items.reduce((n, i) =
  * version; the working copy never does, and that is not a removal.
  */
 export const pendingChanges = (p: Project): Change[] => { const s = keptToShow(p); return diff(knownHere(s.committed), designOfStored(s)); };
-/** How many values wait to be committed, as Changes shows them. */
-export const pendingCount = (p: Project): number => (pendingChanges(p).length ? countRows(pendingItems(p)) : 0);
 export const pendingItems = (p: Project): ChangedItem[] => { const s = keptToShow(p); return groupChanges(s.committed, designOfStored(s), pendingChanges(p), stored(p)); };
 /** In one order, which is that of the changes. A committed design can hold more than is known here, from a newer version. */
 const knownHere = (d: InstanceDesign): InstanceDesign => { const had = ordered.get(d) ?? (Object.fromEntries(INSTANCE_KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) as unknown as InstanceDesign); ordered.set(d, had); return had; };

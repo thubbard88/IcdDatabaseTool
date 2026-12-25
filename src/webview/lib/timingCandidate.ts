@@ -5,10 +5,10 @@ import { isPositive } from './inputFaults';
 import { NO_SPECIFIED_DELAY, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { frameReach, reachProblem, tryRate } from './frameReach';
 import { frameName, frameSignals } from './frames';
-import { receiversOf } from './connections';
+import { receiversOf, sendersOf } from './connections';
 import { busByName, carrierBuses, deviceById, list, messageById, publishersOf, roleOf, routingIssues, signalById } from './routing';
 import { methodChoice, methodLabel, setDeviceSampling } from './sampling';
-import { fromSource } from './sources';
+import { calledWithSource, fromSource } from './sources';
 import { marginText, outcomeText, signalText, timingPaths, type TimingPath } from './timing';
 import { TERMS, type DelayPart } from './delayModel';
 import { refKey, refOf, type PathRef } from './timingSelection';
@@ -72,7 +72,7 @@ export function sideOf(p: Project, ref: PathRef, paths: TimingPath[] = timingPat
       : !(isPositive(signal.latencyMs) && isPositive(frame.rateHz)) ? { text: 'Not checked, because the specified delay or the frame rate cannot be right' }
       : tooSlow(signal.latencyMs, frame.rateHz) ? { ok: false, text: slowText(signal.latencyMs, frame.rateHz) }
         : { ok: true, text: `Sent every ${Number((1000 / frame.rateHz).toPrecision(5))} ms, within the specified delay of ${signal.latencyMs} ms` },
-    route: reached && !trouble.length ? { ok: true, text: `${list(pubs)} to ${ref.receiver} on ${bus.name}` } : { ok: false, text: trouble.map((i) => i.text).join(' ') || `${ref.receiver} is not reached on ${bus.name}.` },
+    route: reached && !trouble.length ? { ok: true, text: `${list(sendersOf(p, realization))} to ${ref.receiver} on ${bus.name}` } : { ok: false, text: trouble.map((i) => i.text).join(' ') || `${ref.receiver} is not reached on ${bus.name}.` },
     load: busLoad(p, bus), loadLimitPct: bus.loadLimitPct,
   };
 }
@@ -245,10 +245,10 @@ export function previewOf(p: Project, ref: PathRef, c: Candidate): Preview | und
   const names = (ids: string[]) => ids.map((id) => signalById(next, id)?.name ?? id);
   return {
     basis: p, next, changes, affected, blocking, cautions,
-    lrus: [...new Set([...(frameChanged ? [...publishersOf(next, now.message), ...now.receivers] : []), ref.receiver, ...affected.map((a) => a.ref.receiver)])],
+    lrus: [...new Set([...(frameChanged ? [...sendersOf(next, now.realization), ...now.receivers] : []), ref.receiver, ...affected.map((a) => a.ref.receiver)])],
     signals: [...new Set([...(frameChanged ? names(frameSignals(next, now.realization, now.frame).signalIds) : []), ...receives.flatMap((m) => names(m.signalIds)), ...affected.map((a) => a.after.path.signal.name)])],
     loads: frameChanged ? [{ bus: now.bus.name, before: `${cmp.current.load.pct.toFixed(2)}%`, after: `${cmp.candidate.load.pct.toFixed(2)}%`, ceiling: now.bus.loadLimitPct === undefined ? 'Not set' : `${now.bus.loadLimitPct}%` }] : [],
-    sharing: receives.filter((m) => m.id !== now.message.id).map((m) => ({ messageId: m.id, name: m.name, buses: carrierBuses(next, m.id, ref.receiver), signals: names(m.signalIds) })),
+    sharing: receives.filter((m) => m.id !== now.message.id).map((m) => ({ messageId: m.id, name: calledWithSource(next, m), buses: carrierBuses(next, m.id, ref.receiver), signals: names(m.signalIds) })),
   };
 }
 

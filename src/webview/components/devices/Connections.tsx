@@ -3,7 +3,7 @@ import { deviceConnections, sides, type Partner, type PortLine } from '../../lib
 import { Go } from '../../lib/router';
 import { busScreen, list, plural } from '../../lib/routing';
 import { shade } from '../../lib/shade';
-import { calledWithSource } from '../../lib/sharedRecords';
+import { calledWithSource } from '../../lib/sources';
 import { useProject } from '../../model/store';
 import type { Device, Message } from '../../model/types';
 import { Level, Panel } from '../ui';
@@ -45,7 +45,7 @@ export function Connections({ device }: { device: Device }) {
             {(all ? c.open : c.open.slice(0, SHOWN)).map((x) => (
               <li key={`${x.message.id}/${x.to}`}>
                 <Level level="Error" /> <Go to="messages" param={x.message.id}>{calledWithSource(project, x.message)}</Go> {x.from.length ? `from ${list(x.from)} ` : ''}to {x.to}. {x.reason}{' '}
-                <Go to="routing" param={x.message.id} target={{ receiver: x.to }} aria-label={`Show ${x.message.name} to ${x.to} on Routing`}>Show on Routing</Go>
+                <Go to="routing" param={x.message.id} target={{ receiver: x.to }} aria-label={`Show ${calledWithSource(project, x.message)} to ${x.to} on Routing`}>Show on Routing</Go>
               </li>
             ))}
           </ul>

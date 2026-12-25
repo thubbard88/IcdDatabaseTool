@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JsonRepository } from '../src/storage/jsonRepository';
@@ -17,6 +17,8 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Routing } from '../src/webview/screens/Routing';
 import { copy, done, threeAdcs } from './instances/fixtures';
+import { MARKS } from '../src/webview/components/routing/RoleCell';
+import type { RouteEvaluation } from '../src/webview/lib/interfaces';
 import { withInputs } from './instances/withInputs';
 import { Holding, inStore } from './instances/withView';
 
@@ -33,9 +35,45 @@ const checks = () => within(screen.getByRole('list', { name: 'Open checks' }));
 const cell = (re: RegExp) => screen.getByRole('button', { name: re });
 
 describe('Routing screen', () => {
-  it('shows carrier buses in full', () => {
+  it('has the name of its tab first', () => {
     renderScreen();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Routing: publish / subscribe matrix');
+  });
+
+  it('announces and shows which of the two layouts are on', () => {
+    renderScreen();
+    for (const name of [/^Devices as rows$/, /^Larger cells$/]) {
+      expect(cell(name).getAttribute('aria-pressed')).toBe('false');
+      fireEvent.click(cell(name));
+      expect(cell(name).getAttribute('aria-pressed')).toBe('true');
+    }
+    const rule = readFileSync('src/webview/theme.css', 'utf8').split('\n').find((x) => x.includes(".chip[aria-pressed='true'],"))!;
+    expect(rule).toContain(".btn[aria-pressed='true']");
+  });
+
+  it('shows carrier buses in full in the larger cells', () => {
+    renderScreen();
+    fireEvent.click(cell(/^Larger cells$/));
     expect(cell(/^ADC-1 publishes AirData_Status on /).textContent).toContain('CAN-A and A429-TX3');
+  });
+
+  // #273: at first a letter and a mark, so that all of it can be seen at one look.
+  it('shows a letter and a mark, the rest in the tooltip, and says in the legend what each stands for', () => {
+    renderScreen();
+    expect(cell(/^ADC-1 publishes AirData_Status on /).textContent).toBe('P');
+    const s = cell(/^FCC-A subscribes AirData_Status on /);
+    expect([s.textContent, s.title]).toEqual(['S ~', 'FCC-A subscribes AirData_Status on CAN-A. Realized, capabilities not confirmed']);
+    expect(cell(/^EICAS subscribes FCC_ModeCmd, pending/).textContent).toBe('S ?');
+    expect(cell(/^DCU no role Crew_Alerts$/).textContent).toBe('–');
+    const legend = () => screen.getByRole('note', { name: 'Legend' }).textContent;
+    for (const x of ['P publishes', 'S subscribes', 'S pending', '✓ delivered', '~ delivered, capabilities not confirmed', '○ still to be wired', '✕ cannot be delivered', '? cannot be told']) expect(legend()).toContain(x);
+    fireEvent.click(cell(/^Larger cells$/));
+    expect(cell(/^FCC-A subscribes AirData_Status on /).textContent).toBe('SUBCAN-ARealizednot confirmed');
+    expect(legend()).toMatch(/Realized: .*Not confirmed: /);
+  });
+  it('has a mark of its own for each way a subscription can fare', () => {
+    const at = (status: RouteEvaluation['status'], confirmed = false) => MARKS.find((x) => x.of({ status, confirmed } as RouteEvaluation))!.mark;
+    expect([at('Realized', true), at('Realized'), at('Unrealized'), at('Incompatible'), at('Unknown')]).toEqual(['✓', '~', '○', '✕', '?']);
   });
 
   it('offers the three roles under Edit and updates the checks live', () => {
@@ -49,7 +87,9 @@ describe('Routing screen', () => {
     fireEvent.click(cell(/^Cancel$/));
 
     choose(/^DCU no role Crew_Alerts$/, 'Subscribe');
-    expect(cell(/^DCU subscribes Crew_Alerts on /).textContent).toContain('SUB');
+    expect(cell(/^DCU subscribes Crew_Alerts on /).textContent).toMatch(/^S /);
+    // It says what that did, where it can be seen. With nothing to say it takes no room.
+    expect(screen.getByText(/^DCU now subscribes to Crew_Alerts/).closest('[role=status]')!.className).toBe('');
     expect(checks().queryByText('Published but no device subscribes.')).toBeNull();
 
     choose(/^DCU subscribes Crew_Alerts on /, 'None');
@@ -63,8 +103,7 @@ describe('Routing screen', () => {
     fireEvent.click(cell(/^ADC-1 no role Crew_Alerts$/));
     fireEvent.click(cell(/^Subscribe$/));
     const c = cell(/^ADC-1 subscribes Crew_Alerts, pending: no wiring carries it/);
-    expect(c.textContent).toContain('pending');
-    expect(c.textContent).not.toContain('Realized');
+    expect([c.textContent, c.className]).toEqual([expect.stringMatching(/^S [^✓~]$/), expect.stringContaining('pending')]);
     expect(checks().getByText('ADC-1 is on no bus that carries this message.')).toBeTruthy();
   });
 });
@@ -87,7 +126,7 @@ describe('several LRUs that publish one definition', () => {
   it('keep the row of ADC-C when it is disconnected, and that of ADC-L as it was', () => {
     open(cut().d);
     const c = within(row('ADC-C.AirData_Status'));
-    for (const fcc of ['FCC-2', 'FCC-3']) expect(c.getByRole('button', { name: new RegExp(`^${fcc} subscribes ADC-C\\.AirData_Status, pending: no wiring carries it`) }).textContent).toContain('pending');
+    for (const fcc of ['FCC-2', 'FCC-3']) expect(c.getByRole('button', { name: new RegExp(`^${fcc} subscribes ADC-C\\.AirData_Status, pending: no wiring carries it`) }).className).toContain('pending');
     const l = within(row('ADC-L.AirData_Status'));
     for (const fcc of ['FCC-1', 'FCC-2']) expect(l.getByRole('button', { name: new RegExp(`^${fcc} subscribes ADC-L\\.AirData_Status on CAN-A`) })).toBeTruthy();
     expect(row('ADC-C.AirData_Status').textContent).toContain('CAN-B');

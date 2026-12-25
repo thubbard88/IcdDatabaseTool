@@ -2,6 +2,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { realizationText } from '../src/webview/lib/sources';
+import type { Project } from '../src/webview/model/types';
 import { formatAnswers, openFormat1, sameOrder } from './formatAnswers';
 import { toFiles } from './present';
 
@@ -33,6 +35,24 @@ const withoutError = (answers: Record<string, unknown>) => ({
   delays: JSON.parse(JSON.stringify(answers.delays, (k, x: unknown) => (['errorProblem', 'errorGap', 'errorProvisional', 'spacingMs'].includes(k) || (k === 'error' && 'worstCapped' in (x as object)) ? undefined : x))) as unknown,
 });
 
+/**
+ * A realization went by its ID, and goes by its message and bus now (#252). Both sides are put in the words of today, so that all
+ * else is compared as it was recorded. The ID, which is given beside the name now, is left out.
+ */
+const byName = (answers: Record<string, unknown>, p: Project): Record<string, unknown> => {
+  const all = new Map(p.realizations.flatMap((r) => [r, ...r.frames].map((x) => [x.id, realizationText(p, r)])));
+  const whole = p.realizations.map((r) => [`${r.id} on ${r.bus}`, realizationText(p, r)]);
+  const ID = String.raw`(ICD-PHY-[\w-]+?)`;
+  const say = (text: string) => whole.reduce((t, [was, now]) => t.replaceAll(was, now), text
+    .replace(new RegExp(`^${ID} on (.+) has no sender\\.$`), 'It has no sender on $2.').replace(new RegExp(`^${ID} on (.+) reaches no subscriber\\.$`), 'It reaches no subscriber on $2.')
+    .replace(new RegExp(` \\(${ID}\\)(?=")`, 'g'), '')
+    .replace(new RegExp(`is already used by ${ID} on this bus`, 'g'), (t, id: string) => `is already used by ${all.get(id) ?? t}`)
+    .replace(new RegExp(`Hz in ${ID}, slower`, 'g'), (t, id: string) => `Hz in ${all.get(id) ?? t}, slower`));
+  const walk = (v: unknown, k = ''): unknown => (typeof v === 'string' ? (k === 'label' && all.get(v)) || say(v) : Array.isArray(v) ? v.map((x) => walk(x))
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([key]) => key !== 'record' && (key !== 'about' || 'kind' in v)).map(([key, x]) => [key, walk(x, key)])) : v);
+  return { ...answers, checks: walk(answers.checks), routing: walk(answers.routing) };
+};
+
 /** Another folder and its answers, kept outside the repository, can be compared as well. */
 const own = process.env.FORMAT1_FOLDER;
 const cases: [string, string, string][] = [
@@ -41,9 +61,10 @@ const cases: [string, string, string][] = [
 ];
 
 describe.each(cases)('the %s folder in format 1', (_name, dir, file) => {
-  const before = withoutError(answers(file)) as Record<string, unknown>;
-  const raw = answersNow(openFormat1(folder(dir)));
-  const now = withoutError(raw) as Record<string, unknown>;
+  const opened = openFormat1(folder(dir));
+  const before = byName(withoutError(answers(file)), opened);
+  const raw = answersNow(opened);
+  const now = byName(withoutError(raw), opened);
   it('gives no error in the value', () => {
     expect(JSON.stringify(raw.delays)).not.toContain('worstCapped');
   });
@@ -54,6 +75,6 @@ describe.each(cases)('the %s folder in format 1', (_name, dir, file) => {
     expect(now[kind]).toEqual(before[kind]);
   });
   it('gives the same of everything once it is saved in the present form and opened again', () => {
-    expect(withoutError(answersNow(openFormat1(toFiles(openFormat1(folder(dir))))))).toEqual(before);
+    expect(byName(withoutError(answersNow(openFormat1(toFiles(openFormat1(folder(dir)))))), opened)).toEqual(before);
   });
 });

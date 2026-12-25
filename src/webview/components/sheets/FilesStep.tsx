@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
-import { NONE, NOT_IN_IT } from '../../lib/sheets/columns';
+import { INFO, NONE, NOT_IN_IT } from '../../lib/sheets/columns';
 import { filesOf, withFiles } from '../../lib/sheets/draft';
 import { readFile, type ReadFile } from '../../lib/sheets/files';
 import { infoOf } from '../../lib/sheets/mapping';
 import { plural } from '../../lib/routing';
 import { controlId, problemOf } from '../guided/fields';
 import { Panel } from '../ui';
-import { SaveTemplate } from './SheetPanel';
+import { SaveTemplate } from './SheetExport';
 import type { StepProps } from './ImportSheets';
 
 export function FilesStep({ draft, edit, problems }: StepProps) {
@@ -15,6 +15,8 @@ export function FilesStep({ draft, edit, problems }: StepProps) {
   const [busy, setBusy] = useState(false);
   const files = filesOf(draft);
   const info = files && infoOf(files);
+  // Of a file from here: the rows below the headings, without the sheet that says what it is.
+  const holds = info ? files!.flatMap((f) => f.grids.map((g) => [f.as ?? g.name, g.rows.length - 1] as const)).filter(([name, n]) => n > 0 && name !== INFO) : [];
   const errors = [...problemOf(problems, 'file'), ...(failed ? [failed] : [])];
   const take = async (chosen: File[]) => {
     setBusy(true);
@@ -44,12 +46,14 @@ export function FilesStep({ draft, edit, problems }: StepProps) {
           {files && (
             <>
               <p className="as-gap">{info ? `Written by ${info.made ?? 'ICD Workbench'}: ${info.baseline ? `baseline ${info.baseline}` : 'a working copy'}${info.revision ? `, revision ${info.revision}` : ''}.` : 'Not written by ICD Workbench. The next step proposes what its columns are.'}</p>
-              <ul className="as-list">{files.flatMap((f) => f.grids.map((g, i) => <li key={f.sum + i}>{g.name}: {plural(g.rows.length, 'row')} with something in {g.rows.length === 1 ? 'it' : 'them'}{g.hidden ? ', hidden in the workbook' : ''}{f.as ? `, read as ${f.as}` : ''}</li>))}</ul>
+              {info ? (
+                <details><summary>{plural(holds.length, 'sheet')} with something in {holds.length === 1 ? 'it' : 'them'}</summary><ul className="as-list">{holds.map(([name, n]) => <li key={name}>{name}: {plural(n, 'row')}</li>)}</ul></details>
+              ) : <ul className="as-list">{files.flatMap((f) => f.grids.map((g, i) => <li key={f.sum + i}>{g.name}: {plural(g.rows.length, 'row')} with something in {g.rows.length === 1 ? 'it' : 'them'}{g.hidden ? ', hidden in the workbook' : ''}{f.as ? `, read as ${f.as}` : ''}</li>))}</ul>}
             </>
           )}
         </Panel>
         <Panel title="To start from an empty workbook">
-          <p>The template has every sheet and column, and explains each of them.</p>
+          <p>The template explains every sheet and column in it. It has none for interfaces and for messages that several LRUs share. For those, export a project that has them, such as the example with redundant LRUs, and change the file.</p>
           <div className="as-gap"><SaveTemplate /></div>
         </Panel>
       </div>

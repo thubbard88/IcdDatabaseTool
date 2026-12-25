@@ -64,18 +64,35 @@ Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus tha
 
 A source that comes in at the wrong port is not delivered either. With ADC-S on CAN-A and CAN2 of FCC-1 not wired, Checks reports: "FCC-1 takes it for Air data 2 at CAN2 only, and it would arrive at CAN1, on CAN-A. Wire CAN2 of FCC-1 to CAN-A."
 
+## Take one out
+
+Open the LRU on **Devices** and press **Delete ADC-S**. A review says what goes with it: its use of the interface, its wiring, its messages and where they are sent, what it receives, its software variables, and its connectors. It also names each LRU that loses a source, and what Checks will report then. **Confirm delete** does all of it in one step, which Undo takes back.
+
+The interface and the message definition stay, as the other LRUs use them. So do the variables of a receiver that lost its source. Clear those on **Software**, or give them another source.
+
+If something else still needs the LRU, such as a discrete link to another LRU, nothing is deleted. The review names it, with a link to where you settle it.
+
 ## Change the message for all
 
-In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 is enough.
+In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 of the way by hand is enough.
 
-1. On **Messages**, open `AirData_Status`. At revision 1.2 press **New revision**, and call it 1.3. Nothing uses it yet.
+**Upgrade step by step** does all of it as one edit. It is on the page of the message, and on **Devices** at an interface that sends or receives it.
+
+1. Say what changes: a new revision with other values, or a revision that is there already. Signals and layout are changed on **Messages**. **Change signals or layout on Messages** goes there, and **Back to the draft** comes back.
+2. Look over the interfaces. A new revision of each is proposed, or a working one that is there. If LRUs have that one already, they change too, and the step names them.
+3. Tick the LRUs that move. If a receiver is not ticked and could not read what it gets, it is named.
+4. Look over the changes, bus loads and findings, and press **Apply to working copy**. One Undo takes all of it back. Nothing is released.
+
+LRUs without an interface are not part of it. The same by hand:
+
+1. On **Messages**, open `AirData_Status`. At revision 1.2 press **New revision**, and call it 1.3. Nothing uses it yet, and **Next steps** on the same page lists what is left, with links. A step goes from the list once it is done.
 2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, press **Preview the change**, and then **Change**. The preview says how many installations, transmissions and subscriptions it reaches, what it does to the load of each bus, and which findings of Checks come or go. Here it reaches none, as nobody sends 1.3 yet.
 3. On **Devices**, open **ADC-500 air data** in the list under **Interfaces**. Make a new revision there too, press **Edit**, and let it send `AirData_Status` 1.3. **Preview changes** and then **Change** puts it in.
 4. Do the same with **FCC-700 air data**. Let both inputs accept 1.3, *besides* 1.2.
-5. Move the receivers first: at the new revision of FCC-700 air data press **Move LRUs to it**. FCC-1 to FCC-4 are ticked already, so press **Upgrade 4 LRUs**. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. Before you apply it, you see what changes at each LRU, and which findings of Checks are open after it.
+5. Move the receivers first: at the new revision of FCC-700 air data press **Upgrade LRUs**. FCC-1 to FCC-4 are ticked already, so press **Upgrade 4 LRUs**. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. If you begin with the ADCs, the review warns you and names the receivers that do not accept 1.3 yet. Before you apply it, you see what changes at each LRU, and which findings of Checks are open after it.
 6. Look at **Checks**. That the message is now "Sent faster than required" is a note. When all is well, press **Release** at the new revisions of the interfaces. That releases the message definitions they use as well.
 
-You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. This is also the way to change signals and layout, which the form in step 2 does not have.
+You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. If 1.3 is in work by then, **Change 1.3, which is in work** comes first and changes nothing else in it. A new revision beside it would be made from 1.2, without what is new in 1.3. This is also the way to change signals and layout, which the form in step 2 does not have.
 
 What an upgrade keeps: wiring, CAN IDs that are set for one LRU, who reads whom, and all IDs.
 
@@ -83,13 +100,31 @@ What an upgrade keeps: wiring, CAN IDs that are set for one LRU, who reads whom,
 
 There are two ways, for two different needs.
 
-**One value of one LRU**, such as its CAN ID: open its message and press **Set for ADC-C**, or press **Set values** on the page of ADC-C. The screens then show the value with the words "set here" and what the definition says, and **Use 0x18F** takes it back. Only what the interface allows can be set.
+**One value of one LRU**, such as its CAN ID: open its message and press **Set ID or rate for ADC-C only**, or press **Set values** on the page of ADC-C. The screens then show the value with the words "set here" and what the definition says, and **Use 0x18F** takes it back. Only what the interface allows can be set.
 
-**Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Move LRUs to it**, and take the ticks off the other two. On the page of ADC-C, **Upgrade…** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
+**Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Upgrade LRUs**, and take the ticks off the other two. On the page of ADC-C, **Upgrade LRUs** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
 
 - "FCC-2 does not accept this revision of ADC-C.AirData_Status at Air data 2."
 - "FCC-3 does not accept this revision of ADC-C.AirData_Status at Air data 1."
 - As a warning, for as long as they differ: "The LRUs of ADC do not all have the same interface and hardware."
+
+## Take an interface from a supplier
+
+An interface can go from one project to others as a file, a *library package*. It holds one released revision, with its messages, signals and LRU types, and the revisions it was made from.
+
+To export one, open the interface under **Interfaces** on **Devices** and press **Export** at a released revision. The first time, enter the name of the supplier. Save the project afterwards: it remembers a name for its packages, by which the next version is recognised. The file names no people. The requirements that messages and signals name are left out, unless you tick the box for them.
+
+To import one, press **Import package** and choose the file. Nothing changes yet. You see what is new, what the project has already, and what stands in the way:
+
+- **In conflict**: the project has a record with the same library ID or name, and it says something else. The line says what differs.
+- **Missing**: something the interface needs is not in the file.
+- **Does not fit**: the parts of the file contradict each other.
+
+One such line stops the whole import. Otherwise press **Import**. It is one step for **Undo**, and it only adds. All LRUs stay on the revision they have, and so do your baselines.
+
+When a newer version comes, import it in the same way. Before you do, the preview says which routes, bus loads, delays, software variables and generated files would change if the LRUs on the older revision moved. Then press **Upgrade LRUs** at the new revision, and tick those that should move.
+
+The hash of a package shows whether the file was damaged. It does not show who made it, so take files only from where you trust. The design is in [supplier-libraries.md](design/supplier-libraries.md).
 
 ## When a wire is cut
 
@@ -108,12 +143,13 @@ Another source for an input is chosen on the page of the FCC, under **Needs**, w
 ## Where to find it
 
 - **Side bar.** **Message definitions** and **Interfaces** open to their revisions, and each revision to the LRUs and messages that use it. Messages of the same name show who sends them: `AirData_Status  ADC-L · ICD-MSG-0201`. A project with no interface, and with no definition that two LRUs send, has the side bar it always had.
-- **Find Object.** Type `AirData_Status ADC-C` for the message of ADC-C, or the name or ID of an interface, a definition or a revision.
+- **Find Object.** Type `AirData_Status ADC-C` for the message of ADC-C, or the name or ID of an interface, a definition or a revision. A software variable that is for one of the sources names it: "Variable of FCC-1 from ADC-1 for [Calibrated Airspeed]".
 - **Signals** and **Timing** name the source wherever several LRUs send the same message. Each source has its own delay, and one that does not arrive is listed as not delivered.
 - **The page of an LRU** begins with a drawing, **Connections**: each port with its bus, and the LRUs it exchanges messages with there. A port without a wire, and a message that does not arrive, are shown in it.
 - **Software** has a variable for each source that an LRU reads. Where one does not say which source it is for, **It is from ADC-L** settles it, and **All are from ADC-L** settles several at once.
-- **Changes** says a change once, with everybody it is for: "1.3 · rate, for ADC-L, ADC-C, ADC-R", or "FCC-2: Air data 2" with the source before and after.
+- **Changes** says a change once, with everybody it is for: "1.3 · Rate, for ADC-L, ADC-C, ADC-R", or "FCC-2: Air data 2" with the source before and after.
 - **Philosophy** has a drawing of the four words.
+- **Import and export**, on Baselines, writes workbooks and CSV files with sheets for definitions, interfaces and their revisions. See [spreadsheet.md](spreadsheet.md#shared-definitions-and-interfaces).
 
 ## What is not possible yet
 

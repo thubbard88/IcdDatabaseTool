@@ -96,7 +96,7 @@ describe('a release, step by step', () => {
     expect(now.saved.baselines[0]).toMatchObject({ label: '2.4', revision: 'r118' });
     expect(now.dirty).toBe(false);
     press('Close');
-    expect(title()).toBe('Baselines and export');
+    expect(title()).toBe('Baselines');
   });
 
   it('makes MATLAB files for Simulink when that is asked for', async () => {
@@ -113,6 +113,22 @@ describe('a release, step by step', () => {
     const text = atob(disk.get('icd-release-2.4-r118/simulink/icd_lru_FCC_A.m')!);
     expect(text).toContain(now.saved.baselines[0].checksum);
     expect(atob(disk.get('icd-release-2.4-r118/release-manifest.csv')!)).toContain('simulink/icd_lru_FCC_A.m,included,');
+  });
+
+  it('makes files for simulation when that is asked for', async () => {
+    const { disk } = hosted(complete());
+    await open();
+    toReview();
+    expect(page()).not.toContain('icd-simulation.json');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Files for simulation/ }));
+    expect(page()).toContain('simulation/icd-simulation-lru-FCC-A.json');
+    press('Choose a folder');
+    await screen.findByText(/^\/out/);
+    press('Release 2.4 and save');
+    await screen.findByText(/The package is complete/);
+    expect(JSON.parse(atob(disk.get('icd-release-2.4-r118/simulation/icd-simulation.json')!)).source).toMatchObject({ kind: 'baseline', label: '2.4', checksum: now.saved.baselines[0].checksum });
+    expect(atob(disk.get('icd-release-2.4-r118/release-manifest.csv')!)).toContain('simulation/icd-simulation-lru-FCC-A.json,included,');
+    expect(screen.getByRole('table', { name: 'Results' }).textContent).toContain('simulation/icd-simulation-lru-FCC-A.jsonWritten');
   });
 
   it('writes no file while the release cannot be stored', async () => {
@@ -158,7 +174,7 @@ describe('a release, step by step', () => {
     press('Go to step 3');
     expect(screen.getAllByText('Missing, blocks the release').length).toBeGreaterThan(0);
     fireEvent.click(within(screen.getByRole('main')).getAllByRole('link', { name: /Approvals on Baselines/ })[0]);
-    expect(title()).toBe('Baselines and export');
+    expect(title()).toBe('Baselines');
     act(() => now.update((p) => p.approvals.reduce((q, role) => approve(q, candidateOf(q), role, 'someone', NOW).project, p)));
     press('Back to the draft');
     expect(title()).toBe('Check the approvals');
@@ -234,7 +250,7 @@ describe('a release, step by step', () => {
     press('Cancel draft');
     press('Discard the draft');
     expect([now.project === p, now.edits, releaseGuide.current()]).toEqual([true, 0, undefined]);
-    expect(title()).toBe('Baselines and export');
+    expect(title()).toBe('Baselines');
   });
 
   it('opens by its address, as from the Command Palette', async () => {

@@ -3,17 +3,21 @@ import type { ScreenProps } from '../App';
 import { Hint } from '../components/Hint';
 import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { FrameAddress } from '../components/FrameAddress';
+import { SimulationExport } from '../components/SimulationExport';
 import { SimulinkExport } from '../components/SimulinkExport';
+import { useArrival } from '../components/useArrival';
 import { WireCodecs } from '../components/WireCodecs';
 import { HINTS } from '../lib/hints';
 import { carriesChannels } from '../lib/protocols';
-import { Go } from '../lib/router';
-import { busByName } from '../lib/routing';
+import { Go, showRecord } from '../lib/router';
+import { busByName, messageById } from '../lib/routing';
+import { isShared, publishedBy } from '../lib/sources';
 import { useProject } from '../model/store';
 import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../lib/codegen';
 import { payloadBuses, sharedPayloads } from '../lib/codePayloads';
 import { BUILTIN_TEMPLATES, defaultTemplate, isBuiltin, PAYLOAD_TEMPLATES, type CodeLanguage, type CodeTemplate } from '../lib/codeTemplates';
 import { renderTemplate, tryRender } from '../lib/jinja';
+import { UntilChecked } from '../components/UntilChecked';
 
 const MAX_UPLOAD = 256 * 1024;
 
@@ -39,7 +43,9 @@ const USES: [name: string, holds: ReactNode][] = [
   ['Filters', <span className="mono">upper, lower, snake, length</span>],
 ];
 
-export function Code({ param }: ScreenProps) {
+export function Code({ param, target }: ScreenProps) {
+  const files = useArrival<HTMLDivElement>(target, target?.show === 'files');
+  const simulation = useArrival<HTMLDivElement>(target, target?.show === 'simulation');
   const { project } = useProject();
   const buses = codegenBuses(project);
   const [busPick, setBus] = useState<string>(() => (param && buses.some((b) => b.name === param) ? param : buses[0]?.name ?? ''));
@@ -77,6 +83,8 @@ export function Code({ param }: ScreenProps) {
     // The banner is added here, so a custom template cannot leave it out.
     return r.error ? r : { ...r, output: headerBanner(header) + r.output };
   }, [cur.text, header, part, lang]);
+  /** The titles go into files too, and name the source of a shared definition only. */
+  const fromWhom = (id: string) => { const m = messageById(project, id); const from = m && !isShared(project, id) && publishedBy(project, m); return from ? ` from ${from}` : ''; };
   const at = busByName(project, bus);
   const analog = !!at && carriesChannels(at);
   const ready = (part ?? header).ready;
@@ -144,7 +152,7 @@ export function Code({ param }: ScreenProps) {
       <section className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 36px' }}>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Bus or link</div>
-          <PickOne label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); setLost(undefined); say(''); }} />
+          <PickOne label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); showRecord(v); setLost(undefined); say(''); }} />
         </div>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Language</div>
@@ -211,7 +219,7 @@ export function Code({ param }: ScreenProps) {
           </Panel>
         </div>
         <div style={{ flex: '1 1 480px', minWidth: 0 }}>
-          <Panel title="Generated header" actions={<button type="button" className={ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{ready ? 'Copy header' : 'Copy incomplete draft'}</button>}>
+          <Panel title="Generated header" actions={<UntilChecked><button type="button" className={ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{ready ? 'Copy header' : 'Copy incomplete draft'}</button></UntilChecked>}>
             {parts.length ? (
               <div style={{ marginBottom: 8 }}>
                 <PickOne label="File" options={[headerFileName(bus, lang), ...parts.map((h) => h.file)]} value={part?.file ?? headerFileName(bus, lang)} onChange={(v) => { setFile(v); say(''); }} />
@@ -242,7 +250,7 @@ export function Code({ param }: ScreenProps) {
             <tbody>
               {header.definitions.map((d) => (
                 <tr key={d.frameId}>
-                  <th scope="row"><Go to="messages" param={d.messageId}>{d.title}</Go><div className="mono muted" style={{ fontWeight: 400 }}>{d.frameId}</div></th>
+                  <th scope="row"><Go to="messages" param={d.messageId}>{d.title}{fromWhom(d.messageId)}</Go><div className="mono muted" style={{ fontWeight: 400 }}>{d.frameId}</div></th>
                   <td><span className={'badge ' + { included: 'ok', draft: 'error', omitted: 'warn', blocked: 'error' }[d.state]}>{{ included: 'Included', draft: 'Draft only', omitted: 'Left out', blocked: 'Blocked' }[d.state]}</span></td>
                   <td>{analog ? 'None' : <FrameAddress frameId={d.frameId} />}</td>
                   <td>{d.notes.length ? d.notes.join(' ') : <span className="muted">—</span>}</td>
@@ -256,7 +264,8 @@ export function Code({ param }: ScreenProps) {
 
       <WireCodecs bus={bus} />
 
-      <SimulinkExport />
+      <div ref={files} tabIndex={-1}><SimulinkExport /></div>
+      <div ref={simulation} tabIndex={-1}><SimulationExport /></div>
 
       <Panel title="What a template can use">
         <div className="scroll-x">

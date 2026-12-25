@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { connectionsOf } from '../../lib/connections';
 import { publishOutput, setValue } from '../../lib/instances/installations';
-import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, isReached, sourceLabel, sourcesFor, type Needed, type Sent } from '../../lib/instances/installed';
+import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent } from '../../lib/instances/installed';
 import { inTurn } from '../../lib/instances/sharedEdit';
 import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
@@ -9,7 +9,9 @@ import { configurable, definitionRevision, deviceName, deviceOf, interfaceRevisi
 import type { InstanceView } from '../../lib/instances/view';
 import { rateOn } from '../../lib/rateOn';
 import { Go, type Target } from '../../lib/router';
+import { arrivalAt, sourceText } from '../../lib/routeCause';
 import { busScreen, list } from '../../lib/routing';
+import { leaving } from '../../lib/openEdits';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
@@ -18,6 +20,7 @@ import { InstallationValues } from './InstallationValues';
 import { UpgradeReview } from './UpgradeReview';
 import { ValueFrom } from './ValueFrom';
 import './installation.css';
+import { useChanged, useUnapplied } from '../Unapplied';
 
 type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
@@ -48,7 +51,7 @@ export function Installation({ view, project, device, target }: { view: Instance
     <>
       <Panel
         title={own && owner ? <Go to="devices" target={{ interface: owner.id, revision: own.id }}>Interface {own.name} {own.label}</Go> : 'Interface'} note={type?.name}
-        actions={owner && owner.revisions.length > 1 && <button type="button" className="btn" aria-expanded={upgrading} onClick={() => setUpgrading(!upgrading)}>Upgrade…</button>}
+        actions={owner && owner.revisions.length > 1 && <button type="button" className="btn" aria-expanded={upgrading} onClick={() => setUpgrading(!upgrading)}>Upgrade LRUs</button>}
       >
         <div className="stack">
           <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
@@ -56,7 +59,7 @@ export function Installation({ view, project, device, target }: { view: Instance
           {own?.state === 'working' && <p className="secondary">{own.label} is a working revision. An edit of it changes every LRU that uses it.</p>}
           <div className="row">
             <span>{x.redundancy ? <>Redundancy group {x.redundancy.group}, channel {x.redundancy.channel}</> : <span className="muted">In no redundancy group</span>}</span>
-            <button type="button" className="btn" aria-expanded={labelling} onClick={() => setLabelling(!labelling)}>{x.redundancy ? 'Change group' : 'Set group'}</button>
+            <button type="button" className="btn" aria-expanded={labelling} onClick={() => leaving(() => setLabelling(!labelling), 'group')}>{x.redundancy ? 'Change group' : 'Set group'}</button>
           </div>
           {labelling && <GroupForm key={name} device={x} onCancel={() => setLabelling(false)} onSet={(to) => { if (run((d) => setRedundancy(d, device, to), 'Group changed.')) setLabelling(false); }} />}
           <Problems title="Nothing was changed" problems={failed} />
@@ -72,6 +75,7 @@ export function Installation({ view, project, device, target }: { view: Instance
 function GroupForm({ device, onSet, onCancel }: { device: InstalledDevice; onSet: (x: InstalledDevice['redundancy']) => void; onCancel: () => void }) {
   const [group, setGroup] = useState(device.redundancy?.group ?? '');
   const [channel, setChannel] = useState(device.redundancy?.channel ?? '');
+  useUnapplied('group', 'Redundancy group', useChanged([group, channel]));
   const go = (e: FormEvent) => { e.preventDefault(); onSet({ group, channel }); };
   return (
     <form className="callout stack" aria-label="Redundancy group" onSubmit={go} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}>
@@ -134,7 +138,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
                   <th scope="row">
                     {again ? <span className="sr-only">{what?.name}</span> : <><Go to="messages" param={m.id}>{what?.name ?? m.id}</Go> <span className="muted">{what?.label}</span></>}
                     <div className="mono muted">{r?.id ?? m.id}</div>
-                    {r && !again && configurable(design, m).some((c) => c !== 'layout') && <button type="button" className="btn inst-small" aria-label={`Set values of ${what?.name}`} aria-expanded={setting === m.id} onClick={() => setSetting(setting === m.id ? undefined : m.id)}>Set values</button>}
+                    {r && !again && configurable(design, m).some((c) => c !== 'layout') && <button type="button" className="btn inst-small" aria-label={`Set values of ${what?.name}`} aria-expanded={setting === m.id} onClick={() => leaving(() => setSetting(setting === m.id ? undefined : m.id), 'installation')}>Set values</button>}
                     {!output && !again && (
                       <div className="row"><span className="error">Not an output of its interface</span>
                         {free.filter((o) => o.definition === m.definition || design.definitions.some((x) => [o.definition, m.definition].every((y) => x.revisions.some((z) => z.id === y)))).map((o) => (
@@ -214,11 +218,15 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
   const button = useRef<HTMLButtonElement>(null);
   const name = deviceName(design, device);
   const label = input?.name ?? 'No input';
-  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined) : [];
-  const near = options.filter((m) => isReached(design, device, input!.id, m.id));
-  const far = options.filter((m) => !near.includes(m));
-  const option = (m: (typeof options)[number]) => <option key={m.id} value={m.id}>{sourceLabel(design, m)}</option>;
-  const start = (id: string) => { setPicked(''); setChoosing(choosing === id ? undefined : id); };
+  // Each row has a form of its own.
+  const key = `source${uid}`;
+  useUnapplied(key, `Source of ${label}`, choosing !== undefined && picked !== '');
+  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined).map((m) => ({ m, arrival: arrivalAt(project, m.id, name, input) })) : [];
+  const near = options.filter((x) => x.arrival.by.length);
+  const far = options.filter((x) => !x.arrival.by.length);
+  const missed = far.find((x) => x.m.id === picked)?.arrival;
+  const option = ({ m, arrival }: (typeof options)[number]) => <option key={m.id} value={m.id}>{sourceText(sourceLabel(design, m), arrival)}</option>;
+  const start = (id: string) => leaving(() => { setPicked(''); setChoosing(choosing === id ? undefined : id); }, key);
   const stop = () => { setChoosing(undefined); button.current?.focus(); };
   const assign = () => {
     const m = messageOf(design, picked);
@@ -277,10 +285,11 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
                 <select id={uid} autoFocus value={picked} onChange={(e) => setPicked(e.target.value)}>
                   <option value="">Choose…</option>
                   {near.map(option)}
-                  {far.length > 0 && <optgroup label="LRUs that are not on its bus">{far.map(option)}</optgroup>}
+                  {far.length > 0 && <optgroup label="Cannot be delivered as it is wired">{far.map(option)}</optgroup>}
                 </select>
                 <button type="button" className="btn primary" disabled={!picked} onClick={assign}>Use this source</button>
                 <button type="button" className="btn" onClick={stop}>Cancel</button>
+                {missed && <p className="warn" role="status" style={{ flexBasis: '100%' }}>It cannot be delivered: {missed.why}. {missed.detail}</p>}
               </div>
             )}
           </td>

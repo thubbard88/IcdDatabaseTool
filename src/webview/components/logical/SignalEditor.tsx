@@ -6,6 +6,7 @@ import { useProject } from '../../model/store';
 import type { Signal } from '../../model/types';
 import { Ask } from './Ask';
 import { SignalChange, wayText } from './SignalChange';
+import { applied, leaving } from '../../lib/openEdits';
 
 /**
  * Edits, replaces or deletes a signal. Which of the first two depends on whether it is committed. `onMoved` is told where
@@ -17,8 +18,10 @@ export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', 
   const asker = useRef<HTMLElement | null>(null);
   const fixed = fixedIn(p, s.id);
   const start = (what: typeof open, from: HTMLElement) => {
-    asker.current = from;
-    setOpen(open === what ? undefined : what);
+    leaving(() => {
+      asker.current = from;
+      setOpen(open === what ? undefined : what);
+    }, 'signal');
   };
   const close = () => {
     setOpen(undefined);
@@ -39,7 +42,7 @@ export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', 
         </div>
       </div>
 
-      {open === way && <SignalChange key={way} signal={s} onClose={close} onDone={(id) => (id === s.id ? close() : onMoved(id))} />}
+      {open === way && <SignalChange key={way} signal={s} onClose={close} onDone={(id) => { if (id === s.id) return close(); applied('signal'); onMoved(id); }} />}
       {open === 'delete' && (
         <Ask
           title={`Delete ${s.name}?`} refused={`${s.name} cannot be deleted`} references={signalReferences(p, s.id)} action="Confirm deletion" onCancel={close}

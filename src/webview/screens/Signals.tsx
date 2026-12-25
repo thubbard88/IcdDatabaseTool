@@ -1,4 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AddButtons } from '../components/AddButtons';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
 import { ChangeRate } from '../components/changeRate/ChangeRate';
@@ -13,6 +14,7 @@ import { FramePlace } from '../components/frame/FramePlace';
 import { Hint } from '../components/Hint';
 import { RichText } from '../components/RichText';
 import { ChipGroup, Columns, Id, KeyValue, Page, Panel, Stat } from '../components/ui';
+import { FILES } from '../lib/files';
 import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
 import { beginRate, CHANGE_RATE } from '../lib/changeRateSession';
@@ -20,11 +22,11 @@ import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
 import { Go, navigate, select } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
-  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace, userOf,
+  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace, userOf, whyFound,
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
 import { carriedBy } from '../lib/signalPlaces';
-import { messageText, messageTexts } from '../lib/sources';
+import { calledWithSource, messageText, messageTexts } from '../lib/sources';
 import { SignalSources } from '../components/SignalSources';
 import { useView } from '../lib/useView';
 import { shade } from '../lib/shade';
@@ -39,8 +41,10 @@ import { hasDelay } from '../lib/endToEndDelay';
 import { DelayOutcome } from '../components/timing/Status';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
+import { leaving } from '../lib/openEdits';
 import type { Project, Signal, SoftwareMapping } from '../model/types';
 import './signals/signals.css';
+import { useChanged, useUnapplied } from '../components/Unapplied';
 
 const num = (v: number | undefined, unit: string) => (v === undefined ? undefined : `${v} ${unit}`);
 const rate = (s: Signal) => (s.onChange ? 'On change' : num(s.rateHz, 'Hz'));
@@ -128,8 +132,12 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
             {unnamed === 0 ? 'Software names complete' : `Fill ${unnamed} missing software names`}
           </button>
           <Go to="requirements" className="btn">Generated requirements</Go>
-          <button ref={addButton} type="button" className="btn" aria-expanded={adding} title="Adds the definition to the catalogue without a message or a bus" onClick={() => setAdding(!adding)}>Definition only</button>
-          <button type="button" className="btn primary" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'signals' }, { view })}>New signal</button>
+          <Go to="baselines" param={FILES} className="btn">Import and export</Go>
+          <AddButtons
+            what="signal" full="Its definition, message, route and place in a frame, step by step" quick="Only its definition, without a message or a bus"
+            open={adding} quickRef={addButton} onQuick={() => leaving(() => setAdding(!adding), 'signal')}
+            onFull={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'signals' }, { view })}
+          />
         </div>
       </div>
       {held && <p className="callout warn">{held}</p>}
@@ -140,13 +148,14 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
           onCreate={(form) => {
             const id = nextSignalId(project);
             update((p) => addSignal(p, form));
+            setAdding(false);
             navigate('signals', id);
           }}
         />
       )}
       <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
         <CatalogueToolbar
-          search={view.search} placeholder="Name, ID, unit, message, device or bus" onSearch={(search) => setView({ ...view, search })}
+          search={view.search} placeholder="Name, ID, unit, message, device, bus or software variable" onSearch={(search) => setView({ ...view, search })}
           groups={GROUPS} group={view.group} onGroup={(group) => setView({ ...view, group })}
         >
           <ChipGroup label="Show" options={STATUSES.map((x) => ({ value: x.value, label: `${x.label} ${counts[x.value]}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
@@ -164,7 +173,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
                 <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No signals yet.' : <>No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
-                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} place={place} selected={r.signal.id === selected} tab={place === tab} />; })}</GroupRows>
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} why={whyFound(r, view.search)} place={place} selected={r.signal.id === selected} tab={place === tab} />; })}</GroupRows>
               ))}
             </tbody>
           </table>
@@ -175,13 +184,14 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
 }
 
 /** Memoized, so that choosing a row draws two of them and not every one. */
-const SignalRow = memo(function SignalRow({ row: r, place, selected, tab }: { row: CatalogueRow; place: string; selected: boolean; tab: boolean }) {
+const SignalRow = memo(function SignalRow({ row: r, why, place, selected, tab }: { row: CatalogueRow; why?: string; place: string; selected: boolean; tab: boolean }) {
   const s = r.signal;
   return (
     <tr {...rowProps(s.id, place, selected, tab)}>
       <th scope="row">
         <button type="button" className={'sig-link' + (r.status === 'Retired' ? ' retired' : '')} onClick={() => navigate('signals', s.id)}>{s.name}</button>
         <div><Id>{s.id}</Id></div>
+        {why && <div className="muted" style={{ overflowWrap: 'anywhere' }}>{why}</div>}
       </th>
       <td>{s.type}{s.unit ? <span className="muted"> · {s.unit}</span> : null}</td>
       <td>{rate(s) ?? <span className="muted">—</span>}</td>
@@ -409,6 +419,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
   /** The row a stored mapping is shown in. One that names no source is in the row that has it. */
   const shownIn = new Map(trace.software.flatMap((u) => (u.mapping ? [[u.mapping, rowOf(u)] as const] : [])));
   const [draft, setDraft] = useState<Draft>();
+  useUnapplied('software', 'Software names', useChanged(draft));
   /** What Suggest names did, until the boxes change again. */
   const [said, setSaid] = useState('');
   const edit = (next: Draft | undefined) => { setDraft(next); setSaid(''); };
@@ -473,7 +484,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
               {trace.software.map((u) => (
                 <tr key={rowOf(u)}>
                   <th scope="row"><Go to="devices" param={u.device}>{u.device}</Go>{u.source !== undefined && <div className="muted">from {u.source}</div>}</th>
-                  <td>{u.roles.join(', ')}<div className="muted">{u.messages.map((m) => m.name).join(', ')}</div></td>
+                  <td>{u.roles.join(', ')}<div className="muted">{(u.messages.length > 1 ? messageTexts(project, u.messages) : u.messages.map((m) => m.name)).join(', ')}</div></td>
                   {draft ? MAP_FIELDS.map((f) => (
                     <td key={f.key}>
                       <input
@@ -519,6 +530,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
 function Description({ signal }: { signal: Signal }) {
   const { update } = useProject();
   const [draft, setDraft] = useState<string>();
+  useUnapplied('description', 'Description', useChanged(draft));
   const editing = draft !== undefined;
   const save = () => {
     const text = (draft ?? '').trim();
@@ -600,7 +612,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
         <span className="sig-arrow" aria-hidden="true">→</span>
         <div className="sig-node">
           <div className="label">Message</div>
-          <Go to="messages" param={impl.message.id}>{impl.message.name}</Go>
+          <Go to="messages" param={impl.message.id}>{calledWithSource(project, impl.message)}</Go>
           <div className="mono muted">{impl.message.id}</div>
         </div>
         <span className="sig-arrow" aria-hidden="true">→</span>

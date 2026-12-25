@@ -24,19 +24,19 @@ declare const __ICD_COMMIT__: string | undefined;
 const COMMIT = typeof __ICD_COMMIT__ === 'string' ? __ICD_COMMIT__ : '';
 
 /** What each option is called in the manifest and by the command line tool. An option without a name here does not pass the type check, as verification would not know of it. */
-const NAMES: Record<keyof ReleaseOptions, string> = { mode: 'members', codecs: 'codecs', simulink: 'simulink' };
+const NAMES: Record<keyof ReleaseOptions, string> = { mode: 'members', codecs: 'codecs', simulink: 'simulink', simulation: 'simulation' };
 const CODEC: Record<keyof CodecChoice, string> = { outOfRange: 'codec-out-of-range', label: 'codec-label', python: 'codec-python', wireshark: 'codec-wireshark' };
 /** What each can be. The first is what it is when nothing is said. */
-const OPTIONS: Record<string, string[]> = { [NAMES.mode]: ['values', 'raw'], [NAMES.codecs]: ['no', 'yes'], [CODEC.outOfRange]: ['refuse', 'clip'], [CODEC.label]: ['sent', 'number'], [CODEC.python]: ['no', 'yes'], [CODEC.wireshark]: ['no', 'yes'], [NAMES.simulink]: ['no', 'yes'] };
-export const optionsOf = ({ mode, codecs, simulink }: ReleaseOptions): Record<string, string> => ({
-  [NAMES.mode]: mode, [NAMES.codecs]: codecs ? 'yes' : 'no', ...(codecs ? { [CODEC.outOfRange]: codecs.outOfRange, [CODEC.label]: codecs.label, [CODEC.python]: codecs.python ? 'yes' : 'no', [CODEC.wireshark]: codecs.wireshark ? 'yes' : 'no' } : {}), [NAMES.simulink]: simulink ? 'yes' : 'no',
+const OPTIONS: Record<string, string[]> = { [NAMES.mode]: ['values', 'raw'], [NAMES.codecs]: ['no', 'yes'], [CODEC.outOfRange]: ['refuse', 'clip'], [CODEC.label]: ['sent', 'number'], [CODEC.python]: ['no', 'yes'], [CODEC.wireshark]: ['no', 'yes'], [NAMES.simulink]: ['no', 'yes'], [NAMES.simulation]: ['no', 'yes'] };
+export const optionsOf = ({ mode, codecs, simulink, simulation }: ReleaseOptions): Record<string, string> => ({
+  [NAMES.mode]: mode, [NAMES.codecs]: codecs ? 'yes' : 'no', ...(codecs ? { [CODEC.outOfRange]: codecs.outOfRange, [CODEC.label]: codecs.label, [CODEC.python]: codecs.python ? 'yes' : 'no', [CODEC.wireshark]: codecs.wireshark ? 'yes' : 'no' } : {}), [NAMES.simulink]: simulink ? 'yes' : 'no', [NAMES.simulation]: simulation ? 'yes' : 'no',
 });
 /** The other way round. `wrong` says what is not known here, or has no effect. */
 export function readOptions(said: Record<string, string>): { options: ReleaseOptions; wrong: string[] } {
   const of = (name: string) => (Object.hasOwn(said, name) && OPTIONS[name].includes(said[name]) ? said[name] : OPTIONS[name][0]);
   const codecs = of(NAMES.codecs) === 'yes' ? { codecs: { outOfRange: of(CODEC.outOfRange), label: of(CODEC.label), ...(of(CODEC.python) === 'yes' ? { python: true } : {}), ...(of(CODEC.wireshark) === 'yes' ? { wireshark: true } : {}) } as CodecChoice } : {};
   return {
-    options: { mode: of(NAMES.mode) as StructMode, ...codecs, simulink: of(NAMES.simulink) === 'yes' },
+    options: { mode: of(NAMES.mode) as StructMode, ...codecs, simulink: of(NAMES.simulink) === 'yes', simulation: of(NAMES.simulation) === 'yes' },
     wrong: Object.entries(said).flatMap(([name, value]) => (!Object.hasOwn(OPTIONS, name) ? [`There is no option ${name}. There is ${Object.keys(OPTIONS).join(', ')}.`]
       : !OPTIONS[name].includes(value) ? [`The option ${name} can be ${OPTIONS[name].join(' or ')}, not "${value}".`]
         : name.startsWith('codec-') && !codecs.codecs ? [`The option ${name} needs codecs=yes.`] : [])),

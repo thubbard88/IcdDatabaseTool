@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AddButtons } from '../components/AddButtons';
 import type { ScreenProps } from '../App';
 import { AddLru } from '../components/addLru/AddLru';
 import { Combine } from '../components/combine/Combine';
@@ -17,6 +18,7 @@ import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { OneTypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { ReplaceLru } from '../components/replaceLru/ReplaceLru';
+import { FILES } from '../lib/files';
 import { ADD_LRU, beginLru } from '../lib/addLruSession';
 import { beginCombine, COMBINE_LRUS } from '../lib/combineSession';
 import { INSTALL_LRU } from '../lib/installLruSession';
@@ -29,15 +31,18 @@ import { typeFromDevice } from '../lib/interfaces';
 import type { InstanceView } from '../lib/instances/view';
 import { rateOn } from '../lib/rateOn';
 import { rename } from '../lib/rename';
-import { Go, navigate, select, type Target } from '../lib/router';
+import { INTERFACE_EDIT, Go, navigate, select, type Target } from '../lib/router';
 import { busScreen, deviceById, list, plural, publishersOf, receiversOn } from '../lib/routing';
 import { delayFaults, faultSentence, samplingFaults } from '../lib/inputFaults';
 import { DEFAULT_METHOD, methodChoice, samplingMethods, setDeviceSampling } from '../lib/sampling';
+import { calledWithSource } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device } from '../model/types';
+import { leaving } from '../lib/openEdits';
+import { NEW_INTERFACE } from '../components/instances/InterfaceEditor';
 
 /** What was just done to a device, said until it is undone or another page is opened. */
 interface Done { id: string; made: boolean; was?: string }
@@ -52,7 +57,8 @@ export function Devices({ param, target }: ScreenProps) {
   const typesOpen = showTypes || !!target?.type || target?.show === 'types';
   // Open from the start where there are any, as they are half of the page then.
   const [showInterfaces, setShowInterfaces] = useState<boolean>();
-  const interfacesOpen = !!target?.interface || (showInterfaces ?? instances.design.interfaces.length > 0);
+  const interfacesOpen = !!target?.interface || target?.show === 'interfaces' || (showInterfaces ?? instances.design.interfaces.length > 0);
+  const interfaces = useArrival<HTMLDivElement>(target, target?.show === 'interfaces');
   const [last, setLast] = useState<Done>();
   const [lastParam, setLastParam] = useState(param);
   // A finding about one port names it as "FCC-A CAN-1".
@@ -83,15 +89,22 @@ export function Devices({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Device catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open a device by its name to edit its ports, identity, sampling and power.">
-        <button type="button" className="btn" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => { setShowInterfaces(!interfacesOpen); if (target?.interface) navigate('devices'); }}>Interfaces</button>
-        <button type="button" className="btn" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => { setShowTypes(!typesOpen); if (target?.type || target?.show === 'types') navigate('devices'); }}>LRU types</button>
-        <button type="button" className="btn" aria-expanded={adding} title="Only its name, title and LRU type" onClick={() => { setLast(undefined); setAdding(!adding); }}>New device</button>
-        <button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button>
-        <button type="button" className="btn primary" title="Its hardware, ports, wiring and sampling, step by step" onClick={() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); }}>Add LRU</button>
+        <Go to="baselines" param={FILES} className="btn">Import and export</Go>
+        <AddButtons
+          what="LRU" full="Its hardware, ports, wiring and sampling, step by step" quick="Only its name, title and LRU type, without wiring"
+          open={adding} onQuick={() => leaving(() => { setLast(undefined); setAdding(!adding); }, 'device')}
+          onFull={() => leaving(() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); })}
+        />
       </PageHead>
+      <div className="row" role="group" aria-labelledby="one-kind">
+        <span id="one-kind" className="secondary">LRUs of one kind</span>
+        <button type="button" className="btn fold" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => leaving(() => { setShowInterfaces(!interfacesOpen); if (target?.interface || target?.show === 'interfaces') select(undefined); }, NEW_INTERFACE, INTERFACE_EDIT)}>Interfaces</button>
+        <button type="button" className="btn fold" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => leaving(() => { setShowTypes(!typesOpen); if (target?.type || target?.show === 'types') navigate('devices'); }, 'type')}>LRU types</button>
+        <button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button>
+      </div>
       {said}
-      {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setLast({ id, made: true }); navigate('devices', id); }} />}
-      {interfacesOpen && <Interfaces view={instances} selected={target?.interface} revision={target?.revision} onSelect={(id, revision) => { setShowInterfaces(true); select(id === undefined ? undefined : { interface: id, revision }); }} />}
+      {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setAdding(false); setLast({ id, made: true }); navigate('devices', id); }} />}
+      {interfacesOpen && <div ref={interfaces} tabIndex={-1}><Interfaces view={instances} selected={target?.interface} revision={target?.revision} onSelect={(id, revision) => { setShowInterfaces(true); select(id === undefined ? undefined : { interface: id, revision }); }} /></div>}
       <DeviceCatalogue key={target?.type} view={view} onView={setView} showTypes={typesOpen} typeId={target?.type} arrived={target?.show === 'types' ? target : undefined} selected={target?.device} />
     </Page>
   );
@@ -106,7 +119,8 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
   const renameButton = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<TypeDraft>();
   const [asking, setAsking] = useState<'delete' | 'rename'>();
-  const ask = (what: 'delete' | 'rename') => { onDone(undefined); setAsking(asking === what ? undefined : what); };
+  const ask = (what: 'delete' | 'rename') => leaving(() => { onDone(undefined); setAsking(asking === what ? undefined : what); }, 'rename');
+  useEffect(() => { if (target?.show === 'delete') setAsking('delete'); }, [target]);
   // A link that names this LRU as a receiver is about how it samples what it receives.
   useEffect(() => {
     if (!target?.receiver || target.receiver !== id) return;
@@ -164,7 +178,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
       </div>
       {said}
       {asking === 'rename' && <Rename kind="devices" name={id} onCancel={() => { setAsking(undefined); renameButton.current?.focus(); }} onRename={renamed} />}
-      {asking === 'delete' && <DeleteDevice id={id} onCancel={() => setAsking(undefined)} onDeleted={() => { onDone({ id, made: false }); navigate('devices'); }} />}
+      {asking === 'delete' && <DeleteDevice view={instances} device={device} onCancel={() => setAsking(undefined)} onDeleted={() => { onDone({ id, made: false }); navigate('devices'); }} />}
       <Columns
         main={
           <>
@@ -196,11 +210,11 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                       return (
                         <tr key={m.id + bus}>
                           <th scope="row">
-                            <div><Go to="messages" param={m.id}>{m.name}</Go></div>
+                            <div><Go to="messages" param={m.id}>{calledWithSource(project, m)}</Go></div>
                             <div><Id>{m.id}</Id></div>
                           </th>
                           <td><span className="mono" style={{ color: pub ? 'var(--accent)' : 'var(--warn)' }}>{pub ? 'PUB' : 'SUB'}</span></td>
-                          <td>{bus ? <Go to={busScreen(project, bus)} param={bus}>{bus}</Go> : <Go to="topology" param={m.id} target={pub ? { publisher: id } : { receiver: id }} aria-label={`${m.name} on no bus: show on Topology`}>No bus</Go>}</td>
+                          <td>{bus ? <Go to={busScreen(project, bus)} param={bus}>{bus}</Go> : <Go to="topology" param={m.id} target={pub ? { publisher: id } : { receiver: id }} aria-label={`${calledWithSource(project, m)} on no bus: show on Topology`}>No bus</Go>}</td>
                           <td>{bus ? rateOn(project, m.id, bus) : 'None'}</td>
                           <td>{others.length ? others.join(', ') : 'None'}</td>
                         </tr>

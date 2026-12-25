@@ -132,14 +132,14 @@ describe('from Devices', () => {
   });
   it('still has the quick way', () => {
     open(hardware());
-    press('New device');
+    press('Quick add: basics only');
     expect(screen.getByRole('button', { name: 'Create device' })).toBeTruthy();
   });
 });
 
 describe('from a signal that names an LRU nobody has defined', () => {
   const nameIt = () => {
-    press('New signal');
+    press('Add signal');
     type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Minimum update rate, Hz', '20');
     next();
     press('Create a message');
@@ -150,7 +150,7 @@ describe('from a signal that names an LRU nobody has defined', () => {
     const p = hardware();
     open(p, ['signals']);
     nameIt();
-    press('Define HMU-1 step by step');
+    press('Add HMU-1');
     expect(title()).toBe('Name the LRU and its hardware');
     expect(value('Name')).toBe('HMU-1');
     // It may well get another name.
@@ -182,7 +182,7 @@ describe('from a signal that names an LRU nobody has defined', () => {
     const p = hardware();
     open(p, ['signals']);
     nameIt();
-    press('Define HMU-1 step by step');
+    press('Add HMU-1');
     act(() => navigate('signals', 'add-signal'));
     expect(screen.getByText('This draft waits for the LRU')).toBeTruthy();
     press('Go to the LRU');
@@ -215,12 +215,12 @@ describe('closing the workbench', () => {
   };
   it('keeps both the signal and the LRU it waits for', async () => {
     await start(hardware());
-    press('New signal');
+    press('Add signal');
     type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Minimum update rate, Hz', '20');
     next();
     press('Create a message');
     type('Short name of the LRU', 'HMU-1'); press('Add as receiver');
-    press('Define HMU-1 step by step');
+    press('Add HMU-1');
     describeIt();
     const last = posted.filter((m) => m.type === 'signalDraft').at(-1)!;
     const text = last.type === 'signalDraft' ? last.text! : '';

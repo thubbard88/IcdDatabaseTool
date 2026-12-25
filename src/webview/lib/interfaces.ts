@@ -8,6 +8,7 @@ import { connectorFor } from './pins';
 import { busVariant, commonRates, endpointsOf, gaps, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint, portsDiffer, sharedProtocols, variantAsked } from './ports';
 import { busProtocols, carriesChannels, carriesLevels, defaultsOf, portFits, portRule, protocolNames, valueOf, withBusTypes } from './protocols';
 import { busByName, carrierBuses, deviceById, list, messageById, realizationsOf, roleOf, type RoutingIssue } from './routing';
+import { messageText } from './sources';
 import { keepRemoved, nextId } from './usedIds';
 
 /**
@@ -247,7 +248,7 @@ export function routeChanges(p: Project, next: Project): RouteChange[] {
     const [before, after] = [statusOf(p, message.id, receiver), statusOf(next, message.id, receiver)];
     const lost = was.filter((b) => !now.includes(b));
     const gained = now.filter((b) => !was.includes(b));
-    return before !== after || lost.length || gained.length ? [{ messageId: message.id, name: message.name, receiver, before, after, lost, gained }] : [];
+    return before !== after || lost.length || gained.length ? [{ messageId: message.id, name: messageText(next, message), receiver, before, after, lost, gained }] : [];
   });
 }
 

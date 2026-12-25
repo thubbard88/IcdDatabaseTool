@@ -310,7 +310,7 @@ describe('store inside the extension', () => {
     const { Shell } = await import('../src/webview/App');
     render(<ProjectProvider><Shell /></ProjectProvider>);
     fromHost({ type: 'project', project: sampleProject(), folder: '/data/icd' });
-    fromHost({ type: 'action', action: 'add', kind: 'device' });
+    fromHost({ type: 'action', action: 'quick', kind: 'device' });
     await settle();
     expect(screen.getByRole('button', { name: 'Create device' })).toBeTruthy();
     fromHost({ type: 'action', action: 'delete', kind: 'device', param: 'ADC-1' });
@@ -341,9 +341,9 @@ describe('store inside the extension', () => {
     expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: /A429-TX3/ })).toBeTruthy();
     fromHost({ type: 'navigate', screen: 'messages', param: 'ICD-MSG-0142', target: { realization: 'ICD-PHY-0302' } });
-    expect(screen.getByRole('link', { name: 'Messages', current: 'page' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Messages', current: 'page' })[0]).toBeTruthy();
     expect(document.body.textContent).toContain('ICD-PHY-0302');
     fromHost({ type: 'navigate', screen: 'not-a-screen' });
-    expect(screen.getByRole('link', { name: 'Messages', current: 'page' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Messages', current: 'page' })[0]).toBeTruthy();
   });
 });

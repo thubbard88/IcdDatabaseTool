@@ -25,6 +25,8 @@ import { Go, navigate } from '../lib/router';
 import { deviceById, messageById, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { AnalogChannel, Bus, Project, Realization } from '../model/types';
+import { calledWithSource } from '../lib/sources';
+import { leaving } from '../lib/openEdits';
 
 /** Starts afresh for each link followed and each data folder opened. */
 export function Analog({ param, target }: ScreenProps) {
@@ -108,7 +110,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
   return (
     <>
       <div className="io-bar">
-        <button ref={addButton} type="button" className="btn primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add analog link</button>
+        <button ref={addButton} type="button" className="btn primary" aria-expanded={adding} onClick={() => leaving(() => setAdding(!adding), 'analog')}>Add analog link</button>
       </div>
       {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { setAdding(false); pick(x.name.trim()); apply((q) => addAnalogLink(q, x), `Added ${x.name.trim()} as a draft. Its electrical figures are not stated yet.`); }} />}
       <p role="status" className={said ? 'secondary' : 'sr-only'} style={said ? { fontSize: 13, margin: 0 } : undefined}>{said}</p>
@@ -121,7 +123,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
             {links.map((b) => {
               const n = p.realizations.filter((r) => r.bus === b.name).reduce((k, r) => k + channelsOf(p, r).length, 0);
               return (
-                <button key={b.name} type="button" className="an-link" aria-pressed={b.name === bus?.name} onClick={() => pick(b.name)}>
+                <button key={b.name} type="button" className="an-link" aria-pressed={b.name === bus?.name} onClick={() => leaving(() => pick(b.name), 'field', 'rename')}>
                   <strong>{b.name}</strong><span className="secondary" style={{ fontSize: 13 }}>{plural(n, 'channel')}{b.draft ? ', draft' : ''}</span>
                 </button>
               );
@@ -129,8 +131,8 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
           </div>
           <div className="an-main">
             {!bus ? <Panel><p className="muted">Choose a link to see its channels.</p></Panel> : (
-              <Panel title={`Channels on ${bus.name}`} actions={<span className="row"><Go to="topology" param={bus.name} aria-label={`Show ${bus.name} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><button type="button" className="btn" aria-label={`Rename link ${bus.name}`} aria-expanded={renaming === bus.name} onClick={() => { setDone(); setRenaming(renaming === bus.name ? undefined : bus.name); }}>Rename link</button><button type="button" className="btn danger" aria-label={`Delete link ${bus.name}`} aria-expanded={!!about && !about.channel} onClick={(e) => ask(e, { bus: bus.name })}>Delete link</button></span>}>
-                {realizations.length ? <ChannelTable project={p} realizations={realizations} selected={channel?.id} onPick={(id, field) => pick(bus.name, id, field)} /> : (
+              <Panel title={`Channels on ${bus.name}`} actions={<span className="row"><Go to="topology" param={bus.name} aria-label={`Show ${bus.name} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><button type="button" className="btn" aria-label={`Rename link ${bus.name}`} aria-expanded={renaming === bus.name} onClick={() => leaving(() => { setDone(); setRenaming(renaming === bus.name ? undefined : bus.name); }, 'rename')}>Rename link</button><button type="button" className="btn danger" aria-label={`Delete link ${bus.name}`} aria-expanded={!!about && !about.channel} onClick={(e) => ask(e, { bus: bus.name })}>Delete link</button></span>}>
+                {realizations.length ? <ChannelTable project={p} realizations={realizations} selected={channel?.id} onPick={(id, field) => leaving(() => pick(bus.name, id, field), 'rename', ...(field || id !== channel?.id ? ['field'] : []))} /> : (
                   <p className="muted">This link carries nothing.</p>
                 )}
                 {realizations.flatMap((r) => openSignals(p, r).map((s) => (
@@ -158,15 +160,17 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
   const message = messageById(p, r.messageId);
   const [open, setOpen] = useState<string | undefined>(field);
   const [chosen, setChosen] = useState(receiver);
-  const editing: Editing = { open, onOpen: setOpen, onSet: (side, key, value) => update((q) => setAnalogField(q, c.id, side, key, value)) };
+  /** Another field takes the place of the one that is open. */
+  const show = (field: string) => { if (field !== open) leaving(() => setOpen(field), 'field'); };
+  const editing: Editing = { open, onOpen: (field) => (field ? show(field) : setOpen(undefined)), onSet: (side, key, value) => update((q) => setAnalogField(q, c.id, side, key, value)) };
   const end = c.receivers.find((x) => x.device === chosen) ?? c.receivers[0];
   const ports = (device: string) => (deviceById(p, device)?.ports ?? []).filter((x) => x.bus === bus.name).map((x) => x.name);
   const findings = useMemo(() => [...analogChecks(p).findings, ...analogChains(p)].filter((f) => f.id.slice(f.id.indexOf(':') + 1).split('/')[0] === c.id), [p, c.id]);
   const free = openReceivers(p, r, c);
   const result = end && analogDelay(p, { channel: c, realization: r, bus, message, signal }, end);
   const unit = signal?.unit ? ` ${signal.unit}` : '';
-  const accuracy: ReactNode = !signal ? 'not known' : signal.accuracy === undefined ? <NotStated label="the accuracy of the signal" onClick={() => setOpen('accuracy')} /> : (
-    <>±{signal.accuracy}{unit} {accuracyFixed(p, signal.id) ? <Go to="signals" param={signal.id}>Open the signal</Go> : <button type="button" className="an-edit" onClick={() => setOpen('accuracy')}>Change</button>}</>
+  const accuracy: ReactNode = !signal ? 'not known' : signal.accuracy === undefined ? <NotStated label="the accuracy of the signal" onClick={() => show('accuracy')} /> : (
+    <>±{signal.accuracy}{unit} {accuracyFixed(p, signal.id) ? <Go to="signals" param={signal.id}>Open the signal</Go> : <button type="button" className="an-edit" onClick={() => show('accuracy')}>Change</button>}</>
   );
 
   return (
@@ -176,7 +180,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
         actions={<button type="button" className="btn danger" aria-expanded={deleting} onClick={onDelete}>Delete channel</button>}
       >
         <p className="secondary" style={{ marginBottom: 12, fontSize: 13 }}>
-          {signal ? <Go to="signals" param={signal.id}>Signal</Go> : <span className="error">Its signal is not in the project.</span>}{message && <> in <Go to="messages" param={message.id}>{message.name}</Go></>}. Select a value to change it.
+          {signal ? <Go to="signals" param={signal.id}>Signal</Go> : <span className="error">Its signal is not in the project.</span>}{message && <> in <Go to="messages" param={message.id}>{calledWithSource(p, message)}</Go></>}. Select a value to change it.
         </p>
         {findings.length > 0 && <ul className="an-notes" aria-label="Findings" style={{ margin: '0 0 14px', listStyle: 'none', padding: 0 }}>{findings.map((f) => <li key={f.id}><Level level={f.level} /> {f.text}{f.actual && !f.text.includes(f.actual) ? ` ${f.actual}.` : ''}{f.expected ? ` Needs ${f.expected}.` : ''}</li>)}</ul>}
         <div className="an-ends">
@@ -186,7 +190,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
           </div>
           <div>
             <h3>Link: {bus.name}</h3><p className="muted">Between the ends</p>
-            <FieldGroups side="channel" name={c.id} node={c} groups={channelFields(c, signal?.unit ?? '')} editing={editing} />
+            <FieldGroups side="channel" name={signal?.name ?? c.id} node={c} groups={channelFields(c, signal?.unit ?? '')} editing={editing} />
             <span className="with-hint" style={{ marginTop: 8 }}><label style={{ display: 'flex', gap: 8, fontSize: 13 }}><input type="checkbox" checked={!!bus.draft} onChange={(e) => update((q) => setBusDraft(q, bus.name, e.target.checked))} /> Draft link</label><Hint of={HINTS.draft} /></span>
           </div>
           {c.receivers.map((e) => (
@@ -208,12 +212,12 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
       {!end || !result ? <Panel><p className="warn">This channel has no receiver, so there is no error or delay to work out.</p></Panel> : (
         <>
           {c.receivers.length > 1 && <ChipGroup label="Receiver to work out" options={c.receivers.map((x) => x.device)} value={end.device} onChange={setChosen} />}
-          <TransferPanel c={c} r={end} signal={signal} onField={setOpen} />
-          <BudgetPanel c={c} r={end} signal={signal} onField={setOpen} accuracy={accuracy} />
+          <TransferPanel c={c} r={end} signal={signal} onField={show} />
+          <BudgetPanel c={c} r={end} signal={signal} onField={show} accuracy={accuracy} />
           {open === 'accuracy' && signal && <Panel><FieldForm field={ACCURACY} name={signal.name} value={signal.accuracy} onCancel={() => setOpen(undefined)} onApply={(v) => { update((q) => setAccuracy(q, signal.id, v as number | undefined)); setOpen(undefined); }} /></Panel>}
-          <Panel title={`Delay to ${end.device}`} actions={<Go to="timing">All paths on Timing</Go>}><AnalogTerms result={result} onField={setOpen} /></Panel>
-          <FilterPanel c={c} r={end} signal={signal} onField={setOpen} />
-          <ReadingPanel c={c} r={end} signal={signal} onField={setOpen} />
+          <Panel title={`Delay to ${end.device}`} actions={<Go to="timing">All paths on Timing</Go>}><AnalogTerms result={result} onField={show} /></Panel>
+          <FilterPanel c={c} r={end} signal={signal} onField={show} />
+          <ReadingPanel c={c} r={end} signal={signal} onField={show} />
         </>
       )}
     </>

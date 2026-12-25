@@ -6,6 +6,7 @@ import { saveFile } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Panel, Stat } from '../ui';
+import { UntilChecked } from '../UntilChecked';
 
 /** The one change to requirement IDs that keep their meaning: what it does, the old and new IDs, and afterwards what each was called. */
 
@@ -72,7 +73,7 @@ function Review({ project, onApply, onClose }: { project: Project; onApply: () =
       )}
       <div className="row">
         {!problem && <button type="button" className="btn primary" onClick={onApply}>Change the IDs</button>}
-        {!problem && <button type="button" className="btn" onClick={() => saveFile(FILE, idCsv(project, rows))}>Export old and new IDs as CSV</button>}
+        {!problem && <UntilChecked><button type="button" className="btn" onClick={() => saveFile(FILE, idCsv(project, rows))}>Export old and new IDs as CSV</button></UntilChecked>}
         <button type="button" className="btn" onClick={onClose}>Not now</button>
       </div>
     </Panel>
@@ -105,7 +106,7 @@ export function RequirementIds() {
       <p ref={said} tabIndex={-1} role="status" style={{ flex: '1 1 320px', margin: 0 }}>
         {done ? 'The IDs are changed. Undo takes this back. Commit and save it so that everyone gets the same IDs.' : 'This project had other requirement IDs before. Find Object and the search below find a requirement by its old ID too.'}
       </p>
-      <button type="button" className="btn" onClick={() => saveFile(FILE, idCsv(project, idRows(project)))}>Export old and new IDs as CSV</button>
+      <UntilChecked><button type="button" className="btn" onClick={() => saveFile(FILE, idCsv(project, idRows(project)))}>Export old and new IDs as CSV</button></UntilChecked>
     </div>
   );
 }

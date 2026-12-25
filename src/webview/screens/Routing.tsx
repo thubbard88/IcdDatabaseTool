@@ -1,34 +1,33 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { CatalogueToolbar } from '../components/CatalogueControls';
 import { EDITING } from '../components/inspector/RouteProperties';
 import { openPanel, useOwnRow } from '../components/inspector/rows';
 import { BulkRoles, ConfirmRole } from '../components/routing/EditBar';
 import { MatrixGrid, MOST_PICKED, type MatrixHandle } from '../components/routing/MatrixGrid';
-import { FamilyCell, RoleCell, RoleChoice } from '../components/routing/RoleCell';
+import { FamilyCell, MARKS, RoleCell, RoleChoice } from '../components/routing/RoleCell';
 import { SourceBar } from '../components/routing/SourceBar';
-import { ChipGroup, Page, PageHead, Panel } from '../components/ui';
+import { ChipGroup, Page, PageHead } from '../components/ui';
 import { beginMessage } from '../lib/addMessageSession';
 import { connectionsOf } from '../lib/connections';
-import { calledIn, membersOf, type Family } from '../lib/instances/families';
+import { membersOf, type Family } from '../lib/instances/families';
 import { publishOwn, roleProblems, setRolesAt, stepFor, type Step } from '../lib/instances/roles';
 import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
 import { cellKey, consequences, roleLabel, type RoleCellId } from '../lib/roleEdit';
 import { enterPanel, NARROW } from '../lib/panel';
 import { openTarget, type Inspected } from '../lib/routeTarget';
+import { arrivalAt } from '../lib/routeCause';
 import { byLink, cameBack, Go, select as selectRoute } from '../lib/router';
 import { rolesOf } from '../lib/lookup';
 import { busesOf, carrierBuses, deviceById, list, messageById, plural, realizationsOf, roleOf, routingIssues } from '../lib/routing';
 import { arrangeMessages, DEFAULT_MATRIX_VIEW, deviceTexts, findDevices, isLarge, matrixRows, passesFilter, unfiltered, withFamilies, type MatrixEntry, type MatrixView, type MessageGroup } from '../lib/routingMatrix';
+import { calledWithSource } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../model/types';
 
-const LEDE =
-  'Each message with each device: who publishes, who subscribes, and on which bus. Under a subscription is whether hardware and wiring deliver it. ' +
-  'Select a cell to see its route. Nothing changes in Review. Under Edit you choose None, Publish or Subscribe. ' +
-  'A role never wires anything: it is pending, with a dashed border, until wiring carries the message. Topology shows what is still to be wired.';
+const LEDE = 'Who publishes and who subscribes to each message, and whether it is delivered. Select a cell for its route.';
 
 type Mode = 'review' | 'edit';
 const MODES: { value: Mode; label: string }[] = [{ value: 'review', label: 'Review' }, { value: 'edit', label: 'Edit' }];
@@ -52,6 +51,20 @@ function AfterRole({ project: p, messageId, device, name }: { project: Project; 
       <Go to="topology" param={m.id} target={role === 'P' ? { publisher: device } : { receiver: device }}>Show on Topology</Go>
       {!buses.length && <> · <Go to="devices" param={device}>Wire the ports of {device}</Go></>}
     </p>
+  );
+}
+
+/** What the letters, borders and marks stand for. */
+function Legend({ detailed }: { detailed: boolean }) {
+  return (
+    <span className="matrix-legend" role="note" aria-label="Legend">
+      <span><b className="role-mark pub"><span>{detailed ? 'PUB' : 'P'}</span></b> publishes</span>
+      <span><b className="role-mark sub"><span>{detailed ? 'SUB' : 'S'}</span></b> subscribes</span>
+      <span><b className="role-mark sub pending"><span>{detailed ? 'SUB' : 'S'}</span></b> pending: no wiring carries it</span>
+      {detailed
+        ? <span>Realized: hardware and wiring deliver it. Not confirmed: that rests on capabilities nobody has defined.</span>
+        : MARKS.map((x) => <span key={x.mark}><b className={x.tone}>{x.mark}</b> {x.says}</span>)}
+    </span>
   );
 }
 
@@ -79,6 +92,7 @@ export function Routing({ param, target }: ScreenProps) {
   const [mode, setMode] = useState<Mode>('review');
   const editing = mode === 'edit';
   const members = useMemo(() => membersOf(design), [design]);
+  const called = useCallback((m: Message) => calledWithSource(project, m), [project]);
   const recordAt = (c: RoleCellId) => ({ messageId: c.messageId, device: deviceById(project, c.device)?.uid ?? c.device });
   /** The view with nothing in the way of a message, the heading of its definition included. */
   const showing = (v: MatrixView, messageId?: string): MatrixView => ({ ...unfiltered(v), folded: v.folded.filter((id) => id !== members.get(messageId ?? '')?.family.id) });
@@ -222,7 +236,7 @@ export function Routing({ param, target }: ScreenProps) {
   // Typing stays quick: the boxes follow the keys and the matrix catches up. A cleared search counts at once, for links.
   const [lateSearch, lateDevices] = [useDeferredValue(view.search), useDeferredValue(view.deviceSearch)];
   const [forMessages, forDevices] = [view.search && lateSearch, view.deviceSearch && lateDevices];
-  const { bus, protocol, subsystem, device, openOnly, withRole, group, transposed, folded } = view;
+  const { bus, protocol, subsystem, device, openOnly, withRole, group, transposed, detailed, folded } = view;
   const rows = useMemo(() => matrixRows(project), [project]);
   const texts = useMemo(() => deviceTexts(project), [project]);
   const groups = useMemo(
@@ -238,7 +252,7 @@ export function Routing({ param, target }: ScreenProps) {
     // A device stays when the role just taken away was its only one.
     return found.filter((d) => used.has(d.id) || d.id === changed?.device);
   }, [project, device, texts, forDevices, withRole, messages, changed]);
-  const viewKey = JSON.stringify([bus, protocol, subsystem, device, openOnly, withRole, forMessages, forDevices, group, transposed]);
+  const viewKey = JSON.stringify([bus, protocol, subsystem, device, openOnly, withRole, forMessages, forDevices, group, transposed, detailed]);
 
   const inView = useMemo(() => {
     const [ms, ds] = [new Set(messages.map((m) => m.id)), new Set(devices.map((d) => d.id))];
@@ -272,7 +286,7 @@ export function Routing({ param, target }: ScreenProps) {
     else setTooMany(next.size);
   };
 
-  const nameOf = (id: string) => { const m = messageById(project, id); return m ? calledIn(members, m) : id; };
+  const nameOf = (id: string) => { const m = messageById(project, id); return m ? called(m) : id; };
   const problems = useMemo(() => design && ((cells: RoleCellId[], role: Role) => roleProblems(design, cells.map(recordAt), role)), [design, project]);
   /** How many LRUs a device reads the message of this one from as well. */
   const sourcesAt = (m: Message, device: string) => members.get(m.id)?.family.messages.filter((id) => roleOf(project, id, device) === 'S').length;
@@ -295,8 +309,8 @@ export function Routing({ param, target }: ScreenProps) {
   const cellOf = (m: Message, d: Device, tabIndex: number) => {
     const role = roleOf(project, m.id, d.id);
     const cell = { messageId: m.id, device: d.id };
-    if (choosing?.messageId === m.id && choosing.device === d.id) return <RoleChoice message={m} name={calledIn(members, m)} device={d} role={role} onChoose={(r) => choose(cell, r)} onCancel={(focusBack) => (focusBack ? back(cell) : setChoosing(undefined))} />;
-    return <RoleCell message={m} device={d} role={role} buses={role ? carrierBuses(project, m.id, d.id) : []} route={role === 'S' ? routeOf(m.id, d.id) : undefined} tabIndex={tabIndex} compact={large} name={calledIn(members, m)} sources={role === 'S' ? sourcesAt(m, d.id) : undefined} />;
+    if (choosing?.messageId === m.id && choosing.device === d.id) return <RoleChoice message={m} name={called(m)} device={d} role={role} onChoose={(r) => choose(cell, r)} onCancel={(focusBack) => (focusBack ? back(cell) : setChoosing(undefined))} />;
+    return <RoleCell message={m} device={d} role={role} buses={role ? carrierBuses(project, m.id, d.id) : []} route={role === 'S' ? routeOf(m.id, d.id) : undefined} tabIndex={tabIndex} compact={large} detailed={detailed} name={called(m)} sources={role === 'S' ? sourcesAt(m, d.id) : undefined} />;
   };
   const shownIssues = large && !allIssues ? issues.slice(0, FIRST) : issues;
   const protocols = [...new Set(project.buses.map((b) => b.protocol))];
@@ -311,9 +325,9 @@ export function Routing({ param, target }: ScreenProps) {
         : `${issues.length} open checks`;
 
   const choice = (label: string, key: 'bus' | 'protocol' | 'subsystem' | 'device', every: string, options: { value: string; label?: string }[]) => (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span className="muted">{label}</span>
-      <select value={view[key]} onChange={(e) => set({ [key]: e.target.value })} style={{ padding: 8 }}>
+    <label className="field">
+      <span>{label}</span>
+      <select value={view[key]} onChange={(e) => set({ [key]: e.target.value })}>
         <option value="">{every}</option>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label ?? o.value}</option>)}
       </select>
@@ -322,127 +336,108 @@ export function Routing({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Publish / subscribe matrix" lede={LEDE}>
+      <PageHead title="Routing: publish / subscribe matrix" lede={LEDE}>
         <button type="button" className="btn primary" title="Its signals, its route and its frames, step by step" onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'routing' }, at?.device ? { publisher: at.device } : undefined)}>{at?.device ? `Add message from ${at.device}` : 'Add message'}</button>
         <Go to="topology" style={{ fontSize: 14 }}>See it on Topology</Go>
-        <div style={{ display: 'flex', gap: 18, fontSize: 13, alignItems: 'center' }}>
-          <div className="row">
-            <span className="mono" style={{ padding: '2px 8px', borderRadius: 3, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 500 }}>PUB</span>
-            publishes
-          </div>
-          <div className="row">
-            <span className="mono" style={{ padding: '1px 8px', borderRadius: 3, border: '1px solid var(--warn)', color: 'var(--warn)' }}>SUB</span>
-            subscribes
-          </div>
-          <div className="row">
-            <span className="mono" style={{ padding: '1px 8px', borderRadius: 3, border: '1px dashed var(--warn)', color: 'var(--warn)' }}>SUB</span>
-            pending
-          </div>
-        </div>
       </PageHead>
 
       {target?.finding && <p style={{ fontSize: 13 }}><Go to="checks" target={{ finding: target.finding }}>Back to the finding</Go></p>}
-      <div role="status">{done ? done.holds(project) && <p className="callout">{done.text}</p> : changed && <AfterRole project={project} {...changed} name={nameOf(changed.messageId)} />}</div>
+      {/* Empty, it takes no room. It has to be there before it says something, to be read out. */}
+      <div role="status" className={done?.holds(project) || (!done && changed) ? undefined : 'sr-only'}>{done ? done.holds(project) && <p className="callout">{done.text}</p> : changed && <AfterRole project={project} {...changed} name={nameOf(changed.messageId)} />}</div>
       {!at && notes.map((n) => <p key={n} className="callout warn" role="status">{n}</p>)}
 
-      <div className="cols">
-        <section className="panel main" style={{ padding: '12px 18px 14px' }}>
-          <div>
-            <div className="row" style={{ marginBottom: 12, fontSize: 13 }}>
-              <ChipGroup label="Mode" options={MODES} value={mode} onChange={(m) => { dropEdit(); setMode(m); }} />
-              <span id="matrix-keys" className={editing ? 'warn' : 'muted'}>
-                {editing
-                  ? 'Press a cell to choose its role, Escape to leave it. Shift with a click or the arrow keys, and Ctrl or Cmd with a click or Space, select several cells.'
-                  : 'Nothing can be changed here. Press a cell, or move with the arrow keys, to see its route.'}
-              </span>
-            </div>
-            <CatalogueToolbar
-              label="Search messages" search={view.search} placeholder="Name, ID, subsystem, signal, bus or device" onSearch={(search) => set({ search })}
-              groups={GROUPS} group={group} onGroup={(g) => set({ group: g })}
-            >
-              <label className="field" style={{ flex: '1 1 220px' }}>
-                <span>Search devices</span>
-                <input type="search" value={view.deviceSearch} placeholder="Name, title, type, bus or message" onChange={(e) => set({ deviceSearch: e.target.value })} />
-              </label>
-              <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>Devices as rows</button>
-              <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
-                <input type="checkbox" checked={withRole} onChange={(e) => set({ withRole: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
-                Only devices with a role in these messages
-              </label>
-            </CatalogueToolbar>
-            <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
-              <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'device')}.</span>
-              {at && !inView(at) && (
-                <span className="warn"> The filters hide the selected {at.device ? 'cell' : 'message'}. <button type="button" className="sig-link" onClick={() => { toCell.current = true; setView(showing(view, at.messageId)); }}>Show it</button></span>
-              )}
-              {at && inView(at) && isFolded(at) && (
-                <span> The selected {at.device ? 'cell' : 'message'} is in a message that is folded. <button type="button" className="sig-link" onClick={() => { toCell.current = true; setView({ ...view, folded: showing(view, at.messageId).folded }); }}>Show it</button></span>
-              )}
-            </p>
-            <MatrixGrid
-              ref={grid} groups={arranged} devices={devices} transposed={transposed} whole={!large} editing={editing} describedBy="matrix-keys" view={viewKey}
-              selected={at ?? (param && messageById(project, param) ? { messageId: param } : undefined)} picked={(c) => picks.has(cellKey(c))}
-              empty={project.messages.length ? 'No messages match the filter.' : 'No messages yet.'} cell={cellOf} busesOf={(m) => list(busesOf(realizationsOf(project, m.id))) || 'no bus'} summary={familyCell} headline={headline} onFold={fold} onSelect={select} onPick={pick} onToggle={toggle} onEscape={escape}
-            />
-            {tooMany > 0 && <p className="callout warn" role="status" style={{ marginTop: 10 }}>That would select {tooMany} cells. At most {MOST_PICKED} can be changed at once, so nothing is selected. Narrow the matrix with the filters.</p>}
-            {asking?.step && <SourceBar key={cellKey(asking.cell)} step={asking.step} device={asking.cell.device} messageId={asking.cell.messageId} message={messageById(project, asking.cell.messageId)?.name ?? asking.cell.messageId} label={nameOf(asking.cell.messageId)} onInput={(input) => apply(asking.cell, asking.role, input)} onOwn={() => addOwn(asking.cell)} onCancel={() => back(asking.cell)} />}
-            {asking && !asking.step && <ConfirmRole project={project} name={nameOf(asking.cell.messageId)} cell={asking.cell} role={asking.role} onApply={() => apply(asking.cell, asking.role)} onCancel={() => back(asking.cell)} />}
-            {picks.size > 0 && (
-              <BulkRoles
-                project={project} cells={picked.shown} hidden={picked.hidden} withHidden={withHidden?.view === viewKey && withHidden.picks === picks}
-                onWithHidden={(on) => setWithHidden(on ? { view: viewKey, picks } : undefined)} onCancel={() => { dropEdit(); if (at) reach(at); }}
-                problems={problems} nameOf={(x) => nameOf(x.messageId)}
-                onApply={(change, role) => {
-                  dropEdit();
-                  setChanged(undefined);
-                  const cells = change.rows.filter((x) => !x.why);
-                  const [why] = run((d) => setRolesAt(d, cells.map(recordAt), role)).problems;
-                  if (why) return setAsking({ cell: cells[0], role, step: { kind: 'refused', why } });
-                  setDone({ holds: (p) => cells.every((c) => roleOf(p, c.messageId, c.device) === role), text: `${role ? `Set ${plural(change.changed, 'cell')} to ${roleLabel(role)}` : `Removed ${plural(change.changed, 'role')}`}.${change.pending ? ` ${change.pending} pending until wiring carries the message.` : ''}${change.refused ? ` ${change.refused} refused and left as they were.` : ''} Undo takes it back as one step.` });
-                  if (at) reach(at);
-                }}
-              />
-            )}
+      <section className="panel" style={{ padding: '12px 18px 14px' }}>
+        <div>
+          <div className="row" style={{ marginBottom: 12, fontSize: 13 }}>
+            <ChipGroup label="Mode" options={MODES} value={mode} onChange={(m) => { dropEdit(); setMode(m); }} />
+            <span id="matrix-keys" className={editing ? 'warn' : 'muted'}>
+              {editing
+                ? 'Press a cell to choose its role, Escape to leave it. Shift with a click or the arrow keys, and Ctrl or Cmd with a click or Space, select several cells.'
+                : 'Nothing can be changed here. Press a cell, or move with the arrow keys, to see its route.'}
+            </span>
           </div>
-        </section>
+          <CatalogueToolbar
+            label="Search messages" search={view.search} placeholder="Name, ID, subsystem, signal, bus or device" onSearch={(search) => set({ search })}
+            groups={GROUPS} group={group} onGroup={(g) => set({ group: g })}
+          >
+            <label className="field" style={{ flex: '1 1 220px' }}>
+              <span>Search devices</span>
+              <input type="search" value={view.deviceSearch} placeholder="Name, title, type, bus or message" onChange={(e) => set({ deviceSearch: e.target.value })} />
+            </label>
+            {choice('Bus or link', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
+            {choice('Protocol', 'protocol', 'All protocols', protocols.map((value) => ({ value })))}
+            {choice('Subsystem', 'subsystem', 'All subsystems', project.subsystems.map((x) => ({ value: x.id, label: x.name })))}
+            {choice('Device', 'device', 'All devices', project.devices.map((d) => ({ value: d.id })))}
+            <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
+              <input type="checkbox" checked={openOnly} onChange={(e) => set({ openOnly: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
+              Only messages with open checks
+            </label>
+            <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
+              <input type="checkbox" checked={withRole} onChange={(e) => set({ withRole: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
+              Only devices with a role in these messages
+            </label>
+            <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>Devices as rows</button>
+            <button type="button" className="btn" aria-pressed={detailed} title="Buses and delivery in words in each cell" onClick={() => set({ detailed: !detailed })}>Larger cells</button>
+          </CatalogueToolbar>
+          <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
+            <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'device')}.</span>
+            <Legend detailed={detailed} />
+            {at && !inView(at) && (
+              <span className="warn"> The filters hide the selected {at.device ? 'cell' : 'message'}. <button type="button" className="sig-link" onClick={() => { toCell.current = true; setView(showing(view, at.messageId)); }}>Show it</button></span>
+            )}
+            {at && inView(at) && isFolded(at) && (
+              <span> The selected {at.device ? 'cell' : 'message'} is in a message that is folded. <button type="button" className="sig-link" onClick={() => { toCell.current = true; setView({ ...view, folded: showing(view, at.messageId).folded }); }}>Show it</button></span>
+            )}
+          </p>
+          <MatrixGrid
+            ref={grid} groups={arranged} devices={devices} transposed={transposed} whole={!large} detailed={detailed} editing={editing} describedBy="matrix-keys" view={viewKey}
+            selected={at ?? (param && messageById(project, param) ? { messageId: param } : undefined)} picked={(c) => picks.has(cellKey(c))}
+            empty={project.messages.length ? 'No messages match the filter.' : 'No messages yet.'} cell={cellOf} called={called} busesOf={(m) => list(busesOf(realizationsOf(project, m.id))) || 'no bus'} summary={familyCell} headline={headline} onFold={fold} onSelect={select} onPick={pick} onToggle={toggle} onEscape={escape}
+          />
+          {tooMany > 0 && <p className="callout warn" role="status" style={{ marginTop: 10 }}>That would select {tooMany} cells. At most {MOST_PICKED} can be changed at once, so nothing is selected. Narrow the matrix with the filters.</p>}
+          {asking?.step && <SourceBar key={cellKey(asking.cell)} step={asking.step} device={asking.cell.device} messageId={asking.cell.messageId} message={messageById(project, asking.cell.messageId)?.name ?? asking.cell.messageId} label={nameOf(asking.cell.messageId)} whyNot={(i) => arrivalAt(project, asking.cell.messageId, asking.cell.device, i).why} onInput={(input) => apply(asking.cell, asking.role, input)} onOwn={() => addOwn(asking.cell)} onCancel={() => back(asking.cell)} />}
+          {asking && !asking.step && <ConfirmRole project={project} name={nameOf(asking.cell.messageId)} cell={asking.cell} role={asking.role} onApply={() => apply(asking.cell, asking.role)} onCancel={() => back(asking.cell)} />}
+          {picks.size > 0 && (
+            <BulkRoles
+              project={project} cells={picked.shown} hidden={picked.hidden} withHidden={withHidden?.view === viewKey && withHidden.picks === picks}
+              onWithHidden={(on) => setWithHidden(on ? { view: viewKey, picks } : undefined)} onCancel={() => { dropEdit(); if (at) reach(at); }}
+              problems={problems} nameOf={(x) => nameOf(x.messageId)}
+              onApply={(change, role) => {
+                dropEdit();
+                setChanged(undefined);
+                const cells = change.rows.filter((x) => !x.why);
+                const [why] = run((d) => setRolesAt(d, cells.map(recordAt), role)).problems;
+                if (why) return setAsking({ cell: cells[0], role, step: { kind: 'refused', why } });
+                setDone({ holds: (p) => cells.every((c) => roleOf(p, c.messageId, c.device) === role), text: `${role ? `Set ${plural(change.changed, 'cell')} to ${roleLabel(role)}` : `Removed ${plural(change.changed, 'role')}`}.${change.pending ? ` ${change.pending} pending until wiring carries the message.` : ''}${change.refused ? ` ${change.refused} refused and left as they were.` : ''} Undo takes it back as one step.` });
+                if (at) reach(at);
+              }}
+            />
+          )}
+        </div>
+      </section>
 
-        <aside className="aside" style={{ flexBasis: 280 }}>
-          <Panel title="Filter">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
-              {choice('Bus or link', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
-              {choice('Protocol', 'protocol', 'All protocols', protocols.map((value) => ({ value })))}
-              {choice('Subsystem', 'subsystem', 'All subsystems', project.subsystems.map((x) => ({ value: x.id, label: x.name })))}
-              {choice('Device', 'device', 'All devices', project.devices.map((d) => ({ value: d.id })))}
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 32 }}>
-                <input type="checkbox" checked={openOnly} onChange={(e) => set({ openOnly: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
-                Only messages with open checks
-              </label>
-            </div>
-          </Panel>
-          <section className="panel" aria-labelledby="routing-checks">
-            <h2 id="routing-checks" style={{ marginBottom: 4 }}>Consistency checks</h2>
-            <div className="muted" style={{ fontSize: 13, marginBottom: 12 }} aria-live="polite">{summary}</div>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }} aria-label="Open checks">
-              {shownIssues.map((issue, i) => (
-                <li key={`${issue.messageId}-${i}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--warn)" strokeWidth="1.5" style={{ flex: '0 0 16px', marginTop: 2 }}>
-                    <path d="M8 2 14.5 13.5h-13z" />
-                    <path d="M8 6.5v3.5M8 12v.2" />
-                  </svg>
-                  <div>
-                    <div style={{ fontWeight: 500 }}>
-                      <span className="sr-only">{issue.level}: </span>
-                      {nameOf(issue.messageId)}
-                    </div>
-                    <div className="secondary">{issue.text}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {shownIssues.length < issues.length && <button type="button" className="btn" style={{ marginTop: 12 }} onClick={() => setAllIssues(true)}>Show all {issues.length}</button>}
-          </section>
-        </aside>
-      </div>
+      <section className="panel" aria-labelledby="routing-checks">
+        <h2 id="routing-checks" style={{ marginBottom: 4 }}>Consistency checks</h2>
+        <div className="muted" style={{ fontSize: 13, marginBottom: 12 }} aria-live="polite">{summary}</div>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }} aria-label="Open checks">
+          {shownIssues.map((issue, i) => (
+            <li key={`${issue.messageId}-${i}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--warn)" strokeWidth="1.5" style={{ flex: '0 0 16px', marginTop: 2 }}>
+                <path d="M8 2 14.5 13.5h-13z" />
+                <path d="M8 6.5v3.5M8 12v.2" />
+              </svg>
+              <div>
+                <div style={{ fontWeight: 500 }}>
+                  <span className="sr-only">{issue.level}: </span>
+                  {nameOf(issue.messageId)}
+                </div>
+                <div className="secondary">{issue.text}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {shownIssues.length < issues.length && <button type="button" className="btn" style={{ marginTop: 12 }} onClick={() => setAllIssues(true)}>Show all {issues.length}</button>}
+      </section>
     </Page>
   );
 }

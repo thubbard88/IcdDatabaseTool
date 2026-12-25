@@ -2,11 +2,11 @@
 
 An extension for VS Code and Positron to define, check and review interface control data: which signals a system needs, which messages carry them, over which buses and frames, how late they arrive, and which software variable each LRU keeps them in.
 
-![The frame layout of a message: which bits each signal has, and how one of them is encoded](docs/screenshots/studio-frame.png)
+![Messages: which bits each signal has, and how one of them is encoded](docs/screenshots/studio-frame.png)
 
 ## What it does
 
-The workbench describes one system in layers, and each answers a different question. It opens on a **Philosophy** page that explains them with one signal of your own project.
+The workbench describes one system in layers, and each answers a different question. The first time, a project opens on a **Philosophy** page that explains them with one signal of your own project. After that it opens on the page you left.
 
 | Layer | States | Screens |
 |---|---|---|
@@ -19,16 +19,16 @@ Where two layers disagree, there is something to fix. **Checks** and **Timing** 
 
 ### From an empty project to a release
 
-1. **Signals.** Press **New signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
-2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on a device puts other hardware in its place and shows what that does to every connection first. **Add bus and connect** on Buses does the same as Add LRU for a bus and the ports on it. LRUs that are there more than once can share one interface: **Combine LRUs** makes it from LRUs you have, and Add LRU installs more from it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Import DBC** on Buses compares a DBC file with a CAN or CAN FD bus and takes over what you choose, and **Export DBC** on a bus writes one: [docs/dbc.md](docs/dbc.md) says what such a file can hold. **Topology** draws the result.
+1. **Signals.** Press **Add signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
+2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on a device puts other hardware in its place and shows what that does to every connection first. **Add bus** on Buses does the same for a bus and the ports on it. **Quick add: basics only**, beside each Add button, makes a bare record that you complete later. LRUs that are there more than once can share one interface: **Combine LRUs** makes it from LRUs you have, and Add LRU installs more from it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Import DBC** on Buses compares a DBC file with a CAN or CAN FD bus and takes over what you choose, and **Export DBC** on a bus writes one: [docs/dbc.md](docs/dbc.md) says what such a file can hold. **Topology** draws the result.
 3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of its signals. Routing shows who publishes and subscribes, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
 4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
 5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Each term opens to the numbers behind it and a link to change them. Try another rate in the Rate optimization tab before you apply it. **Change rate step by step**, there and on a signal, keeps the rate that a signal needs apart from the rate its frames are sent at, and compares every bus and receiver before anything changes. **Resolve step by step**, on Health, Checks and Timing, says what makes a delivery late or what is missing from it, compares what could mend it, and goes on to the next one. Fix each problem, or accept a warning with a written reason. **Health** counts what has been verified, what fails and what nobody can tell yet.
 6. **Changes.** Review every value that differs from the last commit, and commit it with a message.
-7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through it in four steps: what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Wire codecs and MATLAB files for Simulink are added if you choose them. Every file names the same revision.
-8. **Requirements** and **Code.** Export requirement text, C or C++ headers, and [MATLAB files with Simulink bus objects](docs/simulink.md). If you choose it, Code also makes the code between values and the bytes on a CAN, CAN FD or ARINC 429 bus in C or Python, with test vectors, and Wireshark dissectors for CAN: [docs/wire-codecs.md](docs/wire-codecs.md).
+7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through it in four steps: what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Wire codecs and MATLAB files for Simulink are added if you choose them. Every file names the same revision. **Import and export**, a button at the top, lists every file that can go in or out, and starts it.
+8. **Requirements** and **Code.** Export requirement text, C or C++ headers, and [MATLAB files with Simulink bus objects](docs/simulink.md). If you choose it, Code also makes the code between values and the bytes on a CAN, CAN FD or ARINC 429 bus in C or Python, with test vectors, and Wireshark dissectors for CAN: [docs/wire-codecs.md](docs/wire-codecs.md). A [file for simulation, SIL and HIL](docs/simulation.md) has the LRUs, messages, rates and encodings of the system as JSON.
 
-If the ICD is in a workbook already, **Import spreadsheet** on Baselines and export reads it, also when its sheets and headings are your own. **[docs/spreadsheet.md](docs/spreadsheet.md)** describes the format, how to map an older workbook, and what a spreadsheet does not hold.
+If the ICD is in a workbook already, **Import spreadsheet**, under **Import and export** on Baselines, reads it, also when its sheets and headings are your own. **[docs/spreadsheet.md](docs/spreadsheet.md)** describes the format, how to map an older workbook, and what a spreadsheet does not hold.
 
 **[docs/analysis.md](docs/analysis.md)** gives the equation and the limits of every figure for load, delay, encoding and error, and how it is tested. The workbench is not a qualified tool.
 
@@ -62,7 +62,7 @@ The side bar is a tree: the screens, what you pinned and opened lately, the logi
 - **Buses** open to their messages, and these to the signals the bus carries; a discrete link shows its discretes. A bus with nothing on it says "empty".
 - **Pinned** and **Recent** are kept for each project, by where it is stored, in this workspace's storage on this computer. They are not part of the project's data and are never shown for another project. They refer to records by their permanent IDs, so a rename keeps them and a deleted record drops out. Right-click an item for **Pin** or **Unpin**; **Clear Recent** is on the Recent heading.
 - **Errors and warnings** from the checks show beside the items they are about, as words ("2 errors, 1 warning") and as a badge, and as a total on the view. The checks run a moment after the tree is shown, once for each saved revision. A finding that is about several records is counted once in the total. A finding you have accepted on Checks is not counted. **Show Findings** opens Checks, for a message on that message's findings.
-- **Add**, **Edit** and **Delete** in the right-click menu open the form or the question the workbench has for that record, with its preview of what depends on it. The side bar changes nothing itself. Duplicate is not offered, because the workbench has no way to duplicate a record, and a bus is not deleted from here, because the workbench deletes a bus at once, without a question.
+- **Add**, **Quick add: basics only**, **Edit** and **Delete** in the right-click menu open the steps, the form or the question the workbench has for that record, with its preview of what depends on it. The side bar changes nothing itself. Duplicate is not offered, because the workbench has no way to duplicate a record, and a bus is not deleted from here, because the workbench deletes a bus at once, without a question.
 
 The magnifying glass at the top of the side bar is **Find Object**: what you choose there is selected in the tree.
 
@@ -74,7 +74,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | Command | What it does |
 |---|---|
 | **ICD Workbench: Open** | Opens the workbench, or brings it forward |
-| **ICD Workbench: Find Object** | Finds a signal, message, definition, interface, device, bus, port, frame, discrete or requirement and opens it. See [Find anything](#find-anything) |
+| **ICD Workbench: Find Object** | Finds a signal, message, definition, interface, device, bus, port, frame, discrete, requirement, software variable or simulation signal and opens it. See [Find anything](#find-anything) |
 | **ICD Workbench: Choose Data Folder** | Picks the folder that holds the data, and opens it |
 | **ICD Workbench: Connect to Database** | Asks for a PostgreSQL database, the password and a project, and opens it |
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
@@ -105,6 +105,7 @@ Open, Choose Data Folder, Connect to Database and Refresh are also buttons at th
 
 - It searches the **working copy**: what the open workbench shows, unsaved edits included. While the workbench is closed it reads what is stored. The side bar shows what is stored, so a record that was never saved is opened but has no item there.
 - Generated requirements are found by ID (`HLR-0611-020`), or with `hlr` or `llr` and the name of the signal. A requirement kept elsewhere opens the message or signal it is linked from, and one entered in Software opens that row.
+- **A software variable or a simulation signal** is found by its name, or a part of it: `air_1.cas_kt` or `cas_kt`. The answer says which LRU has it and for which signal, and opens that row in Software. The search on **Signals** finds the signal by the same names, and says so below the signal. **Software** has a search over all LRUs, which also finds software requirements.
 - When a record was deleted, or another project was opened, while the list was open, nothing is opened and you are told why.
 
 | Setting | What it is |

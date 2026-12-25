@@ -1,0 +1,475 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { named } from '../src/storage/names';
+import { opened } from '../src/storage/records';
+import type { StoredProject } from '../src/storage/storedProject';
+import { Shell } from '../src/webview/App';
+import { ask } from '../src/webview/lib/askedActions';
+import { QUICK_ADD } from '../src/webview/lib/addWords';
+import type { ScreenId } from '../src/webview/lib/checks';
+import { combineGuide } from '../src/webview/lib/combineSession';
+import { MIN_WIDTH, setPanel } from '../src/webview/lib/panel';
+import { currentRoute, href, navigate, type Target } from '../src/webview/lib/router';
+import { emptyProject } from '../src/webview/model/empty';
+import { sampleProject } from '../src/webview/model/sample';
+import { ProjectProvider, useProject } from '../src/webview/model/store';
+import type { Project } from '../src/webview/model/types';
+import { threeAdcs, withConfiguration } from './instances/fixtures';
+import { analogProject } from './analogFixture';
+import { releasable } from './releaseFixture';
+
+/* Leaving a form with values that are not applied asks first, whichever form and whichever way out (#262). */
+
+let store: ReturnType<typeof useProject>;
+const Grab = () => { store = useProject(); return null; };
+const main = () => within(screen.getByRole('main'));
+/** The button pressed last: for a form that is open, the one that opened it. */
+let opener: HTMLElement | undefined;
+const press = (name: string | RegExp) => { opener = main().getAllByRole('button', { name })[0]; fireEvent.click(opener); };
+const question = () => screen.queryByRole('alertdialog', { name: 'Discard the edits?' });
+const answer = (name: string) => fireEvent.click(within(question()!).getByRole('button', { name }));
+const step = (name: 'Back' | 'Forward') => fireEvent.click(document.querySelector(`.place-bar [aria-label="Go ${name.toLowerCase()}"]`)!);
+const menu = (name: string) => fireEvent.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name }));
+const boxes = () => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('main input, main textarea, main select')];
+
+type At = [ScreenId, string?, Target?];
+interface Form { name: string; at: At; of?: () => Project; open: () => void; /** The label of a box in it. */ box: string | RegExp; value?: string; /** The button that closes it, where that is not the one that opened it. */ around?: string | RegExp }
+const sample = sampleProject;
+/** Three LRUs with one interface, which can still be edited, as can the message they send. */
+const ADC = threeAdcs({ released: false });
+const { history: _h, baselines: _b, committed: _c, ...rest } = emptyProject();
+const holding = (d: typeof ADC.d) => named(opened({ ...rest, ...d, history: [], baselines: [], committed: { ...d, requirementIds: rest.requirementIds } } as unknown as StoredProject));
+const shared = () => holding(ADC.d);
+const finished = () => holding(threeAdcs().d);
+const INTERFACE: At = ['devices', undefined, { interface: ADC.d.interfaces[0].id }];
+/** The first signal states no fastest change, so that it can be filled in. */
+const slow = () => { const p = sample(); const signals = p.signals.map((s) => { const { maxRate: _m, ...other } = s; return s.id === 'ICD-SIG-0611' ? other : s; }); return { ...p, signals, committed: { ...p.committed, signals } }; };
+/** The first message is on no bus yet. */
+const unsent = () => { const p = sample(); return { ...p, realizations: p.realizations.filter((x) => x.messageId !== p.messages[0].id) }; };
+
+const FORMS: Form[] = [
+  { name: 'Define a signal', at: ['signals'], open: () => press(QUICK_ADD), box: /^Name/ },
+  { name: 'Edit or replace a signal', at: ['signals', 'ICD-SIG-0611'], open: () => press(/^(Edit definition|Replace signal)$/), box: /^Unit/ },
+  { name: 'Description', at: ['signals', 'ICD-SIG-0611'], open: () => press(/^(Edit|Add a description)$/), box: /^Description of/ },
+  { name: 'Software names', at: ['signals', 'ICD-SIG-0611'], open: () => press('Map variables'), box: /variable/i },
+  { name: 'Validity, loss and owner', at: ['signals', 'ICD-SIG-0611'], open: () => press('Edit validity, loss and owner'), box: 'Owner' },
+  { name: 'Fastest change', at: ['signals', 'ICD-SIG-0611'], of: slow, open: () => press(/^Set the fastest change$/), box: /^Most it can change/ },
+  { name: 'New message', at: ['messages'], open: () => press(QUICK_ADD), box: /^Name/ },
+  { name: 'Edit message', at: ['messages'], open: () => press('Edit message'), box: /^Name/ },
+  { name: 'Subsystems', at: ['messages'], open: () => press('Subsystems'), box: /New subsystem|Name of the new|Add a subsystem/i },
+  { name: 'Link a requirement', at: ['messages'], open: () => press(/^Link a requirement|^Add link|^Add a link/), box: 'Requirement ID' },
+  { name: 'Frame settings', at: ['messages'], open: () => undefined, box: /^Short name/ },
+  { name: 'Add realization', at: ['messages'], of: unsent, open: () => press(/^Add realization|^Add by hand/), box: /^Transmit rate/ , value: '7' },
+  { name: 'Change what is sent', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press(/^Change what is sent|^Change (on|here)/); }, box: /^Send rate/, value: '7' },
+  { name: 'Change what is needed', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press('Change what is needed'); }, box: /^Unit/ },
+  { name: 'Change several signals', at: ['messages'], open: () => press(/^Change several/), box: /^(New value|Value)/, value: '7' },
+  { name: 'New device', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
+  { name: 'New LRU type', at: ['devices'], open: () => { press('LRU types'); press(/^(New|Define|Add).*type/); }, box: /^Name|^Type name/, around: 'LRU types' },
+  { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name', around: 'Interfaces' },
+  { name: 'New revision', at: INTERFACE, of: finished, open: () => press(/^New revision from/), box: /^Label of the new revision/ },
+  { name: 'Release a revision', at: INTERFACE, of: shared, open: () => press(/^Release 1/), box: 'Released by' },
+  { name: 'Redundancy group', at: ['devices', ADC.adcs[0]], of: shared, open: () => press(/^(Change|Set) group$/), box: 'Group' },
+  { name: 'Values of one LRU', at: ['devices', ADC.adcs[0]], of: shared, open: () => press(/^Set values/), box: /^(ID|Frame ID|CAN ID|Address)/i },
+  { name: 'Edit a definition', at: ['messages'], of: shared, open: () => press(/^Edit(?! message)/), box: 'Name' },
+  { name: 'Add a port', at: ['devices', 'EICAS'], open: () => press('Add port'), box: 'Port name' },
+  { name: 'Rename a port', at: ['devices', 'EICAS'], open: () => press(/^Rename (?!EICAS$)/), box: /^New name of/ },
+  { name: 'A figure of an analog link', at: ['analog', 'ANA-SPL'], of: analogProject, open: () => press(/: change description/), box: /^Description/, around: /^Wire and scaling of / },
+  { name: 'Accept a finding', at: ['checks'], open: () => press(/^Accept warning/), box: /reason/i },
+  { name: 'Release', at: ['baselines'], of: releasable, open: () => press(/^Release /), box: 'Label' },
+  { name: 'New interface', at: ['devices'], of: shared, open: () => press('New interface'), box: 'Name' },
+  { name: 'Rename a device', at: ['devices', 'FCC-A'], open: () => press('Rename FCC-A'), box: /^New name for/ },
+  { name: 'Bus type', at: ['buses'], open: () => { press('Bus types'); press('Define a bus type'); }, box: 'Bus type name', around: 'Bus types' },
+  { name: 'Add a bus', at: ['buses'], open: () => press(QUICK_ADD), box: 'Name' },
+  { name: 'Attach device', at: ['buses'], open: () => press('Attach device'), box: /^Port/ },
+  { name: 'Rename a bus', at: ['buses'], open: () => press(/^Rename/), box: /^New name for/ },
+  { name: 'Add discrete', at: ['discretes'], open: () => press('Add discrete'), box: /^Name/ },
+  { name: 'Edit a discrete', at: ['discretes'], open: () => press('Edit discrete'), box: /^Name/ },
+  { name: 'Rename a discrete link', at: ['discretes'], open: () => press(/^Rename link/), box: /^New name for/ },
+  { name: 'Rename an analog link', at: ['analog', 'ANA-SPL'], of: analogProject, open: () => press(/^Rename link/), box: /^New name for/ },
+  { name: 'Add analog link', at: ['analog'], open: () => press('Add analog link'), box: /name/i },
+  { name: 'New connector type', at: ['connectors'], open: () => undefined, box: /^Name/ },
+  { name: 'Sampling method', at: ['timing'], open: () => { fireEvent.click(main().getAllByRole('tab').find((t) => /Sampling|Error/i.test(t.textContent!))!); press('Add method'); }, box: /^Name/ },
+  { name: 'Approval', at: ['baselines'], open: () => undefined, box: 'Ask for another approval' },
+  { name: 'Record an approval', at: ['baselines'], of: releasable, open: () => press(/^Record /), box: /name|by/i },
+  { name: 'Change request', at: ['changes'], open: () => act(() => store.update((p) => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, owner: 'x' })) }))), box: /^Change request/ },
+];
+
+/** The forms that no button closes again, and why. */
+const GOES = 'its button gives way to the form';
+const STAYS = 'it is always there';
+const NOT_CLOSED: Record<string, string> = {
+  'Description': GOES, 'Software names': GOES, 'Validity, loss and owner': GOES, 'Fastest change': GOES, 'Edit a definition': 'its button only opens it',
+  'Frame settings': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS,
+  'Rename a port': 'its button only opens it', 'Accept a finding': GOES, 'Release': 'its button is off while it is open',
+};
+const closer = (f: Form) => (f.around ? main().getAllByRole('button', { name: f.around })[0] : opener);
+
+function open(f: Form) {
+  act(() => navigate('philosophy'));
+  render(<ProjectProvider initial={(f.of ?? sample)()}><Grab /><Shell /></ProjectProvider>);
+  // The page of the form has a page before it and one after it.
+  act(() => navigate(...f.at));
+  act(() => navigate('health'));
+  step('Back');
+  opener = undefined;
+  f.open();
+}
+const find = (f: Form) => { const all = main().queryAllByLabelText(f.box).filter((x): x is HTMLInputElement => x.matches('input:not([type=search],[type=checkbox],[readonly]), textarea') && !(x as HTMLInputElement).disabled); return all[all.length - 1]; };
+const here = () => { const r = currentRoute(); return href(r.screen, r.param, r.target); };
+
+const WAYS: [string, () => void][] = [
+  ['the menu', () => menu('Code')],
+  ['Back', () => step('Back')],
+  ['Forward', () => step('Forward')],
+  ['a record opened in the side bar', () => act(() => navigate('signals', 'ICD-SIG-0613'))],
+  ['a command of the side bar', () => act(() => ask({ action: 'edit', kind: 'signal', param: store.project.signals[1].id }, store.project, () => undefined))],
+];
+
+beforeEach(() => { setPanel({ width: MIN_WIDTH, collapsed: false }); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
+
+describe('a form with values that are not applied', () => {
+  it.each(FORMS)('$name asks on each way out', (f) => {
+    open(f);
+    const at = here();
+    if (!find(f)) throw new Error(`${f.name}: ${main().getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent).join(' | ').slice(0, 1500)} ## ${boxes().map((b) => b.labels?.[0]?.textContent ?? b.getAttribute('aria-label')).join(' | ')}`);
+    const typed = f.value ?? 'Typed by hand';
+    fireEvent.change(find(f), { target: { value: typed } });
+    for (const [way, go] of WAYS) {
+      go();
+      expect(question(), way).toBeTruthy();
+      answer('Keep editing');
+      expect(here(), way).toBe(at);
+      expect(find(f).value, way).toBe(typed);
+    }
+    menu('Code');
+    answer('Discard the edits');
+    expect(currentRoute().screen).toBe('code');
+    expect(question()).toBeNull();
+  });
+  it.each(FORMS)('$name asks before the button that opened it closes it', (f) => {
+    open(f);
+    const typed = f.value ?? 'Typed by hand';
+    fireEvent.change(find(f), { target: { value: typed } });
+    const by = closer(f);
+    const again = by?.isConnected && !(by as HTMLButtonElement).disabled ? by : undefined;
+    expect(again?.getAttribute('aria-expanded') !== 'true').toBe(f.name in NOT_CLOSED);
+    if (!again) return;
+    fireEvent.click(again);
+    // Pressed again, the others do nothing to the form.
+    if (f.name in NOT_CLOSED) return void [expect(question()).toBeNull(), expect(find(f).value).toBe(typed)];
+    expect(question()).toBeTruthy();
+    answer('Keep editing');
+    expect(question()).toBeNull();
+    expect(find(f).value).toBe(typed);
+    const from = currentRoute().screen;
+    fireEvent.click(again);
+    answer('Discard the edits');
+    expect(question()).toBeNull();
+    expect(find(f)?.value).not.toBe(typed);
+    expect(again.getAttribute('aria-expanded')).toBe('false');
+    expect(currentRoute().screen).toBe(from);
+    // Nothing is left behind that would ask on the way out.
+    menu('Code');
+    expect(question()).toBeNull();
+  });
+  it.each(FORMS.filter((f) => !(f.name in NOT_CLOSED)))('$name is closed unasked by that button while nothing is typed', (f) => {
+    open(f);
+    const by = closer(f)!;
+    fireEvent.click(by);
+    expect(question()).toBeNull();
+    expect(by.getAttribute('aria-expanded')).toBe('false');
+  });
+  it.each(FORMS)('$name closes unasked while nothing is typed', (f) => {
+    open(f);
+    menu('Code');
+    expect(question()).toBeNull();
+    expect(currentRoute().screen).toBe('code');
+  });
+});
+
+describe('the rule', () => {
+  const show = (p: Project, ...at: At) => { act(() => navigate('philosophy')); render(<ProjectProvider initial={p}><Grab /><Shell /></ProjectProvider>); act(() => navigate(...at)); };
+  const type = (label: string | RegExp, value: string) => fireEvent.change(main().getAllByLabelText(label)[0], { target: { value } });
+
+  it('is followed by every form of its own', () => {
+    const src = join(__dirname, '../src/webview');
+    // Steps of a guided workflow, which keep a draft.
+    const guided = ['components/addSignal/Setup.tsx', 'components/guided/LruSetup.tsx'];
+    const files = readdirSync(src, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.tsx') && !guided.includes(f));
+    const forms = files.filter((f) => /<form|onSubmit=\{/.test(readFileSync(join(src, f), 'utf8')));
+    expect(forms.length).toBeGreaterThan(25);
+    expect(forms.filter((f) => !/useUnapplied\('/.test(readFileSync(join(src, f), 'utf8')) && !/useUnapplied\(key/.test(readFileSync(join(src, f), 'utf8')))).toEqual([]);
+  });
+  it('asks no more once the values are applied, also where that opens another page', () => {
+    show(sampleProject(), 'devices');
+    press(QUICK_ADD);
+    type(/^Name/, 'NEW-1');
+    press('Create device');
+    expect(question()).toBeNull();
+    expect(currentRoute().screen).toBe('devices');
+    expect(store.project.devices.some((d) => d.id === 'NEW-1')).toBe(true);
+    expect(screen.getByRole('heading', { name: /NEW-1/, level: 1 })).toBeTruthy();
+    act(() => navigate('devices', 'NEW-1', { show: 'ports' }));
+    press('Rename NEW-1');
+    type(/^New name for/, 'NEW-2');
+    press(/^Rename$|^Apply/);
+    expect(question()).toBeNull();
+    expect(screen.getByRole('heading', { name: /NEW-2/, level: 1 })).toBeTruthy();
+    expect(currentRoute().target).toBeUndefined();
+    menu('Messages');
+    press(QUICK_ADD);
+    type(/^Name/, 'Fresh_Status');
+    type('Subsystem', store.project.subsystems[0].id);
+    press('Create message');
+    expect(question()).toBeNull();
+    expect(currentRoute().param).toBe(store.project.messages.find((m) => m.name === 'Fresh_Status')!.id);
+  });
+  it('takes a new revision made with the values of a form for applying them', () => {
+    show(finished(), 'messages', ADC.d.messages[0].id);
+    press(/^Edit message/);
+    type(/^Name/, 'AirData_Other');
+    press('Apply');
+    const box = within(screen.getByRole('dialog', { name: /cannot be changed$/ }));
+    fireEvent.click(box.getByRole('button', { name: /with this change$/ }));
+    expect(question()).toBeNull();
+    expect(currentRoute().target?.revision).toBeTruthy();
+  });
+  it('asks for the other form when one of two is applied', () => {
+    show(shared(), 'devices');
+    press('New interface');
+    type('Name', 'Half done');
+    press(QUICK_ADD);
+    type(/^Name/, 'NEW-1');
+    press('Create device');
+    expect(store.project.devices.some((d) => d.id === 'NEW-1')).toBe(true);
+    expect(question()!.textContent).toContain('New interface');
+    expect(question()!.textContent).not.toContain('basics only');
+    answer('Keep editing');
+    expect(main().getByLabelText<HTMLInputElement>('Name').value).toBe('Half done');
+  });
+  it('asks before a guided workflow is opened, and starts none when the form is kept', () => {
+    show(sampleProject(), 'devices');
+    press(QUICK_ADD);
+    type(/^Name/, 'NEW-1');
+    for (const workflow of ['Add LRU', 'Combine LRUs']) {
+      press(workflow);
+      expect(question()).toBeTruthy();
+      answer('Keep editing');
+      expect(currentRoute()).toMatchObject({ screen: 'devices', param: undefined });
+      expect(main().getByLabelText<HTMLInputElement>(/^Name/).value).toBe('NEW-1');
+      expect(combineGuide.current()).toBeUndefined();
+    }
+  });
+  it('does what the side bar asked for once the edits are given up', async () => {
+    show(sampleProject(), 'messages');
+    press('Edit message');
+    type(/^Name/, 'Typed by hand');
+    act(() => ask({ action: 'delete', kind: 'signal', param: 'ICD-SIG-0613' }, store.project, () => undefined));
+    await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+    answer('Discard the edits');
+    await act(async () => { await new Promise((done) => setTimeout(done, 120)); });
+    expect(main().getByRole('button', { name: 'Delete signal' }).getAttribute('aria-expanded')).toBe('true');
+  });
+  it('asks before Interfaces is closed, or another record takes the place of the open interface', () => {
+    show(shared(), ...INTERFACE);
+    press(/^Edit 1/);
+    type('Name', 'Another');
+    for (const go of [() => press('Interfaces'), () => fireEvent.click(document.querySelectorAll('main [data-record] td')[1])]) {
+      go();
+      expect(question()).toBeTruthy();
+      answer('Keep editing');
+      expect(main().getByLabelText<HTMLInputElement>('Name').value).toBe('Another');
+    }
+  });
+  it('asks for an address that was typed or gone back to in a browser, and keeps that of the form', async () => {
+    show(sampleProject(), 'messages');
+    press('Edit message');
+    type(/^Name/, 'Typed by hand');
+    const at = window.location.hash;
+    await act(async () => { window.location.hash = '#/devices/FCC-A'; window.dispatchEvent(new HashChangeEvent('hashchange')); await Promise.resolve(); });
+    expect(question()).toBeTruthy();
+    expect(window.location.hash).toBe(at);
+    answer('Discard the edits');
+    expect(currentRoute()).toMatchObject({ screen: 'devices', param: 'FCC-A' });
+    expect(window.location.hash).toBe('#/devices/FCC-A');
+  });
+  it('asks nothing for an editor in the properties panel, which is kept', () => {
+    show(sampleProject(), 'signals');
+    fireEvent.click(document.querySelector<HTMLElement>('main [data-record="ICD-SIG-0611"]')!.querySelectorAll('td')[1]);
+    const panel = () => within(document.querySelector<HTMLElement>('.inspector-record')!);
+    fireEvent.click(panel().getByRole('button', { name: 'Edit validity, loss and owner' }));
+    fireEvent.change(panel().getByLabelText('Owner'), { target: { value: 'Somebody' } });
+    menu('Messages');
+    expect(question()).toBeNull();
+    menu('Signals');
+    expect(document.querySelector<HTMLInputElement>('.inspector-record [aria-describedby="validity-owner"]')!.value).toBe('Somebody');
+  });
+  /** Keeps the edits, tries again and gives them up. */
+  const asksFor = (go: () => void, label: string | RegExp, value: string) => {
+    const boxOf = () => main().queryAllByLabelText<HTMLInputElement>(label)[0]?.value;
+    go();
+    expect(question()).toBeTruthy();
+    answer('Keep editing');
+    expect(boxOf()).toBe(value);
+    go();
+    answer('Discard the edits');
+    expect(question()).toBeNull();
+    expect(boxOf()).not.toBe(value);
+  };
+  it('asks before another form takes the place of the open one', () => {
+    show(sampleProject(), 'messages');
+    press('Edit message');
+    type(/^Name/, 'Typed by hand');
+    asksFor(() => press('Subsystems'), /^Name/, 'Typed by hand');
+    act(() => navigate('discretes'));
+    press('Add discrete');
+    type(/^Name/, 'Typed by hand');
+    asksFor(() => press('Edit discrete'), /^Name/, 'Typed by hand');
+    act(() => navigate('devices', 'EICAS'));
+    press('Add port');
+    type('Port name', 'X9');
+    asksFor(() => press(/^Rename (?!EICAS$)/), 'Port name', 'X9');
+    act(() => navigate('checks'));
+    press(/^Accept warning/);
+    type(/^Reason/, 'Known');
+    asksFor(() => press(/^Accept warning/), /^Reason/, 'Known');
+  });
+  it('asks before another figure of an analog link is opened', () => {
+    show(analogProject(), 'analog', 'ANA-SPL');
+    press(/: change description/);
+    type(/^Description/, 'Typed by hand');
+    asksFor(() => press(/^Not stated: enter|: change (?!description)/), /^Description/, 'Typed by hand');
+  });
+  it('asks before Edit or Change several signals closes a form about one signal', () => {
+    show(sampleProject(), 'messages');
+    for (const go of [() => press(/^Edit \[/), () => press('Change several signals'), () => press('Close')]) {
+      press(/^Edit \[/);
+      press(/^Change what is sent/);
+      type(/^Send rate/, '7');
+      asksFor(go, /^Send rate/, '7');
+      if (main().queryByRole('button', { name: 'Change several signals', expanded: true })) press('Change several signals');
+      if (main().queryByRole('button', { name: 'Close' })) press('Close');
+    }
+  });
+  const ID = /^(ID|Frame ID|CAN ID|Address)/i;
+  it('asks before the page of a shared message puts another form or revision in the place of the open one', () => {
+    // One LRU follows no interface, so it can be moved to another revision by itself.
+    const { d } = threeAdcs();
+    show(holding({ ...d, devices: d.devices.map((x) => { if (x.name !== ADC.adcs[0] && x.id !== ADC.adcs[0]) return x; const { interfaceRevision: _i, ...free } = x; return free; }) }), 'messages');
+    press(/^New revision from/);
+    press(/^(Make|Create|Add).*revision|^New revision$/);
+    const shown = (label: string) => press(new RegExp(`^${label}$`));
+    // Those who send the released one, whose values can be set for one LRU alone.
+    const start = () => { if (!main().queryByRole('button', { name: /^Set ID or rate for/, expanded: true })) { shown('1.2'); press(/^Set ID or rate for/); } type(ID, '0x3AB'); };
+    for (const go of [() => press(/^Set ID or rate for/), () => press(/^Move to another/), () => shown('1.3'), () => press('Edit 1.3')]) {
+      start();
+      asksFor(go, ID, '0x3AB');
+    }
+  });
+  it('asks before the form for all takes the place of the one for one LRU', () => {
+    show(shared(), 'messages');
+    press(/^Set ID or rate for/);
+    type(ID, '0x3AB');
+    asksFor(() => press(/^Edit for all/), ID, '0x3AB');
+  });
+  it('asks before another type, method or bus type takes the place of the open one', () => {
+    show({ ...shared(), samplingMethods: [{ id: 'mine', label: 'Mine', summary: '', delay: { nominal: 1, worst: 1 }, error: { order: 1, nominal: 1, worst: 1 } }] }, 'devices');
+    press('LRU types');
+    press('New type');
+    type(/^Name|^Type name/, 'Typed by hand');
+    asksFor(() => press('Edit ADC-500'), /^Name|^Type name/, 'Typed by hand');
+    act(() => navigate('timing'));
+    fireEvent.click(main().getAllByRole('tab').find((t) => /Sampling|Error/i.test(t.textContent!))!);
+    press('Add method');
+    type(/^Name/, 'Typed by hand');
+    asksFor(() => press(/^Change/), /^Name/, 'Typed by hand');
+    act(() => navigate('buses'));
+    press('Bus types');
+    press('Define a bus type');
+    type('Bus type name', 'Typed by hand');
+    press(QUICK_ADD);
+    asksFor(() => press('New bus type'), 'Bus type name', 'Typed by hand');
+    type('Bus type name', 'Typed by hand');
+    asksFor(() => press('Define a bus type'), 'Bus type name', 'Typed by hand');
+  });
+  it('asks before another channel is chosen', () => {
+    const p = analogProject();
+    const a = p.realizations.find((x) => x.bus === 'ANA-SPL')!;
+    const b = p.realizations.find((x) => x !== a && x.channels?.length)!;
+    show({ ...p, realizations: p.realizations.map((x) => (x === a ? { ...a, channels: [...a.channels!, { ...b.channels![0], id: 'ICD-PHY-0999-A1' }] } : x)) }, 'analog', 'ANA-SPL');
+    const row = (n: number) => fireEvent.click(document.querySelectorAll('main .an-pick')[n]);
+    row(0);
+    press(/: change description/);
+    type(/^Description/, 'Typed by hand');
+    // The one on show stays, and so does its form.
+    row(0);
+    expect(question()).toBeNull();
+    expect(main().getAllByLabelText<HTMLInputElement>(/^Description/)[0].value).toBe('Typed by hand');
+    asksFor(() => row(1), /^Description/, 'Typed by hand');
+  });
+  it('asks only for its own row where each has a form', () => {
+    const { d, adcs } = withConfiguration();
+    show(holding(d), 'devices', adcs[0]);
+    const rows = () => main().getAllByRole('button', { name: /^(Change source of|Assign) / });
+    expect(rows().length).toBeGreaterThan(0);
+    fireEvent.click(rows()[0]);
+    const select = () => boxes().filter((b): b is HTMLSelectElement => b.matches('table[aria-label="Needs"] select'))[0];
+    fireEvent.change(select(), { target: { value: [...select().options].find((o) => o.value)!.value } });
+    const typed = select().value;
+    fireEvent.click(rows()[0]);
+    expect(question()).toBeTruthy();
+    answer('Keep editing');
+    expect(select().value).toBe(typed);
+    fireEvent.click(rows()[1]);
+    expect(question()).toBeNull();
+    expect(rows()[1].getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(rows()[0]);
+    answer('Discard the edits');
+    expect(rows()[0].getAttribute('aria-expanded')).toBe('false');
+  });
+  it('asks in the properties panel only for the button that closes the form there', () => {
+    show(sampleProject(), 'signals');
+    const panel = () => within(document.querySelector<HTMLElement>('.inspector-record:not([hidden])')!);
+    const button = () => panel().getAllByRole('button', { name: 'Change what is sent' })[0];
+    const rate = () => panel().queryAllByLabelText<HTMLInputElement>(/^Send rate/)[0];
+    const choose = () => fireEvent.click(document.querySelector('main [data-record="ICD-SIG-0611"]')!.querySelectorAll('td')[1]);
+    choose();
+    const place = () => fireEvent.click(panel().getByRole('button', { name: /^CAN-A ICD-PHY-0301-F1/ }));
+    place();
+    fireEvent.click(button());
+    fireEvent.change(rate(), { target: { value: '7' } });
+    menu('Messages');
+    expect(question()).toBeNull();
+    menu('Signals');
+    choose();
+    place();
+    fireEvent.click(button());
+    expect(question()).toBeTruthy();
+    answer('Keep editing');
+    expect(rate().value).toBe('7');
+    fireEvent.click(button());
+    answer('Discard the edits');
+    expect(rate()).toBeUndefined();
+    fireEvent.click(button());
+    fireEvent.click(button());
+    expect(question()).toBeNull();
+  });
+  it('goes away with the form, and the newest way out counts', () => {
+    show(sampleProject(), 'messages');
+    press('Edit message');
+    type(/^Name/, 'Typed by hand');
+    menu('Devices');
+    act(() => navigate('buses'));
+    answer('Discard the edits');
+    expect(currentRoute().screen).toBe('buses');
+    act(() => navigate('messages'));
+    press('Edit message');
+    type(/^Name/, 'Typed by hand');
+    menu('Devices');
+    fireEvent.click(main().getAllByRole('button', { name: 'Cancel' })[0]);
+    expect(question()).toBeNull();
+    expect(currentRoute().screen).toBe('messages');
+  });
+});

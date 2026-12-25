@@ -1,4 +1,5 @@
-import { kindLabel, showValue } from '../../lib/changes';
+import { linesOf } from '../../lib/changeLines';
+import { kindLabel } from '../../lib/changes';
 import type { Effect, Followup } from '../../lib/guided/review';
 import { navigate } from '../../lib/router';
 import { Level, Panel } from '../ui';
@@ -45,7 +46,7 @@ function Findings<S extends number>({ title, none, items, onStep }: { title: str
   );
 }
 
-export function EditsPanel({ items }: Pick<Effect<number>, 'items'>) {
+export function EditsPanel({ of: { items, nameOf } }: { of: Pick<Effect<number>, 'items' | 'nameOf'> }) {
   return (
     <Panel title="Proposed edits" note={`${items.length}`}>
       <ul className="as-list" style={{ paddingLeft: 0, listStyle: 'none' }}>
@@ -53,7 +54,7 @@ export function EditsPanel({ items }: Pick<Effect<number>, 'items'>) {
           <li key={i.key} style={{ marginBottom: 6 }}>
             <details>
               <summary>{kindLabel(i.collection)} {i.kind}: {i.name}</summary>
-              {i.kind === 'modified' ? <ul className="as-list">{i.rows.map((c) => <li key={c.key} style={{ overflowWrap: 'anywhere' }}><span className="mono">{c.shared ? c.field : c.path.slice(2).join(' › ')}</span>: {c.before === undefined ? 'not set' : showValue(c.before)} becomes {c.after === undefined ? 'not set' : showValue(c.after)}</li>)}</ul> : <p className="mono muted" style={{ marginTop: 4 }}>{i.label}</p>}
+              {i.kind === 'modified' ? <ul className="as-list">{i.rows.flatMap((r) => linesOf(r, nameOf)).map((l) => <li key={l.key} style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{l.label}: {l.before ?? 'not set'} becomes {l.after ?? 'not set'}</li>)}</ul> : <p className="mono muted" style={{ marginTop: 4 }}>{i.label}</p>}
             </details>
           </li>
         ))}

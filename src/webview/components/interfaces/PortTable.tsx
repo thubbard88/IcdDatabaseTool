@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import { usualFor, type PortNeed } from '../../lib/guided/hardware';
 import { parseRates, ratesText, typeProblems } from '../../lib/interfaces';
 import { isKnownProtocol, protocolNames } from '../../lib/protocols';
 import type { DeviceType, PortType } from '../../model/types';
@@ -39,48 +41,62 @@ export function readType(head: DeviceType, rows: Row[]): { type: DeviceType; pro
   return { type, problems: [...typeProblems(type), ...problems] };
 }
 
+const COLUMNS = ['Port ID', 'Protocol', 'Direction', 'Supported rates', 'Variant', 'Electrical', 'Connector pins', 'Most messages', 'Shared resource', 'Remove'];
+const example = (usual: string[]) => (usual[0] ? `e.g. ${usual[0]}` : 'Not defined');
+
 /** The table itself. Whoever holds the rows decides what becomes of them. */
-export function PortTable({ rows, onRows }: { rows: Row[]; onRows: (rows: Row[]) => void }) {
+export function PortTable({ rows, onRows, needs }: { rows: Row[]; onRows: (rows: Row[]) => void; /** What a route still needs, by the place of the port. Without it, the table is not about a route. */ needs?: { index: number; needs: PortNeed[] }[] }) {
+  const uid = useId();
   const setRow = (key: number, change: (r: Row) => Row) => onRows(rows.map((r) => (r.key === key ? change(r) : r)));
   const setPort = (key: number, part: Partial<PortType>) => setRow(key, (r) => ({ ...r, port: { ...r.port, ...part } }));
   return (
     <>
-      <div className="scroll-x" style={{ marginTop: 12 }}>
-        <table className="t" aria-label="Ports of the type" style={{ minWidth: 1240 }}>
-          <thead><tr>
-            <th scope="col">Port ID</th><th scope="col">Protocol</th><th scope="col">Variant</th><th scope="col">Direction</th><th scope="col">Supported rates</th>
-            <th scope="col">Electrical</th><th scope="col">Connector pins</th><th scope="col">Most messages</th><th scope="col">Shared resource</th><th scope="col">Remove</th>
-          </tr></thead>
+      <div className="port-table">
+        <table className="t" aria-label="Ports of the type">
+          <thead><tr>{COLUMNS.map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead>
           <tbody>
             {rows.map((r, i) => {
               const name = r.port.id || `port ${i + 1}`;
-              const text = (label: string, key: 'variant' | 'electrical' | 'connectorPins' | 'resource') => (
-                <td><input style={{ width: '100%' }} aria-label={`${label} of ${name}`} value={r.port[key] ?? ''} onChange={(e) => setPort(r.key, { [key]: e.target.value })} /></td>
+              const open = needs?.find((x) => x.index === i)?.needs ?? [];
+              const usual = usualFor(r.port.protocol);
+              const at = `${uid}${r.key}`;
+              const need = (key: PortNeed) => (open.includes(key) ? { 'aria-describedby': `${at}${key}` } : {});
+              const needed = (key: PortNeed) => open.includes(key) && <div id={`${at}${key}`} className="warn port-need">Needed for this route</div>;
+              const choices = (key: PortNeed, of: string[]) => of.length > 0 && <datalist id={`${at}${key}-usual`}>{of.map((x) => <option key={x} value={x} />)}</datalist>;
+              const text = (label: string, key: 'electrical' | 'connectorPins' | 'resource') => (
+                <td data-label={label}><input style={{ width: '100%' }} aria-label={`${label} of ${name}`} value={r.port[key] ?? ''} onChange={(e) => setPort(r.key, { [key]: e.target.value })} /></td>
               );
               return (
                 <tr key={r.key}>
-                  <td>{r.stored ? <span className="mono">{r.port.id}</span> : <input style={{ width: 110 }} aria-label={`ID of port ${i + 1}`} value={r.port.id} onChange={(e) => setPort(r.key, { id: e.target.value })} />}</td>
-                  <td><select aria-label={`Protocol of ${name}`} value={r.port.protocol} onChange={(e) => setPort(r.key, { protocol: e.target.value })}>{protocolNames().map((x) => <option key={x}>{x}</option>)}{!isKnownProtocol(r.port.protocol) && <option value={r.port.protocol}>{r.port.protocol} (unknown type)</option>}</select></td>
-                  {text('Variant', 'variant')}
-                  <td>
-                    <select aria-label={`Direction of ${name}`} value={r.port.direction ?? ''} onChange={(e) => setPort(r.key, { direction: (e.target.value || undefined) as PortType['direction'] })}>
+                  <td data-label="Port ID">{r.stored ? <span className="mono">{r.port.id}</span> : <input style={{ width: 110 }} aria-label={`ID of port ${i + 1}`} value={r.port.id} onChange={(e) => setPort(r.key, { id: e.target.value })} />}</td>
+                  <td data-label="Protocol"><select aria-label={`Protocol of ${name}`} value={r.port.protocol} onChange={(e) => setPort(r.key, { protocol: e.target.value })}>{protocolNames().map((x) => <option key={x}>{x}</option>)}{!isKnownProtocol(r.port.protocol) && <option value={r.port.protocol}>{r.port.protocol} (unknown type)</option>}</select></td>
+                  <td data-label="Direction">
+                    <select aria-label={`Direction of ${name}`} {...need('direction')} value={r.port.direction ?? ''} onChange={(e) => setPort(r.key, { direction: (e.target.value || undefined) as PortType['direction'] })}>
                       <option value="">Not defined</option>{DIRECTIONS.map((x) => <option key={x}>{x}</option>)}
                     </select>
+                    {needed('direction')}
                   </td>
-                  <td><input style={{ width: 200 }} aria-label={`Supported rates of ${name}`} placeholder="Not defined" value={r.rates} onChange={(e) => setRow(r.key, (x) => ({ ...x, rates: e.target.value }))} /></td>
+                  <td data-label="Supported rates">
+                    <input style={{ width: 170 }} aria-label={`Supported rates of ${name}`} {...need('rates')} list={usual.rates.length ? `${at}rates-usual` : undefined} placeholder={example(usual.rates)} value={r.rates} onChange={(e) => setRow(r.key, (x) => ({ ...x, rates: e.target.value }))} />
+                    {choices('rates', usual.rates)}{needed('rates')}
+                  </td>
+                  <td data-label="Variant">
+                    <input style={{ width: 225 }} aria-label={`Variant of ${name}`} {...need('variant')} list={usual.variants.length ? `${at}variant-usual` : undefined} placeholder={example(usual.variants)} value={r.port.variant ?? ''} onChange={(e) => setPort(r.key, { variant: e.target.value })} />
+                    {choices('variant', usual.variants)}{needed('variant')}
+                  </td>
                   {text('Electrical', 'electrical')}
                   {text('Connector pins', 'connectorPins')}
-                  <td><input style={{ width: 80 }} inputMode="numeric" aria-label={`Most messages of ${name}`} placeholder="No limit" value={r.capacity} onChange={(e) => setRow(r.key, (x) => ({ ...x, capacity: e.target.value }))} /></td>
+                  <td data-label="Most messages"><input style={{ width: 80 }} inputMode="numeric" aria-label={`Most messages of ${name}`} placeholder="No limit" value={r.capacity} onChange={(e) => setRow(r.key, (x) => ({ ...x, capacity: e.target.value }))} /></td>
                   {text('Shared resource', 'resource')}
                   <td><button type="button" className="btn" aria-label={`Remove ${name} from the type`} onClick={() => { onRows(rows.filter((x) => x !== r)); }}>Remove</button></td>
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={10} className="muted">No ports yet.</td></tr>}
+            {!rows.length && <tr><td colSpan={COLUMNS.length} className="muted">No ports yet.</td></tr>}
           </tbody>
         </table>
       </div>
-      <p className="muted" style={{ marginTop: 8 }}>Leave blank what is not known. It is then shown as not defined, never as impossible. Ports naming the same shared resource cannot be used together.</p>
+      <p className="muted" style={{ marginTop: 8 }}>{needs ? 'Leave blank what the route does not need and nobody knows. It' : 'Leave blank what is not known. It'} is then shown as not defined, never as impossible. Ports naming the same shared resource cannot be used together.</p>
     </>
   );
 }

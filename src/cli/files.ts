@@ -13,6 +13,7 @@ import { requirementsCsv } from '../webview/lib/requirements';
 import { plural } from '../webview/lib/routing';
 import { sha256 } from '../webview/lib/sha256';
 import { checksOf, requirementsOf } from '../webview/lib/shared';
+import { simulationFiles } from '../webview/lib/simulation/files';
 import { withBusTypes } from '../webview/lib/protocols';
 import type { Project } from '../webview/model/types';
 import type { Output } from './output';
@@ -97,6 +98,25 @@ function filesOf(o: Opened, label: string, options: ReleaseOptions): ReleaseFile
   const problem = exportProblem(b);
   if (problem) throw new Refusal(EXIT.invalid, problem);
   return releaseFiles(b, options.mode, options);
+}
+
+/** Files for simulation: of the LRUs that are named, or of the whole system. Those of a baseline are the ones its release has. */
+export async function simulation(o: Opened, label: string | undefined, lrus: string[], out: Output | undefined): Promise<Result> {
+  const all = label === undefined ? simulationFiles(o.project).map((f) => ({ key: f.key, path: f.name, make: () => new TextEncoder().encode(f.make()) }))
+    : filesOf(o, label, { mode: 'values', simulation: true }).filter((f) => /^simulation(-lru)?:/.test(f.key)).map((f) => ({ ...f, path: f.path.replace(/^simulation\//, '') }));
+  const wanted = (lrus.length ? [...new Set(lrus)].map((x) => `simulation-lru:${x}`) : ['simulation:system']).map((key) => {
+    const f = all.find((x) => x.key === key);
+    if (!f) throw new Refusal(EXIT.usage, `There is no LRU "${key.replace('simulation-lru:', '')}". There is ${all.slice(1).map((x) => x.key.replace('simulation-lru:', '')).join(', ') || 'none'}.`);
+    return f;
+  });
+  const files: (Made & { key: string })[] = [];
+  for (const f of wanted) files.push({ key: f.key, ...await put(out, f.path, f.make) });
+  files.sort((a, b) => compare(a.path, b.path));
+  return {
+    data: { files, summary: { made: files.filter((f) => f.sha256).length, failed: files.filter((f) => f.state === 'failed').length } },
+    text: [...section('Files', fileLines(files)), ...unwritten(out), '', `${plural(files.filter((f) => f.sha256).length, 'file')} made.`],
+    counts: {}, fault: files.some((f) => f.state === 'failed'),
+  };
 }
 
 /** What the screens export from the working copy, by the key that --without takes. */

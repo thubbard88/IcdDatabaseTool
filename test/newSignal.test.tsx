@@ -80,14 +80,14 @@ describe('the definition', () => {
   });
 });
 
-describe('Signals, New signal', () => {
+describe('Signals, Quick add', () => {
   let store: ReturnType<typeof useProject>;
   function Spy() { store = useProject(); return null; }
   const open = () => {
     window.location.hash = '#/signals';
     render(<ProjectProvider initial={sampleProject()}><Spy /><Shell /></ProjectProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Definition only' }));
-    return screen.getByRole('form', { name: 'New signal' });
+    fireEvent.click(screen.getByRole('button', { name: 'Quick add: basics only' }));
+    return screen.getByRole('form', { name: 'Add a signal: basics only' });
   };
   const type = (label: string, text: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
   const create = () => fireEvent.click(screen.getByRole('button', { name: 'Create' }));
@@ -135,14 +135,14 @@ describe('Signals, New signal', () => {
 
   it.each([
     ['Escape', () => fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Escape' })],
-    ['Cancel', () => fireEvent.click(within(screen.getByRole('form', { name: 'New signal' })).getByRole('button', { name: 'Cancel' }))],
+    ['Cancel', () => fireEvent.click(within(screen.getByRole('form', { name: 'Add a signal: basics only' })).getByRole('button', { name: 'Cancel' }))],
   ])('starts in the name; %s closes it, changes nothing and returns to the button', (_n, close) => {
     open();
     expect(document.activeElement).toBe(screen.getByLabelText('Name'));
     type('Name', 'Total Air Temp');
     close();
-    expect(screen.queryByRole('form', { name: 'New signal' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Definition only' }));
+    expect(screen.queryByRole('form', { name: 'Add a signal: basics only' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Quick add: basics only' }));
     expect(store.dirty).toBe(false);
   });
 

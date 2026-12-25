@@ -214,10 +214,10 @@ describe('the menus in package.json', () => {
   it('offers each kind of item what the workbench can do for it, and nothing more', async () => {
     const sidebar = new Sidebar(async () => sampleProject());
     const item = async (...labels: string[]) => (sidebar.getTreeItem(await down(sidebar, ...labels)) as unknown as { contextValue: string }).contextValue;
-    expect(offered(await item('Physical architecture', 'Devices', 'ADC-1')).sort()).toEqual(['addRecord', 'deleteRecord', 'pin']);
-    expect(offered(await item('Physical architecture', 'Buses', 'CAN-A')).sort()).toEqual(['addRecord', 'pin']);
-    expect(offered(await item('Logical architecture', 'Messages', 'Air data', 'AirData_Status')).sort()).toEqual(['addRecord', 'deleteRecord', 'editRecord', 'pin']);
-    expect(offered(await item('Physical architecture', 'Devices')).sort()).toEqual(['addRecord']);
+    expect(offered(await item('Physical architecture', 'Devices', 'ADC-1')).sort()).toEqual(['addRecord', 'deleteRecord', 'pin', 'quickRecord']);
+    expect(offered(await item('Physical architecture', 'Buses', 'CAN-A')).sort()).toEqual(['addRecord', 'pin', 'quickRecord']);
+    expect(offered(await item('Logical architecture', 'Messages', 'Air data', 'AirData_Status')).sort()).toEqual(['addRecord', 'deleteRecord', 'editRecord', 'pin', 'quickRecord']);
+    expect(offered(await item('Physical architecture', 'Devices')).sort()).toEqual(['addRecord', 'quickRecord']);
     expect(offered(await item('Screens', 'Routing'))).toEqual([]);
     const mark = { ...sampleProject() };
     const pinned = new Sidebar(async () => mark, { read: () => ({ pinned: [{ kind: 'bus', id: sampleProject().buses[0].id }], recent: [{ kind: 'bus', id: sampleProject().buses[0].id }] }), write: () => undefined });

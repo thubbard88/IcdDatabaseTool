@@ -9,25 +9,29 @@ import type { PortType } from '../../model/types';
 import { Problems } from './Revisions';
 import { SharedEdit } from './SharedEdit';
 import './installation.css';
+import { useChanged, useUnapplied } from '../Unapplied';
+import { applied } from '../../lib/openEdits';
+import { INTERFACE_EDIT } from '../../lib/router';
+
+/** The key of the form for a new interface. */
+export const NEW_INTERFACE = 'interface/new';
 
 export const SETTING_NAMES: Record<Setting, string> = { address: 'ID on the bus and priority', rate: 'Rate and jitter', layout: 'Layout' };
 
 /** Makes an interface, or edits a working revision of one. With LRUs on it, what the edit does to them is shown before it is applied. */
-export function InterfaceEditor({ view, revisionId, onDone, onCancel, onTouched }: {
+export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
   view: InstanceView;
   /** Without one, a new interface is made. */
   revisionId?: string;
   /** Given the ID of the interface that was made or edited. */
   onDone: (id: string, said: string) => void;
   onCancel: () => void;
-  /** Told whether there are edits that would be lost. */
-  onTouched?: (touched: boolean) => void;
 }) {
   const { design } = view;
   const [{ content: first, title }] = useState(() => {
     const old = interfaceRevision(design, revisionId);
     if (!old) return { content: emptyInterface(), title: 'New interface' };
-    const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, ...content } = structuredClone(old);
+    const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, ...content } = structuredClone(old);
     return { content: content as InterfaceContent, title: `Edit ${old.name} ${old.label}` };
   });
   const [x, setX] = useState(first);
@@ -40,8 +44,8 @@ export function InterfaceEditor({ view, revisionId, onDone, onCancel, onTouched 
   const [failed, setFailed] = useState<string[]>([]);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => form.current?.querySelector('input')?.focus(), []);
-  const touched = JSON.stringify(x) !== JSON.stringify(first);
-  useEffect(() => { onTouched?.(touched); return () => onTouched?.(false); }, [touched, onTouched]);
+  const key = revisionId === undefined ? NEW_INTERFACE : INTERFACE_EDIT;
+  useUnapplied(key, title, useChanged([x, label]));
 
   const change = (next: InterfaceContent) => { setReview(undefined); setFailed([]); setX(next); };
   const add = (kind: 'outputs' | 'inputs') => {
@@ -66,7 +70,9 @@ export function InterfaceEditor({ view, revisionId, onDone, onCancel, onTouched 
     const done = view.run((d, newId) => addInterface(d, structuredClone(clean), label.trim(), newId));
     setFailed(done.problems);
     const made = done.design.interfaces.find((y) => !design.interfaces.some((z) => z.id === y.id));
-    if (!done.problems.length && made) onDone(made.id, `Made ${clean.name} ${label.trim()}. No LRU has it yet.`);
+    if (done.problems.length || !made) return;
+    applied(key);
+    onDone(made.id, `Made ${clean.name} ${label.trim()}. No LRU has it yet.`);
   };
 
   const types = design.deviceTypes ?? [];

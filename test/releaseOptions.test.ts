@@ -25,7 +25,7 @@ const { project, baseline } = released(settled());
 const folder = folderOf(project);
 const json = async (...args: string[]) => { const r = await run([...args, '--json']); return { ...r, out: JSON.parse(r.stdout) }; };
 const check = async (at: string, project = folder) => { const r = await json('release', 'verify', at, '--project', project); return { code: r.code, keys: (r.out.findings ?? []).map((f: any) => `${f.level} ${f.key}`) }; };
-const ALL: ReleaseOptions = { mode: 'raw', codecs: { outOfRange: 'clip', label: 'number', python: true, wireshark: true }, simulink: true };
+const ALL: ReleaseOptions = { mode: 'raw', codecs: { outOfRange: 'clip', label: 'number', python: true, wireshark: true }, simulink: true, simulation: true };
 const flags = (o: ReleaseOptions) => Object.entries(optionsOf(o)).flatMap(([name, value]) => ['--option', `${name}=${value}`]);
 /** Files that are not ready are left out, so that nothing else is found. */
 const exported = async (o: ReleaseOptions, from = { folder, baseline }) => {
@@ -36,10 +36,10 @@ const exported = async (o: ReleaseOptions, from = { folder, baseline }) => {
   return { off, at: join(out, r.out.folder), paths: r.out.files.filter((f: any) => f.sha256).map((f: any) => f.path) as string[] };
 };
 
-describe('wire codecs and Simulink files', () => {
+describe('wire codecs, Simulink files and files for simulation', () => {
   it('are made by the tool as by Prepare a release, with the same manifest, and verify without a finding', async () => {
     const x = await exported(ALL);
-    for (const kind of [/^codecs\/.*\.c$/, /^codecs\/.*\.h$/, /^codecs\/.*_vectors\.json$/, /^codecs\/.*\.py$/, /^codecs\/.*\.lua$/, /^simulink\/.*\.m$/]) expect(x.paths.some((p) => kind.test(p)), String(kind)).toBe(true);
+    for (const kind of [/^codecs\/.*\.c$/, /^codecs\/.*\.h$/, /^codecs\/.*_vectors\.json$/, /^codecs\/.*\.py$/, /^codecs\/.*\.lua$/, /^simulink\/.*\.m$/, /^simulation\/icd-simulation\.json$/, /^simulation\/icd-simulation-lru-.*\.json$/]) expect(x.paths.some((p) => kind.test(p)), String(kind)).toBe(true);
     const wanted = new Map<string, Uint8Array>();
     await writeRelease(baseline, releaseFiles(baseline, ALL.mode, ALL), x.off, {}, async (path, content) => { wanted.set(path, content); return { outcome: 'saved' }; }, () => {}, ALL);
     expect([...wanted.keys()].sort()).toEqual([...x.paths].sort());
@@ -60,7 +60,7 @@ describe('wire codecs and Simulink files', () => {
 
   it('that were changed are found, also when the manifest was changed with them', async () => {
     const x = await exported(ALL);
-    for (const path of ['codecs', 'simulink'].map((d) => `${d}/${readdirSync(join(x.at, d))[0]}`)) {
+    for (const path of ['codecs', 'simulink', 'simulation'].map((d) => `${d}/${readdirSync(join(x.at, d))[0]}`)) {
       const [file, manifest] = [join(x.at, path), join(x.at, MANIFEST)];
       const [content, list] = [readFileSync(file), readFileSync(manifest, 'utf8')];
       writeFileSync(file, 'other');
@@ -76,13 +76,13 @@ describe('wire codecs and Simulink files', () => {
     const x = await exported(ALL);
     const manifest = join(x.at, MANIFEST);
     const text = readFileSync(manifest, 'utf8');
-    for (const [from, to, found] of [['members,raw', 'members,values', /not-reproduced:headers/], ['range,clip', 'range,refuse', /not-reproduced:codecs/], ['simulink,yes', 'simulink,no', /not-reproduced:simulink/], ['codecs,yes', 'codecs,no', /not-reproduced:codecs/], ['python,yes', 'python,no', /not-reproduced:codecs\/.*\.py/], ['wireshark,yes', 'wireshark,no', /not-reproduced:codecs\/.*\.lua/]] as const) {
+    for (const [from, to, found] of [['members,raw', 'members,values', /not-reproduced:headers/], ['range,clip', 'range,refuse', /not-reproduced:codecs/], ['simulink,yes', 'simulink,no', /not-reproduced:simulink/], ['codecs,yes', 'codecs,no', /not-reproduced:codecs/], ['python,yes', 'python,no', /not-reproduced:codecs\/.*\.py/], ['wireshark,yes', 'wireshark,no', /not-reproduced:codecs\/.*\.lua/], ['simulation,yes', 'simulation,no', /not-reproduced:simulation/]] as const) {
       expect(text).toContain(from);
       writeFileSync(manifest, text.replace(from, to));
       expect((await check(x.at)).keys.join(), to).toMatch(found);
     }
     const plain = await exported({ mode: 'values' });
-    expect(plain.paths.some((p) => /^(codecs|simulink)\//.test(p))).toBe(false);
+    expect(plain.paths.some((p) => /^(codecs|simulink|simulation)\//.test(p))).toBe(false);
     expect((await check(plain.at)).keys).toEqual([]);
     // Said to have been asked for, so they are missed.
     const list = join(plain.at, MANIFEST);
@@ -93,8 +93,8 @@ describe('wire codecs and Simulink files', () => {
 
 describe('the options', () => {
   it('are read back as they were written', () => {
-    for (const mode of ['values', 'raw'] as const) for (const simulink of [true, false]) for (const codecs of [undefined, ...(['refuse', 'clip'] as const).flatMap((outOfRange) => (['sent', 'number'] as const).flatMap((label) => [{ outOfRange, label }, { outOfRange, label, python: true as const }, { outOfRange, label, wireshark: true as const }]))]) {
-      const o = { mode, simulink, ...(codecs ? { codecs } : {}) };
+    for (const mode of ['values', 'raw'] as const) for (const simulink of [true, false]) for (const simulation of [true, false]) for (const codecs of [undefined, ...(['refuse', 'clip'] as const).flatMap((outOfRange) => (['sent', 'number'] as const).flatMap((label) => [{ outOfRange, label }, { outOfRange, label, python: true as const }, { outOfRange, label, wireshark: true as const }]))]) {
+      const o = { mode, simulink, simulation, ...(codecs ? { codecs } : {}) };
       expect(readOptions(optionsOf(o))).toEqual({ options: o, wrong: [] });
     }
   });

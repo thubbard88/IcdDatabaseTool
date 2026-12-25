@@ -6,9 +6,11 @@ import type { Edited, InstanceDesign, InterfaceDefinition, MessageDefinition } f
 import type { InstanceView } from '../../lib/instances/view';
 import { cleanName } from '../../lib/people';
 import { plural } from '../../lib/routing';
+import { leaving } from '../../lib/openEdits';
 import { Ask } from '../logical/Ask';
 import { NameField, useYourName } from '../YourName';
 import './instances.css';
+import { useUnapplied } from '../Unapplied';
 
 /** Working or released, by whom and when. */
 export function RevisionState({ revision: r }: { revision: AnyRevision }) {
@@ -56,10 +58,12 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
   const revisions: AnyRevision[] = owner.revisions;
   const at = revisions.find((r) => r.id === open?.id);
   const ask = (what: Open['what'], id: string, from: HTMLElement) => {
-    asker.current = from;
-    setSaid('');
-    setFailed([]);
-    setOpen(open?.what === what && open.id === id ? undefined : { what, id });
+    leaving(() => {
+      asker.current = from;
+      setSaid('');
+      setFailed([]);
+      setOpen(open?.what === what && open.id === id ? undefined : { what, id });
+    }, 'release', 'revision');
   };
   const close = () => { setOpen(undefined); setFailed([]); asker.current?.focus(); };
   /** Carries out an edit. What stands in the way is shown, and the form stays. */
@@ -77,13 +81,13 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
     <div className="stack">
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <div className="scroll-x">
-        <table className="t" aria-label="Revisions">
+        <table className="t" aria-label="Revisions" style={{ minWidth: 560 }}>
           <thead><tr><th scope="col">Revision</th><th scope="col">State</th><th scope="col">Used by</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
           <tbody>
             {revisions.map((r) => {
               const from = revisions.find((x) => x.id === r.basedOn);
-              const button = (what: Open['what'], label: string, name = label) => (
-                <button type="button" className="btn" aria-label={`${name} ${r.label}`} aria-expanded={open?.what === what && open.id === r.id} onClick={(e) => ask(what, r.id, e.currentTarget)}>{label}</button>
+              const button = (what: Open['what'], label: string, name = label, look = 'btn') => (
+                <button type="button" className={look} aria-label={`${name} ${r.label}`} aria-expanded={open?.what === what && open.id === r.id} onClick={(e) => ask(what, r.id, e.currentTarget)}>{label}</button>
               );
               const count = uses ? 0 : revisionUses(view.design, r.id).length;
               return (
@@ -92,18 +96,21 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
                     <button type="button" className="btn" aria-pressed={r.id === selected} title={r.id} onClick={() => onSelect(r.id)}>{r.label}</button>
                     {r.basedOn && <span className="muted"> from {from?.label ?? r.basedOn}</span>}
                   </th>
-                  <td><RevisionState revision={r} /></td>
+                  <td>
+                    <RevisionState revision={r} />
+                    {/* Final, so it stands with the state it ends and not among the edits. */}
+                    {r.state === 'working' && <div>{button('release', 'Release', 'Release', 'sig-link')}</div>}
+                  </td>
                   <td>{uses ? uses(r) : count ? plural(count, 'record') : <span className="muted">Not used</span>}</td>
                   <td>
                     <div className="row">
                       {r.state === 'working' ? (
                         <>
                           {onEdit && <button type="button" className="btn" aria-label={`Edit ${r.label}`} onClick={() => onEdit(r.id)}>Edit</button>}
-                          {button('release', 'Release')}
+                          {actions?.(r)}
                           {button('remove', 'Remove')}
                         </>
-                      ) : button('revise', 'New revision', 'New revision from')}
-                      {actions?.(r)}
+                      ) : <>{button('revise', 'New revision', 'New revision from')}{actions?.(r)}</>}
                     </div>
                   </td>
                 </tr>
@@ -155,6 +162,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
 function ReleaseForm({ revision: r, problems, note, onRelease, onCancel }: { revision: AnyRevision; problems: string[]; note?: ReactNode; onRelease: (by: string) => void; onCancel: () => void }) {
   const you = useYourName();
   const [tried, setTried] = useState(false);
+  useUnapplied('release', `Release ${r.name} ${r.label}`, !you.known && you.typed !== '');
   const box = useRef<HTMLFormElement>(null);
   useEffect(() => { box.current?.querySelector<HTMLElement>('input:not([readonly]), button')?.focus(); }, []);
   const go = (e: FormEvent) => {
@@ -185,6 +193,7 @@ function ReleaseForm({ revision: r, problems, note, onRelease, onCancel }: { rev
 
 function ReviseForm({ from, first, onMake, onCancel }: { from: AnyRevision; first: string; onMake: (label: string) => void; onCancel: () => void }) {
   const [label, setLabel] = useState(first);
+  useUnapplied('revision', `New revision from ${from.label}`, label !== first);
   return (
     <form
       className="callout edit-ask" aria-label={`New revision from ${from.label}`} onSubmit={(e) => { e.preventDefault(); if (label.trim()) onMake(label.trim()); }}

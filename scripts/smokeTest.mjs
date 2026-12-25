@@ -185,16 +185,20 @@ try {
   }
   done('all 17 screens open');
   await click('header a, nav a', 'Signals');
-  await click('button', 'New signal');
+  await click('button', 'Add signal');
   await until('the workflow', () => ui(`return !!d.querySelector('h1') && d.body.textContent.includes('Logical signal') && d.body.textContent.includes('Frame assignment')`));
   await shot('0-new-signal');
   await click('button', 'Cancel draft');
   await click('header a, nav a', 'Signals');
-  await click('button', 'Definition only');
+  await click('button', 'Quick add: basics only');
   await until('the short form', () => ui(`return type('Name', 'Smoke Test Signal')`));
-  done('New signal and Definition only open their forms');
+  done('Add signal and Quick add open their forms');
   await click('header a, nav a', 'Devices');
-  await click('button', 'New device');
+  await until('the question about what was typed', () => ui(`return d.activeElement.textContent === 'Keep editing'`));
+  await click('button', 'Discard the edits');
+  await has('Device catalogue');
+  done('Leaving a form with something typed in it asks first');
+  await click('button', 'Quick add: basics only');
   await until('the device form', () => ui(`return type('Name', 'SMOKE-1')`));
   await click('button', 'Create device');
   await has('Created SMOKE-1.');
@@ -206,9 +210,9 @@ try {
   await until('the list closed', async () => !(await rows()));
   await click('button', 'Undo');
   await has('No unsaved changes');
-  done('New device creates a device and opens it, Find Object knows it before it is saved, and Undo takes it back');
+  done('Quick add creates a device and opens it, Find Object knows it before it is saved, and Undo takes it back');
   await click('header a, nav a', 'Devices');
-  await click('button', 'New device');
+  await click('button', 'Quick add: basics only');
   await until('the device form', () => ui(`return type('Name', 'SMOKE-2')`));
   await click('button', 'Create device');
   await click('button', 'Discard changes');
@@ -230,7 +234,7 @@ try {
   await has('No unsaved changes');
   done('Add LRU opens its workflow, and cancelling leaves the project as it was');
   await click('header a, nav a', 'Buses');
-  await click('button', 'Add bus and connect');
+  await click('button', 'Add bus');
   await until('the workflow', () => ui(`return d.body.textContent.includes('Connectivity') && type('Name', 'SMOKE-BUS')`));
   await click('button', 'Continue');
   await has('Ports for SMOKE-BUS');
@@ -239,7 +243,7 @@ try {
   await click('button', 'Discard the draft');
   await has('Physical layer');
   await has('No unsaved changes');
-  done('Add bus and connect opens its workflow, and cancelling leaves the project as it was');
+  done('Add bus opens its workflow, and cancelling leaves the project as it was');
   await click('header a, nav a', 'Devices');
   await click('main th a', 'FCC-A');
   await click('button', 'Replace FCC-A');
@@ -292,7 +296,7 @@ try {
   await click('button', 'AirData_Status on CAN-A');
   await shot('1-review');
   await click('a', 'Compare rates: [Calibrated Airspeed] to FCC-A');
-  await has('Opened from review');
+  await has('Opened from Checks');
   done('finding opens the timing of that signal and receiver');
   await until('rate box', () => ui(`return type('Frame rate', '100')`));
   // Sending more often does not shorten the delay by itself: the receiver has to look more often too.
@@ -301,7 +305,7 @@ try {
   await shot('2-timing');
   await click('button', 'Apply');
   await has('Resolved:');
-  await click('nav a', 'Frame layout');
+  await click('.studio-tabs nav a', 'Messages');
   await has('Payload map');
   await shot('3-frame');
   const file = path.join(ws, 'icd/definitions/ICD-DEF-0142/R1.json');
@@ -315,9 +319,9 @@ try {
   const mark = JSON.parse(fs.readFileSync(path.join(ws, 'icd/definitions/ICD-DEF-0142/R1.json'), 'utf8')).changed;
   if (mark?.by !== 'Smoke Test') throw new Error('Save did not record who made the change');
   done('Save records the name from the setting');
-  await click('button', 'Back to review');
+  await click('button', 'Back to Checks');
   await has('Resolved: the checks no longer find a problem with AirData_Status on CAN-A');
-  done('Back to review shows the finding resolved');
+  done('Back to Checks shows the finding resolved');
   await shot('4-back');
   await win.run('window.beforeReload = true'); await win.send('Page.reload');
   const w2 = await until('window after reload', async () => { const t = (await targets()).find((x) => x.type === 'page' && x.url.includes('workbench')); return t && connect(t); });
@@ -358,7 +362,7 @@ try {
   let now = await windowNow();
   let page = await now.page();
   await page.click('header a, nav a', 'Devices');
-  await page.click('button', 'New device');
+  await page.click('button', 'Quick add: basics only');
   await until('the device form', () => page.on(`return type('Name', 'SMOKE-KEPT')`));
   await page.click('button', 'Create device');
   await page.has('Unsaved changes · 1 edit');
@@ -373,10 +377,12 @@ try {
   await now.choose('Restore');
   page = await now.page();
   await page.has('Unsaved changes');
-  await page.click('header a, nav a', 'Devices');
-  await page.has('SMOKE-KEPT');
+  // The page of the device was open, and only the edits hold it.
+  await until('the page that was left', () => page.on(`return d.querySelector('h1')?.textContent.includes('SMOKE-KEPT')`));
+  await page.has('not committed');
+  await now.shot('5-reopened');
   if (data() !== stored) throw new Error('Edits that were put back were written to the data folder');
-  done('after Reload Window the unsaved edits are offered, and put back');
+  done('after Reload Window the unsaved edits are offered, and put back on the page that was left');
 
   // The editor's own command to quit, which its list of commands does not have on macOS. Then an end without any warning.
   const quit = async () => { for (const type of ['keyDown', 'keyUp']) now.w.send('Input.dispatchKeyEvent', { type, key: 'F9', code: 'F9', windowsVirtualKeyCode: 120, modifiers: 2 | 8 }).catch(() => {}); };
@@ -416,6 +422,7 @@ try {
   await now.reopen();
   page = await now.page();
   await page.has('No unsaved changes');
+  await until('the catalogue, as the device is gone', () => page.on(`return d.querySelector('h1')?.textContent.includes('Device catalogue')`));
   if (data() !== stored) throw new Error('The data folder was changed without a save');
   done('Discard gives them up, and nothing is offered after it');
 } catch (e) {

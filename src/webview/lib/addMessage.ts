@@ -17,7 +17,7 @@ import { draftId, usedIds } from './usedIds';
 import { DELIVERY_VERDICT, worstVerdict, type Verdict } from './verdict';
 
 /**
- * The draft behind Messages, Add message step by step: a logical message, and
+ * The draft behind Messages, Add message: a logical message, and
  * the frames that carry it on each bus. The logical message can be applied
  * without them. It is then a logical draft, and is called one: only what every
  * receiver gets is a complete mapping.

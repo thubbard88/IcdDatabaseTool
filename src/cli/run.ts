@@ -4,7 +4,7 @@ import { version } from '../../package.json';
 import { about, timing, TIMING_CLASSES, validate, VALIDATE_CLASSES } from './assess';
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
 import { readOptions } from '../webview/lib/provenance';
-import { EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES } from './files';
+import { EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
 import { Output } from './output';
 import { open, versionOf, type Opened } from './project';
 import { EXIT, exitCode, OUTCOME, Refusal, type Classes, type ExitCode, type Result } from './result';
@@ -99,6 +99,13 @@ export const COMMANDS: Record<string, Command> = {
       // A build that names one folder twice would find nothing wrong for ever.
       if (await realpath(folder) === await realpath(other)) throw new Refusal(EXIT.usage, 'Both are the same folder. Name a copy with the earlier state with --against.');
       return { result: records(opened, earlier), opened: { ...opened, notes: [...opened.notes, ...earlier.notes.map((n) => `${other}: ${n}`)] } };
+    },
+  },
+  simulation: {
+    usage: 'simulation <folder> [--baseline <label>] [--lru <name>]... [--out <folder> [--replace]]', what: 'A file for simulation, SIL and HIL, of the whole system or of single LRUs', options: { baseline: text, lru: many, out: text, replace: flag }, classes: {}, failOn: [],
+    run: async (folder, v) => {
+      const opened = await open(folder);
+      return { result: await simulation(opened, one(v, 'baseline'), (v.lru as string[] | undefined) ?? [], await outputOf(v, folder)), opened, version: madeOf(v, opened) };
     },
   },
   'release verify': {

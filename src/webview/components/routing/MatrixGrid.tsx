@@ -6,12 +6,17 @@ import { pieces, recordAt, type MatrixEntry, type MatrixGroup, type Piece } from
 import type { Device, Message } from '../../model/types';
 import './matrix.css';
 
-/** Holds a role, a status and a line under it, or the three roles to choose from. */
-const ROW = 100;
+/**
+ * How high rows are and how wide columns can be, in pixels. `detailed` holds a role with its buses, a status and a line under
+ * it. `compact` holds a letter and a mark; its columns grow to the width there is, and those of messages stay wide enough for a name.
+ */
+const SIZES = { detailed: { row: 100, narrow: 132, narrowMessage: 132 }, compact: { row: 36, narrow: 64, narrowMessage: 116 } };
 const GROUP = 34;
 /** The heading of a definition with several instances. */
 const FAMILY = 76;
 const COLUMN = 132;
+/** Scrolling by less than this draws nothing. */
+const STEP = 32;
 /** Drawn beyond each edge, so that scrolling does not run into empty space. */
 const [SPARE_ROWS, SPARE_COLUMNS] = [4, 2];
 /** More cells than this cannot be selected at once: nobody could look through them before the change. */
@@ -42,16 +47,28 @@ const lineOf = (item: Item | undefined) => (item && 'id' in item ? item : undefi
 interface Place { message?: string; device?: string }
 
 /**
+ * Where to scroll sideways so that a column is seen whole: as little as it takes, and always to the edge of a column, so
+ * that the pinned names do not cover part of another. `room` is the width beside the names.
+ */
+export function columnInView(column: number, now: number, room: number, wide = COLUMN): number {
+  const [start, end] = [column * wide, (column + 1) * wide];
+  if (now > start) return start;
+  return now + room < end ? Math.min(start, Math.ceil((end - room) / wide) * wide) : now;
+}
+
+/**
  * The routing matrix. In a large project it draws the rows and columns in view,
  * and the cell in use wherever that is, so the focus is never lost by scrolling.
  * Tab stops at that one cell and the arrow keys move it.
  */
-export function MatrixGrid({ groups, devices, transposed, whole, selected, picked, editing, view, empty, describedBy, busesOf, cell, summary, headline, onFold, onSelect, onPick, onToggle, onEscape, ref }: {
+export function MatrixGrid({ groups, devices, transposed, whole, detailed, selected, picked, editing, view, empty, describedBy, called, busesOf, cell, summary, headline, onFold, onSelect, onPick, onToggle, onEscape, ref }: {
   groups: MatrixGroup[];
   devices: Device[];
   transposed: boolean;
   /** Draws everything, with rows as high as they need. */
   whole: boolean;
+  /** Cells that hold the buses and the status in words, and not only a letter and a mark. */
+  detailed: boolean;
   /** Its row and column are highlighted. */
   selected?: { messageId: string; device?: string };
   picked: (c: RoleCellId) => boolean;
@@ -60,6 +77,8 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
   view: string;
   empty: string;
   describedBy: string;
+  /** What a message is called where its name does not say which one is meant. */
+  called: (m: Message) => string;
   /** The buses an instance is meant for, beside its publisher. */
   busesOf: (m: Message) => string;
   cell: (m: Message, d: Device, tabIndex: number) => ReactNode;
@@ -78,13 +97,15 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
 }) {
   const box = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLTableCellElement>(null);
+  const size = SIZES[detailed ? 'detailed' : 'compact'];
+  const ROW = size.row;
   const { items, starts, rowOf, across, columnOf } = useMemo(() => {
     const down = devices.map((device): Line => ({ id: device.id, device, title: device.id }));
     /** Columns have no headings of their own, so each names its group. */
     const lineFor = (e: MatrixEntry, title: string): Line => {
       if ('family' in e) return { id: `${title}/${e.family.id}`, family: e, title: `${e.family.name} ${e.family.revisions}` };
       const { message, member } = e;
-      if (!member) return { id: message.id, message, note: title || message.id, title: message.name };
+      if (!member) return { id: message.id, message, note: title || message.id, title: called(message) };
       const revision = member.family.revisions === member.revision ? '' : ` · ${member.revision}`;
       return { id: message.id, message, note: `${message.id}${revision}`, source: member.publisher ?? 'No publisher', title: member.label };
     };
@@ -98,7 +119,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
       if ('id' in item) rowOf.set(item.id, i);
     });
     return { items, starts, rowOf, across, columnOf: new Map(across.map((x, i) => [x.id, i])) };
-  }, [groups, devices, transposed]);
+  }, [groups, devices, transposed, called, ROW]);
   const HEAD = !transposed ? 38 : across.some((x) => x.family) ? FAMILY : 56;
 
   // What is in view, in steps, so that most scroll events draw nothing.
@@ -106,7 +127,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
   const look = () => {
     const el = box.current;
     if (!el) return;
-    const now = { top: Math.floor(el.scrollTop / ROW) * ROW, left: Math.floor(el.scrollLeft / COLUMN) * COLUMN, width: el.clientWidth || 1000, height: el.clientHeight || 700 };
+    const now = { top: Math.floor(el.scrollTop / STEP) * STEP, left: Math.floor(el.scrollLeft / STEP) * STEP, width: el.clientWidth || 1000, height: el.clientHeight || 700 };
     setSeen((was) => (was.top === now.top && was.left === now.left && was.width === now.width && was.height === now.height ? was : now));
   };
   useLayoutEffect(() => {
@@ -118,9 +139,13 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
   }, []);
 
   const names = seen.width < 600 ? 150 : 240;
+  const COL = Math.max(transposed ? size.narrowMessage : size.narrow, Math.min(COLUMN, Math.floor((seen.width - names) / Math.max(1, across.length))));
   const last = items.length - 1;
+  // Room after the last column, so that the box can be scrolled to the edge of a column there too.
+  const beyond = across.length * COL + names - seen.width;
+  const rest = beyond > 0 ? Math.ceil(beyond / COL) * COL - beyond : 0;
   const top = Math.max(0, Math.min(seen.top, starts[items.length] - seen.height));
-  const left = Math.max(0, Math.min(seen.left, across.length * COLUMN + names - seen.width));
+  const left = Math.max(0, Math.min(seen.left, across.length * COL + names - seen.width));
 
   /** The cell in use, by ID, so it stays the same when the matrix is turned or filtered. One that is hidden gives way to the first. */
   const [active, setActive] = useState<Place>(() => (selected ? { message: selected.messageId, device: selected.device ?? '' } : {}));
@@ -136,11 +161,15 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
   const familyAt = (r: number, c: number) => (transposed ? across[c]?.family : lineOf(items[r])?.family);
   const pending = useRef(false);
 
+  /** The box can be narrower than when it was last drawn: choosing a cell opens the panel beside it. */
+  const aside = (c: number) => { const el = box.current!; if (c >= 0) el.scrollLeft = columnInView(c, el.scrollLeft, (el.clientWidth || seen.width) - names, COL); };
+
   // Every row and column lies where it would be if all were drawn, so the browser can scroll to the cell in use.
   useLayoutEffect(() => {
     if (!pending.current || !current.current) return;
     pending.current = false;
     (current.current.querySelector<HTMLElement>('a, button') ?? current.current).focus({ preventScroll: true });
+    aside(column);
     current.current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
 
@@ -178,10 +207,10 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
   const bring = (r: number, c: number) => {
     const el = box.current!;
     const start = whole ? (el.querySelector<HTMLElement>(`[aria-rowindex="${r + 2}"]`)?.offsetTop ?? HEAD) - HEAD : starts[r];
-    const [tall, wide] = [seen.height - HEAD - ROW, seen.width - names - COLUMN];
+    const tall = seen.height - HEAD - ROW;
     // What is in view already stays where it is. The rest comes near the top, as the box can reach below the window.
     if (r >= 0 && (el.scrollTop > start || el.scrollTop < start - tall)) el.scrollTop = start - ROW;
-    if (c >= 0 && (el.scrollLeft > c * COLUMN || el.scrollLeft < c * COLUMN - wide)) el.scrollLeft = c * COLUMN - wide / 2;
+    aside(c);
     look();
   };
   /** Row and column of a message and a device, or nothing when either is hidden. Without a device, the heading of the message. */
@@ -247,7 +276,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
   };
 
   const rows = pieces(items.length, whole ? 0 : recordAt(starts, top) - SPARE_ROWS, whole ? last : recordAt(starts, top + seen.height) + SPARE_ROWS, row);
-  const columns = pieces(across.length, whole ? 0 : Math.floor(left / COLUMN) - SPARE_COLUMNS, whole ? across.length : Math.floor((left + seen.width - names) / COLUMN) + SPARE_COLUMNS, column);
+  const columns = pieces(across.length, whole ? 0 : Math.floor(left / COL) - SPARE_COLUMNS, whole ? across.length : Math.floor((left + seen.width - names) / COL) + SPARE_COLUMNS, column);
   const draw = (one: (x: Line, i: number) => ReactNode) => columns.map((x) => ('at' in x ? one(across[x.at], x.at) : <td key={keyOf(x)} className="matrix-gap" aria-hidden="true" />));
   const isActive = (r: number, c: number) => r === row && c === column;
   const stop = (r: number, c: number) => (isActive(r, c) ? 0 : -1);
@@ -258,22 +287,22 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
     const { family: f, message: m } = x;
     if (f) return <button type="button" className="matrix-fold" aria-expanded={!f.folded} tabIndex={tabIndex} onClick={() => onFold(f)}><span aria-hidden="true">{f.folded ? '▸' : '▾'}</span> {f.family.name} <span className="muted">{f.family.revisions}</span></button>;
     if (!m) return <Go to="devices" param={x.id} tabIndex={tabIndex}>{x.id}</Go>;
-    if (x.source === undefined) return <Go to="messages" param={x.id} tabIndex={tabIndex}>{m.name}</Go>;
+    if (x.source === undefined) return <Go to="messages" param={x.id} tabIndex={tabIndex}>{x.title}</Go>;
     return <><Go to="messages" param={x.id} tabIndex={tabIndex} aria-label={x.title}>{x.source}</Go> <span className="secondary">{busesOf(m)}</span></>;
   };
   const under = (x: Line) => (x.family ? headline(x.family) : x.note && <div className="mono muted" style={{ fontWeight: 400 }}>{x.note}</div>);
 
   return (
     // Drawn within the same frame, or a fast scroll shows empty space.
-    <div className="matrix-box" data-scroll="matrix" ref={box} onScroll={() => flushSync(look)} style={{ scrollPadding: `${HEAD}px 0 0 ${names}px` }}>
+    <div className="matrix-box" data-scroll="matrix" ref={box} onScroll={() => flushSync(look)} style={{ scrollPadding: `${HEAD}px 0 16px ${names}px` }}>
       <table
-        className="t matrix" role="grid" aria-label="Publish / subscribe matrix" aria-describedby={describedBy} data-compact={whole ? undefined : ''}
+        className="t matrix" role="grid" aria-label="Publish / subscribe matrix" aria-describedby={describedBy} data-compact={whole ? undefined : ''} data-dense={detailed ? undefined : ''}
         aria-readonly={!editing} aria-multiselectable={editing}
-        aria-rowcount={(items.length || 1) + 1} aria-colcount={across.length + 1} style={{ width: names + across.length * COLUMN, minWidth: '100%' }} onKeyDown={onKeyDown} onFocus={onFocus}
+        aria-rowcount={(items.length || 1) + 1} aria-colcount={across.length + 1} style={{ width: names + across.length * COL + rest, minWidth: '100%' }} onKeyDown={onKeyDown} onFocus={onFocus}
       >
         <colgroup>
           <col style={{ width: names }} />
-          {columns.map((x) => <col key={keyOf(x)} style={{ width: ('at' in x ? 1 : x.to - x.from) * COLUMN }} />)}
+          {columns.map((x) => <col key={keyOf(x)} style={{ width: ('at' in x ? 1 : x.to - x.from) * COL }} />)}
           {/* Takes what is left when the columns do not fill the box. */}
           <col />
         </colgroup>
@@ -297,7 +326,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, selected, picke
             const r = piece.at;
             if (!('id' in item)) return <tr key={`group ${item.title}`} className="sig-group" aria-rowindex={r + 2} style={{ height: GROUP }}><th scope="rowgroup" colSpan={columns.length + 2}><span>{item.title} · {item.count}</span></th></tr>;
             return (
-              <tr key={item.id} className={isLit(item) ? 'selected' : undefined} aria-rowindex={r + 2} style={whole ? undefined : { height: item.family ? FAMILY : ROW }}>
+              <tr key={item.id} className={isLit(item) ? 'selected' : undefined} aria-rowindex={r + 2} style={whole && detailed ? undefined : { height: item.family ? FAMILY : ROW }}>
                 <th scope="row" title={item.title} className={item.source === undefined ? undefined : 'matrix-source'} {...place(r, -1)}>
                   <div>{link(item, stop(r, -1))}</div>
                   {under(item)}

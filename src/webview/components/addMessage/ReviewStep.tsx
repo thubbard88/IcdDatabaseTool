@@ -69,7 +69,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { d
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />
       </div>
       <aside className="as-side" aria-label="About the change">
-        <EditsPanel items={r.items} />
+        <EditsPanel of={r} />
         {draft.later.length > 0 && mapping.state !== 'complete' && <Panel title="Still to do"><p style={{ fontSize: 13 }}>{list(receivers.filter((x) => x.lost.length).map((x) => x.receiver))} still {receivers.filter((x) => x.lost.length).length === 1 ? 'needs' : 'need'} a route or a frame. Messages and Checks show what is missing.</p></Panel>}
         <OneEdit />
       </aside>

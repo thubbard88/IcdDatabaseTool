@@ -1,0 +1,9 @@
+.ways { list-style: none; margin: 0; padding: 0; }
+.way { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 12px 0; border-top: 1px solid var(--line); }
+.way:first-child { border-top: 0; padding-top: 0; }
+.way:last-child { padding-bottom: 0; }
+.way-what { flex: 1 1 280px; font-size: 13px; }
+.way-what strong { font-size: 14px; font-weight: 500; }
+.way-start { flex: 0 1 auto; align-items: flex-end; max-width: 100%; }
+.way-start select { max-width: 100%; }
+.way-open { padding-bottom: 14px; }

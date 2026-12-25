@@ -2,7 +2,7 @@
 
 An ICD can leave the workbench as an Excel workbook or as CSV files, be changed in a spreadsheet program, and come back. A workbook that never came from here can be read too, with its own sheets and headings.
 
-**Baselines and export** has the panel **Spreadsheet** with the exports and **Import spreadsheet**. The import is also in the Command Palette, and on the first screen of an empty project.
+**Import and export**, a button on Baselines, Signals, Messages, Devices and Buses, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, and on the first screen of an empty project.
 
 Two rules hold throughout:
 
@@ -12,12 +12,15 @@ Two rules hold throughout:
 Files to look at:
 
 - [icd-example.xlsx](examples/icd-example.xlsx): the example project, with several buses.
-- [icd-template.xlsx](examples/icd-template.xlsx): every sheet and column, empty, and a sheet that explains them. The import has a button that saves it.
+- [icd-template.xlsx](examples/icd-template.xlsx): every sheet and column of version 1, empty, and a sheet that explains them. The import has a button that saves it.
+- [icd-redundant-example.xlsx](examples/icd-redundant-example.xlsx): the example with [redundant LRUs](redundant-lrus.md), with message definitions and interfaces. It is a file of version 2.
 - [legacy.xlsx](../test/fixtures/sheets/legacy.xlsx): an older workbook of the kind people keep, with most of the mistakes described below. All of it is invented.
 
 ## The format
 
-This is version 1. A workbook has one sheet for each kind of record, with the headings in row 1, and in front a sheet **ICD** that says what the file is: the version of the format, whether it is the working copy or a baseline, the revision, and for a baseline its release and checksum. A file of a later version than the workbench knows is refused.
+There are two versions, and the export takes the one that is enough. A project in which no LRUs share a message definition and none has an interface is written as **version 1**. One that has these is written as **version 2**, which is version 1 with [more sheets and columns](#shared-definitions-and-interfaces). The import reads both, into any project.
+
+A workbook has one sheet for each kind of record, with the headings in row 1, and in front a sheet **ICD** that says what the file is: the version of the format, whether it is the working copy or a baseline, the revision, and for a baseline its release and checksum. A file of a later version than the workbench knows is refused.
 
 The CSV export is one file for each sheet, named after it, such as `Frame_fields.csv`, in UTF-8. On import, choose all the files at once, or only those that matter. Commas, semicolons and tabs are recognised as separators. A file that is not UTF-8 is read as Windows-1252, and the screen says so: check characters such as ° and µ.
 
@@ -30,7 +33,7 @@ A sheet or a column can be missing, and the order of both does not matter.
 | The column is not there | Nothing. The project keeps its value |
 | The cell is empty | Nothing. The project keeps its value, and the row says so |
 | `(none)` | The value is taken away |
-| Anything else | It becomes the value, or it is listed as unreadable and the value stays |
+| Anything else | It becomes the value. If it cannot be read, the value stays, and the row says **Not taken** |
 
 A new record without a value marked *needed* below is left out.
 
@@ -62,16 +65,39 @@ These wait for your decision. The same answer can be given to all of one kind.
 |---|---|
 | Two rows about one record differ | take one of them, or leave all out |
 | The ID is in the project with another name | keep the name of the project, or rename an LRU, a bus or a message. A signal is not renamed by an import |
-| The name is in the project with another ID | say that it is that record, or leave it out |
+| The name is in the project with another ID | say that it is that record, or leave it out. A message can also be added beside others with its name, where those are shared by several LRUs |
 | Several records have the name | say which it is |
 | Something else had the ID before | give it a new ID |
 | A signal differs in what is fixed, because it is committed or in use | replace it with a new signal, keep the definition of the project, or leave it out |
 | A signal has another unit | take the unit and the numbers of the file, keep those of the project, or leave it out |
 | A message has another publisher | take the publisher of the file, or keep the one there is |
+| An input of an LRU is read from another LRU | take the source of the file, or keep the one there is. The software variables of the input go along |
 
 The layout of a frame is taken as a whole or not at all. If one of its fields overlaps another, goes past the end or names a signal that is not there, the layout stays as it was, and the fields are listed with the reason. The byte order and the way bits are numbered are never assumed: if the file does not say, they stay open.
 
 An import does not move a transmission to another bus, and does not change the protocol of a bus that is there.
+
+## Shared definitions and interfaces
+
+[Redundant LRUs](redundant-lrus.md) explains the words. In a file of version 2:
+
+- **What several LRUs share is on sheets of its own.** Message definitions, with Definition signals, Definition requirements, Definition frames and Definition fields, and Interfaces, with Interface outputs and Interface inputs. One row or group of rows is one *revision*. A message that is there once, and whose definition nobody has made a revision of, stays on the sheets of version 1.
+- **What one LRU has for itself stays with its messages.** On Messages, **Definition revision ID** says which revision an LRU sends. On Frames, a value is there only if it is set for that LRU. `(none)` takes it away, and the value of the definition holds again.
+- **LRUs** says which interface an LRU has, **Routing** which input a message is for, **Software** which source a variable is for, and **Receiver paths** which port and transmission a receiver uses, where that was chosen.
+
+Where a revision is asked for, write its ID, or its name and label, such as `AirData_Status 1.2`.
+
+**A released revision is never changed by a file.** A row that differs is left out, and says why. The State column does not help: a revision that is released in the project stays so.
+
+**To make a new revision in a file**, add a row to Message definitions with the same Name, another Revision, and in **Based on** the one it comes from. If the file has no signals and frames for it, they are copied. No LRU sends it until Messages says so.
+
+**A working revision that the project has stays working**, also when the file says that it is released. Its content is taken like any other. To release is what a person does in the workbench: at the message definition on Messages, or under Interfaces on Devices, with their name.
+
+**A revision that the project does not have yet can come in as released**, if its content is the one that was released. The file has a checksum for it. The import says how many come in as released, and which. If the content was changed or there is no checksum, the revision comes in as working, and the import says so. A checksum finds changes. It does not prove who made the file, and the name under **Released by** is only what the file says.
+
+**A file of version 1 in a project with shared definitions** can be read as before. It cannot change a message that several LRUs share, because it would change it for all of them. Such rows are left out, and say so.
+
+An import puts in what the file says about interfaces, also when an LRU then does not fit its interface. **Checks** lists what does not fit.
 
 ## A workbook with other headings
 
@@ -216,6 +242,10 @@ One row is one LRU. Every device that is installed.
 | Power-up time |  | How long until it works. | Text |
 | Sampling method |  | How it turns received samples into a value. The ID of a method the project knows, such as zoh. | Text |
 | Sampling rate (Hz) |  | How often it samples what it receives. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
+| Interface revision ID |  | Version 2. The revision of the interface it is installed from. | Text |
+| Interface |  | Version 2. Its name and label, for the reader. | Text |
+| Redundancy group |  | Version 2. What the LRUs that are alike are called together, such as ADC. For people only. | Text |
+| Redundancy channel |  | Version 2. Which of them it is, such as L. | Text |
 
 ### Ports
 
@@ -228,6 +258,7 @@ One row is one port. The ports of each LRU, and the bus each is wired to.
 | Bus |  | The bus it is wired to. Empty while it is not wired. | Text |
 | Port of the type |  | Which port of the LRU type it is. | Text |
 | Role |  | On a link with one transmitter, which end it is. | One of: Transmitter; Receiver |
+| Port ID |  | Version 2. Permanent ID of the port in its LRU, such as P2. Only where it is not the one that its place gives. | Text |
 
 ### Messages
 
@@ -239,6 +270,9 @@ One row is one message. Named groups of signals. A message has no rate of its ow
 | Name | needed | Unique name. | Text |
 | Subsystem | needed | The subsystem it belongs to, by name. | Text |
 | Description |  | What it is for. | Text |
+| Definition revision ID |  | Version 2. The revision of the message definition that it is sent with. Name, subsystem, description, signals and frames are then those of the definition, and are changed there. | Text |
+| Interface output ID |  | Version 2. Which output of the interface of its publisher it is. | Text |
+| End of names in code |  | Version 2. What its names in generated code end with, such as ADC_L. | Text |
 
 ### Message signals
 
@@ -273,6 +307,7 @@ One row is one LRU of a message. Who publishes each message and who receives it.
 | Message |  | The message, by name. Enough by itself when only one message has the name. | Text |
 | LRU | needed | The LRU. Several with semicolons between are read too. | Several, with ; between |
 | Role | needed | Whether it publishes or receives the message. | One of: Publishes; Receives |
+| Interface input |  | Version 2. Which input of the interface of the receiver takes it, by name or ID. | Text |
 
 ### Transmissions
 
@@ -288,6 +323,8 @@ One row is one transmission. Which bus each message is sent on.
 | Rate note |  | A note on the rates. | Text |
 | Example |  | Yes for one that only shows what it could look like. Load, timing and routing leave it out. | Yes or No |
 | Title of an example |  | One line about it. The title of any other is made from its data. | Text |
+| Sent from port |  | Version 2. Port of the publisher, by name. | Text |
+| Encoding ID |  | Version 2. Which encoding of the message definition it is sent in. | Text |
 
 ### Frames
 
@@ -315,6 +352,13 @@ One row is one frame. Every frame, word or datagram as it is on the bus.
 | Name in code |  | Name of the frame in generated code. | Text |
 | Size in code (bytes) |  | Size of the buffer in generated code. | Whole number |
 | ID in code |  | ID that generated code writes with the frame. | Text |
+| Definition frame ID |  | Version 2. The frame of the message definition that it is. Every other value in the row is then one that this LRU has set for itself, and an empty one is as in the definition. | Text |
+| Positions per row |  | Version 2. How many positions a row of the drawing has. | Whole number |
+| Heavy line every |  | Version 2. How many positions lie between two heavy lines. 0 for none. | Whole number |
+| Highest on the left |  | Version 2. Whether each row begins with its highest position. | Yes or No |
+| Left heading |  | Version 2. Text above the drawing, on the left. | Text |
+| Right heading |  | Version 2. Text above the drawing, on the right. | Text |
+| Note on the drawing |  | Version 2. Text under the drawing. | Text |
 
 ### Frame fields
 
@@ -344,6 +388,7 @@ One row is one field. Where each value is in its frame. Several rows with one st
 | Invalid counts |  | Raw counts that say the value is not valid, with semicolons between. | Several, with ; between |
 | Reserved counts |  | Raw counts nobody sends, such as 250..255, with semicolons between. | Several, with ; between |
 | Detail |  | The line under the layout. | Text |
+| Colour |  | Version 2. Colour in the drawing, such as #6fb1ff. | Text |
 
 ### Software
 
@@ -358,6 +403,8 @@ One row is one mapping. The variable each LRU keeps a signal in.
 | Type |  | Type of the variable. | Text |
 | Requirement |  | ID of the software requirement. | Text |
 | Simulation signal |  | The signal in the simulation that stands in for it. | Text |
+| Source message ID |  | Version 2. Which message brings the value, where the LRU has a variable for each source. | Text |
+| Source LRU |  | Version 2. Who sends that message, for the reader. | Text |
 
 ### Connectors
 
@@ -490,13 +537,175 @@ One row is one figure. Figures of analog channels that come with a source: imped
 | Basis | needed | How it is known. | One of: Datasheet; Measured; Assumed |
 | Reference |  | Document, test report or reason. | Text |
 
+### Message definitions
+
+Version 2. One row is one revision of a message definition. What a message is, where several LRUs send it or it has revisions. Other messages are only on the sheet Messages.
+
+| Column | | What it is | What to write |
+|---|---|---|---|
+| Definition ID |  | Permanent ID of the message definition, such as ICD-DEF-0001. Its revisions have the same. Leave it empty for a new one. | Text |
+| Revision ID |  | Permanent ID of the revision, such as ICD-DEF-0001-R1. Leave it empty for a new one. | Text |
+| Revision | needed | What people call the revision, such as 1.2. Unique in its record. | Text |
+| Name | needed | Name in this revision. | Text |
+| Subsystem | needed | The subsystem it belongs to, by name. | Text |
+| Description |  | What it is for. | Text |
+| State |  | A released revision is never changed by an import. A new one is taken as released only when it is exactly what its checksum was made for. | One of: Working; Released |
+| Released by |  | Who released it. | Text |
+| Released on |  | The date. | Text |
+| Checksum |  | Made by the workbench when it was released. Leave it as it is. | Text |
+| Based on |  | The revision it was made from, by ID or by its label. A new revision without an ID begins as a copy of it. | Text |
+
+### Definition signals
+
+Version 2. One row is one signal in a message definition. Which signals each revision holds, in their order.
+
+| Column | | What it is | What to write |
+|---|---|---|---|
+| Revision ID | needed | The revision of the message definition, by its permanent ID. Another revision or a new one can also be named as "AirData_Status 1.3". | Text |
+| Message definition |  | Its name and label, for the reader. | Text |
+| Signal ID |  | The signal, by its permanent ID. | Text |
+| Signal |  | The signal, by name. Enough by itself when only one signal has the name. | Text |
+
+### Definition requirements
+
+Version 2. One row is one link. Requirements in another database that a message definition answers.
+
+| Column | | What it is | What to write |
+|---|---|---|---|
+| Revision ID | needed | The revision of the message definition, by its permanent ID. Another revision or a new one can also be named as "AirData_Status 1.3". | Text |
+| Message definition |  | Its name and label, for the reader. | Text |
+| Requirement ID | needed | The ID it has there. | Text |
+| Title |  | What it asks for, in short. | Text |
+| Web address |  | Where to read it. | Text |
+
+### Definition frames
+
+Version 2. One row is one frame of a message definition. How each revision is put on a bus. An encoding is one way of doing that, with one or more frames.
+
+| Column | | What it is | What to write |
+|---|---|---|---|
+| Revision ID | needed | The revision of the message definition, by its permanent ID. Another revision or a new one can also be named as "AirData_Status 1.3". | Text |
+| Message definition |  | Its name and label, for the reader. | Text |
+| Encoding ID |  | Permanent ID of the encoding, such as ICD-DEF-0001-E1. Needed only when there are several. | Text |
+| Encoding |  | What the encoding is called. | Text |
+| Definition frame ID |  | Permanent ID of the frame, such as ICD-DEF-0001-E1-F1. Leave it empty for a new one. | Text |
+| ID on the bus |  | As a C number, 0x18F or 399. On ARINC 429 the octal label. | Text |
+| Short name |  | Tells the frames of one transmission apart. | Text |
+| Rate (Hz) | needed | How often it is sent. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
+| Payload (bytes) |  | Size of what it carries. | Whole number |
+| Jitter (ms) |  | How late it can be queued after its period starts. | Number. A unit in the cell is read: ms; s; µs |
+| Priority |  | Order on a CAN bus, lowest first, while there is no ID. | Whole number |
+| Signals |  | IDs of the signals it carries, with semicolons between. Needed only when a transmission has several frames. | Several, with ; between |
+| Positions in |  | What the positions of its fields count. | One of: Bits; Bytes |
+| Layout length |  | How many of them it has. | Whole number |
+| First position |  | The number the first one is shown with, 0 or 1. Start on the sheet Frame fields counts from this. | Whole number |
+| Byte order |  | Of a value that spans several bytes. | One of: Little-endian; Big-endian |
+| Bit 0 is |  | Which end of its byte the first bit is at. | One of: Least significant; Most significant |
+| Name in code |  | Name of the frame in generated code. | Text |
+| Size in code (bytes) |  | Size of the buffer in generated code. | Whole number |
+| ID in code |  | ID that generated code writes with the frame. | Text |
+| Positions per row |  | How many positions a row of the drawing has. | Whole number |
+| Heavy line every |  | How many positions lie between two heavy lines. 0 for none. | Whole number |
+| Highest on the left |  | Whether each row begins with its highest position. | Yes or No |
+| Left heading |  | Text above the drawing, on the left. | Text |
+| Right heading |  | Text above the drawing, on the right. | Text |
+| Note on the drawing |  | Text under the drawing. | Text |
+
+### Definition fields
+
+Version 2. One row is one field. Where each value is in a frame of a message definition.
+
+| Column | | What it is | What to write |
+|---|---|---|---|
+| Revision ID | needed | The revision of the message definition, by its permanent ID. Another revision or a new one can also be named as "AirData_Status 1.3". | Text |
+| Message definition |  | Its name and label, for the reader. | Text |
+| Definition frame ID |  | The frame. Needed only when the revision has several. | Text |
+| Signal ID |  | The signal, by its permanent ID. | Text |
+| Signal |  | The signal, by name. Enough by itself when only one signal has the name. | Text |
+| Field |  | Name of the field. The name of the signal when it is not given. | Text |
+| Short mark |  | The few letters drawn in the layout. | Text |
+| Start | needed | First position, counted as the frame says. | Whole number |
+| Length | needed | How many positions it takes. | Whole number |
+| Raw type |  | Type of the raw number. | One of: u8; u16; u32; u64; i8; i16; i32; i64; float; double |
+| Scale |  | Engineering value of one raw count. | Number |
+| Offset |  | Engineering value of raw zero. | Number |
+| Unit in code |  | The unit as generated code writes it. | Text |
+| Name in code |  | Name in generated code. | Text |
+| Type in code |  | Type of the engineering value in generated code. | Text |
+| Value start bit |  | First bit of the value from the start of the payload, when it is not that of the field. | Whole number |
+| Value bit length |  | Bits of the value, when they are not those of the field. | Whole number |
+| Invalid counts |  | Raw counts that say the value is not valid, with semicolons between. | Several, with ; between |
+| Reserved counts |  | Raw counts nobody sends, such as 250..255, with semicolons between. | Several, with ; between |
+| Detail |  | The line under the layout. | Text |
+| Colour |  | Colour in the drawing, such as #6fb1ff. | Text |
+
+### Interfaces
+
+Version 2. One row is one revision of an interface. What a kind of LRU sends and needs.
+
+| Column | | What it is | What to write |
+|---|---|---|---|
+| Interface ID |  | Permanent ID of the interface, such as ICD-IFC-0001. Its revisions have the same. Leave it empty for a new one. | Text |
+| Revision ID |  | Permanent ID of the revision, such as ICD-IFC-0001-R1. Leave it empty for a new one. | Text |
+| Revision | needed | What people call the revision, such as 1.2. Unique in its record. | Text |
+| Name | needed | Name in this revision. | Text |
+| Description |  | What it is for. | Text |
+| LRU types |  | The hardware it runs on, by ID or name, with semicolons between. | Several, with ; between |
+| State |  | A released revision is never changed by an import. A new one is taken as released only when it is exactly what its checksum was made for. | One of: Working; Released |
+| Released by |  | Who released it. | Text |
+| Released on |  | The date. | Text |
+| Checksum |  | Made by the workbench when it was released. Leave it as it is. | Text |
+| Based on |  | The revision it was made from, by ID or by its label. A new revision without an ID begins as a copy of it. | Text |
+
+### Interface outputs
+
+Version 2. One row is one output. What an LRU with the interface sends.
+
+| Column | | What it is | What to write |
+|---|---|---|---|
+| Revision ID | needed | The revision of the interface, by its permanent ID. Another revision or a new one can also be named as "AirData_Status 1.3". | Text |
+| Interface |  | Its name and label, for the reader. | Text |
+| Output ID |  | Permanent ID of the output, such as ICD-IFC-0001-O1. Leave it empty for a new one. | Text |
+| Definition revision ID | needed | The revision of the message definition that it sends. | Text |
+| Message |  | Its name and label, for the reader. | Text |
+| Required | needed | Yes when every LRU with the interface has to send it. | Yes or No |
+| Ports |  | Ports of the LRU type where it can be sent, with semicolons between. | Several, with ; between |
+| Encodings |  | IDs of the encodings that can be used, the usual one first. | Several, with ; between |
+| Each LRU can set |  | What an LRU can set for itself. | Several, with ; between: Frame ID; Rate; Layout |
+
+### Interface inputs
+
+Version 2. One row is one input. What an LRU with the interface reads.
+
+| Column | | What it is | What to write |
+|---|---|---|---|
+| Revision ID | needed | The revision of the interface, by its permanent ID. Another revision or a new one can also be named as "AirData_Status 1.3". | Text |
+| Interface |  | Its name and label, for the reader. | Text |
+| Input ID |  | Permanent ID of the input, such as ICD-IFC-0001-I1. Leave it empty for a new one. | Text |
+| Input | needed | What it is called, such as Air data 1. | Text |
+| Accepts |  | Every definition revision it can read, by ID, with semicolons between. | Several, with ; between |
+| Required | needed | Yes when it has to have a source. | Yes or No |
+| Ports |  | Ports of the LRU type where it can arrive, with semicolons between. | Several, with ; between |
+
+### Receiver paths
+
+Version 2. One row is one path. Which transmission a receiver takes, and at which port. Without any, the wiring decides.
+
+| Column | | What it is | What to write |
+|---|---|---|---|
+| Message ID |  | The message, by its permanent ID. | Text |
+| Message |  | The message, by name. Enough by itself when only one message has the name. | Text |
+| LRU | needed | The LRU that receives it. | Text |
+| Transmission ID | needed | The transmission. | Text |
+| Port | needed | Port of the receiver, by name. | Text |
+
 ## What a spreadsheet does not hold
 
 - Definitions of bus types, connector types and sampling methods that the project made itself. A file may use those the project it is read into has.
-- Colours, places on the connectivity diagram and how a layout is drawn.
+- Places on the connectivity diagram, colours, and how a layout is drawn. A message definition that several LRUs send does come with its drawing and colours.
 - What generated requirement IDs call an LRU or a bus.
 - A layout from an earlier version that belongs to no frame.
+- Which library package a record came from. A project that has it already keeps it.
 - Commits, releases, approvals, accepted warnings and who changed what.
-- Message definitions that several LRUs send or that have revisions, interfaces, redundant groups, and which source or port an input is for. A project that has any of these is not exported, and the message says what it is. An import leaves such messages and LRUs as they are, and lists their rows under **Not taken over from the file**.
 
 <!-- end of columns -->

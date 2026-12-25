@@ -13,6 +13,7 @@ import { subscribe } from './instances/subscriptions';
 import type { DefinitionRevision, Edited, Encoding, InstanceDesign, InstalledDevice, InterfaceOutput, NewId } from './instances/types';
 import { definitionRevision, deviceName, deviceOf, interfaceRevision } from './instances/values';
 import { carriesFrames } from './protocols';
+import { triedOut } from './routeCause';
 import { draftId, usedIds } from './usedIds';
 
 /**
@@ -83,8 +84,11 @@ export function lookUp(p: Project, x: SendDraft): Setup {
     const like = encodings.find((e) => sampleOf(d, e.id)?.bus.protocol === o.bus.protocol);
     return { ...o, on: x.ports ? x.ports.includes(o.port) : i === 0, encodings, encoding: encodings.find((e) => e.id === x.encodings[o.port]) ?? like ?? encodings[0] };
   });
-  const buses = new Set(outs.filter((o) => o.on).map((o) => o.bus.id));
-  return { p, d, revision, device, output, outs, readers: revision ? readersIn(d, revision.id, buses).filter((c) => c.key.split(' ')[0] !== x.publisher) : [] };
+  const at: Setup = { p, d, revision, device, output, outs, readers: [] };
+  if (!revision || !device) return at;
+  // The project with the message sent and nobody reading it, to see whom the wiring takes it to.
+  const sent = triedOut(p, JSON.stringify([x.id, x.revision, x.publisher, outs.map((o) => [o.port, o.on, o.encoding.id])]), () => editRecords(p, (y, newId) => send({ ...x, readers: [] }, y, at, newId)).project);
+  return { ...at, readers: readersIn(d, sent, revision.id, x.id).filter((c) => c.key.split(' ')[0] !== x.publisher) };
 }
 
 export function sendProblems(p: Project, x: SendDraft, at: Setup = lookUp(p, x)): Record<1 | 2, Problem[]> {

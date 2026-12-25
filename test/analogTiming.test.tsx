@@ -49,7 +49,7 @@ describe('Timing screen', () => {
     const terms = within(screen.getByRole('region', { name: 'Delay terms to PTA' }));
     expect(terms.getByRole('row', { name: /^Zero-order hold/ }).textContent).toContain('0.000 ms0.000 ms');
     expect(terms.getByRole('row', { name: /^Response/ }).textContent).toContain('assumed');
-    expect(screen.getByRole('link', { name: `Open ${B} on Analog I/O` })).toBeTruthy();
+    expect(screen.getByRole('link', { name: `Open ${trimSignal.name} on Analog I/O` })).toBeTruthy();
   });
 });
 

@@ -87,23 +87,25 @@ export interface DeviceUse {
   text: string;
   screen: ScreenId;
   param?: string;
+  /** It is only of this device, and goes with it when that is deleted in a review. */
+  own?: true;
 }
 
-/** Everything that refers to a device. It can be deleted only when this is empty. */
+/** Everything that refers to a device. */
 export function deviceUses(p: Project, id: string): DeviceUse[] {
   const out: DeviceUse[] = [];
   for (const [messageId, row] of Object.entries(p.roles)) {
     const role = row[id];
-    if (role) out.push({ text: `It ${role === 'P' ? 'publishes' : 'subscribes to'} ${messageById(p, messageId)?.name ?? messageId}`, screen: 'routing', param: messageId });
+    if (role) out.push({ text: `It ${role === 'P' ? 'publishes' : 'subscribes to'} ${messageById(p, messageId)?.name ?? messageId}`, screen: 'routing', param: messageId, ...(role === 'P' && Object.entries(row).some(([d, r]) => d !== id && r === 'P') ? {} : { own: true }) });
   }
-  for (const port of p.devices.find((d) => d.id === id)?.ports ?? []) if (port.bus) out.push({ text: `Its port ${port.name} is wired to ${port.bus}`, screen: 'buses', param: port.bus });
+  for (const port of p.devices.find((d) => d.id === id)?.ports ?? []) if (port.bus) out.push({ text: `Its port ${port.name} is wired to ${port.bus}`, screen: 'buses', param: port.bus, own: true });
   const mapped = p.mappings.filter((m) => m.device === id).map((m) => signalById(p, m.signalId)?.name ?? m.signalId);
-  if (mapped.length) out.push({ text: `${plural(mapped.length, 'signal is', 'signals are')} mapped to its software: ${list(mapped)}`, screen: 'software', param: id });
+  if (mapped.length) out.push({ text: `${plural(mapped.length, 'signal is', 'signals are')} mapped to its software: ${list(mapped)}`, screen: 'software', param: id, own: true });
   for (const c of p.connectors) {
     const used = Object.keys(c.pins).length;
     // An empty connector says nothing about anything else, so it goes with the device.
     if (c.dev === id) {
-      if (used) out.push({ text: `Its connector ${c.ref} has ${plural(used, 'pin')} in use`, screen: 'connectors', param: id });
+      if (used) out.push({ text: `Its connector ${c.ref} has ${plural(used, 'pin')} in use`, screen: 'connectors', param: id, own: true });
     } else {
       const pins = Object.entries(c.pins).filter(([, pin]) => pin[4] === id || pin[4].startsWith(`${id} `)).map(([n]) => n);
       if (pins.length) out.push({ text: `${c.dev} ${c.ref} ${pins.length === 1 ? 'pin' : 'pins'} ${list(pins)} ${pins.length === 1 ? 'goes' : 'go'} to it`, screen: 'connectors', param: c.dev });
@@ -111,9 +113,11 @@ export function deviceUses(p: Project, id: string): DeviceUse[] {
   }
   for (const l of p.discreteLinks) if (l.from === id || l.to === id) out.push({ text: `Discrete link ${l.bus} runs ${l.from === id ? `from it to ${l.to}` : `to it from ${l.from}`}. Deleting the link also frees its ports and pins`, screen: 'discretes', param: l.bus });
   for (const r of p.realizations) for (const c of r.channels ?? []) {
+    const senders = Object.entries(p.roles[r.messageId] ?? {}).filter(([, x]) => x === 'P');
+    const mine = senders.length === 1 && senders[0][0] === id;
     const name = signalById(p, c.signalId)?.name ?? c.signalId;
     // The channel ID leads Analog I/O to the channel itself.
-    const say = (does: string) => out.push({ text: `It ${does} ${name} on analog link ${r.bus} (${c.id})`, screen: 'analog', param: c.id });
+    const say = (does: string) => out.push({ text: `It ${does} ${name} on analog link ${r.bus} (${c.id})`, screen: 'analog', param: c.id, ...(mine ? { own: true } : {}) });
     if (c.source.device === id) say('drives');
     if (c.receivers.some((e) => e.device === id)) say('reads');
   }
@@ -121,6 +125,7 @@ export function deviceUses(p: Project, id: string): DeviceUse[] {
   return out;
 }
 
+/** Only one that nothing refers to. The review in lib/deleteLru.ts takes the rest along. */
 export function removeDevice(p: Project, id: string): Project {
   if (!p.devices.some((d) => d.id === id) || deviceUses(p, id).length) return p;
   // A role that was cleared can leave an empty entry behind under the name.

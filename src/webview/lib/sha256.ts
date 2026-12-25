@@ -5,7 +5,7 @@ const primes = (n: number) => {
   return out;
 };
 const frac = (x: number) => ((x - Math.floor(x)) * 2 ** 32) | 0;
-const K = primes(64).map((p) => frac(Math.cbrt(p)));
+const K = Int32Array.from(primes(64), (p) => frac(Math.cbrt(p)));
 const START = primes(8).map((p) => frac(Math.sqrt(p)));
 const rot = (x: number, n: number) => (x >>> n) | (x << (32 - n));
 
@@ -17,25 +17,26 @@ export function sha256(content: string | Uint8Array): string {
   const view = new DataView(bytes.buffer);
   view.setUint32(bytes.length - 8, Math.floor(data.length / 2 ** 29));
   view.setUint32(bytes.length - 4, (data.length * 8) >>> 0);
-  const h = [...START];
+  const h = Int32Array.from(START);
   const w = new Int32Array(64);
   for (let at = 0; at < bytes.length; at += 64) {
-    for (let i = 0; i < 64; i++) {
-      if (i < 16) w[i] = view.getInt32(at + i * 4);
-      else {
-        const [a, b] = [w[i - 15], w[i - 2]];
-        w[i] = (w[i - 16] + (rot(a, 7) ^ rot(a, 18) ^ (a >>> 3)) + w[i - 7] + (rot(b, 17) ^ rot(b, 19) ^ (b >>> 10))) | 0;
-      }
+    for (let i = 0; i < 16; i++) w[i] = view.getInt32(at + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const a = w[i - 15], b = w[i - 2];
+      w[i] = w[i - 16] + (rot(a, 7) ^ rot(a, 18) ^ (a >>> 3)) + w[i - 7] + (rot(b, 17) ^ rot(b, 19) ^ (b >>> 10));
     }
-    let [a, b, c, d, e, f, g, k] = h;
+    let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], k = h[7];
+    // One by one, and from typed arrays. In the editor's own runtime anything else takes about five times as long, and a large
+    // project has hundreds of megabytes to go through at each opening.
     for (let i = 0; i < 64; i++) {
       const t1 = (k + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
       const t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
-      [k, g, f, e, d, c, b, a] = [g, f, e, (d + t1) | 0, c, b, a, (t1 + t2) | 0];
+      k = g; g = f; f = e; e = (d + t1) | 0;
+      d = c; c = b; b = a; a = (t1 + t2) | 0;
     }
-    [a, b, c, d, e, f, g, k].forEach((x, i) => (h[i] = (h[i] + x) | 0));
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += k;
   }
-  return h.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  return Array.from(h, (x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
 }
 
 /** JSON with keys in a fixed order, so equal content always gives equal text. */

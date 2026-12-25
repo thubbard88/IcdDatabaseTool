@@ -25,6 +25,9 @@ it('makes the headers that Code shows, drafts too', async () => {
 it('finds the changes that Changes shows', async () => {
   const { items } = JSON.parse((await run(['diff', folderOf(sampleProject()), '--json'])).stdout);
   render(<ProjectProvider initial={sampleProject()}><Changes /></ProjectProvider>);
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`Review ${items.length} changed items`);
+  // The tool lists what is stored. The screen shows a retired signal and the one in its place as one item (#258).
+  const retired = items.filter((i: { changes: { path: string[] }[] }) => i.changes.some((c) => c.path[0] === 'signals' && c.path[2] === 'retiredBy'));
+  expect(retired).toHaveLength(1);
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`Review ${items.length - retired.length} changed items`);
   for (const i of items) expect(screen.getAllByText(i.name).length).toBeGreaterThan(0);
 });

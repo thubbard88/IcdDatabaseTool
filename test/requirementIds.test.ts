@@ -13,6 +13,8 @@ import { addDevice, removeDevice } from '../src/webview/lib/deviceEdit';
 import { changeId } from '../src/webview/lib/diff';
 import { fixProblem, fixRequirementIds, formerIds, idCsv, idRows, versionsBefore } from '../src/webview/lib/requirementIds';
 import { formulaFor, projectRequirements, repeatedIds, requirementsCsv, signalRequirements, type SignalRequirement } from '../src/webview/lib/requirements';
+import { sendersOf } from '../src/webview/lib/connections';
+import { list, messageById, publishersOf } from '../src/webview/lib/routing';
 import { rename } from '../src/webview/lib/rename';
 import { checksum } from '../src/webview/lib/sha256';
 import { keepRemoved } from '../src/webview/lib/usedIds';
@@ -186,17 +188,28 @@ describe('what IDs call a device or a bus', () => {
 });
 
 describe('a project with IDs numbered by order', () => {
-  it('gives the same IDs, texts and files as version 0.0.21 did, over many random edits', () => {
+  /** As it was until 0.0.24: what a frame asks of its senders was asked of everyone who publishes the message, on whatever bus. */
+  const ofAllPublishers = (p: Project, r: SignalRequirement): SignalRequirement => {
+    const on = r.of && p.realizations.find((x) => x.id === r.of!.realization);
+    const [senders, all] = on ? [sendersOf(p, on), publishersOf(p, messageById(p, on.messageId)!)] : [[], []];
+    // An analog output was always asked of the LRU that has it.
+    if (on?.channels || !senders.length || senders.length === all.length || r.allocatedTo !== list(senders)) return r;
+    asked += 1;
+    return { ...r, allocatedTo: list(all), text: r.text.replace(senders.length > 1 ? `Each of ${list(senders)}` : senders[0], `Each of ${list(all)}`) };
+  };
+  let asked = 0;
+  it('gives the same IDs, links, texts and files as version 0.0.21 did, over many random edits, but for who has to send a frame', () => {
     const now: string[] = [];
     for (let seed = 0; seed < 25; seed++) {
       const r = random(seed);
       let p = sampleProject();
       for (let i = 0; i < 40; i++) {
         p = edit(p, r, true);
-        if (i % 10 === 9) now.push(checksum(requirementsCsv(p, projectRequirements(p))).slice(0, 16));
+        if (i % 10 === 9) now.push(checksum(requirementsCsv(p, projectRequirements(p).map((x) => ofAllPublishers(p, x)))).slice(0, 16));
       }
     }
     expect(now).toEqual(oldAnswers);
+    expect(asked).toBe(31);
   });
 
   it('is not changed by opening it', () => {

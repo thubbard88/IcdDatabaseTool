@@ -120,7 +120,7 @@ describe('failing rules', () => {
   it('overlapping layout fields', () => {
     const r = mod((p) => { p.realizations[0].frames[0].layout!.fields[1].start = 10; });
     expect(r.passing).not.toContain('No fields overlap in any frame or word');
-    expect(r.findings.find((f) => f.where === 'messages')).toMatchObject({ item: 'ICD-PHY-0301 on CAN-A', level: 'Error', text: '[Calibrated Airspeed] and [Baro Altitude] overlap.' });
+    expect(r.findings.find((f) => f.where === 'messages')).toMatchObject({ item: 'AirData_Status on CAN-A', record: 'ICD-PHY-0301', level: 'Error', text: '[Calibrated Airspeed] and [Baro Altitude] overlap.' });
   });
   it('field too narrow for the range', () => {
     const r = mod((p) => { p.realizations[0].frames[0].layout!.fields[0].len = 8; });
