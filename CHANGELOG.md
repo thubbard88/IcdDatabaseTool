@@ -11,6 +11,11 @@
 - **The introduction of a screen is whole on the first visit, and one sentence after that.** **More about this screen** shows the rest.
 - On Topology, the choice of buses is one line while all of them are shown. **Change** opens it.
 - On Timing, the sentence that explains the margin stands under the list of receivers, so that the list begins higher.
+- **Commit and Release save the project at once**, and neither can be undone. When one cannot be stored, nothing is committed or released, your edits are still there, and the page says why.
+- **If somebody else saved in the meantime, Commit and Release stop** and show you their changes first.
+- Baselines no longer offers the next release when nothing has changed since the last one.
+- A name typed for the first commit is not asked for a second time.
+- A save is no longer reported as failed when only its lock file could not be removed.
 
 ## 0.0.25
 

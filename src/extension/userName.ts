@@ -51,13 +51,13 @@ export class UserName {
   async set(name: string): Promise<string | undefined> {
     if (nameProblem(name)) return undefined;
     this.known = cleanName(name);
-    this.given = undefined;
+    // Holds while the setting is being written, as a save can follow at once, and for good when it cannot be.
+    const mine = (this.given = this.known);
     try {
-      await this.from.keep(this.known);
-    } catch {
-      this.given = this.known;
-    }
-    return this.known;
+      await this.from.keep(mine);
+      if (this.given === mine) this.given = undefined;
+    } catch { /* The name counts in this window. */ }
+    return mine;
   }
 }
 

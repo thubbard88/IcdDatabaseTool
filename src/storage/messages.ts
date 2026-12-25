@@ -7,6 +7,9 @@ export interface Kept {
   kind?: 'folder' | 'postgres';
 }
 
+/** What is stored at once, and is no edit. See lib/lasting.ts. */
+export type Act = 'commit' | 'release';
+
 /** A page of the workbench. */
 export interface PageAddress {
   screen: string;
@@ -24,7 +27,8 @@ export interface PageAddress {
  */
 export type ToHost =
   | { type: 'ready' }
-  | { type: 'save'; session: number; version: number; base: string; project: Sent }
+  /** With `act` it holds a commit or a release on top of the edits. Until it is stored there is none, so only the edits are kept meanwhile. */
+  | { type: 'save'; session: number; version: number; base: string; project: Sent; act?: Act }
   /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
   | { type: 'draft'; session: number; version: number; base: string; project?: Sent }
   /** The page that is open, with permanent IDs, to open the project there the next time. */
@@ -77,7 +81,8 @@ export type ToWebview =
   | { type: 'user'; user?: string }
   /** Put back what was being added when the workbench was last closed. Comes after the project and its unsaved edits. */
   | { type: 'signalDraft'; session: number; text: string }
-  | { type: 'saveFailed'; session: number; version: number; message: string }
+  /** `unsure` says of a commit or a release that it may have been stored all the same. */
+  | { type: 'saveFailed'; session: number; version: number; message: string; unsure?: true }
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Sent }
   /** Show this screen, from the side bar. */

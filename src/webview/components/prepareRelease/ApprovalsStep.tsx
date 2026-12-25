@@ -19,7 +19,7 @@ export function ApprovalsStep({ base, saved }: { base: Project; saved: Project }
     <div className="as-body">
       <div className="as-main">
         <Panel title="What blocks this release">
-          {blockers.length ? <ul className="as-list error">{blockers.map((b) => <li key={b.kind}>{b.text}</li>)}</ul> : <p className="ok">Nothing blocks it.</p>}
+          {blockers.length ? <ul className="as-list error">{blockers.map((b) => <li key={b.kind}>{b.text[0].toUpperCase() + b.text.slice(1)}</li>)}</ul> : <p className="ok">Nothing blocks it.</p>}
           <p className="secondary as-gap" style={{ fontSize: 13 }}>
             Errors, uncommitted changes and an empty design always block a release. {strict ? 'This project also blocks it while an approval is missing.' : 'In this project a missing approval does not block it, but the release says for good which were missing.'}
             {strict && base.missingApprovals !== 'block' && ' The rule was eased, but that is not saved yet, so it still holds.'} The rule is set on <Go to="baselines">Baselines</Go>.

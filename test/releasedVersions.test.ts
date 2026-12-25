@@ -110,7 +110,9 @@ describe.each(VERSIONS)('a folder of version %s', (version) => {
     for (let n = 0; n < all; n++) {
       restore(version);
       Object.assign(at, { files: 0, stop: n });
-      await expect(repo().save(target, revision)).rejects.toThrow('stopped');
+      // Only the lock is left to be removed at the last one, and the save is stored by then.
+      if (n === all - 1) await repo().save(target, revision);
+      else await expect(repo().save(target, revision)).rejects.toThrow('stopped');
       at.stop = Infinity;
       // What the lock of a program that is gone comes to after a while.
       rmSync(join(dir, '.icd-lock'), { force: true });

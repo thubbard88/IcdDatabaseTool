@@ -7,6 +7,7 @@ import { releasedChange } from '../lib/instances/edit';
 import { withWords, type ShownConflict } from '../lib/changes';
 import { conflictId, diff } from '../lib/diff';
 import { NUMBERS } from '../lib/newNumbers';
+import { NOT_DONE, onTopOf, UNSURE, withoutUsed } from '../lib/lasting';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { ask } from '../lib/askedActions';
@@ -15,7 +16,7 @@ import { exportsWait } from '../lib/saveFile';
 import { beginAt, currentRoute, forgetRecord, href, navigate, parseHash, type Route } from '../lib/router';
 import { named, settled } from '../../storage/names';
 import { ChangedDirectlyError, keptToShow, received, toSend } from '../../storage/records';
-import type { Kept, PageAddress } from '../../storage/messages';
+import type { Act, Kept, PageAddress } from '../../storage/messages';
 import { numberProblems, refusal } from '../../storage/storable';
 import { host, onHostMessage } from './host';
 import { emptyProject } from './empty';
@@ -27,7 +28,7 @@ import type { Project } from './types';
  *
  * Every edit, on every screen, goes into a working copy. Nothing is stored
  * until `save` has been confirmed by the host; `undo` steps back one edit and `discard` returns to what was
- * last saved. Inside the extension, saving writes through the host's
+ * last saved. A commit and a release are stored at once, by `settle`, and are never an edit. Inside the extension, saving writes through the host's
  * repository, and a folder that holds nothing opens as an empty project. The plain
  * browser preview has no folder to open, so it shows the sample, in memory.
  *
@@ -63,6 +64,8 @@ interface Store {
   update: (change: (p: Project) => Project) => boolean;
   /** The same without anything a component puts before `update`, for an edit that was confirmed already. `refused` is told the reason when the answer is false. */
   take: (change: (p: Project) => Project, refused?: (why: string) => void) => boolean;
+  /** Commits or releases: stores the edits and what `change` makes of them in one save. Until that is confirmed, nothing on screen has changed. */
+  settle: (s: Settling) => void;
   /** The working copy at this moment, also between an edit and the next drawing. */
   current: () => Project;
   /** True when the working copy differs from what is saved. */
@@ -100,6 +103,16 @@ interface Store {
   analyst: Analyst;
 }
 
+export type Settled = { ok: true; project: Project } | { ok: false; why: string };
+export interface Settling {
+  act: Act;
+  /** The project that was on screen when it was asked for. Nothing is committed or released of another. */
+  seen: Project;
+  change: (p: Project) => Project;
+  /** Told once, in the same moment as the new project is shown. `why` is a whole answer: that nothing was done, and the reason. */
+  done: (how: Settled) => void;
+}
+
 export interface Review {
   view?: string;
   /** IDs of changes left out of the next commit. */
@@ -121,7 +134,7 @@ interface State {
   /** Counts changes to the working copy. */
   version: number;
   /** The save under way, and exactly what it holds. */
-  saving?: { version: number; project: Project };
+  saving?: { version: number; project: Project; settling?: Pick<Settling, 'act' | 'done'> & { from: Project } };
   /** A stored version that arrived during a save, looked at once the save is settled. */
   waiting?: { disk: Project; revision: string };
   failed?: string;
@@ -176,7 +189,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   }, []);
 
   /** Takes in a newer stored version without losing, or silently overwriting, anything edited here. */
-  const takeIn = useCallback((s: State, disk: Project, revision: string) => {
+  const takeIn = useCallback((as: State, disk: Project, revision: string) => {
+    const s = as.working === as.saved ? as : { ...as, working: withoutUsed(disk, as.working) };
     if (s.working === s.saved) {
       // What was shown before the folder was read was never said to be stored.
       const gone = s.unchecked ? [] : missingFrom(s.saved.history, disk.history);
@@ -222,6 +236,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const loaded = m.project ? named(received(m.project)) : emptyProject();
         setSource({ folder: m.folder, name: m.name, kind: m.kind, stored: m.project !== undefined, user: m.user, unchecked: m.unchecked });
         if (!s || m.reason === 'load') {
+          s?.saving?.settling?.done({ ok: false, why: 'The project was opened again before the answer came. Look at its history to see whether it was stored.' });
           setNotice(undefined);
           setReview({ unchecked: [] });
           // Here and not once it is drawn, so that a link that comes right after is not lost with it.
@@ -273,29 +288,46 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         return;
       }
       if (!s.saving || s.saving.version !== m.version) return;
-      const { project: sent } = s.saving;
+      const { project: sent, settling } = s.saving;
+      /** Whatever has become of the edits, the commit or the release is not there. */
+      const stopped = (why: string, unsure = false) => {
+        if (!settling) return;
+        const text = unsure ? `${UNSURE[settling.act]} ${why} Look for it in the ${settling.act === 'commit' ? 'history' : 'list of baselines'} before you try again.` : `${NOT_DONE[settling.act]} ${why}`;
+        // Also in the bar, as the screen that asked may be gone. After what was said about the stored files.
+        setNotice((said) => [text, said].filter(Boolean).join(' '));
+        settling.done({ ok: false, why: text });
+      };
       const waiting = s.waiting;
       if (m.type === 'saved') {
-        const at = s.past.indexOf(sent);
+        const from = settling?.from ?? sent;
+        const at = s.past.indexOf(from);
         // Later edits stay, and stay unsaved. Undo reaches back as far as what was stored.
         // The host marked who changed what. Every version held here gets those marks, so that they are never taken for an edit.
         const stored = withMarks(sent, m.lastChanged);
-        const later = at >= 0 ? s.past.slice(at + 1).map((p) => withMarks(p, m.lastChanged)) : [];
+        const rebased = (p: Project) => (settling ? onTopOf(stored, p) : withMarks(p, m.lastChanged));
+        const later = at >= 0 ? s.past.slice(at + 1).map(rebased) : [];
         const next: State = {
           ...s, saving: undefined, waiting: undefined, failed: undefined, base: m.revision, saved: stored,
-          ...(s.working === sent ? { working: stored, past: [] } : { working: withMarks(s.working, m.lastChanged), past: [stored, ...later] }),
+          ...(s.working === from ? { working: stored, past: [] } : { working: rebased(s.working), past: [stored, ...later] }),
         };
         setSource((src) => ({ ...src, stored: true }));
         put(next);
+        settling?.done({ ok: true, project: next.working });
         if (waiting && waiting.revision !== m.revision) takeIn(next, waiting.disk, waiting.revision);
       } else if (m.type === 'saveFailed') {
-        const next: State = { ...s, saving: undefined, waiting: undefined, failed: m.message };
+        const next: State = { ...s, saving: undefined, waiting: undefined, ...(settling ? {} : { failed: m.message }) };
         put(next);
         if (waiting) takeIn(next, waiting.disk, waiting.revision);
+        stopped(m.message, m.unsure);
       } else if (m.project) {
         takeIn({ ...s, saving: undefined, waiting: undefined }, named(received(m.project)), m.revision);
+        const again = settling?.act === 'commit' ? 'commit again' : 'release again';
+        if (settling) stopped(now.current?.conflict ? `Someone else changed the same values meanwhile. Settle that in the bar at the top, save, and then ${again}.` : `The stored files changed meanwhile. Look at what came in, and then ${again}.`);
       } else {
-        put({ ...s, saving: undefined, waiting: undefined, base: m.revision, failed: 'The stored data is gone. Your version is still here; Save again to store it anew.' });
+        // Without an edit there would be nothing to save.
+        const working = s.working === s.saved ? { ...s.working } : s.working;
+        put({ ...s, working, version: s.version + 1, saving: undefined, waiting: undefined, base: m.revision, failed: 'The stored data is gone. Your version is still here; Save again to store it anew.' });
+        stopped('The stored data is gone.');
       }
     });
     link.postMessage({ type: 'ready' });
@@ -394,6 +426,29 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     link.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: toSend(s.working) });
   }, [link, put, user]);
 
+  const settle = useCallback(({ act, seen, change, done }: Settling) => {
+    lastTyped.current = null;
+    const s = now.current;
+    const stop = (why: string) => done({ ok: false, why: `${NOT_DONE[act]} ${why}` });
+    if (!s) return stop('No project is open.');
+    if (s.unchecked) return stop('The folder is still being checked. Try again once that is done.');
+    if (s.saving) return stop('A save is under way. Try again once it is done.');
+    if (s.conflict) return stop('Settle the conflicts in the bar at the top first.');
+    if (s.working !== seen) return stop('The project changed just now. Look at it as it is, and try again.');
+    const made = withBusTypes(s.working.busTypes, () => settled(change(s.working)));
+    if (made === s.working) return stop('What was chosen cannot go by itself.');
+    const problems = numberProblems(made);
+    if (problems.length) return stop(refusal(problems));
+    setNotice(undefined);
+    if (!link) {
+      const stored = user ? withMarks(made, markChanges(keptToShow(s.saved), keptToShow(made), user, new Date().toISOString()).lastChanged) : made;
+      put({ ...s, saved: stored, working: stored, past: [], version: s.version + 1, failed: undefined });
+      return done({ ok: true, project: stored });
+    }
+    put({ ...s, saving: { version: s.version, project: made, settling: { act, done, from: s.working } }, failed: undefined });
+    link.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: toSend(made), act });
+  }, [link, put, user]);
+
   const resolve = useCallback((choices: Record<string, 'local' | 'disk'>) => {
     const s = now.current;
     if (!s?.conflict) return;
@@ -408,11 +463,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, take, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, setReview, opening, analyst,
+      project: state.working, saved: state.saved, source, session: state.session, update, take, settle, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, setReview, opening, analyst,
       dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
       conflicts: state.conflict ? clashes(state.saved, state.working, state.conflict.disk) : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, take, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, opening, analyst],
+    [state, source, update, take, settle, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, opening, analyst],
   );
 
   if (!store) {

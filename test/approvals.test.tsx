@@ -222,6 +222,6 @@ describe('the draft commit message', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Commit \d+ changes$/ }));
     expect(now.project.commitDraft).toBe('');
     expect(now.project.history[0].message).toBe('Half a thought');
-    expect(now.edits).toBe(1);
+    expect([now.edits, now.dirty]).toEqual([0, false]);
   });
 });
