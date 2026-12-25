@@ -35,7 +35,7 @@ export const LAYERS: Layer[] = [
   {
     id: 'requirements', name: 'Requirements', states: 'What the software team thinks is needed', question: 'What did the team understand it has to build?',
     text: 'The software team’s reading of the other two layers, for its own LRU. It is not the Logical Layer. It can be incomplete or wrong while the Logical Layer is right, so the two are kept apart and compared.',
-    today: 'The Requirements screen drafts its text from the Logical and Physical Layers. A draft always agrees with them, so it cannot show a misunderstanding. The team’s own requirement is the ID it enters in Software.',
+    today: 'The Requirements screen drafts its text from the Logical and Physical Layers. A draft always agrees with them, so it cannot show a misunderstanding. The team’s own requirement is the ID it enters in Signal bindings.',
     screens: inGroup('software').filter((id) => id !== 'code'),
   },
   {

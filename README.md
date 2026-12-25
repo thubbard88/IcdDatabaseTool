@@ -12,10 +12,10 @@ The workbench describes one system in layers, and each answers a different quest
 |---|---|---|
 | **Logical Layer** | What must be true | Signals, Messages, Routing |
 | **Physical Layer** | What is true | Devices, Buses, Discretes, Analog I/O, Connectors, Topology |
-| **Requirements** | What the software team thinks is needed. This is not the Logical Layer: it can be wrong while the Logical Layer is right | Software, Requirements |
+| **Requirements** | What the software team thinks is needed. This is not the Logical Layer: it can be wrong while the Logical Layer is right | Signal bindings, Requirements |
 | **Code** | What the software team thinks a requirement is, in a formal language | Code |
 
-Where two layers disagree, there is something to fix. **Checks** and **Timing** compare the Logical and the Physical Layer. Today the Requirements screen drafts its text from those two layers, and the Code screen generates headers from the Physical Layer. Neither shows what the software team understood, except for the requirement IDs entered in Software.
+Where two layers disagree, there is something to fix. **Checks** and **Timing** compare the Logical and the Physical Layer. Today the Requirements screen drafts its text from those two layers, and the Code screen generates headers from the Physical Layer. Neither shows what the software team understood, except for the requirement IDs entered in Signal bindings.
 
 ### Find your way
 
@@ -26,7 +26,7 @@ The bar has five groups. The one that is open shows its screens in the row below
 | **Define** | Signals, Messages, Routing | What the system needs |
 | **Hardware** | Devices, Buses, Discretes, Analog I/O, Connectors, Topology, Interfaces, LRU types | What is installed and wired |
 | **Analyse** | Health, Checks, Timing | What does not add up |
-| **Software** | Software, Requirements, Code | What the software teams work from |
+| **Software** | Signal bindings, Requirements, Code | What the software teams work from |
 | **Release** | Changes, Baselines | Review, commit and freeze a version |
 
 At the right of the bar, on every screen, are the number of items that failed on Health and the open errors and warnings of Checks. The search box finds any record by its name or ID, as **Find Object** does in the editor, and also what you have not saved yet. **Philosophy** is beside it. **Skip to content** is the first stop of the Tab key.
@@ -36,7 +36,7 @@ At the right of the bar, on every screen, are the number of items that failed on
 1. **Signals.** Press **Add signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
 2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on a device puts other hardware in its place and shows what that does to every connection first. **Add bus** on Buses does the same for a bus and the ports on it. **Quick add: basics only**, beside each Add button, makes a bare record that you complete later. LRUs that are there more than once can share one interface: **Combine LRUs** makes it from LRUs you have, and Add LRU installs more from it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Import DBC** on Buses compares a DBC file with a CAN or CAN FD bus and takes over what you choose, and **Export DBC** on a bus writes one: [docs/dbc.md](docs/dbc.md) says what such a file can hold. **Topology** draws the result.
 3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of its signals. Routing shows who publishes and subscribes, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
-4. **Software.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
+4. **Signal bindings.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
 5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Each term opens to the numbers behind it and a link to change them. Try another rate in the Rate optimization tab before you apply it. **Change rate step by step**, there and on a signal, keeps the rate that a signal needs apart from the rate its frames are sent at, and compares every bus and receiver before anything changes. **Resolve step by step**, on Health, Checks and Timing, says what makes a delivery late or what is missing from it, compares what could mend it, and goes on to the next one. Fix each problem, or accept a warning with a written reason. **Health** counts what has been verified, what fails and what nobody can tell yet.
 6. **Changes.** Review every value that differs from the last commit, and commit it with a message.
 7. **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through it in four steps: what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Wire codecs and MATLAB files for Simulink are added if you choose them. Every file names the same revision. **Import and export**, a button at the top, lists every file that can go in or out, and starts it.
@@ -118,8 +118,8 @@ Open, Choose Data Folder, Connect to Database and Refresh are also buttons at th
 **Find Object** takes words in any order: `mach`, `ICD-MSG-0142`, `can-a airdata frame`. Each has to be in the name, the ID, the kind or the place of a record. The record itself comes before what only belongs to it. The first 50 are shown; type more to narrow them down. A requirement is also found by an ID it had before the project changed to IDs that keep their meaning, and is shown under the one it has now.
 
 - It searches the **working copy**: what the open workbench shows, unsaved edits included. While the workbench is closed it reads what is stored. The side bar shows what is stored, so a record that was never saved is opened but has no item there.
-- Generated requirements are found by ID (`HLR-0611-020`), or with `hlr` or `llr` and the name of the signal. A requirement kept elsewhere opens the message or signal it is linked from, and one entered in Software opens that row.
-- **A software variable or a simulation signal** is found by its name, or a part of it: `air_1.cas_kt` or `cas_kt`. The answer says which LRU has it and for which signal, and opens that row in Software. The search on **Signals** finds the signal by the same names, and says so below the signal. **Software** has a search over all LRUs, which also finds software requirements.
+- Generated requirements are found by ID (`HLR-0611-020`), or with `hlr` or `llr` and the name of the signal. A requirement kept elsewhere opens the message or signal it is linked from, and one entered in Signal bindings opens that row.
+- **A software variable or a simulation signal** is found by its name, or a part of it: `air_1.cas_kt` or `cas_kt`. The answer says which LRU has it and for which signal, and opens that row in Signal bindings. The search on **Signals** finds the signal by the same names, and says so below the signal. **Signal bindings** has a search over all LRUs, which also finds software requirements.
 - When a record was deleted, or another project was opened, while the list was open, nothing is opened and you are told why.
 
 | Setting | What it is |

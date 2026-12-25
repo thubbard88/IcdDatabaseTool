@@ -6,7 +6,7 @@ import { list } from './routing';
 import type { Target } from './router';
 import { messageOf, sourceOf } from './sources';
 
-/** What people type on Software, to go from it to the signal: variables, software requirements and simulation signals. */
+/** What people type on Signal bindings, to go from it to the signal: variables, software requirements and simulation signals. */
 
 export type SoftwareNameKind = 'variable' | 'software requirement' | 'simulation signal';
 
@@ -21,7 +21,7 @@ export interface SoftwareName {
   message?: string;
   /** The first mapping that has it. */
   mapping: SoftwareMapping;
-  /** False when Software has no row for it, as the LRU does not handle the signal any more. */
+  /** False when Signal bindings has no row for it, as the LRU does not handle the signal any more. */
   handled: boolean;
   /** To search: the name, and who has it. */
   hay: string;
@@ -73,7 +73,7 @@ export const whereOf = (n: SoftwareName) => some(n.devices) + (n.source === unde
 /** "variable air_1.cas_kt in FCC-1" */
 export const nameText = (n: SoftwareName) => `${n.kind} ${n.text} in ${whereOf(n)}`;
 
-/** The row on Software, or the signal where there is none. */
+/** The row on Signal bindings, or the signal where there is none. */
 export const placeOfName = (n: SoftwareName): { screen: 'software' | 'signals'; param: string; target?: Target } => (n.handled
   ? { screen: 'software', param: `${n.mapping.device}~${n.signal.id}`, ...(n.message === undefined ? {} : { target: { message: n.message } }) }
   : { screen: 'signals', param: n.signal.id });

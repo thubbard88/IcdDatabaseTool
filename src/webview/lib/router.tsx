@@ -44,7 +44,7 @@ export interface Target {
   /** The tab of the Timing screen to open. */
   tab?: string;
 }
-/** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types` and `interfaces` on Devices, `report` on Timing, `compare` on Baselines, `files` on Software and Code, `simulation` on Code. */
+/** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types` and `interfaces` on Devices, `report` on Timing, `compare` on Baselines, `files` on Signal bindings and Code, `simulation` on Code. */
 export type Show = 'new' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation';
 const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 

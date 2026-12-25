@@ -497,7 +497,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
                   )) : (
                     <>
                       <td>
-                        <Go to="software" param={`${u.device}~${s.id}`} target={u.source === undefined ? undefined : { message: u.messages[0].id }} title={`Open ${u.device} software mapping at ${s.name}`}>
+                        <Go to="software" param={`${u.device}~${s.id}`} target={u.source === undefined ? undefined : { message: u.messages[0].id }} title={`Open ${u.device} signal bindings at ${s.name}`}>
                           {u.mapping?.variable ? <span className="mono">{u.mapping.variable}</span> : 'Not mapped'}
                         </Go>
                       </td>

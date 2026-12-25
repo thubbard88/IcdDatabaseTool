@@ -24,7 +24,7 @@ export function SoftwareTrace({ message }: { message: Message }) {
                 </div>
               ))}
               {unmapped > 0 && <div className="warn">{plural(unmapped, 'signal')} not yet mapped</div>}
-              <div><Go to="software" param={id}>Open {id} software mapping</Go></div>
+              <div><Go to="software" param={id}>Open {id} signal bindings</Go></div>
             </div>
           </div>
         );

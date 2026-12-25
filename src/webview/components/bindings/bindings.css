@@ -1,0 +1,31 @@
+/* Signal bindings: the grid, its cells and the inspector. */
+.bd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.bd-scroll { overflow-x: auto; scroll-padding-left: 290px; }
+.t.bd-grid { overflow: visible; min-width: 560px; }
+.bd-grid td[data-col], .bd-grid th[data-col] { scroll-margin: 8px; }
+.bd-grid tbody td:focus-visible, .bd-grid tbody th:focus-visible { outline-offset: -2px; }
+.bd-grid .bd-signal, .bd-grid .bd-role { position: sticky; z-index: 1; background: var(--panel); }
+.bd-grid .bd-signal { left: 0; width: 190px; min-width: 190px; max-width: 190px; overflow-wrap: anywhere; }
+.bd-grid .bd-role { left: 190px; width: 100px; min-width: 100px; max-width: 100px; border-right: 1px solid var(--line-strong); overflow-wrap: anywhere; }
+.bd-grid tr.selected > .bd-signal, .bd-grid tr.selected > .bd-role { background: var(--selected); }
+.bd-grid td[aria-selected='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
+.bd-grid td[data-col]:not(.bd-role) { min-width: 180px; cursor: pointer; overflow-wrap: anywhere; }
+.bd-mark { margin-left: 4px; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 3px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.bd-count { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.bd-chip { display: inline-block; white-space: nowrap; padding: 1px 6px; border: 1px solid currentColor; border-radius: 3px; font-size: 11px; font-weight: 600; }
+.bd-chip.sends { color: var(--ok); }
+.bd-chip.receives { color: var(--accent); }
+.bd-state.needed, .bd-state.problem, .bd-note.problem { color: var(--warn); }
+.bd-state.needed { font-weight: 600; }
+.bd-state.unchecked, .bd-state.unneeded, .bd-note { color: var(--muted); }
+.bd-state.unchecked .bd-path { color: var(--text); }
+.bd-detail, .bd-note { display: block; font-size: 12px; color: var(--muted); }
+.bd-note.problem { color: var(--warn); }
+.bd-in { width: 100%; box-sizing: border-box; font-size: 12px; padding: 4px 6px; }
+.bd-drawer { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(420px, calc(100vw - 40px)); overflow-y: auto; padding: 14px; box-sizing: border-box; background: var(--panel); border-left: 1px solid var(--line-strong); box-shadow: -8px 0 24px var(--shadow); }
+@media (max-width: 700px) {
+  .bd-scroll { scroll-padding-left: 185px; }
+  .bd-grid .bd-signal { width: 100px; min-width: 100px; max-width: 100px; }
+  .bd-grid .bd-role { left: 100px; width: 84px; min-width: 84px; max-width: 84px; }
+  .bd-grid .bd-signal, .bd-grid .bd-role { padding-left: 6px; padding-right: 6px; }
+}

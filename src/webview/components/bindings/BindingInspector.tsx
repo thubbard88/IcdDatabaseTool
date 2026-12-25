@@ -1,0 +1,73 @@
+import type { Cell } from '../../lib/bindings/cells';
+import { SIMULATION, type Column } from '../../lib/bindings/columns';
+import { placesOf } from '../../lib/bindings/places';
+import { rowText, type ValueRow } from '../../lib/bindings/rows';
+import { Go } from '../../lib/router';
+import { messageText, sourceOf } from '../../lib/sources';
+import type { Message, Project } from '../../model/types';
+import { Id, KeyValue } from '../ui';
+import { DraftInput } from './DraftInput';
+
+interface Props {
+  project: Project;
+  row: ValueRow;
+  column: Column;
+  cell: Cell;
+  /** Whether the grid has a column for simulation signals. Where it has none, the box for one is here. */
+  simulationShown: boolean;
+  onCommit: (row: ValueRow, column: Column, field: string, value: string) => void;
+  /** Back to the cell. */
+  onLeave: () => void;
+  onGive: (cell: Cell, source: Message) => void;
+}
+
+/** The selected cell: what the target calls the value, what the ICD says of it, and where it is sent. */
+export function BindingInspector({ project: p, row, column, cell, simulationShown, onCommit, onLeave, onGive }: Props) {
+  const fields = column.fields.map((f) => ({ of: column, ...f }));
+  if (!simulationShown && column.key === 'fsw') fields.push(...SIMULATION.fields.map((f) => ({ of: SIMULATION, ...f })));
+  const places = placesOf(p, row);
+  const from = (m: Message) => sourceOf(p, m.id) ?? m.id;
+  return (
+    <div className="stack">
+      <div>
+        <h3><Go to="signals" param={row.signal.id}>{row.signal.name}</Go></h3>
+        <Id>{row.signal.id}</Id> · <span className="secondary">{row.role}{row.from !== undefined && ` from ${row.from}`}</span>
+        <div className="secondary">{row.messages.map((m) => messageText(p, m)).join(', ')}</div>
+      </div>
+      <KeyValue rows={[['Target', column.name], ['ICD type', row.signal.type], ['ICD unit', row.signal.unit || 'None']]} />
+      {cell.note && (
+        <div className="callout warn stack" role="status">
+          <p>
+            {cell.open ? 'It does not say which source it is for.' : cell.state === 'unchecked' ? 'The software type is not stated.' : 'No frame carries it.'}
+          </p>
+          {cell.open && (
+            <div className="row">
+              {cell.open.sources.map((m) => <button key={m.id} type="button" className="btn" aria-label={`It is from ${from(m)}: ${cell.path || row.signal.name}`} onClick={() => onGive(cell, m)}>It is from {from(m)}</button>)}
+            </div>
+          )}
+          {cell.note === 'no frame carries it' && <p><Go to="routing" param={row.messages[0].id}>Open Routing</Go></p>}
+        </div>
+      )}
+      {fields.map((f) => (
+        <label key={`${row.key}|${f.of.key}|${f.key}`} className="field">
+          <span>{f.label}</span>
+          <DraftInput className="bd-in mono" aria-label={`${f.label} of ${rowText(row)}`} value={f.of.read(p, row, f.key)} onCommit={(v) => onCommit(row, f.of, f.key, v)} onLeave={onLeave} />
+        </label>
+      ))}
+      <section className="stack" aria-label="Where it is sent">
+        <h3>Where it is sent</h3>
+        {places.length === 0 && <p className="muted">No frame carries it. <Go to="routing" param={row.messages[0].id}>Routing</Go></p>}
+        {places.map((x) => (
+          <div key={`${x.messageId}|${x.realization.id}|${x.frame?.id ?? ''}`}>
+            <div className="mono">{[x.realization.bus, x.frame?.id ?? 'Analog channel', x.label].filter(Boolean).join(' · ')}</div>
+            <div className="secondary">{[x.rateHz === undefined ? undefined : `${x.rateHz} Hz`, x.encoding].filter(Boolean).join(' · ')}</div>
+            <div className="row">
+              <Go to="routing" param={x.messageId} target={{ realization: x.realization.id }}>Route</Go>
+              <Go to="messages" param={x.messageId} target={{ realization: x.realization.id, ...(x.frame ? { frame: x.frame.id } : {}), signal: row.signal.id }}>Layout</Go>
+            </div>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}

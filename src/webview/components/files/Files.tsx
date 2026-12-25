@@ -34,8 +34,8 @@ export function Files() {
           <Way title="Interface package" detail="JSON file with one interface and all it needs, from another project or a supplier. You see every change before it is applied.">
             <Go to="devices" target={{ show: 'interfaces' }} className="btn">Import it on LRUs</Go>
           </Way>
-          <Way title="Software variables of one LRU" detail="CSV file. It is read into the list on Software at once, without a preview. Undo takes it back.">
-            <Go to="software" target={{ show: 'files' }} className="btn">Choose the LRU on Software</Go>
+          <Way title="Software variables of one LRU" detail="CSV file. It is read into the list on Signal bindings at once, without a preview. Undo takes it back.">
+            <Go to="software" target={{ show: 'files' }} className="btn">Choose the LRU on Signal bindings</Go>
           </Way>
         </ul>
       </Panel>
@@ -66,7 +66,7 @@ export function Files() {
             <Go to="devices" target={{ show: 'interfaces' }} className="btn">Choose the interface on LRUs</Go>
           </Way>
           <Way title="Software variables of one LRU" detail="CSV file, which can be filled in and imported again.">
-            <Go to="software" target={{ show: 'files' }} className="btn">Choose the LRU on Software</Go>
+            <Go to="software" target={{ show: 'files' }} className="btn">Choose the LRU on Signal bindings</Go>
           </Way>
           <Way title="All files of a release" detail="A new baseline, with pin lists, requirements, the latency report, and the C and C++ headers that are ready, in one folder. It adds the baseline to the project.">
             <button type="button" className="btn" onClick={() => beginRelease(project, at, here)}>Prepare a release</button>
