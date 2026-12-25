@@ -760,12 +760,16 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     // Rights change without a change to any file, so they are asked for now and again.
     // The next is asked for once this one is answered, however long a slow disk takes.
     let rights: ReturnType<typeof setTimeout> | undefined;
-    const ask = () => {
-      rights = setTimeout(() => void this.access().then((a) => {
-        if (stopped) return;
-        onAccess!(a);
-        ask();
-      }), this.options.accessPollMs ?? 5000);
+    // A very large project has tens of thousands of folders to ask about, so that is done less often the longer it takes.
+    const ask = (tookMs = 0) => {
+      rights = setTimeout(() => {
+        const began = performance.now();
+        void this.access().then((a) => {
+          if (stopped) return;
+          onAccess!(a);
+          ask(performance.now() - began);
+        });
+      }, Math.max(this.options.accessPollMs ?? 5000, 20 * tookMs));
     };
     if (onAccess) ask();
     return { dispose: () => { stopped = true; clearTimeout(timer); clearTimeout(retry); clearTimeout(rights); watcher?.dispose(); } };
