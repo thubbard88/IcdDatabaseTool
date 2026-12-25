@@ -88,7 +88,7 @@ describe('Configurations', () => {
     expect(marks()).toEqual([]);
     fireEvent.change(box('Configuration'), { target: { value: q.configurations![0].id } });
     expect(marks()).toEqual(['fsw: Runs here']);
-    expect(status()).toBe('FCC-A runs as Flight software. FTI records.');
+    expect(status()).toBe('FCC-A runs as Flight software. FTI: Recorders come in a later version.');
     expect(columnMarks(q.configurations![0], uid(q, 'ADC-1'))).toEqual({ [hil]: 'Runs here', [fti]: 'Records' });
     expect(columnMarks(q.configurations![0], uid(q, 'FCC-A')).fsw).toBe('Runs here');
   });
@@ -179,8 +179,9 @@ describe('Configurations', () => {
     fireEvent.click(dialog().getByRole('button', { name: 'Remove the entry of ADC-1' }));
     fireEvent.click(dialog().getByRole('button', { name: 'Remove ICD-TGT-888888' }));
     expect(byName(now, 'One')).toMatchObject({ lrus: {}, observers: [fti] });
-    fireEvent.click(dialog().getByLabelText('FTI records'));
-    expect(byName(now, 'One').observers).toBeUndefined();
+    // A recorder cannot be switched in this version: what the files have on is kept, and said.
+    expect(dialog().getByText('FTI: Recorders come in a later version.')).toBeTruthy();
+    expect(dialog().queryByRole('checkbox', { name: /FTI/ })).toBeNull();
   });
 
   it('renames and removes one, says why a name is refused, and takes a removal back', () => {

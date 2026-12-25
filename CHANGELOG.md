@@ -2,9 +2,9 @@
 
 ## Not released yet
 
-- **Software is now Signal bindings.** One row for each value an LRU sends or receives, with its source, and a column for each place that needs a name for it: flight software, simulation, and targets you add, such as a bench or a recorder. Type in a cell to bind it; the cell beside the grid holds type, unit, requirement and note, and shows the conversion to the ICD unit and where the value is sent. You can filter by role and see only what is unbound.
+- **Software is now Signal bindings.** One row for each value an LRU sends or receives, with its source, and a column for each place that needs a name for it: flight software, simulation, and targets you add, such as a bench. Type in a cell to bind it; the cell beside the grid holds type, unit, requirement and note, and shows the conversion to the ICD unit and where the value is sent. You can filter by role and see only what is unbound.
 - **Targets have a key.** `hil:ADAHRS_L_CAS` typed in any cell binds for the target `hil`.
-- **Configurations say what runs where.** **Edit configurations** sets each LRU to flight software or another target, real hardware, or off, and which recorders are on. Choosing one marks the column that **Runs here**, and changes nothing in the project.
+- **Configurations say what runs where.** **Edit configurations** sets each LRU to flight software or another target, real hardware, or off. Choosing one marks the column that **Runs here**, and changes nothing in the project.
 - **The page says whether a configuration is ready.** It gives the first reason why not, with **Resolve** to the place where it is mended, and **Check connections** lists everything by LRU. A preview shows publisher, frame and receiver of the selected value.
 - **Export connection plan** writes, for one configuration, which variable fills which field of which frame, how it is converted, and what is wrong. The command line tool writes the same with `icd-workbench connections`.
 - **Bindings follow your edits of the design.** They go along when an LRU is replaced or an input gets another source. When what they name is removed they are **set aside**: kept, listed below the grid, to be moved or removed there.

@@ -23,7 +23,7 @@ export function enterCell(p: Project, columns: Column[], row: ValueRow, typed: C
     path = rest;
     const found = columns.find((c) => c.target === target.id);
     if (!found) {
-      const why = target.retired ? `${target.name} is retired. Restore it under Manage targets.` : `${target.name} records, and bindings of recorders come later.`;
+      const why = target.retired ? `${target.name} is retired. Restore it under Manage targets.` : `${target.name} records. Recorders come in a later version.`;
       return { refused: why, column: typed, path };
     }
     column = found;
