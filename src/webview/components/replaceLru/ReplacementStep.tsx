@@ -101,7 +101,7 @@ export function InventoryPanel({ base, device }: { base: Project; device: Device
         ['Wired', orNone(v.connections.map((c) => `${c.end.name} to ${c.bus}`))], ['Free ports', orNone(v.free)],
         ['Publishes', messages('P')], ['Receiver of', messages('S')],
         ['Reads its inputs at', device.sampling?.rateHz ? `${device.sampling.rateHz} Hz` : <span className="warn">Not known</span>],
-        ['Software mappings', v.mappings.length ? v.mappings.map((m) => `${m.signal} as ${m.variable}`).join(', ') : 'None'],
+        ['Software mappings', v.mappings.length ? v.mappings.map((m) => `${m.signal} as ${m.variable}${m.where ? ` on ${m.where}` : ''}`).join(', ') : 'None'],
         ['Requirements', orNone(v.requirements)], ['Discretes', orNone(v.discretes)], ['Analog', orNone(v.channels)],
         ['Connectors', orNone(v.connectors.map((c) => `${c.ref} with ${plural(c.pins, 'pin')} in use`))],
       ]} />

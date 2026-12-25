@@ -4,6 +4,7 @@ import { csvRows, toCsv } from './csv';
 import { allTargets, BUILT_IN_TARGETS } from './bindings/data';
 import { FIELDS, withoutEmpty, type MappingField } from './bindings/ofSource';
 import { pathsOfLru, placeOf, type SignalPath, type ValuePaths } from './bindings/paths';
+import { pathText } from './bindings/pathText';
 import { separatorOf } from './sheets/files';
 import { softwareFor } from './signalCatalogue';
 import { mappingFor, messageOf } from './sources';
@@ -33,7 +34,7 @@ export function mappingsToCsv(p: Project, device: string): string {
 /** A row that is not applied: its number as a spreadsheet shows it, and why. */
 export interface Refused { row: number; why: string }
 /** What one row makes another: each field that is different, before and after. */
-export interface Change { row: number; lru: string; signalId: string; source?: string; target: string; fields: { field: string; was: string; now: string }[] }
+export interface Change { row: number; lru: string; signalId: string; source?: string; /** The path of the name, in the words of the grid. */ where?: string; target: string; fields: { field: string; was: string; now: string }[] }
 
 /* ---------- Which path a row is for, and writing there ---------- */
 
@@ -200,7 +201,7 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
         applied++;
         waiting++;
         writes.push({ device, signalId, place: { unassigned: true, ...(named ? { subscriptionId: named } : {}) }, change: given });
-        changes.push({ row, lru: device, signalId, source: named || undefined, target: nameOf(FSW.id), fields: [{ field: 'frame', was: '', now: NOT_ASSIGNED }, ...COLUMNS.flatMap((f) => (given[f] ? [{ field: f, was: '', now: given[f]! }] : []))] });
+        changes.push({ row, lru: device, signalId, source: named || undefined, where: 'not assigned to a path', target: nameOf(FSW.id), fields: [{ field: 'frame', was: '', now: NOT_ASSIGNED }, ...COLUMNS.flatMap((f) => (given[f] ? [{ field: f, was: '', now: given[f]! }] : []))] });
         continue;
       }
       // A row that says nothing, about a signal that has no name here, changes nothing wherever it is meant.
@@ -226,7 +227,7 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
     writes.push({ device, signalId, path, had, change });
     // The old simulation name stands in the same record, and is a target of its own.
     for (const [t, mine] of [[FSW.id, differs.filter((f) => f !== 'simulation')], [SIM.id, differs.filter((f) => f === 'simulation')]] as const) {
-      if (mine.length) changes.push({ row, lru: device, signalId, source: named || undefined, target: nameOf(t), fields: mine.map((f) => ({ field: f, was: had?.[f] ?? '', now: given[f]! })) });
+      if (mine.length) changes.push({ row, lru: device, signalId, source: named || undefined, where: pathText(p, path), target: nameOf(t), fields: mine.map((f) => ({ field: f, was: had?.[f] ?? '', now: given[f]! })) });
     }
   }
   return { mappings: withVariables(p, writes).mappings, applied, skipped: refused.length, refused, changes, ...(waiting ? { note: notAssignedNote(waiting) } : {}) };

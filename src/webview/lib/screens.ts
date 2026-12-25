@@ -17,7 +17,7 @@ export const GROUPS: ScreenGroup[] = [
   {
     id: 'aircraft', label: 'Aircraft',
     screens: [
-      { id: 'devices', label: 'Installed LRUs' }, { id: 'buses', label: 'Buses' }, { id: 'connectors', label: 'Connectors' },
+      { id: 'devices', label: 'Installed LRUs' }, { id: 'buses', label: 'Connections' },
       { id: 'discretes', label: 'Discretes' }, { id: 'analog', label: 'Analog I/O' }, { id: 'topology', label: 'Topology' },
     ],
   },
@@ -27,10 +27,15 @@ export const GROUPS: ScreenGroup[] = [
   { id: 'release', label: 'Release', screens: [{ id: 'changes', label: 'Changes' }, { id: 'baselines', label: 'Baselines' }] },
 ];
 
-export const SCREENS: ScreenEntry[] = [ABOUT, ...GROUPS.flatMap((g) => g.screens)];
+/** The pins of Connections, which have an address of their own, the one of the screen Connectors that was. */
+const PINS: ScreenEntry = { id: 'connectors', label: 'Connections' };
+/** The entry of the bar that an address is under. */
+export const shownAs = (id: ScreenId): ScreenId => (id === 'connectors' ? 'buses' : id);
+
+export const SCREENS: ScreenEntry[] = [ABOUT, ...GROUPS.flatMap((g) => g.screens), PINS];
 
 export const screenLabel = (id: string): string => SCREENS.find((s) => s.id === id)?.label ?? id;
 /** What an address says of the place it names. */
 export interface Place { screen: ScreenId; param?: string; target?: Target }
 
-export const groupOf = (at: Place): ScreenGroup | undefined => GROUPS.find((g) => g.screens.some((x) => x.id === at.screen));
+export const groupOf = (at: Place): ScreenGroup | undefined => GROUPS.find((g) => g.screens.some((x) => x.id === shownAs(at.screen)));

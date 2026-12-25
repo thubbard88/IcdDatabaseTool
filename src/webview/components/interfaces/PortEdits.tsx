@@ -30,7 +30,7 @@ function Form({ label, wrong, onDone, onSubmit, submit, children }: { label: str
   );
 }
 
-/** A port of an LRU that has no type, wired to a bus: the edit that Attach device makes on Buses. */
+/** A port of an LRU that has no type, wired to a bus: the edit that Attach LRU makes on Connections. */
 export function AddPort({ device, onDone }: { device: Device; onDone: Done }) {
   const { project, update } = useProject();
   const buses = project.buses.filter((b) => busScreen(project, b.name) === 'buses');
@@ -38,7 +38,7 @@ export function AddPort({ device, onDone }: { device: Device; onDone: Done }) {
   const [typed, setTyped] = useState<string>();
   const [role, setRole] = useState<NonNullable<Port['role']>>('Receiver');
   useUnapplied('port', `Add a port to ${device.id}`, useChanged([bus, typed, role]));
-  if (!buses.length) return <p className="callout" style={{ marginTop: 12 }}>A port is wired to a bus, and there is none yet. Add one on <Go to="buses">Buses</Go> first.</p>;
+  if (!buses.length) return <p className="callout" style={{ marginTop: 12 }}>A port is wired to a bus, and there is none yet. Add one on <Go to="buses">Connections</Go> first.</p>;
   const name = typed ?? portNames(project, device.id, bus)[0] ?? '';
   const as = singleTransmitter(buses.find((b) => b.name === bus)?.protocol ?? '') ? role : undefined;
   const wrong = !buses.some((b) => b.name === bus) ? 'Choose a bus.' : portProblem(project, device.id, name, bus, as);

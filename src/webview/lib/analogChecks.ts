@@ -340,7 +340,7 @@ function pinFault(p: Project, e: AnalogEnd, bus: string, base: Base, receiver: s
   for (const pin of [pins.high, pins.low, pins.shield].filter((x): x is string => !!x)) {
     const row = c.pins[pin];
     if (!row && labels && !labels.has(pin)) out.push(`${e.device} ${pins.connector} has no pin ${pin}.`);
-    else if (!row?.[1]) out.push(`${e.device} ${pins.connector}-${pin} is not assigned to ${bus} on Connectors.`);
+    else if (!row?.[1]) out.push(`${e.device} ${pins.connector}-${pin} is not assigned to ${bus} on Connections.`);
     // A shield pin may be shared, so it need not name the link.
     else if (row[1] !== bus && pin !== pins.shield) out.push(`${e.device} ${pins.connector}-${pin} carries ${row[1]}.`);
   }

@@ -17,7 +17,7 @@ import { ProjectProvider } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { Analog } from '../src/webview/screens/Analog';
-import { Buses } from '../src/webview/screens/Buses';
+import { Connections } from '../src/webview/screens/Connections';
 import { Signals } from '../src/webview/screens/Signals';
 import { SPEC } from './addSignalFixture';
 import { readPdf } from './pdfReader';
@@ -111,7 +111,7 @@ describe('the load of a message with several publishers', () => {
   });
 
   it('is a failure in Checks, and proves no delay on that bus', () => {
-    render(<ProjectProvider initial={two()}><Buses param="CAN-A" /></ProjectProvider>);
+    render(<ProjectProvider initial={two()}><Connections param="CAN-A" /></ProjectProvider>);
     expect(screen.getAllByText('ADC-1 and DCU').length).toBeGreaterThan(0);
     expect(runChecks(two()).findings.some((f) => f.level === 'Error' && /2 LRUs publish this message/.test(f.text))).toBe(true);
     const bounds = [...busBounds(two(), two().buses.find((b) => b.name === 'CAN-A')!).values()];

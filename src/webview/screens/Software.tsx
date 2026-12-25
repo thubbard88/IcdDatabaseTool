@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
-import { BindingInspector } from '../components/bindings/BindingInspector';
-import { BindingsGrid, type At } from '../components/bindings/BindingsGrid';
+import { NotApplied } from '../components/bindings/NotApplied';
 import { asideNames, SetAside } from '../components/bindings/SetAside';
-import { AssignAll, WaitingNames, type ActOnNames } from '../components/bindings/WaitingNames';
+import { AssignAll } from '../components/bindings/WaitingNames';
 import { Drafts } from '../components/bindings/DraftInput';
-import { boxOf, useDrafts } from '../components/bindings/useDrafts';
+import { useBindingEditing } from '../components/bindings/useBindingEditing';
+import { boxOf } from '../components/bindings/useDrafts';
 import { CheckList } from '../components/bindings/CheckList';
 import { CsvPreview } from '../components/bindings/CsvPreview';
 import { FillBindings } from '../components/bindings/FillBindings';
@@ -13,37 +13,29 @@ import { ConnectionPreview } from '../components/bindings/ConnectionPreview';
 import { ExportPlan } from '../components/bindings/ExportPlan';
 import { ResultLine } from '../components/bindings/ResultLine';
 import { ConfigurationPicker } from '../components/bindings/ConfigurationPicker';
-import { KeyPicker, type Asked } from '../components/bindings/KeyPicker';
 import { TargetBar } from '../components/bindings/TargetBar';
 import '../components/bindings/bindings.css';
-import { useConfiguration } from '../components/bindings/useConfiguration';
-import { namesChanged, useSaid } from '../components/bindings/useSaid';
 import { FindName } from '../components/FindName';
 import { Hint } from '../components/Hint';
 import { UntilChecked } from '../components/UntilChecked';
-import { useArrival, focusHere } from '../components/useArrival';
+import { useArrival } from '../components/useArrival';
 import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
-import { cellsOf, isOf, runOf, type Cell } from '../lib/bindings/cells';
-import { columnMarks } from '../lib/bindings/configurations';
-import { columnsOf, FLIGHT_SOFTWARE, NO_PATH, SIMULATION, type Column } from '../lib/bindings/columns';
+import { isOf, runOf } from '../lib/bindings/cells';
+import { FLIGHT_SOFTWARE, type Column } from '../lib/bindings/columns';
 import { valueOf } from '../lib/bindings/bound';
 import { leadOf } from '../lib/bindings/findings';
 import { setAside } from '../lib/bindings/follow';
-import { enterCell } from '../lib/bindings/quickEntry';
 import type { Diagnostic } from '../lib/bindings/resolve';
-import { resolvedFor } from '../lib/bindings/resolved';
-import { isNoPath, pathRows, rowKeyOf, type PathRow } from '../lib/bindings/rows';
-import { targetOf, waitingNames } from '../lib/bindings/waiting';
+import { isNoPath, pathRows, type PathRow } from '../lib/bindings/rows';
 import { HINTS } from '../lib/hints';
 import { useNarrow } from '../lib/panel';
-import { cameBack, Go, navigate, showRecord, useRoute, type Route } from '../lib/router';
+import { Go, navigate, showRecord, useRoute, type Route } from '../lib/router';
 import { list, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
 import { bindingsToCsv } from '../lib/bindings/csv';
-import { givenSource, openVariables, sourceOf, type OpenVariable } from '../lib/sources';
+import { openVariables } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
-import type { Message } from '../model/types';
 
 /** Signal bindings (docs/design/signal-bindings.md, section 11). Its address is still "software", so that links arrive. */
 
@@ -73,8 +65,7 @@ const byPath = (a: PathRow, b: PathRow) => {
 
 export function Software({ param, target }: ScreenProps) {
   const files = useArrival<HTMLDivElement>(target, target?.show === 'files');
-  const statusAt = useRef<HTMLSpanElement>(null);
-  const { project, update } = useProject();
+  const { project } = useProject();
   // A link to a variable that waits, and not to one that is set aside.
   const open = useArrival<HTMLDivElement>(target, target?.show === 'lost' && !asideNames(project).length);
   // The address is a device, or "device~signal" to arrive at one signal's row. `target` names the message where the LRU has the signal from several sources.
@@ -92,9 +83,6 @@ export function Software({ param, target }: ScreenProps) {
   const [search, setSearch] = useView('software/find', '');
   /** The column that a hit of the search is in, which its link does not say. */
   const found = useRef<string>(undefined);
-  const [chosen, setChosen] = useView<At | undefined>('software/cell', undefined);
-  /** The row last edited, which stays listed although it is not unbound any more. */
-  const [kept, setKept] = useState<string>();
   const pickDevice = (id: string) => { setDevice(id); setKept(undefined); showRecord(id); };
   const known = project.devices.some((d) => d.id === picked);
   // Without a choice the first device is shown. One that was asked for and is not there is reported instead.
@@ -102,23 +90,10 @@ export function Software({ param, target }: ScreenProps) {
   useEffect(() => { if (device && device !== lastDevice) keepDevice(device); }, [device, lastDevice, keepDevice]);
 
   const rows = useMemo(() => pathRows(project, device), [project, device]);
-  const waiting = useMemo(() => waitingNames(project), [project]);
-  /** The names that wait, by the signal they are for. */
-  const waitingAt = useMemo(() => new Map(rows.map((r) => [r.value, waiting.filter((x) => x.value === r.value)])), [rows, waiting]);
-  const all = useMemo(() => columnsOf(project), [project]);
-  /** Columns that are hidden. It is how the page is looked at, and no part of the project. */
-  const [hidden, setHidden] = useView<string[]>('software/hidden', []);
-  const columns = useMemo(
-    () => all.filter((c) => !hidden.includes(c.key) && (c.shown(project) || (c.key === SIMULATION.key && chosen?.col === c.key))),
-    [all, hidden, project, chosen?.col],
-  );
-  const [configuration] = useConfiguration();
-  const lru = project.devices.find((d) => d.id === device);
-  // Worked out once for each version of the project and configuration, not at each key.
-  const resolved = configuration && project.integrationNewer === undefined ? resolvedFor(project, configuration.id) : undefined;
-  const run = useMemo(() => resolved && runOf(resolved, lru?.uid ?? device), [resolved, lru, device]);
-  const cells = useMemo(() => cellsOf(project, device, rows, all, run), [project, device, rows, all, run]);
-  const cellOf = (row: PathRow, column: Column): Cell => cells.get(row.key)![all.indexOf(column)];
+  const {
+    all, hidden, setHidden, configuration, resolved, cellOf, waiting, waitingAt, chosen, setChosen, kept, setKept, setToShow,
+    drawer, setDrawer, status, setStatus, statusAt, drafts, page, cellNode, actOnNames, give, from, grid, said, inspector: inspectorOf, picker,
+  } = useBindingEditing({ device, rows, view: 'software' });
   const unbound = (row: PathRow) => all.some((c) => cellOf(row, c).state === 'needed');
   const matching = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.bus || r.path?.bus === filter.bus)
     && ((!filter.unbound || unbound(r)) && (!filter.open || waitingAt.get(r.value)!.length > 0) || r.key === kept));
@@ -126,23 +101,12 @@ export function Software({ param, target }: ScreenProps) {
   const buses = [...new Set(rows.flatMap((r) => r.path?.bus ?? []))];
 
   const narrow = useNarrow();
-  const [drawer, setDrawer] = useState(false);
-  const [status, setStatus] = useSaid();
-  /** Where an entry was bound for another column than the one it was typed in. */
-  const [bound, setBound] = useSaid();
-  /** Why the last entry was not taken, in the row that it was for. It stays over a visit to Routing. */
-  const [refused, setRefused] = useView<{ row: string; text: string; message?: string } | undefined>('software/refused', undefined);
-  const drafts = useDrafts();
-  const [toScroll, setToScroll] = useState<At>();
   const fileRef = useRef<HTMLInputElement>(null);
   const fileButton = useRef<HTMLButtonElement>(null);
-  const page = useRef<HTMLDivElement>(null);
-  const cellNode = (at: At) => page.current?.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(at.row)}"] [data-col="${at.col}"]`);
 
   // A link to a row is followed once: coming back keeps the cell that was chosen since.
   const route = useRoute();
   const [arrived, setArrived] = useView<Route | undefined>('software/arrived', undefined);
-  const [toShow, setToShow] = useState<At>();
   const [editing, setEditing] = useState(false);
   const [targets, setTargets] = useState<'manage' | 'add'>();
   const [step, setStep] = useView<number>('software/step', 0);
@@ -165,68 +129,6 @@ export function Software({ param, target }: ScreenProps) {
     setChosen(at);
     setToShow(at);
   }, [route, device, paramDevice, focusSignal, target, rows, arrived, setArrived, setFilter, setChosen, hidden, setHidden]);
-  useEffect(() => {
-    if (!toShow) return;
-    const el = cellNode(toShow);
-    el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
-    return focusHere(el);
-  }, [toShow]);
-  // Back from Routing: to the cell, where nothing else on the page had the focus than the link of the refusal.
-  useEffect(() => {
-    if (!cameBack() || !chosen) return;
-    const frame = requestAnimationFrame(() => { if (document.activeElement === document.body || document.activeElement?.closest('.bd-no')) cellNode(chosen)?.focus({ preventScroll: true }); });
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  const commit = (row: PathRow, column: Column, field: string, value: string) => {
-    const why = column.write(project, row, field, value).refused;
-    // The page never refuses without a word.
-    setRefused(why === undefined ? undefined : { row: row.key, text: `${value} was not taken. ${why}` });
-    if (why !== undefined) return;
-    update((p) => column.write(p, row, field, value).project ?? p);
-    setKept(row.key);
-    setStatus('');
-    setBound('');
-  };
-  const noPath = (row: PathRow) => setRefused({ row: row.key, text: NO_PATH, message: row.messages[0].id });
-  const refusalOf = (row: PathRow, column: Column, field: string, value: string) => column.write(project, row, field, value).refused;
-
-  /** An entry in a cell that begins with a key no target has, until a target is chosen. */
-  const [asked, setAsked] = useState<Asked>();
-  const enter = (row: PathRow, column: Column, text: string) => {
-    const entry = enterCell(project, all, row, column, text);
-    if (entry.unknown !== undefined) {
-      setAsked({ row, column, text, prefix: entry.unknown, path: entry.path });
-      return;
-    }
-    setAsked(undefined);
-    if (!entry.column) return;
-    if (entry.refused !== undefined) return setRefused({ row: row.key, text: `${text} was not taken. ${entry.refused}` });
-    commit(row, entry.column, entry.column.fields[0].key, entry.path);
-    if (entry.column !== column) boundElsewhere(row, entry.column, entry.path);
-  };
-  const boundElsewhere = (row: PathRow, column: Column, path: string) => {
-    const field = column.fields[0].key;
-    setBound(`Bound for ${column.name}: ${path}.`, (p) => column.read(p, row, field) === path);
-    setHidden(hidden.filter((x) => x !== column.key));
-    setToScroll({ row: row.key, col: column.key });
-  };
-  // After the focus is back in the cell that was typed in, which scrolls too.
-  useEffect(() => {
-    if (!toScroll) return;
-    const frame = requestAnimationFrame(() => cellNode(toScroll)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));
-    return () => cancelAnimationFrame(frame);
-  }, [toScroll]);
-  const answered = (to?: { column: Column; path: string }) => {
-    if (!asked) return;
-    setAsked(undefined);
-    if (to) {
-      commit(asked.row, to.column, to.column.fields[0].key, to.path);
-      if (to.column !== asked.column) boundElsewhere(asked.row, to.column, to.path);
-    }
-    cellNode({ row: asked.row.key, col: asked.column.key })?.focus();
-  };
-
   /** To where what was found is mended. */
   const resolveIt = (d: Diagnostic) => {
     const where = leadOf(project, d);
@@ -269,31 +171,9 @@ export function Software({ param, target }: ScreenProps) {
     navigate('routing', at?.messages[0].id ?? holds?.messageId, holds ? { realization: holds.id } : undefined);
   };
 
-  const from = (m: Message) => sourceOf(project, m.id) ?? m.id;
   const sourceless = openVariables(project, device);
   /** Sources that all of them can be from, for one button instead of one for each. */
   const together = sourceless.length > 1 ? sourceless[0].sources.filter((m) => sourceless.every((x) => x.sources.includes(m))) : [];
-  /** One edit of names. Then the focus goes to the first cell that it was about, or to what says what was done. */
-  const actOnNames: ActOnNames = (make, done, of, to) => {
-    const made = make(project);
-    if (made.done) update((p) => make(p).project);
-    setStatus([made.done ? `${done}. Undo takes it back.` : '', made.refused].filter(Boolean).join(' '), made.done ? namesChanged(of) : undefined);
-    const col = to && all.find((c) => c.target === to.target)?.key;
-    const own = to && project.devices.find((d) => (d.uid ?? d.id) === to.path.device);
-    if (made.done && col && own?.id === device) {
-      setDrawer(false);
-      setKept(rowKeyOf(to.path));
-      setChosen({ row: rowKeyOf(to.path), col });
-      setToShow({ row: rowKeyOf(to.path), col });
-    } else requestAnimationFrame(() => statusAt.current?.focus());
-  };
-  const give = (of: OpenVariable[], m: Message) => {
-    const at = of[0].mapping.signalId;
-    update((p) => givenSource(p, device, of, m.id));
-    setStatus(`${list(of.map((x) => x.mapping.variable || 'A variable without a name'))} ${of.length === 1 ? 'is' : 'are'} from ${from(m)}. Undo takes it back.`, (p) => of.every((x) => !p.mappings.includes(x.mapping)));
-    // The button is gone, and the variable is in another row now.
-    requestAnimationFrame(() => page.current?.querySelector<HTMLElement>(`tr[data-message~="${m.id}"][data-signal="${at}"] [data-col="fsw"]`)?.focus());
-  };
 
   const exportCsv = () => saveFile(`software-mapping-${device}.csv`, bindingsToCsv(project, device));
   /** The file that was chosen, until it is applied or given up. */
@@ -337,19 +217,7 @@ export function Software({ param, target }: ScreenProps) {
     );
   }
 
-  // The inspector shows the cell of a target: that of flight software while the signal or role of a row is chosen.
-  const row = listed.find((r) => r.key === chosen?.row);
-  const column = columns.find((c) => c.key === chosen?.col) ?? columns[0] ?? all.find((c) => c.key === FLIGHT_SOFTWARE.key)!;
-  const inspector = row ? (
-    <BindingInspector
-      project={project} row={row} column={column} cell={cellOf(row, column)} simulationShown={columns.some((c) => c.key === SIMULATION.key)}
-      waiting={waitingAt.get(row.value) ?? []} onAct={actOnNames}
-      onCommit={commit}
-      refusalOf={refusalOf}
-      onLeave={() => { cellNode({ row: row.key, col: column.key })?.focus(); }}
-      onGive={(cell, m) => give([cell.open!], m)}
-    />
-  ) : <p className="muted">Select a cell to see its name and its path.</p>;
+  const { row, column, node: inspector } = inspectorOf(listed);
 
   /** Up to the grid, and what follows it. The inspector stands between them in the document, so that Tab goes on to it. */
   const top = (
@@ -366,7 +234,7 @@ export function Software({ param, target }: ScreenProps) {
           <CheckList project={project} diagnostics={resolved.diagnostics} onResolve={resolveIt} onClose={() => setChecking(false)} />
         </div>
       )}
-      {asked && <KeyPicker asked={asked} columns={all} onAnswer={answered} />}
+      {picker}
       <Panel title={device} note={<span>{countOf(rows)}</span>}>
         {rows.length === 0 ? (
           <p>Nothing is routed to or from {device}. <Go to="routing">Open Routing</Go></p>
@@ -376,25 +244,9 @@ export function Software({ param, target }: ScreenProps) {
             <div><button type="button" className="btn" onClick={() => setFilter(ALL)}>Clear filters</button></div>
           </div>
         ) : (
-          <BindingsGrid
-            device={device} rows={listed} grouped={grouped} columns={columns} cellOf={cellOf} marks={columnMarks(configuration, lru?.uid ?? device)}
-            openCount={(c) => ({
-              unbound: (run ? c.target === run.target : c.needed) ? rows.filter((r) => cellOf(r, c).state === 'needed').length : undefined,
-              waiting: waiting.filter((x) => x.lru === device && targetOf(x.record) === c.target && (c.key !== SIMULATION.key)).length,
-            })}
-            notice={(r) => { const own = waitingAt.get(r.value)!; return own.length > 0 && <WaitingNames project={project} waiting={own} onAct={actOnNames} passed />; }}
-            onNoPath={noPath}
-            read={(r, c, f) => c.read(project, r, f)}
-            chosen={chosen} onChoose={setChosen}
-            onCommit={enter}
-            refusalOf={(r, c, v) => enterCell(project, all, r, c, v).refused}
-            onProperties={narrow ? () => setDrawer(true) : undefined}
-          />
+          grid(listed, { grouped, onProperties: narrow ? () => setDrawer(true) : undefined })
         )}
-        {bound && <p className="bd-bound" role="status">{bound}</p>}
-        {refused && listed.some((r) => r.key === refused.row) && (
-          <p className="bd-bound bd-no" role="alert">{refused.text} {refused.message !== undefined && <Go to="routing" param={refused.message}>Make a path on Routing</Go>}</p>
-        )}
+        {said(listed)}
       </Panel>
     </>
   );
@@ -470,18 +322,7 @@ export function Software({ param, target }: ScreenProps) {
         <TargetBar columns={all} hidden={hidden} onHidden={setHidden} open={targets} onOpen={setTargets} />
       </div>
       {project.integrationNewer === undefined && <ResultLine diagnostics={resolved?.diagnostics} at={step} onStep={setStep} onResolve={resolveIt} onList={showList} />}
-      {held.length > 0 && (
-        <section className="callout warn stack" aria-label="Not applied">
-          <p><strong>Typed and not applied.</strong> These entries were refused or left before Enter. They stay here until you apply or discard them, and Save does not take them.</p>
-          {held.map(([place, d]) => (
-            <div key={place} className="row">
-              <span><span className="mono">{d.text}</span> in {d.label}</span>
-              <button type="button" className="btn" aria-label={`Go to ${d.label}`} onClick={() => toDraft(place)}>Go to it</button>
-              <button type="button" className="btn" aria-label={`Discard ${d.text}`} onClick={() => drafts.hold(place)}>Discard</button>
-            </div>
-          ))}
-        </section>
-      )}
+      <NotApplied held={held} onGo={toDraft} onDiscard={(place) => drafts.hold(place)} />
       <div ref={page}>
         {narrow ? (
           <div className="stack">

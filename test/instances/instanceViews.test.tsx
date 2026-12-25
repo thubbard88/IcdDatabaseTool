@@ -9,7 +9,7 @@ import { effective } from '../../src/webview/lib/instances/values';
 import { sideBySide } from '../../src/webview/lib/redundancyFrames';
 import { arrangeMessages, matrixRows, withFamilies } from '../../src/webview/lib/routingMatrix';
 import { CARD_H, CARD_W, topology } from '../../src/webview/lib/topology';
-import { Buses } from '../../src/webview/screens/Buses';
+import { Connections } from '../../src/webview/screens/Connections';
 import { Topology } from '../../src/webview/screens/Topology';
 import { copy, done, sampleDesign, threeAdcs, view } from './fixtures';
 import { Holding } from './withView';
@@ -59,7 +59,7 @@ describe('a redundancy group on Topology', () => {
 describe('Buses with several instances of a definition', () => {
   const s = threeAdcs({ shared: true });
   let now: InstanceDesign;
-  const open = (d: InstanceDesign) => render(<Holding design={d} seen={(x) => { now = x; }}><Buses param="CAN-A" /></Holding>);
+  const open = (d: InstanceDesign) => render(<Holding design={d} seen={(x) => { now = x; }}><Connections param="CAN-A" /></Holding>);
   it('has a row for each, with its publisher and ID', () => {
     open(s.d);
     const rows = s.messages.map((id) => screen.getByText(id).closest('tr')!.textContent);

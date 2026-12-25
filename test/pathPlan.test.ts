@@ -146,7 +146,7 @@ describe('the codes that are about a path', () => {
     for (const open of [bind(SIL, FCCA, CAS, 'in.cas', { subscriptionId: S }), bind(SIL, FCCA, CAS, 'in.cas', { subscriptionId: S, unassigned: true })]) {
       const r = run([...rest, open]);
       expect(of(r, 'path-not-assigned').map((d) => [d.level, d.record, d.frame, d.port])).toEqual([['error', open.id, F1, 'P1'], ['error', open.id, F9, 'P2']]);
-      expect(of(r, 'path-not-assigned')[0].message).toBe(`FCC-A receives [Calibrated Airspeed] in ${F1} on CAN-A at CAN1. in.cas of Desktop SIL is not assigned to a path: ${F1} on CAN-A at CAN1 or ${F9} on CAN-B at CAN2. Assign it.`);
+      expect(of(r, 'path-not-assigned')[0].message).toBe(`FCC-A receives [Calibrated Airspeed] in ${F1} on CAN-A at CAN1. in.cas of Desktop SIL is not assigned to a path, and could be for ${F1} on CAN-A at CAN1 or ${F9} on CAN-B at CAN2. Assign it.`);
       expect([of(r, 'unbound'), r.variables.filter((v) => v.path === 'in.cas'), r.ready]).toEqual([[], [], false]);
       // Assigned to one, the other has no name.
       const { unassigned: _, ...assigned } = { ...open, ...A };

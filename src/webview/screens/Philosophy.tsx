@@ -24,7 +24,7 @@ function SignalWorkflow() {
         <div className="phil-paths">
           <div className="phil-step">
             <strong>No · Set up the missing hardware</strong>
-            <p>Describe the part, its ports, and what it sends and needs under <Go to="descriptions">Descriptions</Go>. Add the installed <Go to="devices">LRUs</Go>, then connect compatible ports in <Go to="buses">Buses</Go>.</p>
+            <p>Describe the part, its ports, and what it sends and needs under <Go to="descriptions">Descriptions</Go>. Add the installed <Go to="devices">LRUs</Go>, then connect compatible ports in <Go to="buses">Connections</Go>.</p>
           </div>
           <div className="phil-step">
             <strong>Yes · Reuse the existing path</strong>
