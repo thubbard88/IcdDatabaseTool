@@ -54,7 +54,7 @@ export function BudgetTab({ result: r, terms, onTerms, trying, onRates }: { resu
                           <dl className="tl-term">
                             <div><dt>Equation</dt><dd className="mono">{c.equation}</dd></div>
                             <div><dt>With its numbers</dt><dd className="mono">{c.worked}</dd></div>
-                            {!('none' in c.value) && <div><dt>Nominal</dt><dd className="mono">{c.value.atLeast ? 'at least ' : ''}{c.value.nominal.toFixed(2)} ms</dd></div>}
+                            {!('none' in c.value) && c.part !== 'frame' && <div><dt>Nominal</dt><dd className="mono">{c.value.atLeast ? 'at least ' : ''}{c.value.nominal.toFixed(2)} ms</dd></div>}
                             {c.inputs.map((i) => <div key={i.label}><dt>{i.label}</dt><dd>{i.value === undefined ? <span className="warn">{i.none}</span> : <span className="mono">{i.value}</span>} <span className="muted">{i.source}</span> {edit(i)}</dd></div>)}
                             <div><dt>Assumption</dt><dd>{c.assumption}</dd></div>
                           </dl>
