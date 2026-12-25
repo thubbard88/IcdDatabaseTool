@@ -16,7 +16,7 @@ A DBC file holds less than an ICD, and in some places other things. This page sa
 | `BU_`, a node | An LRU with a port on the bus. Its comment is the title of the LRU |
 | `BO_`, a message | A message, put on the bus with one frame. The ID is the address of the frame, and the length its payload. Bit 31 of the ID says that it has 29 bits |
 | The sender in `BO_` | The LRU that publishes the message. `Vector__XXX` stands for nobody, and the publisher stays open |
-| Receivers in `SG_` | LRUs that are receivers of the message, where it is available to them: completely defined, accepted by their interface and wired to them. A DBC file gives a signal neither a resolution nor a rate of its own, so an import lists the receivers of a new message with what is missing, and does not make them |
+| Receivers in `SG_` | LRUs that are receivers of the message, where it is available to them: completely defined, accepted by their interface and wired to them. The cycle time and the factors of the file define how often and in what steps it is sent, and are not taken as what is required. So the required rate and resolution of a new signal stay open, and are unassessed. The receivers of a message without a cycle time are listed with what is missing, and not made |
 | `SG_`, a signal | A signal in the catalogue, and a field in the layout of the frame with its raw type, scale and offset |
 | Minimum, maximum and unit | Range and unit of the signal. `[0\|0]` means that none is given |
 | `SIG_VALTYPE_` | The raw type `float` or `double` |
