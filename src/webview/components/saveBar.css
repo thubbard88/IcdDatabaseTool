@@ -10,6 +10,8 @@
 .savebar-do { flex: none; display: flex; justify-content: flex-end; gap: 6px; margin-left: auto; }
 .savebar-name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .savebar .savebar-conflicts { border-color: var(--warn); color: var(--warn); }
+.savebar-unsaved { max-height: 40vh; overflow: auto; margin: 8px 0 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.savebar-unsaved td, .savebar-unsaved th { vertical-align: top; overflow-wrap: anywhere; }
 .savebar-row + p, .savebar p + p { margin-top: 6px; }
 .savebar-ask { margin: 8px 0 4px; display: flex; flex-direction: column; gap: 8px; }
 .savebar-ask p { color: var(--text); }
