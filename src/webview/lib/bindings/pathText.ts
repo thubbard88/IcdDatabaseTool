@@ -1,3 +1,4 @@
+import { namedDesign } from '../../../storage/names';
 import type { Project } from '../../model/types';
 import { sendsBy } from '../connections';
 import { busByName, deviceById } from '../lookup';
@@ -46,13 +47,20 @@ export function nameWhere(p: Project, x: NameRecord): string | undefined {
   const place = placeOf(p, x);
   if (place.at === 'path') return pathText(p, place.path);
   if (x.frameId === undefined) return x.unassigned ? 'not assigned to a path' : undefined;
-  const lru = p.devices.find((d) => (d.uid ?? d.id) === x.device) ?? deviceById(p, x.device);
-  const port = x.port === undefined ? undefined : lru?.ports.find((y) => (y.id ?? y.name) === x.port)?.name;
-  const found = withBusTypes(p.busTypes, () => p.realizations.flatMap((r) => carriersOf(p, r).filter((c) => c.id === x.frameId).map((c) => ({ r, c }))))[0];
-  const frame = !found ? [`frame ${x.frameId}, which is not in the design`]
-    : [found.r.bus, found.c.channel ? channelCalled(x.frameId!) : frameCalled(p, found.r.bus, x.frameId, found.c.frame?.address)];
-  return [port, ...frame].filter(Boolean).join(' · ');
+  const said = (side: Project) => {
+    const lru = side.devices.find((d) => (d.uid ?? d.id) === x.device) ?? deviceById(side, x.device);
+    const port = x.port === undefined ? undefined : lru?.ports.find((y) => (y.id ?? y.name) === x.port)?.name;
+    const found = withBusTypes(side.busTypes, () => side.realizations.flatMap((r) => carriersOf(side, r).filter((c) => c.id === x.frameId).map((c) => ({ r, c }))))[0];
+    return { port, found: found && [port, found.r.bus, found.c.channel ? channelCalled(x.frameId!) : frameCalled(side, found.r.bus, x.frameId!, found.c.frame?.address)].filter(Boolean).join(' · ') };
+  };
+  const now = said(p);
+  if (now.found) return now.found;
+  // A frame that is gone is called by what it was at the last commit, with its ID, as that says which one was meant.
+  const was = said(committedOf(p)).found;
+  if (was) return `${was} (${x.frameId}), as last committed and not in the design now`;
+  return [now.port, `frame ${x.frameId}, which is not in the design`].filter(Boolean).join(' · ');
 }
+const committedOf = once((p: Project): Project => ({ ...p, ...namedDesign(p.committed, undefined, p) }) as Project);
 
 function wordsOf(p: Project, path: SignalPath): PathWords {
   const r = realizations(p).get(path.transmission);

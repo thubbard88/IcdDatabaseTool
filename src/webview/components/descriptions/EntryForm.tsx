@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { created, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
 import type { FrameDraft } from '../../lib/descriptions/frameEntry';
 import { NEW_SUBSYSTEM } from '../../lib/editMessage';
@@ -70,6 +70,19 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
   const list = tryOut.result.problems.length ? [] : created(d, tryOut.result.design);
   const installed = d.devices.filter((y) => y.interfaceRevision !== undefined && y.interfaceRevision === place.revisionId).length;
   const set = (change: Partial<MessagePick>) => onPick({ ...pick, ...change });
+  /** The boxes that are wrong, as the line at Save names them. */
+  const [open, setOpen] = useState<{ name: string; box: HTMLElement }[]>([]);
+  useLayoutEffect(() => {
+    const boxes = tried ? [...(form.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? [])] : [];
+    const next = boxes.map((box) => {
+      const row = box.closest('.entry-row');
+      const of = row && [...form.current!.querySelectorAll('.entry-row')].indexOf(row) + 1;
+      return { name: `${box.closest('label')?.querySelector('span')?.textContent ?? 'A box'}${of ? ` of signal ${of}` : ''}`, box };
+    });
+    if (next.length !== open.length || next.some((x, i) => x.box !== open[i].box || x.name !== open[i].name)) setOpen(next);
+  });
+  // What no box stands for.
+  const other = tried && !open.length ? problems.word ?? problems.frame ?? tryOut.result.problems.join(' ') : '';
   // The first box that is wrong takes the focus, once it is marked.
   useEffect(() => { if (tried) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(); }, [tried]);
 
@@ -129,8 +142,13 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
       {/* A change of the project takes it back too: the edit was made for the signals that were there. */}
       {preview?.of === now && preview.at === project && place.revisionId && <SharedEdit view={view} revisionId={place.revisionId} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
       <Problems title="Nothing was changed" problems={failed?.of === now ? failed.why : []} />
+      {(open.length > 0 || other) && (
+        <p className="error" role="status">
+          Not saved. {other || <>To mend: {open.map((x, i) => <Fragment key={i}>{i > 0 && ', '}<button type="button" className="sig-link" onClick={() => x.box.focus()}>{x.name}</button></Fragment>)}</>}
+        </p>
+      )}
       <div className="row">
-        <Editing><button type="submit" className="btn primary">Save</button>
+        <Editing><button type="submit" className="btn primary">Save {about}</button>
         <button type="submit" className="btn" value="another">Save and add another</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>

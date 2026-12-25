@@ -46,6 +46,7 @@ export function Descriptions({ target }: ScreenProps) {
   const open = (t: Target | undefined, text = '') => { setSaid(text); setAdding(undefined); select(t); if (text) line.current?.focus(); };
   // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
   const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
+  const form = useRef<HTMLDivElement>(null);
   const add = (what: Adding | undefined) => leaving(() => setAdding(what), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
   return (
     <Page>
@@ -64,12 +65,15 @@ export function Descriptions({ target }: ScreenProps) {
               <Panel title="Add a description" note="What each way brings and needs">
                 <div className="stack">
                   <Ways
-                    open={adding} onForm={(way) => add(adding === way ? 'choose' : way)}
+                    // A second press of the way that is open goes to its form. Hiding it would take away what was come for.
+                    open={adding} onForm={(way) => (adding === way ? form.current?.querySelector<HTMLElement>('input, select, textarea')?.focus() : add(way))}
                     onSheets={() => leaving(() => beginSheets(view.project, { opening, folder: source.folder }, { screen: 'descriptions' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT)}
                   />
+                  <div ref={form} className="stack">
                   {adding === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => setAdding(undefined)} onApplied={(id) => open({ type: id, tab: 'ports' })} />}
                   {adding === 'interface' && <InterfaceEditor view={view} onCancel={() => setAdding(undefined)} onDone={(id, text) => open({ interface: id }, text)} />}
                   {adding === 'package' && <ImportPackage view={view} onCancel={() => setAdding(undefined)} onDone={(id, revision, text) => open({ interface: id, revision }, text)} />}
+                  </div>
                 </div>
               </Panel>
             </div>

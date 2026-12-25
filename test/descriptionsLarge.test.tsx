@@ -23,7 +23,7 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 const form = () => screen.getByRole('form', { name: /^Add a (word|frame) on/ });
 const box = (label: string | RegExp) => within(form()).getByLabelText(label) as HTMLInputElement;
 const set = (label: string | RegExp, value: string) => fireEvent.change(box(label), { target: { value } });
-const save = () => fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
+const save = () => fireEvent.click(within(form()).getByRole('button', { name: /^Save (word|frame)$/ }));
 const alerts = () => within(form()).queryAllByRole('alert').map((x) => x.textContent);
 const search = () => screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement;
 const find = (text: string) => fireEvent.change(search(), { target: { value: text } });

@@ -57,13 +57,22 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
   const done = (text: string) => { setDoing(undefined); setSaid(text); line.current?.focus(); };
   const others = (id: string) => installed(design, owner.revisions.map((x) => x.id)).filter((x) => x.interfaceRevision !== id).length;
   const newest = owner.revisions.at(-1)!;
+  const section = useRef<HTMLElement>(null);
+  // Opens the form of the table below, which says what else is released and asks for a name.
+  const release = () => section.current?.querySelector<HTMLButtonElement>(`table [aria-label="Release ${r.label}"]`)?.click();
   return (
-    <section className="stack" aria-label={r.name}>
+    <section ref={section} className="stack" aria-label={r.name}>
       <div className="row">
         <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
         {others(newest.id) > 0 && <button type="button" className="btn" title="Compare the revisions, see what is touched, and choose which installed LRUs move" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'upgrade', id: newest.id }); })}>Update supplier ICD</button>}
         {guided && <Editing><button type="button" className="btn" title="A new revision of a message, the interfaces and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'descriptions', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Upgrade step by step</button></Editing>}
       </div>
+      {guided && r.state === 'working' && (
+        <Editing><div className="row">
+          <p>{r.label} is not released, so Upgrade step by step changes its messages as they are. It makes a new revision only of what is released.</p>
+          <button type="button" className="btn" onClick={release}>First release {r.label}</button>
+        </div></Editing>
+      )}
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <Revisions
         view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { if (doing?.what !== 'edit' || doing.id !== id) leave(() => { go(id); setDoing({ what: 'edit', id }); }); }} onGone={onGone}

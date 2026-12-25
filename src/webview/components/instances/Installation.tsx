@@ -29,6 +29,7 @@ import { InstallationValues } from './InstallationValues';
 import { UpgradeReview } from './UpgradeReview';
 import { SourcedValue } from './SourcedValue';
 import { Owner } from '../installed/Owner';
+import { Unsent } from '../installed/Unsent';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { newUnavailable } from '../../lib/subscribeGuard';
@@ -129,6 +130,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
   const [setting, setSetting] = useState<string>();
   return (
     <Panel title="Sends">
+      <Unsent view={view} device={device} run={run} />
       <div ref={arrival} tabIndex={-1} className="scroll-x bd-holds-names">
         <table className="t" aria-label="Sends" style={{ minWidth: 640 }}>
           <thead><tr><th scope="col">Message<Owner by="inherited" /></th><th scope="col">Packing<Owner by="inherited" /></th><th scope="col">Port<Owner by="installation" /></th><th scope="col">Bus<Owner by="installation" /></th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
@@ -282,6 +284,8 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
   const [picked, setPicked] = useState('');
   const button = useRef<HTMLButtonElement>(null);
   const name = deviceName(design, device);
+  const own = interfaceRevision(design, deviceOf(design, device)?.interfaceRevision);
+  const owner = own && design.interfaces.find((i) => i.revisions.some((r) => r.id === own.id));
   const label = input?.name ?? 'No input';
   // Each row has a form of its own.
   const key = `source${uid}`;
@@ -340,7 +344,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
             <td role="cell" data-label="State">
               <div>{buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
               {broken.map(({ r, reasons }) => (
-                <div key={r?.id ?? ''} className="warn">Unavailable{r ? ` on ${r.bus}` : ''}:<Why project={project} reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
+                <div key={r?.id ?? ''} className="warn">Unavailable{r ? ` on ${r.bus}` : ''}:<Why project={project} lru={name} reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
               ))}
             </td>
             <td role="cell">
@@ -356,7 +360,13 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
       {choosing !== undefined && (
         <tr role="row">
           <td role="cell" colSpan={3}>
-            {options.length === 0 ? (
+            {owner && own && input && !input.accepts.length ? (
+              <div className="row">
+                <span>{label} accepts no message yet, so it has no source to choose.</span>
+                <Go to="devices" target={{ interface: owner.id, revision: own.id, tab: 'needs' }} comeBack={{ label: `${name} › Receives` }}>Choose the message it accepts</Go>
+                <button type="button" className="btn" onClick={stop}>Close</button>
+              </div>
+            ) : options.length === 0 ? (
               <div className="row"><span>No {choosing ? 'other ' : ''}LRU publishes what {label} accepts.</span><button type="button" className="btn" onClick={stop}>Close</button></div>
             ) : (
               <div className="row" onKeyDown={(e) => { if (e.key === 'Escape') stop(); }}>

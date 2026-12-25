@@ -25,7 +25,7 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 const form = () => screen.getByRole('form', { name: /^Add a (word|frame) on/ });
 const set = (label: string | RegExp, value: string) => fireEvent.change(within(form()).getByLabelText(label), { target: { value } });
 const preview = () => [...within(form()).getByRole('region', { name: 'What will be created' }).querySelectorAll('li')].map((x) => x.textContent!);
-const save = () => fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
+const save = () => fireEvent.click(within(form()).getByRole('button', { name: /^Save (word|frame)$/ }));
 const alerts = () => within(form()).queryAllByRole('alert').map((x) => x.textContent);
 
 beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); window.location.hash = ''; });

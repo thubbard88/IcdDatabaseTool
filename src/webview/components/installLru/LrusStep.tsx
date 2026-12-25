@@ -21,12 +21,12 @@ export function LrusStep({ at, draft, edit, editLru, problems }: StepProps) {
       <div className="as-main">
         <Panel title="Interface">
           <div className="as-form">
-            <Pick field="revision" label="Install from" value={draft.revision} onChange={(revision) => edit((x) => withInterface(p, x, revision))} problems={problems}>
+            <Pick field="revision" label="Install from" value={draft.revision} onChange={(revision) => edit((x) => withInterface(p, x, revision))} problems={problems} hint="Required">
               <option value="">Choose an interface</option>
               {installable(d).map((r) => <option key={r.id} value={r.id}>{r.name} {r.label}{r.state === 'working' ? ', working' : ''}</option>)}
             </Pick>
             <Pick
-              field="typeId" label="Hardware" value={draft.typeId} problems={problems}
+              field="typeId" label="Hardware" value={draft.typeId} problems={problems} hint="Required"
               // Other hardware has other ports, so what was wired is not carried over.
               onChange={(typeId) => edit((x) => ({ ...x, typeId, lrus: x.lrus.map((l) => ({ ...l, wires: {}, sends: {} })) }))}
             >
@@ -71,9 +71,9 @@ function LruCard({ lru: l, index, group, problems, onChange, onRemove }: { lru: 
         {onRemove && <button type="button" className="btn" aria-label={`Remove ${name}`} onClick={onRemove}>Remove</button>}
       </div>
       <div className="as-form">
-        <Text field={lruField(l, 'name')} label="Name" value={l.name} onChange={(v) => onChange({ name: v })} problems={problems} hint="For example ADC-L" />
-        <Text field={lruField(l, 'title')} label="What it is" value={l.title} onChange={(title) => onChange({ title })} problems={problems} />
-        {group && <Text field={lruField(l, 'channel')} label={`Channel of ${group}`} value={l.channel} onChange={(channel) => onChange({ channel })} problems={problems} hint="For example L" />}
+        <Text field={lruField(l, 'name')} label="Name" value={l.name} onChange={(v) => onChange({ name: v })} problems={problems} hint="Required. For example ADC-L" />
+        <Text field={lruField(l, 'title')} label="What it is" value={l.title} onChange={(title) => onChange({ title })} problems={problems} hint="Required" />
+        {group && <Text field={lruField(l, 'channel')} label={`Channel of ${group}`} value={l.channel} onChange={(channel) => onChange({ channel })} problems={problems} hint="Required. For example L" />}
       </div>
     </section>
   );

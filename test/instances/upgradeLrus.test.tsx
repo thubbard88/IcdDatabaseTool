@@ -68,6 +68,7 @@ describe('the redundant example from 50 to 100 Hz', () => {
     press('Continue to review');
     expect(screen.queryByRole('checkbox', { name: /^Apply with/ })).toBeNull();
     expect(screen.getAllByText(/% becomes .*%/).length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByRole('region', { name: 'Installed LRUs touched' }).textContent).toContain('FCC-1');
     expect(now.project).toBe(p);
     press('Apply to working copy');
     expect(screen.getByRole('heading', { name: 'AirData_Status 1.3 is in the working copy' })).toBeTruthy();
