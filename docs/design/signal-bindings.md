@@ -520,9 +520,15 @@ What exists:
 
 A row for each binding: `lru, signal_id, signal, source, bus, frame, port, target, field, path, type, unit, requirement, alternates`. `frame` and `port` hold IDs and find the row. `bus` is for people, and one that contradicts the frame is refused.
 
-- A file without `frame`, from 0.0.28 or from before, applies to a row where the signal and source have exactly one path. Otherwise the row is refused with its number and the paths to choose from.
-- A name that is not assigned is exported with `frame` empty and `not assigned` in `bus`. On import it stays as it is.
+- A file without `frame`, from 0.0.28 or from before, applies to a row where the signal and source have exactly one path. With several the row is refused with its number and the paths to choose from. Nothing is guessed.
 - A column that is absent clears nothing.
+
+The sheet **Software** of a spreadsheet goes by the same rules, with `Frame ID` and `Port`, and has a column `Unit`. A sheet without that column changes no unit. A name that goes whole out and back into an empty project is not lost:
+
+- A name that is marked as not assigned says so: `not assigned` in `bus` of the CSV, with `frame` empty, and `not assigned` in `Frame ID` of the sheet. A row that says so is taken as `unassigned`, whatever paths there are. On a name that is there already nothing else changes.
+- A row with an empty path, where nothing carries the signal and the LRU has no name for it, is taken as not assigned. The preview says how many and why. Such a name stands under Set aside until there is a path.
+- A name that has neither path nor mark, from before, goes out with an empty path. Into the same project that changes nothing. Into another it is read by the rules above.
+- A name whose path is gone goes out with its frame ID and port, and comes back with them, set aside as it was.
 
 ### Search, copies and suggestions
 

@@ -265,6 +265,21 @@ function withPortIds(p: Project, waiting: Map<Named, { of: Device; name: string 
   return { ...p, devices, mappings: p.mappings.map(turn), ...(p.signalBindings ? { signalBindings: p.signalBindings.map(turn) } : {}) };
 }
 
+/**
+ * The project after names were written by path, as by an import: a port that was made since the last save has no ID, so a
+ * record says it by its name. Such a record and the port get the ID under which the port will be stored.
+ */
+export function givenPortIds(before: Project, after: Project): Project {
+  const had = new Set<Named>([...before.mappings, ...(before.signalBindings ?? [])]);
+  const waiting = new Map<Named, { of: Device; name: string }>();
+  for (const x of [...after.mappings, ...(after.signalBindings ?? [])]) {
+    if (had.has(x) || x.port === undefined) continue;
+    const of = lruOf(after, x.device);
+    if (of?.ports.some((y) => y.id === undefined && y.name === x.port)) waiting.set(x, { of, name: x.port });
+  }
+  return waiting.size ? withPortIds(after, waiting) : after;
+}
+
 /** Whether another variable of the same signal and LRU came or went. One that names no source is for what the others leave. */
 function siblings(before: Project, after: Project): (x: Named, now: Device | undefined) => boolean {
   if (before.mappings === after.mappings) return () => false;

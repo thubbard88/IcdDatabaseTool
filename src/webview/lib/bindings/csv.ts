@@ -2,10 +2,11 @@ import type { Project, Signal, SignalBinding, SoftwareMapping, Target } from '..
 import { toCsv } from '../csv';
 import { deviceById, signalById } from '../lookup';
 import { mappingFor } from '../sources';
-import { atOdds, numbered, onlyPath, pathText, readMappings, withVariables, type Change, type Refused, type VariableWrite } from '../softwareCsv';
+import { atOdds, NOT_ASSIGNED, notAssignedNote, numbered, onlyPath, pathText, readMappings, withVariables, type Change, type NoPath, type Refused, type VariableWrite } from '../softwareCsv';
 import { bindingsAt, signalBindingsOf, valueOf } from './bound';
 import { allTargets, isBuiltIn, BUILT_IN_TARGETS } from './data';
 import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from './edit';
+import { givenPortIds } from './fixPaths';
 import { pathsOfLru, pathsOfValue, placeRecords, type SignalPath, type ValuePaths } from './paths';
 import { convert } from './resolve/convert';
 import { idOf } from './resolve/values';
@@ -15,7 +16,8 @@ import { valueRows, type MappingField, type ValueRow } from './rows';
  * The CSV of Signal bindings (docs/design/signal-bindings.md, section 12): a row for each binding of one LRU, with the
  * path it is for. `frame` and `port` find the row, and `bus` is for people. A column that is not in a file changes
  * nothing, and nothing that a file does not name is moved or removed. A row without `frame` is applied where there is
- * exactly one path. A file without a column `target` is one of an earlier version, and is read by lib/softwareCsv.ts.
+ * exactly one path. A name that is marked as not assigned says so in `bus`, and one that is set aside has its frame and
+ * port: both can be made anew from a file. A file without a column `target` is one of an earlier version, and is read by lib/softwareCsv.ts.
  */
 
 export const BINDING_HEADER = ['lru', 'signal_id', 'signal', 'source', 'bus', 'frame', 'port', 'target', 'field', 'path', 'type', 'unit', 'requirement', 'alternates'];
@@ -26,10 +28,10 @@ export interface CsvRead {
   project: Project;
   changes: Change[];
   refused: Refused[];
+  /** What the preview says beside the rows. */
+  note?: string;
 }
 
-/** What the column `bus` says of a name that is on no path. */
-const NOT_ASSIGNED = 'not assigned';
 const SET_ASIDE = 'set aside';
 
 const [FSW] = BUILT_IN_TARGETS;
@@ -75,7 +77,7 @@ export function bindingsToCsv(p: Project, device: string): string {
   }
   const off = (record: SoftwareMapping | SignalBinding, t: Target, cells: string[]) => lines.push([
     device, record.signalId, signalById(p, record.signalId)?.name ?? '', record.subscriptionId === undefined ? '' : sources.get(record.subscriptionId) ?? record.subscriptionId,
-    record.frameId === undefined ? NOT_ASSIGNED : SET_ASIDE, record.frameId ?? '', record.port ?? '', t.key!, 'value', ...cells,
+    record.frameId !== undefined ? SET_ASIDE : record.unassigned ? NOT_ASSIGNED : '', record.frameId ?? '', record.port ?? '', t.key!, 'value', ...cells,
   ]);
   for (const { record } of placeRecords(p, p.mappings).off) {
     if (record.device !== device) continue;
@@ -95,7 +97,7 @@ export function readCsv(p: Project, device: string, text: string): CsvRead {
   const file = numbered(text);
   if (file.head.includes('target')) return readBindings(p, device, file);
   const r = readMappings(p, device, text);
-  return { project: r.mappings === p.mappings ? p : { ...p, mappings: r.mappings }, changes: r.changes, refused: r.refused };
+  return { project: r.mappings === p.mappings ? p : givenPortIds(p, { ...p, mappings: r.mappings }), changes: r.changes, refused: r.refused, ...(r.note ? { note: r.note } : {}) };
 }
 
 const CELLS = ['path', 'type', 'unit', 'requirement', 'alternates'] as const;
@@ -117,8 +119,10 @@ interface Row {
   source: string;
   target: Target;
   given: Given;
-  /** None for a name that is on no path, which stays as it is. */
+  /** None for a name that is on no path. */
   path?: SignalPath;
+  /** Where such a name is to be: a new one, or one that the row marks as not assigned. Otherwise it stays as it is. */
+  place?: NoPath;
   /** The records of its target that are there now. */
   variable?: SoftwareMapping;
   bindings: SignalBinding[];
@@ -130,8 +134,10 @@ const names = (text: string) => text.split(';').map((x) => x.trim()).filter(Bool
 /** Whether a cell says what is stored. Blanks at either end are not a change. */
 const says = (cell: string, stored: string) => cell === stored || cell === stored.trim();
 
+type Changed = { field: Field; was: string; now: string }[];
+
 /** What of a row is other than its record says, each with what it was. */
-function differences(r: Row): { field: Field; was: string; now: string }[] {
+function differences(r: Row): Changed {
   const stored = (f: Field) => {
     if (!isBuiltIn(r.target.id)) { const b = r.bindings[0]; return (f === 'alternates' ? b?.alternates?.join('; ') : b?.[f]) ?? ''; }
     const field = DESIGN[kindOf(r.target)][f];
@@ -188,17 +194,17 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     const [frame, port, bus] = ['frame', 'port', 'bus'].map((x) => cell(x)?.trim() ?? '');
     const all = valuesAt(at.id).get(signalId) ?? [];
     /** The names of this target for this signal at this LRU that are on no path. */
-    const off = !target ? [] : isBuiltIn(target.id)
+    const off: (SoftwareMapping | SignalBinding)[] = !target ? [] : isBuiltIn(target.id)
       ? offMappings.filter((m) => m.device === at.id && m.signalId === signalId)
       : offBindings.filter((b) => b.target === target.id && b.device === idOf(at) && b.signalId === signalId);
-    if (!all.length && !off.length) return signalId ? `${at.id} neither sends nor receives ${signalId}.` : 'No signal_id.';
+    const signal = signalById(p, signalId);
+    if (!signal) return signalId ? `${at.id} neither sends nor receives ${signalId}.` : 'No signal_id.';
     if (!target) return key ? `No target has the key ${key}.` : 'No target.';
     if (target.retired) return `${target.name} is retired. Restore it to change its bindings.`;
     const field = cell('field')?.trim();
     if (field && field !== 'value') return `${field} is not a field that can be bound yet. Leave it empty, or write value.`;
     const given: Given = Object.fromEntries(CELLS.flatMap((f) => { const x = cell(f); return x === undefined ? [] : [[f, f === 'path' && !x.trim() ? '' : x]]; }));
-    const signal = signalById(p, signalId)!;
-    const made = (more: Pick<Row, 'path' | 'variable' | 'bindings' | 'key'>): Row =>
+    const make = (more: Pick<Row, 'path' | 'place' | 'variable' | 'bindings' | 'key'>): Row =>
       ({ row, lru: at.id, signal, source, target, given, says: JSON.stringify(given), ...more });
     const sent = all.find((v) => v.subscriptionId === undefined);
     const received = all.filter((v) => v.subscriptionId !== undefined);
@@ -208,42 +214,60 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
       ? source === subscriptionId || received.some((v) => v.subscriptionId === subscriptionId && isSource(v))
       : subscriptionId === undefined || !sent);
     const paths = meant.flatMap((v) => v.paths);
+    const recordsOn = (record: SoftwareMapping | SignalBinding) => ('target' in record ? { bindings: [record] } : { variable: record, bindings: [] });
     const onPath = (path: SignalPath): Row | string => {
       if (bus && bus !== path.bus && bus !== NOT_ASSIGNED && bus !== SET_ASIDE) return `The frame ${path.frameId} is on ${path.bus}, and the row says ${bus}.`;
-      return made({
+      return make({
         path, ...(isBuiltIn(target.id) ? { variable: mappingFor(p, path), bindings: [] } : { bindings: bindingsAt(p, target.id, path) }),
         key: JSON.stringify([path.key, target.id]),
       });
     };
-    const offPath = (record: SoftwareMapping | SignalBinding): Row => made({
-      ...('target' in record ? { bindings: [record] } : { variable: record, bindings: [] }),
-      key: JSON.stringify([at.id, signalId, record.subscriptionId, record.frameId, record.port, target.id]),
-    });
+    const offKey = (x: NoPath) => JSON.stringify([at.id, signalId, x.subscriptionId, x.frameId, x.port, target.id]);
+    const offPath = (record: SoftwareMapping | SignalBinding, place?: NoPath): Row => make({ ...recordsOn(record), ...(place ? { place } : {}), key: offKey(record) });
+    /** The subscription that a name which is made gets: that of the one value the row means, or the one it names. */
+    const subscriptionId = meant.length === 1 ? meant[0].subscriptionId : source.startsWith('ICD-SUB-') ? source : undefined;
+    const sourceUnknown = () => `${at.id} does not receive ${signalId} from ${source}.`;
+    const made = (more: NoPath): Row | string => {
+      if (source && subscriptionId === undefined) return sourceUnknown();
+      const place = { ...(subscriptionId === undefined ? {} : { subscriptionId }), ...more };
+      return make({ place, bindings: [], key: offKey(place) });
+    };
 
+    if (frame === NOT_ASSIGNED || (!frame && bus === NOT_ASSIGNED)) {
+      const open = off.filter((x) => x.frameId === undefined && sourceOk(x.subscriptionId));
+      const marked = open.find((x) => x.unassigned);
+      if (marked) return offPath(marked);
+      return open[0] ? offPath(open[0], { unassigned: true }) : made({ unassigned: true });
+    }
     if (frame) {
-      const fit = paths.filter((x) => x.frameId === frame && (!port || x.port === port));
+      const fit = paths.filter((x) => x.frameId === frame && (!port || isPort(x, port)));
       if (fit.length === 1) return onPath(fit[0]);
       if (fit.length) return `${signalId} comes in the frame ${frame} at several ports. Say which: ${fit.map(pathText).join(' or ')}.`;
       const aside = off.find((x) => x.frameId === frame && (x.port ?? '') === port && sourceOk(x.subscriptionId));
       if (aside) return offPath(aside);
+      // A name whose path is gone, as a file from another copy of the project has it.
+      if (/^ICD-PHY-\d+-[FA]\d+$/.test(frame) && !source === !port) return made({ frameId: frame, ...(port ? { port } : {}) });
       return `${at.id} has no path of ${signalId} in the frame ${frame}${port ? ` at the port ${port}` : ''}${source ? ` from ${source}` : ''}. ${paths.length ? `Its paths: ${paths.map(pathText).join(' or ')}.` : 'It has no path there.'}`;
     }
-    if (head.includes('frame') && bus === NOT_ASSIGNED) {
-      const waiting = off.find((x) => x.frameId === undefined && sourceOk(x.subscriptionId));
-      return waiting ? offPath(waiting) : `${target.name} has no name of ${signalId} at ${at.id} that is not assigned.`;
-    }
 
-    if (!meant.length || (!source && !sent && received.length > 1)) {
+    // A name from before, which goes out with no path and no mark, comes back as it is.
+    const before = off.find((x) => x.frameId === undefined && !x.unassigned && sourceOk(x.subscriptionId));
+    if (before && !differences(offPath(before) as Row).length) return offPath(before);
+    const nothing = Object.values(given).every((x) => !x);
+    if (all.length && (!meant.length || (!source && !sent && received.length > 1))) {
       const choices = received.map((v) => v.text).join(' or ');
-      if (!source) return received.length ? `Does not say which source it is for: ${choices}.` : `${at.id} neither sends nor receives ${signalId} now.`;
-      return `${at.id} does not receive ${signalId} from ${source}.`;
+      if (!source) return `Does not say which source it is for: ${choices}.`;
+      return sourceUnknown();
     }
-    const narrowed = port ? meant.map((v) => ({ ...v, paths: v.paths.filter((x) => x.port === port) })) : meant;
+    const narrowed = port ? meant.map((v) => ({ ...v, paths: v.paths.filter((x) => isPort(x, port)) })) : meant;
     const found = onlyPath(p, narrowed);
     if (found.path) return onPath(found.path);
     // A row that says nothing, where there is no name, changes nothing wherever it is meant.
-    if (Object.values(given).every((x) => !x) && !off.length && narrowed.every((v) => v.paths.every((x) => (isBuiltIn(target.id) ? !mappingFor(p, x) : !bindingsAt(p, target.id, x).length)))) return undefined;
-    if (!found.choices.length) return `${signalId} has no path at ${at.id} yet: no frame carries it there.`;
+    if (nothing && !off.length && narrowed.every((v) => v.paths.every((x) => (isBuiltIn(target.id) ? !mappingFor(p, x) : !bindingsAt(p, target.id, x).length)))) return undefined;
+    if (!found.choices.length) {
+      if (!off.length) return made({ unassigned: true });
+      return `${signalId} has no path at ${at.id} yet: no frame carries it there.`;
+    }
     if (meant.length > 1) return `${source} sends it in ${meant.length} messages. Say which: ${meant.map((v) => v.text).join(' or ')}.`;
     return `${signalId} has several paths at ${at.id}, and the row does not say which: ${found.choices.join(' or ')}. Give the columns frame and port.`;
   };
@@ -266,7 +290,12 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
 
   const changes: Change[] = [];
   const writes: VariableWrite[] = [];
-  const binding: { r: Row; fields: ReturnType<typeof differences> }[] = [];
+  const binding: { r: Row; fields: Changed }[] = [];
+  let waiting = 0;
+  const changeOf = (r: Row, fields: Changed): Change => ({
+    row: r.row, lru: r.lru, signalId: r.signal.id, source: r.source || undefined, target: r.target.name!,
+    fields: r.place ? [{ field: 'frame', was: '', now: r.place.frameId ?? NOT_ASSIGNED }, ...fields] : fields,
+  });
   for (const r of one) {
     const no = (why: string) => refused.push({ row: r.row, why });
     if (isBuiltIn(r.target.id)) {
@@ -276,10 +305,12 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
       if (extra) { no(extra === 'unit' ? `The unit ${r.given.unit} is not that of the ICD, ${r.signal.unit || 'none'}. ${r.target.name} has no unit of its own.` : `${r.target.name} has no ${extra}.`); continue; }
     }
     const fields = differences(r);
-    if (!fields.length) continue;
-    if (!r.path) {
-      const where = (r.variable ?? r.bindings[0]).frameId === undefined ? 'is not assigned' : 'is set aside';
-      no(`This name ${where}, and a file leaves it as it is. Assign, move or remove it on the page.`);
+    const had = r.variable ?? r.bindings[0];
+    // A name is made only where there is something to call it.
+    if (!had && !r.path && (isBuiltIn(r.target.id) ? !fields.length : !r.given.path)) continue;
+    if (!fields.length && !(had && r.place)) continue;
+    if (!r.path && had && (!r.place || had.unassigned)) {
+      no(`This name ${had.frameId === undefined ? 'is not assigned' : 'is set aside'}, and a file leaves it as it is. Assign, move or remove it on the page.`);
       continue;
     }
     if (!isBuiltIn(r.target.id)) { binding.push({ r, fields }); continue; }
@@ -288,11 +319,13 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     if (unit && unit !== signal.unit) {
       const wrong = signal.type !== 'float' && signal.type !== 'uint' ? `has no unit, and the row states ${unit}.`
         : convert(signal, { path: 'x', unit }, 'flight').problems.find((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible')?.text;
-      if (wrong) { no(`${signal.name} ${wrong}`); continue; }
+      // A name that is made anew keeps the unit that it came with.
+      if (wrong && !r.place) { no(`${signal.name} ${wrong}`); continue; }
     }
     const cells = DESIGN[kindOf(r.target)];
-    writes.push({ device: r.lru, signalId: signal.id, path: r.path, had: r.variable, change: Object.fromEntries(fields.map((f) => [cells[f.field], f.now])) });
-    changes.push({ row: r.row, lru: r.lru, signalId: signal.id, source: r.source || undefined, target: r.target.name!, fields });
+    writes.push({ device: r.lru, signalId: signal.id, path: r.path, place: r.place, had: r.variable, change: Object.fromEntries(fields.map((f) => [cells[f.field], f.now])) });
+    if (r.place?.unassigned && !had && r.target.id === FSW.id) waiting++;
+    changes.push(changeOf(r, fields));
   }
 
   let project = withVariables(p, writes);
@@ -301,8 +334,10 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     const [had, ...more] = r.bindings;
     if (more.length) { no(`${r.target.name} has ${r.bindings.length} bindings for this path, as after a Git merge. Remove all but one.`); continue; }
     const patch: Partial<SignalBinding> = Object.fromEntries(fields.map((f) => [f.field, f.field === 'alternates' ? names(f.now) : f.now || undefined]));
-    const path = r.path!;
-    const at = { ...(path.subscriptionId === undefined ? {} : { subscriptionId: path.subscriptionId }), frameId: path.frameId, ...(path.port === undefined ? {} : { port: path.port }) };
+    const { path } = r;
+    const at: NoPath = path
+      ? { ...(path.subscriptionId === undefined ? {} : { subscriptionId: path.subscriptionId }), frameId: path.frameId, ...(path.port === undefined ? {} : { port: path.port }) }
+      : r.place!;
     let made;
     if (had && r.given.path === '') made = removeBinding(project, had.id);
     else {
@@ -317,16 +352,20 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
       }
       // One from before says its path from now on, which takes the place of `via`.
       made = had
-        ? changeBinding(project, had.id, { ...patch, ...at, ...(had.frameId === undefined ? { via: undefined, unassigned: undefined } : {}) })
-        : addBinding(project, { target: r.target.id, device: path.device, signalId: path.signalId, ...at, path: '', ...(isObserver(project, r.target.id) ? OBSERVED : {}), ...patch });
+        ? changeBinding(project, had.id, { ...patch, ...at, ...(path && had.frameId === undefined ? { via: undefined, unassigned: undefined } : {}) })
+        : addBinding(project, { target: r.target.id, device: idOf(deviceById(p, r.lru)!), signalId: r.signal.id, ...at, path: '', ...(isObserver(project, r.target.id) ? OBSERVED : {}), ...patch });
     }
     if (made.refused !== undefined) { no(made.refused); continue; }
     project = made.project;
-    changes.push({ row: r.row, lru: r.lru, signalId: r.signal.id, source: r.source || undefined, target: r.target.name!, fields });
+    if (r.place?.unassigned && !had) waiting++;
+    changes.push(changeOf(r, fields));
   }
 
-  return { project, changes: changes.sort((a, b) => a.row - b.row), refused: refused.sort((a, b) => a.row - b.row) };
+  return { project: project === p ? p : givenPortIds(p, project), changes: changes.sort((a, b) => a.row - b.row), refused: refused.sort((a, b) => a.row - b.row), ...(waiting ? { note: notAssignedNote(waiting) } : {}) };
 }
+
+/** By its ID, or by its name, as a file has it that was written before the port was saved. */
+const isPort = (x: SignalPath, port: string) => x.port === port || x.portName === port;
 
 /** What tells the values of one LRU apart. */
 const keyOf = (x: { signalId: string; subscriptionId?: string }) => JSON.stringify([x.signalId, x.subscriptionId]);

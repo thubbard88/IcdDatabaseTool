@@ -5,9 +5,13 @@ import { addBinding, addTarget, OBSERVED } from '../src/webview/lib/bindings/edi
 import { pathsOfLru, type SignalPath } from '../src/webview/lib/bindings/paths';
 import { parseCsv, toCsv } from '../src/webview/lib/csv';
 import { mappingsToCsv } from '../src/webview/lib/softwareCsv';
+import { readFile } from '../src/webview/lib/sheets/files';
+import { csvFiles, sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
+import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
 import { analogProject, surfaceSignal } from './analogFixture';
+import { plan, planCsv } from './sheetFixture';
 
 /* Step 8 of docs/design/signal-bindings.md: the CSV of bindings and of software, by path. */
 
@@ -78,7 +82,7 @@ describe('a round trip of the CSV of bindings', () => {
     for (const more of [{ unassigned: true as const, subscriptionId: SUB }, { subscriptionId: SUB }, {}, GONE]) {
       const p = withCas(variable({ ...more, unit: 'm/s', simulation: 'S' }));
       const own = ofCas(p).filter((r) => r.path === 'adc_in.cas');
-      expect(own.map((r) => [r.bus, r.frame])).toEqual([[more === GONE ? 'set aside' : 'not assigned', more === GONE ? GONE.frameId : '']]);
+      expect(own.map((r) => [r.bus, r.frame])).toEqual([[more === GONE ? 'set aside' : 'unassigned' in more ? 'not assigned' : '', more === GONE ? GONE.frameId : '']]);
       unchanged(p, FCC);
     }
   });
@@ -107,7 +111,9 @@ describe('a round trip of the CSV of bindings', () => {
     const read = readCsv(made.project!, FCC, csv(['signal_id', 'frame', 'port', 'target', 'path'], [CAS, LABEL.frameId, P2, 'fsw', 'v2'], [CAS, CAN.frameId, P1, 'hil', 'H1']));
     expect(read.refused).toEqual([]);
     expect(read.project.mappings.find((m) => m.variable === 'v2')).toMatchObject(LABEL);
-    expect(read.project.signalBindings![0]).toMatchObject({ ...CAN, path: 'H1' });
+    // The first port had no ID, and gets the one it will be stored under.
+    expect(read.project.signalBindings![0]).toMatchObject({ ...CAN, port: 'P1', path: 'H1' });
+    expect(read.project.devices.find((d) => d.id === FCC)!.ports[0].id).toBe('P1');
   });
 
   it('refuses a bus that is not that of the frame, a frame that is not there, and a change of a name without a path', () => {
@@ -115,7 +121,7 @@ describe('a round trip of the CSV of bindings', () => {
     const head = ['signal_id', 'source', 'bus', 'frame', 'port', 'target', 'path'];
     const read = readCsv(p, FCC, csv(head,
       [CAS, 'ADC-1', 'CAN-B', CAN.frameId, P1, 'fsw', 'x'],
-      [CAS, 'ADC-1', '', 'ICD-PHY-0001-F9', P1, 'fsw', 'x'],
+      [CAS, 'ADC-1', '', 'a frame', P1, 'fsw', 'x'],
       [CAS, 'ADC-1', 'not assigned', '', '', 'hil', 'RENAMED'],
       [CAS, 'ADC-1', 'set aside', GONE.frameId, P1, 'hil', 'RENAMED']));
     expect(read.refused.map((r) => r.row)).toEqual([2, 3, 4, 5]);
@@ -158,11 +164,12 @@ describe('a file of 0.0.28 or older, without path columns', () => {
     }
   });
 
-  it('is refused where nothing carries the signal, and an empty row about no name changes nothing', () => {
+  it('is refused where nothing carries the signal and it has a name, and an empty row about no name changes nothing', () => {
     const p: Project = { ...withCas(), realizations: sample().realizations.filter((r) => !r.frames.some((x) => x.id === CAN.frameId)), records: undefined };
     const row = (path: string) => csv(HEAD_028, [FCC, CAS, '', 'ADC-1', 'fsw', 'value', path, '', '', '', '']);
     expect(casPaths(p)).toEqual([]);
-    expect(readCsv(p, FCC, row('v')).refused).toEqual([{ row: 2, why: `${CAS} has no path at FCC-A yet: no frame carries it there.` }]);
+    const named: Project = { ...p, mappings: [...p.mappings, variable()] };
+    expect(readCsv(named, FCC, row('v')).refused).toEqual([{ row: 2, why: `${CAS} has no path at FCC-A yet: no frame carries it there.` }]);
     const empty = readCsv(withCas(), FCC, row(''));
     expect([empty.changes, empty.refused]).toEqual([[], []]);
   });
@@ -184,7 +191,73 @@ describe('what an observer had from before', () => {
     const old = addBinding(made.project!, { target: made.id!, device: UID, signalId: CAS, subscriptionId: SUB, path: 'CH1', via: 'ICD-PHY-0301', ...OBSERVED }).project!;
     unchanged(old, FCC);
     const read = readCsv(old, FCC, bindingsToCsv(old, FCC).replace('CH1', 'CH2'));
-    expect(read.project.signalBindings![0]).toMatchObject({ path: 'CH2', frameId: CAN.frameId, port: P1 });
+    expect(read.project.signalBindings![0]).toMatchObject({ path: 'CH2', frameId: CAN.frameId, port: 'P1' });
     expect(read.project.signalBindings![0].via).toBeUndefined();
+  });
+});
+
+describe('the whole sample, out and into an empty project', () => {
+  /** A name of each kind: marked, on one path, from before with no path, set aside, and one with a software unit. */
+  function kinds(): Project {
+    const p = sampleProject();
+    const [marked, unit, aside] = p.mappings.filter((m) => m.device === 'FCC-A');
+    return {
+      ...p, mappings: p.mappings.map((m) => (m === marked ? { ...m, unassigned: true as const, subscriptionId: SUB }
+        : m === unit ? { ...m, unit: 'ft' }
+          : m === aside ? { ...m, subscriptionId: SUB, frameId: 'ICD-PHY-0399-F1', port: 'P1' } : m))
+        // Nothing carries it, so it has no path and no mark.
+        .concat({ device: 'ADC-1', signalId: 'ICD-SIG-0651', variable: 'nowhere', type: 'boolean', requirement: '' }),
+    };
+  }
+  /** What is the same after the way out and back. */
+  const brief = (p: Project) => p.mappings.map((m) => ({ device: m.device, signalId: m.signalId, variable: m.variable, type: m.type, requirement: m.requirement, unit: m.unit ?? '', simulation: m.simulation ?? '', unassigned: !!m.unassigned, frameId: m.frameId ?? '' }))
+    .sort((a, b) => (JSON.stringify([a.device, a.signalId]) < JSON.stringify([b.device, b.signalId]) ? -1 : 1));
+
+  it.each(['workbook', 'CSV files'])('loses nothing as a %s', async (kind) => {
+    const p = kinds();
+    const sheets = sheetsOf(p);
+    const files = kind === 'workbook' ? [await readFile('x.xlsx', (await xlsxFile('x', sheets)).bytes as Uint8Array)]
+      : await Promise.all(csvFiles(sheets).map((f) => readFile(f.name, new TextEncoder().encode(f.bytes as string))));
+    // Into the project it came from nothing changes.
+    const same = plan(p, files);
+    expect(same.project).toBe(p);
+    const got = plan(emptyProject(), files);
+    expect(got.rows.filter((r) => r.state !== 'new')).toEqual([]);
+    const onPath = (m: ReturnType<typeof brief>[number]) => ({ ...m, frameId: '' });
+    // A name from before is written on the one path it is read on, and one that nothing carries gets the mark.
+    const after = brief(got.project);
+    expect(after.map(onPath)).toEqual(brief(p).map((m) => onPath(m.variable === 'nowhere' ? { ...m, unassigned: true } : m)));
+    expect(after.filter((m) => m.frameId === 'ICD-PHY-0399-F1')).toHaveLength(1);
+    expect(after.filter((m) => m.unit === 'ft')).toHaveLength(1);
+    expect(got.notes.map((n) => n.what)).toContain('Names that are not assigned');
+  });
+
+  it('changes no unit where the sheet has no column for it', async () => {
+    const p = kinds();
+    const got = await planCsv(p, { Software: `LRU,Signal ID,Variable,Type\nFCC-A,ICD-SIG-0612,adc_in.baro_alt_ft,float32\n` });
+    expect(got.project.mappings.find((m) => m.unit === 'ft')).toBeTruthy();
+  });
+});
+
+describe('the CSV of bindings, into a project without the names', () => {
+  it('makes the names that are not assigned and those set aside again', () => {
+    const { p } = full();
+    const text = bindingsToCsv(p, FCC);
+    const bare: Project = { ...p, mappings: p.mappings.filter((m) => m.signalId !== CAS || m.device !== FCC), signalBindings: [] };
+    const read = readCsv(bare, FCC, text);
+    expect(read.refused).toEqual([]);
+    const brief = (x: Project) => x.signalBindings!.map((b) => [b.path, b.frameId ?? '', !!b.unassigned]).sort();
+    expect(brief(read.project)).toEqual(brief(p));
+    expect(read.project.signalBindings!.length).toBe(4);
+  });
+
+  it('takes a name as not assigned where nothing carries the signal, and says how many and why', () => {
+    const p: Project = { ...withCas(), realizations: sample().realizations.filter((r) => !r.frames.some((x) => x.id === CAN.frameId)), records: undefined };
+    for (const text of [csv(['signal_id', 'target', 'path'], [CAS, 'fsw', 'v']), csv(['signal_id', 'variable'], [CAS, 'v'])]) {
+      const read = readCsv(p, FCC, text);
+      expect(read.refused).toEqual([]);
+      expect(read.project.mappings.find((m) => m.variable === 'v')).toMatchObject({ unassigned: true });
+      expect(read.note).toContain('One name is taken as not assigned');
+    }
   });
 });

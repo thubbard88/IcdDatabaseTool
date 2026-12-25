@@ -277,8 +277,11 @@ export const SHEETS: readonly Sheet[] = [
     key: 'software', name: 'Software', row: 'mapping', about: 'The variable each LRU keeps a signal in.', own: ['lru', 'signalId', 'signal'],
     columns: [
       lru('The LRU whose software it is.'), ...signalRef(), val('variable', 'Variable', 'text', 'Name of the variable.', { names: ['Variable name', 'Software variable'] }), val('type', 'Type', 'text', 'Type of the variable.', { names: ['Variable type'] }),
+      v2(val('unit', 'Unit', 'text', 'What the variable is in. Without one it is in the unit of the signal.', { names: ['Variable unit'] })),
       val('requirement', 'Requirement', 'text', 'ID of the software requirement.', { names: ['Software requirement'] }), val('simulation', 'Simulation signal', 'text', 'The signal in the simulation that stands in for it.'),
       v2(col('sourceId', 'Source message ID', 'id', 'Which message brings the value, where the LRU has a variable for each source.')), v2(col('source', 'Source LRU', 'name', 'Who sends that message, for the reader.')),
+      v2(col('frameId', 'Frame ID', 'id', 'The frame or analog channel that the variable is for, or “not assigned” where nobody has chosen one. Empty: the row is applied where the signal has one path.')),
+      v2(col('port', 'Port', 'name', 'The port at which the LRU receives that frame. Empty for a value that it sends.')),
     ],
   },
   {

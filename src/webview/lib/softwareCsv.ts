@@ -8,6 +8,7 @@ import { separatorOf } from './sheets/files';
 import { softwareFor } from './signalCatalogue';
 import { mappingFor, messageOf } from './sources';
 import { list } from './routing';
+import { signalById } from './lookup';
 
 /**
  * The CSV of earlier versions: one LRU's software mappings, keyed by signal ID, and no column `target`. Where the
@@ -55,13 +56,25 @@ export function onlyPath(p: Project, values: ValuePaths[]): { path: SignalPath; 
   return { choices: [...paths.map(pathText), ...missing.map((x) => `${pathText(x)}, which a fault in the wiring takes away`)] };
 }
 
-/** One write of fields of a flight software variable: to the record that is there, or to a new one of a path. */
+/** What a file says in the place of a path for a name that is marked as belonging to none. */
+export const NOT_ASSIGNED = 'not assigned';
+
+/** Where a name is that is on no path of the design: marked as not assigned, or set aside on a frame that is not there. */
+export type NoPath = Pick<SoftwareMapping, 'subscriptionId' | 'frameId' | 'port' | 'unassigned'>;
+
+/** What the preview of an import says of the names that it takes as not assigned. */
+export const notAssignedNote = (n: number): string =>
+  `${n === 1 ? 'One name is' : `${n} names are`} taken as not assigned: no frame carries the signal there, and the LRU has no name for it. ${n === 1 ? 'It stands' : 'They stand'} under Set aside until there is a path.`;
+
+/** One write of fields of a flight software variable: to the record that is there, or to a new one. */
 export interface VariableWrite {
   /** By name. */
   device: string;
   signalId: string;
   path?: SignalPath;
   had?: SoftwareMapping;
+  /** Instead of `path`, for a name that is on none. */
+  place?: NoPath;
   change: Partial<Record<MappingField, string>>;
 }
 
@@ -69,14 +82,14 @@ export interface VariableWrite {
 export function withVariables(p: Project, writes: VariableWrite[]): Project {
   const merged = new Map<unknown, VariableWrite>();
   for (const w of writes) {
-    const key = w.had ?? w.path!.key;
+    const key = w.had ?? w.path?.key ?? JSON.stringify([w.device, w.signalId, w.place]);
     const so = merged.get(key);
     merged.set(key, so ? { ...so, change: { ...so.change, ...w.change } } : w);
   }
   const replaced = new Map<SoftwareMapping, SoftwareMapping | undefined>();
   const added: SoftwareMapping[] = [];
-  for (const { device, signalId, path, had, change } of merged.values()) {
-    const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...had, ...change };
+  for (const { device, signalId, path, place, had, change } of merged.values()) {
+    const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...had, ...place, ...change };
     if (path) {
       delete next.unassigned;
       if (path.subscriptionId !== undefined) next.subscriptionId = path.subscriptionId;
@@ -101,6 +114,7 @@ export interface CsvResult {
   skipped: number;
   refused: Refused[];
   changes: Change[];
+  note?: string;
 }
 
 /** The rows of a file with their numbers, the empty ones left out, and its heading in small letters. */
@@ -137,7 +151,8 @@ export function applyCsv(p: Project, device: string, text: string): { mappings: 
 
 /**
  * The same, with what each row changes and why one is not applied. A column that is not in the file changes nothing.
- * The file says no path, so a row is applied where the signal, and the source it names, have exactly one.
+ * The file says no path, so a row is applied where the signal, and the source it names, have exactly one. Where nothing
+ * carries it and the LRU has no name for it, the name is taken as not assigned.
  */
 export function readMappings(p: Project, device: string, text: string): CsvResult {
   const { head, body, open } = numbered(text);
@@ -164,18 +179,28 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
   const changes: Change[] = [];
   const writes: VariableWrite[] = [];
   const written = new Set<string>();
+  let waiting = 0;
   const nameOf = (id: string) => allTargets(p).find((x) => x.id === id)!.name!;
   for (const { row, signalId, named, given } of rows) {
     const no = (why: string) => refused.push({ row, why });
     if (twice.has(row)) { no(twice.get(row)!); continue; }
-    const all = valuesOf.get(signalId);
-    if (!all) { no(signalId ? `${device} neither sends nor receives ${signalId}.` : 'No signal_id.'); continue; }
+    const all = valuesOf.get(signalId) ?? [];
+    const mine = p.mappings.filter((m) => m.device === device && m.signalId === signalId);
+    const says = Object.values(given).some((x) => x);
+    if (!all.length && (mine.length || !says || !signalById(p, signalId))) { no(signalId ? `${device} neither sends nor receives ${signalId}.` : 'No signal_id.'); continue; }
     const values = named ? all.filter((x) => x.value.subscription === named) : all;
-    if (!values.length) { no(`${device} has no source ${named} of ${signalId}.`); continue; }
+    if (all.length && !values.length) { no(`${device} has no source ${named} of ${signalId}.`); continue; }
     const found = onlyPath(p, values);
     if (!found.path) {
+      if (!found.choices.length && !mine.length && says) {
+        applied++;
+        waiting++;
+        writes.push({ device, signalId, place: { unassigned: true, ...(named ? { subscriptionId: named } : {}) }, change: given });
+        changes.push({ row, lru: device, signalId, source: named || undefined, target: nameOf(FSW.id), fields: [{ field: 'frame', was: '', now: NOT_ASSIGNED }, ...COLUMNS.flatMap((f) => (given[f] ? [{ field: f, was: '', now: given[f]! }] : []))] });
+        continue;
+      }
       // A row that says nothing, about a signal that has no name here, changes nothing wherever it is meant.
-      if (Object.values(given).every((x) => !x) && !p.mappings.some((m) => m.device === device && m.signalId === signalId)) { applied++; continue; }
+      if (!says && !mine.length) { applied++; continue; }
       const sources = values.flatMap(({ value }) => (value.subscription === undefined ? [] : [`${value.subscription} (from ${fromOf(p, value.subscription)})`]));
       if (!named && values.length > 1 && sources.length === values.length) { no(`Does not say which source it is for. Give the column subscription: ${sources.join(' or ')}.`); continue; }
       no(found.choices.length
@@ -200,7 +225,7 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
       if (mine.length) changes.push({ row, lru: device, signalId, source: named || undefined, target: nameOf(t), fields: mine.map((f) => ({ field: f, was: had?.[f] ?? '', now: given[f]! })) });
     }
   }
-  return { mappings: withVariables(p, writes).mappings, applied, skipped: refused.length, refused, changes };
+  return { mappings: withVariables(p, writes).mappings, applied, skipped: refused.length, refused, changes, ...(waiting ? { note: notAssignedNote(waiting) } : {}) };
 }
 
 /** Who sends what a subscription brings. */

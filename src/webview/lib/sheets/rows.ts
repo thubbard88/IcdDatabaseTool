@@ -1,3 +1,4 @@
+import { NOT_ASSIGNED } from '../softwareCsv';
 import type { AnalogChannel, AnalogEnd, Frame, Project, Realization } from '../../model/types';
 import type { FrameAssignment, RevisionHead } from '../instances/types';
 import { contactIds } from '../connectorFace';
@@ -94,7 +95,7 @@ export function rowsOf(p: Project): Record<SheetKey, Row[]> {
     transmissions: p.realizations.map((r) => ({ id: r.id, ...message(r.messageId), bus: r.bus, ...own(columns.transmissions, r), title: r.example ? r.title : undefined, port: port(published.get(r.messageId)?.publisher, transmission.get(r.id)?.port), encoding: why.has(r.messageId) ? transmission.get(r.id)?.encodingId : undefined })),
     frames: frames.map(({ r, f, mine }) => ({ id: f.id, transmission: r.id, ...message(r.messageId), bus: r.bus, ...(mine ? { ...own(columns.frames, mine), of: mine.of } : own(plain(columns.frames), f)) })),
     fields: frames.flatMap(({ r, f, mine }) => fields(mine ?? f, { frame: f.id, ...message(r.messageId), bus: r.bus, address: carriesFrames(busByName(p, r.bus) ?? { protocol: '' }) ? frameAddress(busByName(p, r.bus), f) : undefined }, mine ? columns.fields : plain(columns.fields))),
-    software: p.mappings.map((m) => ({ lru: m.device, ...signal(m.signalId), ...own(columns.software, m), ...source(m.subscriptionId) })),
+    software: p.mappings.map((m) => ({ lru: m.device, ...signal(m.signalId), ...own(columns.software, m), ...source(m.subscriptionId), ...(m.unassigned ? { frameId: NOT_ASSIGNED } : m.frameId === undefined ? {} : { frameId: m.frameId, ...(m.port === undefined ? {} : { port: m.port }) }) })),
     connectors: p.connectors.map((c) => ({ lru: c.dev, ...own(columns.connectors, c) })),
     pins: p.connectors.flatMap((c) => {
       // In the order of the contacts, and any that the type does not have after them.
