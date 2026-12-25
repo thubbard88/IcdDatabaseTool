@@ -5,6 +5,7 @@ import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
+import type { Project } from '../../model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { LruSetup } from '../guided/LruSetup';
 import { KeyValue, Panel } from '../ui';
@@ -21,6 +22,8 @@ export interface StepProps {
   editLru: (id: string, change: (x: LruForm) => LruForm) => void;
   /** Problems to show: none until someone tried to go on. */
   problems: Problem[];
+  /** The project without what the draft has staged. */
+  base: Project;
 }
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
@@ -50,7 +53,7 @@ function Workflow() {
       setup={setup && [`Add a port to ${setup.device}`, 'Only what the connection needs. The draft is kept as it is.']}
     >
       {(shown, go) => {
-        const props = { at, draft, edit: installGuide.edit, editLru, problems: shown };
+        const props = { base, at, draft, edit: installGuide.edit, editLru, problems: shown };
         if (setup) {
           return (
             <LruSetup key={setup.device} device={setup.device} stored={base} hardware={at.p} use={{ sends: false, receives: true, protocols: [setup.protocol] }} onBack={() => installGuide.patch({ setup: undefined })}

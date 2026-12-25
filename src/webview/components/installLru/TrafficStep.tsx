@@ -1,19 +1,24 @@
-import { useMemo, type ReactNode } from 'react';
-import { encodingFor, fittingEncodings, isSent, lacking, lruField, nameOf, portsFor, portsUsed, readersFor, sendOf, sentBy, sourcesFor, wireKey, type Choice, type LruForm, type SendForm, type Sent } from '../../lib/installLru';
+import { useMemo, useState, type ReactNode } from 'react';
+import { alike, encodingFor, fittingEncodings, isSent, lacking, lruField, nameOf, portsFor, portsUsed, readersFor, sendOf, sentBy, sourcesFor, stagedEdits, takeBack, wireKey, withPort, type Choice, type LruForm, type SendForm, type Sent } from '../../lib/installLru';
 import type { InterfaceOutput } from '../../lib/instances/types';
 import { definitionRevision } from '../../lib/instances/values';
 import { installGuide } from '../../lib/installLruSession';
 import { addressWords } from '../../lib/protocols';
 import { list } from '../../lib/routing';
 import { Check, Pick, Text } from '../guided/fields';
+import { StagedPanel } from '../guided/StagedPanel';
 import { Panel } from '../ui';
 import type { StepProps } from './InstallLru';
 
 const capital = (x: string) => x[0].toUpperCase() + x.slice(1);
+/** With more receivers than this, they can be searched. */
+const MANY = 12;
 const toggled = (all: string[], x: string, on: boolean) => (on ? [...all, x] : all.filter((y) => y !== x));
 
 export function TrafficStep(props: StepProps) {
-  const { at, draft, editLru, problems } = props;
+  const { base, at, draft, edit, editLru, problems } = props;
+  // A new bus is given up in the list of the port that it is for.
+  const added = stagedEdits(draft).filter((e) => e.kind !== 'bus');
   const sent = useMemo(() => sentBy(at, draft), [at, draft]);
   return (
     <div className="as-body">
@@ -45,6 +50,7 @@ export function TrafficStep(props: StepProps) {
             </div>
           </Panel>
         ))}
+        {added.length > 0 && <StagedPanel hardware={at.p} staged={added} problems={[]} onRemove={(i) => edit((d) => takeBack(base, d, added[i]))} />}
       </div>
     </div>
   );
@@ -93,7 +99,7 @@ function Output({ at, draft, edit, editLru, problems, lru: l, name, output: o, s
                 const fit = fittingEncodings(at, o, bus);
                 return (
                   <div key={id} className="stack" style={{ gap: 4 }}>
-                    <Check field={lruField(l, `port-${o.id}-${id}`)} checked={used.includes(id)} onChange={(x) => set({ ports: toggled(used, id, x) })}>
+                    <Check field={lruField(l, `port-${o.id}-${id}`)} checked={used.includes(id)} onChange={(x) => set({ ports: withPort(at, l, o, id, x) })}>
                       {id}, {bus.name}{!fit.length && <span className="warn">: no packing for {bus.protocol}</span>}
                     </Check>
                     {used.includes(id) && fit.length > 1 && (
@@ -130,10 +136,11 @@ function Output({ at, draft, edit, editLru, problems, lru: l, name, output: o, s
           choices={readersFor(at, draft, sent, l, o)} chosen={form.readers} title={title} name={name} field={(key) => lruField(l, `reader-${o.id}-${key}`)} onChange={(readers) => set({ readers })}
           // A free port is taken without being asked, so that leaving it is kept too.
           onWire={(w, on) => edit((d) => ({ ...d, also: { ...d.also, [wireKey(w)]: on ? w.bus : `!${w.bus}` } }))}
-          more={(c) => lacking(at, draft, sent, l, o, c.key).map((x) => (
+          // Where the delivery itself says which port it needs, nothing is said twice.
+          more={(c) => lacking(at, draft, sent, l, o, c.key).filter((x) => !x.why || !c.detail).map((x) => (
             <div key={x.bus.id} className="row">
-              <span className="warn">{x.name} has no free port for {x.bus.name}.</span>
-              {x.add && <button type="button" className="btn" onClick={() => installGuide.patch({ setup: { device: x.name, protocol: x.bus.protocol } })}>Add a port to {x.name}</button>}
+              <span className={c.reached ? 'muted' : 'warn'}>{x.name} has no free port for {x.bus.name}.{x.why && ` ${x.why}`}</span>
+              {!x.why && <button type="button" className="btn" onClick={() => installGuide.patch({ setup: { device: x.name, protocol: x.bus.protocol } })}>Add a port to {x.name}</button>}
             </div>
           ))}
         />
@@ -162,15 +169,19 @@ export function Readers({ choices, chosen, title, name, field, onChange, onWire,
       )}
     </div>
   );
-  const of = (place: Choice['place']) => choices.filter((c) => c.place === place);
+  const [text, setText] = useState('');
+  const find = text.trim().toLowerCase();
+  const of = (place: Choice['place']) => choices.filter((c) => c.place === place && (!find || chosen.includes(c.key) || c.label.toLowerCase().includes(find)));
   const away = of('away');
   return (
     <fieldset aria-label={`Received by, ${title} from ${name}`}>
       <legend>Received by</legend>
       {!choices.some((c) => c.reached) && <p className="muted">{!choices.length ? 'No LRU has a free input that accepts it.' : 'As it is wired, it reaches no LRU that can read it.'}</p>}
+      {choices.length > MANY && <input type="search" aria-label={`Find a receiver of ${title} from ${name}`} placeholder="Find an LRU" value={text} onChange={(e) => setText(e.target.value)} />}
       <div className="as-picks">{of('reached').map(box)}</div>
       <div className="as-picks">{of('port').map(box)}</div>
-      {away.length > 0 && <details open={away.length === choices.length || away.some((c) => chosen.includes(c.key)) || undefined}><summary>LRUs that are not on its bus</summary><div className="as-picks">{away.map(box)}</div></details>}
+      {away.length > 0 && <details open={!!find || away.length === choices.length || away.some((c) => chosen.includes(c.key)) || undefined}><summary>LRUs that are not on its bus</summary><div className="as-picks">{away.map(box)}</div></details>}
+      {alike(choices, chosen).map((x) => <div key={x.keys[0]} className="as-gap"><button type="button" className="btn" onClick={() => onChange([...chosen, ...x.keys])}>Also {x.input} of {list(x.lrus)}</button></div>)}
     </fieldset>
   );
 }

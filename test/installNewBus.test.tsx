@@ -60,10 +60,12 @@ const toSends = (p: Project) => {
 const readers = () => within(screen.getByRole('group', { name: 'Received by, AirData from ADAHRS-L' }));
 
 describe('installing on buses that do not exist yet', () => {
-  it('takes one wizard and at most 12 clicks, with the message on both paths to four receivers', () => {
+  it('takes one wizard and at most 10 clicks, with the message on both paths to four receivers', () => {
     const p = fccsAlone();
     toSends(p);
-    for (const x of ['A', 'B', 'C', 'D']) click(readers().getByRole('checkbox', { name: new RegExp(`^FCC-${x}, Air data L`) }));
+    click(readers().getByRole('checkbox', { name: /^FCC-A, Air data L/ }));
+    press('Also Air data L of FCC-B, FCC-C and FCC-D');
+    for (const x of ['A', 'B', 'C', 'D']) expect((readers().getByRole('checkbox', { name: new RegExp(`^FCC-${x}, Air data L`) }) as HTMLInputElement).checked).toBe(true);
     // Both wired ports send, and each receiver got its free port on each new bus, ticked and listed.
     for (const box of within(screen.getByRole('group', { name: 'Sent through' })).getAllByRole('checkbox')) expect((box as HTMLInputElement).checked).toBe(true);
     expect(readers().getAllByRole('checkbox', { name: /^Wire .* of FCC-. to .* as well$/ })).toHaveLength(8);
@@ -72,7 +74,7 @@ describe('installing on buses that do not exist yet', () => {
     if (accept) click(accept);
     press('Apply to working copy');
     expect(title()).toBe('ADAHRS-L is in the working copy');
-    expect(clicks).toBeLessThanOrEqual(12);
+    expect(clicks).toBeLessThanOrEqual(10);
     expect(store.edits).toBe(1);
     const q = store.project;
     expect(q.buses.map((b) => b.protocol).sort()).toEqual(['ARINC 429', 'CAN']);
@@ -121,18 +123,25 @@ describe('installing on buses that do not exist yet', () => {
     toSends(open);
     fireEvent.click(readers().getByRole('checkbox', { name: /^FCC-A, Air data L/ }));
     expect(screen.getByText(/^FCC-A has no free port for CAN/)).toBeTruthy();
-    press('Add a port to FCC-A');
-    expect(title()).toBe('Add a port to FCC-A');
-    press('Add port');
-    const form = within(screen.getByRole('form', { name: 'Set up FCC-A' }));
-    const row = form.getAllByRole('row').at(-1)!;
-    const boxes = within(row);
-    fireEvent.change(boxes.getAllByRole('textbox')[0], { target: { value: 'CAN9' } });
-    fireEvent.change(boxes.getByRole('combobox', { name: /direction/i }), { target: { value: 'Receive' } });
-    const agreed = form.queryByRole('checkbox', { name: /^I have reviewed/ });
-    if (agreed) fireEvent.click(agreed);
-    press('Stage and return');
+    const addPort = () => {
+      press('Add a port to FCC-A');
+      expect(title()).toBe('Add a port to FCC-A');
+      press('Add port');
+      const form = within(screen.getByRole('form', { name: 'Set up FCC-A' }));
+      const row = form.getAllByRole('row').at(-1)!;
+      const boxes = within(row);
+      fireEvent.change(boxes.getAllByRole('textbox')[0], { target: { value: 'CAN9' } });
+      fireEvent.change(boxes.getByRole('combobox', { name: /direction/i }), { target: { value: 'Receive' } });
+      const agreed = form.queryByRole('checkbox', { name: /^I have reviewed/ });
+      if (agreed) fireEvent.click(agreed);
+      press('Stage and return');
+    };
+    addPort();
     expect((readers().getByRole('checkbox', { name: /^Wire CAN9 of FCC-A/ }) as HTMLInputElement).checked).toBe(true);
+    // It can be taken back where it was added.
+    press(/^Take back: LRU type/);
+    expect(readers().queryByRole('checkbox', { name: /^Wire CAN9 of FCC-A/ })).toBeNull();
+    addPort();
     press('Continue to review');
     const accept = screen.queryByRole('checkbox', { name: /^Apply with th/ });
     if (accept) fireEvent.click(accept);
