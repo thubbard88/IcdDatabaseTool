@@ -2,11 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { suggestBusName } from '../../lib/busEdit';
 import { connect, endpointFor, portsAgree, unconnected, type PortChoice, type To } from '../../lib/connect';
 import { busProtocols, singleTransmitter } from '../../lib/protocols';
+import { offersOn, withMessages } from '../../lib/unsent';
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { AgreeList } from './AgreeList';
+import { SendWith } from './SendWith';
 import './connections.css';
 
 const EMPTY = { device: '', port: '' };
@@ -38,13 +40,18 @@ export function AddConnection({ start, onDone, onCancel }: { /** What a link cam
   const target: To = bus ? { bus: bus.name } : { name, protocol };
   const ready = ports.every((x) => x.device && x.port.trim());
   const agreement = ready ? portsAgree(project, ports, target) : undefined;
+  // What the described ports would send once they are on it goes on it too, unless it is unticked.
+  const [leftOff, setLeftOff] = useState<string[]>([]);
+  const sentOn = bus?.name ?? name.trim();
+  const devices = ports.map((x) => x.device);
+  const offers = agreement?.project ? offersOn(agreement.project, sentOn, devices) : [];
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
     if (!agreement || agreement.reason) return;
-    update((p) => connect(p, ports, target));
-    onDone(bus?.name ?? name.trim());
+    update((p) => withMessages(connect(p, ports, target), sentOn, devices, leftOff));
+    onDone(sentOn);
   };
 
   const side = (which: 'From' | 'To', value: typeof EMPTY, set: (x: typeof EMPTY) => void) => (
@@ -104,6 +111,7 @@ export function AddConnection({ start, onDone, onCancel }: { /** What a link cam
           )}
         </Editing></div>
         {agreement && <AgreeList agreement={agreement} />}
+        {offers.length > 0 && <Editing><SendWith offers={offers} leftOff={leftOff} onChange={setLeftOff} /></Editing>}
         {tried && !agreement && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>Choose an LRU and a port at both ends.</p>}
         {tried && agreement?.reason && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>Not added. {agreement.reason}</p>}
         <div className="row" style={{ marginTop: 12 }}>

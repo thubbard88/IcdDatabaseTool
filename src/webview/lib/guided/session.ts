@@ -64,8 +64,10 @@ export interface Session<D, S extends number, H = undefined> extends Place {
   applied?: { project: Project; id: string };
   /** What a recheck against a changed project had to alter. */
   notes: string[];
-  /** Asked for while another draft was open. */
+  /** Asked for while another draft was open. Gone once somebody goes on with this one. */
   asked?: Start<H>;
+  /** What this draft was started with. */
+  how?: H;
   /** A form inside the step that is open. It closes when another step is opened. */
   setup?: unknown;
 }
@@ -142,7 +144,7 @@ export function createGuide<D, S extends number, H = undefined, X extends object
     waitsFor(key)?.end();
     const base = baseFor(caller, live);
     const draft = rules.start(base, how);
-    set({ opening: at.opening, folder: at.folder, draft, initial: draft, base, seen: live, step: rules.steps[0].id, confirmed: {}, origin, ...(caller ? { caller } : {}), notes: [], ...extra } as unknown as Mine);
+    set({ opening: at.opening, folder: at.folder, draft, initial: draft, base, seen: live, step: rules.steps[0].id, confirmed: {}, origin, ...(how === undefined ? {} : { how }), ...(caller ? { caller } : {}), notes: [], ...extra } as unknown as Mine);
   };
   const stepsOf = (d: D) => rules.stepsOf?.(d) ?? rules.steps;
   const guide = {
@@ -153,20 +155,22 @@ export function createGuide<D, S extends number, H = undefined, X extends object
     start(live: Project, at: Place, how: Start<H>, extra: Partial<X> = {}): void {
       leaving(() => {
         const s = current();
-        if (s && !isApplied(s, live) && isModified(s)) patch({ asked: how } as Partial<Mine>);
+        // Asked for what the draft is about already, there is nothing to say: it is shown.
+        const same = how.how !== undefined && JSON.stringify(how.how) === JSON.stringify(s?.how) && how.caller?.key === s?.caller?.key && how.caller?.ask === s?.caller?.ask;
+        if (s && !isApplied(s, live) && isModified(s)) patch({ asked: same ? undefined : how } as Partial<Mine>);
         else begin(live, at, how, extra);
         navigate(rules.at.screen, rules.at.param);
       });
     },
-    edit: (change: (d: D) => D) => { const s = current(); if (s) set({ ...s, draft: change(s.draft) }); },
+    edit: (change: (d: D) => D) => { const s = current(); if (s) set({ ...s, draft: change(s.draft), asked: undefined }); },
     /** What was being made for this draft goes with it: it rests on what the draft had staged. */
     end(): void { waitsFor(key)?.end(); set(undefined); },
     /** Marks a step as finished and opens another. */
     finish(step: S, next: S): void {
       const s = current();
-      if (s) set({ ...s, confirmed: rules.confirm(s.base, s.draft, step, s.confirmed), step: next, setup: undefined, draft: entered(s, next) });
+      if (s) set({ ...s, confirmed: rules.confirm(s.base, s.draft, step, s.confirmed), step: next, setup: undefined, asked: undefined, draft: entered(s, next) });
     },
-    go: (step: S) => { const s = current(); if (s) set({ ...s, step, setup: undefined, draft: entered(s, step) }); },
+    go: (step: S) => { const s = current(); if (s) set({ ...s, step, setup: undefined, asked: undefined, draft: entered(s, step) }); },
     /** Checks the draft against the project as it is now. Never against another folder. */
     recheck(live: Project, at: Place): void {
       const s = current();

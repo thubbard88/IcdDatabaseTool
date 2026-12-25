@@ -5,7 +5,9 @@ import { named } from '../src/storage/names';
 import { designOfStored, kept, withDesign } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
 import { removeDevice, wire } from '../src/webview/lib/instances/installations';
+import { busGuide, beginBus } from '../src/webview/lib/addBusSession';
 import { installGuide } from '../src/webview/lib/installLruSession';
+import { newBus } from '../src/webview/lib/addBus';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -19,8 +21,8 @@ const saved = (p: Project) => named(fromFiles(toFiles(p)));
 const show = (p: Project, ...to: Parameters<typeof navigate>) => { act(() => navigate(...to)); return render(<ProjectProvider initial={p}><Spy /><Shell /></ProjectProvider>); };
 const title = () => screen.getByRole('heading', { level: 1 }).textContent;
 
-beforeEach(() => { installGuide.end(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); window.location.hash = ''; });
-afterEach(() => { cleanup(); installGuide.end(); vi.restoreAllMocks(); });
+beforeEach(() => { installGuide.end(); busGuide.end(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); window.location.hash = ''; });
+afterEach(() => { cleanup(); installGuide.end(); busGuide.end(); vi.restoreAllMocks(); });
 
 /** Four FCCs that wait for air data, not wired to anything. No ADAHRS and no bus is there. */
 function fccsAlone(): Project {
@@ -137,5 +139,92 @@ describe('installing on buses that do not exist yet', () => {
     press('Apply to working copy');
     const fcc = store.project.devices.find((x) => x.id === 'FCC-A')!;
     expect(fcc.ports.find((x) => x.name === 'CAN9')?.bus).toBeTruthy();
+  });
+});
+
+/** ADAHRS-L on no bus, its CAN and first ARINC 429 port free. */
+function unwired(): Project {
+  const p = installed();
+  let d = designOfStored(kept(p));
+  const x = d.devices.find((y) => y.name === 'ADAHRS-L')!;
+  for (const port of x.ports) d = done(wire(d, x.id, port.id, ''));
+  return saved(withDesign(p, { ...d, realizations: d.realizations.filter((r) => !d.messages.some((m) => m.id === r.messageId && m.publisher === x.id)), subscriptions: d.subscriptions.filter((s) => !d.messages.some((m) => m.id === s.messageId && m.publisher === x.id)), connectors: [] }));
+}
+const onBus = (p: Project, name: string) => p.realizations.filter((r) => r.bus === name).length;
+
+describe('the bus wizard', () => {
+  const toConnectivity = () => {
+    show(unwired(), 'buses', undefined);
+    act(() => beginBus(store.project, { opening: store.opening }, { screen: 'buses' }, { protocol: 'ARINC 429', wires: [{ device: 'ADAHRS-L', port: 'A429-TX1' }] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  };
+  const apply = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to review' }));
+    const accept = screen.queryByRole('checkbox', { name: /^Apply with th/ });
+    if (accept) fireEvent.click(accept);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to working copy' }));
+  };
+
+  it('puts what a wired port is described with on the new bus, ticked, in the same edit', () => {
+    toConnectivity();
+    const tick = screen.getByRole('checkbox', { name: /^ADAHRS-L A429-TX1 is described with 5 words of AirData\. Put them on this bus$/ }) as HTMLInputElement;
+    expect(tick.checked).toBe(true);
+    apply();
+    const name = store.project.buses.at(-1)!.name;
+    expect(onBus(store.project, name)).toBe(1);
+    expect(store.edits).toBe(1);
+    expect(screen.queryByRole('button', { name: /^Put AirData on/ })).toBeNull();
+  });
+
+  it('offers it as a button afterwards where it was left out', () => {
+    toConnectivity();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Put them on this bus$/ }));
+    apply();
+    const name = store.project.buses.at(-1)!.name;
+    expect(onBus(store.project, name)).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: `Put AirData on ${name}` }));
+    expect(onBus(store.project, name)).toBe(1);
+  });
+
+  it('keeps the list of LRUs without a port open for the draft', () => {
+    show(unwired(), 'buses', undefined);
+    act(() => beginBus(store.project, { opening: store.opening }, { screen: 'buses' }, { protocol: 'ARINC 429' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const list = () => screen.getByText(/without a free port that fits$/).closest('details')!;
+    expect(list().open).toBe(false);
+    fireEvent.click(screen.getByText(/without a free port that fits$/));
+    act(() => { list().dispatchEvent(new Event('toggle')); });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(list().open).toBe(true);
+  });
+});
+
+describe('a draft that is open', () => {
+  const banner = () => screen.queryByText(/^You already have a draft open/);
+  const start = (protocol?: string) => act(() => beginBus(store.project, { opening: store.opening }, { screen: 'buses' }, protocol ? { protocol } : undefined));
+  const rename = () => fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'MINE' } });
+
+  it('says nothing when asked for itself, and stops saying it once somebody goes on', () => {
+    show(unwired(), 'buses', undefined);
+    start('CAN'); rename();
+    start('CAN');
+    expect(banner()).toBeNull();
+    start('ARINC 429');
+    expect(banner()).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(banner()).toBeNull();
+  });
+
+  it('does not come back once it was cancelled', () => {
+    show(unwired(), 'buses', undefined);
+    start(); rename();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard the draft' }));
+    expect(busGuide.current()).toBeUndefined();
+    start();
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).not.toBe('MINE');
+    expect(busGuide.current()!.draft).toMatchObject({ protocol: newBus(store.project).protocol, wires: [] });
   });
 });

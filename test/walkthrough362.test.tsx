@@ -109,8 +109,20 @@ describe('wiring alone', () => {
     // The link came with the bus and the port.
     expect((screen.getByLabelText('From LRU') as HTMLSelectElement).value).toBe('ADAHRS-L');
     expect((screen.getByLabelText('From port') as HTMLInputElement).value).toBe('A429-TX1');
+    // The message goes on with the port unless it is unticked.
+    const send = screen.getByRole('checkbox', { name: /^ADAHRS-L A429-TX1 is described with .* of AirData\. Put them on this bus$/ }) as HTMLInputElement;
+    expect(send.checked).toBe(true);
+    fireEvent.click(send);
     fireEvent.click(screen.getAllByRole('button', { name: 'Add connection' }).find((b) => b.getAttribute('type') === 'submit')!);
     expect(screen.getByRole('group', { name: 'Nothing is sent by ADAHRS-L A429-TX1' })).toBeTruthy();
+  });
+  it('puts the described message on the bus with the connection, in one edit', () => {
+    const { p, lru, port } = silent();
+    const free = saved(withDesign(p, done(wire(design(p), lru, port, ''))));
+    show(free, 'buses', 'A429-TX3', { show: 'connect', device: 'ADAHRS-L', port: 'A429-TX1' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add connection' }).find((b) => b.getAttribute('type') === 'submit')!);
+    expect(unsentOf(store.project, design(), lru)).toEqual([]);
+    expect(store.edits).toBe(1);
   });
 });
 

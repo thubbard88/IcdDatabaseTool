@@ -10,6 +10,7 @@ import { rateSetting } from './interfaces';
 import { busVariant, directionOf, endpointsOf, gaps, portLabel, receives, sends, typeOf, type Endpoint } from './ports';
 import { busProtocols, defaultsOf, delayRule, notAssessed, payloadLimit, portFits, valueOf, withBusTypes } from './protocols';
 import { busByName, deviceById, list } from './routing';
+import { offersOn, withMessages, type Offer } from './unsent';
 import { draftId, usedIds } from './usedIds';
 
 /**
@@ -39,6 +40,8 @@ export interface BusDraft {
   wires: Wire[];
   /** Hardware that was missing. */
   staged: StagedEdit[];
+  /** Messages of described ports that are not to be put on the bus, by `Offer.key`. All others are. */
+  leftOff?: string[];
 }
 
 /** What a draft can start with, for a caller that knows what the bus is for. */
@@ -201,12 +204,21 @@ export interface Connected {
   project: Project;
   bus?: Bus;
   ends: Endpoint[];
+  /** What the described ports of the draft can send on it. */
+  offers: Offer[];
 }
-/** The project with the bus, and the ports on it. */
-export function connected(p: Project, d: BusDraft): Connected {
-  const { project } = withStaged(p, editsOf(d));
-  const bus = project.buses.find((b) => b.id === d.id) ?? busByName(project, nameOfBus(d));
-  return { project, bus, ends: bus ? project.devices.flatMap((x) => endpointsOf(project, x)).filter((e) => e.bus === bus.name) : [] };
+/**
+ * The project with the bus, the ports on it, and on it what those ports are described to send. `send` is off where the
+ * bus is made for another draft, which takes the bus and its wires only.
+ */
+export function connected(p: Project, d: BusDraft, send = true): Connected {
+  const wired = withStaged(p, editsOf(d)).project;
+  const name = nameOfBus(d);
+  const devices = d.wires.map((w) => w.device);
+  const offers = send && busByName(wired, name) ? offersOn(wired, name, devices) : [];
+  const project = offers.length ? withMessages(wired, name, devices, d.leftOff) : wired;
+  const bus = project.buses.find((b) => b.id === d.id) ?? busByName(project, name);
+  return { project, bus, offers, ends: bus ? project.devices.flatMap((x) => endpointsOf(project, x)).filter((e) => e.bus === bus.name) : [] };
 }
 
 /** What keeps the bus from passing anything as it is wired. */
@@ -236,9 +248,10 @@ export function unavailable({ project, bus, ends }: Connected): { what: string; 
     const settings = notAssessed(bus);
     const order = delayRule(bus.protocol);
     const why = (more: string) => (settings ? `${settings}. ${more}` : more);
-    out.push({ what: 'Bus load', why: why('No message is assigned to it yet, so whether its capacity is enough is not known.') });
+    const carries = project.realizations.some((r) => r.bus === bus.name);
+    if (!carries) out.push({ what: 'Bus load', why: why('No message is assigned to it yet, so whether its capacity is enough is not known.') });
     if (bus.loadLimitPct === undefined) out.push({ what: 'Load limit', why: 'None is set, so a load is not judged until it is over 100%.' });
-    out.push({ what: 'Message delay', why: why(order.status !== 'known' ? order.reason : order.value.kind === 'unknown' ? order.value.reason(bus) : 'No message is assigned to it yet.') });
+    if (!carries) out.push({ what: 'Message delay', why: why(order.status !== 'known' ? order.reason : order.value.kind === 'unknown' ? order.value.reason(bus) : 'No message is assigned to it yet.') });
     const most = payloadLimit(bus);
     if (most.status === 'unassessed') out.push({ what: 'Largest payload', why: most.reason });
     const unread = [...new Set(ends.filter(receives).map((e) => e.device))].filter((id) => !deviceById(project, id)?.sampling?.rateHz);
@@ -255,16 +268,16 @@ export interface BusReview extends Effect<StepId>, Connected {
 
 const STEP_OF: Record<string, StepId> = { interface: 2, transmitters: 2, 'lone-device': 2 };
 
-export function reviewBus(p: Project, d: BusDraft): BusReview {
+export function reviewBus(p: Project, d: BusDraft, send = true): BusReview {
   const problems = problemsByStep(p, d);
-  const got = connected(p, d);
+  const got = connected(p, d, send);
   const own = new Set(d.wires.map((w) => w.device));
   const stepOf = (f: Finding) => (f.item === got.bus?.name ? STEP_OF[f.rule] ?? 1 : f.devices.some((x) => own.has(x)) ? STEP_OF[f.rule] : undefined);
   return { ...effectOf(p, got.project, stepOf), ...got, candidate: got.project, blocking: ([1, 2, 3] as const).flatMap((step) => problems[step].map((problem) => ({ step, problem }))) };
 }
 
 /** The changed project, or why the draft cannot be applied to the project as it is now. */
-export const applyBus = (same: boolean, p: Project, d: BusDraft, accepted?: string): Applied => applyReviewed(same, () => reviewBus(p, d), accepted);
+export const applyBus = (same: boolean, p: Project, d: BusDraft, accepted?: string, send = true): Applied => applyReviewed(same, () => reviewBus(p, d, send), accepted);
 
 /** Moves a draft to another version of the same project. */
 export function rebaseBus(p: Project, d: BusDraft): { draft: BusDraft; notes: string[] } {

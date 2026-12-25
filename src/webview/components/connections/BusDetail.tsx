@@ -8,6 +8,7 @@ import { ScheduleHead, WordSchedule } from '../buses/WordSchedule';
 import { SharedAddresses } from '../buses/SharedAddresses';
 import { ExportDbc } from '../dbc/ExportDbc';
 import { Hint } from '../Hint';
+import { UnsentOn } from '../installed/Unsent';
 import { Rename } from '../Rename';
 import { Panel } from '../ui';
 import { focusHere } from '../useArrival';
@@ -197,6 +198,7 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
         <LoadFigure bus={bus} load={load} unverified={!!schedule?.problems.length} />
         {schedule && <ScheduleHead bus={bus} schedule={schedule} />}
         {schedule ? <WordSchedule bus={bus} load={load} schedule={schedule} target={target} byMessage={byMessage} /> : byMessage}
+        <UnsentOn bus={bus.name} />
         {load.rows.length === 0 && (
           <div className="secondary" style={{ fontSize: 13, padding: '8px 10px' }}><p>No messages are assigned to this bus yet.</p><p>Whether its capacity is enough is not known until there are.</p></div>
         )}
