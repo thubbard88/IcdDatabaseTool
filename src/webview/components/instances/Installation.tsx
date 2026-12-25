@@ -9,7 +9,7 @@ import { Receives } from '../installed/Receives';
 import { Why } from '../installed/Why';
 import { acceptsMessage } from '../../lib/expected/source';
 import { publishOutput, setValue } from '../../lib/instances/installations';
-import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent, type Shown } from '../../lib/instances/installed';
+import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, setStrapped, shownOf, sourceLabel, sourcesFor, type Needed, type Sent, type Shown } from '../../lib/instances/installed';
 import { inTurn } from '../../lib/instances/sharedEdit';
 import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
@@ -88,6 +88,17 @@ export function Installation({ view, project, device, target, apart }: { view: I
       <Sends view={view} project={project} device={device} run={run} target={target} />
       <Receives view={view} project={project} device={device} />
     </>
+  );
+}
+
+/** The ID of the source, where every unit has its own. */
+function Strapped({ value, label, onSet }: { value: string; label: string; onSet: (text: string) => void }) {
+  const [text, setText] = useState(value);
+  return (
+    <Editing><form className="row" onSubmit={(e) => { e.preventDefault(); onSet(text.trim()); }}>
+      <label className="field"><span>ID this unit is strapped to</span><input className="mono" size={8} placeholder="Not stated" value={text} aria-label={`ID this unit is strapped to, for ${label}`} onChange={(e) => setText(e.target.value)} /></label>
+      {text.trim() !== value && <button type="submit" className="btn">Set</button>}
+    </form></Editing>
   );
 }
 
@@ -288,6 +299,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
   const own = interfaceRevision(design, deviceOf(design, device)?.interfaceRevision);
   const owner = own && design.interfaces.find((i) => i.revisions.some((r) => r.id === own.id));
   const label = input?.name ?? 'No input';
+  const strap = deviceOf(design, device)?.strapped?.find((x) => x.input === input?.id)?.address ?? '';
   // Each row has a form of its own.
   const key = `source${uid}`;
   useUnapplied(key, `Source of ${label}`, choosing !== undefined && picked !== '');
@@ -313,6 +325,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
       {input ? <>{input.name} <span className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</span></> : <span className="error">Its description has no need for this</span>}
       {ports && ports.length > 0 && <div className="muted">Arrives at {ports.join(' or ')}</div>}
       {accepts && <div className="muted">Accepts {list(accepts) || 'nothing'}</div>}
+      {input?.configurable?.includes('address') && <Strapped key={strap} value={strap} label={input.name} onSet={(text) => run((d) => setStrapped(d, device, input.id, text), text ? `${label} is strapped to ${text}.` : `${label} has no strapped ID stated.`)} />}
       {input && onChoose && <div><button type="button" className="btn inst-small" aria-pressed={chosen === input.id} aria-label={`Show messages for ${input.name}`} onClick={() => onChoose(input.id)}>Show messages</button></div>}
     </th>
   );

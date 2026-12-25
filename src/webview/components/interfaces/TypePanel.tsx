@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fillFromWiring, installType, routeChanges, saveType, typeImpact } from '../../lib/interfaces';
+import { fillFromWiring, installType, nextHardware, releasedPorts, routeChanges, saveType, typeImpact, withReason } from '../../lib/interfaces';
 import { deviceById, list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { DeviceType } from '../../model/types';
@@ -46,14 +46,18 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
   useUnapplied('type', before ? `Edit ${before.name}` : 'New LRU type', useChanged([head, rows]));
   const [reviewing, setReviewing] = useState(false);
   const [tried, setTried] = useState(false);
+  const [reason, setReason] = useState('');
   // The form opens below what was pressed, so take the focus, and with it the view, there.
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => form.current?.querySelector('input')?.focus(), []);
   const { type, problems } = readType(head, rows);
   const forDevice = draft.device ? deviceById(project, draft.device) : undefined;
 
-  const result = (p: typeof project) => (forDevice ? installType(saveType(p, type), forDevice.id, type.id) : saveType(p, type));
+  const released = problems.length ? undefined : releasedPorts(project, type);
+  const kept = released ? withReason(type, released, reason) : type;
+  const result = (p: typeof project) => (forDevice ? installType(saveType(p, kept), forDevice.id, type.id) : saveType(p, kept));
   const impact = reviewing && !problems.length ? typeImpact(project, type) : undefined;
+  const asNew = () => { const made = nextHardware(project, type); update((p) => saveType(p, made)); onApplied?.(made.id); onClose(); };
   const fill = () => {
     if (problems.length) return setTried(true);
     setReviewing(false);
@@ -78,6 +82,15 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
       </div>
       {impact && (
         <div role="group" aria-label="Effect of the change" style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+          {released && (
+            <div className="callout warn stack">
+              <p><strong>{list(released.revisions)} {released.revisions.length === 1 ? 'is' : 'are'} released for this hardware.</strong> This changes {list(released.changes)}.</p>
+              <Editing><div className="row" style={{ alignItems: 'flex-end' }}>
+                <label className="field" style={{ flex: '1 1 260px' }}><span>Reason for the change</span><input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+                <button type="button" className="btn" onClick={asNew}>Make hardware revision {nextHardware(project, type).revision} instead</button>
+              </div></Editing>
+            </div>
+          )}
           {impact.removed.length > 0 && <p className="warn">Removes {list(impact.removed)}.</p>}
           {impact.changed.length > 0 && <p>Changes {list(impact.changed)}.</p>}
           {forDevice && <p>{forDevice.id} will be of this type.</p>}
@@ -86,7 +99,7 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
             {impact.installations.map((x) => <li key={x.device}><strong style={{ fontWeight: 600 }}>{x.device}</strong>: {x.notes.length ? x.notes.join(' ') : 'its wiring still fits.'}</li>)}
           </ul>
           <RouteChanges changes={forDevice ? routeChanges(project, result(project)) : impact.routes} />
-          <Editing><button type="button" className="btn primary" style={{ marginTop: 10 }} onClick={() => { update(result); onApplied?.(type.id); onClose(); }}>
+          <Editing><button type="button" className="btn primary" style={{ marginTop: 10 }} disabled={!!released && !reason.trim()} onClick={() => { update(result); onApplied?.(type.id); onClose(); }}>
             {impact.installations.length ? `Apply to ${plural(impact.installations.length, 'LRU')}` : 'Apply'}
           </button></Editing>
         </div>

@@ -1,5 +1,6 @@
 import type { Bus } from '../../model/types';
-import { addressWords } from '../protocols';
+import { asBus } from '../eligibility';
+import { addressProblem, addressWords, valueOf } from '../protocols';
 import { edit } from './edit';
 import { isOnItsBus } from './inputPorts';
 import { moveFrames } from './settle';
@@ -94,6 +95,20 @@ export const setInput = (d: InstanceDesign, id: string, input: string): Edited =
   const problems = subscriptionProblems(next, { messageId: s.messageId, device: s.device, input }, id);
   s.input = input;
   return problems;
+});
+
+/** The ID that one LRU is strapped to at an input, where each has its own. Empty takes it back. */
+export const setStrapped = (d: InstanceDesign, id: string, input: string, address: string): Edited => edit(d, (next) => {
+  const device = deviceOf(next, id);
+  if (!device) return [`There is no LRU ${id}.`];
+  // A label is the same for every unit, so only a bus with IDs is asked.
+  const bus = next.buses.find((b) => device.ports.some((p) => p.bus === b.id) && !addressWords(b).isName && addressProblem(b, '0').status !== 'none') ?? asBus('CAN');
+  const text = address.trim();
+  const wrong = text ? valueOf(addressProblem(bus, text)) : undefined;
+  if (wrong) return [wrong];
+  const rest = (device.strapped ?? []).filter((x) => x.input !== input);
+  const all = text ? [...rest, { input, address: text }] : rest;
+  if (all.length) device.strapped = all; else delete device.strapped;
 });
 
 /** The redundancy group and channel of an LRU. Labels only: nothing is worked out from them. */

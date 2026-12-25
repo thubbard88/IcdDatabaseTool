@@ -6,6 +6,7 @@ import { connectionsOf, pathsTo } from './connections';
 import { DELIVERY_VERDICT, worstVerdict, type Verdict } from './verdict';
 import type { DeliveryRoute, DeliveryState } from './deliveries';
 import { carriersOf, type Carrier } from './bindings/resolve/routes';
+import { neededBy, timedOut } from './expected/limits';
 import { deliveriesOf as signalRows, type ValueRow } from './delivered';
 import type { ReceiverDelay } from './endToEndDelay';
 import type { Target } from './router';
@@ -135,10 +136,18 @@ export const isAnalog = (r: ReceiverDelay | AnalogDelay): r is AnalogDelay => 'k
  * what is sent. Where nothing arrives there is nothing to judge, so none of them is given, and never a pass. Of what no
  * LRU receives, only the rows that do not pass stay.
  */
+/** The send rate at a receiver that stops waiting before the next frame comes. */
+function lateFor(p: Project, c: Choice, row: ValueRow): ValueRow {
+  const f = row.key === 'rate' && c.receiver ? c.route?.realization.frames.find((x) => x.id === frameOf(c)) : undefined;
+  const late = f && timedOut(p, c.route!.realization, f.rateHz).find((x) => x.receiver === c.receiver);
+  return late ? { ...row, verdict: 'fails', text: `${row.verdict === 'fails' ? `${row.text} ` : ''}${c.receiver} times out after ${late.timeoutMs} ms, before the next one comes.` } : row;
+}
+
 export function valueRowsOf(p: Project, c: Choice): ValueRow[] {
   if (!c.route && c.receiver) return [];
   const frame = frameOf(c);
-  const rows = signalRows(p, c.message.id, c.signal).find((d) => (d.frame ?? d.channel)?.id === frame)?.rows ?? [];
+  const needs = c.receiver ? neededBy(p, c.message.id, [c.receiver], c.signal) : undefined;
+  const rows = (signalRows(p, c.message.id, needs?.signal ?? c.signal).find((d) => (d.frame ?? d.channel)?.id === frame)?.rows ?? []).map((r) => lateFor(p, c, r));
   // On an analog link there is a row for each LRU with a converter.
   return rows.filter((r) => c.route || r.verdict !== 'meets').filter((r) => !r.label.includes(' at ') || r.label.endsWith(` at ${c.receiver}`) || r.label.endsWith(` at ${c.sender}`));
 }

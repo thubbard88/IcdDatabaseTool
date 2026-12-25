@@ -146,13 +146,13 @@ export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | unde
 }
 
 /** Every signal in the layout of a frame, with how its encoding holds it. */
-export function assessFrame(p: Project, f: Frame): { field: LayoutField; signal: Signal; got: Assessment }[] {
+export function assessFrame(p: Project, f: Frame, needs: (s: Signal) => Signal = (s) => s): { field: LayoutField; signal: Signal; got: Assessment }[] {
   const { layout } = f;
   return layout?.fields.flatMap((field) => {
     const entries = codeEntries(field);
     return (entries.length ? entries : [undefined]).flatMap((c) => {
       const signal = signalById(p, c?.signalId ?? field.signalId ?? '');
-      return signal ? [{ field, signal, got: assess(signal, layout, field, c) }] : [];
+      return signal ? [{ field, signal, got: assess(needs(signal), layout, field, c) }] : [];
     });
   }) ?? [];
 }

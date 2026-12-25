@@ -115,7 +115,7 @@ export function exportPackage(d: InstanceDesign, revisionId: string, from: Libra
       ...head(r), name: r.name, description: r.description, subsystem: d.subsystems.find((s) => s.id === r.subsystemId)?.name ?? r.subsystemId, ...withIds(r, signal, part), ...cited(r.requirements),
     })) })).sort(byId),
     signals: [...used].flatMap((id) => { const s = signals.get(id); if (!s) return []; const { libraryIds: _l, retiredBy: _r, owner: _o, requirements: own, ...rest } = s; return [{ ...rest, ...cited(own), id: nameOf(s), replaces: replaced(s) }]; }).sort(byId),
-    deviceTypes: types.map(({ libraryIds: _l, ...t }) => ({ ...t, id: nameOf({ id: t.id, libraryIds: _l }) })).sort(byId),
+    deviceTypes: types.map(({ libraryIds: _l, portChanges: _p, ...t }) => ({ ...t, id: nameOf({ id: t.id, libraryIds: _l }) })).sort(byId),
     busTypes: (d.busTypes ?? []).filter((t) => protocols.has(t.name)).sort((a, b) => (a.name < b.name ? -1 : 1)),
   };
   if (problems.size) return failed();

@@ -8,6 +8,7 @@ import { codegenBuses, generateHeader, type Definition } from './codegen';
 import type { Deliveries, DeliveryRoute, SignalDelivery } from './deliveries';
 import { sortFindings } from './dispositions';
 import { assessFrame } from './encoding';
+import { neededOn } from './expected/limits';
 import { definitionGaps } from './endToEnd';
 import { codeEntries, frameName, frameSignals } from './frames';
 import { carriesFrames } from './framing';
@@ -89,7 +90,7 @@ function sayRoute({ state, reasons, result }: DeliveryRoute): string {
 }
 
 /** Rules about where a frame or channel is put, by the record they name. */
-const PLACE_RULES = new Set(['invalid-input', 'address', 'address-reused', 'payload', 'unassigned-layout', 'analog-shape', 'analog-ends', 'analog-quantity']);
+const PLACE_RULES = new Set(['invalid-input', 'input-timeout', 'address', 'address-reused', 'payload', 'unassigned-layout', 'analog-shape', 'analog-ends', 'analog-quantity']);
 /** The same, for one signal in it. */
 const RATE_RULES = new Set(['rate', 'specified-delay', 'analog-rate']);
 const ENCODING_CASES = new Set(['analog-type', 'analog-scaling', 'analog-saturation', 'analog-resolution', 'analog-noise', 'analog-dnl', 'analog-accuracy']);
@@ -221,7 +222,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       }
       // A rate that nothing asks for cannot have passed.
       const paced = carriers.some(({ frame, channel }) => frame || [channel!.source, ...channel!.receivers].some((e) => e.kind === 'converter'));
-      if (paced && !s.onChange && s.rateHz === undefined) reasons.push(open('No required rate is stated, so the rate it is sent at is not compared with anything.'));
+      if (paced && !s.onChange && carriers.some((c) => neededOn(p, c.realization)(s).signal.rateHz === undefined)) reasons.push(open('No required rate is stated, so the rate it is sent at is not compared with anything.'));
       const [first] = carriers;
       return itemOf({
         key: `${m.id}/${s.id}`, name: s.name, detail: `in ${messageText(p, m)}`,
@@ -266,7 +267,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     const name = `${frameName(bus, f) || f.id} on ${r.bus}`;
     const { layout } = f;
     const judged = new Map<string, ReturnType<typeof assessFrame>>();
-    for (const x of assessFrame(p, f)) push(judged, x.signal.id, x);
+    for (const x of assessFrame(p, f, (x) => neededOn(p, r)(x).signal)) push(judged, x.signal.id, x);
     const ids = new Set([...frameSignals(p, r, f).signalIds, ...judged.keys()]);
     return [...ids].flatMap((id): HealthItem[] => {
       const s = signalOf.get(id);

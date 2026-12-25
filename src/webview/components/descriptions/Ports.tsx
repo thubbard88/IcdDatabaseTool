@@ -27,6 +27,7 @@ export function Ports({ type }: { type: DeviceType }) {
           </tbody>
         </table>
       </div>
+      {!!type.portChanges?.length && <ul className="as-list" aria-label="Changes under a released specification">{type.portChanges.map((x, i) => <li key={i}>{x.text}. {x.reason}</li>)}</ul>}
     </Panel>
   );
 }

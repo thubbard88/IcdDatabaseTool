@@ -147,6 +147,8 @@ export interface DeviceType {
   ports: PortType[];
   /** What library packages call it. */
   libraryIds?: string[];
+  /** Why its ports were changed while a released specification was in use on it. */
+  portChanges?: { text: string; reason: string }[];
 }
 
 export interface Port {

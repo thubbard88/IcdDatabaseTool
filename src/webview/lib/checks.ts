@@ -14,6 +14,7 @@ import { bindingsInUse } from './bindings/follow';
 import { signalBindingsOf } from './bindings/bound';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
 import { assessFrame, boundsProblems } from './encoding';
+import { neededOn, ownWords, timedOut } from './expected/limits';
 import { addressTwins, beside00, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress, wordOn } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { isPositive } from './inputFaults';
@@ -322,10 +323,11 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       continue;
     }
     if (!r.example) unassessed.push(...orderGaps(bus, layout).map((text) => ({ item, record: r.id, about: `${r.id} on ${r.bus}`, text: at + text, where: 'messages' as const, param: r.messageId })));
-    for (const { field, signal: s, got } of assessFrame(p, f)) {
+    const needs = neededOn(p, r);
+    for (const { field, signal: s, got } of assessFrame(p, f, (x) => needs(x).signal)) {
       if (got.status === 'unassessed') unassessed.push({ item: `${s.name} on ${r.bus}`, text: `${at}Range and resolution not checked: ${list(got.reasons)}.`, where: 'messages' });
       else judged += 1;
-      if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${at}The field does not hold it: ${got.reasons.join('; ')}.`, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
+      if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${at}The field does not hold it: ${got.reasons.join('; ')}.${needs(s).stepBy.length && got.reasons.some((x) => x.startsWith('it needs steps')) ? ` The step is one ${ownWords(needs(s).stepBy)}.` : ''}`, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
     }
   }
   if (tooSmall.length) findings.push(...tooSmall);
@@ -403,9 +405,14 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   for (const r of p.realizations.filter((x) => !x.example)) {
     const mine = framesOf.get(r) ?? [];
     const seen = new Set<string>();
+    const needs = neededOn(p, r);
     let unclear = false;
     const fast: string[] = [];
     for (const { f, item, at, name } of mine) {
+      findings.push(...timedOut(p, r, f.rateHz).map((x) => finding('input-timeout', `${f.id}/${x.receiver}/${x.input.id}`, {
+        item, record: r.id, level: 'Error', text: `${at}Sent every ${Number((1000 / f.rateHz).toPrecision(5))} ms, and ${x.receiver} times out after ${x.timeoutMs} ms at ${x.input.name}.`,
+        actual: `${f.rateHz} Hz`, expected: `${rateForDelay(x.timeoutMs)} or faster`, where: 'messages', devices: [x.receiver], targets: [toFrame(r, f)],
+      })));
       const carried = frameSignals(p, r, f);
       if (carried.ambiguous) {
         unclear = true;
@@ -413,8 +420,9 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       }
       for (const id of carried.signalIds) {
         seen.add(id);
-        const s = signalById(p, id);
-        if (!s) continue;
+        const known = signalById(p, id);
+        if (!known) continue;
+        const { signal: s, rateBy } = needs(known);
         // A signal sent on change is still sent only when its frame is.
         if (s.latencyMs !== undefined && !(isPositive(s.latencyMs) && isPositive(f.rateHz))) doubtful = true;
         else if (s.latencyMs !== undefined) {
@@ -425,7 +433,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
         if (s.rateHz === undefined) unrequired.set(s.id, s);
         if (!isPositive(s.rateHz)) continue;
         compared += 1;
-        if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
+        if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz ${rateBy.length ? ownWords(rateBy) : 'it needs'}.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
         else {
           const enough = rateEnough(s, s.rateHz);
           if (f.rateHz > enough) fast.push(`${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${enough} Hz`);

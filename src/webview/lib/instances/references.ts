@@ -158,7 +158,7 @@ export const REFERENCES: Described<InstanceDesign> = {
   connectors: { dev: device, ref: 'own', type: { to: 'connector type', among: (x) => x.connectorTypes }, pins: { ...bus, only: /^ICD-BUS-\d+$/ } },
   connectorTypes: { id: 'own', label: 'text', standard: 'text', list: 'text' },
   samplingMethods: { id: 'own', label: 'text', summary: 'text' },
-  deviceTypes: { id: 'own', name: 'text', manufacturer: 'text', partNumber: 'text', revision: 'text', libraryIds: 'text', ports: { id: 'own', protocol, variant: 'text', electrical: 'text', connectorPins: 'text', resource: 'text' } },
+  deviceTypes: { id: 'own', name: 'text', manufacturer: 'text', partNumber: 'text', revision: 'text', libraryIds: 'text', portChanges: { text: 'text', reason: 'text' }, ports: { id: 'own', protocol, variant: 'text', electrical: 'text', connectorPins: 'text', resource: 'text' } },
   // What it follows is built in.
   busTypes: { name: 'own', description: 'text', base: 'text', settings: { name: 'text', unit: 'text', value: 'text', description: 'text' }, color: 'text', fill: 'text', address: { noun: 'text' } },
   // What requirement IDs called something. It stays when that is gone.

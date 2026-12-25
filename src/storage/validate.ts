@@ -143,7 +143,7 @@ const COLLECTIONS: Record<string, Check> = {
   samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
   deviceTypes: list(obj({ id: key, name: str, ports: list(obj({ id: key, protocol: key },
     { variant: str, direction: oneOf('Transmit', 'Receive', 'Bidirectional'), rates: list(num), electrical: str, connectorPins: str, capacity: num, resource: str })) },
-    { manufacturer: str, partNumber: str, revision: str, libraryIds: list(key) })),
+    { manufacturer: str, partNumber: str, revision: str, libraryIds: list(key), portChanges: list(obj({ text: str, reason: str })) })),
   busTypes: list(obj({ name: key, base: key, settings: list(obj({ name: key }, { unit: str, value: str, description: str })), color: str, fill: str },
     { description: str, maxPayloadBytes: num, overheadBits: num, bitsPerByte: num, address: obj({ kind: oneOf('number', 'text', 'none') }, { noun: str, max: num }) })),
   // Another scheme would give other IDs. Better not to open than to give out wrong ones.

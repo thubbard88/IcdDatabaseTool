@@ -296,7 +296,9 @@ This is what the step "one function for connections, no change in results" (bran
 | Required, no subscription | Error: "ADC-R needs Aircraft_Configuration, and no source is assigned" |
 | Optional, no subscription | Information: "not used" |
 | Assigned, not delivered | Error for this source |
-| Assigned to a definition revision that it does not accept | Error |
+| Assigned to a definition revision that it does not accept, and that is not the same on the wire (issue 370) | Error, with what is sent and what is expected in each field that differs |
+| Accepted, and the sender has an ID, rate or layout of its own that differs from the definition | Warning, with the same list |
+| The ID set on each unit differs from that of the source | Error. Information while nobody stated it |
 | More than one subscription | Refused (decision 1) |
 
 In the trial ADC-L and ADC-C took `Aircraft_Configuration` from two different units, and ADC-R was reported as unbound, apart from an optional input that was not used.

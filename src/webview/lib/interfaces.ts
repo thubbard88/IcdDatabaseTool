@@ -412,6 +412,33 @@ export function installType(p: Project, device: string, typeId: string | undefin
   });
 }
 
+/** Ports whose direction or protocol a change turns, and the released specifications that rest on this hardware. */
+export interface ReleasedPorts { revisions: string[]; changes: string[] }
+export function releasedPorts(p: Project, type: DeviceType): ReleasedPorts | undefined {
+  const before = p.deviceTypes?.find((t) => t.id === type.id);
+  const revisions = (p.records?.interfaces ?? []).flatMap((x) => x.revisions).filter((r) => r.state === 'released' && r.typeIds.includes(type.id)).map((r) => `${r.name} ${r.label}`);
+  if (!before || !revisions.length) return undefined;
+  const changes = before.ports.flatMap((x) => {
+    const now = type.ports.find((y) => y.id === x.id);
+    if (!now) return [];
+    const said = (d: PortType['direction']) => d?.toLowerCase() ?? 'no direction stated';
+    return [...(now.protocol === x.protocol ? [] : [`${x.id} from ${x.protocol} to ${now.protocol}`]), ...(now.direction === x.direction ? [] : [`${x.id} from ${said(x.direction)} to ${said(now.direction)}`])];
+  });
+  return changes.length ? { revisions, changes } : undefined;
+}
+/** The type with the reason beside the change. */
+export const withReason = (type: DeviceType, x: ReleasedPorts, reason: string): DeviceType =>
+  ({ ...type, portChanges: [...(type.portChanges ?? []), { text: `${x.changes.join(', ')}, with ${x.revisions.join(' and ')} released`, reason: reason.trim() }] });
+/** The next revision of the hardware: "B" after "A", "3" after "2". The one before stays, and the LRUs of it too. */
+export function nextHardware(p: Project, type: DeviceType): DeviceType {
+  const old = p.deviceTypes?.find((t) => t.id === type.id)?.revision?.trim() ?? '';
+  const typed = type.revision?.trim() ?? '';
+  const last = old.at(-1) ?? '';
+  const next = /\d+$/.test(old) ? old.replace(/\d+$/, (n) => String(Number(n) + 1)) : /^[A-Ya-y]$/.test(old) ? String.fromCharCode(last.charCodeAt(0) + 1) : old ? `${old}.1` : 'B';
+  const { libraryIds: _l, portChanges: _c, ...rest } = type;
+  return { ...rest, id: nextTypeId(p), revision: typed && typed !== old ? typed : next };
+}
+
 export interface TypeImpact {
   project: Project;
   removed: string[];
