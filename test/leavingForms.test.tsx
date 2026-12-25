@@ -19,6 +19,8 @@ import type { Project } from '../src/webview/model/types';
 import { threeAdcs, withConfiguration } from './instances/fixtures';
 import { analogProject } from './analogFixture';
 import { releasable } from './releaseFixture';
+import { groupOf } from '../src/webview/lib/screens';
+import { openScreen } from './bar';
 
 /* Leaving a form with values that are not applied asks first, whichever form and whichever way out (#262). */
 
@@ -31,7 +33,7 @@ const press = (name: string | RegExp) => { opener = main().getAllByRole('button'
 const question = () => screen.queryByRole('alertdialog', { name: 'Discard the edits?' });
 const answer = (name: string) => fireEvent.click(within(question()!).getByRole('button', { name }));
 const step = (name: 'Back' | 'Forward') => fireEvent.click(document.querySelector(`.place-bar [aria-label="Go ${name.toLowerCase()}"]`)!);
-const menu = (name: string) => fireEvent.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name }));
+const menu = openScreen;
 const boxes = () => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('main input, main textarea, main select')];
 
 type At = [ScreenId, string?, Target?];
@@ -144,8 +146,9 @@ describe('a form with values that are not applied', () => {
       expect(find(f).value, way).toBe(typed);
     }
     menu('Code');
+    // Asked at the group already, which then opens.
     answer('Discard the edits');
-    expect(currentRoute().screen).toBe('code');
+    expect(groupOf(currentRoute().screen)?.label).toBe('Software');
     expect(question()).toBeNull();
   });
   it.each(FORMS)('$name asks before the button that opened it closes it', (f) => {

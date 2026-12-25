@@ -13,6 +13,7 @@ import { timingPaths } from '../src/webview/lib/timing';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Bus, Device, Frame, Message, Project, Realization, Signal } from '../src/webview/model/types';
+import { openScreen } from './bar';
 
 /** A project with nothing in it but what the test names. */
 const empty = (): Project => ({ ...sampleProject(), signals: [], subsystems: [{ id: 'SUB-1', name: 'Air data' }], messages: [], devices: [], buses: [], realizations: [], roles: {}, mappings: [], discreteLinks: [], connectors: [] });
@@ -243,7 +244,7 @@ describe('receiver delays on Timing', () => {
     expect(screen.queryByRole('heading', { name: 'End-to-end delay by receiver' })).toBeNull();
     // On return the row is 1200 px down a page that starts at the top.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 1200 } as DOMRect);
-    fireEvent.click(screen.getAllByRole('link', { name: 'Timing' })[0]);
+    openScreen('Timing');
     expect((inPanel().getByLabelText('Search') as HTMLInputElement).value).toBe('airspeed');
     expect((inPanel().getByLabelText('Group by') as HTMLSelectElement).value).toBe('bus');
     expect(chip(/^Late/).getAttribute('aria-pressed')).toBe('true');

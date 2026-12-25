@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Disposition, Project } from '../../model/types';
 import type { Finding, FindingTarget } from '../../lib/checks';
-import { screenLabel, signedBy } from '../../lib/dispositions';
+import { signedBy } from '../../lib/dispositions';
+import { screenLabel } from '../../lib/screens';
 import { beginFix } from '../../lib/fixLatencySession';
 import { Go } from '../../lib/router';
 import { missingParts } from '../../lib/targets';

@@ -55,13 +55,15 @@ export function Topology({ param, target }: ScreenProps) {
   const { project, opening, source } = useProject();
   const [view, setView] = useView('topology', DEFAULT_VIEW);
   const { hidden, onlyConnected, showFlows } = view;
-  const setHidden = (next: ReadonlySet<string>) => setView({ ...view, hidden: next });
-  const setShowFlows = (next: boolean) => setView({ ...view, showFlows: next });
+  // The choice of buses is one line while all of them are shown and both checkboxes are as usual. Once it was used it stays open, so that nothing moves away.
+  const [choosing, setChoosing] = useState(false);
+  const setHidden = (next: ReadonlySet<string>) => { setChoosing(true); setView({ ...view, hidden: next }); };
+  const setShowFlows = (next: boolean) => { setChoosing(true); setView({ ...view, showFlows: next }); };
   /** The dashed line whose messages are listed. */
   const [pair, setPair] = useState<{ from: string; to: string }>();
   const flowHeading = useRef<HTMLSpanElement>(null);
   const [room, measure] = useRoom();
-  const setOnlyConnected = (next: boolean) => setView({ ...view, onlyConnected: next });
+  const setOnlyConnected = (next: boolean) => { setChoosing(true); setView({ ...view, onlyConnected: next }); };
 
   const all = project.buses.map((x) => x.name);
   const visible = useMemo(() => new Set(project.buses.map((x) => x.name).filter((name) => !hidden.has(name))), [project, hidden]);
@@ -71,6 +73,9 @@ export function Topology({ param, target }: ScreenProps) {
     for (const name of names) show ? next.delete(name) : next.add(name);
     setHidden(next);
   };
+  // A drawing that is filtered says so: the box stays open while any of its choices is not the usual one.
+  const filtered = hidden.size > 0 || onlyConnected !== DEFAULT_VIEW.onlyConnected || showFlows !== DEFAULT_VIEW.showFlows;
+  const choosable = choosing || filtered;
   const { design } = useInstances();
   const members = useMemo(() => membersOf(design), [design]);
   const { project: placed, frames } = useMemo(() => barsApart(sideBySide(project, design)), [project, design]);
@@ -137,52 +142,57 @@ export function Topology({ param, target }: ScreenProps) {
         </div>
       )}
 
-      <section className="panel" aria-labelledby={`${uid}-show`}>
-        <div className="panel-head">
-          <h2 id={`${uid}-show`}>Buses shown</h2>
-          <span className="note" role="status">{visible.size} of {plural(all.length, 'bus', 'buses')}, {plural(g.cards.length, 'device')}</span>
+      <section className="panel" aria-label="Buses shown">
+        <div className="panel-head" style={choosable ? undefined : { marginBottom: 0, alignItems: 'center', justifyContent: 'flex-start' }}>
+          {choosable && <h2>Buses shown</h2>}
+          <span className="note" role="status">{visible.size} of {plural(all.length, 'bus', 'buses')} shown, {plural(g.cards.length, 'device')}</span>
           <div className="row">
-            <button type="button" className="btn" onClick={() => setHidden(new Set())} disabled={hidden.size === 0}>Show all</button>
-            <button type="button" className="btn" onClick={() => setHidden(new Set(all))} disabled={visible.size === 0}>Hide all</button>
+            {choosable && <>
+                <button type="button" className="btn" onClick={() => setHidden(new Set())} disabled={hidden.size === 0}>Show all</button>
+                <button type="button" className="btn" onClick={() => setHidden(new Set(all))} disabled={visible.size === 0}>Hide all</button>
+              </>}
+              {!filtered && <button type="button" className="btn" aria-expanded={choosable} onClick={() => setChoosing(!choosable)}>Change</button>}
+            </div>
           </div>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px 32px' }}>
-          {protocols.map((protocol) => {
-            const names = project.buses.filter((x) => x.protocol === protocol).map((x) => x.name);
-            const on = names.filter((name) => visible.has(name)).length;
-            return (
-              <fieldset key={protocol} style={{ border: 0, margin: 0, padding: 0, minWidth: 180 }}>
-                <legend style={{ padding: 0, marginBottom: 6 }}>
-                  <label className="topo-check" style={{ fontWeight: 600 }}>
-                    <input
-                      type="checkbox"
-                      checked={on === names.length}
-                      ref={(el) => { if (el) el.indeterminate = on > 0 && on < names.length; }}
-                      onChange={(e) => toggle(names, e.target.checked)}
-                    />
-                    All {protocol}
-                  </label>
-                </legend>
-                {project.buses.filter((x) => x.protocol === protocol).map((bus) => (
-                  <label key={bus.name} className="topo-check" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0 4px 20px', fontSize: 13 }}>
-                    <input type="checkbox" checked={visible.has(bus.name)} onChange={(e) => toggle([bus.name], e.target.checked)} />
-                    <span className="dot" style={{ background: shade(bus.color) }} aria-hidden="true" />
-                    <span>{bus.name}</span>
-                    <span className="muted">{plural(devicesOn(project, bus.name).length, 'device')}{bus.draft ? ', draft' : ''}</span>
-                  </label>
-                ))}
-              </fieldset>
-            );
-          })}
-        </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 13 }}>
-          <input type="checkbox" checked={onlyConnected} onChange={(e) => setOnlyConnected(e.target.checked)} />
-          Hide devices that are on none of the buses shown
-        </label>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13 }}>
-          <input type="checkbox" checked={!!message || showFlows} disabled={!!message} onChange={(e) => { setShowFlows(e.target.checked); setPair(undefined); }} />
-          Show messages that no wiring delivers yet ({plural(open.length, 'route')})
-        </label>
+          {choosable && <>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px 32px' }}>
+            {protocols.map((protocol) => {
+              const names = project.buses.filter((x) => x.protocol === protocol).map((x) => x.name);
+              const on = names.filter((name) => visible.has(name)).length;
+              return (
+                <fieldset key={protocol} style={{ border: 0, margin: 0, padding: 0, minWidth: 180 }}>
+                  <legend style={{ padding: 0, marginBottom: 6 }}>
+                    <label className="topo-check" style={{ fontWeight: 600 }}>
+                      <input
+                        type="checkbox"
+                        checked={on === names.length}
+                        ref={(el) => { if (el) el.indeterminate = on > 0 && on < names.length; }}
+                        onChange={(e) => toggle(names, e.target.checked)}
+                      />
+                      All {protocol}
+                    </label>
+                  </legend>
+                  {project.buses.filter((x) => x.protocol === protocol).map((bus) => (
+                    <label key={bus.name} className="topo-check" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0 4px 20px', fontSize: 13 }}>
+                      <input type="checkbox" checked={visible.has(bus.name)} onChange={(e) => toggle([bus.name], e.target.checked)} />
+                      <span className="dot" style={{ background: shade(bus.color) }} aria-hidden="true" />
+                      <span>{bus.name}</span>
+                      <span className="muted">{plural(devicesOn(project, bus.name).length, 'device')}{bus.draft ? ', draft' : ''}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              );
+            })}
+          </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 13 }}>
+            <input type="checkbox" checked={onlyConnected} onChange={(e) => setOnlyConnected(e.target.checked)} />
+            Hide devices that are on none of the buses shown
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13 }}>
+            <input type="checkbox" checked={!!message || showFlows} disabled={!!message} onChange={(e) => { setShowFlows(e.target.checked); setPair(undefined); }} />
+            Show messages that no wiring delivers yet ({plural(open.length, 'route')})
+          </label>
+        </>}
       </section>
 
       {project.devices.length + all.length > 0 && <>

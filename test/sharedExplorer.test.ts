@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { actionFor } from '../src/extension/explorerActions';
 import { recordsOf as recordsIn } from '../src/extension/explorerFindings';
 import { EMPTY, pin, readMemory } from '../src/extension/explorerMemory';
-import { objectIndex, type Entry } from '../src/extension/objectIndex';
+import { objectIndex, type Entry } from '../src/webview/lib/objectIndex';
 import { sidebarTree, type Node } from '../src/extension/sidebarTree';
 import type { Finding, ScreenId } from '../src/webview/lib/checks';
 import { toInstances } from '../src/webview/lib/instances/form';

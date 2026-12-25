@@ -5,7 +5,9 @@ import { eachNamed } from './changeLines';
 import { compareDesigns, countRows, pendingChanges, pendingItems, type ChangedItem } from './changes';
 import { runChecks, type CheckReport } from './checks';
 import { requiredDeliveries, type Deliveries } from './deliveries';
+import { healthOf, type Health } from './health';
 import { once } from './once';
+import { withBusTypes } from './protocols';
 import { joinReplaced } from './replacedSignals';
 import { projectRequirements, type SignalRequirement } from './requirements';
 import { timingPaths, untimed, type TimingPath } from './timing';
@@ -17,6 +19,7 @@ export const untimedOf = once((p: Project) => untimed(p));
 export const analogOf = once((p: Project): AnalogPath[] => analogPaths(p));
 export const deliveriesOf = once((p: Project): Deliveries => requiredDeliveries(p, { paths: pathsOf(p), untimed: untimedOf(p), analog: analogOf(p) }));
 export const checksOf = once((p: Project): CheckReport => runChecks(p, deliveriesOf(p)));
+export const healthNow = once((p: Project): Health => withBusTypes(p.busTypes, () => healthOf(p, checksOf(p), deliveriesOf(p))));
 export const requirementsOf = once((p: Project): SignalRequirement[] => projectRequirements(p));
 /** What waits to be committed, as Changes shows it. */
 export const pendingOf = once((p: Project): ChangedItem[] => (pendingChanges(p).length ? joinReplaced(eachNamed(pendingItems(p)), p.committed, p) : []));

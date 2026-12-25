@@ -4,7 +4,9 @@ import { messageIdsByDevice } from '../webview/lib/lookup';
 import { carriesLevels, screenOf } from '../webview/lib/protocols';
 import { directionOf, endpointsOf, gaps, wiringFaults, type Endpoint } from '../webview/lib/ports';
 import { carrierBuses, roleOf, signalById } from '../webview/lib/routing';
+import type { ScreenId } from '../webview/lib/checks';
 import type { Target } from '../webview/lib/router';
+import { ABOUT, GROUPS, type ScreenEntry } from '../webview/lib/screens';
 import { pinOf, revisionIn, sharedOf } from '../webview/lib/sharedRecords';
 import { publishedBy, sourceOf } from '../webview/lib/sources';
 import { countText, keyOf, type Counts, type FindingIndex, type Kind, type Ref } from './explorerFindings';
@@ -42,14 +44,11 @@ export interface Node {
 /** What the tree is made from besides the project: what is pinned and recent here, and what the checks found. */
 export interface Extras { pinned?: Ref[]; recent?: Ref[]; findings?: FindingIndex }
 
-const SCREENS: [id: string, label: string, icon: string][] = [
-  ['philosophy', 'Philosophy', 'book'],
-  ['signals', 'Signals', 'symbol-variable'], ['messages', 'Messages', 'mail'], ['devices', 'Devices', 'server'],
-  ['buses', 'Buses', 'git-commit'], ['discretes', 'Discretes and analog I/O', 'symbol-boolean'], ['connectors', 'Connectors', 'plug'],
-  ['topology', 'Topology', 'type-hierarchy'], ['routing', 'Routing', 'table'], ['timing', 'Timing', 'watch'],
-  ['software', 'Software', 'symbol-field'], ['requirements', 'Requirements', 'list-ordered'], ['code', 'Code', 'code'], ['health', 'Health', 'pulse'], ['checks', 'Checks', 'checklist'],
-  ['changes', 'Changes', 'diff'], ['baselines', 'Baselines', 'tag'],
-];
+const ICON: Record<ScreenId, string> = {
+  philosophy: 'book', signals: 'symbol-variable', messages: 'mail', routing: 'table', devices: 'server', buses: 'git-commit', discretes: 'symbol-boolean', analog: 'pulse',
+  connectors: 'plug', topology: 'type-hierarchy', health: 'heart', checks: 'checklist', timing: 'watch', software: 'symbol-field', requirements: 'list-ordered', code: 'code',
+  changes: 'diff', baselines: 'tag',
+};
 
 const count = (n: number) => String(n);
 function groupBy<T>(xs: T[], key: (x: T) => string): Map<string, T[]> {
@@ -68,7 +67,10 @@ const signalDraft = (p: Project, id: string, s = signalById(p, id)): Draft => {
   return { key: `sig:${id}`, label: s?.name ?? id, description: s?.retiredBy ? `${id} · retired` : id, icon: 'symbol-variable', open: { screen: 'signals', param: id }, ref: { kind: 'signal', id } };
 };
 
-const SPOT = ['health', 'checks', 'routing', 'timing', 'topology', 'software', 'code', 'requirements', 'changes', 'baselines'];
+const screenDraft = ({ id, label }: ScreenEntry): Draft => ({ key: id, label, icon: ICON[id], open: { screen: id } });
+
+/** Where the design is reviewed: all that is not about its records. */
+const SPOT = GROUPS.filter((g) => g.id === 'analyse' || g.id === 'software' || g.id === 'release').flatMap((g) => g.screens);
 
 const DIRECTION = { Transmit: ['sends', 'arrow-up'], Receive: ['receives', 'arrow-down'], Bidirectional: ['sends and receives', 'arrow-swap'] } as const;
 
@@ -102,7 +104,10 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
 
   const screens: Node = {
     id: 'screens', label: 'Screens', tooltip: 'Screens', expanded: true,
-    children: () => items('screens', SCREENS.map(([screen, label, icon]) => ({ key: screen, label, icon, open: { screen } }))),
+    children: () => items('screens', [screenDraft(ABOUT), ...GROUPS.map((g): Draft => ({
+      key: `group:${g.id}`, label: g.label, icon: 'folder', expanded: true,
+      kids: () => [...g.screens.map(screenDraft), ...(g.parts ?? []).map((x): Draft => ({ key: x.show, label: x.label, icon: ICON[x.screen], open: { screen: x.screen, target: { show: x.show } } }))],
+    }))]),
   };
   if (!p) return [screens, { id: 'unreadable', label: 'The data could not be read', tooltip: 'The data could not be read. Open the workbench to see why.', description: 'Open the workbench to see why', icon: 'warning', open: { screen: 'checks' } }];
 
@@ -304,10 +309,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     {
       id: 'analysis', label: 'Analysis and review', icon: 'checklist',
       tooltip: 'Analysis and review', ...(total ? { description: countText(total), counts: total } : {}),
-      children: () => items('analysis', SPOT.map((screen): Draft => {
-        const [, label, icon] = SCREENS.find(([id]) => id === screen)!;
-        return { key: screen, label, icon, open: { screen }, ...(screen === 'checks' && total ? { counts: total } : {}) };
-      })),
+      children: () => items('analysis', SPOT.map((s): Draft => ({ ...screenDraft(s), ...(s.id === 'checks' && total ? { counts: total } : {}) }))),
     },
   ];
 }

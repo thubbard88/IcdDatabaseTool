@@ -9,6 +9,7 @@ import { timingPaths } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { fromFiles, toFiles } from './present';
+import { openScreen } from './bar';
 
 const p = sampleProject();
 const fcc = (q: Project) => q.devices.find((d) => d.id === 'FCC-A');
@@ -134,7 +135,7 @@ describe('sampling on screen', () => {
     fireEvent.change(screen.getByLabelText('Sample rate, Hz'), { target: { value: '100' } });
     expect(screen.getByText(/waits 5\.0 ms nominally and 10\.0 ms at slowest/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('link', { name: 'Timing' }));
+    openScreen('Timing');
     const panel = screen.getByRole('heading', { name: 'End-to-end delay by receiver' }).closest('section')!;
     // The figures are in the row's detail since #22.
     fireEvent.click(within(panel).getByRole('button', { name: /^Details of \[Calibrated Airspeed\] to FCC-A on CAN-A/ }));

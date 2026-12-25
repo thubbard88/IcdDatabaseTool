@@ -3,7 +3,6 @@ import { sidebarTree, type Node } from '../src/extension/sidebarTree';
 import { ADD_SIGNAL } from '../src/webview/lib/addSignalSession';
 import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import { NAV } from '../src/webview/lib/router';
 import type { Project } from '../src/webview/model/types';
 import { largeProject } from './largeProject';
 
@@ -20,11 +19,6 @@ describe('side bar tree', () => {
   const tree = sidebarTree(sampleProject());
   /** A heading, wherever it is: at the top or in the logical or physical architecture. */
   const section = (label: string) => walkTop(tree).find((n) => n.label === label)!;
-
-  it('lists every screen, in the same order as the nav', () => {
-    expect(kids(section('Screens')).map((n) => n.open!.screen)).toEqual(NAV.map((s) => s.id));
-    expect(kids(section('Screens')).map((n) => n.label)).toEqual(NAV.map((s) => s.label));
-  });
 
   it('groups messages under their subsystems and opens the one selected', () => {
     const air = kids(section('Messages')).find((n) => n.label === 'Air data')!;

@@ -9,7 +9,7 @@ import { refKey } from '../webview/lib/timingSelection';
 import { unresolvedOf } from '../webview/lib/unresolved';
 import type { Project } from '../webview/model/types';
 import { named } from '../storage/names';
-import { FIRST, objectIndex, type Entry, type Kind, type ObjectIndex, type Place } from './objectIndex';
+import { FIRST, objectIndex, type Entry, type Kind, type ObjectIndex, type Place } from '../webview/lib/objectIndex';
 
 /** What the commands in the Command Palette do. Knows nothing of the editor, so it can be tested on its own. */
 

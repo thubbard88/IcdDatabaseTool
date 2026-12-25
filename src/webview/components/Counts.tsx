@@ -1,0 +1,29 @@
+import { useMemo } from 'react';
+import { sortFindings, tally } from '../lib/dispositions';
+import { Go } from '../lib/router';
+import { plural } from '../lib/routing';
+import { screenLabel } from '../lib/screens';
+import { healthNow } from '../lib/shared';
+import { useAnalysis } from '../model/analysis';
+import { useProject } from '../model/store';
+
+/** What is wrong with the design, on every screen: how much failed on Health, and what is open on Checks. */
+export function Counts() {
+  const { project } = useProject();
+  const { state, results } = useAnalysis(true);
+  const open = useMemo(() => results && tally(sortFindings(results.report, project.dispositions)), [results, project.dispositions]);
+  const failed = useMemo(() => results && healthNow(results.project).rows.reduce((n, r) => n + r.counts.Failed, 0), [results]);
+  if (state === 'failed') return <div className="counts"><Go to="checks" className="error">Checks could not be run</Go></div>;
+  const old = state === 'pending' ? (results ? ' Being worked out again since your last edit.' : ' Being worked out.') : '';
+  const checks = open && `${plural(open.errors, 'open error')}, ${plural(open.warnings, 'open warning')}`;
+  return (
+    <div className={old ? 'counts old' : 'counts'} role="group" aria-label="Open problems">
+      <Go to="health" title={failed === undefined ? `Health.${old}` : `Health: ${failed} failed.${old}`} aria-label={failed === undefined ? 'Health, being worked out' : `Health: ${failed} failed`}>
+        {screenLabel('health')} <b className={failed ? 'error' : undefined}>{failed ?? '…'}</b>
+      </Go>
+      <Go to="checks" title={checks ? `Checks: ${checks}.${old}` : `Checks.${old}`} aria-label={checks ? `Checks: ${checks}` : 'Checks, being worked out'}>
+        {screenLabel('checks')} {open ? <><b className={open.errors ? 'error' : undefined}>{open.errors}<span className="long"> {open.errors === 1 ? 'error' : 'errors'}</span></b><span className="between" aria-hidden="true"> · </span><b className={open.warnings ? 'warn' : undefined}>{open.warnings}<span className="long"> {open.warnings === 1 ? 'warning' : 'warnings'}</span></b></> : '…'}
+      </Go>
+    </div>
+  );
+}

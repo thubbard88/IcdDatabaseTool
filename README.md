@@ -17,6 +17,20 @@ The workbench describes one system in layers, and each answers a different quest
 
 Where two layers disagree, there is something to fix. **Checks** and **Timing** compare the Logical and the Physical Layer. Today the Requirements screen drafts its text from those two layers, and the Code screen generates headers from the Physical Layer. Neither shows what the software team understood, except for the requirement IDs entered in Software.
 
+### Find your way
+
+The bar has five groups. The one that is open shows its screens in the row below it, and opens on the screen you last used there. The side bar lists them in the same groups.
+
+| Group | Screens | For |
+|---|---|---|
+| **Define** | Signals, Messages, Routing | What the system needs |
+| **Hardware** | Devices, Buses, Discretes, Analog I/O, Connectors, Topology, Interfaces, LRU types | What is installed and wired |
+| **Analyse** | Health, Checks, Timing | What does not add up |
+| **Software** | Software, Requirements, Code | What the software teams work from |
+| **Release** | Changes, Baselines | Review, commit and freeze a version |
+
+At the right of the bar, on every screen, are the number of items that failed on Health and the open errors and warnings of Checks. The search box finds any record by its name or ID, as **Find Object** does in the editor, and also what you have not saved yet. **Philosophy** is beside it. **Skip to content** is the first stop of the Tab key.
+
 ### From an empty project to a release
 
 1. **Signals.** Press **Add signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.

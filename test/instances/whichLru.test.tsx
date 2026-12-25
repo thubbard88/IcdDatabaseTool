@@ -6,7 +6,7 @@ import type { ScreenId } from '../../src/webview/lib/checks';
 import { wire } from '../../src/webview/lib/instances/installations';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { publishersOf } from '../../src/webview/lib/routing';
-import { NAV, navigate } from '../../src/webview/lib/router';
+import { navigate, SCREENS } from '../../src/webview/lib/router';
 import { findingsOfSignal } from '../../src/webview/lib/recordFindings';
 import { checksOf, pendingOf } from '../../src/webview/lib/shared';
 import { calledWithSource, messageText } from '../../src/webview/lib/sources';
@@ -75,7 +75,7 @@ function untold(p: Project, param?: string): string[] {
 }
 const OF_MESSAGE: ScreenId[] = ['messages', 'routing', 'topology', 'checks', 'code'];
 const visits = (p: Project): [ScreenId, string?][] => [
-  ...NAV.map((x): [ScreenId] => [x.id]),
+  ...SCREENS.map((x): [ScreenId] => [x.id]),
   ...OF_MESSAGE.flatMap((s) => p.messages.map((m): [ScreenId, string] => [s, m.id])),
   ...(['devices', 'topology', 'software'] as const).flatMap((s) => p.devices.map((d): [ScreenId, string] => [s, d.id])),
   ...(['signals', 'timing', 'requirements'] as const).flatMap((s) => [...new Set(p.messages.flatMap((m) => m.signalIds))].slice(0, 4).map((id): [ScreenId, string] => [s, id])),
