@@ -18,6 +18,9 @@ export const RECORDED = '(recorded name, not checked by the server)';
 /** Beside an approval from before the project was governed. */
 export const BEFORE = '(recorded name, from before the project was governed. It does not count.)';
 
+/** Address of the page about the protection, below Baselines. */
+export const PROTECTION = 'protection:records';
+
 export const RIGHTS: Record<RightName, { label: string; may: string }> = {
   read: { label: 'Read', may: 'May see the project. Every other right includes this one.' },
   edit: { label: 'Edit', may: 'May change the working copy, commit, and accept warnings.' },

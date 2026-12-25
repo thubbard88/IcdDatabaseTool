@@ -8,6 +8,7 @@ import { leaving } from '../lib/openEdits';
 import { useProject } from '../model/store';
 import type { ApprovalRecord, Project } from '../model/types';
 import { ReleaseRule } from './ReleaseRule';
+import { Approvals } from './governed/Approvals';
 import { Panel } from './ui';
 import { useChanged, useUnapplied } from './Unapplied';
 import { localDay } from '../lib/day';
@@ -23,6 +24,11 @@ const givenBy = (p: Project, saved: Project, r: ApprovalRecord) => <>{r.name ? <
 
 /** Who has approved the design as it is now, and who approved something it no longer is. */
 export function ApprovalsPanel() {
+  const { governed } = useProject().source;
+  return governed ? <Approvals g={governed} /> : <RecordedApprovals />;
+}
+
+function RecordedApprovals() {
   const { project, saved, update, source } = useProject();
   const held = useNoRelease();
   const states = useMemo(() => approvalStates(project), [project]);

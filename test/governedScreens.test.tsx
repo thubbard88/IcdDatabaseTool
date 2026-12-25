@@ -7,8 +7,6 @@ import type { ToHost, ToWebview } from '../src/storage/messages';
 import { UnreachableError, ConflictError, type Access, type ProjectRepository, type Stored } from '../src/storage/repository';
 import { candidateOf } from '../src/webview/lib/baselines';
 import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { acceptWarning } from '../src/webview/lib/dispositions';
-import { runChecks } from '../src/webview/lib/checks';
 import { changeId } from '../src/webview/lib/diff';
 import { ACCOUNT, BEFORE, RECORDED } from '../src/webview/lib/governed';
 import type { Project } from '../src/webview/model/types';
@@ -159,7 +157,7 @@ describe('names and accounts', () => {
     held.project = { ...describeSignal('pending')(held.project), lastChanged: {} };
     const { markChanges, withMarks } = await import('../src/webview/lib/people');
     const before = releasable();
-    held.project = withMarks(held.project, markChanges(before as never, held.project as never, 'Bo', THEN).lastChanged);
+    held.project = withMarks(held.project, markChanges(before, held.project, 'Bo', THEN).lastChanged);
     await open(changes);
     expect(page()).toContain(`Last saved by Bo, `);
     expect(page()).toContain(RECORDED);
@@ -183,5 +181,140 @@ describe('names and accounts', () => {
     await open(saveBar);
     await press('Details');
     expect(page()).not.toContain('Signed in as');
+  });
+});
+
+const approval = (more: Partial<GivenApproval> = {}): GivenApproval => ({ role: 'Systems', name: 'rita', date: THEN, revision: 'r1', checksum: 'x', event: 4, verified: true, counts: true, ...more });
+const review = (...roles: string[]) => roles.map((r) => role('review', r));
+
+/** The approvals where they are, after the screen is open. */
+const approvalsScreen = async (more: Partial<typeof is> = {}) => { Object.assign(is, { rights: review('Systems') }, more); await open(baselines); };
+const goOffline = () => act(() => tellError(new UnreachableError('No route.')));
+/** Somebody else's change of a value that is edited here too. */
+const conflict = async () => {
+  act(() => void now.update(describeSignal('mine')));
+  const theirs = describeSignal('theirs')(held.project);
+  put(theirs);
+  await act(async () => tellChange(stored()));
+  await settled();
+};
+
+describe('approvals', () => {
+  it('asks first, approves at once, and leaves unsaved edits', async () => {
+    await approvalsScreen();
+    act(() => void now.update(describeSignal('mine')));
+    expect(screen.queryByText('When an approval is missing')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Stop asking|Record/ })).toBeNull();
+    expect(page()).toContain('Any new commit, change to the accepted warnings or change to the rules cancels these approvals. Nobody can approve changes they wrote themselves.');
+    expect(page()).toContain('This project is governed: a release needs every approval.');
+    expect(screen.getByRole('link', { name: 'Rules for approvals' })).toBeTruthy();
+    expect(screen.getAllByText('Missing, blocks the release')).toHaveLength(2);
+    button('Approve Systems').focus();
+    await press('Approve Systems');
+    const c = candidateOf(held.project);
+    expect(screen.getByRole('form').textContent).toContain(`This approves Systems for revision ${c.revision}, checksum ${c.checksum.slice(0, 12)}, as it is committed. It takes effect at once. Changes that are not committed are no part of it.`);
+    expect(acts).toEqual([]);
+    expect(document.activeElement).toBe(button('Cancel'));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(document.activeElement).toBe(button('Approve Systems'));
+    await press('Approve Systems');
+    await press('Confirm approval');
+    expect(acts).toEqual([{ kind: 'approve', role: 'Systems' }]);
+    expect(page()).toContain(`Approved by ${ME} ${ACCOUNT}`);
+    expect(document.activeElement?.textContent).toBe('Approved.');
+    expect([now.dirty, now.project.signals[0].description]).toEqual([true, 'mine']);
+  });
+
+  it('shows a refusal where the button is, and asks again when the design moved on', async () => {
+    await approvalsScreen();
+    await press('Approve Systems');
+    refusal = 'Nobody approves their own work in this project.';
+    await press('Confirm approval');
+    expect(within(screen.getByRole('form')).getByRole('alert').textContent).toBe(refusal);
+    refusal = undefined;
+    put(commitAll(describeSignal('theirs')(held.project)));
+    act(() => tellChange(stored()));
+    await press('Confirm approval');
+    expect(screen.getByRole('alert').textContent).toContain('The committed design changed since you opened this');
+    expect(acts).toHaveLength(1);
+    await press('Confirm approval');
+    expect(acts).toHaveLength(2);
+  });
+
+  it('takes back with a reason, and lists what does not count', async () => {
+    is.approvals = [approval({ name: ME }), approval({ event: 2, name: 'old', counts: false, revision: 'r7' }), approval({ event: undefined, name: 'paper', verified: false, counts: false })];
+    await approvalsScreen();
+    expect(page()).toContain('old approved r7. It no longer counts.');
+    expect(page()).toContain(`paper ${BEFORE}`);
+    await press(`Take back Systems by ${ME}`);
+    expect(document.activeElement).toBe(screen.getByLabelText('Reason'));
+    expect([off('Take back'), why('Take back')]).toEqual([true, 'Give a reason. It is recorded with your account.']);
+    await press('Take back');
+    expect(acts).toEqual([]);
+    type('Reason', 'wrong sheet');
+    refusal = 'no';
+    await press('Take back');
+    expect([screen.getByRole('alert').textContent, (screen.getByLabelText('Reason') as HTMLTextAreaElement).value]).toEqual(['no', 'wrong sheet']);
+    refusal = undefined;
+    await press('Take back');
+    expect(acts[1]).toEqual({ kind: 'revoke', event: 4, reason: 'wrong sheet' });
+    expect(document.activeElement?.textContent).toBe('Taken back.');
+  });
+
+  it('is off with the reason, also for somebody who cannot edit', async () => {
+    is.approvals = [approval()];
+    await approvalsScreen({ rights: review('Safety'), readOnly: 'You can read this project.' });
+    expect([off('Approve Safety'), off(`Take back Systems by rita`)]).toEqual([false, true]);
+    expect(why(`Take back Systems by rita`)).toContain('whoever gave it');
+    cleanup();
+    await approvalsScreen({ rights: [] });
+    expect(why('Approve Safety')).toBe(`The account "${ME}" may not give the approval Safety. Ask a project manager for the right.`);
+    expect(page()).toContain(why('Approve Safety')!);
+    cleanup();
+    await approvalsScreen();
+    goOffline();
+    expect(why('Approve Safety')).toBe('Nothing can be approved or released until storage can be reached again. No route.');
+    cleanup();
+    is.approvals = [];
+    await approvalsScreen({ readOnly: undefined });
+    await conflict();
+    expect(now.blocked).toBe(true);
+    expect(why('Approve Systems')).toBe('Settle the conflicts first.');
+  });
+
+  it('waits while the server works, and keeps the focus', async () => {
+    await approvalsScreen({ rights: review('Systems', 'Safety') });
+    await press('Approve Systems');
+    let go!: () => void;
+    gate = new Promise((r) => { go = r; });
+    button('Confirm approval').focus();
+    fireEvent.click(button('Confirm approval'));
+    expect([why('Confirm approval'), why('Approve Safety')]).toEqual(['The save is under way.', 'The save is under way.']);
+    expect(document.activeElement).toBe(button('Confirm approval'));
+    fireEvent.click(button('Confirm approval'));
+    go();
+    await settled();
+    expect(acts).toHaveLength(1);
+  });
+
+  it('are the same in Prepare a release', async () => {
+    is.rights = review('Systems');
+    await open(async () => {
+      const { ApprovalsStep } = await import('../src/webview/components/prepareRelease/ApprovalsStep');
+      return () => <ApprovalsStep base={now.project} saved={now.saved} />;
+    });
+    expect(page()).toContain('These approvals are missing: Systems and Safety.');
+    await press('Approve Systems');
+    await press('Confirm approval');
+    expect(acts).toEqual([{ kind: 'approve', role: 'Systems' }]);
+  });
+
+  it('leave an ordinary project as it was', async () => {
+    is.governed = false;
+    await open(baselines);
+    expect(screen.getByLabelText('When an approval is missing')).toBeTruthy();
+    expect(button('Record Systems')).toBeTruthy();
+    expect(page()).not.toMatch(/governed|Missing, blocks/);
   });
 });
