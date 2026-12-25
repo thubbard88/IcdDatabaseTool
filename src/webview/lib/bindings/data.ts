@@ -50,7 +50,7 @@ export const ofDiscretes = (p: Integration): SignalBinding[] => (p.signalBinding
  */
 export function noDiscretes(targetId: string): string | undefined {
   if (!isBuiltIn(targetId)) return undefined;
-  return `A ${targetId === BUILT_IN_TARGETS[0].id ? 'flight software variable' : 'simulation signal'} of a discrete cannot be stored yet (#338).`;
+  return `A ${targetId === BUILT_IN_TARGETS[0].id ? 'flight software variable' : 'simulation signal'} of a discrete cannot be stored yet.`;
 }
 
 /** The bindings that are for a signal. */

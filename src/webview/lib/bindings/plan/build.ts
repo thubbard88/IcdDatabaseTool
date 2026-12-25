@@ -8,7 +8,7 @@ import { allTargets, integrationChecksum, listsOf, type Integration } from '../d
 import { resolve, type Observation, type Variable } from '../resolve';
 import { compare } from '../resolve/diagnostics';
 import { idOf } from '../resolve/values';
-import { FORMAT, FORMAT_VERSION, type ConnectionPlan, type PlanObservation, type PlanTarget, type PlanVariable } from './file';
+import { FORMAT, FORMAT_VERSION, FORMAT_VERSION_DISCRETES, type ConnectionPlan, type PlanObservation, type PlanTarget, type PlanVariable } from './file';
 
 /** Writes what the resolver finds as the connection plan. Nothing is worked out a second time. */
 
@@ -49,7 +49,7 @@ function planOf(design: Project, data: Integration, c: Configuration, baseline?:
   const held = new Set(r.discretes.map((x) => x.discrete));
   const discretes = design.discreteLinks.flatMap((l) => l.discretes.map((x) => x.id)).filter((x) => !held.has(x)).sort(compare);
   return {
-    format: FORMAT, formatVersion: FORMAT_VERSION, generator: GENERATOR, source,
+    format: FORMAT, formatVersion: r.discretes.some((d) => d.variables.length || d.observed.length) ? FORMAT_VERSION_DISCRETES : FORMAT_VERSION, generator: GENERATOR, source,
     simulationFile: { sha256: sha256(new TextEncoder().encode(simulationText(simulationFile(design, source)))) },
     integration: { sha256: integrationChecksum(data) },
     configuration: { id: c.id, name: c.name },

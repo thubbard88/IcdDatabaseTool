@@ -100,7 +100,7 @@ describe('the grid and the inspector', () => {
     fireEvent.keyDown(at, { key: 'Enter' });
     fireEvent.click(at);
     expect(within(at as HTMLElement).queryByRole('textbox')).toBeNull();
-    expect(screen.getByText('A flight software variable of a discrete cannot be stored yet (#338).')).toBeTruthy();
+    expect(screen.getByText('A flight software variable of a discrete cannot be stored yet.')).toBeTruthy();
     const without = document.querySelector('[data-head="fsw"] .bd-count')?.textContent;
     cleanup();
     setup({ ...p, discreteLinks: [] });
@@ -110,8 +110,8 @@ describe('the grid and the inspector', () => {
   it('refuse a type, a unit and a name in a target of the design', () => {
     const { p, hil } = bench();
     const no = (target: string, more: Partial<SignalBinding> = {}) => addBinding(p, { target, device: FCCA, discreteId: HEALTHY, path: 'x', ...more } as Omit<SignalBinding, 'id'>).refused;
-    expect(no(FSW)).toBe('A flight software variable of a discrete cannot be stored yet (#338).');
-    expect(no(SIM)).toBe('A simulation signal of a discrete cannot be stored yet (#338).');
+    expect(no(FSW)).toBe('A flight software variable of a discrete cannot be stored yet.');
+    expect(no(SIM)).toBe('A simulation signal of a discrete cannot be stored yet.');
     expect(no(hil, { type: 'boolean' })).toMatch(/no type, unit or requirement/);
   });
 });
@@ -128,7 +128,7 @@ describe('readiness and checks', () => {
     expect(x.unnamed).toContainEqual({ lru: FCCA, target: FSW, reason: 'not-stored' });
     const mine = r.diagnostics.filter((d) => d.discrete === HEALTHY && d.lru === FCCA);
     expect(mine.map((d) => [d.code, d.level])).toEqual([['discrete-not-stored', 'warning']]);
-    expect(mine[0].message).toContain('cannot be stored yet (#338)');
+    expect(mine[0].message).toContain('cannot be stored yet.');
   });
 
   it('warn of an end without a name, and of two bindings and one name written twice', () => {
@@ -159,13 +159,27 @@ describe('the connection plan', () => {
   it('has the connection of a discrete, apart from what a reader of signals takes', () => {
     const { p, cfg, hil, fti } = named();
     const { plan } = connectionPlan(p, cfg);
-    expect(plan.formatVersion).toBe(2);
+    expect(plan.formatVersion).toBe(3);
     expect(plan.discretes![0]).toMatchObject({ discrete: HEALTHY, from: FCCA, to: FCCB, activeState: 'Ground', complete: true, variables: [{ lru: FCCA, target: hil, access: 'read', path: 'out.healthy' }, { lru: FCCB, target: hil, access: 'write', path: 'in.healthy' }] });
     expect(plan.discretes![1]).toMatchObject({ discrete: CONTROL, complete: false, unnamed: [{ reason: 'not-entered' }, { reason: 'not-entered' }] });
     expect(plan.variables.every((v) => v.signal !== undefined)).toBe(true);
     expect(plan.observations.map((o) => o.target)).not.toContain(fti);
     expect(plan.targets.map((t) => t.id)).toEqual(expect.arrayContaining([hil, fti]));
     expect(plan).not.toHaveProperty('notInPlan');
+  });
+
+  it('is of format 3 where a discrete has a name, which the reader of 0.0.29 refuses, and else of 2, which it runs', async () => {
+    const old: string = './fixtures/reader-0.0.29/plan.mjs';
+    const before = (await import(old)) as { readPlan: typeof readPlan };
+    const { p, cfg, hil, fti } = named();
+    const none = { ...p, signalBindings: [] };
+    const version = (q: Project) => connectionPlan(q, cfg).plan.formatVersion;
+    const only = (target: string) => ({ ...p, signalBindings: p.signalBindings!.filter((b) => b.target === target) });
+    expect([version(p), version(only(hil)), version(only(fti)), version(none), version({ ...none, discreteLinks: [] })]).toEqual([3, 3, 3, 2, 2]);
+    const files = (q: Project) => [JSON.stringify({ ...connectionPlan(q, cfg).plan, ready: true }), new TextEncoder().encode(simulationFiles(q)[0].make())] as const;
+    expect(() => before.readPlan(...files(p))).toThrow('The plan has format version 3, and this program reads version 2.');
+    expect(() => before.readPlan(...files(none))).not.toThrow();
+    for (const q of [p, none]) expect(() => readPlan(...files(q))).not.toThrow();
   });
 
   it('is run by the reader, which carries the value and says what is not complete', () => {
@@ -206,7 +220,7 @@ describe('CSV and search', () => {
     const { p } = named();
     const file = toCsv([BINDING_HEADER, ['FCC-A', HEALTHY, '', '', '', '', '', 'fsw', 'value', 'healthy', '', '', '', '']]);
     const made = readCsv(p, 'FCC-A', file);
-    expect(made.refused).toEqual([{ row: 2, why: 'A flight software variable of a discrete cannot be stored yet (#338).' }]);
+    expect(made.refused).toEqual([{ row: 2, why: 'A flight software variable of a discrete cannot be stored yet.' }]);
     expect(made.project).toBe(p);
     expect(readCsv(p, 'FCC-A', `signal_id,variable\n${HEALTHY},healthy\n`).refused[0].why).toContain('cannot be stored yet');
   });

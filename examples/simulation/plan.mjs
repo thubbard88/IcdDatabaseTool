@@ -17,7 +17,7 @@ const ROUNDING = 1e-9;
 export function readPlan(planText, simulationBytes) {
   const plan = JSON.parse(planText);
   if (plan.format !== 'icd-workbench-connections') throw new Error('This is not a connection plan made by ICD Workbench.');
-  if (plan.formatVersion !== 2) throw new Error(`The plan has format version ${plan.formatVersion}, and this program reads version 2.`);
+  if (![2, 3].includes(plan.formatVersion)) throw new Error(`The plan has format version ${plan.formatVersion}, and this program reads versions 2 and 3.`);
   if (plan.ready !== true) throw new Error(`The plan is not ready, so it is not run:\n${plan.diagnostics.filter((d) => d.level === 'error' && !d.observer).map((d) => `- ${d.message}`).join('\n')}`);
   const file = readFile(Buffer.from(simulationBytes).toString('utf8'));
   const found = createHash('sha256').update(simulationBytes).digest('hex');

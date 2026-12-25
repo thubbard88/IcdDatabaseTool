@@ -24,7 +24,7 @@ A plan is written also when something is wrong. Then `ready` is `false` and `dia
 
 | Part | Holds |
 |---|---|
-| `format`, `formatVersion` | `icd-workbench-connections` and 2 |
+| `format`, `formatVersion` | `icd-workbench-connections`, and 2 or 3 |
 | `generator` | The version of the workbench that made it |
 | `source` | As in the file for simulation: the baseline with its ID, revision and checksum, or the working copy with the checksum of its content |
 | `simulationFile`, `integration` | The SHA-256 of the file for simulation, and of the targets, signal bindings and configurations |
@@ -60,7 +60,7 @@ A field without `variable` has nothing that fills it. `writes` is empty at real 
 
 ### Discretes
 
-A discrete is one wire between two LRUs, not a signal: it has no frame, type or unit, and is not in `variables`, `frames`, `deliveries` or `observations`. A reader that does not know `discretes` runs the rest as before, and leaves the discretes out without saying so.
+A discrete is one wire between two LRUs, not a signal: it has no frame, type or unit, and is not in `variables`, `frames`, `deliveries` or `observations`. Where an entry has something in `variables` or `observed`, `formatVersion` is 3, so that a reader that does not know `discretes` refuses the plan instead of leaving them out without a word.
 
 Each entry has the `discrete`, its link (`bus`), who sets it (`from`) and who reads it (`to`), `activeState` and `unpoweredSource` of the wire, and `external` and `physical` as a delivery has them. In `variables` is what the adapter reads from the software that sets it (`access` is `read`) and writes into the software that reads it (`write`); the `id` is that of the signal binding. A value is true or false and passes unchanged.
 
@@ -127,3 +127,4 @@ The same design, targets, signal bindings, configuration and version of the work
 |---|---|
 | 1 | Up to 0.0.28. A variable for each LRU, signal and subscription |
 | 2 | From 0.0.29. A variable for each path: `frame` and `port` in `variables`, `observations` and `diagnostics`, and a delivery has one `port` in place of `ports`. A reader of 1 would find two variables where it expects one |
+| 3 | A plan with a variable or an observation in `discretes`, so that a reader of 2 refuses it instead of leaving that discrete out without a word. Any other plan is still 2 |

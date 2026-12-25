@@ -14,6 +14,8 @@ export const FORMAT = 'icd-workbench-connections';
  * variable for each of its paths: a reader of 1 finds a variable by LRU, signal and subscription.
  */
 export const FORMAT_VERSION = 2;
+/** Of a plan with a name for a discrete, which a reader of 2 would leave out without a word. */
+export const FORMAT_VERSION_DISCRETES = 3;
 
 /** A conversion with where its numbers are from. */
 export type PlanLine = Line & { basis: Variable['basis'] };
@@ -24,7 +26,7 @@ export type PlanTarget = Pick<Target, 'id' | 'key' | 'name' | 'kind' | 'names'>;
 
 export interface ConnectionPlan {
   format: typeof FORMAT;
-  formatVersion: typeof FORMAT_VERSION;
+  formatVersion: typeof FORMAT_VERSION | typeof FORMAT_VERSION_DISCRETES;
   generator: string;
   /** As the file for simulation of the same source has it. */
   source: Source;

@@ -439,9 +439,4 @@ describe('the same source and subscription on two physical paths', () => {
       expect(r.diagnostics.filter((d) => d.code === 'set-aside').length).toBeGreaterThan(0);
     }
   });
-
-  it('is told on the page that discretes have no rows', () => {
-    page(twoPaths());
-    expect(document.body.textContent).toContain('Discretes are not covered yet, and have no row here.');
-  });
 });

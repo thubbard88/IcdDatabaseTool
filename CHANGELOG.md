@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-- **Discretes have rows on Signal bindings**, at the LRU that sets each one and the LRU that reads it, with names for your own targets and recorders, in CSV, search, **Set aside** and the connection plan (`discretes`). A flight software variable or simulation signal of a discrete cannot be stored yet, so those cells say so and the connection is not complete (#338).
+- **Discretes have rows on Signal bindings**, at the LRU that sets each one and the LRU that reads it, with names for your own targets and recorders, in CSV, search, **Set aside** and the connection plan (`discretes`). A flight software variable or simulation signal of a discrete cannot be stored yet, so those cells say so and the connection is not complete. A plan with a name for a discrete is of format 3, which the reader of 0.0.29 refuses: update the programs that read it. Other plans stay at 2 (#338).
 
 ## 0.0.29
 

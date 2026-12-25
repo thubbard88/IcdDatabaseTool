@@ -6,7 +6,7 @@
   "required": ["format", "formatVersion", "generator", "source", "simulationFile", "integration", "configuration", "ready", "observersReady", "symbols", "lrus", "targets", "variables", "frames", "deliveries", "external", "observations", "diagnostics"],
   "properties": {
     "format": {"const": "icd-workbench-connections"},
-    "formatVersion": {"const": 2},
+    "formatVersion": {"enum": [2, 3]},
     "generator": {"type": "string"},
     "source": {
       "anyOf": [
