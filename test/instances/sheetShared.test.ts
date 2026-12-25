@@ -1,3 +1,4 @@
+import { placeOf } from '../../src/webview/lib/bindings/paths';
 import { describe, expect, it } from 'vitest';
 import { storeProblems } from '../../src/storage/storable';
 import { named } from '../../src/storage/names';
@@ -46,6 +47,18 @@ function said(p: Project) {
     rows: Object.fromEntries(Object.entries(rowsOf(p)).map(([k, rows]) => [k, rows.map((r) => JSON.stringify(r)).sort()])),
   };
 }
+/**
+ * The same without the path, which a variable that said none is given by the one it is read on when a sheet makes it anew,
+ * and without the mark that one gets which nothing carries.
+ */
+function saidAsBefore(fresh: Project, p: Project) {
+  const bare = new Set(p.mappings.flatMap((m) => (m.frameId === undefined && !m.unassigned ? [JSON.stringify([m.device, m.signalId, m.subscriptionId])] : [])));
+  return said({ ...fresh, mappings: fresh.mappings.map((m) => {
+    const { frameId: _f, port: _p, unassigned: _u, subscriptionId, ...rest } = m;
+    if (bare.has(JSON.stringify([m.device, m.signalId, subscriptionId]))) return { ...rest, subscriptionId };
+    return bare.has(JSON.stringify([m.device, m.signalId, undefined])) ? rest : m;
+  }) });
+}
 const version = (sheets: OutSheet[]) => sheets[0].rows.find((r) => r[0] === 'Format version')![1];
 const states = (x: { rows: { state: string }[] }) => [...new Set(x.rows.map((r) => r.state))];
 
@@ -62,7 +75,7 @@ describe('the redundant example', () => {
     expect(states(fresh)).toEqual(['new']);
     // Every ID is kept, so none is said to be of the file only.
     expect(texts(fresh).filter((x) => x.includes('inside the file only'))).toEqual([]);
-    expect(said(fresh.project)).toEqual(said(example));
+    expect(saidAsBefore(fresh.project, example)).toEqual(said(example));
   });
 });
 
@@ -139,8 +152,12 @@ describe('random edits', () => {
       const fresh = plan(emptyProject(), files);
       // Said of a transmission that is still in an encoding which its revision has no more, as Checks does.
       fresh.notes = fresh.notes.filter((x) => !/uses an encoding that .* does not have/.test(x.text));
-      expect([seed, ...open(fresh, 'new')]).toEqual([seed]);
-      expect(said(fresh.project)).toEqual(said(p));
+      // A name from before that could be on several paths is not guessed at, and its row is refused (section 12).
+      const lost = new Set(p.mappings.filter((m) => m.frameId === undefined && !m.unassigned && placeOf(p, m).at === 'several'));
+      fresh.notes = fresh.notes.filter((x) => x.what !== 'Names that are not assigned');
+      expect([seed, ...open(fresh, 'new').filter((x) => !(lost.size && /^Software.*(several paths for it|one for each source)/.test(x)))]).toEqual([seed]);
+      const made = { ...p, mappings: p.mappings.filter((m) => !lost.has(m)) };
+      expect(saidAsBefore(fresh.project, made)).toEqual(said(made));
     }
   }, 120_000);
 });

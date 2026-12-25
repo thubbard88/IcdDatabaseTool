@@ -10,6 +10,7 @@ import { buildReport } from '../src/webview/lib/report/reportModel';
 import { projectRequirements, requirementsCsv } from '../src/webview/lib/requirements';
 import { applyCsv, mappingsToCsv } from '../src/webview/lib/softwareCsv';
 import { deviceMessages } from '../src/webview/lib/coverage';
+import type { SoftwareMapping } from '../src/webview/model/types';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { readCsv } from './pdfReader';
@@ -74,6 +75,8 @@ describe('names that look like formulas are written as text', () => {
   });
 });
 
+const withoutPath = ({ frameId: _f, port: _p, subscriptionId: _s, ...rest }: SoftwareMapping) => rest;
+
 describe('software mapping', () => {
   const device = 'FCC-A';
   const names = [
@@ -89,13 +92,16 @@ describe('software mapping', () => {
       const mappings = ids.map((signalId, k) => ({ device, signalId, variable: pick(k * 4), type: pick(k * 4 + 1), requirement: pick(k * 4 + 2), simulation: pick(k * 4 + 3) }));
       const text = mappingsToCsv({ ...p, mappings }, device);
       safe(text);
-      expect(applyCsv({ ...p, mappings: [] }, device, text).mappings).toEqual(mappings);
+      // Each gets the path it is for.
+      const back = applyCsv({ ...p, mappings: [] }, device, text).mappings;
+      expect(back.every((m) => m.frameId !== undefined)).toBe(true);
+      expect(back.map(withoutPath)).toEqual(mappings);
     }
   });
   it('still takes a file written by hand or by an earlier version', () => {
     const p = { ...sampleProject(), mappings: [] };
     const id = deviceMessages(p, device)[0].signals[0].signal.id;
     const text = `\uFEFFsignal_id, variable ,type\r\n ${id} , -gain , "float" \r\n`;
-    expect(applyCsv(p, device, text).mappings).toEqual([{ device, signalId: id, variable: '-gain', type: 'float', requirement: '' }]);
+    expect(applyCsv(p, device, text).mappings.map(withoutPath)).toEqual([{ device, signalId: id, variable: '-gain', type: 'float', requirement: '' }]);
   });
 });

@@ -325,8 +325,8 @@ describe('what does not know paths yet', () => {
     const edited = applyCsv(n, 'FCC-A', csv.replace('adc_in.cas_kt', 'from_csv')).mappings;
     expect(paths({ ...n, mappings: edited }).sort()).toEqual([[CAN.frameId, 'P1', 'from_csv'], [LABEL.frameId, 'P2', 'adc_in.cas_a429']]);
     const sheet = await planCsv(n, { Software: `LRU,Signal ID,Variable\nFCC-A,${CAS},from_sheet\n` });
-    expect(paths(sheet.project)).toEqual(paths(both));
-    expect(JSON.stringify(sheet)).toContain('has 2 variables for it, one for each path');
+    // One of the two paths is in this design, so a row that says none is for that one.
+    expect(paths(sheet.project).sort()).toEqual([[CAN.frameId, 'P1', 'from_sheet'], [LABEL.frameId, 'P2', 'adc_in.cas_a429']]);
     const one = await planCsv(named(given(base)), { Software: `LRU,Signal ID,Variable\nFCC-A,${CAS},from_sheet\n` });
     expect(paths(one.project)).toEqual([[CAN.frameId, 'P1', 'from_sheet']]);
   });
@@ -379,7 +379,7 @@ describe('integration data', () => {
   it('keeps the binding of a discrete, and shows it nowhere', () => {
     const p = discrete(full);
     expect(bindingsInUse(p)).toHaveLength(full.signalBindings!.length - 1);
-    for (const t of p.targets!.filter((x) => x.kind === 'observer')) expect(() => catalogueOf(p, t.id)).not.toThrow();
+    for (const t of p.targets!.filter((x) => x.kind === 'observer')) expect(() => catalogueOf(named(p), t.id)).not.toThrow();
   });
 });
 

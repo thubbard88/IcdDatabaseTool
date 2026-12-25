@@ -69,7 +69,8 @@ describe('the CSV file', () => {
   it('brings back what it was made from, by source', () => {
     const text = mappingsToCsv(full, 'FCC-2');
     expect(text.split('\n')[0]).toBe([...CSV_HEADER, 'subscription'].join(','));
-    expect(applyCsv(withMappings(), 'FCC-2', text).mappings).toEqual(full.mappings);
+    // Into a project without them each gets its path.
+    expect(applyCsv(withMappings(), 'FCC-2', text).mappings).toEqual(full.mappings.map((m) => expect.objectContaining({ ...m, frameId: expect.any(String) })));
     expect(applyCsv(full, 'FCC-2', text).mappings).toEqual(full.mappings);
   });
   it('skips a row that does not say which of two it is for, and one for a source that is not there', () => {

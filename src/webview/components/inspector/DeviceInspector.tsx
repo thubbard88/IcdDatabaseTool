@@ -64,7 +64,7 @@ export function DeviceInspector({ id }: InspectorProps) {
         <Facts of={[
           { label: 'Sample rate', value: d.sampling?.rateHz && `${d.sampling.rateHz} Hz`, optional: !receives.length, below: <Go to="devices" param={d.id} target={{ receiver: d.id }}>{d.sampling?.rateHz ? 'Change it' : 'Set it'}</Go> },
           { label: 'Sampling method', value: choice.method?.label ?? <span className="error">{choice.id}, not in the project</span>, mark: choice.source === 'default' && <Mark kind="inherited" from="the default" title="No method is chosen for this LRU" /> },
-          { label: 'Signals mapped', value: software!.total ? <span className={software!.mapped < software!.total ? 'warn' : 'ok'}>{software!.mapped} of {software!.total}</span> : undefined, absent: 'It has no signals', optional: true, below: <Go to="software" param={d.id}>Signal bindings</Go> },
+          { label: 'Paths with a variable', value: software!.total ? <span className={software!.mapped < software!.total ? 'warn' : 'ok'}>{software!.mapped} of {software!.total}</span> : undefined, absent: 'It has no signals', optional: true, below: <Go to="software" param={d.id}>Signal bindings</Go> },
         ]} />
       </Section>
 

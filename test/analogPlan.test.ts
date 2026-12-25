@@ -22,7 +22,7 @@ describe('an analog channel in the connection plan', () => {
       for (const f of found) expect(f).toMatchObject({ channel: true, quantity: 'voltage', scaling });
     }
     expect(unscaled(p)).toEqual([]);
-    expect(planOf(p).formatVersion).toBe(1);
+    expect(planOf(p).formatVersion).toBe(2);
   });
 
   it('keeps the note, and has no scaling, where the design states no line', () => {

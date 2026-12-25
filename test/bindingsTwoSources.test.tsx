@@ -25,7 +25,7 @@ const three = () => airData({ sources: 3, mappings: [ONE] });
 const row = (p: Project, from: string): ValueRow => valueRows(p, 'FCC-A').find((r) => r.signal.id === CAS && r.from === from)!;
 const name = (p: Project, from: string, value: string) => withMapping(p, row(p, from), 'variable', value);
 const shown = (p: Project) => Object.fromEntries(valueRows(p, 'FCC-A').filter((r) => r.signal.id === CAS).map((r) => [r.from!, r.mapping?.variable ?? '']));
-const twice = (p: Project) => resolve(p, { configurations: [{ id: 'ICD-CFG-9', name: 'x', default: 'hardware', lrus: { [FCCA]: FSW } }] }, 'ICD-CFG-9').diagnostics.filter((d) => d.code === 'written-twice' && d.signal === CAS);
+const twice = (p: Project) => resolve(p, { configurations: [{ id: 'ICD-CFG-9', name: 'x', default: 'hardware', lrus: { [FCCA]: FSW } }] }, 'ICD-CFG-9').diagnostics.filter((d) => ['written-twice', 'path-not-assigned'].includes(d.code) && d.signal === CAS);
 const uses = (p: Project) => softwareFor(p, CAS).filter((u) => u.device === 'FCC-A').map((u) => [userOf(u), u.mapping?.variable ?? '']);
 const software = (p: Project) => projectRequirements(p).filter((r) => r.signalId === CAS && r.allocatedTo === 'FCC-A' && r.text.includes('software'));
 const problems = (p: Project) => catalogueRows(p).find((r) => r.signal.id === CAS)!.problems.filter((x) => x.includes('FCC-A'));
@@ -56,7 +56,7 @@ describe('one variable for both sources, before anybody edits it', () => {
 });
 
 describe('a variable for each source', () => {
-  it.each(SOURCES.slice(0, 2))('is given to the row of %s alone, and clears written-twice', (from) => {
+  it.each(SOURCES.slice(0, 2))('is given to the row of %s alone, and leaves nothing to assign', (from) => {
     const p = two();
     const q = name(p, from, 'own');
     const other = SOURCES.slice(0, 2).find((x) => x !== from)!;
@@ -147,11 +147,11 @@ describe('the CSV', () => {
     const into = two();
     expect(shown({ ...into, mappings: applyCsv(into, 'FCC-A', `${head}\n${own}\n`).mappings })).toEqual({ 'ADAHRS-L': 'adc.cas', 'ADAHRS-C': 'own' });
   });
-  it('from before, without sources, is read as it was', () => {
+  it('from before, without sources, is refused where the signal has two paths', () => {
     const into = two();
-    const { mappings, applied } = applyCsv(into, 'FCC-A', mappingsToCsv(into, 'FCC-A').replace(/adc\.cas/g, 'new'));
-    expect(applied).toBeGreaterThan(0);
-    expect(mappings.filter((m) => m.signalId === CAS)).toEqual([{ ...ONE, variable: 'new' }]);
+    const { mappings, skipped } = applyCsv(into, 'FCC-A', mappingsToCsv(into, 'FCC-A').replace(/adc\.cas/g, 'new'));
+    expect(skipped).toBeGreaterThan(0);
+    expect(mappings).toBe(into.mappings);
   });
 });
 
