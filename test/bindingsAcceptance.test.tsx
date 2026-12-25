@@ -14,7 +14,7 @@ import { approvalStates, approve } from '../src/webview/lib/approvals';
 import { baselineProject, candidateOf, release } from '../src/webview/lib/baselines';
 import { valueOf } from '../src/webview/lib/bindings/bound';
 import { bindingsToCsv, readCsv } from '../src/webview/lib/bindings/csv';
-import { addBinding, addConfiguration, addTarget, changeBinding, changeTarget } from '../src/webview/lib/bindings/edit';
+import { addBinding, addTarget, changeBinding, changeTarget } from '../src/webview/lib/bindings/edit';
 import { fixPaths, openedPaths } from '../src/webview/lib/bindings/fixPaths';
 import { catalogueOf, readChannels, resolveNames } from '../src/webview/lib/bindings/names';
 import { pathsOfLru } from '../src/webview/lib/bindings/paths';
@@ -42,7 +42,6 @@ import { releasable } from './releaseFixture';
  * about two physical paths.
  */
 
-const AIRSPEED = '[Calibrated Airspeed]';
 let now: Project;
 let saved: Project;
 function Spy() {
