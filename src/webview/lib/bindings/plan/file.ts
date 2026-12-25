@@ -1,6 +1,6 @@
 import type { Target } from '../../../model/types';
 import type { Source } from '../../simulation/file';
-import type { Delivery, Diagnostic, External, Frame, Line, Lru, Observation, Read, Variable } from '../resolve';
+import type { Delivery, Diagnostic, DiscreteConnection, External, Frame, Line, Lru, Observation, Read, Variable } from '../resolve';
 
 /**
  * The connection plan: what one configuration connects, for an adapter. docs/connections.md says what each part means,
@@ -43,6 +43,8 @@ export interface ConnectionPlan {
   external: External[];
   observations: PlanObservation[];
   diagnostics: Diagnostic[];
-  /** What the design has that the plan never holds, by ID. Absent where there is none. */
+  /** Apart from all above, which a reader that knows no discretes takes as before. Absent where there is none. */
+  discretes?: DiscreteConnection[];
+  /** What the design has that the plan does not hold, by ID. Absent where there is none. */
   notInPlan?: { discretes: string[] };
 }

@@ -45,7 +45,9 @@ function planOf(design: Project, data: Integration, c: Configuration, baseline?:
   const targets = allTargets(data).filter((t) => referred.has(t.id))
     .map((t): PlanTarget => ({ id: t.id, key: t.key, name: t.name, kind: t.kind, names: t.names }))
     .sort((a, b) => (a.id < b.id ? -1 : 1));
-  const discretes = design.discreteLinks.flatMap((l) => l.discretes.map((x) => x.id)).sort(compare);
+  // Those with both ends off, or with an end that is no LRU.
+  const held = new Set(r.discretes.map((x) => x.discrete));
+  const discretes = design.discreteLinks.flatMap((l) => l.discretes.map((x) => x.id)).filter((x) => !held.has(x)).sort(compare);
   return {
     format: FORMAT, formatVersion: FORMAT_VERSION, generator: GENERATOR, source,
     simulationFile: { sha256: sha256(new TextEncoder().encode(simulationText(simulationFile(design, source)))) },
@@ -57,6 +59,7 @@ function planOf(design: Project, data: Integration, c: Configuration, baseline?:
     variables: r.variables.map(planVariable),
     frames: r.frames, deliveries: r.deliveries, external: r.external, observations: r.observations.map(planObservation),
     diagnostics: r.diagnostics,
+    ...(r.discretes.length ? { discretes: r.discretes } : {}),
     ...(discretes.length ? { notInPlan: { discretes } } : {}),
   };
 }

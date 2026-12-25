@@ -1,15 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readPlan, readTable, runPlan } from '../examples/simulation/plan.mjs';
 import { recordsBehind } from '../src/storage/records';
 import { SetAsideLine } from '../src/webview/components/bindings/SetAsideLine';
 import { bindingsToCsv, BINDING_HEADER, readCsv } from '../src/webview/lib/bindings/csv';
 import { bindingsOfDiscrete, discreteRows } from '../src/webview/lib/bindings/discretes';
 import { addBinding, addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
 import { bindingEffect, setAside } from '../src/webview/lib/bindings/follow';
+import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
 import { resolve } from '../src/webview/lib/bindings/resolve';
 import { searchAll } from '../src/webview/lib/bindings/search';
 import { nextDiscreteId } from '../src/webview/lib/discreteEdit';
 import { removeDiscrete } from '../src/webview/lib/discreteEdit';
+import { simulationFiles } from '../src/webview/lib/simulation/files';
 import { toCsv } from '../src/webview/lib/csv';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
@@ -142,6 +145,47 @@ describe('readiness and checks', () => {
     expect(found(p, cfg).discretes[0].observed).toMatchObject([{ target: fti, lru: FCCA, path: 'FTI_HEALTHY', point: 'wire' }]);
     const inside = bind(p, fti, FCCB, CONTROL, 'FTI_CONTROL', { point: 'variable', sample: 'update' });
     expect(found(inside, cfg).diagnostics.filter((d) => d.observer && d.discrete === CONTROL).map((d) => [d.code, d.level])).toEqual([['observer-no-source', 'error']]);
+  });
+});
+
+const read = (p: Project, cfg: string) => readPlan(connectionPlan(p, cfg).text, new TextEncoder().encode(simulationFiles(p)[0].make()));
+/** The sample is not ready for other reasons, which the reader would stop at. */
+const ready = (p: Project, cfg: string) => {
+  const plan = { ...connectionPlan(p, cfg).plan, ready: true };
+  return readPlan(JSON.stringify(plan), new TextEncoder().encode(simulationFiles(p)[0].make()));
+};
+
+describe('the connection plan', () => {
+  it('has the connection of a discrete, apart from what a reader of signals takes', () => {
+    const { p, cfg, hil, fti } = named();
+    const { plan } = connectionPlan(p, cfg);
+    expect(plan.formatVersion).toBe(2);
+    expect(plan.discretes![0]).toMatchObject({ discrete: HEALTHY, from: FCCA, to: FCCB, activeState: 'Ground', complete: true, variables: [{ lru: FCCA, target: hil, access: 'read', path: 'out.healthy' }, { lru: FCCB, target: hil, access: 'write', path: 'in.healthy' }] });
+    expect(plan.discretes![1]).toMatchObject({ discrete: CONTROL, complete: false, unnamed: [{ reason: 'not-entered' }, { reason: 'not-entered' }] });
+    expect(plan.variables.every((v) => v.signal !== undefined)).toBe(true);
+    expect(plan.observations.map((o) => o.target)).not.toContain(fti);
+    expect(plan.targets.map((t) => t.id)).toEqual(expect.arrayContaining([hil, fti]));
+    expect(plan).not.toHaveProperty('notInPlan');
+  });
+
+  it('is run by the reader, which carries the value and says what is not complete', () => {
+    const { p, cfg } = named();
+    const { file, plan } = ready(p, cfg);
+    const out = runPlan(file, plan, readTable('time_ms,lru,variable,value\n0,FCC-A,out.healthy,true\n20,FCC-A,out.healthy,false'), { untilMs: 40 });
+    expect(out.writes.filter((w) => w.variable === 'in.healthy').map((w) => [w.tMs, w.value])).toEqual([[0, true], [20, false]]);
+    expect(out.records.filter((r) => r.variable === 'FTI_HEALTHY').map((r) => r.value)).toEqual([true, false]);
+    expect(out.leftOut.join('\n')).toContain(`Discrete ${CONTROL}, which is not complete: the end at FCC-A has no variable and the end at FCC-B has no variable.`);
+  });
+
+  it('is checked by the reader', () => {
+    const { p, cfg } = named();
+    const { plan } = connectionPlan(p, cfg);
+    const simulation = new TextEncoder().encode(simulationFiles(p)[0].make());
+    const broken = (change: object) => () => readPlan(JSON.stringify({ ...plan, ready: true, discretes: [{ ...plan.discretes![0], ...change }] }), simulation);
+    expect(broken({ from: 'ICD-DEV-0099' })).toThrow('joins an LRU that the plan does not have');
+    expect(broken({ variables: [] })).toThrow('is called complete');
+    expect(broken({ variables: [{ ...plan.discretes![0].variables[0], target: 'ICD-TGT-9' }] })).toThrow('not its own');
+    expect(() => read(p, cfg)).toThrow('not ready');
   });
 });
 

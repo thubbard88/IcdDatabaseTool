@@ -67,11 +67,14 @@ describe('an analog channel in the connection plan', () => {
     expect(surface.scaling!.engLow + (410 * 5 / 4096 - 0.5) * 15).toBeCloseTo(-29.99267578, 8);
   });
 
-  it('names the discretes as not in the plan', () => {
+  it('has the discretes apart, and names as not in the plan only those it has no entry for', () => {
     const p = sampleProject();
     const ids = p.discreteLinks.flatMap((l) => l.discretes.map((d) => d.id)).sort();
     expect(ids.length).toBeGreaterThan(0);
-    expect(planOf(p).notInPlan).toEqual({ discretes: ids });
-    expect(planOf({ ...p, discreteLinks: [] })).not.toHaveProperty('notInPlan');
+    expect(planOf(p).discretes!.map((d) => d.discrete)).toEqual(ids);
+    expect(planOf(p)).not.toHaveProperty('notInPlan');
+    const open = { ...p, discreteLinks: p.discreteLinks.map((l) => ({ ...l, to: '' })) };
+    expect(planOf(open).notInPlan).toEqual({ discretes: ids });
+    expect(planOf({ ...p, discreteLinks: [] })).not.toHaveProperty('discretes');
   });
 });

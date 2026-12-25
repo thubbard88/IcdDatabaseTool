@@ -172,7 +172,8 @@ describe('the example reader with a connection plan', () => {
     const rows: Row[] = plan.variables.filter((v) => v.access === 'read').map((v) => ({ tMs: 0, lru: v.lru, variable: v.id, value: 0 }));
     const left = runPlan(read.file, read.plan, rows).leftOut.join('\n');
     expect(left).toContain('Analog channel ICD-PHY-0308-A1 of SPT-L: the file for simulation has no channels');
-    expect(left).toContain(`Discretes, which are not in the plan: ${plan.notInPlan!.discretes[0]}`);
+    expect(left).toContain(`Discrete ${plan.discretes![0].discrete}, which is not complete: the end at`);
+    expect(left).toContain('has no variable, and none can be stored for it yet');
   });
 
   describe('from the command line', () => {
