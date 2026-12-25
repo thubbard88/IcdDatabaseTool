@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { navigate } from '../src/webview/lib/router';
@@ -35,7 +35,7 @@ it('takes the line about what was done away with Undo, and with the next edit', 
   act(() => store.undo());
   expect(screen.queryByText('Group changed.')).toBeNull();
   set();
-  act(() => store.update((p) => ({ ...p, meta: { ...p.meta } })));
+  act(() => store.update((p) => ({ ...p, signals: [...p.signals] })));
   expect(screen.queryByText('Group changed.')).toBeNull();
 });
 
