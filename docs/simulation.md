@@ -6,6 +6,8 @@ The file depends on no simulator. It says what the ICD says, and where the ICD s
 
 **It is not a model of the aircraft or of a bus.** The times in it come from the [analyses](analysis.md) of the workbench, which is not a qualified tool.
 
+Which software runs which LRU, and what it calls each value, is not in this file. The [connection plan](connections.md) has that, and refers to this file for everything else.
+
 ## How to make it
 
 - **Code**, under **Simulation, SIL and HIL**: choose the working copy or a baseline, and the whole system or one LRU. Then **Save simulation file**.

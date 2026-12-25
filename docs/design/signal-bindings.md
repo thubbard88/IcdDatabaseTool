@@ -288,33 +288,36 @@ Rules on edit: `path` is not empty, the alternates differ from it and from each 
 **Two files.** The simulation file of #188 says what the ICD says, for a baseline, whoever runs what. It is part of a release and `release verify` makes it again from the baseline alone. Integration data is not in a baseline, so it cannot be in that file. The connection plan says what one configuration connects, and refers to the simulation file for everything else.
 
 ```json
-{ "format": "icd-workbench-connections", "formatVersion": 1, "generator": "0.0.31",
-  "source": { "baseline": "2.4", "id": "…", "revision": "r118", "checksum": "…" },
+{ "format": "icd-workbench-connections", "formatVersion": 1, "generator": "ICD Workbench 0.0.31",
+  "source": { "kind": "baseline", "label": "2.4", "id": "…", "revision": "r118", "checksum": "…" },
   "simulationFile": { "sha256": "…" },
   "integration": { "sha256": "…" },
   "configuration": { "id": "ICD-CFG-118204", "name": "HIL bench 01" },
   "ready": false, "observersReady": true, "symbols": "not checked",
   "lrus": [{ "id": "ICD-DEV-0002", "name": "ADAHRS-L", "runs": "software", "target": "ICD-TGT-731905" }],
-  "targets": [{ "id": "ICD-TGT-731905", "key": "hil", "name": "Bench HIL", "names": "target" }],
-  "variables": [{ "id": "ICD-BND-204518", "lru": "ICD-DEV-0002", "signal": "ICD-SIG-0611", "access": "read",
-    "path": "ADAHRS_L_CAS", "type": "float32", "unit": "m/s", "icdUnit": "kt",
+  "targets": [{ "id": "ICD-TGT-731905", "key": "hil", "name": "Bench HIL", "kind": "software", "names": "target" }],
+  "variables": [{ "id": "ICD-BND-204518", "lru": "ICD-DEV-0002", "signal": "ICD-SIG-0611", "target": "ICD-TGT-731905",
+    "access": "read", "path": "ADAHRS_L_CAS", "type": "float32", "unit": "m/s", "icdUnit": "kt",
     "toIcd": { "scale": 1.9438444924406, "offset": 0, "basis": "units" } }],
-  "frames": [{ "transmission": "ICD-PHY-0301", "frame": "ICD-PHY-0301-F1", "lru": "ICD-DEV-0002", "port": "P3",
-    "fields": [{ "signal": "ICD-SIG-0611", "variable": "ICD-BND-204518" }] }],
-  "deliveries": [{ "subscription": "ICD-SUB-0142-0004", "frame": "ICD-PHY-0301-F1", "lru": "ICD-DEV-0004", "port": "P1",
-    "writes": [], "external": true }],
-  "external": [{ "lru": "ICD-DEV-0004", "port": "P1", "bus": "ICD-BUS-0003", "frames": ["ICD-PHY-0301-F1"] }],
+  "frames": [{ "transmission": "ICD-PHY-0301", "frame": "ICD-PHY-0301-F1", "lru": "ICD-DEV-0002", "bus": "ICD-BUS-0003",
+    "ports": ["P3"], "fields": [{ "signal": "ICD-SIG-0611", "variable": "ICD-BND-204518" }] }],
+  "deliveries": [{ "subscription": "ICD-SUB-0142-0004", "transmission": "ICD-PHY-0301", "frame": "ICD-PHY-0301-F1",
+    "lru": "ICD-DEV-0004", "bus": "ICD-BUS-0003", "ports": ["P1"], "writes": [], "external": true, "physical": false }],
+  "external": [{ "lru": "ICD-DEV-0004", "port": "P1", "bus": "ICD-BUS-0003", "direction": "receives", "frames": ["ICD-PHY-0301-F1"] }],
   "observations": [],
-  "diagnostics": [{ "code": "unbound", "level": "error", "lru": "ICD-DEV-0002", "signal": "ICD-SIG-0620", "target": "ICD-TGT-731905" }] }
+  "diagnostics": [{ "code": "unbound", "level": "error", "record": "ICD-SIG-0620", "lru": "ICD-DEV-0002",
+    "signal": "ICD-SIG-0620", "target": "ICD-TGT-731905", "message": "…" }] }
 ```
 
+- [connections.md](../connections.md) says what each field means and [connections.schema.json](../connections.schema.json) is the schema. What the resolver finds is in the file, so an adapter looks nothing up in the design.
+- `source` is that of the simulation file. A variable that is written has `fromIcd` in place of `toIcd`, and `subscription`. A frame or delivery of an analog channel has `"channel": true`. A `set-aside` diagnostic has a `reason`.
 - Encodings, rates, stale and loss rules are not repeated. They are in the simulation file, found by the same IDs. `simulationFile.sha256` is that of the file for the whole system from the same source and version.
 - A flight software variable has no binding ID. Its `id` is made of target, LRU, signal and subscription.
 - The file is always written, as the simulation file is. One that is not ready says `"ready": false` and lists why.
 - The same design, integration data, configuration and version give the same bytes. No date.
 - `formatVersion` goes up as in #188: only when a reader of the old one would go wrong.
 - Not in the plan: discretes, symbols, how a receiver chooses between paths, and all that the simulation file lists as not modelled.
-- `icd-workbench connections <folder> --configuration <name or ID> [--baseline <label>] --out <file>`. It is not part of a release package.
+- `icd-workbench connections <folder> --configuration <name or ID> [--baseline <label>] --out <file>`. It exits with 20 when the plan is not ready, unless `--fail-on` says otherwise. It is not part of a release package.
 
 **Example reader.** `examples/simulation` gets an option that runs a plan: it reads variables from a table of values, converts, encodes with the file's encodings, delivers, decodes and writes the receiver's variables. It is the proof that the two files are enough. No code is generated, as #188 decided.
 

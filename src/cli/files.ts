@@ -1,4 +1,7 @@
+import { basename } from 'node:path';
 import { exportProblem } from '../webview/lib/baselines';
+import { listsOf } from '../webview/lib/bindings/data';
+import { connectionPlan } from '../webview/lib/bindings/plan/build';
 import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../webview/lib/codegen';
 import { defaultTemplate, type CodeLanguage } from '../webview/lib/codeTemplates';
 import { reportCsv as checksCsv, sortFindings } from '../webview/lib/dispositions';
@@ -24,6 +27,7 @@ import { compare, EXIT, Refusal, section, type Classes, type Result } from './re
 
 export const GENERATE_CLASSES: Classes = { 'not-ready': 'failing' };
 export const EXPORT_CLASSES: Classes = { skipped: 'failing' };
+export const CONNECTIONS_CLASSES: Classes = { 'not-ready': 'failing' };
 
 /** Written: it is in the folder now. Unchanged: it was there already. Made: nothing was to be written. */
 interface Made { path: string; state: 'written' | 'unchanged' | 'made' | 'skipped' | 'left out' | 'failed'; sha256: string | null; bytes: number | null; reason: string | null }
@@ -116,6 +120,39 @@ export async function simulation(o: Opened, label: string | undefined, lrus: str
     data: { files, summary: { made: files.filter((f) => f.sha256).length, failed: files.filter((f) => f.state === 'failed').length } },
     text: [...section('Files', fileLines(files)), ...unwritten(out), '', `${plural(files.filter((f) => f.sha256).length, 'file')} made.`],
     counts: {}, fault: files.some((f) => f.state === 'failed'),
+  };
+}
+
+/** A configuration by its ID, or by the name that only it has. */
+function configurationOf(o: Opened, asked: string) {
+  const all = listsOf(o.project).configurations;
+  const found = all.filter((c) => c.id === asked);
+  const named = found.length ? found : all.filter((c) => c.name === asked);
+  if (named.length === 1) return named[0];
+  const list = (cs: typeof all) => cs.map((c) => `"${c.name}" (${c.id})`).join(', ');
+  if (named.length) throw new Refusal(EXIT.usage, `Several configurations are called "${asked}": ${list(named)}. Name one by its ID.`);
+  throw new Refusal(EXIT.usage, `There is no configuration "${asked}". ${all.length ? `There is ${list(all)}.` : 'The project has none yet.'}`);
+}
+
+/** The connection plan of one configuration, written whether it is ready or not. */
+export async function connections(o: Opened, label: string | undefined, asked: string, out: Output, file: string): Promise<Result> {
+  if (o.project.integrationNewer !== undefined) throw new Refusal(EXIT.invalid, `${o.folder} has targets, signal bindings and configurations made by a newer version of ICD Workbench, which this one does not read.`);
+  const b = label === undefined ? undefined : findBaseline(o, label);
+  const problem = b && exportProblem(b);
+  if (problem) throw new Refusal(EXIT.invalid, problem);
+  const { id } = configurationOf(o, asked);
+  const { plan, text } = connectionPlan(o.project, id, b);
+  const made = { key: 'connections', ...await put(out, basename(file), () => new TextEncoder().encode(text)) };
+  const errors = plan.diagnostics.filter((d) => d.level === 'error').map(({ code, record, message }) => ({ code, record, message }));
+  return {
+    data: { configuration: plan.configuration, ready: plan.ready, observersReady: plan.observersReady, errors, files: [made] },
+    text: [
+      ...section('Files', fileLines([made])), ...section('Errors', errors.map((e) => `${e.code}: ${e.message}`)),
+      '', `Configuration "${plan.configuration.name}": the connections are ${plan.ready ? 'ready' : `not ready, ${plural(errors.length, 'error')}`}.`,
+      ...(plan.observersReady ? [] : ['What the observers record is not ready.']),
+    ],
+    counts: { 'not-ready': plan.ready ? 0 : 1 },
+    fault: made.state === 'failed',
   };
 }
 

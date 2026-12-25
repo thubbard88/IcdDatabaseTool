@@ -1,0 +1,61 @@
+# The connection plan
+
+The connection plan says, for one configuration, which software variable fills which field of which frame, which variables are written from which frame, how each value is converted, and where real hardware takes part. An adapter for a simulation, a software-in-the-loop or a hardware-in-the-loop bench is configured from it and from the [file for simulation](simulation.md).
+
+**It does not repeat the ICD.** Encodings, rates and what a receiver does with stale or lost data are in the file for simulation, under the same IDs.
+
+**Nothing confirms the variables.** Symbols are not checked, and the plan says so in `symbols`. The workbench is not a qualified tool.
+
+## How to make it
+
+[The command line tool](cli.md):
+
+```sh
+icd-workbench connections path/to/icd --configuration "HIL bench 01" --out bench/connections.json
+```
+
+`--baseline <label>` takes the design of a baseline. Targets, signal bindings and configurations are not part of a baseline, so those of today are used. A value that the baseline has and that is gone since is still connected. The plan is not part of a release package.
+
+To have both files from the same source, make the file for simulation with the same version of the workbench and the same `--baseline`. `simulationFile.sha256` is that of `icd-simulation.json`, the file for the whole system, so a reader can tell.
+
+A plan is written also when something is wrong. Then `ready` is `false` and `diagnostics` says why. Do not run a plan that is not ready.
+
+## What is in the file
+
+| Part | Holds |
+|---|---|
+| `format`, `formatVersion` | `icd-workbench-connections` and 1 |
+| `generator` | The version of the workbench that made it |
+| `source` | As in the file for simulation: the baseline with its ID, revision and checksum, or the working copy with the checksum of its content |
+| `simulationFile`, `integration` | The SHA-256 of the file for simulation, and of the targets, signal bindings and configurations |
+| `configuration` | Its ID and name |
+| `ready` | No connection has an error |
+| `observersReady` | The same for what observers record |
+| `lrus` | Each LRU with what it runs as: `software` with its `target`, `hardware` or `off` |
+| `targets` | The targets that the plan refers to, with `names`: paths are unique in each `lru`, or in the whole `target` |
+| `variables` | What the adapter reads from the software (`access` is `read`) and writes into it (`write`) |
+| `frames` | A frame, or analog channel, that software sends: once, however many receive it, with the variable that fills each field |
+| `deliveries` | One subscription by one path, with the variables to write from the decoded fields |
+| `external` | A port at which real hardware sends or receives. The bench has to connect it |
+| `observations` | Empty: what observers record is not worked out yet |
+| `diagnostics` | What is wrong or unsure, each with `code`, `level` (`error`, `warning`, `note`, `not-checked`), the `record` it is about and a `message` for a person |
+
+Records refer to each other by their permanent IDs. [connections.schema.json](connections.schema.json) is the JSON schema. All lists are sorted.
+
+### Variables
+
+The `id` of a variable is the ID of its signal binding. A variable of flight software or of the simulation is part of the design and has none: its `id` is made of target, LRU, signal and subscription. `subscription` is there for a value that is received.
+
+A variable that is read has `toIcd`: ICD value = variable × `scale` + `offset`. One that is written has `fromIcd`: variable = ICD value × `scale` + `offset`. `basis` says where the numbers are from: the `units`, a person (`stated`), the ICD unit `assumed`, or `none` needed. Without `toIcd` or `fromIcd` the conversion could not be worked out, and `diagnostics` says why.
+
+### Frames and deliveries
+
+A field without `variable` has nothing that fills it. `writes` is empty at real hardware: `external` is true, and no variable is written. `physical` is true when the publisher is real hardware too, so the route is the wiring of the aircraft alone. A receiver with two deliveries of one subscription gets the value by two paths, and the ICD does not say which it takes.
+
+`channel` is true for an analog channel. It has no encoding in the file for simulation, and its scaling is in neither file.
+
+## The same bytes
+
+The same design, targets, signal bindings, configuration and version of the workbench give the same bytes. There is no date in the file.
+
+`formatVersion` goes up when a field is removed, renamed or changes its meaning. A new field does not change it, so ignore what you do not know.

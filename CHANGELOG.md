@@ -3,6 +3,7 @@
 ## Not released yet
 
 - **Signal bindings follow edits of the design.** They go along when an LRU is replaced or an input gets another source. When what they name is removed they are kept as **set aside**, listed below the grid on Signal bindings with a way to move or remove them, and previews say how many by target.
+- **The command line tool writes a connection plan** (`icd-workbench connections`): for one configuration, which variable fills which field of which frame, how it is converted, and what is wrong. It goes with the file for simulation.
 - **A project folder can hold targets, signal bindings and configurations**, in `integration/`, beside the design and no part of it. The save bar says how many are not saved and lists them. There is no screen to enter them yet. A database cannot hold them yet.
 - **Configurations on Signal bindings.** **Edit configurations** says what each LRU runs as: flight software or another target, real hardware, or off, with a default for the others and the recorders that are on. Choosing a configuration in the head of the page marks the column that **Runs here** and writes nothing to the project.
 - **A project folder can hold targets, signal bindings and configurations**, in `integration/`, beside the design and no part of it. The save bar says how many are not saved and lists them. There is no screen to enter targets or signal bindings yet. A database cannot hold them yet.

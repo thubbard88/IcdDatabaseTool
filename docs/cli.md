@@ -20,7 +20,7 @@ The results are those of an evaluation tool. Verify them independently before yo
 
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
-- `generate`, `export` and `simulation` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `generate`, `export`, `simulation` and `connections` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
 It reads folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Reading a database is planned to go through the same storage interface. It needs a way to pass the password that keeps it out of logs.
@@ -119,6 +119,20 @@ Without a baseline it makes the checks report, the requirements and the latency 
 
 Without `--out` these commands only say what they would write, with checksums. A file that is there with other content stays, and the command ends with exit code 1, unless you add `--replace`.
 
+### Connect what a configuration runs
+
+```
+icd-workbench connections <folder> --configuration <name or ID> [--baseline <label>] --out <file> [--replace]
+```
+
+Writes the [connection plan](connections.md) of one configuration, to the file that `--out` names. `--configuration` takes its ID, or its name when only one has it. An unknown name, or one that several have, ends with exit code 2 and lists the configurations.
+
+With `--baseline` the design is that of the baseline. The targets, signal bindings and configurations are always those of today.
+
+A plan that is not ready is written too. The command says so, lists the errors and ends with exit code 20, which `--fail-on none` turns off. A file that is there with other content stays, with exit code 1, unless you add `--replace`.
+
+With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `errors` (each with `code`, `record` and `message`) and `files`.
+
 ### Verify a release
 
 ```
@@ -184,10 +198,10 @@ This works for releases exported with a version that writes the source commit. A
 | Code | `outcome` | Meaning |
 |---|---|---|
 | 0 | `ok` | Nothing that `--fail-on` names was found |
-| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header is not ready, a release file was changed, a commit or a release is gone |
+| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone |
 | 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged |
 | 30 | `invalid` | The project, baseline or release cannot be read or used |
-| 2 | `usage` | The command is not written correctly, or names a baseline or bus that is not there |
+| 2 | `usage` | The command is not written correctly, or names a baseline, bus or configuration that is not there |
 | 1 | `fault` | The tool itself failed, or could not write a file. Node ends with 1 too when it cannot run the tool |
 
 `--fail-on` takes a list, separated by commas, or `none`. It only decides the exit code. The output is the same.
@@ -198,6 +212,7 @@ This works for releases exported with a version that writes the source commit. A
 | `timing` | `error`, `unassessed`, `estimated` | `error,unassessed` |
 | `diff` | `change`: any difference | `none` |
 | `impact` | `update`: an LRU has to be updated. `unknown`: the effect is not known | `none` |
+| `connections` | `not-ready`: the plan has an error | `not-ready` |
 | `generate` | `not-ready` | `not-ready` |
 | `export` | `skipped`: a file was not made because it is not ready | `none` |
 | `records` | `error`, `warning`: an approval is gone or was changed | `error` |
