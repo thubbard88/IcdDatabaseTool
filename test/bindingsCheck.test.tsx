@@ -14,6 +14,8 @@ import * as saveFiles from '../src/webview/lib/saveFile';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { Software } from '../src/webview/screens/Software';
+import { ExportPlan } from '../src/webview/components/bindings/ExportPlan';
+import { Ctx } from '../src/webview/model/store';
 import { ADL, airData, BENCH, bind, CAS, DESKTOP, FCCA, HIL, reference, SAT, sub } from './bindingsResolverFixture';
 import { fromFiles, toFiles } from './present';
 
@@ -254,6 +256,12 @@ describe('Export connection plan', () => {
     press('Export connection plan');
     expect(screen.getByText(/^Exporting icd-connections-.*\.json\.$/)).toBeTruthy();
     expect(JSON.parse(save.mock.calls[1][1]).ready).toBe(true);
+  });
+
+  it('waits while a large folder is still being checked', () => {
+    const value = { project: mockup(), source: { unchecked: true } } as unknown as ReturnType<typeof useProject>;
+    render(<Ctx.Provider value={value}><ExportPlan configuration={value.project.configurations![0]} onSaid={() => {}} /></Ctx.Provider>);
+    expect(screen.getByRole('button', { name: 'Export connection plan' }).closest('fieldset')!.disabled).toBe(true);
   });
 });
 
