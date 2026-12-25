@@ -13,6 +13,8 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { format2, format3, readFolder, writeFolder } from './folder';
 import { jsonRepository, toFiles } from './present';
+import { addBinding, changeBinding, removeBinding, removeConfiguration } from '../src/webview/lib/bindings/edit';
+import { lru, made, seeded, withIntegration } from './integrationFixture';
 
 /**
  * Stops the program at every single step that changes something on the disk,
@@ -81,6 +83,17 @@ const old = clean();
 const edited = { ...old, signals: old.signals.map((s, i) => (i === 1 ? { ...s, description: 'edited' } : s)) };
 const next = stored(commitChanges(named(edited), pendingChanges(named(edited)).map(changeId), { author: 'A', message: 'm', date: '2026-02-01T08:00:00.000Z' }));
 
+/** With targets, bindings and a configuration; and then with one LRU's bindings gone, others changed and a new file. */
+const bound = withIntegration(old);
+const rebound = ((): Project => {
+  const hil = bound.targets!.find((t) => t.key === 'hil')!.id;
+  let p = bound;
+  for (const b of bound.signalBindings!.filter((x) => x.device === lru(bound, 1))) p = made(removeBinding(p, b.id)).project;
+  p = made(changeBinding(p, p.signalBindings![0].id, { note: 'changed' })).project;
+  p = made(addBinding(p, { target: hil, device: lru(p, 2), signalId: p.signals[2].id, path: 'NEW' }, seeded(4321))).project;
+  return { ...made(removeConfiguration(p, p.configurations![0].id)).project, nextRelease: 'edited' };
+})();
+
 /** A folder with a file for each bus and each signal, as a later form may have: also in the committed design, and with a place, as a folder has no order. */
 const each = (key: string): FolderPlace => ({
   folder: key, key, needs: [], owns: (name) => /^[A-Z0-9-]+\.json$/.test(name),
@@ -94,12 +107,15 @@ const own = LAYOUT.places.filter((p) => !p.committed);
 const later5: Place[] = own.map((p) => ('file' in p && ['signals.json', 'buses.json'].includes(p.file) ? each(p.file.slice(0, -5)) : p));
 const NEXT_FORM: Layout = { format: 5, places: [...later5, ...committedPlaces(later5)] };
 
-interface Case { before: FileSet; layout?: Layout }
+interface Case { before: FileSet; layout?: Layout; from?: Project; to?: Project }
 const cases: Record<string, Case> = {
   'a save with a commit': { before: toFiles(old) },
   'the conversion from format 2': { before: format2(old) },
   'the conversion from format 3': { before: format3(old) },
   'the first save': { before: {} },
+  // Integration data beside an edit of the design: files are made, changed and removed, folders with them.
+  'a save of integration data': { before: toFiles(bound), from: bound, to: rebound },
+  'the first integration data': { before: toFiles(old), from: old, to: bound },
   'the conversion from 2 to a later form': { before: format2(old), layout: NEXT_FORM },
   'the conversion from 4 to a later form': { before: toFiles(old), layout: NEXT_FORM },
 };
@@ -107,7 +123,7 @@ const cases: Record<string, Case> = {
 /** Parts of a test that take turns with the steps, so that none of them takes long. */
 const PARTS = [0, 1, 2, 3];
 
-describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) => {
+describe.each(Object.entries(cases))('%s', (_name, { before: given, layout, from = old, to = next }) => {
   const before = sorted(given);
 
   /** A folder with the state before, after a save that was not stopped has shown what comes of it. */
@@ -118,7 +134,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
     const save = async () => {
       const r = repo();
       const got = await r.load();
-      await r.save(next, got?.revision ?? 'empty');
+      await r.save(to, got?.revision ?? 'empty');
     };
     const start = () => writeFolder(dir, before);
     start();
@@ -135,7 +151,7 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
       const now = data();
       const which = [before, after].find((x) => JSON.stringify(x) === JSON.stringify(now));
       expect(which, `neither: ${Object.keys(now).join()}`).toBeDefined();
-      expect(got?.project).toEqual(which === after ? next : Object.keys(before).length ? old : undefined);
+      expect(got?.project).toEqual(which === after ? to : Object.keys(before).length ? from : undefined);
       expect(existsSync(join(dir, '.icd-journal.json'))).toBe(false);
       return which === after;
     };
@@ -182,9 +198,9 @@ describe.each(Object.entries(cases))('%s', (_name, { before: given, layout }) =>
     const failing = () => {
       let writes = 0;
       // The last new file cannot be written, as on a full disk.
-      return jsonRepository(dir, { settleMs: 1, lockWaitMs: 200, ...(layout ? { layout } : {}), replace: async (file, text) => { if (file.endsWith('signals.json') && text.includes('edited') || (++writes === 12)) throw new Error('disk full'); await replaceFile(file, text); } });
+      return jsonRepository(dir, { settleMs: 1, lockWaitMs: 200, ...(layout ? { layout } : {}), replace: async (file, text) => { if (file.endsWith('signals.json') && text.includes('edited') || (++writes === (to === next ? 12 : 3))) throw new Error('disk full'); await replaceFile(file, text); } });
     };
-    const attempt = async () => { const r = failing(); const got = await r.load(); return r.save(next, got?.revision ?? 'empty').then(() => '', (e: Error) => e.message); };
+    const attempt = async () => { const r = failing(); const got = await r.load(); return r.save(to, got?.revision ?? 'empty').then(() => '', (e: Error) => e.message); };
     start();
     alive();
     const said = await attempt();

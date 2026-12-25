@@ -4,6 +4,7 @@ import { snapshotRead } from '../../storage/records';
 import { newIdFor, type RecordKind } from './instances/present';
 import type { NewId } from './instances/types';
 import { NUMBERS } from './newNumbers';
+import { INTEGRATION_KEYS } from './bindings/data';
 
 /**
  * The one place that gives out record IDs, with a number from newNumbers.ts. An ID that went into a released
@@ -62,7 +63,7 @@ function changedIds({ path, before, after }: FieldChange): string[] {
 }
 
 /** The IDs of the records in a project now. */
-export const presentIds = (p: Project): Set<string> => new Set([...recordIds(p), ...p.discreteLinks.flatMap((x) => x.discretes.map((y) => y.id))]);
+export const presentIds = (p: Project): Set<string> => new Set([...recordIds(p), ...INTEGRATION_KEYS.flatMap((k) => (p[k] ?? []).map((x) => x.id)), ...p.discreteLinks.flatMap((x) => x.discretes.map((y) => y.id))]);
 
 /** Every record, frame and channel ID this project has ever given out, as far as it can tell. */
 export function usedIds(p: Project): Set<string> {

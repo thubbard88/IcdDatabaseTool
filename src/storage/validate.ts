@@ -97,6 +97,16 @@ const approval = obj({ role: key, name: str, date: str, revision: str, checksum:
 const namedDevice = either((v) => isObj(v) && typeof v.id === 'string' && /^ICD-DEV-\d+$/.test(v.id) && v.name !== undefined, obj({ name: key }, { code: str }), any);
 const both = (...checks: Check[]): Check => (v, path, out) => checks.forEach((c) => c(v, path, out));
 
+/** An ID of integration data is a part of a file's path, so it has this shape and no other. */
+const idOf = (kind: 'TGT' | 'BND' | 'CFG' | 'DEV'): Check => (v, path, out) => { if (typeof v !== 'string' || !new RegExp(`^ICD-${kind}-\\d+$`).test(v)) fail(out, path, `an ID such as ICD-${kind}-123456`, v); };
+/** One that is built in may say no more than what was changed of it. */
+const target: Check = (v, path, out) => {
+  const fields = { key: str, name: str, kind: oneOf('software', 'observer'), names: oneOf('lru', 'target'), place: num };
+  const more = { description: str, adapter: str, retired: bool };
+  const builtIn = isObj(v) && (v.id === 'ICD-TGT-0001' || v.id === 'ICD-TGT-0002');
+  obj({ id: idOf('TGT'), ...(builtIn ? {} : fields) }, builtIn ? { ...fields, ...more } : more)(v, path, out);
+};
+
 const COLLECTIONS: Record<string, Check> = {
   baselineLabel: str, baseline: str, nextRelease: str, commitDraft: str, approvals: list(str),
   samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
@@ -108,6 +118,13 @@ const COLLECTIONS: Record<string, Check> = {
   // Another scheme would give other IDs. Better not to open than to give out wrong ones.
   requirementIds: obj({ scheme: (v, path, out) => { if (v !== 2) fail(out, path, '2, the only way of making requirement IDs that this version knows', v); } }, { from: key, codes: record(key) }),
   dispositions: list(disposition),
+  targets: list(target),
+  signalBindings: list(obj({ id: idOf('BND'), target: idOf('TGT'), device: idOf('DEV'), signalId: key, path: key }, {
+    subscriptionId: key, field: oneOf('value'), type: str, unit: str, conversion: obj({ scale: num, offset: num }), requirement: str, note: str, optional: bool,
+    point: oneOf('variable', 'wire'), via: str, sample: either((v) => v === 'update', any, obj({ rateHz: num })), alternates: list(str),
+  })),
+  configurations: list(obj({ id: idOf('CFG'), name: str, default: key, lrus: record(key) }, { observers: list(key) })),
+  integrationNewer: num,
   approvalRecords: list(approval),
   removedIds: record(str),
   lastChanged: record(obj({ by: str, at: str }, { content: str })),

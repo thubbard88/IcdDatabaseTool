@@ -1,9 +1,11 @@
 import type { Project } from '../model/types';
 import { assertStorable, isOptional, isShared, PROJECT_KEYS, ProjectFileError, readProject, STORED_KEYS } from './checked';
+import { INTEGRATION } from './integrationFiles';
 import { doubledKey, unmerged } from './jsonText';
 import { likeStored } from './keyOrder';
 import { allPlaces, CHANGES_FILE, isFile, isFolder, isRecords, LAYOUT, layoutOf, prefixOf, PROJECT_FILE, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
 import { designOf } from './migrate';
+import { INTEGRATION_KEYS } from '../model/integration';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
 import { plainText } from './recordFiles';
 import { backAgain, REMOVED } from './removedFiles';
@@ -44,6 +46,8 @@ export const FILES: Record<string, string[]> = Object.fromEntries(LAYOUT.places.
  */
 export const FORMAT = LAYOUT.format;
 const FORMAT_KEY = 'formatVersion';
+/** Integration data keeps its marks in its own files, and a folder without any has no place for it in people.json. */
+const OWN_MARKS: ReadonlySet<string> = new Set([...INTEGRATION_KEYS, 'integrationNewer']);
 
 export type FileSet = Record<string, string>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -58,6 +62,18 @@ const within = (p: RecordsPlace & Place, name: string) => { const at = prefixOf(
 const holds = (p: Place, name: string) => (isRecords(p) ? within(p, name) !== undefined : isFolder(p) ? name.startsWith(`${p.folder}/`) && p.owns(name.slice(p.folder.length + 1)) : p.file === name);
 /** Of these files, those of one place of records, by their names within it. */
 const heldBy = (p: RecordsPlace & Place, files: FileSet): FileSet => Object.fromEntries(Object.entries(files).flatMap(([name, text]) => { const own = within(p, name); return own === undefined ? [] : [[own, text]]; }));
+/** The files of a place that are read: of one in a newer form, only those that say so. */
+function readBy(p: RecordsPlace & Place, files: FileSet): string[] {
+  const held = heldBy(p, files);
+  return p.frozen?.(held) ?? Object.keys(held);
+}
+/** Files that are neither read, checked nor rewritten, as they are in a newer form than is known here. */
+const frozenIn = (files: FileSet, layout: Layout): Set<string> => new Set(layout.places.flatMap((p) => {
+  if (!isRecords(p)) return [];
+  const held = heldBy(p, files);
+  const read = p.frozen?.(held);
+  return read ? Object.keys(held).filter((n) => !read.includes(n)).map((n) => prefixOf(p) + n) : [];
+}));
 
 /**
  * Refuses a project that could not be read back. `stored` are the files there
@@ -68,7 +84,7 @@ export function toFiles(given: StoredProject | Project, layout: Layout = LAYOUT,
   assertStorable(given);
   const project = given as unknown as Obj;
   const shared = isShared(project);
-  if (shared !== layout.places.some(isRecords)) throw new ProjectFileError(`Format ${layout.format} of the folder cannot hold this form of the project.`);
+  if (shared !== layout.places.some((p) => isRecords(p) && p !== INTEGRATION)) throw new ProjectFileError(`Format ${layout.format} of the folder cannot hold this form of the project.`);
   const committed = (project.committed ?? designOf(given as Project)) as Obj;
   const out: FileSet = {};
   const index: Obj = {};
@@ -92,7 +108,7 @@ export function toFiles(given: StoredProject | Project, layout: Layout = LAYOUT,
       for (const [name, text] of Object.entries(made.files)) out[`${p.folder}/${name}`] = text;
       if (p.index) index[p.index] = made.index;
     } else if (p.file === PEOPLE_FILE) {
-      out[p.file] = writePeople(marks, markKeys(project, shared ? STORED_KEYS : PROJECT_KEYS, inFiles));
+      out[p.file] = writePeople(marks, markKeys(project, (shared ? STORED_KEYS : PROJECT_KEYS).filter((k) => !OWN_MARKS.has(k)), inFiles));
     } else if (p.file !== PROJECT_FILE) {
       const extra = p.file === `committed/${PROJECT_FILE}` ? more : {};
       out[p.file] = write(p.keys.length === 1 ? from[p.keys[0]] : { ...pick(from, p.keys), ...extra });
@@ -150,6 +166,7 @@ export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: Readon
   const { places } = layoutFor(files, newest);
   for (const p of places) {
     if (!isRecords(p)) continue;
+    if (p.frozen?.(heldBy(p, files))) continue;
     for (const name of Object.keys(heldBy(p, files))) {
       const whole = prefixOf(p) + name;
       const more = beside(p, name, values.get(whole) ?? parse(whole, files[whole]));
@@ -203,8 +220,10 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
     kept[PROJECT_FILE] = { ...there, ...Object.fromEntries(Object.entries(more).map(([k, v]) => [k in there && !equal(there[k], v) ? `${k} (${name})` : k, v])) };
     delete kept[name];
   }
+  const frozen = stored ? frozenIn(stored, layout) : new Set<string>();
   return Object.fromEntries(Object.entries(own).map(([name, text]): [string, string] => {
     const old = stored?.[name];
+    if (old !== undefined && frozen.has(name)) return [name, old];
     const own = recordsOf(name, layout);
     if (old !== undefined && !kept[name] && plainText(old) === text) return [name, old];
     if (own && old !== undefined && fixedAs(name, old, layout) && own.p.same(own.name, old, text)) return [name, old];
@@ -215,15 +234,16 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
       const now = parse(name, old);
       // The first line of a sealed file is about the text after it, so that one stays as it was made.
       if (own && isObj(value) && !('sum' in value)) {
-        const like = write(likeStored(value, now));
-        return [name, like === write(now) ? old : like];
+        const laid = (x: unknown) => own.p.format?.(own.name, x) ?? write(x);
+        const like = laid(likeStored(value, now));
+        return [name, like === laid(now) ? old : like];
       }
       if (name === PEOPLE_FILE) {
         // Places without a mark are no reason to write. What a Git merge left in the file is read, but not kept.
         if (equal(value, now) && (!Object.keys(value as Obj).length || isJson(old))) return [name, old];
       } else if (!own && fixedAs(name, old, layout) ? equal(content(value), content(now)) : equal(value, now)) return [name, old];
     }
-    return [name, has ? write(value) : text];
+    return [name, has ? own?.p.format?.(own.name, value) ?? write(value) : text];
   }));
 }
 
@@ -274,7 +294,8 @@ export interface ReadFiles { project: StoredProject; warnings: string[]; values:
  */
 export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
   // A file Git left half merged cannot be read at all, not even for its format.
-  const halfway = Object.keys(files).filter((name) => name !== PEOPLE_FILE && isOwn(name, newest) && unmerged(files[name])).sort((a, b) => Number(a.includes('/')) - Number(b.includes('/')));
+  const frozen = frozenIn(files, newest);
+  const halfway = Object.keys(files).filter((name) => name !== PEOPLE_FILE && isOwn(name, newest) && !frozen.has(name) && unmerged(files[name])).sort((a, b) => Number(a.includes('/')) - Number(b.includes('/')));
   if (halfway.length) {
     const hint = halfway.includes(CHANGES_FILE) ? ` In ${CHANGES_FILE} keep every commit record, each one whole.`
       : halfway.some((n) => n.startsWith('committed/')) ? ' A file in "committed" holds the design as last committed: settle it the same way as the file of that name beside the folder.' : '';
@@ -305,7 +326,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
   for (const p of layout.places) {
     const into = p.committed ? committed : raw;
     if (isRecords(p)) {
-      const held = Object.keys(heldBy(p, files)).sort().map((name): Held => { const whole = prefixOf(p) + name; return { name, text: files[whole], value: valueOf(whole) }; });
+      const held = readBy(p, files).sort().map((name): Held => { const whole = prefixOf(p) + name; return { name, text: files[whole], value: valueOf(whole) }; });
       try {
         const got = p.read(held);
         Object.assign(into, got.design);

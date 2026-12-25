@@ -696,7 +696,60 @@ export type Edited<T> = OneDoor extends { closed: true } ? Fixed<T> & ThroughThe
 /** A project put together from a whole design, before it is taken for one with `as Project`. */
 export type WholeProject = Omit<Project, keyof Design> & Design;
 
+/* Integration data: docs/design/signal-bindings.md sections 5 and 6. Saved with the project, and no part of the design. */
+
+/** A piece of software with its own names for signals. One that is built in holds only what was changed of name, key and place. */
+export interface Target {
+  id: string;
+  key?: string;
+  name?: string;
+  kind?: 'software' | 'observer';
+  /** `lru`: each LRU is a program of its own, so two may use one path. `target`: one program holds all. */
+  names?: 'lru' | 'target';
+  place?: number;
+  description?: string;
+  adapter?: string;
+  retired?: boolean;
+}
+
+/** What one target calls one value at one LRU. `device`, `signalId` and `subscriptionId` are permanent IDs, also in memory. */
+export interface SignalBinding {
+  id: string;
+  target: string;
+  device: string;
+  signalId: string;
+  subscriptionId?: string;
+  field?: 'value';
+  path: string;
+  type?: string;
+  unit?: string;
+  conversion?: { scale: number; offset: number };
+  requirement?: string;
+  note?: string;
+  optional?: boolean;
+  point?: 'variable' | 'wire';
+  via?: string;
+  sample?: 'update' | { rateHz: number };
+  alternates?: string[];
+}
+
+/** For each LRU whether it runs as software of one target, is real hardware or is off, and which recorders are on. */
+export interface Configuration {
+  id: string;
+  name: string;
+  /** A target's ID, `hardware` or `off`, as is each value of `lrus`. */
+  default: string;
+  lrus: Record<string, string>;
+  observers?: string[];
+}
+
 export interface Project extends Design {
+  /** Integration data, each list by ID and absent while it is empty. Only lib/bindings/edit.ts changes it. */
+  targets?: Target[];
+  signalBindings?: SignalBinding[];
+  configurations?: Configuration[];
+  /** The format of integration data that is stored and too new to read. It is then left as it is. Never stored. */
+  integrationNewer?: number;
   messages: Edited<Message[]>;
   realizations: Edited<Realization[]>;
   roles: Edited<Record<string, Record<string, Role>>>;

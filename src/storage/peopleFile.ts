@@ -18,7 +18,7 @@ import { keyOf } from '../model/keys';
 export const PEOPLE_FILE = 'people.json';
 
 /** Collections that are not marked: a commit and a release hold their own name, and a message being written is not part of the ICD. */
-export const NOT_MARKED: ReadonlySet<string> = new Set(['history', 'baselines', 'committed', 'commitDraft', 'lastChanged']);
+export const NOT_MARKED: ReadonlySet<string> = new Set(['history', 'baselines', 'committed', 'commitDraft', 'lastChanged', 'integrationNewer']);
 
 type Obj = Record<string, unknown>;
 
