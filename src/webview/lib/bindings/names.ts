@@ -2,12 +2,17 @@ import type { Project, SignalBinding } from '../../model/types';
 import { inFileName } from '../baselines';
 import { csvRows } from '../csv';
 import { signalById } from '../lookup';
+import { once } from '../once';
+import { plural } from '../routing';
 import { sha256 } from '../sha256';
 import { separatorOf } from '../sheets/files';
 import { sameUnit } from '../units';
 import { allTargets, ofSignals } from './data';
 import { renameBindings, type Renames } from './edit';
+import { keyOf, valuesOf } from './follow';
+import { placeOf } from './paths';
 import { compare } from './resolve/diagnostics';
+import { busId, carriersOf } from './resolve/routes';
 
 /**
  * Names in flight-test files (docs/design/signal-bindings.md, section 9): the catalogue of one recorder, and the lookup
@@ -22,6 +27,11 @@ export interface Entry {
   alternates: string[];
   lru: string;
   signal: string;
+  /** The path that the names are for, by ID, as far as the binding says it. `bus` is there while the design has the frame. */
+  subscription?: string;
+  bus?: string;
+  frame?: string;
+  port?: string;
   unit?: string;
   type?: string;
   optional: boolean;
@@ -41,20 +51,36 @@ const hashOf = ({ format, formatVersion, target, names }: Omit<Catalogue, 'sha25
 
 const NEWER = 'The targets and signal bindings of this project were made by a newer version of ICD Workbench, and are not read here.';
 
-/** Every binding of the recorder, also those that are set aside: old recordings are still to be read. */
-export function catalogueOf(p: Project, targetId: string): { name: string; catalogue: Catalogue; text: string } {
+/** What is said beside a catalogue of the names that it does not have, or nothing. */
+export const leftOutText = (unassigned: number): string =>
+  (unassigned ? `${plural(unassigned, 'name')} ${unassigned === 1 ? 'is not assigned to a path and is' : 'are not assigned to a path and are'} left out.` : '');
+
+const transmissions = once((p: Project) => new Map(p.realizations.flatMap((r) => carriersOf(p, r).map((c) => [c.id, r.bus] as const))));
+
+/**
+ * Every binding of the recorder, also those that are set aside: old recordings are still to be read. One that nobody has
+ * assigned to a path is left out, since what its channel is cannot be told, and `unassigned` counts them.
+ */
+export function catalogueOf(p: Project, targetId: string): { name: string; catalogue: Catalogue; text: string; unassigned: number } {
   if (p.integrationNewer !== undefined) throw new Error(NEWER);
   const t = allTargets(p).find((x) => x.id === targetId && x.kind === 'observer');
   if (!t) throw new Error(`There is no recorder ${targetId}.`);
-  const own = ofSignals(p).filter((b) => b.target === t.id && (b.field ?? 'value') === 'value').sort((a, b) => compare(a.id, b.id));
-  const names = Object.fromEntries(own.map((b): [string, Entry] => {
+  const all = ofSignals(p).filter((b) => b.target === t.id && (b.field ?? 'value') === 'value').sort((a, b) => compare(a.id, b.id));
+  const placed = all.map((b) => ({ b, place: placeOf(p, b) }));
+  // Without a path of its own, a name is open while its LRU has the value. Where that is gone it is set aside.
+  const isOpen = ({ b, place }: (typeof placed)[number]) => b.frameId === undefined && place.at !== 'path' && (!!b.unassigned || valuesOf(p, b.device).has(keyOf({ device: b.device, signalId: b.signalId, ...(b.subscriptionId === undefined ? {} : { subscriptionId: b.subscriptionId }) })));
+  const own = placed.filter((x) => !isOpen(x));
+  const names = Object.fromEntries(own.map(({ b, place }): [string, Entry] => {
+    const { frameId: frame, port } = place.at === 'path' ? place.path : b;
+    const bus = frame === undefined ? undefined : transmissions(p).get(frame);
+    const path = { ...(b.subscriptionId === undefined ? {} : { subscription: b.subscriptionId }), ...(bus === undefined ? {} : { bus: busId(p, bus) }), ...(frame === undefined ? {} : { frame }), ...(port === undefined ? {} : { port }) };
     // A binding that states no unit means the ICD unit.
     const unit = b.unit || signalById(p, b.signalId)?.unit;
-    return [b.id, { primary: b.path, alternates: b.alternates ?? [], lru: b.device, signal: b.signalId, ...(unit ? { unit } : {}), ...(b.type ? { type: b.type } : {}), optional: !!b.optional }];
+    return [b.id, { primary: b.path, alternates: b.alternates ?? [], lru: b.device, signal: b.signalId, ...path, ...(unit ? { unit } : {}), ...(b.type ? { type: b.type } : {}), optional: !!b.optional }];
   }));
   const made = { format: FORMAT, formatVersion: FORMAT_VERSION, target: { id: t.id, key: t.key! }, names } as const;
   const catalogue: Catalogue = { ...made, sha256: hashOf(made) };
-  return { name: `icd-names-${inFileName(t.key!)}.json`, catalogue, text: `${JSON.stringify(catalogue, null, 1)}\n` };
+  return { name: `icd-names-${inFileName(t.key!)}.json`, catalogue, text: `${JSON.stringify(catalogue, null, 1)}\n`, unassigned: all.length - own.length };
 }
 
 const isText = (x: unknown): x is string => typeof x === 'string';

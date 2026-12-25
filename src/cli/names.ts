@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { allTargets } from '../webview/lib/bindings/data';
-import { catalogueOf, foundText, readCatalogue, readChannels, resolveNames } from '../webview/lib/bindings/names';
+import { catalogueOf, foundText, leftOutText, readCatalogue, readChannels, resolveNames } from '../webview/lib/bindings/names';
 import { plural } from '../webview/lib/routing';
 import { sha256 } from '../webview/lib/sha256';
 import type { Output } from './output';
@@ -19,13 +19,13 @@ export async function namesExport(o: Opened, asked: string, out: Output, file: s
   const recorders = allTargets(o.project).filter((t) => t.kind === 'observer');
   const t = recorders.find((x) => x.id === asked || x.key!.toLowerCase() === asked.toLowerCase());
   if (!t) throw new Refusal(EXIT.usage, `There is no recorder "${asked}". ${recorders.length ? `There is ${recorders.map((x) => `${x.key} (${x.id})`).join(', ')}.` : 'The project has none yet.'}`);
-  const { catalogue, text } = catalogueOf(o.project, t.id);
+  const { catalogue, text, unassigned } = catalogueOf(o.project, t.id);
   const bytes = new TextEncoder().encode(text);
   const state = await out.put(basename(file), bytes);
   const made = { key: 'names', path: basename(file), state, sha256: sha256(bytes), bytes: bytes.length, reason: null };
   return {
-    data: { target: catalogue.target, catalogue: catalogue.sha256, files: [made] },
-    text: [...section('Files', [`${made.path}: ${state}, sha256 ${made.sha256}`]), '', `${plural(Object.keys(catalogue.names).length, 'name')} of ${t.name} in catalogue ${catalogue.sha256}.`],
+    data: { target: catalogue.target, catalogue: catalogue.sha256, unassigned, files: [made] },
+    text: [...section('Files', [`${made.path}: ${state}, sha256 ${made.sha256}`]), '', `${plural(Object.keys(catalogue.names).length, 'name')} of ${t.name} in catalogue ${catalogue.sha256}.`, ...(unassigned ? [leftOutText(unassigned)] : [])],
     counts: {}, fault: false,
   };
 }

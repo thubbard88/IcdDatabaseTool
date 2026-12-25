@@ -24,7 +24,7 @@ A plan is written also when something is wrong. Then `ready` is `false` and `dia
 
 | Part | Holds |
 |---|---|
-| `format`, `formatVersion` | `icd-workbench-connections` and 1 |
+| `format`, `formatVersion` | `icd-workbench-connections` and 2 |
 | `generator` | The version of the workbench that made it |
 | `source` | As in the file for simulation: the baseline with its ID, revision and checksum, or the working copy with the checksum of its content |
 | `simulationFile`, `integration` | The SHA-256 of the file for simulation, and of the targets, signal bindings and configurations |
@@ -32,26 +32,28 @@ A plan is written also when something is wrong. Then `ready` is `false` and `dia
 | `ready` | No connection has an error |
 | `observersReady` | The same for what observers record. It never changes `ready` |
 | `lrus` | Each LRU with what it runs as: `software` with its `target`, `hardware` or `off` |
-| `targets` | The targets that the plan refers to, with `names`: paths are unique in each `lru`, or in the whole `target` |
+| `targets` | The targets that the plan refers to, with `names`: a name is unique in each `lru`, or in the whole `target` |
 | `variables` | What the adapter reads from the software (`access` is `read`) and writes into it (`write`) |
 | `frames` | A frame, or analog channel, that software sends: once, however many receive it, with the variable that fills each field |
-| `deliveries` | One subscription by one path, with its `publisher` and the variables to write from the decoded fields |
+| `deliveries` | One subscription by one frame at one `port`, with its `publisher` and the variables to write from the decoded fields |
 | `external` | A port at which real hardware sends or receives. The bench has to connect it |
 | `observations` | What the recorders that the configuration has on take, see [Observations](#observations) |
-| `diagnostics` | What is wrong or unsure, each with `code`, `level` (`error`, `warning`, `note`, `not-checked`), the `record` it is about and a `message` for a person |
+| `diagnostics` | What is wrong or unsure, see [Diagnostics](#diagnostics): each with `code`, `level` (`error`, `warning`, `note`, `not-checked`), the `record` it is about and a `message` for a person |
 | `notInPlan` | The discretes of the design, which the plan does not hold |
 
 Records refer to each other by their permanent IDs. [connections.schema.json](connections.schema.json) is the JSON schema. All lists are sorted.
 
 ### Variables
 
-The `id` of a variable is the ID of its signal binding. A variable of flight software or of the simulation is part of the design and has none: its `id` is made of target, LRU, signal and subscription. `subscription` is there for a value that is received.
+A variable is the name of one **path**: of a signal in the one `frame` it is sent in, or as it arrives in one `frame` at one `port` by one `subscription`. A signal that reaches an LRU by ARINC 429 and by CAN is two paths, so two variables, and so is one that an LRU sends in two frames. Take the variable that a field or a delivery names by its `id`, and do not look for one by LRU and signal: there can be several. `path` is what the target calls it. For an analog channel, `frame` is the ID of the channel.
+
+The `id` of a variable is the ID of its signal binding. A variable of flight software or of the simulation is part of the design and has none: its `id` is made of target, LRU, signal, subscription, frame and port. `subscription` and `port` are there for a value that is received.
 
 A variable that is read has `toIcd`: ICD value = variable × `scale` + `offset`. One that is written has `fromIcd`: variable = ICD value × `scale` + `offset`. `basis` says where the numbers are from: the `units`, a person (`stated`), the ICD unit `assumed`, or `none` needed. Without `toIcd` or `fromIcd` the conversion could not be worked out, and `diagnostics` says why.
 
 ### Frames and deliveries
 
-A field without `variable` has nothing that fills it. `writes` is empty at real hardware: `external` is true, and no variable is written. `physical` is true when the publisher is real hardware too, so the route is the wiring of the aircraft alone. A receiver with two deliveries of one subscription gets the value by two paths, and the ICD does not say which it takes.
+A field without `variable` has nothing that fills it. `writes` is empty at real hardware: `external` is true, and no variable is written. `physical` is true when the publisher is real hardware too, so the route is the wiring of the aircraft alone. A receiver with two deliveries of one subscription gets the value by two paths, and has a variable for each. Do not write one from the other, also when one path is silent. How the software chooses between them is not in the plan.
 
 `publisher` is the LRU the value comes from. A publisher that is `off` in the configuration does not count: where Routing names several and all but one are off, the route is settled for this configuration, and `frames`, `deliveries` and `external` are those of that one. With several on, the plan has the error `publisher-not-settled` and the delivery names none.
 
@@ -68,18 +70,37 @@ On the wire a value is `elecLow + (value − engLow) × (elecHigh − elecLow) /
 
 ### Observations
 
-A recorder only reads. It adds nothing to `variables`, `frames` or `deliveries`, and its diagnostics have `"observer": true` and leave `ready` alone. Each entry of `observations` is one value of one recorder: `id` is its signal binding, `path` what the recorder calls it, `sample` is `"update"` or `{ "rateHz": n }`, and `fromIcd` takes the ICD value to what is recorded: recorded = ICD value × `scale` + `offset`.
+A recorder only reads. It adds nothing to `variables`, `frames` or `deliveries`, and its diagnostics have `"observer": true` and leave `ready` alone. Each entry of `observations` is one path that one recorder takes, with its `frame`, and at a receiver its `port`: `id` is its signal binding, `path` what the recorder calls it, `sample` is `"update"` or `{ "rateHz": n }`, and `fromIcd` takes the ICD value to what is recorded: recorded = ICD value × `scale` + `offset`.
 
 | `point` | Taken from |
 |---|---|
-| `variable` | `reads`: the variable that the software which runs the LRU has for the value, with its `toIcd`. The LRU has to run as software |
-| `wire` | `transmission`, `frame` and `bus`, or the analog channel with `"channel": true`. The ICD does not show that a recorder is wired there |
+| `variable` | `reads`: the variable that the software which runs the LRU has for the same path, with its `toIcd`. The LRU has to run as software |
+| `wire` | The `frame` of that path, or the analog channel with `"channel": true`, in `transmission` on `bus`. Never another frame that has the signal too. The ICD does not show that a recorder is wired there |
 
 An observer takes the latest value at its own rate, or at each update, with the time and validity of that value. A repeated sample has the time of the first. A source that is stale gives a stale record, never an old value marked fresh. The workbench only writes this down; the [example harness](simulation.md#running-a-connection-plan) shows it.
 
+### Diagnostics
+
+`lru`, `signal`, `subscription`, `frame`, `port` and `target` say what a diagnostic is about, as far as it is about one. These are about paths:
+
+| `code` | `level` | Means |
+|---|---|---|
+| `unbound` | `error`, or `warning` where the interface does not require the value | A path that is needed has no name. That another path of the signal has one does not count |
+| `path-not-assigned` | The same | A path that is needed has no name, and there is one that nobody has assigned to a path. It is said at each such path, and `record` is that one binding: one name to assign, not two that are missing. `warning` without a `frame`: no path waits for the name |
+| `written-twice` | `error` | Two paths write one variable, also two paths of one signal |
+| `set-aside` | `warning` | The path of a name is not in this design. `reason` says why: `lru-gone`, `signal-gone`, `subscription-gone`, `not-sent`, `not-received`, `frame-gone`, `not-carried` (the frame has the signal no longer), `port-gone` or `not-chosen` (in Routing) |
+| `field-twice` | `warning` | The layout has the signal in two places, and the first is meant |
+| `signal-without-unit` | `error` for a number, `warning` for a yes/no or an enumeration | The name states a unit, and the signal has none. A number cannot be converted. A yes/no or an enumeration passes as it is |
+
+A name of flight software or of the simulation that is set aside or not assigned is listed only where its LRU runs as that target. Signal bindings are listed whatever the configuration.
+
+For a recorder that is on, `set-aside` and `path-not-assigned` are errors, unless the binding is optional: nothing else would say that a value is no longer recorded. `observersReady` is then `false`, and `ready` stays as it is.
+
+Only errors make a plan not ready. Warnings do not, and do not change the exit code of the command line, which prints both.
+
 ### What is not in the plan
 
-Discretes are not in the plan. `notInPlan.discretes` names those of the design by their IDs. Nor are symbols, how a receiver chooses between paths, and what the file for simulation lists as not modelled.
+Discretes are not in the plan. `notInPlan.discretes` names those of the design by their IDs. Nor are symbols, how the software of a receiver chooses between the variables of two paths, and what the file for simulation lists as not modelled.
 
 The file for simulation describes the encodings of CAN, CAN FD and ARINC 429 frames only, and of those only where the layout is complete. Its `encoding` is `null` for any other frame, so an adapter does not know which bits to fill. For each such frame that software sends or receives, the warning `frame-not-encoded` says why. Take its layout from the Messages screen of the workbench. These warnings do not change `ready`.
 
@@ -87,4 +108,9 @@ The file for simulation describes the encodings of CAN, CAN FD and ARINC 429 fra
 
 The same design, targets, signal bindings, configuration and version of the workbench give the same bytes. There is no date in the file.
 
-`formatVersion` goes up when a field is removed, renamed or changes its meaning. A new field does not change it, so ignore what you do not know.
+`formatVersion` goes up when a field is removed, renamed or changes its meaning. A new field does not change it, so ignore what you do not know. A reader has to refuse a number that it does not know.
+
+| `formatVersion` | |
+|---|---|
+| 1 | Up to 0.0.28. A variable for each LRU, signal and subscription |
+| 2 | From 0.0.29. A variable for each path: `frame` and `port` in `variables`, `observations` and `diagnostics`, and a delivery has one `port` in place of `ports`. A reader of 1 would find two variables where it expects one |

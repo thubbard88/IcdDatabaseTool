@@ -100,10 +100,10 @@ describe('observers in the resolver', () => {
     expect(one(wire(FTI, ADL, CAS, 'x'), configuration([TM, 'ICD-TGT-999999'])).sort()).toEqual(['target-gone error']);
   });
 
-  it('writes the observations into the plan, which stays of format 1', () => {
+  it('writes the observations into the plan, which is of format 2', () => {
     const p = { ...setup(), signalBindings: THREE(), configurations: [configuration([FTI, TM])] };
     const { plan } = connectionPlan(p, BENCH);
-    expect([plan.formatVersion, plan.observersReady, plan.observations.length]).toEqual([1, true, 3]);
+    expect([plan.formatVersion, plan.observersReady, plan.observations.length]).toEqual([2, true, 3]);
     expect(plan.observations.find((o) => o.path === 'tm_cas')).toMatchObject({ fromIcd: { scale: 1, offset: 0, basis: 'units' }, reads: { path: 'air.cas', toIcd: { basis: 'units' } } });
   });
 });
@@ -125,7 +125,7 @@ describe('a recorder and edits of the design', () => {
   it('asks for a path, keeps the one chosen, and offers those that remain when its frame is deleted', () => {
     const p = twoPaths();
     const b = wire(FTI, ADL, CAS, 'ADC_L_CAS', { alternates: ['OLD'] });
-    expect(codes(run(p, [b], configuration([FTI])))).toEqual(['path-not-chosen error']);
+    expect(codes(run(p, [b], configuration([FTI])))).toEqual(['path-not-assigned error']);
     const chosen = { ...b, via: 'ICD-PHY-0009' };
     expect(run(p, [chosen], configuration([FTI])).observations).toMatchObject([{ frame: 'ICD-PHY-0009-F1', bus: 'ICD-BUS-0099' }]);
 
@@ -133,15 +133,15 @@ describe('a recorder and edits of the design', () => {
     const after = { ...before, records: undefined, realizations: before.realizations.filter((r) => r.id !== 'ICD-PHY-0009') };
     expect(bindingEffect(before, after)).toEqual(['1 signal binding in 1 target will be set aside: Recorder 1. It is kept.']);
     const gone = run(after, [chosen], configuration([FTI]));
-    expect(codes(gone)).toEqual(['via-gone error']);
+    expect(codes(gone)).toEqual(['path-not-assigned error']);
     expect(gone.observations).toEqual([]);
-    // With a configuration and without one the cell says so, and offers the path that remains.
+    // With a configuration and without one the cell says so.
     for (const at of [undefined, runOf(gone, ADL)]) {
       const rows = valueRows(after, 'ADAHRS-L');
       const columns = columnsOf(after);
       const row = rows.find((r) => r.signal.id === CAS)!;
       const cell = cellsOf(after, 'ADAHRS-L', rows, columns, at).get(row.key)![columns.findIndex((c) => c.target === FTI)];
-      expect(cell).toMatchObject({ state: 'problem', note: 'its path is gone', vias: [{ id: 'ICD-PHY-0001', text: 'CAN-A · ICD-PHY-0001-F1' }] });
+      expect(cell).toMatchObject(at ? { state: 'problem', note: 'not assigned to a path' } : { state: 'problem', note: 'its path is gone', vias: [{ id: 'ICD-PHY-0001', text: 'CAN-A · ICD-PHY-0001-F1' }] });
     }
   });
 });

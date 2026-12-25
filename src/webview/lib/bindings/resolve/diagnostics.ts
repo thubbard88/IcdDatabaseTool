@@ -13,8 +13,8 @@ export function collector(): { add: Add; list: () => Diagnostic[] } {
   return {
     add: (d) => {
       const clean = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined)) as unknown as Diagnostic;
-      found.set(JSON.stringify([d.code, d.record, d.lru, d.signal, d.subscription, d.target]), clean);
+      found.set(JSON.stringify([d.code, d.record, d.lru, d.signal, d.subscription, d.frame, d.port, d.target]), clean);
     },
-    list: () => sortedBy(found.values(), (d) => d.lru, (d) => d.signal, (d) => d.subscription, (d) => d.target, (d) => d.code, (d) => d.record),
+    list: () => sortedBy(found.values(), (d) => d.lru, (d) => d.signal, (d) => d.subscription, (d) => d.frame, (d) => d.port, (d) => d.target, (d) => d.code, (d) => d.record),
   };
 }
