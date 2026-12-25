@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import { keptDesign } from '../../src/storage/records';
+import { busesFor, firstBus, firstMessage, lrusFor, messagesFor, NEW_MESSAGE } from '../../src/webview/lib/between/choices';
+import { betweenEdit, planBetween, type Between } from '../../src/webview/lib/between/plan';
+import { editRecords } from '../../src/webview/lib/editRecords';
+import { interfaceRevision } from '../../src/webview/lib/instances/values';
+import { carrierBuses } from '../../src/webview/lib/routing';
+import type { Project } from '../../src/webview/model/types';
+import { FCC, RA, trial, type Options, type Trial } from './fixture';
+
+/* One message between LRUs: which edits follow, in words and as one edit (issue 370, J1 and J3). */
+
+const ask = (t: Trial, from: string, to: string[], bus: string, definition: string): Between => ({ from: t.id(from), to: to.map(t.id), bus: t.bus(bus), what: { definition } });
+const design = (p: Project) => keptDesign(p);
+/** The plan, and the project once it is applied. What was shown is what is there. */
+function made(options: Options, from: string, to: string[], bus: string, what: (t: Trial) => string) {
+  const t = trial(options);
+  const x = ask(t, from, to, bus, what(t));
+  const plan = planBetween(t.p, design(t.p), x);
+  expect(plan.problems).toEqual([]);
+  const { project, result } = editRecords(t.p, betweenEdit(t.p, x));
+  expect(result.problems).toEqual([]);
+  const d = design(project);
+  const message = d.messages.find((m) => m.publisher === x.from && m.definition === plan.definition)!;
+  for (const name of to) expect(carrierBuses(project, message.id, name)).toEqual([bus]);
+  return { ...t, plan, project, after: d, message };
+}
+const refusedFor = (t: Trial, x: Between) => { const plan = planBetween(t.p, design(t.p), x); expect(plan.project).toBe(t.p); return plan.problems; };
+const direction = (d: ReturnType<typeof design>, type: string, port: string) => d.deviceTypes!.find((x) => x.id === type)!.ports.find((x) => x.id === port)?.direction;
+
+describe('the job that took 45 clicks', () => {
+  it('turns both ports, adds the need and assigns the source', () => {
+    const { plan, after, id } = made({}, 'FCC-A', ['RA-1'], 'CAN-B', (t) => t.command);
+    expect(plan.does).toEqual(['FCC-A sends FCC_RA_Cmd 1.0 on CAN-B, through CAN2.', 'RA-1 receives it at CAN1.']);
+    expect(plan.also).toEqual([
+      'Port CAN2 of Flight control computer: from Receive to Bidirectional. FCC-B is of this hardware too.',
+      'Port CAN1 of Radio altimeter: from Transmit to Bidirectional.',
+      'Radio altimeter 1.0 needs FCC_RA_Cmd 1.0 at CAN1.',
+    ]);
+    expect([direction(after, FCC, 'CAN2'), direction(after, RA, 'CAN1')]).toEqual(['Bidirectional', 'Bidirectional']);
+    const own = interfaceRevision(after, after.devices.find((x) => x.id === id('RA-1'))!.interfaceRevision)!;
+    expect(own.inputs).toMatchObject([{ name: 'FCC_RA_Cmd', required: true, ports: ['CAN1'] }]);
+    expect(after.subscriptions).toMatchObject([{ device: id('RA-1'), input: own.inputs[0].id }]);
+  });
+  it('names the other LRUs of shared hardware, and asks nothing new of them', () => {
+    const { plan, after, id } = made({ altimeters: 2 }, 'FCC-A', ['RA-1'], 'CAN-B', (t) => t.command);
+    expect(plan.also).toContain('Port CAN1 of Radio altimeter: from Transmit to Bidirectional. RA-2 is of this hardware too.');
+    expect(plan.also).toContain('Radio altimeter 1.0 needs FCC_RA_Cmd 1.0 at CAN1. It is optional, as RA-2 has this specification too.');
+    expect(after.subscriptions.map((s) => s.device)).toEqual([id('RA-1')]);
+  });
+  it('serves two receivers of one specification with one need', () => {
+    const { plan, after } = made({ altimeters: 2 }, 'FCC-A', ['RA-1', 'RA-2'], 'CAN-B', (t) => t.command);
+    expect(plan.also.filter((x) => x.startsWith('Radio altimeter 1.0 needs'))).toHaveLength(1);
+    expect(after.interfaces[0].revisions[0].inputs).toHaveLength(1);
+    expect(after.subscriptions).toHaveLength(2);
+  });
+});
+
+describe('a released specification', () => {
+  it('of the receiver stays, and only this LRU moves to a new revision', () => {
+    const { plan, after, id, d } = made({ released: true, altimeters: 2 }, 'FCC-A', ['RA-1'], 'CAN-B', (t) => t.command);
+    expect(plan.also).toContain('Radio altimeter 1.0 is released and stays. Revision 1.1 is made from it, and RA-1 moves to it.');
+    expect(plan.also.find((x) => x.startsWith('Port CAN1 of Radio altimeter'))).toMatch(/Radio altimeter 1\.0 is released for it\.$/);
+    const [first, second] = after.interfaces[0].revisions;
+    expect(first).toEqual(d.interfaces[0].revisions[0]);
+    expect(second).toMatchObject({ label: '1.1', state: 'working', basedOn: first.id });
+    expect(['RA-1', 'RA-2'].map((n) => after.devices.find((x) => x.id === id(n))!.interfaceRevision)).toEqual([second.id, first.id]);
+  });
+  it('of the sender stays too, and what it sends keeps its records', () => {
+    const { plan, after, id, d, message } = made({ released: true }, 'RA-1', ['GPWC-1'], 'A429-RA', (t) => t.expected);
+    expect(plan.also).toEqual([
+      'Radio altimeter 1.0 is released and stays. Revision 1.1 is made from it, and RA-1 moves to it.',
+      'Radio altimeter 1.1 sends GPWC_RadioHeightIn 1.0 through A429 TX1.',
+    ]);
+    expect(after.interfaces[0].revisions[0]).toEqual(d.interfaces[0].revisions[0]);
+    expect(after.messages.filter((m) => m.publisher === id('RA-1')).map((m) => m.id)).toEqual([d.messages[0].id, message.id]);
+    expect(after.realizations[0]).toEqual(d.realizations[0]);
+  });
+});
+
+describe('an LRU that is installed without a specification', () => {
+  it('is put on the one of its hardware where all it has fits', () => {
+    const { plan, after, id } = made({ fccDescribed: true }, 'FCC-A', ['RA-1'], 'CAN-B', (t) => t.command);
+    expect(plan.also).toContain('FCC-A is put on Flight control computer 1.0, the specification of its hardware.');
+    const own = after.interfaces.find((x) => x.revisions[0].name === 'Flight control computer')!.revisions[0];
+    expect(after.devices.map((x) => [x.name, x.interfaceRevision === own.id]).filter(([, on]) => on)).toEqual([['FCC-A', true]]);
+    expect(after.messages.filter((m) => m.publisher === id('FCC-A'))).toMatchObject([{ output: own.outputs[0].id }]);
+  });
+  it('stays without where its other messages would fall outside, and still sends', () => {
+    const { plan, after, id } = made({ fccDescribed: true, fccSends: true }, 'FCC-A', ['RA-1'], 'CAN-B', (t) => t.command);
+    expect(plan.also).toContain('FCC-A stays without a specification: 1 of the messages it has does not fit Flight control computer 1.0.');
+    expect(after.devices.find((x) => x.id === id('FCC-A'))!.interfaceRevision).toBeUndefined();
+  });
+});
+
+describe('ARINC 429', () => {
+  it('sends what the receiver waits for, and changes nothing of the receiver', () => {
+    const { plan, after, d } = made({}, 'RA-1', ['GPWC-1'], 'A429-RA', (t) => t.expected);
+    expect(plan.does).toEqual(['RA-1 sends GPWC_RadioHeightIn 1.0 on A429-RA, through A429 TX1.', 'GPWC-1 receives it at A429 RX1, for Radio height.']);
+    expect(plan.also).toEqual(['Radio altimeter 1.0 sends GPWC_RadioHeightIn 1.0 through A429 TX1.']);
+    expect(after.interfaces[1]).toEqual(d.interfaces[1]);
+    expect(after.deviceTypes).toEqual(d.deviceTypes);
+  });
+  it('wires the free port of a receiver that is not on the bus', () => {
+    const { plan } = made({ alone: true }, 'RA-1', ['GPWC-1'], 'A429-RA', (t) => t.expected);
+    expect(plan.also).toContain('Port A429 RX1 of GPWC-1 is wired to A429-RA.');
+  });
+  it('adds a port where none is free, and never turns one', () => {
+    const t = trial({ alone: true });
+    // Its only port is on another line.
+    const other = { ...structuredClone(t.d.buses[1]), id: 'ICD-BUS-0009', name: 'A429-X', code: 'A429-X' };
+    const { project: p } = editRecords(t.p, (d) => ({ design: { ...d, buses: [...d.buses, other], devices: d.devices.map((x) => (x.name === 'GPWC-1' ? { ...x, ports: x.ports.map((y) => ({ ...y, bus: other.id })) } : x)) }, problems: [], notes: [] }));
+    const plan = planBetween(p, design(p), ask(t, 'RA-1', ['GPWC-1'], 'A429-RA', t.expected));
+    expect(plan.problems).toEqual([]);
+    expect(plan.also).toEqual([
+      'Radio altimeter 1.0 sends GPWC_RadioHeightIn 1.0 through A429 TX1.',
+      'Ground proximity warning computer gets a new port A429 RX2, as GPWC-1 has none free for A429-RA. Check that the hardware has it.',
+      'Port A429 RX2 of GPWC-1 is wired to A429-RA.',
+      'Input Radio height of Ground proximity warning computer 1.0 takes GPWC_RadioHeightIn 1.0 at A429 RX2.',
+    ]);
+    const type = design(plan.project).deviceTypes![2];
+    expect(type.ports.map((x) => [x.id, x.direction])).toEqual([['A429 RX1', 'Receive'], ['A429 RX2', 'Receive']]);
+  });
+  it('refuses a second transmitter on a line', () => {
+    const t = trial();
+    expect(refusedFor(t, ask(t, 'FCC-A', ['GPWC-1'], 'A429-RA', t.expected))).toEqual(['A429-RA already has a transmitter, RA-1 A429 TX1. An ARINC 429 bus takes one.']);
+  });
+});
+
+describe('what cannot be done says why, and changes nothing', () => {
+  it('for a message without a packing for the bus', () => {
+    const t = trial();
+    expect(refusedFor(t, ask(t, 'RA-1', ['GPWC-1'], 'A429-RA', t.height))).toEqual(['RA_Height 1.0 has no ARINC 429 packing, so it cannot go on A429-RA. Add one under Descriptions, or choose another bus.']);
+  });
+  it('for a receiver that has it, and for an input with another source', () => {
+    const t = trial();
+    const x = ask(t, 'FCC-A', ['RA-1'], 'CAN-B', t.command);
+    const { project: p } = editRecords(t.p, betweenEdit(t.p, x));
+    expect(planBetween(p, design(p), x).problems).toEqual(['RA-1 receives FCC-A.FCC_RA_Cmd already.']);
+    expect(planBetween(p, design(p), { ...x, from: t.id('FCC-B') }).problems).toEqual(['FCC_RA_Cmd of RA-1 has a source already, FCC-A.FCC_RA_Cmd. Change the source under Receives of RA-1.']);
+  });
+  it('for an LRU that is both, or none', () => {
+    const t = trial();
+    expect(refusedFor(t, ask(t, 'RA-1', ['RA-1'], 'CAN-B', t.command))).toEqual(['RA-1 cannot receive what it sends itself.']);
+    expect(refusedFor(t, ask(t, 'RA-1', [], 'CAN-B', t.command))).toEqual(['Choose the LRU that receives it.']);
+  });
+});
+
+describe('what the form begins with', () => {
+  const at = (t: Trial, from: string, to: string[]) => {
+    const d = design(t.p);
+    const buses = busesFor(t.p, d, t.id(from), to.map(t.id));
+    const bus = t.p.buses.find((b) => b.id === firstBus(buses))!;
+    const groups = messagesFor(t.p, d, t.id(from), to.map(t.id), bus);
+    return { bus: bus.name, groups, message: firstMessage(d, groups, to.map(t.id), bus) };
+  };
+  it('is the bus that both are on, and a new message where nothing is waited for', () => {
+    expect(at(trial(), 'FCC-A', ['RA-1'])).toMatchObject({ bus: 'CAN-B', message: NEW_MESSAGE });
+  });
+  it('is the message that the receiver waits for', () => {
+    const t = trial();
+    const x = at(t, 'RA-1', ['GPWC-1']);
+    expect(x).toMatchObject({ bus: 'A429-RA', message: t.expected });
+    expect(x.groups).toEqual([{ title: 'GPWC-1 waits for', offers: [{ id: t.expected, label: 'GPWC_RadioHeightIn 1.0, for Radio height' }] }]);
+  });
+  it('says beside each LRU what it lacks', () => {
+    const t = trial({ altimeters: 2 });
+    const [on, off] = lrusFor(t.p, design(t.p), 'receive', [t.id('FCC-A')], t.p.buses[0], t.command);
+    expect(on.offers.map((x) => x.label)).toEqual(['RA-1: CAN1 only transmits, no input accepts it yet', 'RA-2: CAN1 only transmits, no input accepts it yet', 'FCC-B']);
+    expect(off).toMatchObject({ title: 'Not on CAN-B', offers: [{ label: 'GPWC-1: needs a new port, no input accepts it yet' }] });
+  });
+});
