@@ -12,6 +12,7 @@ import { editRecords } from '../src/webview/lib/editRecords';
 import { releaseTogether } from '../src/webview/lib/instances/interfaceEdit';
 import { reviseFrom } from '../src/webview/lib/instances/revisions';
 import type { Edited, InstanceDesign, NewId } from '../src/webview/lib/instances/types';
+import { FILES } from '../src/webview/lib/files';
 import { twoPaths } from './lruFirstFixture';
 
 /** The screens of a project that can be read and not edited, and of one whose right comes and goes. */
@@ -102,7 +103,7 @@ const NEW_ROUTES: [Route['screen'], string?, Target?][] = [
   ['connectors', 'FCC-A'], ['software', 'FCC-A'],
   ...wide.records!.definitions.slice(0, 2).map((x): [Route['screen'], undefined, Target] => ['messages', undefined, { definition: x.id }]),
   ['messages', wide.messages[0].id], ['signals', wide.signals[0].id],
-  ['endtoend', 'ADAHRS-L'], ['endtoend', 'FCC-A', { signal: wide.signals[0].id }],
+  ['baselines', FILES], ['endtoend', 'ADAHRS-L'], ['endtoend', 'FCC-A', { signal: wide.signals[0].id }],
 ];
 
 /** Where a control is: its name, and which of that name it is. */
@@ -111,6 +112,10 @@ const stepTo = (e: HTMLElement): Step => { const name = nameOf(e); return [name,
 const at = ([name, nth]: Step) => open().filter((x) => nameOf(x) === name)[nth];
 /** Rows that differ in a number or an LRU are one kind of control. */
 const kind = (to: string, name: string) => `${to} ${name.replace(/\[[^\]]*\]|\d+|ADAHRS-[LCR]|FCC-[A-D]/g, '#')}`;
+/** Buttons that would apply something and are off. A button that brings one in opens a form, so it should be off itself. */
+const applies = () => document.querySelectorAll('.work form fieldset:disabled [type="submit"], .work form fieldset:disabled .btn.primary, .work .as fieldset:disabled .btn.primary').length;
+/** These show what would change, which is worth reading without the right to do it. */
+const PREVIEWS = /^button (Update supplier ICD|Upgrade LRUs)/;
 const LEAVE = /^(Cancel|Back|Close|Discard|Keep it|Do not change|Close the comparison)$/;
 const leaves = (e: Element) => e.tagName === 'BUTTON' && LEAVE.test(e.textContent!.trim());
 
@@ -160,6 +165,7 @@ describe('an account that may only read', () => {
     await mount(WHY, wide);
     const tried = new Set<string>();
     const missed: string[] = [];
+    const opens: string[] = [];
     for (const [to, param, target] of NEW_ROUTES) {
       const visit = (path: Step[], depth: number) => {
         const there = () => { go(to, param, target); return path.every((x) => { const e = at(x); if (e) use(e); return !!e; }); };
@@ -171,7 +177,10 @@ describe('an account that may only read', () => {
           if (!there()) return;
           const e = at(step);
           if (!e) continue;
+          const before = applies();
           use(e);
+          // Not for a fold, which only shows what is there.
+          if (e.tagName === 'BUTTON' && applies() > before && !PREVIEWS.test(step[0])) opens.push(`${to} ${param ?? ''}: ${[...path, step].map((x) => x[0]).join(' > ')}`);
           if (refused() || now.dirty) missed.push(`${to} ${param ?? ''} ${JSON.stringify(target ?? {})}: ${[...path, step].map((x) => x[0]).join(' > ')}`);
           else if (depth > 0 && open().some((x) => !tried.has(kind(to, nameOf(x))))) visit([...path, step], depth - 1);
         }
@@ -180,6 +189,7 @@ describe('an account that may only read', () => {
       expect(document.querySelector('.work h1, .work h2'), `${to} ${param ?? ''}`).not.toBeNull();
     }
     expect(missed).toEqual([]);
+    expect(opens, 'opens a form that cannot be applied').toEqual([]);
     expect(tried.size).toBeGreaterThan(250);
   }, 300_000);
 

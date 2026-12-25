@@ -9,6 +9,7 @@ import { missingParts } from '../../lib/targets';
 import { useProject } from '../../model/store';
 import { Level, Panel } from '../ui';
 import { Withdraw } from '../governed/Withdraw';
+import { Editing } from '../readOnly/Editing';
 
 /** "Compare rates", or "Open in Buses" where the action alone would not say what opens. */
 export const actionText = (t: FindingTarget) => (t.action === 'Open' ? `Open in ${screenLabel(t.screen)}` : t.action);
@@ -42,7 +43,7 @@ function Resolve({ finding: f, target: t, name, onLeave }: { finding: Finding; t
     onLeave(f, t, name);
     beginFix(project, { opening, folder: source.folder }, { screen: 'checks', target: { finding: f.id } }, { ref: { realization, frame, signal, receiver } });
   };
-  return <div style={{ margin: '6px 0 10px' }}><button type="button" className="btn" data-review={name} aria-label={`Resolve step by step: ${t.label}`} onClick={start}>Resolve step by step</button></div>;
+  return <div style={{ margin: '6px 0 10px' }}><Editing><button type="button" className="btn" data-review={name} aria-label={`Resolve step by step: ${t.label}`} onClick={start}>Resolve step by step</button></Editing></div>;
 }
 
 export function Inspector({ project, finding: f, earlier, reviewed, onLeave, onDrop, onTaken }: { project: Project; finding?: Finding; earlier?: Disposition; reviewed: boolean; onLeave: Leave; onDrop: (finding: string) => void; onTaken: (finding: string) => void }) {
