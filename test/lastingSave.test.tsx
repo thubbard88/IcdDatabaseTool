@@ -10,7 +10,13 @@ import type { ToHost, ToWebview } from '../src/storage/messages';
 import { stored } from '../src/storage/names';
 import { historyProblems } from '../src/webview/lib/commits';
 import type { Project } from '../src/webview/model/types';
+import { editDefinition } from '../src/webview/lib/instances/revisions';
+import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import { onTopOf } from '../src/webview/lib/lasting';
+import { keptDesign } from '../src/storage/records';
 import { writeFolder } from './folder';
+import { threeAdcs, type Scenario } from './instances/fixtures';
+import { projectOf } from './instances/project';
 import { checked, jsonRepository, toFiles } from './present';
 import { releasable } from './releaseFixture';
 
@@ -29,6 +35,7 @@ let held: () => Unsaved | undefined;
 let host: SessionHost;
 let running: Promise<unknown>[];
 let now: ReturnType<typeof import('../src/webview/model/store').useProject>;
+let view: import('../src/webview/lib/instances/view').InstanceView;
 
 const repository = () => jsonRepository(dir, { settleMs: 5, replace: async (file, text) => { await onWrite?.(); await replaceFile(file, text); } });
 const onDisk = async () => (await jsonRepository(dir).load())!;
@@ -42,14 +49,15 @@ const describeSignal = (text: string, i = 0) => (p: Project): Project => ({ ...p
 const settled = async () => { await act(async () => { while (running.length) await running.shift(); }); };
 const save = async () => { press('Save'); await settled(); };
 
-async function mount(screenId: 'changes' | 'baselines') {
+async function mount(screenId: 'changes' | 'baselines' | 'devices' | 'messages', target?: import('../src/webview/lib/router').Target) {
   vi.resetModules();
   now = undefined!;
   const { navigate } = await import('../src/webview/lib/router');
   const { ProjectProvider, useProject } = await import('../src/webview/model/store');
   const { Shell } = await import('../src/webview/App');
-  const Spy = () => { now = useProject(); return null; };
-  navigate(screenId);
+  const { useInstances } = await import('../src/webview/model/instances');
+  const Spy = () => { now = useProject(); view = useInstances(); return null; };
+  navigate(screenId, undefined, target);
   render(<ProjectProvider><Spy /><Shell /></ProjectProvider>);
   await waitFor(() => expect(now).toBeTruthy());
   return navigate;
@@ -364,5 +372,185 @@ describe('Confirm release', () => {
     await mount('baselines');
     await settled();
     expect(label(now.project)).toBe('r119 2.4');
+  });
+});
+
+describe('Release of a revision', () => {
+  let s: Scenario;
+  const states = (d: InstanceDesign) => [d.definitions[0], d.interfaces[0]].map((x) => x.revisions[0].state);
+  const stateOnDisk = async () => states(keptDesign((await onDisk()).project as unknown as Project));
+  const shown = () => states(view.design);
+  const rate = (d: InstanceDesign) => d.definitions[0].revisions[0].encodings[0].frames[0].rateHz;
+  const faster = () => view.run((d, newId) => editDefinition(d, d.definitions[0].revisions[0].id, (c) => { c.encodings[0].frames[0].rateHz = 100; return c; }, newId));
+  const openInterface = async () => { await mount('devices', { interface: s.d.interfaces[0].id }); };
+  const releaseIt = () => {
+    press('Release 1.2');
+    const by = screen.getByLabelText('Released by') as HTMLInputElement;
+    if (!by.readOnly) fireEvent.change(by, { target: { value: 'A. Reviewer' } });
+    fireEvent.submit(by.closest('form')!);
+  };
+  const slow = (then?: () => never) => { let go!: () => void; const waits = new Promise<void>((done) => { go = done; }); onWrite = async () => { await waits; then?.(); }; return () => go(); };
+  const elsewhere = () => act(() => void now.update(describeSignal('later')));
+
+  beforeEach(() => {
+    s = threeAdcs({ released: false });
+    rmSync(dir, { recursive: true, force: true });
+    dir = mkdtempSync(join(tmpdir(), 'icd-lasting-'));
+    writeFolder(dir, toFiles(stored(projectOf(s.d))));
+  });
+
+  it('is saved at once with the edits and the definitions it names, and Undo and Discard do not reach it', async () => {
+    await openInterface();
+    act(() => void now.update(describeSignal('mine')));
+    press('Release 1.2');
+    expect(main()).toContain('Confirming saves the project at once, with every unsaved edit in it. A release cannot be undone.');
+    press('Cancel');
+    releaseIt();
+    // Nothing on screen changes before storage has said so.
+    expect(shown()).toEqual(['working', 'working']);
+    await settled();
+    expect(posted.filter((m) => m.type === 'save')).toHaveLength(1);
+    expect(main()).toMatch(/Released (AirData_Status 1\.2 and ADC-500 air data 1\.2|ADC-500 air data 1\.2 and AirData_Status 1\.2), and saved\./);
+    expect([shown(), now.edits, now.dirty]).toEqual([['released', 'released'], 0, false]);
+    expect(await stateOnDisk()).toEqual(['released', 'released']);
+    expect((await onDisk()).project.signals[0].description).toBe('mine');
+    act(() => now.undo());
+    act(() => now.discard());
+    expect(shown()).toEqual(['released', 'released']);
+    let problems: string[] = [];
+    act(() => { problems = faster().problems; });
+    expect(problems.join()).toContain('is released and cannot be changed');
+  });
+
+  it('of a message definition, on its page', async () => {
+    await mount('messages', { definition: s.d.definitions[0].id });
+    releaseIt();
+    await settled();
+    expect(main()).toContain('Released AirData_Status 1.2, and saved.');
+    expect(await stateOnDisk()).toEqual(['released', 'working']);
+  });
+
+  it('that cannot be written releases nothing, keeps the edits, and says why', async () => {
+    await openInterface();
+    act(() => void now.update(describeSignal('mine')));
+    onWrite = () => { throw new Error('disk full'); };
+    releaseIt();
+    await settled();
+    expect(screen.getByRole('form', { name: /^Release ADC-500/ }).textContent).toMatch(/Nothing was released\. .*disk full/);
+    expect([shown(), now.dirty, now.project.signals[0].description]).toEqual([['working', 'working'], true, 'mine']);
+    expect(await stateOnDisk()).toEqual(['working', 'working']);
+    expect(states(keptDesign(held()!.project))).toEqual(['working', 'working']);
+  });
+
+  it.skipIf(process.platform === 'win32')('that may have been stored sends one to the list of revisions', async () => {
+    await openInterface();
+    breaks();
+    releaseIt();
+    await settled();
+    chmodSync(dir, 0o755);
+    expect(main()).toMatch(/It is not known whether the release was stored\. .*Look for it in the list of revisions/);
+  });
+
+  it('releases nothing when somebody else saved meanwhile', async () => {
+    await openInterface();
+    act(() => void now.update(describeSignal('mine')));
+    await other(describeSignal('theirs', 1));
+    releaseIt();
+    await settled();
+    expect(main()).toMatch(/Nothing was released\. The stored files changed meanwhile\. Look at what came in, and then release again\./);
+    expect([shown(), now.project.signals[0].description, now.project.signals[1].description]).toEqual([['working', 'working'], 'mine', 'theirs']);
+    expect(await stateOnDisk()).toEqual(['working', 'working']);
+  });
+
+  it('is waited for when the workbench is closed right after', async () => {
+    await openInterface();
+    const go = slow();
+    releaseIt();
+    const closing = host.closed();
+    go();
+    await act(() => closing);
+    expect([asked, errors, held()]).toEqual([[], [], undefined]);
+    expect(await stateOnDisk()).toEqual(['released', 'released']);
+  });
+
+  it('stays under an edit made elsewhere while it is stored, also when that is saved at closing', async () => {
+    await openInterface();
+    const go = slow();
+    releaseIt();
+    elsewhere();
+    const closing = host.closed();
+    answer = 'Save';
+    go();
+    await act(() => closing);
+    expect(await stateOnDisk()).toEqual(['released', 'released']);
+    expect((await onDisk()).project.signals[0].description).toBe('later');
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps an edit made elsewhere while it is stored, as an edit on top of it', async () => {
+    await openInterface();
+    const go = slow();
+    releaseIt();
+    elsewhere();
+    go();
+    await settled();
+    expect([shown(), now.project.signals[0].description, now.edits, now.dirty]).toEqual([['released', 'released'], 'later', 1, true]);
+    act(() => now.undo());
+    expect([shown(), now.dirty]).toEqual([['released', 'released'], false]);
+    act(() => void now.update(describeSignal('again')));
+    await save();
+    expect(await stateOnDisk()).toEqual(['released', 'released']);
+  });
+
+  it('is not altered by an edit of that revision while it is stored, and says so', async () => {
+    await openInterface();
+    const before = rate(view.design);
+    const go = slow();
+    releaseIt();
+    let problems: string[] = [];
+    act(() => { problems = faster().problems; });
+    expect(problems.join()).toContain('AirData_Status 1.2 is being released, so it was not changed.');
+    expect(bar()).toContain('is being released, so it was not changed');
+    go();
+    await settled();
+    expect([shown(), rate(view.design), now.dirty]).toEqual([['released', 'released'], before, false]);
+    expect(rate(keptDesign((await onDisk()).project as unknown as Project))).toBe(before);
+  });
+
+  it('is not altered by Undo while it is stored, and says so', async () => {
+    await openInterface();
+    act(() => void faster());
+    const go = slow();
+    releaseIt();
+    act(() => now.undo());
+    expect(bar()).toContain('AirData_Status 1.2 is being released, so it was not changed.');
+    expect(rate(view.design)).toBe(100);
+    go();
+    await settled();
+    expect([shown(), rate(view.design), now.dirty]).toEqual([['released', 'released'], 100, false]);
+  });
+
+  it('can be edited again when it was not stored', async () => {
+    await openInterface();
+    const go = slow(() => { throw new Error('disk full'); });
+    releaseIt();
+    go();
+    await settled();
+    let problems: string[] = ['x'];
+    act(() => { problems = faster().problems; });
+    expect(problems).toEqual([]);
+  });
+
+  it('is put back into a project that lacks it, content and all', async () => {
+    await openInterface();
+    const working = now.project;
+    act(() => void faster());
+    const changed = now.project;
+    releaseIt();
+    await settled();
+    for (const behind of [working, changed]) {
+      const d = keptDesign(onTopOf(now.project, behind));
+      expect([states(d), rate(d)]).toEqual([['released', 'released'], 100]);
+    }
   });
 });

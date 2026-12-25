@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { newlyReleased } from '../../src/webview/lib/instances/revisions';
 import type { InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
 import type { InstanceView } from '../../src/webview/lib/instances/view';
 import { inStore } from './withView';
@@ -11,6 +12,12 @@ export function useLocalView(initial: InstanceDesign): InstanceView {
     const newId: NewId = (kind, within) => `${within ? `${within}-` : 'ICD-'}${kind.toUpperCase()}-${900001 + n++}`;
     return {
       design, project: inStore(design),
+      release(edit, done) {
+        const made = edit(design);
+        if (made.problems.length) return done({ ok: false, problems: made.problems });
+        setDesign(made.design);
+        done({ ok: true, names: newlyReleased(design, made.design), project: inStore(made.design) });
+      },
       run(edit) {
         const done = edit(design, newId);
         if (!done.problems.length) setDesign(done.design);

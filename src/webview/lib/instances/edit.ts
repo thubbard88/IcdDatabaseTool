@@ -3,7 +3,8 @@ import { repeatedRecordIds } from './form';
 import type { DefinitionRevision, Edited, InstanceDesign, InterfaceRevision, Note } from './types';
 
 export type AnyRevision = DefinitionRevision | InterfaceRevision;
-export const allRevisions = (d: InstanceDesign): AnyRevision[] => [...d.definitions.flatMap((x): AnyRevision[] => x.revisions), ...d.interfaces.flatMap((x): AnyRevision[] => x.revisions)];
+type Revised = Pick<InstanceDesign, 'definitions' | 'interfaces'>;
+export const allRevisions = (d: Revised): AnyRevision[] => [...d.definitions.flatMap((x): AnyRevision[] => x.revisions), ...d.interfaces.flatMap((x): AnyRevision[] => x.revisions)];
 
 /** What the checksum of a released revision covers: all of it but the state. */
 export const revisionSum = (r: AnyRevision): string => {
@@ -11,21 +12,33 @@ export const revisionSum = (r: AnyRevision): string => {
   return checksum(content);
 };
 
-type Revised = Pick<InstanceDesign, 'definitions' | 'interfaces'>;
 /**
  * Why an edit of a project cannot be taken: it changes a released revision. One that was released since the last save can
  * still be taken back, by Discard, but not changed.
  */
 export function releasedChange(saved: Revised | undefined, before: Revised | undefined, after: Revised | undefined): string | undefined {
   if (!before || !after || (before.definitions === after.definitions && before.interfaces === after.interfaces)) return undefined;
-  const all = (d: Revised): AnyRevision[] => [...d.definitions, ...d.interfaces].flatMap((x): AnyRevision[] => x.revisions);
-  const now = new Map(all(after).map((r) => [r.id, r]));
-  const stored = new Set(saved ? all(saved).filter((r) => r.state === 'released').map((r) => r.id) : []);
-  const wrong = all(before).find((r) => {
+  const now = new Map(allRevisions(after).map((r) => [r.id, r]));
+  const stored = new Set(saved ? allRevisions(saved).filter((r) => r.state === 'released').map((r) => r.id) : []);
+  const wrong = allRevisions(before).find((r) => {
     const next = now.get(r.id);
     return r.state === 'released' && next !== r && (next?.state === 'released' || stored.has(r.id)) && (!next || canonical(next) !== canonical(r));
   });
   return wrong && `${wrong.name} ${wrong.label} is released and cannot be changed. Make a new revision.`;
+}
+
+/**
+ * Why an edit cannot be taken while a release is being stored: it changes a revision that is about to be final. `from`
+ * and `to` are the design without the release and with it.
+ */
+export function releasingChange(from: Revised | undefined, to: Revised | undefined, before: Revised | undefined, after: Revised | undefined): string | undefined {
+  if (!from || !to || !before || !after) return undefined;
+  const was = new Set(allRevisions(from).filter((r) => r.state === 'released').map((r) => r.id));
+  const going = new Set(allRevisions(to).filter((r) => r.state === 'released' && !was.has(r.id)).map((r) => r.id));
+  if (!going.size) return undefined;
+  const now = new Map(allRevisions(after).map((r) => [r.id, r]));
+  const wrong = allRevisions(before).find((r) => going.has(r.id) && canonical(now.get(r.id) ?? null) !== canonical(r));
+  return wrong && `${wrong.name} ${wrong.label} is being released, so it was not changed. Try again once that is done. A released revision is changed by making a new one.`;
 }
 
 /**
