@@ -32,11 +32,10 @@ beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); wi
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('adding a description', () => {
-  it('keeps the form that is open when its own way is pressed again, with the focus in it', () => {
+  it('shows the form of the way alone, with the focus in it', () => {
     show(saved(sampleProject()), 'descriptions', undefined, { show: 'describe' });
-    const way = screen.getByRole('button', { name: 'Start with the part and its ports' });
-    fireEvent.click(way);
-    expect(way.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'Start with the part and its ports' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Import package' })).toBeNull();
     expect(['INPUT', 'SELECT']).toContain(document.activeElement?.tagName);
   });
 });

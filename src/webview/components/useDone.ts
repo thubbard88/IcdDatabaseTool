@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { useProject } from '../model/store';
+import { useCallback, useContext, useState } from 'react';
+import { Ctx } from '../model/store';
 import type { Project } from '../model/types';
 
 /**
@@ -7,10 +7,11 @@ import type { Project } from '../model/types';
  * it would not be true. What is said belongs to the project that is drawn first with it.
  */
 export function useDone(first = ''): [string, (text: string) => void] {
-  const { project } = useProject();
-  const [said, setSaid] = useState<{ text: string; of?: Project } | undefined>(first ? { text: first } : undefined);
-  const gone = !!said?.of && said.of !== project;
-  if (said && !said.of) setSaid({ ...said, of: project });
+  // A table of one LRU is also drawn with no store around it, where nothing can be changed.
+  const project = useContext(Ctx)?.project;
+  const [said, setSaid] = useState<{ text: string; of?: Project | null } | undefined>(first ? { text: first } : undefined);
+  const gone = said?.of !== undefined && said.of !== (project ?? null);
+  if (said && said.of === undefined) setSaid({ ...said, of: project ?? null });
   else if (gone) setSaid(undefined);
   return [said && !gone ? said.text : '', useCallback((text: string) => setSaid(text ? { text } : undefined), [])];
 }

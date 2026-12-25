@@ -34,37 +34,23 @@ const sentBy = (d: InstanceDesign, name: string) => {
 };
 
 describe('the page of an installed LRU', () => {
-  it('names the pinned revision, who shares it, and who owns each field', () => {
+  it('names the pinned revision and who shares it, with no badge', () => {
     open(opened(installed()), 'ADAHRS-L');
     expect(screen.getByText('Step 2 of 4')).toBeTruthy();
     const text = document.body.textContent!;
     expect(text).toContain('Installed LRU of ADAHRS interface, revision 1.0');
     expect(text).toContain('ADAHRS-C and ADAHRS-R share this revision.');
     expect(screen.getByRole('link', { name: 'View description' }).getAttribute('href')).toMatch(/^#\/descriptions\?interface=.*&revision=/);
-    const head = (t: string) => within(table(t)).getAllByRole('columnheader').map((x) => x.textContent);
-    expect(head('Interfaces of ADAHRS-L')).toEqual(expect.arrayContaining(['PortInherited', 'Protocol, direction, ratesInherited', 'ConnectorInstallation only']));
-    expect(head('Interfaces of ADAHRS-L')).toContain('Wired toInstallation only');
-    expect(head('Sends')).toEqual(expect.arrayContaining(['MessageInherited', 'PackingInherited', 'PortInstallation only', 'BusInstallation only']));
-    expect(within(table('Sends')).getAllByText('Configurable here').length).toBe(2);
-  });
-
-  it('marks Supplier and Hardware part by what the LRU type states', () => {
-    const owner = (label: RegExp) => screen.getByText(label, { selector: '.field > span' }).parentElement!.querySelector('.owner')!.textContent;
-    open(opened(installed()), 'ADAHRS-L');
-    // Its type states a manufacturer and a part number.
-    expect(owner(/^Supplier, from the LRU type$/)).toBe('Inherited');
-    expect(owner(/^Hardware part, from the LRU type$/)).toBe('Inherited');
-    for (const l of [/^Name$/, /^Title$/, /^Software part$/]) expect(owner(l)).toBe('Installation only');
-    cleanup();
-    // The type of the FCC states no manufacturer, so the supplier is entered on the LRU.
-    open(opened(installed()), 'FCC-A');
-    expect(owner(/^Supplier$/)).toBe('Installation only');
-    expect(owner(/^Hardware part, from the LRU type$/)).toBe('Inherited');
+    // Nothing is marked as usual: one line says what the mark means, and no column or field has a badge.
+    expect(text).toContain('A value marked set here is of this LRU alone. The description gives the others.');
+    for (const t of ['Interfaces of ADAHRS-L', 'Sends']) expect(within(table(t)).getAllByRole('columnheader').map((x) => x.textContent).join(' ')).not.toMatch(/Inherited|Installation only/);
+    expect(document.body.textContent).not.toMatch(/Configurable here|Installation only/);
   });
 
   it('has the inherited labels in one line, and says the pin once', () => {
     open(opened(installed()), 'ADAHRS-L');
-    expect(within(table('Sends')).getByRole('row', { name: /AirData/ }).textContent).toContain('0206, 0203, 0205, 0213, 0270 · inherited Specified');
+    expect(within(table('Sends')).getByRole('row', { name: /AirData/ }).textContent).toContain('0206, 0203, 0205, 0213, 0270');
+    expect(document.body.textContent).not.toMatch(/· inherited/);
     expect(document.body.textContent!.match(/ADAHRS-C and ADAHRS-R share/g)).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Shared interface' })).toBeNull();
     expect(screen.queryByText(/has the interface/)).toBeNull();
@@ -94,13 +80,14 @@ describe('the page of an installed LRU', () => {
     for (const other of ['ADAHRS-C', 'ADAHRS-R']) expect(sentBy(design, other), other).toEqual(sentBy(before, other));
     const row = () => within(table('Sends')).getByRole('row', { name: /AirData/ }).textContent!;
     // Two rates are sent now, so each says which words it is of.
-    expect(row()).toContain('For label 20625 Hz set here Configured50 Hz Specified');
-    expect(row()).toContain('For label 203, label 205, label 213 and label 27050 Hz · inherited Specified');
+    expect(row()).toContain('For label 20625 Hz set hereUse 50 Hz');
+    expect(row()).toContain('For label 203, label 205, label 213 and label 27050 Hz');
 
     press(`Use 50 Hz for ${frame}`);
     expect(sentBy(design, 'ADAHRS-L')[0].frames[0]).not.toHaveProperty('rateHz');
     expect(design).toEqual(before);
-    expect(row()).toContain('50 Hz · inherited Specified');
+    expect(row()).toContain('50 Hz');
+    expect(row()).not.toContain('set here');
     expect(row()).not.toContain('For label');
   });
 
@@ -111,16 +98,13 @@ describe('the page of an installed LRU', () => {
     for (const x of [...p.records!.interfaces]) for (const o of x.revisions.flatMap((r) => r.outputs)) o.configurable = [];
     open(opened(p), 'ADAHRS-L');
     expect(within(table('Sends')).queryByRole('button', { name: /^Set values/ })).toBeNull();
-    expect(within(table('Sends')).queryByText('Configurable here')).toBeNull();
-    expect(within(table('Sends')).getAllByText('Inherited').length).toBe(4);
   });
 
-  it('of a project without descriptions keeps what it had, with nothing marked as inherited', () => {
+  it('of a project without descriptions keeps what it had, with no word of one', () => {
     open(sampleProject(), 'ADC-1');
     expect(screen.getByText('Step 2 of 4')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'View description' })).toBeNull();
-    expect(screen.queryByText('Inherited')).toBeNull();
-    expect(screen.queryByText('Installation only')).toBeNull();
+    expect(document.body.textContent).not.toContain('set here');
     expect(screen.getByRole('heading', { name: 'Messages' })).toBeTruthy();
   });
 });

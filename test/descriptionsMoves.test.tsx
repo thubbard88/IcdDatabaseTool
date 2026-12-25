@@ -149,7 +149,7 @@ describe('the addresses of LRU types and Interfaces', () => {
     expect(screen.queryByRole('button', { name: 'LRU types' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Interfaces' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Combine LRUs' })).toBeTruthy();
-    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'LRU descriptions' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Descriptions' }));
     expect(currentRoute().screen).toBe('descriptions');
   });
 });

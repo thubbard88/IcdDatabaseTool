@@ -53,6 +53,8 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
   const { type, problems } = readType(head, rows);
   const forDevice = draft.device ? deviceById(project, draft.device) : undefined;
 
+  /** A part that no LRU has and none is being given: nothing is delivered differently, so there is nothing to preview. */
+  const fresh = !before && !forDevice;
   const released = problems.length ? undefined : releasedPorts(project, type);
   const kept = released ? withReason(type, released, reason) : type;
   const result = (p: typeof project) => (forDevice ? installType(saveType(p, kept), forDevice.id, type.id) : saveType(p, kept));
@@ -69,15 +71,19 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
   );
 
   return (
-    <form ref={form} className="callout" aria-label={before ? `Edit ${before.name}` : 'New LRU type'} style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); setTried(true); setReviewing(!problems.length); }}>
+    <form ref={form} className="callout" aria-label={before ? `Edit ${before.name}` : 'New LRU type'} style={{ marginTop: 14 }} onSubmit={(e) => {
+      e.preventDefault(); setTried(true);
+      if (!fresh) setReviewing(!problems.length);
+      else if (!problems.length) { update(result); onApplied?.(type.id); onClose(); }
+    }}>
       {draft.note && <p className="secondary" style={{ marginBottom: 10 }}>{draft.note}</p>}
       <Editing><div className="row" style={{ alignItems: 'flex-end' }}>{field('Name', 'name')}{field('Manufacturer', 'manufacturer')}{field('Part number', 'partNumber')}{field('Revision', 'revision')}</div>
       <PortTable rows={rows} onRows={(next) => { setReviewing(false); setRows(next); }} /></Editing>
       {tried && problems.length > 0 && <div className="error" role="alert" style={{ marginTop: 8 }}>{problems.map((x) => <p key={x}>{x}</p>)}</div>}
       <div className="row" style={{ marginTop: 10 }}>
         <Editing><button type="button" className="btn" onClick={() => { setReviewing(false); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); }}>Add port</button>
-        <button type="button" className="btn" onClick={fill}>Fill blanks from current wiring</button>
-        <button type="submit" className="btn primary">Preview changes</button></Editing>
+        {!fresh && <button type="button" className="btn" onClick={fill}>Fill blanks from current wiring</button>}
+        <button type="submit" className="btn primary">{fresh ? 'Apply' : 'Preview changes'}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
       {impact && (

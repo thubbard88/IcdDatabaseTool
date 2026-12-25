@@ -48,8 +48,10 @@ export function Descriptions({ target }: ScreenProps) {
   // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
   const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
   const form = useRef<HTMLDivElement>(null);
-  /** The way whose form is open. The others are not offered beside it: "Add a description" leads back to them. */
+  /** The way whose form is open. The others are not offered beside it: its Cancel closes it, and "Add a description" offers them all again. */
   const way = adding === 'choose' ? undefined : adding;
+  // The button that was pressed for this way is gone, so the form takes the focus.
+  useEffect(() => { if (way && !form.current?.contains(document.activeElement)) form.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus(); }, [way]);
   const add = (what: Adding | undefined) => leaving(() => setAdding(what), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
   return (
     <Page>
@@ -57,7 +59,7 @@ export function Descriptions({ target }: ScreenProps) {
       <div className="desc-columns">
         <nav className="desc-list" aria-label="LRU descriptions">
           <h2>LRU descriptions</h2>
-          <button type="button" className="btn" aria-expanded={!!adding} onClick={() => add(adding === 'choose' ? undefined : 'choose')}>Add a description</button>
+          <button type="button" className="btn" aria-expanded={!!adding} onClick={() => add(adding ? undefined : 'choose')}>Add a description</button>
           <DescriptionList all={all} open={adding ? undefined : x} onOpen={choose} />
         </nav>
         <div ref={page} tabIndex={-1} className="desc-main">

@@ -72,7 +72,7 @@ export function RouteInspector({ at, notes, editable, locked, onSelect }: {
         ? <Subscription key={`${message.id}/${at.device}`} messageId={message.id} receiver={at.device!} editable={editable} locked={locked} />
         : (
           <>
-            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message. Set one in the matrix, under Edit.</p>}
+            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message. Set one in the matrix{editable ? '' : ', under Edit'}.</p>}
             <Sending project={project} at={at} onSelect={onSelect} />
           </>
         )}

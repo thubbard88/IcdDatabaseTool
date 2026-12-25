@@ -220,7 +220,7 @@ describe('the port table on LRUs, which the setup shares', () => {
     press('Start with the part and its ports');
     type('Name', 'Box');
     press('Add port');
-    press('Preview changes');
+    press('Apply');
     expect(screen.getByText('Give every port an ID.')).toBeTruthy();
   });
 });

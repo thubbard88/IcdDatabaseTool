@@ -95,7 +95,7 @@ describe('an empty project', () => {
   it.each([['Describe an LRU', 'Start with the part and its ports'], ['Use an existing description', 'Import package']])('%s leads to Descriptions with "%s" open, and edits nothing', (action, way) => {
     open('#/philosophy', emptyProject());
     fireEvent.click(within(start()!).getByRole('button', { name: action }));
-    expect(screen.getByRole('button', { name: way }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('heading', { name: way })).toBeTruthy();
     expect(start()).toBeNull();
     expect([store.dirty, store.edits]).toEqual([false, 0]);
   });

@@ -59,6 +59,8 @@
 html:has(.edit-bar) { scroll-padding-bottom: 150px; }
 .edit-bar h3 { font-size: 14px; font-weight: 600; }
 .edit-bar ul { margin: 0; padding-left: 18px; }
+/* While the plan is open the matrix is lower, so that it and the plan are in the window with the names of the columns. */
+:root:has(.edit-bar-list) .matrix-box { max-height: max(220px, calc(100vh - 420px)); }
 .edit-bar-list { max-height: min(190px, 25vh); overflow: auto; border: 1px solid var(--line); }
 .edit-bar-list thead th { position: sticky; top: 0; background: var(--panel); }
 .edit-bar-list .t { overflow: visible; }

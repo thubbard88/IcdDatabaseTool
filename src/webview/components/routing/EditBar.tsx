@@ -58,12 +58,15 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pl
   const behind = useMemo(() => new Set(hidden.map(cellKey)), [hidden]);
   // What changes comes first, then what is refused.
   const rows = useMemo(() => [...(change?.rows ?? [])].sort((a, b) => rank(a) - rank(b)), [change]);
+  // A message has one publisher, so two cells of one message cannot both be it.
+  const picked = [...cells, ...(withHidden ? hidden : [])];
+  const roles = new Set(picked.map((c) => c.messageId)).size < picked.length ? ROLES.filter((r) => r.value !== 'P') : ROLES;
   return (
     <Bar label="Change several roles" onEscape={onCancel}>
       <div className="row" style={{ gap: '8px 16px' }}>
         <h3 aria-live="polite">{plural(shown + hidden.length, 'cell')} selected</h3>
         {/* Nothing is pressed until a role is chosen. */}
-        <ChipGroup<Role | 'x'> label="Set them all to" options={ROLES} value={role ?? 'x'} onChange={(r) => setRole(r as Role)} />
+        <ChipGroup<Role | 'x'> label="Set them all to" options={roles} value={role ?? 'x'} onChange={(r) => setRole(r as Role)} />
         <button type="button" className="btn" onClick={onCancel}>Clear the selection</button>
       </div>
       {hidden.length > 0 && (

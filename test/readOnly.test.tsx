@@ -387,7 +387,7 @@ describe('a right that is taken away', () => {
     }, 'kept_name'],
     ['an ID on a bus', () => {
       go('messages', project.messages[1].id);
-      const box = screen.getAllByRole<HTMLInputElement>('textbox', { name: /^ID on the bus of/ })[0];
+      const box = screen.getAllByRole<HTMLInputElement>('textbox', { name: /^Frame ID of/ })[0];
       act_(() => box.focus());
       return box;
     }, '0x1A'],
