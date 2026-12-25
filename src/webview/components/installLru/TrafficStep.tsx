@@ -1,12 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { alike, encodingFor, fittingEncodings, isSent, lacking, lruField, nameOf, portsFor, portsUsed, readersFor, sendOf, sentBy, sourcesFor, stagedEdits, takeBack, wireKey, withPort, type Choice, type LruForm, type SendForm, type Sent } from '../../lib/installLru';
+import { alike, changePort, encodingFor, fittingEncodings, installProblems, isSent, lacking, lruField, missingPorts, nameOf, newPortsAt, portField, portsFor, portsUsed, readersFor, sendOf, sentBy, sourcesFor, takeBack, toldByPort, wireKey, withAlike, withNewPorts, withPort, withReaders, without, type Choice, type LruForm, type SendForm, type Sent } from '../../lib/installLru';
 import type { InterfaceOutput } from '../../lib/instances/types';
-import { definitionRevision } from '../../lib/instances/values';
-import { installGuide } from '../../lib/installLruSession';
+import { definitionRevision, deviceName } from '../../lib/instances/values';
+import { inputsText } from '../../lib/guided/hardware';
+import { aPort } from '../../lib/newPort';
 import { addressWords } from '../../lib/protocols';
-import { list } from '../../lib/routing';
+import { list, plural } from '../../lib/routing';
 import { Check, Pick, Text } from '../guided/fields';
-import { StagedPanel } from '../guided/StagedPanel';
+import { NewPortLine } from '../guided/NewPortLine';
 import { Panel } from '../ui';
 import type { StepProps } from './InstallLru';
 
@@ -16,9 +17,7 @@ const MANY = 12;
 const toggled = (all: string[], x: string, on: boolean) => (on ? [...all, x] : all.filter((y) => y !== x));
 
 export function TrafficStep(props: StepProps) {
-  const { base, at, draft, edit, editLru, problems } = props;
-  // A new bus is given up in the list of the port that it is for.
-  const added = stagedEdits(draft).filter((e) => e.kind !== 'bus');
+  const { at, draft, editLru, problems } = props;
   const sent = useMemo(() => sentBy(at, draft), [at, draft]);
   return (
     <div className="as-body">
@@ -50,7 +49,6 @@ export function TrafficStep(props: StepProps) {
             </div>
           </Panel>
         ))}
-        {added.length > 0 && <StagedPanel hardware={at.p} staged={added} problems={[]} onRemove={(i) => edit((d) => takeBack(base, d, added[i]))} />}
       </div>
     </div>
   );
@@ -70,7 +68,7 @@ function Clashes({ sent, interfaceName }: { sent: Sent[]; interfaceName: string 
   );
 }
 
-function Output({ at, draft, edit, editLru, problems, lru: l, name, output: o, sent }: StepProps & { lru: LruForm; name: string; output: InterfaceOutput; sent: Sent[] }) {
+function Output({ base, at, draft, edit, editLru, problems, lru: l, name, output: o, sent }: StepProps & { lru: LruForm; name: string; output: InterfaceOutput; sent: Sent[] }) {
   const form = sendOf(l, o.id);
   const set = (part: Partial<SendForm>) => editLru(l.id, (x) => ({ ...x, sends: { ...x.sends, [o.id]: { ...sendOf(x, o.id), ...part } } }));
   const revision = definitionRevision(at.d, o.definition);
@@ -79,6 +77,12 @@ function Output({ at, draft, edit, editLru, problems, lru: l, name, output: o, s
   const can = portsFor(at, l, o);
   const used = portsUsed(at, l, o);
   const mine = sent.filter((s) => s.lru === l && s.output === o);
+  const choices = readersFor(at, draft, sent, l, o);
+  const portsAt = (key: string) => newPortsAt(at, draft, form.readers, key);
+  const lacks = (c: Choice) => lacking(at, draft, sent, l, o, c.key);
+  const deviceOf = (c: Choice) => deviceName(at.d, c.key.split(' ')[0]);
+  const missing = missingPorts(at, draft, sent);
+  const portProblems = installProblems(base, draft)[3];
   const encodingName = (id: string) => {
     const i = revision?.encodings.findIndex((e) => e.id === id) ?? 0;
     const e = revision?.encodings[i];
@@ -133,16 +137,26 @@ function Output({ at, draft, edit, editLru, problems, lru: l, name, output: o, s
           </div>
         ))}
         <Readers
-          choices={readersFor(at, draft, sent, l, o)} chosen={form.readers} title={title} name={name} field={(key) => lruField(l, `reader-${o.id}-${key}`)} onChange={(readers) => set({ readers })}
+          choices={choices.map((c) => ({ ...c, wires: c.wires.filter((w) => !toldByPort(at, portsAt(c.key), w)) }))}
+          chosen={form.readers} title={title} name={name} field={(key) => lruField(l, `reader-${o.id}-${key}`)}
+          onChange={(readers) => edit((d) => withReaders(d, l.id, o.id, readers))} onAlike={(keys) => edit((d) => withAlike(base, d, l.id, o.id, keys))}
           // A free port is taken without being asked, so that leaving it is kept too.
           onWire={(w, on) => edit((d) => ({ ...d, also: { ...d.also, [wireKey(w)]: on ? w.bus : `!${w.bus}` } }))}
-          // Where the delivery itself says which port it needs, nothing is said twice.
-          more={(c) => lacking(at, draft, sent, l, o, c.key).filter((x) => !x.why || !c.detail).map((x) => (
-            <div key={x.bus.id} className="row">
-              <span className={c.reached ? 'muted' : 'warn'}>{x.name} has no free port for {x.bus.name}.{x.why && ` ${x.why}`}</span>
-              {!x.why && <button type="button" className="btn" onClick={() => installGuide.patch({ setup: { device: x.name, protocol: x.bus.protocol } })}>Add a port to {x.name}</button>}
-            </div>
-          ))}
+          mended={(c) => lacks(c).some((x) => !x.why)}
+          more={(c) => <>
+            {portsAt(c.key).map((e) => (
+              <NewPortLine
+                key={portField(e)} project={at.p} device={deviceOf(c)} typeId={e.typeId} port={e.port} bus={at.bus(e.forBus?.id)?.name ?? ''} field={portField(e)} directions={['Receive', 'Bidirectional']} also={inputsText(at.p, e.inputs)}
+                problem={portProblems.find((x) => x.field === portField(e))?.text}
+                onChange={(part) => edit((d) => changePort(d, e, part))} onTakeBack={() => edit((d) => takeBack(base, d, e))}
+              />
+            ))}
+            {/* Where the delivery itself says which port it needs, nothing is said twice. */}
+            {lacks(c).filter((x) => !x.why || !c.detail).map((x) => (x.why ? <p key={x.bus.id} className={c.reached ? 'muted' : 'warn'}>{x.name} has no free port for {x.bus.name}. {x.why}</p>
+              : <button key={x.bus.id} type="button" className="btn" aria-label={x.port ? undefined : `Add ${aPort(x.bus.protocol)} for ${x.bus.name} to ${x.name}`} onClick={() => edit((d) => withNewPorts(base, d, (m) => m.device === x.device && m.bus.id === x.bus.id))}>{x.port ? `Let ${c.label} arrive at ${x.port}` : `Add ${aPort(x.bus.protocol)} for ${x.bus.name}`}</button>))}
+          </>}
+          end={missing.length > 1 && <button type="button" className="btn" onClick={() => edit((d) => withNewPorts(base, d))}>Add {missing.length > 2 ? `all ${missing.length}` : 'both'} missing ports</button>}
+          rest={without(at, choices)}
         />
       </>}
     </section>
@@ -150,19 +164,27 @@ function Output({ at, draft, edit, editLru, problems, lru: l, name, output: o, s
 }
 
 /** LRUs the message reaches come first, then those on its bus that take it at another port, each with the reason. The others are there for wiring that is still to come. */
-export function Readers({ choices, chosen, title, name, field, onChange, onWire, more }: {
+export function Readers({ choices, chosen, title, name, field, onChange, onAlike, onWire, mended, more, end, rest = [] }: {
   choices: Choice[]; chosen: string[]; title: string; name: string; field: (key: string) => string; onChange: (readers: string[]) => void;
+  /** The button that chooses the rest of a kind. Not given: they are only chosen. */
+  onAlike?: (more: string[]) => void;
   /** Where the draft can wire a port of a reader as well. */
   onWire?: (wire: Choice['wires'][number], on: boolean) => void;
   /** What else is said under a reader that is chosen. */
   more?: (c: Choice) => ReactNode;
+  /** `more` offers what delivers it, so that it is not said besides that it cannot be delivered. */
+  mended?: (c: Choice) => boolean;
+  /** Below all of them. */
+  end?: ReactNode;
+  /** LRUs that are not among the choices, as no input of them takes it. */
+  rest?: string[];
 }) {
   const box = (c: Choice) => (
     <div key={c.key}>
       <Check field={field(c.key)} checked={chosen.includes(c.key)} onChange={(on) => onChange(toggled(chosen, c.key, on))}>{c.label}{c.why && <>: <span className="warn">{c.why}</span></>}</Check>
       {chosen.includes(c.key) && (
-        <div className="as-gap" style={{ marginLeft: 24 }}>
-          {!c.reached && <p className="warn">It cannot be delivered. {c.detail ?? `${capital(c.why!)}.`}</p>}
+        <div className="as-gap stack" style={{ marginLeft: 24, gap: 8 }}>
+          {!c.reached && !mended?.(c) && <p className="warn">It cannot be delivered. {c.detail ?? `${capital(c.why!)}.`}</p>}
           {onWire && c.wires.map((w) => <Check key={`${wireKey(w)} ${w.bus}`} field={`${field(c.key)}-wire-${w.port}-${w.bus}`} checked={w.on} onChange={(on) => onWire(w, on)}>{w.text}</Check>)}
           {more?.(c)}
         </div>
@@ -176,12 +198,14 @@ export function Readers({ choices, chosen, title, name, field, onChange, onWire,
   return (
     <fieldset aria-label={`Received by, ${title} from ${name}`}>
       <legend>Received by</legend>
-      {!choices.some((c) => c.reached) && <p className="muted">{!choices.length ? 'No LRU has a free input that accepts it.' : 'As it is wired, it reaches no LRU that can read it.'}</p>}
+      {!choices.some((c) => c.reached) && <p className="muted">{!choices.length ? 'No LRU can read it.' : 'As it is wired, it reaches no LRU that can read it.'}</p>}
       {choices.length > MANY && <input type="search" aria-label={`Find a receiver of ${title} from ${name}`} placeholder="Find an LRU" value={text} onChange={(e) => setText(e.target.value)} />}
       <div className="as-picks">{of('reached').map(box)}</div>
       <div className="as-picks">{of('port').map(box)}</div>
       {away.length > 0 && <details open={!!find || away.length === choices.length || away.some((c) => chosen.includes(c.key)) || undefined}><summary>LRUs that are not on its bus</summary><div className="as-picks">{away.map(box)}</div></details>}
-      {alike(choices, chosen).map((x) => <div key={x.keys[0]} className="as-gap"><button type="button" className="btn" onClick={() => onChange([...chosen, ...x.keys])}>Also {x.input} of {list(x.lrus)}</button></div>)}
+      {alike(choices, chosen).map((x) => <div key={x.keys[0]} className="as-gap"><button type="button" className="btn" onClick={() => (onAlike ? onAlike(x.keys) : onChange([...chosen, ...x.keys]))}>Also {x.input} of {list(x.lrus)}</button></div>)}
+      {end && <div className="as-gap">{end}</div>}
+      {rest.length > 0 && <details className="as-gap"><summary>{plural(rest.length, 'LRU')} without a free input that accepts {title}</summary><p style={{ fontSize: 13 }}>{list(rest)}</p></details>}
     </fieldset>
   );
 }

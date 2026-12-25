@@ -43,9 +43,10 @@ describe('Add message with a definition that is there', () => {
     open(p);
     press('Send an existing definition');
     choose('From LRU', 'ADC-R'); choose('To LRU', 'FCC-3'); choose('Another receiver', 'FCC-4');
-    // The bus that all of them are on, and what the receivers wait for.
+    // The bus that all of them are on. The receivers have no specification that expects something, so the message is chosen.
     expect(shown('Bus')).toBe('CAN-C');
-    expect(shown('Message')).toMatch(/^AirData_Status 1\.2/);
+    expect(shown('Message')).toBe('Choose a message');
+    choose('Message', 'AirData_Status 1.2');
     expect(now.project).toBe(p);
     press('Apply');
     expect(screen.getByRole('heading', { name: /AirData_Status/, level: 1 })).toBeTruthy();

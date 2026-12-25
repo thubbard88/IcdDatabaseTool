@@ -22,7 +22,7 @@ Nothing in it is wrong. Two notes are there on purpose: FCC-1 and FCC-4 do not u
 
 Definitions and interfaces have **revisions**. A *working* revision can be edited, and the edit reaches every LRU that uses it. A *released* one never changes. To change it, make a new revision, and move LRUs to it when you decide to. A release of the project may hold working revisions: it keeps an exact copy, and says how many there are.
 
-LRUs that were installed without the description of their hardware get it on **Descriptions**: open the description and press **Use this specification for…**.
+LRUs that were installed without the description of their hardware get it on **Descriptions**: open the description and press **Use this specification for…**. What they send and read now is added to it, unless you take out the tick. A released revision stays, and the next one is made.
 
 One LRU that is there once needs none of this. Its message has a definition, but you do not have to think about it.
 
