@@ -21,7 +21,7 @@ describe('the one list of screens', () => {
   it('is the six workspaces, each with its screens', () => {
     expect(GROUPS.map((g) => [g.label, namesOf(g)])).toEqual([
       ['Descriptions', ['LRU descriptions', 'LRU types', 'Interfaces']],
-      ['Aircraft', ['Installed LRUs', 'Buses', 'Connectors', 'Discretes', 'Analog I/O', 'Topology']],
+      ['Aircraft', ['Installed LRUs', 'Connections', 'Discretes', 'Analog I/O', 'Topology']],
       ['Catalogue', ['Signals', 'Messages', 'Routing']],
       ['Analysis', ['Health', 'Checks', 'Timing']],
       ['Software', ['Signal bindings', 'Requirements', 'Code']],
@@ -48,7 +48,7 @@ describe('the one list of screens', () => {
     const [about, ...groups] = kids(sidebarTree(sampleProject()).find((n) => n.id === 'screens')!);
     expect(about.open).toEqual({ screen: 'philosophy' });
     expect(groups.map((g) => [g.label, kids(g).map((n) => n.label)])).toEqual(GROUPS.map((g) => [g.label, namesOf(g)]));
-    expect(groups.flatMap((g, i) => kids(g).slice(0, GROUPS[i].screens.length)).map((n) => n.open!.screen)).toEqual(SCREENS.slice(1).map((s) => s.id));
+    expect(groups.flatMap((g, i) => kids(g).slice(0, GROUPS[i].screens.length)).map((n) => n.open!.screen)).toEqual(SCREENS.slice(1).map((s) => s.id).filter((id) => id !== 'connectors'));
   });
 
   it('gives Philosophy the same, by layer', () => {
@@ -65,10 +65,10 @@ describe('the one list of screens', () => {
 describe('the bar', () => {
   it('opens in each group the screen that was last used there', () => {
     open('#/signals');
-    openScreen('Connectors');
+    openScreen('Connections');
     openScreen('Routing');
     fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Aircraft' }));
-    expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Connectors');
+    expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Connections');
     fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Catalogue' }));
     expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Routing');
   });

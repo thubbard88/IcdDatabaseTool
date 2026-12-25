@@ -243,8 +243,8 @@ describe('review queue', () => {
 
   it('opens no other record when the target was deleted, and offers Recheck', () => {
     open();
-    fireEvent.click(screen.getByRole('link', { name: 'Open in Buses: RS422-M1' }));
-    expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Open in Connections: RS422-M1' }));
+    expect(screen.getByRole('link', { name: 'Connections', current: 'page' })).toBeTruthy();
     change((p) => ({ ...p, buses: p.buses.filter((b) => b.name !== 'RS422-M1') }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('This record cannot be opened');
     expect(within(screen.getByRole('main')).getByText('Bus RS422-M1 is not in the project any more.')).toBeTruthy();

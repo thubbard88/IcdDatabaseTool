@@ -99,7 +99,7 @@ describe('returning from a repair', () => {
 
   it('keeps the way back to Checks on a page reached from the repair page', () => {
     open();
-    follow('Open in Buses: RS422-M1');
+    follow('Open in Connections: RS422-M1');
     go('signals', undefined, undefined, true);
     click('Back to Checks');
     expect(said()).toMatch(/Looked at, still open: RS422-M1/);

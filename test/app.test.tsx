@@ -24,7 +24,7 @@ describe('App', () => {
       window.location.hash = '#/buses/A429-TX3';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Connections', current: 'page' })).toBeTruthy();
   });
 
   it('switches screens when a nav link is clicked', () => {
@@ -39,9 +39,9 @@ describe('App', () => {
     vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: () => {} }));
     window.location.hash = '#/messages';
     render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>);
-    openScreen('Buses');
+    openScreen('Connections');
     expect(window.location.hash).toBe('#/messages');
-    expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Connections', current: 'page' })).toBeTruthy();
     openScreen('Signals');
     expect(screen.getByRole('link', { name: 'Signals', current: 'page' })).toBeTruthy();
     vi.unstubAllGlobals();

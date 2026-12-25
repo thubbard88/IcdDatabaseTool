@@ -1,17 +1,16 @@
 import { useState, type ChangeEvent, type CSSProperties } from 'react';
-import type { ScreenProps } from '../App';
-import { Chip, ChipGroup, Columns, KeyValue, Page, PageHead, Panel, PickOne } from '../components/ui';
+import { Chip, ChipGroup, Columns, KeyValue, Panel, PickOne } from '../ui';
 import {
   clearPin, contactIds, duplicateNames, EMPTY_PIN, idRange, importPinsCsv, interfacesOn, lostPins, MAX_CSV_BYTES, place, setPinField, shapeLabel, totalContacts,
-} from '../lib/connectorFace';
-import { connectorLibrary, EMPTY_TYPE_FORM, FAMILIES, FAMILY_GROUP, findType, validateType, type TypeForm } from '../lib/connectorTypes';
-import { portsWithoutPins } from '../lib/pins';
-import { busByName } from '../lib/routing';
-import { shade } from '../lib/shade';
-import { showRecord } from '../lib/router';
-import { useProject } from '../model/store';
-import type { Connector, ConnectorType, PinDef, Project } from '../model/types';
-import { differs, useUnapplied } from '../components/Unapplied';
+} from '../../lib/connectorFace';
+import { connectorLibrary, EMPTY_TYPE_FORM, FAMILIES, FAMILY_GROUP, findType, validateType, type TypeForm } from '../../lib/connectorTypes';
+import { portsWithoutPins } from '../../lib/pins';
+import { busByName } from '../../lib/routing';
+import { shade } from '../../lib/shade';
+import { showRecord } from '../../lib/router';
+import { useProject } from '../../model/store';
+import type { Connector, ConnectorType, PinDef, Project } from '../../model/types';
+import { differs, useUnapplied } from '../Unapplied';
 
 /** Interfaces that are not buses, with their face colours. */
 const EXTRA_IFACES: Record<string, string> = { Power: '#f28b8b', Shield: 'var(--nav)' };
@@ -28,7 +27,8 @@ function ifaceColor(p: Project, iface: string | undefined): string {
 
 const fieldStyle: CSSProperties = { width: '100%', minHeight: 36 };
 
-export function Connectors({ param }: ScreenProps) {
+/** The part of Connections for the connectors and pins of one LRU, with the library of connector types. */
+export function Pins({ param }: { param?: string }) {
   const { project, update } = useProject();
   const lib = connectorLibrary(project);
 
@@ -145,8 +145,7 @@ export function Connectors({ param }: ScreenProps) {
   const customCount = project.connectorTypes.length;
 
   return (
-    <Page>
-      <PageHead title="Connectors and pinout" lede="Give each LRU its connectors, choose a type from the library, then select a pin on the face to define it." />
+    <>
 
       {lost && !project.devices.some((d) => d.id === lost) && <p className="callout warn" role="status">{lost} is not an LRU in this project.{dev && ` ${dev} is shown.`}</p>}
       <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={dev} onChange={pickDevice} />
@@ -320,7 +319,7 @@ export function Connectors({ param }: ScreenProps) {
           </Panel>
         }
       />
-    </Page>
+    </>
   );
 }
 
