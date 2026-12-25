@@ -30,6 +30,8 @@ create role bob login password 'choose-another' in role icd_readers;
 
 **2. Create the tables.** Run **ICD Workbench: Connect to Database** with an account that may create a schema in the database. The workbench says that the tables are not there and offers to create them. If that account must not be used on your computer, choose **Show the SQL** instead, and have the result run by whoever may.
 
+**If a project in this database is to be [governed](cli.md#make-a-project-governed)**, the administrator of the database makes the tables: the same account that will run the script of `icd-workbench govern`. Nobody else gets the right to create anything in the database (`grant create on database`), and the administrator does not take over a schema `icd_workbench` that somebody else made. Whoever makes tables can leave something in them that runs with the rights of the administrator later. The script looks for that and stops, but it cannot look after other statements that the administrator runs there. To be sure that nobody made anything beforehand, use a new database. For tables that somebody else made already, make a new database and copy each project into it with **ICD Workbench: Copy Project**, or have the script look at them: it names the first thing that is not as ICD Workbench makes it.
+
 **3. Give the rights.** Connected to the new database, with the account that created the tables:
 
 ```sql
@@ -158,7 +160,7 @@ The second removes the project for good, with its commits and baselines.
 
 ## Versions
 
-The tables carry a version number in `meta`, and each project one in `projects`. A workbench that is older than either leaves the data alone and says so. When a newer workbench needs newer tables, **ICD Workbench: Connect to Database** offers to update them. This needs the account that created the tables. **Show the SQL** gives the statements to run by hand. Everyone has to update the extension then, so back up first and agree on a time.
+The tables carry a version number in `meta`, and each project one in `projects`. A workbench that is older than either leaves the data alone and says so. When a newer workbench needs newer tables, **ICD Workbench: Connect to Database** offers to update them. This needs the account that created the tables. An administrator does not do it in place of another account, as what that account left on the tables would run with the rights of the administrator. **Show the SQL** gives the statements to run by hand. Everyone has to update the extension then, so back up first and agree on a time.
 
 Targets, signal bindings and configurations came with form 4 of the tables. A database in form 3, from version 0.0.26 or 0.0.27, is opened and saved to as before, by old and new versions alike, until form 4 is needed:
 

@@ -227,7 +227,7 @@ Writes the script with which an administrator of a PostgreSQL database makes a p
 psql -X -v ON_ERROR_STOP=1 -d <database> -f govern.sql
 ```
 
-The script is one transaction. It looks for the project and the account, puts the protection into the database where it is not there yet, looks through every record of the project, and governs it. When anything is not as it has to be, it stops with the reason and changes nothing. With `--check` the script does all of that and takes it back at the end. While it runs, others in the database have to wait.
+The script is one transaction. It looks at the tables and the account, puts the protection into the database where it is not there yet, looks through every record of the project, and governs it. When anything is not as it has to be, it stops with the reason and changes nothing. With `--check` the script does all of that and takes it back at the end. While it runs, others in the database have to wait.
 
 - `--project` is the name of the project in the database, and `--manager` the account of the first project manager. The account has to exist.
 - `--approval` names one approval that a release needs. Give it once for each.
