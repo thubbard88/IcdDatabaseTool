@@ -308,17 +308,18 @@ export function changedBindings(before: Project, after: Project): { aside: Signa
 
 /** At most this many variables are named in a sentence. */
 const NAMED = 6;
-/** The sentences for the preview of an edit. None where it touches no name. */
-export function bindingEffect(before: Project, after: Project): string[] {
+/** The sentences for the preview of an edit, or with `made` for after it. None where it touches no name. */
+export function bindingEffect(before: Project, after: Project, made = false): string[] {
   const { aside: lost, along, variables } = changedNames(before, after);
   const aside = lost.map((x) => x.record);
   const out: string[] = [];
-  if (aside.length) { const x = byTarget(after, aside); out.push(`${x.many} will be set aside: ${x.each}. ${aside.length === 1 ? 'It is' : 'They are'} kept.`); }
-  if (along.length) { const x = byTarget(after, along); out.push(`${x.many} ${along.length === 1 ? 'goes' : 'go'} along to the new place: ${x.each}.`); }
+  const verb = (n: number) => (!made ? 'will be' : n === 1 ? 'was' : 'were');
+  if (aside.length) { const x = byTarget(after, aside); out.push(`${x.many} ${verb(aside.length)} set aside: ${x.each}. ${aside.length === 1 ? 'It is' : 'They are'} kept.`); }
+  if (along.length) { const x = byTarget(after, along); out.push(`${x.many} ${made ? 'went' : along.length === 1 ? 'goes' : 'go'} along to the new place: ${x.each}.`); }
   if (variables.length) {
     const names = variables.map(({ record: m }) => `${m.variable || m.simulation || 'one without a name'} of ${m.device}`);
     const more = names.length - NAMED;
-    out.push(`${plural(names.length, 'software variable')} will be set aside: ${more > 1 ? `${names.slice(0, NAMED).join(', ')} and ${more} more` : list(names)}. ${names.length === 1 ? 'It is' : 'They are'} kept.`);
+    out.push(`${plural(names.length, 'software variable')} ${verb(names.length)} set aside: ${more > 1 ? `${names.slice(0, NAMED).join(', ')} and ${more} more` : list(names)}. ${names.length === 1 ? 'It is' : 'They are'} kept.`);
   }
   return out;
 }

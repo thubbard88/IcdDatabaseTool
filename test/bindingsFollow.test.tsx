@@ -212,6 +212,17 @@ describe('giving an input another source', () => {
     act(() => now.undo());
     expect(setAside(now.project)).toEqual([]);
   });
+
+  it('that takes a source off counts at once, and says afterwards how many it set aside', () => {
+    open(bound(redundantExample(), ['FCC-1', 'FCC-2']), 'devices', 'FCC-1');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Take .* off$/ })[0]);
+    expect(setAside(now.project)).toHaveLength(6);
+    expect(text()).toMatch(/3 [a-z ]+ were set aside: /);
+    expect(text()).toMatch(/3 software variables were set aside: air_1\.\S+ of FCC-1, .*\. They are kept\./);
+    expect(screen.getByRole('link', { name: 'Set aside' })).toBeTruthy();
+    act(() => now.undo());
+    expect(screen.queryByRole('link', { name: 'Set aside' })).toBeNull();
+  });
 });
 
 describe('a subscription that is removed', () => {

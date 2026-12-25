@@ -1,5 +1,6 @@
 import { calledInIds, tag } from '../../storage/requirementCodes';
 import { AddButtons } from '../components/AddButtons';
+import { useNamesAfterEdit } from '../components/bindings/BindingEffect';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { AddBus as AddBusGuided } from '../components/addBus/AddBus';
@@ -235,6 +236,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
   const known = isKnownProtocol(bus.protocol);
   const own = busTypeOf(project, bus.protocol);
   const { update, opening, source } = useProject();
+  const [names, watchNames] = useNamesAfterEdit();
   const uid = useId();
   const inUse = busInUse(project, bus.name);
   const [attaching, setAttaching] = useState(false);
@@ -424,7 +426,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
                 {d.ports.filter((x) => x.bus === bus.name).map((x) => x.name).join(', ')}
               </span>
               <span className="secondary" style={{ flex: '1 1 160px' }}>{deviceRoleText(project, d, bus)}</span>
-              <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Detach ${d.id} from ${bus.name}`} onClick={() => update((p) => detachDevice(p, bus.name, d.id))}>
+              <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Detach ${d.id} from ${bus.name}`} onClick={() => { watchNames(); update((p) => detachDevice(p, bus.name, d.id)); }}>
                 Detach
               </button>
             </li>
@@ -438,6 +440,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
         <p style={{ marginTop: 14, fontSize: 13 }}>
           <Go to="topology" param={bus.name}>See on the connectivity diagram</Go>
         </p>
+        {names}
       </Panel>
     </>
   );
