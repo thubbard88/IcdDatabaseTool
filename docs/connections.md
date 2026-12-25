@@ -2,7 +2,7 @@
 
 The connection plan says, for one configuration, which software variable fills which field of which frame, which variables are written from which frame, how each value is converted, and where real hardware takes part. An adapter for a simulation, a software-in-the-loop or a hardware-in-the-loop bench is configured from it and from the [file for simulation](simulation.md).
 
-**It does not repeat the ICD.** Encodings, rates and what a receiver does with stale or lost data are in the file for simulation, under the same IDs.
+**It does not repeat the ICD.** Encodings, rates and what a receiver does with stale or lost data are in the file for simulation, under the same IDs. [The example harness](simulation.md#running-a-connection-plan) runs a plan with that file.
 
 **Nothing confirms the variables.** Symbols are not checked, and the plan says so in `symbols`. The workbench is not a qualified tool.
 
