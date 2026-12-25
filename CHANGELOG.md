@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 0.0.25
 
 - **Import and export has a page of its own**, one button away from Baselines, Signals, Messages, Devices and Buses. It lists every file that can go in or out, and starts it or leads to where it is made. The exports that were on Baselines and export are there now, and that screen is called Baselines.
 - **Spreadsheets hold message definitions, interfaces and their revisions**, so a project with shared records can be exported and imported as well. A file changes only working revisions. A released one stays as it is, and a file never marks a working revision that the project has as released. See [docs/spreadsheet.md](docs/spreadsheet.md#shared-definitions-and-interfaces).
@@ -10,13 +10,16 @@
 - On Devices, Interfaces, LRU types and Combine LRUs have a row of their own.
 - **Files for simulation, SIL and HIL**: one JSON file with the LRUs, buses, messages, rates, encodings and receivers, for the whole system or one LRU. Code, a release and the command line tool make it. It depends on no simulator and lists what the ICD does not say. See [docs/simulation.md](docs/simulation.md).
 - Import DBC no longer asks for a decision about a message that is left out whatever the answer is.
-- **A form with values that are not applied asks before you leave it**, by the menu, a link, Back and Forward or the side bar: Discard the edits, or Keep editing. Before, what was typed was lost without a word. The steps of a guided workflow keep their draft as before.
+- **A form with values that are not applied asks before you leave it**, by the menu, a link, Back and Forward, the side bar, or the button that opened it or opens another form in its place: Discard the edits, or Keep editing. Before, what was typed was lost without a word. The steps of a guided workflow keep their draft as before.
 - **A project opens on the page that you left**, and the save bar says on every screen how many changed items are not committed.
+- **A large folder shows its project at once, as it was last time**, and is read behind that. The bar at the top says so. You can look around and begin to edit, while save, commit, release and export wait until the folder has been read. For this a picture of the project is kept on your computer, not encrypted. See [docs/operations.md](docs/operations.md#a-large-folder-opens-in-two-steps).
+- Opening a large project holds up the editor for less time: the check of its commit history takes less than half as long.
 - **A signal can be found by its software variable, software requirement or simulation signal**, in the search on Signals and with Find Object. Software has a search over all LRUs.
 - **The Routing matrix shows more at one look**: a letter and a mark in each cell with a legend, and the filters in one row above it. The choice of a role is no longer cut off in the last row.
 - Rows and links on Checks, Routing and Properties name a message and its bus, with the ID beside it.
-- **A form with values that are not applied asks before you leave it**, by the menu, a link, Back and Forward, the side bar, or the button that opened it or opens another form in its place: Discard the edits, or Keep editing. Before, what was typed was lost without a word. The steps of a guided workflow keep their draft as before.
 - **An empty project offers to start with a signal**, on the first page and in the side bar. The ways to start can be hidden, and keep out of the way of a workflow that is open. Add signal lets you name the first LRU where it asks for a publisher.
+- **The hardware step of Add signal takes one visit to each form.** The ports of a new LRU show which fields the route needs, with usual values to choose from. A type that only LRUs of this draft use needs no review of other installations. A receiver without a read rate has a button to set it.
+- A signal is no longer reported as sent faster than required when its specified delay needs that rate.
 - **Ports are added, renamed and removed on the page of an LRU.** Before a port that is wired is removed, you see which messages no longer arrive. Where the ports come from an LRU type, the page says so and opens that type.
 - **The panel of a route in Routing says first why the message does not arrive**, and offers only what mends it, such as attaching the LRU to the bus that carries the message, with the form filled in.
 - **Changes shows a replaced signal as one change**, with the old and the new value of each field that differs, what needs attention, and each LRU once for each path. A comparison with a baseline shows it as one item too.
@@ -39,8 +42,6 @@
 - A finding about a subscription to a message that was deleted names the LRUs that subscribe to it.
 - Add signal: the review also recognizes the findings of a message whose name several LRUs share.
 - "Upgrade LRUs" is now the one name for moving LRUs to another revision of their interface. **Release** stands beside the state of a revision, away from Edit and Remove, because it is final.
-- **The hardware step of Add signal takes one visit to each form.** The ports of a new LRU show which fields the route needs, with usual values to choose from. A type that only LRUs of this draft use needs no review of other installations. A receiver without a read rate has a button to set it.
-- A signal is no longer reported as sent faster than required when its specified delay needs that rate.
 
 ## 0.0.24
 
