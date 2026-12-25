@@ -3,7 +3,7 @@ import { deviceById } from '../lookup';
 import { list } from '../routing';
 import { bindingsOf, valueOf } from './bound';
 import type { Column } from './columns';
-import { isBound, pathIn, takenPaths, written, type Made } from './fill';
+import { isBound, pathIn, pathUsers, written, type Made } from './fill';
 import { setAside } from './follow';
 import { idOf } from './resolve/values';
 import { rowText, valueRows, type ValueRow } from './rows';
@@ -51,11 +51,14 @@ export interface CopyAsked {
 export interface Copy extends Made { was: string }
 export interface Left { what: string; path: string; why: string }
 export interface Collision { path: string; who: string[] }
+/** One path for several values that the resolver allows. `both`: it is read and written, which it warns of. */
+export interface Shared extends Collision { both: boolean }
 export interface CopyPlan {
   made: Copy[];
   left: Left[];
-  /** Paths that would be there twice where a path is used once. With one, nothing is copied. */
+  /** Paths that two values would be written into, which is an error. With one, nothing is copied. */
   twice: Collision[];
+  shared: Shared[];
   /** Values with nothing bound, for which the like LRU has nothing to give. */
   without: number;
 }
@@ -113,15 +116,21 @@ export function copyPlan(p: Project, c: Column, { device, like, find, replace, o
     left.push({ what: p.signals.find((s) => s.id === binding.signalId)?.name ?? binding.signalId, path: binding.path, why: `It is set aside at ${like}: its value is not there.` });
   }
 
-  const taken = takenPaths(p, c, device);
-  const twice = [...new Set(made.map((x) => x.path))].flatMap((path): Collision[] => {
-    const here = made.filter((x) => x.path === path).map((x) => `${device}, ${rowText(x.row)}`);
-    const has = taken.get(path);
-    const who = has ? [has, ...here] : here;
-    return who.length > 1 ? [{ path, who }] : [];
-  });
+  // As the resolver has it: two values written into one path is an error. Several that are read from it is not.
+  const users = pathUsers(p, c, device);
+  const twice: Collision[] = [];
+  const shared: Shared[] = [];
+  for (const path of new Set(made.map((x) => x.path))) {
+    const here = made.filter((x) => x.path === path).map((x) => ({ who: `${device}, ${rowText(x.row)}`, writes: x.row.role === 'Receives', one: x as unknown }));
+    const all = [...(users.get(path) ?? []), ...here];
+    if (all.length < 2) continue;
+    const who = [...new Set(all.map((u) => u.who))];
+    const writers = new Set(all.filter((u) => u.writes).map((u) => u.one)).size;
+    if (writers > 1) twice.push({ path, who });
+    else shared.push({ path, who, both: writers === 1 && all.some((u) => !u.writes) });
+  }
   const without = mine.filter((r) => !isBound(p, c, r) && !made.some((x) => x.row.key === r.key)).length;
-  return { made, left, twice, without };
+  return { made, left, twice, shared, without };
 }
 
 /** The project with the copy made, in one edit. The same project where it is refused or there is nothing to copy. */
