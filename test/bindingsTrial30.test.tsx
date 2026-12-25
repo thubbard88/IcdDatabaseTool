@@ -1,16 +1,21 @@
 // @vitest-environment jsdom
+import { act, cleanup, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
+import { Shell } from '../src/webview/App';
 import { bindingEffect, changedNames, variablesAside } from '../src/webview/lib/bindings/follow';
 import { pathsOfLru } from '../src/webview/lib/bindings/paths';
 import { pendingItems } from '../src/webview/lib/changes';
 import { subscribe } from '../src/webview/lib/designEdits';
 import { impactOf } from '../src/webview/lib/impact';
+import { FILES } from '../src/webview/lib/files';
 import { saveType } from '../src/webview/lib/interfaces';
 import {
   checkedText, connectionsOf, leftOpen, LEAVE, newReplacement, replaced, reviewReplacement, TAKE_OFF, withSuggestions, withType, type ReplaceDraft,
 } from '../src/webview/lib/replaceLru';
+import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
+import { ProjectProvider } from '../src/webview/model/store';
 import type { DeviceType, PortType, Project, SoftwareMapping } from '../src/webview/model/types';
 import { hardware } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
@@ -82,5 +87,15 @@ describe('the impact of a change to the variable of one path', () => {
     // One name for the value became the name of one path, so the other has none any more.
     const { frameId: _f, port: _p, ...bare } = A('a');
     expect(rows([bare], [A('a')])['CAN-A']).toEqual(['Unknown', 'Software']);
+  });
+});
+
+describe('Import and export', () => {
+  it('says that the software CSV is shown before it changes anything', () => {
+    act(() => navigate('baselines', FILES));
+    render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>);
+    expect(document.body.textContent).toContain('CSV file. You choose it on Signal bindings, and see every change before it is applied.');
+    expect(document.body.textContent).not.toContain('without a preview');
+    cleanup();
   });
 });

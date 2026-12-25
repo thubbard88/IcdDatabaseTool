@@ -34,7 +34,7 @@ export function Files() {
           <Way title="Interface package" detail="JSON file with one interface and all it needs, from another project or a supplier. You see every change before it is applied.">
             <Go to="devices" target={{ show: 'interfaces' }} className="btn">Import it on LRUs</Go>
           </Way>
-          <Way title="Software variables of one LRU" detail="CSV file. It is read into the list on Signal bindings at once, without a preview. Undo takes it back.">
+          <Way title="Software variables of one LRU" detail="CSV file. You choose it on Signal bindings, and see every change before it is applied.">
             <Go to="software" target={{ show: 'files' }} className="btn">Choose the LRU on Signal bindings</Go>
           </Way>
         </ul>
