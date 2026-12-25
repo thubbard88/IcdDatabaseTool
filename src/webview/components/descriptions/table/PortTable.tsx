@@ -16,7 +16,7 @@ import { SharedEdit } from '../../instances/SharedEdit';
 import { Editing } from '../../readOnly/Editing';
 import { useUnapplied } from '../../Unapplied';
 import { ENTRY_EDIT, firstMessage } from '../EntryForm';
-import { Grid, type GridColumn, type GridRow } from './Grid';
+import { Grid, type GridCell, type GridColumn, type GridRow } from './Grid';
 
 const WORD: [Col, string, number?][] = [['label', 'Label', 6], ['sdi', 'SDI', 14], ['ssm', 'SSM', 20], ['first', 'First bit', 4], ['last', 'Last bit', 4], ['scale', 'Scale', 9], ['rate', 'Rate (Hz)', 5]];
 const FRAME: [Col, string, number?][] = [['address', 'ID', 8], ['start', 'Start bit', 4], ['width', 'Length', 4], ['scale', 'Scale', 9], ['offset', 'Offset', 7], ['rate', 'Rate (Hz)', 5]];
@@ -80,7 +80,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
   const at = new Map(rows.map((x, i) => [x.key, i]));
   const columns: GridColumn<Col>[] = [...(fresh ? NEW : []), ...(words ? WORD : FRAME)].map(([key, label, width]) => ({ key, label, width, ...(key === 'type' ? { options: TYPES } : {}) }));
   const shownProblem = (row: TableRow, col: Col, value: string) => (tried || value !== '' ? trial.problems[row.key]?.[col] : undefined);
-  const cell = (g: { key: string }, col: Col) => {
+  const cell = (g: { key: string }, col: Col): GridCell => {
     const i = at.get(g.key)!;
     const row = rows[i];
     const { cells, joins } = filled[i];
