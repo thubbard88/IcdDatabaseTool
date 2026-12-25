@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- Releasing a revision of a shared message or an interface saves the project at once and cannot be undone, as releasing a baseline.
+
 ## 0.0.25
 
 - **Import and export has a page of its own**, one button away from Baselines, Signals, Messages, Devices and Buses. It lists every file that can go in or out, and starts it or leads to where it is made. The exports that were on Baselines and export are there now, and that screen is called Baselines.
