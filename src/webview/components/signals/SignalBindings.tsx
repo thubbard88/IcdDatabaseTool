@@ -1,71 +1,78 @@
-import type { Project, SignalBinding, SoftwareMapping, Signal } from '../../model/types';
-import { signalBindingsOf } from '../../lib/bindings/bound';
+import type { Project, SignalBinding, SoftwareMapping } from '../../model/types';
+import { bindingsAt, signalBindingsOf } from '../../lib/bindings/bound';
 import { columnsOf, type Column } from '../../lib/bindings/columns';
-import { pathsOfLru, placeRecords, type NameRecord, type SignalPath, type ValuePaths } from '../../lib/bindings/paths';
+import { pathsByMessage, type SignalPath } from '../../lib/bindings/paths';
 import { pathName } from '../../lib/pathWords';
 import { Go } from '../../lib/router';
 import { list, plural, publishersOf } from '../../lib/routing';
 import type { SignalTrace } from '../../lib/signalCatalogue';
 import { ownUnit } from '../../lib/softwareUnit';
-import { messageById } from '../../lib/lookup';
+import { deviceById, messageById } from '../../lib/lookup';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import './signalPage.css';
 
-/** A name that a record has for this signal, and what stands below it. */
-interface Named { record: NameRecord; name: string; details: string; loose?: boolean }
+/** A name shown in a cell, and what stands below it. `loose` says it names no path, though there are several or somebody said so. */
+interface Named { record: object; name: string; details: string; loose?: boolean }
 
-/** The records that a column reads, and the name and details each one gives. */
-function recordsOf(p: Project, column: Column, signal: Signal) {
-  if (column.key === 'fsw' || column.key === 'simulation') {
-    const fsw = column.key === 'fsw';
-    return {
-      all: p.mappings as readonly NameRecord[],
-      read: (r: NameRecord) => {
-        const m = r as SoftwareMapping;
-        return { name: (fsw ? m.variable : m.simulation) ?? '', details: fsw ? [m.type, ownUnit(signal, m), m.requirement].filter(Boolean).join(', ') : '' };
-      },
-      mine: (_: NameRecord) => true,
-    };
-  }
-  return {
-    all: signalBindingsOf(p) as readonly NameRecord[],
-    read: (r: NameRecord) => { const b = r as SignalBinding; return { name: b.path, details: [b.type, b.unit].filter(Boolean).join(', ') }; },
-    mine: (r: NameRecord) => { const b = r as SignalBinding; return b.target === column.target && (b.field === undefined || b.field === 'value'); },
-  };
+/** One physical path of the signal at one LRU, or the LRU alone where no frame carries it. */
+interface Row { key: string; use: SignalTrace['software'][number]; path?: SignalPath; /** How many paths this value has. */ of: number }
+
+/** The paths of each use of the signal, as the message of the use brings it or takes it. */
+function rowsOf(p: Project, trace: SignalTrace): Row[] {
+  return trace.software.flatMap((use, i): Row[] => {
+    const all = new Map(use.messages.flatMap((m) => pathsByMessage(p, use.device, trace.signal.id, m.id).filter((x) => x.messageId === m.id)).map((x) => [x.key, x]));
+    const paths = [...all.values()];
+    if (!paths.length) return [{ key: `none/${i}`, use, of: 0 }];
+    return paths.map((path) => ({ key: path.key, use, path, of: paths.filter((x) => x.subscriptionId === path.subscriptionId).length }));
+  });
 }
 
-interface Row { key: string; device: string; value: ValuePaths['value']; path?: SignalPath }
+const idsOf = (p: Project, device: string) => { const d = deviceById(p, device); return [device, d?.uid ?? d?.id]; };
 
-/**
- * The names of one column, by row, and those that no row shows. A name at a path is shown there. One that says no path
- * serves every path it could be for, and says that it is not assigned.
- */
-function cellsOfColumn(p: Project, column: Column, signal: Signal, rows: Row[]) {
-  const { all, read, mine } = recordsOf(p, column, signal);
-  const placed = placeRecords(p, all);
-  const isOurs = (r: NameRecord) => r.signalId === signal.id && mine(r) && !!read(r).name;
-  const shown = new Set<NameRecord>();
-  const cells = new Map(rows.map((row) => {
-    const forRow = (r: NameRecord) => (r.device === row.value.lru || r.device === row.value.device.id) && isOurs(r);
-    let found: Named[] = [];
-    if (row.path) {
-      found = (placed.on.get(row.path.key) ?? []).filter(forRow).map((record) => ({ record, ...read(record) }));
-      if (!found.length) {
-        found = placed.off.filter(({ record, place }) => forRow(record) && (place.at === 'several' || place.at === 'unassigned') && place.choices.some((c) => c.key === row.path!.key))
-          .map(({ record }) => ({ record, ...read(record), loose: true }));
-      }
-    } else {
-      // A value that no frame carries has no path to assign a name to.
-      found = placed.off.filter(({ record }) => forRow(record) && record.frameId === undefined && (record.subscriptionId === undefined || record.subscriptionId === row.value.subscription))
-        .map(({ record }) => ({ record, ...read(record) }));
-    }
-    found.forEach((x) => shown.add(x.record));
-    return [row.key, found];
-  }));
-  const left = [...[...placed.on.values()].flat(), ...placed.off.map((x) => x.record)].filter((r) => isOurs(r) && !shown.has(r))
-    .map((record) => ({ record, name: read(record).name, aside: record.frameId !== undefined }));
-  return { cells, left };
+/** The variable of the flight software, or the simulation name, of one row: what signalTrace says of its path. */
+function mappingOf(p: Project, trace: SignalTrace, { use, path }: Row): SoftwareMapping | undefined {
+  const own = path && trace.byPath.find((x) => x.device === use.device && x.subscriptionId === use.subscriptionId && x.path?.key === path.key);
+  return own ? own.mapping : use.mapping;
+}
+
+function cellOf(p: Project, trace: SignalTrace, column: Column, row: Row): Named[] {
+  const s = trace.signal;
+  const { path, use, of } = row;
+  if (column.key === 'fsw' || column.key === 'simulation') {
+    const fsw = column.key === 'fsw';
+    const named = (m: SoftwareMapping, loose: boolean): Named[] => {
+      const name = (fsw ? m.variable : m.simulation) ?? '';
+      return name ? [{ record: m, name, loose, details: fsw ? [m.type, ownUnit(s, m), m.requirement].filter(Boolean).join(', ') : '' }] : [];
+    };
+    const m = mappingOf(p, trace, row);
+    const own = m ? named(m, m.frameId === undefined && of > 1) : [];
+    if (own.length || !path) return own;
+    // One that somebody marked as not assigned serves no path, and is shown where it could be for.
+    return p.mappings.filter((x) => x.unassigned && x.signalId === s.id && idsOf(p, use.device).includes(x.device) && (x.subscriptionId === undefined || x.subscriptionId === path.subscriptionId))
+      .flatMap((x) => named(x, true));
+  }
+  if (!path) return [];
+  const named = (b: SignalBinding, loose: boolean): Named => ({ record: b, name: b.path, loose, details: [b.type, b.unit].filter(Boolean).join(', ') });
+  const here = bindingsAt(p, column.target, path);
+  if (here.length) return here.map((b) => named(b, b.frameId === undefined && of > 1));
+  return signalBindingsOf(p)
+    .filter((b) => b.target === column.target && (b.field === undefined || b.field === 'value') && b.frameId === undefined && b.signalId === s.id && b.device === path.device && b.subscriptionId === path.subscriptionId)
+    .map((b) => named(b, b.unassigned !== undefined || of > 1));
+}
+
+/** The names that no row shows: those whose path is gone, or that no path takes. */
+function unshown(p: Project, trace: SignalTrace, columns: Column[], shown: Set<object>) {
+  const s = trace.signal;
+  return columns.flatMap((column) => {
+    const all: (SoftwareMapping | SignalBinding)[] = column.key === 'fsw' || column.key === 'simulation' ? p.mappings
+      : signalBindingsOf(p).filter((b) => b.target === column.target && (b.field === undefined || b.field === 'value'));
+    return all.filter((r) => r.signalId === s.id && !shown.has(r)).flatMap((r) => {
+      const name = column.key === 'fsw' ? (r as SoftwareMapping).variable : column.key === 'simulation' ? (r as SoftwareMapping).simulation : (r as SignalBinding).path;
+      const device = p.devices.find((d) => d.id === r.device || d.uid === r.device)?.id ?? r.device;
+      return name ? [{ column, name, device, aside: r.frameId !== undefined }] : [];
+    });
+  });
 }
 
 /** Where the signal has a name at each LRU: one row for each physical path, and a column for each target. */
@@ -73,23 +80,22 @@ export function SignalBindings({ trace }: { trace: SignalTrace }) {
   const { project } = useProject();
   const s = trace.signal;
   const columns = columnsOf(project).filter((c) => c.shown(project));
-  const devices = [...new Set(trace.software.map((u) => u.device))];
-  const rows: Row[] = devices.flatMap((device) => pathsOfLru(project, device).filter((v) => v.value.signal.id === s.id).flatMap(({ value, paths }): Row[] =>
-    (paths.length ? paths.map((path) => ({ key: path.key, device, value, path })) : [{ key: value.key, device, value }])));
-  const byColumn = columns.map((c) => ({ column: c, ...cellsOfColumn(project, c, s, rows) }));
-  const fsw = byColumn.find((x) => x.column.key === 'fsw');
-  const named = rows.filter((r) => r.path && fsw?.cells.get(r.key)?.length).length;
-  const paths = rows.filter((r) => r.path).length;
-  const several = (r: Row) => r.value.subscription !== undefined && rows.some((x) => x !== r && x.device === r.device && x.value.key !== r.value.key);
-  const from = (r: Row) => {
-    const message = r.path && messageById(project, r.path.messageId);
-    return message ? list(publishersOf(project, message)) : '';
+  const rows = rowsOf(project, trace);
+  const cells = new Map(rows.map((r) => [r.key, columns.map((c) => cellOf(project, trace, c, r))]));
+  const shown = new Set([...cells.values()].flat(2).map((x) => x.record));
+  const leftOver = unshown(project, trace, columns, shown);
+  const paths = rows.filter((r) => r.path);
+  const fsw = columns.findIndex((c) => c.key === 'fsw');
+  const named = paths.filter((r) => cells.get(r.key)![fsw]?.length).length;
+  /** Who sends what the row receives, where the LRU has the signal in more than one message. */
+  const from = ({ use, path }: Row) => {
+    const message = use.source === undefined && use.messages.length > 1 && path ? messageById(project, path.messageId) : undefined;
+    return message ? list(publishersOf(project, message)) : use.source;
   };
   const linkTo = (device: string, messageId?: string) => ({ to: 'software' as const, param: `${device}~${s.id}`, target: messageId ? { message: messageId } : undefined });
-  const leftOver = byColumn.flatMap(({ column, left }) => left.map((x) => ({ column, ...x, device: project.devices.find((d) => d.id === x.record.device || d.uid === x.record.device)?.id ?? x.record.device })));
 
   return (
-    <Panel title="Signal bindings" note={paths ? `${named} of ${plural(paths, 'path')} with a software variable` : undefined}>
+    <Panel title="Signal bindings" note={paths.length ? `${named} of ${plural(paths.length, 'path')} with a software variable` : undefined}>
       <p className="secondary sp-intro">
         A signal binding is the name a program uses for this signal at one LRU: the variable in its flight software, or the name in a simulation or another target.
         Each row is one physical path of the signal. The names are set on Signal bindings, which each one below opens.
@@ -105,28 +111,29 @@ export function SignalBindings({ trace }: { trace: SignalTrace }) {
             </thead>
             <tbody>
               {rows.map((r) => {
-                const sends = r.value.subscription === undefined;
-                const who = several(r) && from(r);
+                const { device } = r.use;
+                const sends = r.path ? r.path.subscriptionId === undefined : !r.use.roles.includes('Receives');
+                const who = !sends && from(r);
                 return (
                   <tr key={r.key}>
                     <th scope="row">
-                      <Go to="devices" param={r.device}>{r.device}</Go>
+                      <Go to="devices" param={device}>{device}</Go>
                       <div className="muted">{sends ? 'Sends' : 'Receives'}{who ? ` from ${who}` : ''}</div>
                     </th>
                     <td>{r.path ? <span className="mono">{pathName(project, { frameId: r.path.frameId })}</span> : <span className="warn">No frame carries it</span>}</td>
                     <td>{sends ? <span className="muted">Sent, not received</span> : r.path?.portName ?? <span className="muted">—</span>}</td>
-                    {byColumn.map(({ column, cells }) => {
-                      const found = cells.get(r.key)!;
-                      const link = linkTo(r.device, r.path?.messageId);
+                    {columns.map((column, i) => {
+                      const found = cells.get(r.key)![i];
+                      const link = linkTo(device, r.path?.messageId);
                       const unset = column.key === 'fsw' ? 'Not mapped' : 'Not set';
                       return (
                         <td key={column.key}>
                           {found.length === 0 && (
-                            <Go {...link} className={column.needed ? 'warn' : 'muted'} aria-label={`${column.name} for ${s.name} at ${r.device}: ${unset.toLowerCase()}. Open Signal bindings`}>{unset}</Go>
+                            <Go {...link} className={column.needed ? 'warn' : 'muted'} aria-label={`${column.name} for ${s.name} at ${device}: ${unset.toLowerCase()}. Open Signal bindings`}>{unset}</Go>
                           )}
-                          {found.map((x, i) => (
-                            <div key={i}>
-                              <Go {...link} title={`Open ${r.device} signal bindings at ${s.name}`}><span className="mono">{x.name}</span></Go>
+                          {found.map((x, n) => (
+                            <div key={n}>
+                              <Go {...link} title={`Open ${device} signal bindings at ${s.name}`}><span className="mono">{x.name}</span></Go>
                               {x.details && <div className="muted">{x.details}</div>}
                               {x.loose && <div className="warn">Not assigned to a path</div>}
                             </div>

@@ -106,7 +106,7 @@ describe('the page of a signal', () => {
 
   it('says that the sample rate is not set, and leads there', () => {
     const p = sampleProject();
-    render(<ProjectProvider initial={{ ...p, devices: p.devices.map((d) => (d.id === 'FCC-A' ? { ...d, sampling: {} } : d)) }}><Signals param={CAS} /></ProjectProvider>);
+    render(<ProjectProvider initial={{ ...p, devices: p.devices.map((d) => (d.id === 'FCC-A' ? { ...d, sampling: undefined } : d)) }}><Signals param={CAS} /></ProjectProvider>);
     const wait = part('FCC-A', 'Wait until FCC-A reads');
     expect(wait.textContent).toContain('FCC-A has no sample rate, so this wait is not known.');
     expect(within(wait).getByRole('link', { name: 'Set the sample rate of FCC-A: set the sampling of FCC-A' })).toBeTruthy();

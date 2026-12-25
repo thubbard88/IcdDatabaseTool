@@ -20,8 +20,6 @@ export interface CellLine {
   color?: string;
   /** Anchor this line links to. */
   to?: string;
-  /** How many columns the line stands in the middle of, from its own on. The cells after it stay empty. */
-  span?: number;
 }
 export type Cell = string | CellLine | CellLine[];
 
@@ -136,10 +134,9 @@ export class Flow {
     const noteLines = note ? wrap(note, WIDTH / 2, 9, 'bold') : [];
     const titleHeight = (again: boolean) => (title ? Math.max(titleLines(again).length * lead(11), noteLines.length * lead(9)) + 5 : 0);
 
-    const spanned = (i: number, span = 1) => widths.slice(i, i + span).reduce((a, b) => a + b, 0);
     const laid = rows.map(({ cells }) => cells.map((cell, i): Placed[] => {
       const lines: CellLine[] = typeof cell === 'string' ? [{ text: cell }] : Array.isArray(cell) ? cell : [cell];
-      return lines.flatMap((l) => wrap(l.text, spanned(i, l.span) - 2 * PAD, l.size ?? 8.5, l.bold ? 'bold' : 'regular').map((text) => ({ ...l, text, size: l.size ?? 8.5 })));
+      return lines.flatMap((l) => wrap(l.text, widths[i] - 2 * PAD, l.size ?? 8.5, l.bold ? 'bold' : 'regular').map((text) => ({ ...l, text, size: l.size ?? 8.5 })));
     }));
     const heightOf = (lines: Placed[]) => lines.reduce((sum, l) => sum + lead(l.size), 0);
     const rowHeight = (cells: Placed[][]) => Math.max(...cells.map(heightOf)) + PAD + 2;
@@ -164,7 +161,7 @@ export class Flow {
         for (const l of lines) {
           const face = l.bold ? 'bold' : 'regular';
           const w = textWidth(l.text, l.size, face);
-          const x = l.span ? left[i] + (spanned(i, l.span) - w) / 2 : columns[i].right ? left[i] + widths[i] - PAD - w : left[i] + PAD;
+          const x = columns[i].right ? left[i] + widths[i] - PAD - w : left[i] + PAD;
           this.put(x, y + l.size * 0.95, l.text, { size: l.size, face, color: l.color ?? (l.to ? INK.link : INK.text) });
           if (l.to) this.page.link(x, y, w, lead(l.size), l.to);
           y += lead(l.size);
