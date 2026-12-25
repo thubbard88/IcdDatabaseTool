@@ -51,7 +51,7 @@ export function liveRoute(p: Project, messageId: string, receiver: string, on: (
 
 export const busId = (p: Project, name: string): string => busByName(p, name)?.id ?? name;
 /** The ID of a port in its LRU. One that was never saved has none yet, and is called by its name. */
-const portId = (p: Project, e: Endpoint): string => deviceById(p, e.device)?.ports[e.index ?? -1]?.id ?? e.name;
+export const portId = (p: Project, e: Endpoint): string => deviceById(p, e.device)?.ports[e.index ?? -1]?.id ?? e.name;
 export const portsOf = (p: Project, ends: Endpoint[], of: Device): string[] =>
   [...new Set(ends.filter((e) => e.device === of.id).map((e) => portId(p, e)))].sort(compare);
 export const lruOfName = (p: Project, name: string): string => { const d = deviceById(p, name); return d ? idOf(d) : name; };
