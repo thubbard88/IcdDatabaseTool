@@ -20,12 +20,12 @@ function Fixed({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Who made it and what it is. What the LRU type says holds for every installation, so it is shown here and changed there. */
-export function IdentityPanel({ device }: { device: Device }) {
+export function IdentityPanel({ device, note }: { device: Device; /** Who owns what is entered here. */ note?: ReactNode }) {
   const { project, update } = useProject();
   const type = typeOf(project, device);
   const fromType: Partial<Record<DeviceText, string>> = { supplier: type?.manufacturer?.trim() || undefined, hardwarePart: type?.partNumber?.trim() || undefined };
   return (
-    <Panel title="Identity">
+    <Panel title="Identity" note={note}>
       <div className="stack">
         <div>
           <Fixed label="Name"><span className="mono">{device.id}</span></Fixed>
@@ -61,10 +61,10 @@ export function IdentityPanel({ device }: { device: Device }) {
   );
 }
 
-export function PowerPanel({ device }: { device: Device }) {
+export function PowerPanel({ device, note }: { device: Device; note?: ReactNode }) {
   const { update } = useProject();
   return (
-    <Panel title="Power">
+    <Panel title="Power" note={note}>
       <div className="stack">
         {POWER_FIELDS.map(([field, label, hint]) => (
           <Text key={field} label={label} hint={hint} value={device.power?.[field]} onChange={(text) => update((p) => setDevicePower(p, device.id, field, text))} />

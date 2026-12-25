@@ -7,13 +7,14 @@ import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, sho
 import { inTurn } from '../../lib/instances/sharedEdit';
 import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
-import { sentFigure } from '../../lib/origin';
-import { configurable, definitionRevision, deviceName, deviceOf, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
+import { sentFigure, specifiedFigure } from '../../lib/origin';
+import { frameName } from '../../lib/frames';
+import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { rateOn } from '../../lib/rateOn';
 import { Go, type Target } from '../../lib/router';
 import { arrivalAt, sourceText } from '../../lib/routeCause';
-import { busScreen, list } from '../../lib/routing';
+import { busScreen, list, plural } from '../../lib/routing';
 import { leaving } from '../../lib/openEdits';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
@@ -22,6 +23,7 @@ import { Problems } from './Revisions';
 import { InstallationValues } from './InstallationValues';
 import { UpgradeReview } from './UpgradeReview';
 import { SourcedValue } from './SourcedValue';
+import { Owner } from '../installed/Owner';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
 
@@ -40,7 +42,6 @@ export function Installation({ view, project, device, target }: { view: Instance
   if (!x || x.interfaceRevision === undefined) return null;
   const name = deviceName(design, device);
   const owner = design.interfaces.find((i) => i.revisions.some((r) => r.id === own?.id));
-  const type = design.deviceTypes?.find((t) => t.id === x.typeId);
 
   const tell = (text: string) => { setSaid(text); setFailed([]); line.current?.focus(); };
   const run: Run = (edit, text) => {
@@ -53,7 +54,7 @@ export function Installation({ view, project, device, target }: { view: Instance
   return (
     <>
       <Panel
-        title={own && owner ? <Go to="devices" target={{ interface: owner.id, revision: own.id }}>Interface {own.name} {own.label}</Go> : 'Interface'} note={type?.name}
+        title="This installation"
         actions={owner && owner.revisions.length > 1 && <button type="button" className="btn" aria-expanded={upgrading} onClick={() => setUpgrading(!upgrading)}>Upgrade LRUs</button>}
       >
         <div className="stack">
@@ -62,6 +63,7 @@ export function Installation({ view, project, device, target }: { view: Instance
           {own?.state === 'working' && <p className="secondary">{own.label} is a working revision. An edit of it changes every LRU that uses it.</p>}
           <div className="row">
             <span>{x.redundancy ? <>Redundancy group {x.redundancy.group}, channel {x.redundancy.channel}</> : <span className="muted">In no redundancy group</span>}</span>
+            <Owner by="installation" />
             <button type="button" className="btn" aria-expanded={labelling} onClick={() => leaving(() => setLabelling(!labelling), 'group')}>{x.redundancy ? 'Change group' : 'Set group'}</button>
           </div>
           {labelling && <GroupForm key={name} device={x} onCancel={() => setLabelling(false)} onSet={(to) => { if (run((d) => setRedundancy(d, device, to), 'Group changed.')) setLabelling(false); }} />}
@@ -69,6 +71,7 @@ export function Installation({ view, project, device, target }: { view: Instance
           {upgrading && owner && <UpgradeReview view={view} interfaceId={owner.id} devices={[device]} onCancel={() => setUpgrading(false)} onDone={(text) => { setUpgrading(false); tell(text); }} />}
         </div>
       </Panel>
+      {/* Receives (T11) takes the place of Needs, and signal bindings (T12) go under each message of Sends and of Receives. */}
       <Sends view={view} project={project} device={device} run={run} target={target} />
       <Needs view={view} project={project} device={device} run={run} />
     </>
@@ -116,17 +119,17 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
   return (
     <Panel title="Sends">
       <div ref={arrival} tabIndex={-1} className="scroll-x">
-        <table className="t" aria-label="Sends" style={{ minWidth: 560 }}>
-          <thead><tr><th scope="col">Message</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
+        <table className="t" aria-label="Sends" style={{ minWidth: 640 }}>
+          <thead><tr><th scope="col">Message</th><th scope="col">Packing<Owner by="inherited" /></th><th scope="col">Port<Owner by="installation" /></th><th scope="col">Bus<Owner by="installation" /></th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={6} className="muted">Its interface has no outputs.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={7} className="muted">Its interface has no outputs.</td></tr>}
             {rows.map(({ message: m, output, transmission: r }: Sent, i) => {
               if (!m) {
                 const what = definitionRevision(design, output!.definition)?.name ?? output!.definition;
                 return (
                   <tr key={output!.id}>
                     <th scope="row">{what}</th>
-                    <td colSpan={5}><div className="row"><span className={output!.required ? 'error' : 'muted'}>{output!.required ? 'Required, and not published' : 'Optional, not published'}</span>
+                    <td colSpan={6}><div className="row"><span className={output!.required ? 'error' : 'muted'}>{output!.required ? 'Required, and not published' : 'Optional, not published'}</span>
                       <button type="button" className="btn" aria-label={`Publish ${what}`} onClick={() => run((d, newId) => publishOutput(d, device, output!.id, newId), `Publishes ${what}. It is on no bus yet.`)}>Publish</button></div></td>
                   </tr>
                 );
@@ -152,12 +155,13 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
                   </th>
                   {r ? (
                     <>
-                      <td>{from ?? (wired.length ? list(wired) : <span className="error">Not wired</span>)}{from !== undefined && !wired.includes(from) && <div className="error">Not wired to this bus</div>}</td>
+                      <td><Packing view={view} transmission={r} /></td>
+                      <td>{from ?? (wired.length ? list(wired) : <span className="error">Unconnected</span>)}{from !== undefined && !wired.includes(from) && <div className="error">Not wired to this bus</div>}</td>
                       <td>{bus ? <Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go> : <span className="error">{r.bus} (does not exist)</span>}</td>
                       <td><Value view={view} transmission={r} setting="address" run={run} /></td>
                       <td>{r.frames.length ? <Value view={view} transmission={r} setting="rate" run={run} /> : bus ? rateOn(project, m.id, bus.name) : ''}</td>
                     </>
-                  ) : <td colSpan={4} className="warn">On no bus yet. <Go to="messages" param={m.id}>Put it on one</Go></td>}
+                  ) : <td colSpan={5} className="warn">On no bus yet. <Go to="messages" param={m.id}>Put it on one</Go></td>}
                   <td><Receivers project={project} messageId={m.id} transmission={r} /></td>
                 </tr>
               );
@@ -170,7 +174,16 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
   );
 }
 
-/** A value with where it is from. One that is set here can be taken back. */
+/** The frames or words that the message is sent in, as its description packs them. */
+function Packing({ view: { design }, transmission: r }: { view: InstanceView; transmission: Transmission }) {
+  const m = messageOf(design, r.messageId);
+  const encoding = m && definitionRevision(design, m.definition)?.encodings.find((e) => e.id === r.encodingId);
+  if (!encoding) return <span className="muted">Not stated</span>;
+  const word = design.buses.find((b) => b.id === r.bus)?.protocol === 'ARINC 429' ? 'word' : 'frame';
+  return <>{encoding.name && <div>{encoding.name}</div>}<div className="muted">{plural(r.frames.length, word)}</div></>;
+}
+
+/** A value with where it is from. One that is set here can be taken back. Where an LRU has several, each says which frames it is of. */
 function Value({ view, transmission: r, setting, run }: { view: InstanceView; transmission: Transmission; setting: 'address' | 'rate'; run: Run }) {
   const { design } = view;
   const m = messageOf(design, r.messageId);
@@ -179,24 +192,37 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
   const values = shownOf(design, r, setting === 'address' ? 'address' : 'rateHz');
   if (!values.length) return <span className="muted">None</span>;
   const bus = design.buses.find((b) => b.id === r.bus);
-  return values.map((v) => {
-    const figure = sentFigure(design, r, r.frames.find((f) => f.id === v.frames[0])!, setting, bus);
-    return (
-      <div key={v.frames[0]}>
-        {/* The address is shown as stored: frames that are told apart by their label only are one row here. */}
-        <SourcedValue figure={setting === 'address' ? { ...figure, text: v.value } : figure} mono={setting === 'address'} refused={v.from === 'installation' && !allowed} />
-        {v.from === 'installation' && v.inherited !== undefined && (
-          <>
-            <div className="muted">{from?.name} {from?.label} has {v.inherited}</div>
-            <button
-              type="button" className="btn inst-small" aria-label={`Use ${v.inherited} for ${v.frames.join(', ')}`}
-              onClick={() => run(inTurn(v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
-            >Use {v.inherited}</button>
-          </>
-        )}
-      </div>
-    );
-  });
+  const frameOf = (id: string) => r.frames.find((f) => f.id === id)!;
+  const named = (id: string) => { const whole = effectiveFrame(design, r, frameOf(id)); return (whole && frameName(bus, whole)) || id; };
+  const refused = values.some((v) => v.from === 'installation') && !allowed;
+  return (
+    <>
+      {values.map((v) => {
+        const figure = sentFigure(design, r, frameOf(v.frames[0]), setting, bus);
+        const specified = specifiedFigure(design, r, frameOf(v.frames[0]), setting, bus);
+        return (
+          <div key={v.frames[0]}>
+            {/* The addresses of several frames are told apart by themselves. A rate is not. */}
+            {setting === 'rate' && values.length > 1 && <div className="muted">For {list(v.frames.map(named))}</div>}
+            {/* The address is shown as stored: frames that are told apart by their label only are one row here. */}
+            <SourcedValue figure={setting === 'address' ? { ...figure, text: v.value } : figure} mono={setting === 'address'} refused={v.from === 'installation' && !allowed} />
+            {v.from === 'installation' && (
+              <>
+                <div><SourcedValue figure={specified.text === undefined ? specified : { ...specified, text: v.inherited ?? specified.text }} mono={setting === 'address'} /></div>
+                {v.inherited !== undefined && (
+                  <button
+                    type="button" className="btn inst-small" aria-label={`Use ${v.inherited} for ${v.frames.join(', ')}`}
+                    onClick={() => run(inTurn(v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
+                  >Use {v.inherited}</button>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })}
+      {!refused && <div><Owner by={allowed ? 'configurable' : 'inherited'} /></div>}
+    </>
+  );
 }
 
 function Needs({ view, project, device, run }: PartProps) {

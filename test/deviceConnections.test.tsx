@@ -99,7 +99,7 @@ describe('the drawing', () => {
   it('shows a port that is not wired, an error with its reason, and which redundant LRU is which', () => {
     const p = wired(redundantExample(), 'FCC-2', (d) => d.ports.map((x, i) => (i ? x : { ...x, bus: '' })));
     show(p, 'FCC-2');
-    expect(text()).toContain('CAN1Not wired');
+    expect(text()).toContain('CAN1Unconnected');
     expect(text()).toContain('ADC, channel C');
     const lost = within(screen.getByRole('group', { name: 'Not delivered' }));
     expect(lost.getByRole('heading').textContent).toBe('Not delivered: 1 message to 1 LRU');

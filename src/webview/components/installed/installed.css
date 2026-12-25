@@ -1,0 +1,6 @@
+/* The page of one installed LRU: who owns each field. The words carry the meaning, the colour only helps. */
+.owner { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.4; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); text-transform: none; letter-spacing: normal; white-space: nowrap; }
+.owner.configurable { color: var(--accent); border-color: var(--accent); }
+.owner.installation { color: var(--text); border-style: dashed; }
+th > .owner { display: table; margin-top: 2px; }
+.pinned { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; font-size: 13px; }

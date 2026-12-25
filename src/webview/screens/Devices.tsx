@@ -13,6 +13,9 @@ import { NewDevice } from '../components/devices/NewDevice';
 import { Rename } from '../components/Rename';
 import { useArrival } from '../components/useArrival';
 import { Installation } from '../components/instances/Installation';
+import { Owner } from '../components/installed/Owner';
+import { Pinned } from '../components/installed/Pinned';
+import { StepOf } from '../components/workflow/StepOf';
 import { Interfaces } from '../components/instances/Interfaces';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { OneTypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
@@ -169,14 +172,18 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
   return (
     <Page>
       <div>
+        <StepOf step={2} />
         <p className="mono muted" style={{ marginBottom: 6 }}>{device.uid ?? id}</p>
-        <PageHead title={id} whole lede={`${device.title ? `${device.title}. ` : ''}What it is connected to, its ports, what it sends and receives, its power, and the hardware and software it is defined against.`}>
+        <PageHead title={id} whole lede={`${device.title ? `${device.title}. ` : ''}${pinned
+          ? 'One unit in this aircraft. Each part says what it inherits from the description, what may be set here and what exists only here.'
+          : 'What it is connected to, its ports, what it sends and receives, its power, and the hardware and software it is defined against.'}`}>
           <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
           <button type="button" className="btn" title="Give it other hardware, and see what that does to every connection first" onClick={() => beginReplace(project, { opening, folder: source.folder }, device)}>Replace {id}</button>
           <button type="button" className="btn" title="Make other LRUs of this kind installations of one interface with it" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices', param: device.uid ?? id }, device.uid)}>Combine {id} with others</button>
           <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button>
         </PageHead>
       </div>
+      {pinned && <Pinned design={instances.design} device={device.uid!} />}
       {said}
       {asking === 'rename' && <Rename kind="devices" name={id} onCancel={() => { setAsking(undefined); renameButton.current?.focus(); }} onRename={renamed} />}
       {asking === 'delete' && <DeleteDevice view={instances} device={device} onCancel={() => setAsking(undefined)} onDeleted={(left) => { onDone({ id, made: false, left }); navigate('devices'); }} />}
@@ -185,7 +192,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
           <>
             <Connections device={device} />
             <InterfacePanel
-              key={id} device={device} port={port} target={target} onDefine={define}
+              key={id} device={device} port={port} target={target} owned={pinned} onDefine={define}
               onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
             />
             {draft && <OneTypePanel draft={draft} onClose={() => setDraft(undefined)} />}
@@ -232,8 +239,8 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
         }
         aside={
           <>
-            <IdentityPanel key={`identity-${id}`} device={device} />
-            <Panel title="Sampling">
+            <IdentityPanel key={`identity-${id}`} device={device} note={pinned && <Owner by="installation" />} />
+            <Panel title="Sampling" note={pinned && <Owner by="installation" />}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <label className="field">
                   <span>Sampling method</span>
@@ -263,7 +270,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
               <p className="muted" style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>One setting covers the whole LRU. If several tasks read received data at different rates, enter the rate of the task that uses the signal of interest: the others are not modelled.</p>
               <div style={{ marginTop: 8, fontSize: 13 }}><Go to="timing">End-to-end delay</Go></div>
             </Panel>
-            <PowerPanel key={`power-${id}`} device={device} />
+            <PowerPanel key={`power-${id}`} device={device} note={pinned && <Owner by="installation" />} />
             <Panel title="Status">
               <KeyValue
                 rows={[
