@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AskLeave } from '../src/webview/components/Unapplied';
 import { SaveBar } from '../src/webview/components/SaveBar';
 import { columnMarks, runsAs } from '../src/webview/lib/bindings/configurations';
 import { integrationChecksum } from '../src/webview/lib/bindings/data';
@@ -203,6 +204,26 @@ describe('Configurations', () => {
     expect(status()).toBe('Choose or make a configuration');
     fireEvent.click(dialog().getByRole('button', { name: 'Undo' }));
     expect(byName(now, 'Three')).toBeTruthy();
+  });
+
+  it('asks before a name that is typed and not made into a configuration is lost', () => {
+    render(<ProjectProvider initial={withTargets().p}><Spy /><Software param="FCC-A" /><AskLeave /></ProjectProvider>);
+    open();
+    const type = () => fireEvent.change(screen.getByLabelText('Name of a new configuration'), { target: { value: 'Half' } });
+    const close = () => fireEvent.click(button('Close'));
+    type();
+    close();
+    fireEvent.click(button('Keep editing'));
+    expect((screen.getByLabelText('Name of a new configuration') as HTMLInputElement).value).toBe('Half');
+    fireEvent.click(button('Make configuration'));
+    close();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    open();
+    type();
+    close();
+    fireEvent.click(button('Discard the edits'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(now.configurations).toHaveLength(1);
   });
 
   it('can only be looked at where the data is from a newer version', () => {

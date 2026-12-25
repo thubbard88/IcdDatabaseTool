@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { choiceName, choices, lruEntries, observerEntries, targetGone, withSetting, type Choice } from '../../lib/bindings/configurations';
 import { addConfiguration, changeConfiguration, removeConfiguration, type Edited } from '../../lib/bindings/edit';
+import { applied, leaving } from '../../lib/openEdits';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Configuration, Project } from '../../model/types';
+import { useUnapplied } from '../Unapplied';
 import { DraftInput } from './DraftInput';
 import { useConfiguration } from './useConfiguration';
 
@@ -46,17 +48,18 @@ export function ConfigurationEditor({ onClose }: { onClose: () => void }) {
     return done?.id;
   };
   const newer = project.integrationNewer !== undefined;
+  const close = () => leaving(onClose, 'configuration');
   const all = project.configurations ?? [];
 
   return (
     <dialog
       ref={box} open={'showModal' in HTMLDialogElement.prototype ? undefined : true}
-      className="bd-configs" aria-labelledby="bd-configs" onCancel={(e) => { e.preventDefault(); onClose(); }}
+      className="bd-configs" aria-labelledby="bd-configs" onCancel={(e) => { e.preventDefault(); close(); }}
     >
       <div className="stack">
         <div className="bd-configs-head">
           <h3 id="bd-configs" ref={head} tabIndex={-1}>Configurations</h3>
-          <button type="button" className="btn" onClick={onClose}>Close</button>
+          <button type="button" className="btn" onClick={close}>Close</button>
         </div>
         <p className="secondary">A configuration says what each LRU runs as. It is saved beside the design and changes nothing in it.</p>
         {newer && <p className="callout warn">Made by a newer version of ICD Workbench, so it can be looked at here and not changed. Update the extension.</p>}
@@ -101,8 +104,9 @@ export function ConfigurationEditor({ onClose }: { onClose: () => void }) {
 function NewConfiguration({ project, onMake }: { project: Project; onMake: (fields: { name: string; default: string }) => boolean }) {
   const [name, setName] = useState('');
   const [other, setOther] = useState('hardware');
+  useUnapplied('configuration', 'New configuration', name !== '');
   return (
-    <form className="row bd-configs-new" aria-label="New configuration" onSubmit={(e) => { e.preventDefault(); if (onMake({ name: name.trim(), default: other })) setName(''); }}>
+    <form className="row bd-configs-new" aria-label="New configuration" onSubmit={(e) => { e.preventDefault(); if (onMake({ name: name.trim(), default: other })) { applied('configuration'); setName(''); } }}>
       <label className="field"><span>Name of a new configuration</span><input type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label className="field"><span>Its LRUs run as</span><Setting project={project} label="Its LRUs run as" value={other} onChange={setOther} /></label>
       <button type="submit" className="btn">Make configuration</button>
