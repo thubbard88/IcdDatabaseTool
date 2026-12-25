@@ -163,7 +163,7 @@ describe('review queue', () => {
     expect(list().scrollTop).toBe(40);
     expect(vi.mocked(window.scrollTo)).toHaveBeenLastCalledWith(0, 120);
     // Looked at is not accepted and not resolved.
-    expect(said()).toMatch(/Reviewed, still open: AirData_Status on CAN-A/);
+    expect(said()).toMatch(/Looked at, still open: AirData_Status on CAN-A/);
     expect(screen.getByLabelText('Whole project').textContent).toBe('Open errors3Open warnings11Accepted warnings0');
     expect(screen.getByText(/No unsaved changes/)).toBeTruthy();
   });

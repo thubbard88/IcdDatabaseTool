@@ -77,10 +77,10 @@ describe('many roles', () => {
   });
 });
 
-describe('Review', () => {
+describe('View', () => {
   it('only selects, with a click, Enter and the arrow keys', () => {
     open();
-    expect(screen.getByRole('button', { name: 'Review' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'View' }).getAttribute('aria-pressed')).toBe('true');
     expect(grid().getAttribute('aria-readonly')).toBe('true');
     const cell = inGrid(/^ADC-1 publishes AirData_Status/);
     act(() => cell.focus());
@@ -172,12 +172,12 @@ describe('Edit', () => {
     open();
     press('Edit');
     fireEvent.click(inGrid('DCU no role AirData_Status'));
-    press('Review');
+    press('View');
     expect(screen.queryByRole('group', { name: /^Role of/ })).toBeNull();
     press('Edit');
     act(() => navigate('topology'));
     act(() => navigate('routing'));
-    expect(screen.getByRole('button', { name: 'Review' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'View' }).getAttribute('aria-pressed')).toBe('true');
   });
 });
 

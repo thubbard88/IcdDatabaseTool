@@ -22,6 +22,7 @@
 - **Frames, not realizations**: Messages says **Put on a bus** and **Take off CAN-A**, and calls a frame a word on ARINC 429 and a channel on an analog link.
 - A route that arrives is **Delivered**, not Realized, and one that does not yet is **Not delivered yet**.
 - On Timing, the tab is **End-to-end delay**. On Signals, the column and panel of the five stages are **Completeness**, not End to end.
+- The two modes of Routing are **View** and **Edit**. A finding that was opened and not settled says **Looked at, still open**.
 
 ## 0.0.25
 

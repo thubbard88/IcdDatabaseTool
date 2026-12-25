@@ -132,7 +132,7 @@ describe('Routing', () => {
     press('Go back');
     expect(title()).toBe('AirData_Status at FCC-A');
     expect((screen.getByLabelText('Bus or link') as HTMLSelectElement).value).toBe('CAN-A');
-    expect(screen.getByRole('button', { name: 'Review' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'View' }).getAttribute('aria-pressed')).toBe('true');
   });
   it('gives the focus back to the cell on Escape in the panel, and lets go of it on Escape in the matrix', () => {
     open('routing', AIR, { receiver: 'FCC-A' });

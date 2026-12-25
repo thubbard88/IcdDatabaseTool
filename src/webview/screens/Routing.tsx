@@ -30,7 +30,7 @@ import type { Device, Message, Project, Role } from '../model/types';
 const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route.';
 
 type Mode = 'review' | 'edit';
-const MODES: { value: Mode; label: string }[] = [{ value: 'review', label: 'Review' }, { value: 'edit', label: 'Edit' }];
+const MODES: { value: Mode; label: string }[] = [{ value: 'review', label: 'View' }, { value: 'edit', label: 'Edit' }];
 const GROUPS: { value: MessageGroup; label: string }[] = [{ value: 'none', label: 'No grouping' }, { value: 'subsystem', label: 'Subsystem' }];
 /** Checks listed before the rest is asked for. */
 const FIRST = 20;
@@ -88,7 +88,7 @@ export function Routing({ param, target }: ScreenProps) {
     setFresh(undefined);
   }, [fresh, setView]);
   const set = (change: Partial<MatrixView>) => setView({ ...view, ...change });
-  // Always opens in Review: only the switch leads to Edit.
+  // Always opens in View: only the switch leads to Edit.
   const [mode, setMode] = useState<Mode>('review');
   const editing = mode === 'edit';
   const members = useMemo(() => membersOf(design), [design]);
@@ -96,7 +96,7 @@ export function Routing({ param, target }: ScreenProps) {
   const recordAt = (c: RoleCellId) => ({ messageId: c.messageId, device: deviceById(project, c.device)?.uid ?? c.device });
   /** The view with nothing in the way of a message, the heading of its definition included. */
   const showing = (v: MatrixView, messageId?: string): MatrixView => ({ ...unfiltered(v), folded: v.folded.filter((id) => id !== members.get(messageId ?? '')?.family.id) });
-  // The properties beside the matrix apply nothing in Review either.
+  // The properties beside the matrix apply nothing in View either.
   const [told, tellEditing] = useView(EDITING, false);
   useEffect(() => { if (told !== editing) tellEditing(editing); }, [told, editing, tellEditing]);
   const large = isLarge(project);
