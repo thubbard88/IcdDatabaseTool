@@ -52,7 +52,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const blockers = useMemo(() => blockersOf(project, saved).filter((b) => !governed || b.kind !== 'approvals'), [project, saved, !!governed]);
   const barred = governed && releaseBlocker(governed);
   const off = useActOff();
-  const [say, said_] = useSaid();
+  const [say, releasedLine] = useSaid();
   const strict = blocksRelease(project, saved);
   const approvals = useMemo(() => approvalsAt(project), [project]);
   const [candidate, setCandidate] = useState<Candidate>();
@@ -102,7 +102,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
         {governed && <ActButton why={off ?? barred ?? blockedText(blockers)} expanded={!!candidate} onClick={() => { if (!candidate) { say(''); open(); } }}>Release {project.nextRelease}</ActButton>}
         {!readOnly && !governed && <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate || !!held} title={held} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>}
       </PageHead>
-      {governed ? said_ : <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>}
+      {governed ? releasedLine : <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>}
 
       <Columns
         main={

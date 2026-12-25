@@ -118,7 +118,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
         </div>
         <div className="savebar-do">
           {name}
-          {source.governed && <span className="muted" title={SIGNED_IN}>Signed in as {source.governed.account}</span>}
+          {source.governed && <span className="muted savebar-name" style={{ alignSelf: 'center' }} title={SIGNED_IN}>Signed in as {source.governed.account}</span>}
           <button type="button" className="btn" aria-expanded={open} aria-controls={`${id}i`} onClick={() => setOpen(!open)}>Details</button>
           <Action name="Undo" why={source.readOnly ?? (edits === 0 ? 'There is nothing to undo.' : undefined)} tip="Takes back the last edit (Ctrl/Cmd+Z)" onDo={undo} />
           <span className="savebar-discard">

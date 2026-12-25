@@ -10,7 +10,7 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { acceptWarning } from '../src/webview/lib/dispositions';
 import { runChecks } from '../src/webview/lib/checks';
-import { ACCOUNT, BEFORE, PROTECTED, PROTECTION, RECORDED } from '../src/webview/lib/governed';
+import { ACCOUNT, BEFORE, PROTECTED, PROTECTION, RECORDED, standingSaid } from '../src/webview/lib/governed';
 import type { Project } from '../src/webview/model/types';
 import { releasable } from './releaseFixture';
 
@@ -166,6 +166,13 @@ describe('names and accounts', () => {
     expect(screen.queryByLabelText('Author, required')).toBeNull();
     expect(page()).toContain(`It is recorded with the account ${ME}.`);
     expect(page()).not.toContain('Names are recorded as given');
+  });
+
+  it('adds nothing to who last saved in an ordinary project, nor where nobody is named', () => {
+    const mark = { by: 'Bo', at: THEN, content: 'x' };
+    expect(standingSaid(undefined, { unsaved: false, mark })).not.toContain(RECORDED);
+    expect(standingSaid(governed(), { unsaved: false })).not.toContain(RECORDED);
+    expect(standingSaid(governed(), { unsaved: false, mark })).toContain(RECORDED);
   });
 
   it('leaves an ordinary project as it was', async () => {

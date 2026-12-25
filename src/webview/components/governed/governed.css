@@ -7,3 +7,5 @@
 .governed-lines > li > * + * { margin-top: 6px; }
 .governed-withdraw { flex: 0 1 auto; min-width: 0; }
 .governed-withdraw > .governed-form { margin-top: 8px; }
+.vscode-high-contrast .governed-act > .btn[aria-disabled='true'], .vscode-high-contrast-light .governed-act > .btn[aria-disabled='true'] { opacity: 1; border-style: dashed; color: var(--muted); background: transparent; }
+.governed-withdraw:has(> form) { flex-basis: 100%; }
