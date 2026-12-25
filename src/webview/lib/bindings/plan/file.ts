@@ -1,0 +1,41 @@
+import type { Target } from '../../../model/types';
+import type { Source } from '../../simulation/file';
+import type { Delivery, Diagnostic, External, Frame, Line, Lru, Variable } from '../resolve';
+
+/**
+ * The connection plan: what one configuration connects, for an adapter. docs/connections.md says what each part means,
+ * and docs/connections.schema.json is its schema. Encodings and rates are not in it: they are in the file for
+ * simulation, under the same IDs.
+ */
+
+export const FORMAT = 'icd-workbench-connections';
+/** Goes up when a reader of the old one would go wrong. A new field does not change it. */
+export const FORMAT_VERSION = 1;
+
+/** A conversion with where its numbers are from. */
+export type PlanLine = Line & { basis: Variable['basis'] };
+export type PlanVariable = Omit<Variable, 'toIcd' | 'fromIcd' | 'basis'> & { toIcd?: PlanLine; fromIcd?: PlanLine };
+export type PlanTarget = Pick<Target, 'id' | 'key' | 'name' | 'kind' | 'names'>;
+
+export interface ConnectionPlan {
+  format: typeof FORMAT;
+  formatVersion: typeof FORMAT_VERSION;
+  generator: string;
+  /** As the file for simulation of the same source has it. */
+  source: Source;
+  /** Of the file for simulation of the whole system, from the same source and by the same version. */
+  simulationFile: { sha256: string };
+  integration: { sha256: string };
+  configuration: { id: string; name: string };
+  ready: boolean;
+  observersReady: boolean;
+  symbols: 'not checked';
+  lrus: (Lru & { name: string })[];
+  targets: PlanTarget[];
+  variables: PlanVariable[];
+  frames: Frame[];
+  deliveries: Delivery[];
+  external: External[];
+  observations: never[];
+  diagnostics: Diagnostic[];
+}

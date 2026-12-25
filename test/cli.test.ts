@@ -386,10 +386,12 @@ describe('docs/cli.md', () => {
     await run(['export', folder, '--baseline', '2.4', '--out', out]);
     const release = join(out, readdirSync(out)[0]);
     put(release, { 'x.txt': 'x' });
+    // Flight software on every LRU, with nothing bound, so that there are errors to name.
+    const configured = folderOf({ ...released(), configurations: [{ id: 'ICD-CFG-9', name: 'All', default: 'ICD-TGT-0001', lrus: {} }] });
     const fields = new Set<string>();
     // What is below a value of the project itself is described in data-format.md, and counts go by verdict.
     const walk = (v: unknown): void => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (!/^(Verified|Failed|Estimated|Unassessed|N\/A)$|\.j2$/.test(k)) fields.add(k); if (k !== 'before' && k !== 'after') walk(x); } };
-    for (const args of [['validate', PROJECTS.sample()], ['timing', PROJECTS.sample()], ['diff', PROJECTS.sample()], ['impact', PROJECTS.sample()], ['generate', PROJECTS.sample()], ['simulation', PROJECTS.sample()], ['export', folder, '--baseline', '2.4'], ['release', 'verify', release, '--project', folder], ['records', folder, '--against', PROJECTS.sample()], ['validate', 'nowhere']]) walk((await json(...args)).out);
+    for (const args of [['validate', PROJECTS.sample()], ['timing', PROJECTS.sample()], ['diff', PROJECTS.sample()], ['impact', PROJECTS.sample()], ['generate', PROJECTS.sample()], ['simulation', PROJECTS.sample()], ['connections', configured, '--configuration', 'ICD-CFG-9', '--out', join(out, 'plan.json')], ['export', folder, '--baseline', '2.4'], ['release', 'verify', release, '--project', folder], ['records', folder, '--against', PROJECTS.sample()], ['validate', 'nowhere']]) walk((await json(...args)).out);
     expect([...fields].filter((f) => !docs.includes(`\`${f}\``))).toEqual([]);
   });
 });

@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The command line tool writes a connection plan** (`icd-workbench connections`): for one configuration, which variable fills which field of which frame, how it is converted, and what is wrong. It goes with the file for simulation.
 - **A project folder can hold targets, signal bindings and configurations**, in `integration/`, beside the design and no part of it. The save bar says how many are not saved and lists them. There is no screen to enter them yet. A database cannot hold them yet.
 - **A new bus type made while a bus is added keeps what you typed for the bus**, and is chosen in that form. Before, the form started afresh and the name was lost.
 - Forms, messages and checks say LRU where some said device. File names, spreadsheet headings and generated files stay as they are, and a warning accepted before stays accepted.
