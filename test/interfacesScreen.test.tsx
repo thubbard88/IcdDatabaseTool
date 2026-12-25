@@ -129,7 +129,8 @@ describe('interfaces on LRUs', () => {
     expect(store.dirty).toBe(false);
     choose('Bus for CAN1', '');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(device('FCC-A').ports[0]).toEqual({ name: 'CAN1', bus: '', portId: 'CAN1' });
+    // It has its ID, as the variables that were for it say it now.
+    expect(device('FCC-A').ports[0]).toEqual({ id: 'P1', name: 'CAN1', bus: '', portId: 'CAN1' });
     choose('Bus for CAN1', 'CAN-A');
     expect(device('FCC-A').ports[0].bus).toBe('CAN-A');
     expect(device('FCC-B')).toBe(before);

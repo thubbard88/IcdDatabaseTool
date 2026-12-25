@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { bindingEffect } from '../lib/bindings/follow';
 import { frameAddress, frameName, frameWord } from '../lib/frames';
 import { remove, removalOf } from '../lib/removeRealization';
 import { busByName, list, plural, signalById } from '../lib/routing';
@@ -24,6 +25,7 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
     box.current?.scrollIntoView?.({ block: 'nearest' });
   }, [asked]);
   const x = removalOf(p, asked.realization, asked.frame);
+  const names = useMemo(() => bindingEffect(p, remove(p, asked.realization, asked.frame)), [p, asked]);
   if (!x) return null;
   const { realization: r, frame, frames } = x;
   const bus = busByName(p, r.bus);
@@ -55,6 +57,7 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
             {!r.example && !x.lose.length && !x.partly.length && !x.keep.length && <li>No receiver gets {message} on {r.bus}.</li>}
             {x.dropped.length > 0 && <li>No longer carried in {message} on any bus: {list(x.dropped)}.</li>}
             {x.unstated.length > 0 && <li>The data does not say which signals {list(x.unstated)} {x.unstated.length === 1 ? 'carries' : 'carry'}, so more may be lost than is listed here.</li>}
+            {names.map((t) => <li key={t}>{t}</li>)}
             {frame && r.note && <li>The note on {r.id} stays as written, so check that it still holds: “{r.note}”</li>}
             <li>{frame ? `The ID of the ${word} is` : !frames.length && !x.channels.length ? `${r.id} is` : `${r.id} and its ${x.channels.length ? 'channel' : word} ${frames.length + x.channels.length === 1 ? 'ID are' : 'IDs are'}`} never used again.</li>
           </ul>
