@@ -26,7 +26,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
   const { project, update } = useProject();
   const help = useId();
   const [refused, setRefused] = useState('');
-  const [names, watchNames] = useNamesAfterEdit();
+  const [names, watchNames] = useNamesAfterEdit(project);
   const define = useArrival<HTMLButtonElement>(target, target?.show === 'ports');
   const linked = target?.port ?? port;
   const portRow = useArrival<HTMLTableRowElement>(target, target?.port !== undefined);

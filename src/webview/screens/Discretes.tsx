@@ -39,7 +39,7 @@ export function Discretes({ param }: ScreenProps) {
     leaving(() => { opener.current = from; setOpen(open?.kind === next.kind && open.id === next.id && open.bus === next.bus ? undefined : next); }, 'discrete', 'rename');
   };
   const close = () => { setOpen(undefined); (opener.current?.isConnected ? opener.current : addButton.current)?.focus(); };
-  const [names, watchNames] = useNamesAfterEdit();
+  const [names, watchNames] = useNamesAfterEdit(project);
   /** One edit, and what is said about it for as long as it is the last one. */
   const apply = (change: (p: Project) => Project, text: string, missing: string[] = []) => {
     const next = change(project);

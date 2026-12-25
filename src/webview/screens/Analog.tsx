@@ -75,7 +75,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
   const [picked, setPicked] = useState<{ bus?: string; channel?: string; field?: string; opens?: number }>();
   const [adding, setAdding] = useState(false);
   const said = done?.project === p ? done.text : '';
-  const [names, watchNames] = useNamesAfterEdit();
+  const [names, watchNames] = useNamesAfterEdit(p);
   const apply = (change: (q: Project) => Project, text: string) => {
     const next = change(p);
     if (next === p) return;

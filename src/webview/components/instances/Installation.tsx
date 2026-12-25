@@ -35,7 +35,7 @@ export function Installation({ view, project, device, target }: { view: Instance
   const [failed, setFailed] = useState<string[]>([]);
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
-  const [names, watchNames] = useNamesAfterEdit();
+  const [names, watchNames] = useNamesAfterEdit(project);
   const x = deviceOf(design, device);
   const own = interfaceRevision(design, x?.interfaceRevision);
   if (!x || x.interfaceRevision === undefined) return null;

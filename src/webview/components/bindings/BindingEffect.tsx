@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { bindingEffect } from '../../lib/bindings/follow';
 import { Go } from '../../lib/router';
-import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 
 /** In the preview of an edit: what it does to signal bindings, in numbers by target. Nothing where it touches none. */
@@ -15,8 +14,7 @@ export function BindingEffect({ before, after }: { before: Project; after: Proje
  * For an edit that counts at once, with no preview. Call `watch` just before it. The line then says what it did to
  * names, until the next edit or Undo.
  */
-export function useNamesAfterEdit(): [line: ReactNode, watch: () => void] {
-  const { project } = useProject();
+export function useNamesAfterEdit(project: Project): [line: ReactNode, watch: () => void] {
   const [seen, setSeen] = useState<{ before: Project; after?: Project }>();
   if (seen && !seen.after && seen.before !== project) setSeen({ ...seen, after: project });
   const lines = useMemo(() => (seen?.after ? bindingEffect(seen.before, seen.after, true) : []), [seen]);

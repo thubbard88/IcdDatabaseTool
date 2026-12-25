@@ -236,7 +236,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
   const known = isKnownProtocol(bus.protocol);
   const own = busTypeOf(project, bus.protocol);
   const { update, opening, source } = useProject();
-  const [names, watchNames] = useNamesAfterEdit();
+  const [names, watchNames] = useNamesAfterEdit(project);
   const uid = useId();
   const inUse = busInUse(project, bus.name);
   const [attaching, setAttaching] = useState(false);
