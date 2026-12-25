@@ -16,7 +16,7 @@ import { fixture, overloaded, REF, withSignal } from './timingFixture';
 
 /* What issue #126 asks for: which term used up the budget, where it comes from and what can be changed. */
 
-const PARTS: Record<DelayPart, string> = { specified: 'Specified delay', access: 'Wait for the bus', frame: 'Transmission', receive: 'Receiver sampling wait', method: 'Reconstruction delay' };
+const PARTS: Record<DelayPart, string> = { specified: 'Specified delay', access: 'Wait for the bus', frame: 'Transmission Time', receive: 'Receiver sampling wait', method: 'Reconstruction delay' };
 
 /** Airspeed alone on its bus: 135 bits at 500 kbit/s, 0.27 ms. */
 const alone = (latencyMs: number | undefined, endToEndMs: number | undefined, receivers?: Record<string, Device['sampling']>): Project => {
@@ -45,7 +45,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe('the budget of one path', () => {
   it('adds 6 + 0 + 0.27 + 5 to 11.27 ms, 8.73 ms inside a limit of 20', () => {
     open(alone(6, 20));
-    expect(['Specified delay', 'Wait for the bus', 'Transmission', 'Receiver sampling wait', 'Reconstruction delay', 'Slowest modelled delay', 'End-to-end limit', 'Margin'].map(cell))
+    expect(['Specified delay', 'Wait for the bus', 'Transmission Time', 'Receiver sampling wait', 'Reconstruction delay', 'Slowest modelled delay', 'End-to-end limit', 'Margin'].map(cell))
       .toEqual(['6.00 ms', '0.00 ms', '0.27 ms', '5.00 ms', '0.00 ms', '11.27 ms', '20.00 ms', '+8.73 ms']);
     expect(screen.getByText('6 + 0 + 0.27 + 5 + 0 = 11.27 ms')).toBeTruthy();
     expect(document.querySelector('.tl-over')).toBeNull();
@@ -69,7 +69,7 @@ describe('the budget of one path', () => {
     open(alone(6, 20));
     press('Specified delay');
     expect(budget().getByText(/Source processing and the wait in the output buffer .* are both inside it/)).toBeTruthy();
-    press('Transmission');
+    press('Transmission Time');
     expect(budget().getByText('135 bits / 500000 bit/s = 0.27 ms')).toBeTruthy();
     expect(budget().getByText('Payload').closest('div')!.textContent).toMatch(/8 bytes.*Frame R-CAS-F1 of R-CAS.*Edit the frame/);
     expect(budget().getByRole('link', { name: 'Edit CAN-A' }).getAttribute('href')).toBe('#/buses/CAN-A');

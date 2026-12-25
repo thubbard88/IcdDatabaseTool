@@ -18,7 +18,7 @@ const delayText = (r: ReceiverDelay) => (r.worstMs !== undefined ? ms(r.worstMs)
 const resultText = (r: ReceiverDelay) => (r.limitMs === undefined ? delayText(r) : `${delayText(r)}, margin ${marginText(r)}`);
 const marginText = (r: ReceiverDelay) => (r.limitMs === undefined ? 'No limit set' : r.marginMs !== undefined ? `${signedFigure(r.marginMs)} ms` : r.status === 'overloaded' ? 'No finite margin' : r.late ? `At least ${ms(-r.knownMarginMs!)} over` : 'Not known');
 const parts = (r: ReceiverDelay): [string, string][] => [
-  ['Specified delay', r.specifiedMs === undefined ? 'Not set' : ms(r.specifiedMs)], ['Wait for the bus', r.accessMs ? ms(r.accessMs.worst) : 'No limit'], ['Time on the bus', ms(r.frameMs)],
+  ['Specified delay', r.specifiedMs === undefined ? 'Not set' : ms(r.specifiedMs)], ['Wait for the bus', r.accessMs ? ms(r.accessMs.worst) : 'No limit'], ['Transmission Time', ms(r.frameMs)],
   ['Wait for the receiver to read', r.sampling.sampleMs ? ms(r.sampling.sampleMs.worst) : 'Read rate not set'], ['Sampling method', r.sampling.methodMs ? `${r.sampling.methodAtLeast ? 'At least ' : ''}${ms(r.sampling.methodMs.worst)}` : 'Not known'],
 ];
 
