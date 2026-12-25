@@ -83,6 +83,8 @@ export interface RoutingIssue {
   detail: string;
   level: 'Error' | 'Warning';
   devices: string[];
+  /** The words it had when it could first be accepted. A warning accepted by them stays accepted when `detail` is worded better. */
+  evidence?: string;
   /** It says what to wire already, so nothing is worked out for it from the hardware. */
   settled?: true;
 }
@@ -94,13 +96,14 @@ export function routingIssues(p: Project, messages: readonly Message[] = p.messa
     const pubs = publishersOf(p, m);
     const { routes } = connectionsOf(p, m.id);
     const subs = routes.map((x) => x.receiver);
-    const add = (kind: RoutingIssue['kind'], about: string, level: RoutingIssue['level'], text: string, detail: string, devices: string[]) =>
-      out.push({ kind, about, messageId: m.id, name: m.name, text, detail, level, devices });
-    if (pubs.length === 0) add('no-publisher', '', 'Error', 'No publisher.', 'No device publishes this message.', subs);
-    if (pubs.length > 1) add('publishers', '', 'Error', `${pubs.length} publishers. A logical message needs exactly one.`, `${pubs.length} devices publish this message. It needs exactly one.`, pubs);
+    const add = (kind: RoutingIssue['kind'], about: string, level: RoutingIssue['level'], text: string, detail: string, devices: string[], evidence?: string) =>
+      out.push({ kind, about, messageId: m.id, name: m.name, text, detail, level, devices, ...(evidence === undefined ? {} : { evidence }) });
+    if (pubs.length === 0) add('no-publisher', '', 'Error', 'No publisher.', 'No LRU publishes this message.', subs);
+    if (pubs.length > 1) add('publishers', '', 'Error', `${pubs.length} publishers. A logical message needs exactly one.`, `${pubs.length} LRUs publish this message. It needs exactly one.`, pubs);
     if (pubs.length > 0 && subs.length === 0) {
       const buses = busesOf(realizationsOf(p, m.id));
-      add('no-subscriber', '', 'Warning', 'Published but no device subscribes.', `Published${buses.length ? ' on ' + buses.join(' and ') : ''} but no device subscribes.`, pubs);
+      const published = `Published${buses.length ? ' on ' + buses.join(' and ') : ''}`;
+      add('no-subscriber', '', 'Warning', 'Published but no LRU subscribes.', `${published} but no LRU subscribes.`, pubs, `${published} but no device subscribes.`);
     }
     const real = realizationsOf(p, m.id);
     const on = busesOf(real);

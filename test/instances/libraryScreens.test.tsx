@@ -43,7 +43,7 @@ const bare = (d: InstanceDesign): Project => projectOf({ ...d, signals: [], devi
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-describe('a library package on Devices', () => {
+describe('a library package on LRUs', () => {
   it('is shown first, imported as one edit, and taken back by Undo', async () => {
     const { s, v2 } = versions();
     open(bare(s.d));

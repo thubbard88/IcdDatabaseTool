@@ -19,25 +19,25 @@ interface Need {
 
 const signals = <Go to="signals">Signals</Go>;
 const buses = <Go to="buses">Buses</Go>;
-const devices = <Go to="devices">Devices</Go>;
+const devices = <Go to="devices">LRUs</Go>;
 const messages = <Go to="messages">Messages</Go>;
 
 /** Said wherever devices are missing, or more than one kind of record: this makes them all in one go. */
-const WITH_SIGNAL = 'Add signal, on the Signals screen, also creates the message and the devices it needs.';
+const WITH_SIGNAL = 'Add signal, on the Signals screen, also creates the message and the LRUs it needs.';
 
 /** What a screen lacks before it can show anything, and what to create first. A screen that is not listed always has something to show. */
 const NEEDS: Partial<Record<ScreenId, (p: Project) => Need | false>> = {
   signals: (p) => !p.signals.length && { title: 'No signals yet', text: 'Signals come first: messages, software and requirements all refer to them. Create one with Add signal.' },
   messages: (p) => !p.messages.length && { title: 'No messages yet', text: <>A message groups signals. Create one here with Add message. Or start on {signals}: Add signal can create the message along with the signal.</> },
-  devices: (p) => !p.devices.length && { title: 'No devices yet', text: 'A device is a unit that sends or receives messages. Press Add LRU to define the first one with its ports. If several units share the same hardware, describe it once under LRU types.' },
+  devices: (p) => !p.devices.length && { title: 'No LRUs yet', text: 'An LRU is a unit that sends or receives messages. Press Add LRU to define the first one with its ports. If several units share the same hardware, describe it once under LRU types.' },
   buses: (p) => !p.buses.length && { title: 'No buses yet', text: 'Press Add bus to create the first one and connect LRUs to it.' },
-  discretes: (p) => !p.discreteLinks.length && { title: 'No discretes yet', text: p.devices.length ? 'A discrete is a single wire between two devices.' : <>A discrete is a single wire between two devices, so create the devices first on {devices}.</> },
+  discretes: (p) => !p.discreteLinks.length && { title: 'No discretes yet', text: p.devices.length ? 'A discrete is a single wire between two LRUs.' : <>A discrete is a single wire between two LRUs, so create the LRUs first on {devices}.</> },
   analog: (p) => !p.buses.some(carriesChannels) && { title: 'No analog links yet', text: p.messages.length ? 'An analog link carries the numeric signals of one message, each as a voltage or a current. Add one for a message that has a publisher and a subscriber.' : <>An analog link carries the numeric signals of one message, so the message comes first. {WITH_SIGNAL}</> },
-  connectors: (p) => !p.devices.length && { title: 'No devices to give connectors to', text: <>A connector belongs to a device, so create the devices first on {devices}. You can already add connector types to the library.</> },
-  topology: (p) => !p.devices.length && !p.buses.length && { title: 'Nothing to draw yet', text: <>The diagram shows devices and the buses between them. Create devices on {devices} and add a bus on {buses}.</> },
-  routing: (p) => (!p.messages.length || !p.devices.length) && { title: 'Nothing to route yet', text: <>Routing says which device publishes each message and which subscribe to it, so it needs both.{p.devices.length ? '' : <> Create devices on {devices}.</>}{p.messages.length ? '' : <> Create messages on {messages}.</>}</> },
+  connectors: (p) => !p.devices.length && { title: 'No LRUs to give connectors to', text: <>A connector belongs to an LRU, so create the LRUs first on {devices}. You can already add connector types to the library.</> },
+  topology: (p) => !p.devices.length && !p.buses.length && { title: 'Nothing to draw yet', text: <>The diagram shows LRUs and the buses between them. Create LRUs on {devices} and add a bus on {buses}.</> },
+  routing: (p) => (!p.messages.length || !p.devices.length) && { title: 'Nothing to route yet', text: <>Routing says which LRU publishes each message and which subscribe to it, so it needs both.{p.devices.length ? '' : <> Create LRUs on {devices}.</>}{p.messages.length ? '' : <> Create messages on {messages}.</>}</> },
   timing: (p) => !p.realizations.length && { title: 'Nothing to time yet', text: <>A path needs a signal with a specified delay, in a message that is on a bus. Start with {signals} and {buses}{p.messages.length ? <>, then put a message on a bus on {messages}.</> : <>. {WITH_SIGNAL}</>}</> },
-  software: (p) => (!p.devices.length || !p.messages.length) && { title: 'Nothing to map yet', text: <>Software variables are mapped for each device, to the signals in the messages it handles. {p.devices.length ? '' : <>Create devices on {devices}. </>}{p.messages.length ? '' : <>Create the signals first on {signals}. {WITH_SIGNAL}</>}</> },
+  software: (p) => (!p.devices.length || !p.messages.length) && { title: 'Nothing to map yet', text: <>Software variables are mapped for each LRU, to the signals in the messages it handles. {p.devices.length ? '' : <>Create LRUs on {devices}. </>}{p.messages.length ? '' : <>Create the signals first on {signals}. {WITH_SIGNAL}</>}</> },
   requirements: (p) => (!p.signals.length || !p.messages.length) && { title: 'No requirements to write yet', text: <>Requirements are written for signals that a message carries. Create the signals first on {signals}.{p.messages.length ? '' : ` ${WITH_SIGNAL}`}</> },
   code: (p) => !p.realizations.length && { title: 'No code to generate yet', text: <>Code is generated for each bus from the messages on it. {p.buses.length ? '' : <>Add a bus on {buses}. </>}{p.messages.length ? <>Put a message on a bus on {messages}.</> : WITH_SIGNAL}</> },
   checks: (p) => isEmptyDesign(p) && { title: 'Nothing to check yet', text: <>Every rule passes here only because there are no records. Start with {signals} and {buses}.</> },

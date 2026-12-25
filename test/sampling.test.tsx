@@ -127,7 +127,7 @@ describe('sampling methods', () => {
 });
 
 describe('sampling on screen', () => {
-  it('sets an LRU\'s method and rate on Devices, and Timing shows nominal, worst case and the equations', () => {
+  it('sets an LRU\'s method and rate on LRUs, and Timing shows nominal, worst case and the equations', () => {
     window.location.hash = '#/devices/FCC-B';
     render(<App />);
     expect(screen.getByText(/Sample rate not configured\. Until it is set, delay to this LRU is incomplete/)).toBeTruthy();
@@ -151,7 +151,7 @@ describe('sampling on screen', () => {
     expect(how.querySelectorAll('.katex').length).toBeGreaterThan(5);
   });
 
-  it('adds a project method from the Timing screen and offers it on Devices', () => {
+  it('adds a project method from the Timing screen and offers it on LRUs', () => {
     window.location.hash = '#/timing';
     render(<App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Sampling error' }));
@@ -161,7 +161,7 @@ describe('sampling on screen', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Boxcar average' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByText('Added by this project')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('link', { name: 'Devices' })[0]);
+    fireEvent.click(screen.getAllByRole('link', { name: 'LRUs' })[0]);
     fireEvent.click(screen.getByRole('link', { name: 'FCC-A' }));
     expect(within(screen.getByLabelText('Sampling method')).getByRole('option', { name: 'Boxcar average' })).toBeTruthy();
   });

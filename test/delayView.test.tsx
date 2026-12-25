@@ -229,7 +229,7 @@ describe('receiver delays on Timing', () => {
     expect([fact('Average value error'), fact('Largest value error')]).toEqual([nominalError, worstError]);
   });
 
-  it('comes back from a device to the same rows, scroll and focus, with nothing to undo or save', () => {
+  it('comes back from an LRU to the same rows, scroll and focus, with nothing to undo or save', () => {
     open(eight());
     groupBy('bus');
     search('airspeed');

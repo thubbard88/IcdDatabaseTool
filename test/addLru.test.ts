@@ -41,7 +41,7 @@ const apply = (p: Project, d: LruDraft): Project => {
 const texts = (p: Project, d: LruDraft) => Object.values(problemsByStep(p, d)).flat().map((x) => x.text);
 const reopened = (p: Project) => named(fromFiles(toFiles(p)));
 
-describe('the device that is made', () => {
+describe('the LRU that is made', () => {
   it('has the promised IDs, its type and its ports, and is the same after saving and opening', () => {
     const p = hardware();
     const d = heater(p, { wires: { '#1': 'CAN-B' } });
@@ -61,7 +61,7 @@ describe('the device that is made', () => {
     expect(reopened(q)).toEqual({ ...q, devices: q.devices.map((x) => (x.id === 'HMU-1' ? { ...x, code: 'HMU-1' } : x)) });
     expect(referenceProblems(q)).toEqual(referenceProblems(p));
   });
-  it('leaves every other device, type and bus as it was', () => {
+  it('leaves every other LRU, type and bus as it was', () => {
     const p = hardware();
     const before = JSON.stringify(p);
     const q = apply(p, installed(p, FCC.id, 'FCC-C', { CAN1: 'CAN-B' }));
@@ -202,7 +202,7 @@ describe('the draft', () => {
 });
 
 describe('the edits staged for another draft', () => {
-  it('make the same device, and go away together', () => {
+  it('make the same LRU, and go away together', () => {
     const p = hardware();
     const d = heater(p, { wires: { '#1': 'CAN-B' } });
     const edits = editsOf(p, { ...d, device: { ...d.device, subsystem: '+', newSubsystem: 'Ice protection' } });
@@ -220,7 +220,7 @@ describe('the edits staged for another draft', () => {
   });
 });
 
-describe('the subsystem of a device', () => {
+describe('the subsystem of an LRU', () => {
   it('has to exist, is found by a search, and is not deleted while it is used', () => {
     const p = hardware();
     const q = apply(p, heater(p, { device: { ...heater(p).device, subsystem: '+', newSubsystem: 'Ice protection' } }));

@@ -199,8 +199,8 @@ export function stubPoints(box: { x: number; y: number; w: number }, d: Device):
 
 export function busSummary(p: Project, bus: Bus): string {
   const n = devicesOn(p, bus.name).length;
-  if (bus.diagram.kind === 'stub') return `${bus.protocol} · ${bus.draft ? 'draft, ' : ''}${plural(n, 'device')}`;
-  return `${bus.kind} · ${plural(n, 'device')} · ${plural(realizationsOn(p, bus.name).length, 'message')}`;
+  if (bus.diagram.kind === 'stub') return `${bus.protocol} · ${bus.draft ? 'draft, ' : ''}${plural(n, 'LRU')}`;
+  return `${bus.kind} · ${plural(n, 'LRU')} · ${plural(realizationsOn(p, bus.name).length, 'message')}`;
 }
 
 export interface TopologyFilter {

@@ -51,7 +51,7 @@ describe('a redundancy group on Topology', () => {
     expect(document.querySelector<SVGPathElement>('[data-flow="ADC-C to FCC-2"]')!.style.strokeWidth).toBe('4');
     expect(document.querySelector<SVGPathElement>('[data-flow="ADC-C to FCC-3"]')!.style.strokeWidth).toBe('2');
     expect(flowsOf(view(d)).filter(isOpen)).toHaveLength(2);
-    const roles = within(screen.getByRole('region', { name: 'Published and subscribed by device' }));
+    const roles = within(screen.getByRole('region', { name: 'Published and subscribed by LRU' }));
     expect(roles.getAllByRole('link', { name: /at FCC-2 on Routing$/ }).map((x) => x.textContent)).toEqual(['ADC-L.AirData_Status', 'ADC-C.AirData_Status']);
   });
 });

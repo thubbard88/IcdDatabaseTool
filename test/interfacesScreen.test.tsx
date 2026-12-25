@@ -109,7 +109,7 @@ describe('links into the matrix', () => {
   });
   it.each<[string, string, Target, RegExp]>([
     ['a message', 'GONE', { receiver: 'EICAS' }, /Message GONE no longer exists/],
-    ['a device', MODE, { receiver: 'GONE' }, /GONE is no longer a device/],
+    ['an LRU', MODE, { receiver: 'GONE' }, /GONE is no longer an LRU/],
     ['a role', MODE, { receiver: 'DCU' }, /DCU no longer subscribes to FCC_ModeCmd/],
     ['a realization', MODE, { realization: 'GONE' }, /Realization GONE no longer exists/],
   ])('say so when %s has gone', (_, param, target, text) => {
@@ -118,7 +118,7 @@ describe('links into the matrix', () => {
   });
 });
 
-describe('interfaces on Devices', () => {
+describe('interfaces on LRUs', () => {
   it('wires one installation, and refuses what is not possible with the reason', () => {
     open(spares(), 'devices', 'FCC-A');
     const before = device('FCC-B');
@@ -170,9 +170,9 @@ describe('interfaces on Devices', () => {
     expect(device('FCC-A').ports[0].portId).toBe('CAN2');
   });
 
-  it('says when the device does not exist, and leads to the others', () => {
+  it('says when the LRU does not exist, and leads to the others', () => {
     open(sampleProject(), 'devices', 'GONE');
-    expect(screen.getByText(/GONE is not a device in this project/)).toBeTruthy();
+    expect(screen.getByText(/GONE is not an LRU in this project/)).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Device catalogue' }));
     fireEvent.click(screen.getByRole('link', { name: 'DCU' }));
     expect(screen.getByText('DCU · ports')).toBeTruthy();

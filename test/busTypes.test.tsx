@@ -106,6 +106,24 @@ describe('defining a bus type', () => {
     fireEvent.change(screen.getByLabelText('Bit rate'), { target: { value: '2 Mbit/s' } });
     expect(busLoad(store.project, busOf(store.project, 'TTP-A')).unassessed).toMatch(/bus type TTP does not give the overhead of a frame or the bits/);
   });
+  it('keeps the name typed for the bus, and chooses the new type in that form', () => {
+    open('#/buses', sampleProject());
+    const make = (name: string) => { press('New bus type'); type('Bus type name', name); press('Create bus type'); };
+    const now = () => ['Protocol', 'Name'].map((l) => (screen.getByLabelText(l) as HTMLInputElement).value);
+    press('Quick add: basics only');
+    const box = screen.getByLabelText('Name');
+    type('Name', 'BACKUP-1');
+    make('TTP');
+    expect(now()).toEqual(['TTP', 'BACKUP-1']);
+    expect(screen.getByLabelText('Name')).toBe(box);
+    // Another one while the first is chosen.
+    make('SPACEWIRE');
+    expect(now()).toEqual(['SPACEWIRE', 'BACKUP-1']);
+    // What is chosen by hand afterwards counts.
+    type('Protocol', 'CAN');
+    press('Create bus');
+    expect(busOf(store.project, 'BACKUP-1').protocol).toBe('CAN');
+  });
   it('says what is wrong, and saves nothing until it is put right', () => {
     const p = saveBusType(sampleProject(), OWN);
     const read = (change: Partial<ReturnType<typeof newBusType>>) => readBusType(p, { ...newBusType('shared', 'New'), ...change }).problems.join(' ');

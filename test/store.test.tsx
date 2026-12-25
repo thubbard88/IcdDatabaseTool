@@ -312,7 +312,7 @@ describe('store inside the extension', () => {
     fromHost({ type: 'project', project: sampleProject(), folder: '/data/icd' });
     fromHost({ type: 'action', action: 'quick', kind: 'device' });
     await settle();
-    expect(screen.getByRole('button', { name: 'Create device' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create LRU' })).toBeTruthy();
     fromHost({ type: 'action', action: 'delete', kind: 'device', param: 'ADC-1' });
     await settle();
     expect(screen.getByRole('heading', { name: /ADC-1 cannot be deleted yet|Delete ADC-1\?/ })).toBeTruthy();

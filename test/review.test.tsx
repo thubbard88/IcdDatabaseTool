@@ -122,7 +122,7 @@ describe('review queue', () => {
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true });
   });
 
-  it('selects nothing by itself, and shows values, devices and the places to go for the selected finding', () => {
+  it('selects nothing by itself, and shows values, LRUs and the places to go for the selected finding', () => {
     open();
     expect(details().getByText(/Select a finding/)).toBeTruthy();
     tabTo('AirData_Status on CAN-A');

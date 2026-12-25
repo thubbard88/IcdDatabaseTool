@@ -78,7 +78,7 @@ describe('what each verdict takes', () => {
   it('a message nobody receives is unassessed', () => {
     const p = good();
     delete p.roles['M-CAS']['RX-1'];
-    expect(said(items(p, 'assignment')[0])).toEqual(['Unassessed', expect.stringContaining('No device subscribes to AirData')]);
+    expect(said(items(p, 'assignment')[0])).toEqual(['Unassessed', expect.stringContaining('No LRU subscribes to AirData')]);
     expect(items(p, 'latency')).toEqual([]);
   });
   it('#110: a jitter that cannot be right gives no result for the delivery', () => {

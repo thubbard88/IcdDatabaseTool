@@ -222,7 +222,7 @@ One row is one setting. What the Buses screen shows of each bus, one setting to 
 
 ### LRUs
 
-One row is one LRU. Every device that is installed.
+One row is one LRU. Every LRU that is installed.
 
 | Column | | What it is | What to write |
 |---|---|---|---|

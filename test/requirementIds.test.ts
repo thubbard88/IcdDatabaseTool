@@ -146,7 +146,7 @@ describe('requirement IDs made of permanent IDs', () => {
   });
 });
 
-describe('what IDs call a device or a bus', () => {
+describe('what IDs call an LRU or a bus', () => {
   const codeOf = (p: Project, id: string) => calledInIds(p, p.devices.find((d) => d.id === id)!);
   it('is never given to another one, whether the first was committed or not, also through a save', () => {
     const made = settled(addDevice(clean(exampleProject()), 'FCC-C', 'x'));
@@ -175,7 +175,7 @@ describe('what IDs call a device or a bus', () => {
     expect(codeOf(settled(addDevice(p, 'FCC-A-2', 'z')), 'FCC-A-2')).toBe('FCC-A-2-2');
   });
 
-  it('goes to the one stored first when two people add devices with the same code', () => {
+  it('goes to the one stored first when two people add LRUs with the same code', () => {
     const base = clean(exampleProject());
     const [mine, theirs] = [commit(settled(addDevice(base, 'FCC_C', 'mine'))), commit(settled(addDevice(base, 'FCC-C', 'theirs')))];
     const { merged, conflicts, notes } = mergeProjects(base, mine, theirs);
@@ -233,7 +233,7 @@ describe('a project with IDs numbered by order', () => {
     expect(fixRequirementIds(next)).toBe(next);
   });
 
-  it('gives a device that was just made the code it was committed with', () => {
+  it('gives an LRU that was just made the code it was committed with', () => {
     const next = fixRequirementIds(commit(settled(addDevice(clean(), 'FCC-C', 'x'))));
     expect(pendingItems(next).map((i) => i.name)).toEqual(['How requirement IDs are made']);
     expect(calledInIds(next, next.devices.find((d) => d.id === 'FCC-C')!)).toBe('FCC-C');

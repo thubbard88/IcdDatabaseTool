@@ -1,11 +1,19 @@
 # Changes
 
-## 0.0.25
+## Not released yet
 
+- **A new bus type made while a bus is added keeps what you typed for the bus**, and is chosen in that form. Before, the form started afresh and the name was lost.
+- Forms, messages and checks say LRU where some said device. File names, spreadsheet headings and generated files stay as they are, and a warning accepted before stays accepted.
+- **The 17 tabs are now five groups**: Define, Hardware, Analyse, Software and Release. The side bar has the same groups.
+- **The bar shows on every screen how much fails on Health and is open on Checks**, and has a search box that finds any record.
+- **Skip to content** is the first stop of the Tab key.
 - **Buses lists the words of an ARINC 429 bus by octal label**, with signal, SDI, rate, period and load, and says who sends them to whom. A word opens with its bits, encoding, receivers and requirements, and says what is not defined. A label that is not one, two transmitters on one bus, and settings and ports that name different transmitters are shown, and the load is then marked as not verified. **By message** gives the list from before, with the same total. **Add ARINC 429 word** adds one to a message. Words are no longer called labels where they are counted. Other buses look as before.
 - **The introduction of a screen is whole on the first visit, and one sentence after that.** **More about this screen** shows the rest.
 - On Topology, the choice of buses is one line while all of them are shown. **Change** opens it.
 - On Timing, the sentence that explains the margin stands under the list of receivers, so that the list begins higher.
+
+## 0.0.25
+
 - **Import and export has a page of its own**, one button away from Baselines, Signals, Messages, Devices and Buses. It lists every file that can go in or out, and starts it or leads to where it is made. The exports that were on Baselines and export are there now, and that screen is called Baselines.
 - **Spreadsheets hold message definitions, interfaces and their revisions**, so a project with shared records can be exported and imported as well. A file changes only working revisions. A released one stays as it is, and a file never marks a working revision that the project has as released. See [docs/spreadsheet.md](docs/spreadsheet.md#shared-definitions-and-interfaces).
 - **An import shows a cell that it does not take on the row of that cell**, and counts it in the summary. The row said No change before, and the reason was only at the end of the page. Rows without a change are no longer shown first. This holds for spreadsheets, and the order of the page for DBC files too.

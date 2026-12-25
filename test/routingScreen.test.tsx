@@ -80,7 +80,7 @@ describe('Routing screen', () => {
     renderScreen();
     const choose = (at: RegExp, role: string) => { fireEvent.click(cell(at)); fireEvent.click(cell(new RegExp(`^${role}$`))); };
     fireEvent.click(cell(/^Edit$/));
-    expect(checks().getByText('Published but no device subscribes.')).toBeTruthy();
+    expect(checks().getByText('Published but no LRU subscribes.')).toBeTruthy();
 
     choose(/^DCU no role Crew_Alerts$/, 'Publish');
     expect(screen.getByRole('group', { name: 'Publish a message of its own' }).textContent).toContain('A published message has one publisher, so DCU is not added to it.');
@@ -90,7 +90,7 @@ describe('Routing screen', () => {
     expect(cell(/^DCU subscribes Crew_Alerts on /).textContent).toMatch(/^S /);
     // It says what that did, where it can be seen. With nothing to say it takes no room.
     expect(screen.getByText(/^DCU now subscribes to Crew_Alerts/).closest('[role=status]')!.className).toBe('');
-    expect(checks().queryByText('Published but no device subscribes.')).toBeNull();
+    expect(checks().queryByText('Published but no LRU subscribes.')).toBeNull();
 
     choose(/^DCU subscribes Crew_Alerts on /, 'None');
     fireEvent.click(cell(/^Remove the role$/));
@@ -162,7 +162,7 @@ describe('several LRUs that publish one definition', () => {
     expect(document.activeElement!.tagName).toBe('TD');
   });
 
-  it('are searched, and stand as columns when devices are the rows', () => {
+  it('are searched, and stand as columns when LRUs are the rows', () => {
     open(threeAdcs().d);
     fireEvent.change(screen.getByLabelText('Search messages'), { target: { value: 'adc-r' } });
     expect(head().closest('tr')!.textContent).toContain('1 of 3 sources');

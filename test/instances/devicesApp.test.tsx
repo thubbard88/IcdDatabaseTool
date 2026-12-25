@@ -137,7 +137,7 @@ describe('an interface has an address', () => {
   });
 });
 
-describe('edits of shared records on Devices', () => {
+describe('edits of shared records on LRUs', () => {
   it('release an interface with its definitions, and make a new revision', () => {
     const s = threeAdcs({ released: false });
     open(project(s.d), undefined, { interface: s.d.interfaces[0].id });

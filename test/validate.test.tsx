@@ -25,7 +25,7 @@ describe('shape', () => {
   it.each([
     ['null collection', 'signals.json', () => null, /^signals\.json: expected (a|an) .*, found null\./],
     ['missing nested field', 'messages/ICD-MSG-0142.json', (v: any) => { delete v.realizations[1].realization.frames; return v; }, /^messages\/ICD-MSG-0142\.json at realizations\[1\]\.realization\.frames: expected .*, found nothing/],
-    ['wrong type in a device', 'devices/ICD-DEV-0004.json', (v: any) => { v.device.ports[0].bus = 7; return v; }, /^devices\/ICD-DEV-0004\.json at device\.ports\[0\]\.bus: expected .*text.*, found .*7/],
+    ['wrong type in an LRU', 'devices/ICD-DEV-0004.json', (v: any) => { v.device.ports[0].bus = 7; return v; }, /^devices\/ICD-DEV-0004\.json at device\.ports\[0\]\.bus: expected .*text.*, found .*7/],
     ['wrong type in a definition', 'definitions/ICD-DEF-0142/R1.json', (v: any) => { v.revision.signalIds = 'x'; return v; }, /^definitions\/ICD-DEF-0142\/R1\.json at revision\.signalIds: expected .*list/],
     ['the same in the committed design', 'committed/definitions/ICD-DEF-0142/R1.json', (v: any) => { v.revision.signalIds = 'x'; return v; }, /^committed\/definitions\/ICD-DEF-0142\/R1\.json at revision\.signalIds: expected .*list/],
     ['missing place', 'messages/ICD-MSG-0142.json', (v: any) => { delete v.place; return v; }, /^messages\/ICD-MSG-0142\.json at place: expected a number/],

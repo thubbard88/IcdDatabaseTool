@@ -64,7 +64,7 @@ describe('many roles', () => {
     const free = { ...p, roles: { ...p.roles, [AIR]: {} } };
     const two = setRoles(free, cells(['DCU', 'ADC-1']), 'P');
     expect(two.project).toBe(free);
-    expect(two.rows.map((r) => r.why)).toEqual(Array(2).fill('2 devices would publish this message. Select one.'));
+    expect(two.rows.map((r) => r.why)).toEqual(Array(2).fill('2 LRUs would publish this message. Select one.'));
   });
   it('reduce several publishers, but not to none', () => {
     const two = setRole(p, { messageId: AIR, device: 'DCU' }, 'P');

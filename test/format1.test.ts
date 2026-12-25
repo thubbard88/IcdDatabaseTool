@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { realizationText } from '../src/webview/lib/sources';
 import type { Project } from '../src/webview/model/types';
 import { formatAnswers, inWords, openFormat1, sameOrder } from './formatAnswers';
+import { inWordsOfToday } from './oneWord';
 import { toFiles } from './present';
 
 /**
@@ -50,7 +51,9 @@ const byName = (answers: Record<string, unknown>, p: Project): Record<string, un
     .replace(new RegExp(`Hz in ${ID}, slower`, 'g'), (t, id: string) => `Hz in ${all.get(id) ?? t}, slower`));
   const walk = (v: unknown, k = ''): unknown => (typeof v === 'string' ? (k === 'label' && all.get(v)) || say(v) : Array.isArray(v) ? v.map((x) => walk(x))
     : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([key]) => key !== 'record' && (key !== 'about' || 'kind' in v)).map(([key, x]) => [key, walk(x, key)])) : v);
-  return { ...answers, checks: walk(answers.checks), routing: walk(answers.routing) };
+  // Beside its text, an issue of the routing gives the words it was accepted on now (#261). Those are compared in the checks.
+  const routing = JSON.parse(JSON.stringify(walk(answers.routing), (k, x: unknown) => (k === 'evidence' ? undefined : x))) as unknown;
+  return inWordsOfToday({ ...answers, checks: walk(answers.checks), routing });
 };
 
 /** Another folder and its answers, kept outside the repository, can be compared as well. */

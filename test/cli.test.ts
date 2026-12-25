@@ -75,7 +75,7 @@ describe.each(Object.entries(PROJECTS))('the results for the project "%s"', (_na
 });
 
 describe('keys', () => {
-  it('hold permanent IDs, so that they stay when a device and a bus are renamed', async () => {
+  it('hold permanent IDs, so that they stay when an LRU and a bus are renamed', async () => {
     const folder = PROJECTS.sample();
     const keys = async () => { const { out } = await json('validate', folder); return [out.findings, out.unassessed, out.paths].map((xs) => xs.map((x: any) => x.key)); };
     const before = await keys();

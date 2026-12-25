@@ -60,7 +60,7 @@ Two warnings are left. Give the new ports their pins on **Connectors**, and give
 
 If you keep an ID that is used twice, the review shows the error and asks you to tick **Apply with this error open**. Checks reports it until one of the two has another ID. An LRU can have an ID of its own only because the interface allows it. If it did not, you would need a new revision of the interface that does.
 
-Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus that carries this message." and "Published but no device subscribes."
+Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus that carries this message." and "Published but no LRU subscribes."
 
 A source that comes in at the wrong port is not delivered either. With ADC-S on CAN-A and CAN2 of FCC-1 not wired, Checks reports: "FCC-1 takes it for Air data 2 at CAN2 only, and it would arrive at CAN1, on CAN-A. Wire CAN2 of FCC-1 to CAN-A."
 

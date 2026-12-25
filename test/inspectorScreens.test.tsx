@@ -50,22 +50,22 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); delete (Element.prototype as Partial<Element>).scrollIntoView; });
 
-describe('Devices', () => {
-  it('shows a device beside the catalogue, which Back brings back as it was', () => {
+describe('LRUs', () => {
+  it('shows an LRU beside the catalogue, which Back brings back as it was', () => {
     open('devices');
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'air data' } });
     fireEvent.click(row(uid('ADC-1')).querySelectorAll('td')[0]);
     expect(title()).toBe('ADC-1');
     expect(address()).toEqual({ screen: 'devices', param: undefined, target: { device: uid('ADC-1') } });
     expect(shown().getByRole('list', { name: 'Published' }).textContent).toContain('AirData_Status on CAN-A and A429-TX3');
-    fireEvent.click(shown().getByRole('link', { name: 'Open the device page' }));
+    fireEvent.click(shown().getByRole('link', { name: 'Open the LRU page' }));
     expect(title()).toBeUndefined();
     press('Go back');
     expect(title()).toBe('ADC-1');
     expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('air data');
   });
 
-  it('stays on the device through a rename, and says when it is deleted', () => {
+  it('stays on the LRU through a rename, and says when it is deleted', () => {
     open('devices', undefined, { device: 'ADC-1' });
     const id = uid('ADC-1');
     act(() => store.update((p) => rename(rename(p, 'devices', 'ADC-1', 'OLD-ADC'), 'devices', 'FCC-B', 'ADC-1')));
@@ -154,7 +154,7 @@ describe('Routing', () => {
     act(() => navigate('routing', AIR, { receiver: 'FCC-A' }));
     expect(document.activeElement).toBe(at);
   });
-  it('starts a message from the device of the chosen cell, also after a rename', () => {
+  it('starts a message from the LRU of the chosen cell, also after a rename', () => {
     open('routing');
     fireEvent.click(cell(/^ADC-1 publishes AirData_Status/));
     act(() => store.update((p) => rename(p, 'devices', 'ADC-1', 'ADC-X')));
@@ -186,14 +186,14 @@ describe('Routing', () => {
 
 describe('Topology', () => {
   const card = (name: string) => within(screen.getByTestId('topology-canvas')).getByRole('group', { name });
-  it('shows a device, a bus and a route, and opens a page by its name', () => {
+  it('shows an LRU, a bus and a route, and opens a page by its name', () => {
     open('topology');
     fireEvent.click(card('FCC-A'));
     expect(title()).toBe('FCC-A');
     fireEvent.click(card('CAN-A'));
     expect(title()).toBe('CAN-A');
     expect(address().target).toEqual({ bus: store.project.buses.find((b) => b.name === 'CAN-A')!.id });
-    expect(shown().getByRole('list', { name: 'Devices on CAN-A' }).textContent).toContain('ADC-1');
+    expect(shown().getByRole('list', { name: 'LRUs on CAN-A' }).textContent).toContain('ADC-1');
     act(() => navigate('topology', AIR));
     const line = within(screen.getByRole('region', { name: 'Routes of AirData_Status' })).getAllByRole('row').find((r) => /FCC-A/.test(r.textContent!))!;
     fireEvent.click(line.querySelectorAll('td')[0]);
@@ -278,7 +278,7 @@ describe('a narrow editor', () => {
   });
 });
 
-describe('a device or bus in an address', () => {
+describe('an LRU or bus in an address', () => {
   it('is found by permanent ID and by name, pinned by ID, and missed once it is gone', () => {
     const p = sampleProject();
     const [d, b] = [p.devices[0], p.buses[0]];
@@ -307,7 +307,7 @@ describe('guided workflows', () => {
     act(() => navigate('devices', 'add:lru'));
     expect(window.location.hash).toBe('#/devices/add%3Alru');
     press('Go back');
-    expect(screen.getByRole('heading', { level: 1, name: 'Device catalogue' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'LRU catalogue' })).toBeTruthy();
     press('Go forward');
     expect(address().param).toBe('add:lru');
   });

@@ -31,7 +31,7 @@ function partners(n: number): Project {
 }
 
 describe('what an LRU is connected to', () => {
-  it.each([['the sample', sampleProject()], ['the redundant example', redundantExample()], ['40 partners', partners(40)], ['many devices', manyDevices(60, 12, 150)]])('is what Topology and Routing say, for every LRU of %s', (_, p) => {
+  it.each([['the sample', sampleProject()], ['the redundant example', redundantExample()], ['40 partners', partners(40)], ['many LRUs', manyDevices(60, 12, 150)]])('is what Topology and Routing say, for every LRU of %s', (_, p) => {
     const flows = flowsOf(p);
     for (const d of p.devices) {
       const c = deviceConnections(p, d);

@@ -96,7 +96,7 @@ export class Find {
       const picked = await this.desk.pick(FIND, 'Name, ID, or where it is: "mach", "ICD-MSG-0142", "CAN-A frame", "HLR-0611", or a software variable', (text) => {
         const { shown, total, partial } = index.search(text);
         const more = partial ? 'Add the number or name of a signal to find its generated requirements' : total > shown.length ? `${shown.length} of ${total} shown, type to narrow` : undefined;
-        return { rows: shown.map(rowOf), ...(more ? { note: more } : {}), none: 'Try part of a name, an ID, or the device, bus or message it belongs to.' };
+        return { rows: shown.map(rowOf), ...(more ? { note: more } : {}), none: 'Try part of a name, an ID, or the LRU, bus or message it belongs to.' };
       });
       if (!picked) return;
       const problem = await this.openEntry(picked, asked);
@@ -206,7 +206,7 @@ export class Find {
   }
 
   async publishedBy(): Promise<void> {
-    await this.device('Show Messages Published by Device', (p) => {
+    await this.device('Show Messages Published by LRU', (p) => {
       const count = new Map<string, number>();
       for (const m of p.messages) for (const d of publishersOf(p, m)) count.set(d, (count.get(d) ?? 0) + 1);
       return (d) => `publishes ${plural(count.get(d.id) ?? 0, 'message')}`;
@@ -236,9 +236,9 @@ export class Find {
   private async device(title: string, about: (p: Project) => (d: Project['devices'][number]) => string, place: (e: Entry) => Place): Promise<void> {
     const asked = await this.desk.shown();
     const p = named(asked.project);
-    if (!p.devices.length) return this.offer('There are no devices in this project yet.', 'Open Devices', { screen: 'devices' });
+    if (!p.devices.length) return this.offer('There are no LRUs in this project yet.', 'Open LRUs', { screen: 'devices' });
     const say = about(p);
-    await this.choose(title, 'Device', asked, p.devices.map((d) => ({ label: d.id, description: say(d), detail: d.title, icon: 'server', value: `device:${d.uid ?? d.id}` })), place);
+    await this.choose(title, 'LRU', asked, p.devices.map((d) => ({ label: d.id, description: say(d), detail: d.title, icon: 'server', value: `device:${d.uid ?? d.id}` })), place);
   }
 
   async compareBaseline(): Promise<void> {

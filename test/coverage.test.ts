@@ -25,10 +25,10 @@ describe('coverage', () => {
     expect(s.mapping?.variable).toBe('adc_in.cas_kt');
     expect(deviceMessages(p, 'FCC-A')[0].signals[3].mapping).toBeUndefined();
   });
-  it('a device with mappings only counts its own', () => {
+  it('an LRU with mappings only counts its own', () => {
     expect(coverage(p, 'FCC-B')).toEqual({ mapped: 0, total: 15 });
   });
-  it('device with no roles or unknown device', () => {
+  it('LRU with no roles or unknown LRU', () => {
     expect(coverage(p, 'nope')).toEqual({ mapped: 0, total: 0 });
     expect(deviceMessages(p, 'nope')).toEqual([]);
   });

@@ -148,13 +148,13 @@ export function Connectors({ param }: ScreenProps) {
     <Page>
       <PageHead title="Connectors and pinout" lede="Give each device its connectors, choose a type from the library, then select a pin on the face to define it." />
 
-      {lost && !project.devices.some((d) => d.id === lost) && <p className="callout warn" role="status">{lost} is not a device in this project.{dev && ` ${dev} is shown.`}</p>}
-      <PickOne label="Device" options={project.devices.map((d) => d.id)} value={dev} onChange={pickDevice} />
+      {lost && !project.devices.some((d) => d.id === lost) && <p className="callout warn" role="status">{lost} is not an LRU in this project.{dev && ` ${dev} is shown.`}</p>}
+      <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={dev} onChange={pickDevice} />
 
       <Columns
         main={
           <>
-            {!dev && <Panel title="Connectors"><p className="muted">No devices in this project.</p></Panel>}
+            {!dev && <Panel title="Connectors"><p className="muted">No LRUs in this project.</p></Panel>}
             {dev && <Panel title={`Connectors on ${dev}`}>
               <div className="chips" role="group" aria-label="Connector">
                 {mine.map((c) => (
@@ -166,7 +166,7 @@ export function Connectors({ param }: ScreenProps) {
                   Add connector
                 </button>
               </div>
-              {!conn && <div className="secondary" style={{ marginTop: 12, fontSize: 13 }}>No connectors defined for this device yet.</div>}
+              {!conn && <div className="secondary" style={{ marginTop: 12, fontSize: 13 }}>No connectors defined for this LRU yet.</div>}
               {conn && (
                 <>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 16px', marginTop: 14, alignItems: 'flex-end' }}>
@@ -432,7 +432,7 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
           </label>
           <label className="field">
             <span>Goes to</span>
-            <input value={cur[4]} onChange={set(4)} placeholder="Device, connector and pin" style={fieldStyle} />
+            <input value={cur[4]} onChange={set(4)} placeholder="LRU, connector and pin" style={fieldStyle} />
           </label>
         </div>
       </div>

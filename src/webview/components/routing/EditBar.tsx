@@ -76,7 +76,7 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pr
           </p>
           <div className="edit-bar-list" role="region" aria-label="Cells and what happens to them" tabIndex={0}>
             <table className="t">
-              <thead><tr><th scope="col">Message</th><th scope="col">Device</th><th scope="col">Now</th><th scope="col">What happens</th></tr></thead>
+              <thead><tr><th scope="col">Message</th><th scope="col">LRU</th><th scope="col">Now</th><th scope="col">What happens</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={cellKey(r)}>

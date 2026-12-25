@@ -198,7 +198,7 @@ describe('validateType', () => {
 describe('Connectors screen', () => {
   const view = (param?: string) => render(createElement(ProjectProvider, null, createElement(Connectors, { param })));
 
-  it('selects the device from param and edits a pin through the store', () => {
+  it('selects the LRU from param and edits a pin through the store', () => {
     view('FCC-A');
     expect(screen.getByRole('heading', { name: 'Connectors on FCC-A' })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^Pin \d, / })).toHaveLength(9);
@@ -213,7 +213,7 @@ describe('Connectors screen', () => {
 
   it('shows ports with no pins and adds a connector and a custom type', () => {
     view('DCU');
-    expect(screen.getByText('No connectors defined for this device yet.')).toBeTruthy();
+    expect(screen.getByText('No connectors defined for this LRU yet.')).toBeTruthy();
     expect(screen.getByText('CAN-A, ETH-AV1, RS422-M1, ANA-SPL')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add connector' }));
     expect(screen.getByText('J1 added as a DE-9. Choose its type below.')).toBeTruthy();

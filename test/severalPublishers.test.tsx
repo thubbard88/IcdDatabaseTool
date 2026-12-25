@@ -113,7 +113,7 @@ describe('the load of a message with several publishers', () => {
   it('is a failure in Checks, and proves no delay on that bus', () => {
     render(<ProjectProvider initial={two()}><Buses param="CAN-A" /></ProjectProvider>);
     expect(screen.getAllByText('ADC-1 and DCU').length).toBeGreaterThan(0);
-    expect(runChecks(two()).findings.some((f) => f.level === 'Error' && /2 devices publish this message/.test(f.text))).toBe(true);
+    expect(runChecks(two()).findings.some((f) => f.level === 'Error' && /2 LRUs publish this message/.test(f.text))).toBe(true);
     const bounds = [...busBounds(two(), two().buses.find((b) => b.name === 'CAN-A')!).values()];
     expect(bounds.every((b) => b.status === 'unknown' && /is sent by ADC-1 and DCU/.test(b.reason))).toBe(true);
   });

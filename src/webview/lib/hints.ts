@@ -41,7 +41,7 @@ export const HINTS = {
   suggestNames: {
     title: 'Suggest names',
     text: 'Fills the empty Software variable, Type and Simulation signal boxes. It never changes a box with text in it, and leaves Requirement to you. Nothing is stored until you press Apply.',
-    more: 'The device that sends the signal and the name of the signal make the variable: for ADC-1, adc_out.airspeed_kt in ADC-1 itself and adc_in.airspeed_kt in every receiver. A number is added if the device already uses that name. The type follows the signal type. All devices share one simulation name: the first one already in these boxes, or else one such as sim/adc1/airspeed_kt.',
+    more: 'The LRU that sends the signal and the name of the signal make the variable: for ADC-1, adc_out.airspeed_kt in ADC-1 itself and adc_in.airspeed_kt in every receiver. A number is added if the LRU already uses that name. The type follows the signal type. All LRUs share one simulation name: the first one already in these boxes, or else one such as sim/adc1/airspeed_kt.',
   },
   specification: {
     title: 'Specification',
@@ -75,7 +75,7 @@ export const HINTS = {
   },
   importCsv: {
     title: 'Import CSV',
-    text: 'Rows are matched by the signal_id column. A row replaces everything mapped for that signal in this device, and an empty cell clears what was there. Signals that are not in the file keep their mapping.',
+    text: 'Rows are matched by the signal_id column. A row replaces everything mapped for that signal in this LRU, and an empty cell clears what was there. Signals that are not in the file keep their mapping.',
     more: 'A file without a type or requirement column clears those too. Export first to get a file with every column. Undo takes an import back.',
   },
   workingCopy: {

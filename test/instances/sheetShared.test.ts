@@ -268,7 +268,7 @@ describe('a released revision', () => {
     expect(now.definitions[0].revisions[0]).toEqual({ ...air, state: 'working', released: undefined });
     expect(got.notes.map((n) => [n.what, n.text])).toEqual([
       ['Revisions that stay working', 'AirData_Status 1.2 stays working: release it on Messages, at its message definition, with your name.'],
-      ...[adc, fcc].map((r) => ['Revisions that stay working', `${r.name} ${r.label} stays working: release it on Devices, under Interfaces, with your name.`]),
+      ...[adc, fcc].map((r) => ['Revisions that stay working', `${r.name} ${r.label} stays working: release it on LRUs, under Interfaces, with your name.`]),
     ]);
     expect(texts(got).filter((x) => x.includes('stays working: release it on'))).toHaveLength(3);
   });

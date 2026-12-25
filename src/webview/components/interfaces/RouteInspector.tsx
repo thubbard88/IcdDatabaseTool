@@ -112,7 +112,7 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
               </li>
             ))}
           </ul>
-        ) : <p className="muted">No device subscribes.</p>}
+        ) : <p className="muted">No LRU subscribes.</p>}
       </Part>
     </>
   );

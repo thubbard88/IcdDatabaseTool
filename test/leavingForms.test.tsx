@@ -67,7 +67,7 @@ const FORMS: Form[] = [
   { name: 'Change what is sent', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press(/^Change what is sent|^Change (on|here)/); }, box: /^Send rate/, value: '7' },
   { name: 'Change what is needed', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press('Change what is needed'); }, box: /^Unit/ },
   { name: 'Change several signals', at: ['messages'], open: () => press(/^Change several/), box: /^(New value|Value)/, value: '7' },
-  { name: 'New device', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
+  { name: 'New LRU', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'New LRU type', at: ['devices'], open: () => { press('LRU types'); press(/^(New|Define|Add).*type/); }, box: /^Name|^Type name/, around: 'LRU types' },
   { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name', around: 'Interfaces' },
   { name: 'New revision', at: INTERFACE, of: finished, open: () => press(/^New revision from/), box: /^Label of the new revision/ },
@@ -81,10 +81,10 @@ const FORMS: Form[] = [
   { name: 'Accept a finding', at: ['checks'], open: () => press(/^Accept warning/), box: /reason/i },
   { name: 'Release', at: ['baselines'], of: releasable, open: () => press(/^Release /), box: 'Label' },
   { name: 'New interface', at: ['devices'], of: shared, open: () => press('New interface'), box: 'Name' },
-  { name: 'Rename a device', at: ['devices', 'FCC-A'], open: () => press('Rename FCC-A'), box: /^New name for/ },
+  { name: 'Rename an LRU', at: ['devices', 'FCC-A'], open: () => press('Rename FCC-A'), box: /^New name for/ },
   { name: 'Bus type', at: ['buses'], open: () => { press('Bus types'); press('Define a bus type'); }, box: 'Bus type name', around: 'Bus types' },
   { name: 'Add a bus', at: ['buses'], open: () => press(QUICK_ADD), box: 'Name' },
-  { name: 'Attach device', at: ['buses'], open: () => press('Attach device'), box: /^Port/ },
+  { name: 'Attach LRU', at: ['buses'], open: () => press('Attach LRU'), box: /^Port/ },
   { name: 'Rename a bus', at: ['buses'], open: () => press(/^Rename/), box: /^New name for/ },
   { name: 'Add discrete', at: ['discretes'], open: () => press('Add discrete'), box: /^Name/ },
   { name: 'Edit a discrete', at: ['discretes'], open: () => press('Edit discrete'), box: /^Name/ },
@@ -209,7 +209,7 @@ describe('the rule', () => {
     show(sampleProject(), 'devices');
     press(QUICK_ADD);
     type(/^Name/, 'NEW-1');
-    press('Create device');
+    press('Create LRU');
     expect(question()).toBeNull();
     expect(currentRoute().screen).toBe('devices');
     expect(store.project.devices.some((d) => d.id === 'NEW-1')).toBe(true);
@@ -245,7 +245,7 @@ describe('the rule', () => {
     type('Name', 'Half done');
     press(QUICK_ADD);
     type(/^Name/, 'NEW-1');
-    press('Create device');
+    press('Create LRU');
     expect(store.project.devices.some((d) => d.id === 'NEW-1')).toBe(true);
     expect(question()!.textContent).toContain('New interface');
     expect(question()!.textContent).not.toContain('basics only');

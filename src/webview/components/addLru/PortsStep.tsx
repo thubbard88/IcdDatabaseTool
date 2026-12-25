@@ -30,13 +30,13 @@ function KnownPorts({ base, draft, edit, go }: StepProps & { go: (step: StepId) 
       </Panel>
       <Panel title="If this hardware differs">
         <div className="stack" style={{ fontSize: 13 }}>
-          <p>A port that is missing or wrong here is part of the type{others.length ? <>, which <strong>{someOf(others)}</strong> {others.length === 1 ? 'uses' : 'use'} too</> : ''}. Adding this device does not change the type.</p>
+          <p>A port that is missing or wrong here is part of the type{others.length ? <>, which <strong>{someOf(others)}</strong> {others.length === 1 ? 'uses' : 'use'} too</> : ''}. Adding this LRU does not change the type.</p>
           <div className="row">
             <button type="button" className="btn" onClick={() => { edit((d) => withCopy(d, type)); go(1); }}>Define a new type from this one</button>
             {stored && <button type="button" className="btn" onClick={() => navigate('devices', undefined, { type: type.id })}>Change the type itself</button>}
           </div>
-          <p className="as-hint">A new type starts with these ports and needs its own revision or part number. {stored && 'Changing the type is an edit of its own on Devices, which shows first what it does to every device that uses it. This draft is kept meanwhile.'}</p>
-          {lruGuide.current()?.caller && stored && <p className="as-hint">Edits on Devices are made to the project at once, also when the draft is given up later.</p>}
+          <p className="as-hint">A new type starts with these ports and needs its own revision or part number. {stored && 'Changing the type is an edit of its own on the LRUs screen, which shows first what it does to every LRU that uses it. This draft is kept meanwhile.'}</p>
+          {lruGuide.current()?.caller && stored && <p className="as-hint">Edits on the LRUs screen are made to the project at once, also when the draft is given up later.</p>}
         </div>
       </Panel>
     </div>

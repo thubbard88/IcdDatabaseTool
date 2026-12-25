@@ -123,7 +123,7 @@ describe('a publisher on another bus', () => {
     const other: Project = { ...q, roles: { ...q.roles, [AIR]: { ...q.roles[AIR], DCU: 'P' } } };
     const p: Project = { ...other, committed: designOf(stored(other)) };
     expect(release(p, candidateOf(p), '9.1', 'A', NOW).error).toMatch(/^Not released: \d+ errors?/);
-    expect(runChecks(p).findings.filter((x) => x.level === 'Error').map((x) => x.text).join(' ')).toContain('2 devices publish this message. It needs exactly one.');
+    expect(runChecks(p).findings.filter((x) => x.level === 'Error').map((x) => x.text).join(' ')).toContain('2 LRUs publish this message. It needs exactly one.');
   });
   it('leaves an approval as it is, which is for the design and not for a text made from it', () => {
     const was = two();

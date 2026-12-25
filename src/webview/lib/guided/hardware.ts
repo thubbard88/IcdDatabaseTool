@@ -82,7 +82,7 @@ export function pinFaults(p: Project, e: Endpoint): string[] {
 
 /** Why a port cannot be wired to a bus, whether or not it is wired already. */
 export function wireProblem(p: Project, e: Endpoint, bus: string): string | undefined {
-  if (e.missing) return `${portLabel(e)} refers to a port its LRU type does not have. Repair that in Devices first.`;
+  if (e.missing) return `${portLabel(e)} refers to a port its LRU type does not have. Repair that on the LRUs screen first.`;
   if (e.bus && e.bus !== bus) return `${portLabel(e)} is already wired to ${e.bus}. This workflow does not rewire a port that is in use.`;
   return [...wiringFaults(p, e, bus), ...pinFaults(p, e)][0];
 }

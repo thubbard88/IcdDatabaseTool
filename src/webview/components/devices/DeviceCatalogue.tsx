@@ -19,7 +19,7 @@ const FILTERS: { value: DeviceFilter; label: string }[] = [
   { value: 'all', label: 'All' }, { value: 'problems', label: 'With problems' }, { value: 'unsampled', label: 'No sampling rate' }, { value: 'unconnected', label: 'Not connected' },
 ];
 const COLUMNS: { key: DeviceSort; label: string; width: string }[] = [
-  { key: 'name', label: 'Device', width: '20%' },
+  { key: 'name', label: 'LRU', width: '20%' },
   { key: 'type', label: 'LRU type', width: '15%' },
   { key: 'buses', label: 'Buses', width: '19%' },
   { key: 'sends', label: 'Sends', width: '7%' },
@@ -62,7 +62,7 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, sele
     <>
       {showTypes && <div ref={types} tabIndex={-1}><TypePanel draft={draft} onDraft={setDraft} /></div>}
       <AnalysisNote />
-      <Panel title="Devices" note={<span aria-live="polite">{shown === rows.length ? plural(rows.length, 'device') : `${shown} of ${plural(rows.length, 'device')}`}</span>}>
+      <Panel title="LRUs" note={<span aria-live="polite">{shown === rows.length ? plural(rows.length, 'LRU') : `${shown} of ${plural(rows.length, 'LRU')}`}</span>}>
         <CatalogueToolbar
           search={view.search} placeholder="Name, title, subsystem, type, part number, bus, message or ID" onSearch={(x) => onView({ ...view, search: x })}
           groups={GROUPS} group={group} onGroup={(x) => onView({ ...view, group: x })}
@@ -71,13 +71,13 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, sele
         </CatalogueToolbar>
         {selected !== undefined && <Unlisted what="device" selected={selected} places={places} known={rows.some((r) => idOf(r.device.uid, r.device.id) === selected)} onShow={clear} />}
         <div className="scroll-x" data-scroll="devices">
-          <table className="t" aria-label="Devices" style={{ minWidth: 960 }} {...list}>
+          <table className="t" aria-label="LRUs" style={{ minWidth: 960 }} {...list}>
             <thead>
               <tr>{COLUMNS.map((c) => <SortHeader key={c.key} label={c.label} width={c.width} active={sort === c.key} descending={descending} onSort={() => sortBy(c.key)} />)}</tr>
             </thead>
             <tbody>
               {groups.length === 0 && (
-                <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No devices in this project.' : <>No devices match. <button type="button" className="sig-link" onClick={clear}>Clear the search and filter</button></>}</td></tr>
+                <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No LRUs in this project.' : <>No LRUs match. <button type="button" className="sig-link" onClick={clear}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
                 <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const id = idOf(r.device.uid, r.device.id); const place = `${g.title}|${id}`; return <Row key={r.device.id} row={r} id={id} place={place} selected={id === selected} tab={place === tab} />; })}</GroupRows>

@@ -38,7 +38,7 @@ describe('lookups', () => {
     }
     expect(deviceById(p, 'NOBODY')).toBeUndefined();
   });
-  it('take the first of two records with one ID, and list a device that is there twice twice', () => {
+  it('take the first of two records with one ID, and list an LRU that is there twice twice', () => {
     const [adc] = p.devices;
     const twice = { ...p, devices: [...p.devices, { ...adc, title: 'Again' }] };
     expect(deviceById(twice, adc.id)).toBe(adc);

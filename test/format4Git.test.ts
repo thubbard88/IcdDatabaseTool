@@ -97,7 +97,7 @@ describe('two branches in format 4', () => {
     expect(git('status', '--short')).toBe('');
   });
 
-  it('that did so with the same number stop at the device and the message', async () => {
+  it('that did so with the same number stop at the LRU and the message', async () => {
     const s = threeAdcs();
     const files = await branches(s.d, another(s, 'ADC-X', 6000), another(s, 'ADC-Y', 6000));
     expect(files.filter((f) => !f.startsWith('committed/')).map((f) => f.split('/')[0])).toEqual(expect.arrayContaining(['devices']));
