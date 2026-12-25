@@ -28,14 +28,14 @@ export function evidenceOf(c: Choice): Evidence {
   return !r || r.status === 'incomplete' ? 'Missing' : r.byEstimate ? 'Estimated' : 'Calculated';
 }
 
-/** Empty where there is nothing to compare: a signal from one source has one column, which is the page itself. */
+/** Empty where there is nothing to compare: a signal from one source has one column, which is the page itself. A lost path is always shown beside the one that works. */
 export function comparedOf(p: Project, receiver: string, signal: Signal): Compared[] {
   const choices = choicesOf(p, receiver, signal.id).filter((c) => c.receiver === receiver);
-  if (new Set(choices.map((c) => c.sender ?? c.message.id)).size < 2) return [];
+  if (new Set(choices.map((c) => c.sender ?? c.message.id)).size < 2 && !choices.some((c) => c.lost)) return [];
   return choices.map((choice) => {
     const values = valueRowsOf(p, choice);
     const evidence = evidenceOf(choice);
-    const reasons = choice.route ? [] : availability(p, receiver, choice.message.id).reasons;
+    const reasons = choice.route ? [] : choice.lost ? choice.lost.reasons : availability(p, receiver, choice.message.id).reasons;
     return {
       choice, values, evidence, reasons, verdict: verdictOf(choice, values, analogSlow(p, choice)),
       missing: evidence === 'Missing' && !reasons.length ? missingOf(p, choice) : [],

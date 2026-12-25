@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { errorBasis, errorText } from '../../lib/delayModel';
-import { isAnalog, onLru, onSignal, type Choice, type Link } from '../../lib/endToEndPath';
+import { frameOf, isAnalog, onLru, onSignal, type Choice, type Link } from '../../lib/endToEndPath';
 import type { ValueRow } from '../../lib/delivered';
 import { describedTransmission, NOT_STATED, requiredFigure, sentFigure, specifiedFigure, specifiedSignalFigure, specifiedStep, type Figure, type SignalField } from '../../lib/origin';
 import { delayText, marginText } from '../../lib/timing';
@@ -21,8 +21,8 @@ export const sentOf = (rows: ValueRow[]) => rows.map((r) => (r.label.includes(' 
 
 /** What the installed sender's description and settings say of its frame, by the words of origin.ts. */
 function specifiedOf(design: InstanceDesign, c: Choice) {
-  const frameId = c.route?.frame?.id ?? c.tx?.frameId;
-  const r = design.realizations.find((x) => x.id === (c.route?.realization.id ?? c.tx?.transmission));
+  const frameId = frameOf(c);
+  const r = design.realizations.find((x) => x.id === ((c.route ?? c.lost)?.realization.id ?? c.tx?.transmission));
   const f = r?.frames.find((x) => x.id === frameId);
   const bus = design.buses.find((b) => b.name === c.route?.bus.name || b.id === r?.bus);
   if (!r || !f) return { rate: [{ origin: 'Specified' } as Figure], step: { origin: 'Specified' } as Figure };

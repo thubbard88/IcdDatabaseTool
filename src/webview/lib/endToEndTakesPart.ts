@@ -2,7 +2,7 @@ import type { Configuration, Project } from '../model/types';
 import { choiceName, runsAs } from './bindings/configurations';
 import type { Diagnostic, Observation } from './bindings/resolve';
 import { resolvedFor } from './bindings/resolved';
-import type { Choice } from './endToEndPath';
+import { frameOf, type Choice } from './endToEndPath';
 import { list } from './routing';
 import { subscriptionOf } from './sources';
 
@@ -33,7 +33,7 @@ export function takesPart(p: Project, configuration: Configuration, c: Choice): 
   // The kept result that Signal bindings asks too: whichever page asks first works it out for both.
   const resolved = resolvedFor(p, configuration.id);
   const signal = c.signal.id;
-  const frame = c.route?.frame?.id ?? c.route?.channel?.id ?? c.tx?.frameId;
+  const frame = frameOf(c);
   const port = c.rx?.port;
   const uidOf = (name: string | undefined) => (name === undefined ? undefined : p.devices.find((d) => d.id === name)?.uid ?? name);
   const [from, to] = [uidOf(c.sender), uidOf(c.receiver)];

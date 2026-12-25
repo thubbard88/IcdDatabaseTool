@@ -5,12 +5,13 @@ import { Delay } from '../components/endToEnd/Delay';
 import { Mend } from '../components/endToEnd/Mend';
 import { Compare } from '../components/endToEnd/Compare';
 import { PathBoxes } from '../components/endToEnd/PathBoxes';
+import { Why } from '../components/installed/Why';
 import { TakesPart } from '../components/endToEnd/TakesPart';
 import { Page, PageHead, Panel } from '../components/ui';
 import { StepOf } from '../components/workflow/StepOf';
-import { analogSlow, busOf, choicesOf, frameText, missingOf, signalsOfLru, targetOf, valueRowsOf, verdictOf, type Choice } from '../lib/endToEndPath';
+import { analogSlow, busOf, choicesOf, frameText, missingOf, portOf, signalsOfLru, targetOf, valueRowsOf, verdictOf, type Choice } from '../lib/endToEndPath';
 import { Go, navigate, select, type Target } from '../lib/router';
-import { deviceById } from '../lib/routing';
+import { busesOf, deviceById, list } from '../lib/routing';
 import { marginText } from '../lib/timing';
 import { outcomeWords, VERDICT } from '../lib/verdict';
 import { useInstances } from '../model/instances';
@@ -24,7 +25,7 @@ const LEDE = 'One signal on one path, from the variable in the LRU that sends it
 function pathLabel(p: Project, c: Choice, lru: string): string {
   const where = [busOf(c) ?? 'no path', frameText(p, c)].filter(Boolean).join(', ');
   const other = c.sender === lru ? `To ${c.receiver ?? 'no receiver'}` : `From ${c.sender ?? 'no sender'}`;
-  return `${other} · ${where}${c.rx?.portName ? ` at ${c.rx.portName}` : ''}`;
+  return `${other} · ${where}${portOf(c) ? ` at ${portOf(c)}` : ''}${c.lost ? ', not delivered' : ''}`;
 }
 
 /** Step 4: one signal of one installed LRU, from end to end. */
@@ -95,6 +96,12 @@ export function EndToEnd({ param, target }: ScreenProps) {
                 {delay?.late && <li>Delay: {outcomeWords(delay)}. Margin: {marginText(delay)}.</li>}
                 {open.map((r) => <li key={r.label}>{r.label}: {r.text}</li>)}
               </ul>
+            )}
+            {choice.lost && (
+              <>
+                <p>Not delivered on this path. {choice.message.name} still arrives on {list(busesOf(choice.lost.by))}.</p>
+                <Why project={project} reasons={choice.lost.reasons} bus={busOf(choice)} what={`the path on ${busOf(choice)}`} back={{ label: 'End to end' }} />
+              </>
             )}
             {missing.length > 0 && (
               <ul className="e2e-missing" aria-label="What is missing">
