@@ -4,6 +4,7 @@ import { allTargets } from '../../lib/bindings/data';
 import { lastName, occupantOf, placesOf, setAside, toSuccessor, untargeted, variablesAside, keyOf, type Aside as AsideOf, type Free, type Value } from '../../lib/bindings/follow';
 import { chooseAgain } from '../../lib/bindings/choosePaths';
 import { matchNames, moveNames, removeNames, swapNames } from '../../lib/bindings/moveNames';
+import { nameWhere, pathText } from '../../lib/bindings/pathText';
 import { rowText } from '../../lib/bindings/rows';
 import { isBinding, nameText, targetOf, waitingNames, type Name } from '../../lib/bindings/waiting';
 import { list, plural } from '../../lib/routing';
@@ -141,12 +142,11 @@ function GroupOf({ project: p, group: { title, items }, act, ask, remove }: { pr
   );
 }
 
-/** "[Mach] from ADC-L", with the bus and the port where the value has several paths. */
+/** "[Mach] from ADC-L", with the path where the value has several. */
 function placeText(p: Project, v: Free): string {
   const several = [...placesOf(p, v.device).values()].filter((x) => x.signalId === v.signalId && x.subscriptionId === v.subscriptionId).length > 1;
-  return rowText(v.row) + (several ? ` ${onPath(v)}` : '');
+  return rowText(v.row) + (several ? ` on ${pathText(p, v.path)}` : '');
 }
-const onPath = ({ path }: Free) => `on ${path.bus}${path.portName ? ` at ${path.portName}` : ''} (${path.frameId})`;
 
 /** All of a gone LRU to another, by signal and source, in one edit. It says first how many find their value there. */
 function ToAnotherLru({ project: p, items, act }: { project: Project; items: Aside[]; act: Act }) {
@@ -185,16 +185,18 @@ function Row({ project: p, aside: x, act, remove }: { project: Project; aside: A
   const picking = reason === 'signal-gone' || reason === 'not-handled' || ((reason === 'replaced' || reason === 'source-gone') && !x.to.length);
   const moved = MOVED.includes(reason);
   const detail = detailOf(b);
+  const was = b.frameId === undefined ? undefined : nameWhere(p, b);
   return (
     <li data-binding={isBinding(b) ? b.id : undefined}>
       <div>{name} <span className="mono">{nameText(b)}</span></div>
+      {was && <div className="bd-detail">Was on {was}</div>}
       {detail && <div className="bd-detail">{detail}</div>}
       {x.occupied.length > 0 && <div className="bd-note">{anotherOne(b)} is in its place: {list(x.occupied.map((o) => nameText(o.by)))}</div>}
       <div className="row">
         {reason === 'not-chosen' && <button type="button" className="btn" aria-label={`Choose its path again: ${name}`} onClick={() => act((q) => chooseAgain(q, b), `The path of ${nameText(b)} is chosen again`, [b])}>Choose its path again</button>}
         {next && <button type="button" className="btn" aria-label={`Move to ${rowText(next.row)}: ${name}`} onClick={() => move(next)}>Move to {signalName(p, next.signalId)}</button>}
-        {reason === 'replaced' && !next && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Move to ${placeText(p, v)}: ${name}`} onClick={() => move(v)}>Move to {signalName(p, v.signalId)} {onPath(v)}</button>)}
-        {moved && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Move to the path ${onPath(v)}: ${name}`} onClick={() => move(v)}>Move to the path {onPath(v)}</button>)}
+        {reason === 'replaced' && !next && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Move to ${placeText(p, v)}: ${name}`} onClick={() => move(v)}>Move to {signalName(p, v.signalId)} on {pathText(p, v.path)}</button>)}
+        {moved && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Move to the path ${pathText(p, v.path)}: ${name}`} onClick={() => move(v)}>Move to the path {pathText(p, v.path)}</button>)}
         {reason === 'source-gone' && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Use the one from ${v.row.from}${placeText(p, v).slice(rowText(v.row).length)}: ${name}`} onClick={() => move(v)}>Use the one from {v.row.from}{placeText(p, v).slice(rowText(v.row).length)}</button>)}
         {(reason === 'taken' || moved) && !x.to.length && x.occupied.map(({ by }) => <button key={keyOfName(by)} type="button" className="btn" aria-label={`Use this one instead of ${nameText(by)}: ${name}`} onClick={() => act((q) => swapNames(q, b, by), `${nameText(b)} is used instead of ${nameText(by)}, which is set aside`, [b])}>Use this one instead{x.occupied.length > 1 ? ` of ${nameText(by)}` : ''}</button>)}
         {picking && <Picker project={p} aside={x} name={name} onMove={move} />}

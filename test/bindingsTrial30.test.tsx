@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
@@ -8,6 +9,11 @@ import { pathsOfLru } from '../src/webview/lib/bindings/paths';
 import { pendingItems } from '../src/webview/lib/changes';
 import { subscribe } from '../src/webview/lib/designEdits';
 import { impactOf } from '../src/webview/lib/impact';
+import { CsvPreview } from '../src/webview/components/bindings/CsvPreview';
+import { SetAside } from '../src/webview/components/bindings/SetAside';
+import { InventoryPanel } from '../src/webview/components/replaceLru/ReplacementStep';
+import { pathText } from '../src/webview/lib/bindings/pathText';
+import { bindingsToCsv } from '../src/webview/lib/bindings/csv';
 import { FILES } from '../src/webview/lib/files';
 import { saveType } from '../src/webview/lib/interfaces';
 import {
@@ -85,7 +91,7 @@ describe('the impact of a change to the variable of one path', () => {
     expect(got['CAN-A']).toEqual(['Update', 'Software']);
     expect(got['A429-TX3']).toEqual(['None', '']);
     // One name for the value became the name of one path, so the other has none any more.
-    const { frameId: _f, port: _p, ...bare } = A('a');
+    const { frameId: _f, ...bare } = A('a');
     expect(rows([bare], [A('a')])['CAN-A']).toEqual(['Unknown', 'Software']);
   });
 });
@@ -96,6 +102,40 @@ describe('Import and export', () => {
     render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>);
     expect(document.body.textContent).toContain('CSV file. You choose it on Signal bindings, and see every change before it is applied.');
     expect(document.body.textContent).not.toContain('without a preview');
+    cleanup();
+  });
+});
+
+describe('where the path is named', () => {
+  const p = named(fromFiles(toFiles(sampleProject())));
+  const [tx3, can] = ['A429-TX3', 'CAN-A'].map((bus) => pathsOfLru(p, 'ADC-1').flatMap((v) => v.paths).find((x) => x.bus === bus && p.signals.find((y) => y.id === x.signalId)!.name === '[Calibrated Airspeed]')!);
+  const variable = (x: typeof tx3, name: string) => ({ device: 'ADC-1', signalId: x.signalId, frameId: x.frameId, variable: name, type: 'float32', requirement: '' });
+  const project: Project = { ...p, mappings: [variable(tx3, 'adc429.cas'), variable(can, 'adc_l.cas')] };
+  const show = (element: ReactNode, of: Project = project) => render(<ProjectProvider initial={of}>{element}</ProjectProvider>);
+
+  it('in step 1 of Replace LRU', () => {
+    show(<InventoryPanel base={project} device={project.devices.find((d) => d.id === 'ADC-1')!} />);
+    expect(document.body.textContent).toContain(`[Calibrated Airspeed] as adc429.cas on ${pathText(project, tx3)}, [Calibrated Airspeed] as adc_l.cas on ${pathText(project, can)}`);
+    cleanup();
+  });
+
+  it('in the preview of a CSV file', () => {
+    const file = bindingsToCsv(project, 'ADC-1').replaceAll('adc429.cas', 'renamed');
+    show(<CsvPreview device="ADC-1" name="a.csv" text={file} onDone={() => {}} />);
+    const table = screen.getByRole('table', { name: 'Changes of the file' });
+    expect(within(table).getAllByRole('columnheader').map((x) => x.textContent)).toContain('Path');
+    expect(table.textContent).toContain(pathText(project, tx3));
+    cleanup();
+  });
+
+  it('in Set aside, also when the frame is gone', () => {
+    const gone = { ...project, mappings: [{ ...variable(tx3, 'lost'), frameId: 'ICD-PHY-9999-F1' }] };
+    show(<SetAside />, gone);
+    expect(document.body.textContent).toContain('Was on frame ICD-PHY-9999-F1, which is not in the design');
+    cleanup();
+    // The frame is there and no longer carries it, as far as this LRU sends.
+    show(<SetAside />, { ...project, mappings: [{ ...variable(tx3, 'other'), device: 'FCC-A' }] });
+    expect(document.body.textContent).toContain(`Was on ${tx3.bus} · `);
     cleanup();
   });
 });

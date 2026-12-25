@@ -349,8 +349,8 @@ describe('Set aside', () => {
     expect(aside().textContent).toContain('The frame is gone, or no longer carries the signal (2)');
     const line = within(aside()).getByText('gone_cas').closest('li')!;
     expect(line.textContent).toContain('float32 · m/s · SRS-7');
-    expect(within(line).getAllByRole('button').map((b) => b.textContent)).toEqual([`Move to the path on CAN-A at CAN1 (${F1})`, `Move to the path on CAN-A at CAN2 (${F1})`, 'Remove']);
-    fireEvent.click(within(line).getByRole('button', { name: /at CAN2/ }));
+    expect(within(line).getAllByRole('button').map((b) => b.textContent)).toEqual([`Move to the path CAN1 · CAN-A · 0x100`, `Move to the path CAN2 · CAN-A · 0x100`, 'Remove']);
+    fireEvent.click(within(line).getByRole('button', { name: /path CAN2 · / }));
     expect(variablesAside(project())).toEqual([]);
     expect(mappingFor(project(), path(project(), 'P2'))).toMatchObject({ variable: 'gone_cas', unit: 'm/s', requirement: 'SRS-7' });
     expect(setAside(project())).toHaveLength(1);
