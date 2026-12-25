@@ -33,7 +33,7 @@ function KnownPorts({ base, draft, edit, go }: StepProps & { go: (step: StepId) 
           <p>A port that is missing or wrong here is part of the type{others.length ? <>, which <strong>{someOf(others)}</strong> {others.length === 1 ? 'uses' : 'use'} too</> : ''}. Adding this LRU does not change the type.</p>
           <div className="row">
             <button type="button" className="btn" onClick={() => { edit((d) => withCopy(d, type)); go(1); }}>Define a new type from this one</button>
-            {stored && <button type="button" className="btn" onClick={() => navigate('devices', undefined, { type: type.id })}>Change the type itself</button>}
+            {stored && <button type="button" className="btn" onClick={() => navigate('descriptions', undefined, { type: type.id })}>Change the type itself</button>}
           </div>
           <p className="as-hint">A new type starts with these ports and needs its own revision or part number. {stored && 'Changing the type is an edit of its own under Descriptions, which shows first what it does to every LRU that uses it. This draft is kept meanwhile.'}</p>
           {lruGuide.current()?.caller && stored && <p className="as-hint">Edits under Descriptions are made to the project at once, also when the draft is given up later.</p>}
