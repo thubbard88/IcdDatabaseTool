@@ -6,7 +6,7 @@
   "required": ["format", "formatVersion", "generator", "source", "simulationFile", "integration", "configuration", "ready", "observersReady", "symbols", "lrus", "targets", "variables", "frames", "deliveries", "external", "observations", "diagnostics"],
   "properties": {
     "format": {"const": "icd-workbench-connections"},
-    "formatVersion": {"const": 2},
+    "formatVersion": {"enum": [2, 3]},
     "generator": {"type": "string"},
     "source": {
       "anyOf": [
@@ -42,9 +42,45 @@
     "external": {"type": "array", "items": {"$ref": "#/$defs/external"}},
     "observations": {"type": "array", "description": "What the observers that the configuration has on record.", "items": {"$ref": "#/$defs/observation"}},
     "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},
-    "notInPlan": {"type": "object", "description": "What the design has that a plan never holds, by ID. Absent where there is none.", "required": ["discretes"], "properties": {"discretes": {"$ref": "#/$defs/ports"}}}
+    "discretes": {
+   "type": "array",
+   "description": "The discretes with an end that is on. Apart from variables, frames and deliveries, which a reader that knows no discretes takes as before. Absent where there is none.",
+   "items": {
+    "$ref": "#/$defs/discrete"
+   }
+  },
+  "notInPlan": {"type": "object", "description": "What the design has that the plan does not hold, by ID. Absent where there is none.", "required": ["discretes"], "properties": {"discretes": {"$ref": "#/$defs/ports"}}}
   },
   "$defs": {
+  "discrete": {
+   "type": "object",
+   "description": "One discrete: the wire from one LRU to another, and what the software at either end calls it. A value is true or false, and nothing is converted.",
+   "required": ["discrete", "bus", "from", "to", "activeState", "unpoweredSource", "complete", "external", "physical", "variables", "unnamed", "observed"],
+   "properties": {
+    "discrete": { "$ref": "#/$defs/id" },
+    "bus": { "$ref": "#/$defs/id", "description": "The discrete link." },
+    "from": { "$ref": "#/$defs/id" },
+    "to": { "$ref": "#/$defs/id" },
+    "activeState": { "enum": ["Ground", "Open"] },
+    "unpoweredSource": { "enum": ["Ground", "Open"] },
+    "complete": { "type": "boolean", "description": "Both ends are on and wired, and each that is software has its variable." },
+    "external": { "type": "boolean" },
+    "physical": { "type": "boolean" },
+    "variables": {
+     "type": "array",
+     "items": { "type": "object", "required": ["id", "lru", "target", "access", "path"], "properties": { "id": { "$ref": "#/$defs/id" }, "lru": { "$ref": "#/$defs/id" }, "target": { "$ref": "#/$defs/id" }, "access": { "enum": ["read", "write"] }, "path": { "type": "string" } } }
+    },
+    "unnamed": {
+     "type": "array",
+     "description": "The ends that are software and have no variable.",
+     "items": { "type": "object", "required": ["lru", "target", "reason"], "properties": { "lru": { "$ref": "#/$defs/id" }, "target": { "$ref": "#/$defs/id" }, "reason": { "enum": ["not-entered", "not-stored"] } } }
+    },
+    "observed": {
+     "type": "array",
+     "items": { "type": "object", "required": ["id", "target", "lru", "path", "point", "sample"], "properties": { "id": { "$ref": "#/$defs/id" }, "target": { "$ref": "#/$defs/id" }, "lru": { "$ref": "#/$defs/id" }, "path": { "type": "string" }, "point": { "enum": ["variable", "wire"] }, "sample": { "anyOf": [{ "enum": ["update"] }, { "type": "object", "required": ["rateHz"], "properties": { "rateHz": { "type": "number" } } }] }, "reads": { "$ref": "#/$defs/id" }, "optional": { "const": true } } }
+    }
+   }
+  },
     "id": {"type": "string", "minLength": 1},
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "ports": {"type": "array", "items": {"$ref": "#/$defs/id"}},
@@ -171,13 +207,19 @@
         "level": {"enum": ["error", "warning", "note", "not-checked"]},
         "record": {"$ref": "#/$defs/id"},
         "lru": {"$ref": "#/$defs/id"},
-        "signal": {"$ref": "#/$defs/id"},
+        "discrete": {
+     "$ref": "#/$defs/id",
+     "description": "In place of signal, subscription and the path."
+    },
+    "signal": {"$ref": "#/$defs/id"},
         "subscription": {"$ref": "#/$defs/id"},
         "frame": {"$ref": "#/$defs/id", "description": "The path that it is about, with port at a receiver."},
         "port": {"$ref": "#/$defs/id"},
         "target": {"$ref": "#/$defs/id"},
         "observer": {"const": true, "description": "It is about what an observer records, and does not change ready."},
-        "reason": {"enum": ["lru-gone", "signal-gone", "subscription-gone", "not-sent", "not-received", "not-handled", "frame-gone", "not-carried", "port-gone", "not-chosen"]},
+        "reason": {"enum": ["lru-gone", "signal-gone", "subscription-gone", "not-sent", "not-received", "not-handled", "frame-gone", "not-carried", "port-gone", "not-chosen",
+      "discrete-gone",
+      "discrete-rewired"]},
         "message": {"type": "string"}
       }
     }

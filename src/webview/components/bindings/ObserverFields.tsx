@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { changeHere } from '../../lib/bindings/columns';
-import { pathRowText, type PathRow } from '../../lib/bindings/rows';
+import { pathRowText, type GridRow } from '../../lib/bindings/rows';
 import { useProject } from '../../model/store';
 import type { Project, SignalBinding } from '../../model/types';
 import { DraftInput } from './DraftInput';
 
 /** What only the binding of a recorder says: where it records from, how often, and whether it must. */
-export function ObserverFields({ project: p, row, binding: b, place }: { project: Project; row: PathRow; binding: SignalBinding; place?: string }) {
+export function ObserverFields({ project: p, row, binding: b, place }: { project: Project; row: GridRow; binding: SignalBinding; place?: string }) {
   const { update } = useProject();
   const [refused, setRefused] = useState<string>();
   const set = (patch: Partial<SignalBinding>) => {

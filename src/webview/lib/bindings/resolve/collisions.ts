@@ -11,7 +11,7 @@ export interface Use {
   record: string;
   /** The key of its path, by which the uses are sorted. */
   key: string;
-  cell: { lru: string; signal: string; subscription?: string; frame: string; port?: string };
+  cell: { lru: string; signal?: string; discrete?: string; subscription?: string; frame?: string; port?: string };
   /** Of one that is written: who publishes what it is written with. */
   source?: string;
   /** "FCC-A, [Mach]", for a sentence. */

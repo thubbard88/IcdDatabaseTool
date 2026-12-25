@@ -153,7 +153,7 @@ describe('the example reader with a connection plan', () => {
     expect(() => readPlan(open.text, c.simulation)).toThrow(/not ready[\s\S]*has no name for it/);
     expect(() => readPlan(c.text, new TextEncoder().encode(`${new TextDecoder().decode(c.simulation)}\n`))).toThrow('another file for simulation');
     expect(() => readPlan(JSON.stringify({ ...c.plan, source: { ...c.plan.source, checksum: '0'.repeat(64) } }), c.simulation)).toThrow('different designs');
-    expect(() => readPlan(JSON.stringify({ ...c.plan, formatVersion: 1 }), c.simulation)).toThrow('reads version 2');
+    expect(() => readPlan(JSON.stringify({ ...c.plan, formatVersion: 1 }), c.simulation)).toThrow('reads versions 2 and 3');
     expect(() => readPlan('{}', c.simulation)).toThrow('not a connection plan');
     expect(() => run(c, table(['0,ADAHRS-L,out.nothing,1,']))).toThrow('no such variable');
     expect(() => table(['0,ADAHRS-L,out.cas_mps,fast,'])).toThrow('no time or value that can be read');
@@ -172,7 +172,8 @@ describe('the example reader with a connection plan', () => {
     const rows: Row[] = plan.variables.filter((v) => v.access === 'read').map((v) => ({ tMs: 0, lru: v.lru, variable: v.id, value: 0 }));
     const left = runPlan(read.file, read.plan, rows).leftOut.join('\n');
     expect(left).toContain('Analog channel ICD-PHY-0308-A1 of SPT-L: the file for simulation has no channels');
-    expect(left).toContain(`Discretes, which are not in the plan: ${plan.notInPlan!.discretes[0]}`);
+    expect(left).toContain(`Discrete ${plan.discretes![0].discrete}, which is not complete: the end at`);
+    expect(left).toContain('has no variable, and none can be stored for it yet');
   });
 
   describe('from the command line', () => {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { changeHere } from '../../lib/bindings/columns';
-import { pathRowText, type PathRow } from '../../lib/bindings/rows';
+import { pathRowText, type GridRow } from '../../lib/bindings/rows';
 import { useProject } from '../../model/store';
 import { useUnapplied } from '../Unapplied';
 import type { Project, SignalBinding } from '../../model/types';
@@ -9,7 +9,7 @@ import type { Project, SignalBinding } from '../../model/types';
  * The names of a recorder's binding beside the primary one: the earlier ones, in the order in which a recording is
  * searched for them. After a rename, the old name is offered as the first of them.
  */
-export function ObserverNames({ project: p, row, binding: b }: { project: Project; row: PathRow; binding: SignalBinding }) {
+export function ObserverNames({ project: p, row, binding: b }: { project: Project; row: GridRow; binding: SignalBinding }) {
   const { saved, update } = useProject();
   const [draft, setDraft] = useState('');
   const [refused, setRefused] = useState<string>();

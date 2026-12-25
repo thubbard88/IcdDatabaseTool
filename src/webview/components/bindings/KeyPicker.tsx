@@ -1,9 +1,9 @@
 import type { Column } from '../../lib/bindings/columns';
-import { pathRowText, type PathRow } from '../../lib/bindings/rows';
+import { pathRowText, type GridRow } from '../../lib/bindings/rows';
 
 /** An entry in a cell that begins with a key that no target has. */
 export interface Asked {
-  row: PathRow;
+  row: GridRow;
   column: Column;
   text: string;
   prefix: string;

@@ -210,7 +210,7 @@ What one target calls one value at one LRU.
 | `frameId` | text | no | ID of the frame, such as `ICD-PHY-0301-F1`, or of the analog channel, such as `ICD-PHY-0308-A1`, on which the value goes over the wire. Absent where the name was entered before there were paths: it is then for the LRU, signal and source |
 | `port` | text | no | ID of the [port](#port) at which the LRU receives that frame, such as `P1`. Needed for a received value with a `frameId`, and absent for a sent one |
 | `unassigned` | `true` | no | In place of `frameId`: the name belongs to no path until a person gives it one |
-| `discreteId` | ID | no | A [discrete](#discretesjson), in place of `signalId`, `subscriptionId` and the path. Kept, and not shown yet |
+| `discreteId` | ID | no | A [discrete](#discretesjson), in place of `signalId`, `subscriptionId` and the path, and without `type`, `unit`, `conversion` or `requirement`. Not for flight software or the simulation |
 | `field` | `value` | no | |
 | `path` | text, not empty | yes | The name: what the target calls the value, to the letter. The field, and the CSV column of the same name, are called `path`. That is not the physical path, which is `frameId` and `port` |
 | `type` | text | no | Such as `float32` |
