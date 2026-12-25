@@ -277,7 +277,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
               />
               <AnalysisNote />
               <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>
-                <Go to="software" param={id}>Software mapping</Go> · <Go to="checks">Checks</Go>
+                <Go to="software" param={id}>Signal bindings</Go> · <Go to="checks">Checks</Go>
               </div>
             </Panel>
           </>

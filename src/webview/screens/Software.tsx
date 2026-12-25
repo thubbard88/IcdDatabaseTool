@@ -1,31 +1,35 @@
-import { HINTS } from '../lib/hints';
-import { saveFile } from '../lib/saveFile';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { BindingInspector } from '../components/bindings/BindingInspector';
+import { BindingsGrid, type At } from '../components/bindings/BindingsGrid';
+import '../components/bindings/bindings.css';
 import { FindName } from '../components/FindName';
 import { Hint } from '../components/Hint';
-import { useArrival } from '../components/useArrival';
-import { Columns, Id, Page, PageHead, Panel, PickOne } from '../components/ui';
-import { coverage, deviceMessages } from '../lib/coverage';
-import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
-import { Go, showRecord } from '../lib/router';
-import { list, roleOf } from '../lib/routing';
-import { isApart } from '../lib/signalCatalogue';
-import { givenSource, mappingFor, messageText, openVariables, sourceOf, subscriptionOf, type OpenVariable } from '../lib/sources';
-import { useProject } from '../model/store';
-import type { Message, SoftwareMapping } from '../model/types';
 import { UntilChecked } from '../components/UntilChecked';
+import { useArrival, focusHere } from '../components/useArrival';
+import { ChipGroup, Columns, Page, PageHead, Panel, PickOne } from '../components/ui';
+import { cellsOf, type Cell } from '../lib/bindings/cells';
+import { COLUMNS, FLIGHT_SOFTWARE, SIMULATION, type Column } from '../lib/bindings/columns';
+import { valueRows, type ValueRow } from '../lib/bindings/rows';
+import { HINTS } from '../lib/hints';
+import { useNarrow } from '../lib/panel';
+import { Go, showRecord, useRoute, type Route } from '../lib/router';
+import { list } from '../lib/routing';
+import { saveFile } from '../lib/saveFile';
+import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
+import { givenSource, openVariables, sourceOf, type OpenVariable } from '../lib/sources';
+import { useView } from '../lib/useView';
+import { useProject } from '../model/store';
+import type { Message } from '../model/types';
 
-type Field = 'variable' | 'type' | 'requirement' | 'simulation';
-const FIELDS: Field[] = ['variable', 'type', 'requirement', 'simulation'];
+/** Signal bindings (docs/design/signal-bindings.md, section 11). Its address is still "software", so that links arrive. */
 
-const css = `
-.sw-in{width:100%;box-sizing:border-box;font-family:var(--mono, 'JetBrains Mono', monospace);font-size:12px;padding:4px 6px}
-.sw-in.unmapped::placeholder{color:var(--warn);opacity:1;font-family:inherit;font-size:13px}
-.sw-in.req{color:var(--accent)}
-.sw-from{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:12px}
-.sw-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;}
-`;
+const ROLES = ['All', 'Sends', 'Receives'] as const;
+interface Filter {
+  role: (typeof ROLES)[number];
+  unbound: boolean;
+}
+const ALL: Filter = { role: 'All', unbound: false };
 
 export function Software({ param, target }: ScreenProps) {
   const files = useArrival<HTMLDivElement>(target, target?.show === 'files');
@@ -38,61 +42,83 @@ export function Software({ param, target }: ScreenProps) {
     setLastParam(paramDevice);
     if (paramDevice) setDevice(paramDevice);
   }
-  const pickDevice = (id: string) => { setDevice(id); showRecord(id); };
+  const [filter, setFilter] = useView<Filter>('software/filter', ALL);
+  const [chosen, setChosen] = useView<At | undefined>('software/cell', undefined);
+  /** The row last edited, which stays listed although it is not unbound any more. */
+  const [kept, setKept] = useState<string>();
+  const pickDevice = (id: string) => { setDevice(id); setKept(undefined); showRecord(id); };
   const known = project.devices.some((d) => d.id === picked);
   // Without a choice the first device is shown. One that was asked for and is not there is reported instead.
   const device = known ? picked : picked ? '' : project.devices[0]?.id ?? '';
-  useEffect(() => {
-    if (focusSignal) (document.querySelector(`[data-message="${target?.message}"] [data-signal="${focusSignal}"]`) ?? document.querySelector(`[data-signal="${focusSignal}"]`))?.scrollIntoView?.({ block: 'center' });
-  }, [paramDevice, focusSignal, target?.message]);
+
+  const rows = useMemo(() => valueRows(project, device), [project, device]);
+  const columns = useMemo(
+    () => COLUMNS.filter((c) => c.shown(project) || (c === SIMULATION && chosen?.col === c.key)),
+    [project, chosen?.col],
+  );
+  const cells = useMemo(() => cellsOf(project, device, rows, COLUMNS), [project, device, rows]);
+  const cellOf = (row: ValueRow, column: Column): Cell => cells.get(row.key)![COLUMNS.indexOf(column)];
+  const unbound = (row: ValueRow) => COLUMNS.some((c) => c.needed && cellOf(row, c).state === 'needed');
+  const listed = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.unbound || unbound(r) || r.key === kept));
+
+  const narrow = useNarrow();
+  const [drawer, setDrawer] = useState(false);
   const [status, setStatus] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const cellNode = (at: At) => page.current?.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(at.row)}"] [data-col="${at.col}"]`);
 
-  const working = project.mappings;
-  const view = project;
-  const change = (next: SoftwareMapping[]) => {
-    update((p) => ({ ...p, mappings: next }));
+  // A link to a row is followed once: coming back keeps the cell that was chosen since.
+  const route = useRoute();
+  const [arrived, setArrived] = useView<Route | undefined>('software/arrived', undefined);
+  const [toShow, setToShow] = useState<At>();
+  useEffect(() => {
+    if (!focusSignal || device !== paramDevice || arrived === route) return;
+    const row = rows.find((r) => r.signal.id === focusSignal && r.messages.some((m) => m.id === target?.message)) ?? rows.find((r) => r.signal.id === focusSignal);
+    if (!row) return;
+    const at = { row: row.key, col: FLIGHT_SOFTWARE.key };
+    setArrived(route);
+    setFilter(ALL);
+    setChosen(at);
+    setToShow(at);
+  }, [route, device, paramDevice, focusSignal, target?.message, rows, arrived, setArrived, setFilter, setChosen]);
+  useEffect(() => {
+    if (!toShow) return;
+    const el = cellNode(toShow);
+    el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+    return focusHere(el);
+  }, [toShow]);
+
+  const commit = (row: ValueRow, column: Column, field: string, value: string) => {
+    update((p) => column.write(p, row, field, value));
+    setKept(row.key);
     setStatus('');
   };
 
-  const messages = deviceMessages(view, device);
-  const total = coverage(view, device);
-  const tone = (m: number, t: number) => (m === t ? 'var(--ok)' : 'var(--warn)');
-
-  const edit = (signalId: string, messageId: string, field: Field, value: string) => {
-    const cur = mappingFor(project, device, signalId, messageId);
-    const subscriptionId = isApart(project, device, messageId) && roleOf(project, messageId, device) === 'S' ? subscriptionOf(project, messageId, device) : undefined;
-    const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...cur, ...(subscriptionId === undefined ? {} : { subscriptionId }), [field]: value };
-    if (!next.simulation) delete next.simulation;
-    const rest = working.filter((m) => m !== cur);
-    const empty = FIELDS.every((f) => !next[f]);
-    change(empty ? rest : cur ? working.map((m) => (m === cur ? next : m)) : [...rest, next]);
-  };
-
-  const open = openVariables(view, device);
-  const from = (m: Message) => sourceOf(view, m.id) ?? m.id;
-  /** Sources that all of them can be from, for one button instead of one in each row. */
+  const open = openVariables(project, device);
+  const from = (m: Message) => sourceOf(project, m.id) ?? m.id;
+  /** Sources that all of them can be from, for one button instead of one for each. */
   const together = open.length > 1 ? open[0].sources.filter((m) => open.every((x) => x.sources.includes(m))) : [];
   const give = (of: OpenVariable[], m: Message) => {
     const at = of[0].mapping.signalId;
     update((p) => givenSource(p, device, of, m.id));
     setStatus(`${list(of.map((x) => x.mapping.variable || 'A variable without a name'))} ${of.length === 1 ? 'is' : 'are'} from ${from(m)}. Undo takes it back.`);
-    // The button is gone, and the row can be in the table of another source now.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-message="${m.id}"] [data-signal="${at}"] input`)?.focus());
+    // The button is gone, and the variable is in another row now.
+    requestAnimationFrame(() => page.current?.querySelector<HTMLElement>(`tr[data-message~="${m.id}"][data-signal="${at}"] [data-col="fsw"]`)?.focus());
   };
 
-  const exportCsv = () => saveFile(`software-mapping-${device}.csv`, mappingsToCsv(view, device));
+  const exportCsv = () => saveFile(`software-mapping-${device}.csv`, mappingsToCsv(project, device));
 
   const importCsv = async (file: File) => {
-    const r = applyCsv(view, device, await file.text());
-    change(r.mappings);
+    const r = applyCsv(project, device, await file.text());
+    update((p) => ({ ...p, mappings: r.mappings }));
     setStatus(`Imported ${r.applied} rows for ${device}${r.skipped ? `, skipped ${r.skipped}` : ''}. Save to keep them.`);
   };
 
   const head = (
     <PageHead
-      title="Software mapping"
-      lede="For one LRU, every signal it publishes or subscribes to, and the software variable and requirement that handle it. The signal list comes from Routing; the mapping belongs to this LRU alone."
+      title="Signal bindings"
+      lede="For one LRU, every value it sends or receives, and what software calls it. The list of values comes from Routing; the names belong to this LRU alone."
     />
   );
   if (!device) {
@@ -100,138 +126,102 @@ export function Software({ param, target }: ScreenProps) {
       <Page>
         {head}
         {picked && <p className="callout warn" role="status">{picked} is not an LRU in this project.{project.devices.length > 0 && ' Choose one below.'}</p>}
-        {project.devices.length > 0 ? <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} /> : <p className="muted">No LRUs in this project.</p>}
+        {project.devices.length > 0
+          ? <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
+          : <Panel><p>Add an LRU first, on <Go to="devices">LRUs</Go>.</p></Panel>}
       </Page>
     );
   }
 
+  // The inspector shows the cell of a target: that of flight software while the signal or role of a row is chosen.
+  const row = listed.find((r) => r.key === chosen?.row);
+  const column = columns.find((c) => c.key === chosen?.col) ?? FLIGHT_SOFTWARE;
+  const inspector = row ? (
+    <BindingInspector
+      project={project} row={row} column={column} cell={cellOf(row, column)} simulationShown={columns.includes(SIMULATION)}
+      onCommit={commit}
+      onLeave={() => { cellNode({ row: row.key, col: column.key })?.focus(); }}
+      onGive={(cell, m) => give([cell.open!], m)}
+    />
+  ) : <p className="muted">Select a cell to see where its value is sent.</p>;
+
+  const main = (
+    <>
+      {together.length > 0 && (
+        <section className="callout warn stack" aria-label="Variables without a source">
+          <p>{open.length} variables do not say which source they are for: {list(open.map((x) => x.mapping.variable || 'one without a name'))}.</p>
+          <div className="row">{together.map((m) => <button key={m.id} type="button" className="btn" onClick={() => give(open, m)}>All are from {from(m)}</button>)}</div>
+        </section>
+      )}
+      <Panel title={device} note={<span>{rows.length === 1 ? '1 value' : `${rows.length} values`}</span>}>
+        {rows.length === 0 ? (
+          <p>Nothing is routed to or from {device}. <Go to="routing">Open Routing</Go></p>
+        ) : listed.length === 0 ? (
+          <div className="stack">
+            <p>No value of {device} matches: {[filter.role === 'All' ? '' : filter.role, filter.unbound ? 'unbound only' : ''].filter(Boolean).join(', ')}.</p>
+            <div><button type="button" className="btn" onClick={() => setFilter(ALL)}>Clear filters</button></div>
+          </div>
+        ) : (
+          <BindingsGrid
+            device={device} rows={listed} columns={columns} cellOf={cellOf}
+            openCount={(c) => rows.filter((r) => cellOf(r, c).state === 'needed').length}
+            read={(r, c, f) => c.read(project, r, f)}
+            chosen={chosen} onChoose={setChosen}
+            onCommit={(r, c, v) => commit(r, c, c.fields[0].key, v)}
+          />
+        )}
+      </Panel>
+      {/* Set-aside values and variables whose source is gone are listed here, below the grid. */}
+      <div ref={files} tabIndex={-1}>
+        <Panel title="Bulk edit">
+          <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
+            Bindings of flight software and simulation can be filled in from a spreadsheet or a script through the API, keyed by signal ID.
+          </div>
+          <div className="row">
+            <span className="with-hint"><button type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button><Hint of={HINTS.importCsv} /></span>
+            <UntilChecked><button type="button" className="btn" onClick={exportCsv}>Export CSV</button></UntilChecked>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+              aria-label="CSV file to import"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void importCsv(f);
+                e.target.value = '';
+              }}
+            />
+          </div>
+        </Panel>
+      </div>
+    </>
+  );
+
   return (
     <Page>
-      <style>{css}</style>
       {head}
       <FindName />
-      <div className="sw-bar">
+      <div className="bd-bar">
         <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
+        <ChipGroup label="Role" options={ROLES} value={filter.role} onChange={(role) => { setKept(undefined); setFilter({ ...filter, role }); }} />
+        <label className="row"><input type="checkbox" checked={filter.unbound} onChange={(e) => { setKept(undefined); setFilter({ ...filter, unbound: e.target.checked }); }} /> Unbound only</label>
+        {narrow && <button type="button" className="btn" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>Properties</button>}
         {status && <span role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
       </div>
-      <Columns
-        main={
+      <div ref={page}>
+        {narrow ? (
           <>
-            {together.length > 0 && (
-              <section className="callout warn stack" aria-label="Variables without a source">
-                <p>{open.length} variables do not say which source they are for: {list(open.map((x) => x.mapping.variable || 'one without a name'))}.</p>
-                <div className="row">{together.map((m) => <button key={m.id} type="button" className="btn" onClick={() => give(open, m)}>All are from {from(m)}</button>)}</div>
-              </section>
+            <div className="stack">{main}</div>
+            {drawer && (
+              <aside className="bd-drawer stack" role="dialog" aria-label="Binding" onKeyDown={(e) => { if (e.key === 'Escape') { setDrawer(false); if (chosen) cellNode(chosen)?.focus(); } }}>
+                <div><button type="button" className="btn" autoFocus onClick={() => { setDrawer(false); if (chosen) cellNode(chosen)?.focus(); }}>Close</button></div>
+                {inspector}
+              </aside>
             )}
-            {messages.length === 0 && <Panel>No messages are routed to {device}.</Panel>}
-            {messages.map(({ message, role, buses, signals, mapped }) => (
-              <Panel
-                key={message.id}
-                title={
-                  <>
-                    <span className="mono" style={role === 'S' ? { padding: '1px 8px', borderRadius: 3, border: '1px solid var(--warn)', color: 'var(--warn)', marginRight: 8 } : { padding: '2px 8px', borderRadius: 3, background: 'var(--accent)', color: 'var(--on-accent)', marginRight: 8 }}>
-                      {role === 'P' ? 'PUB' : 'SUB'}
-                    </span>
-                    {messageText(project, message)}
-                  </>
-                }
-                note={
-                  <span className="mono">
-                    {message.id} · {role === 'P' ? 'sent' : 'received'}
-                    {buses.length > 0 && ` on ${buses.join(', ')}`} · {mapped} of {signals.length} mapped
-                  </span>
-                }
-              >
-                <div style={{ overflowX: 'auto' }} data-message={message.id}>
-                  <table className="t" style={{ minWidth: 880 }}>
-                    <thead>
-                      <tr>
-                        <th scope="col" style={{ width: '21%' }}>Signal</th>
-                        <th scope="col" style={{ width: '11%' }}>Logical</th>
-                        <th scope="col" style={{ width: '20%' }}>Software variable</th>
-                        <th scope="col" style={{ width: '12%' }}>Software type</th>
-                        <th scope="col" style={{ width: '17%' }}>Software requirement</th>
-                        <th scope="col" style={{ width: '19%' }}>Simulation signal</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {signals.map(({ signal, mapping }) => (
-                        <tr key={signal.id} data-signal={signal.id} className={signal.id === focusSignal && device === paramDevice && (!target?.message || target.message === message.id) ? 'selected' : undefined}>
-                          <th scope="row">
-                            <div><Go to="signals" param={signal.id}>{signal.name}</Go></div>
-                            <Id>{signal.id}</Id>
-                          </th>
-                          <td>{signal.unit ? `${signal.type}, ${signal.unit}` : signal.type}</td>
-                          {FIELDS.map((f) => (
-                            <td key={f}>
-                              <input
-                                className={'sw-in' + (f === 'requirement' ? ' req' : '') + (!mapping && f === 'variable' ? ' unmapped' : '')}
-                                aria-label={`${f === 'simulation' ? 'Simulation signal' : 'Software ' + f} for ${signal.name} in ${messageText(project, message)}`}
-                                placeholder={!mapping && f === 'variable' ? 'Not mapped' : ''}
-                                value={mapping?.[f] ?? ''}
-                                onChange={(e) => edit(signal.id, message.id, f, e.target.value)}
-                              />
-                              {f === 'variable' && open.filter((x) => x.mapping === mapping).map((x) => (
-                                <div key="source" className="sw-from">
-                                  <span className="warn">It does not say which source it is for.</span>
-                                  {x.sources.map((m) => <button key={m.id} type="button" className="sig-link" aria-label={`It is from ${from(m)}: ${x.mapping.variable || signal.name}`} onClick={() => give([x], m)}>It is from {from(m)}</button>)}
-                                </div>
-                              ))}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Panel>
-            ))}
           </>
-        }
-        aside={
-          <>
-            <Panel title={`${device} coverage`}>
-              <div data-testid="coverage-total" style={{ fontSize: 30, fontWeight: 600, color: tone(total.mapped, total.total) }}>
-                {total.mapped} of {total.total}
-              </div>
-              <div style={{ fontSize: 13, marginBottom: 14 }}>signals mapped to software</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
-                {messages.map((m) => (
-                  <div key={m.message.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <span>{messageText(project, m.message)}</span>
-                    <span className="mono" data-testid={`cov-${messageText(project, m.message)}`} style={{ color: tone(m.mapped, m.signals.length) }}>
-                      {m.mapped} / {m.signals.length}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Panel>
-            <div ref={files} tabIndex={-1}>
-            <Panel title="Bulk edit">
-              <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
-                Mappings can be filled in from a spreadsheet or a script through the API, keyed by signal ID.
-              </div>
-              <div className="row">
-                <span className="with-hint"><button type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button><Hint of={HINTS.importCsv} /></span>
-                <UntilChecked><button type="button" className="btn" onClick={exportCsv}>Export CSV</button></UntilChecked>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  hidden
-                  aria-label="CSV file to import"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void importCsv(f);
-                    e.target.value = '';
-                  }}
-                />
-              </div>
-            </Panel>
-            </div>
-          </>
-        }
-      />
+        ) : <Columns main={main} aside={<Panel title="Binding">{inspector}</Panel>} />}
+      </div>
     </Page>
   );
 }

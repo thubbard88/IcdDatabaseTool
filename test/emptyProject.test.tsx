@@ -147,15 +147,18 @@ it.each(SCREENS)('shows no first steps on $label of a filled project', ({ id }) 
 /** The sample with its FCC-A called NAV-1 everywhere. */
 const renamed = (): Project => JSON.parse(JSON.stringify(sampleProject()).replaceAll('FCC-A', 'NAV-1'));
 
+/** As the column of flight software says it. */
+const unbound = () => document.querySelector('[data-head="fsw"] .bd-count')!.textContent;
+
 describe('a project without an LRU named FCC-A', () => {
-  it('opens Software on the first LRU, with its real coverage, and LRUs on all of them', () => {
+  it('opens Signal bindings on the first LRU, with its real coverage, and LRUs on all of them', () => {
     const p = renamed();
     const first = p.devices[0].id;
     const { mapped, total } = coverage(p, first);
     expect(total).toBeGreaterThan(0);
     const { unmount } = open('#/software', p);
     expect(screen.getByRole('button', { name: first, pressed: true })).toBeTruthy();
-    expect(screen.getByTestId('coverage-total').textContent).toBe(`${mapped} of ${total}`);
+    expect(unbound()).toBe(`${total - mapped} unbound`);
     unmount();
     open('#/devices', p);
     const table = within(screen.getByRole('table', { name: 'LRUs' }));
@@ -175,9 +178,9 @@ describe('a project without an LRU named FCC-A', () => {
   it('says when the LRU a link names is not there, and offers the others', () => {
     open('#/software/FCC-A', renamed());
     expect(screen.getByText('FCC-A is not an LRU in this project. Choose one below.')).toBeTruthy();
-    expect(screen.queryByTestId('coverage-total')).toBeNull();
+    expect(screen.queryByRole('grid')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'NAV-1' }));
-    expect(screen.getByTestId('coverage-total').textContent).toBe('5 of 16');
+    expect(unbound()).toBe('11 unbound');
   });
 });
 

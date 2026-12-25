@@ -18,8 +18,8 @@ export function FindName() {
     navigate(screen, param, target);
     // The row can be of an LRU that is only shown now.
     requestAnimationFrame(() => {
-      const row = `[data-signal="${n.signal.id}"] input`;
-      (document.querySelector<HTMLElement>(`[data-message="${n.message}"] ${row}`) ?? document.querySelector<HTMLElement>(row))?.focus();
+      const cell = `[data-signal="${n.signal.id}"] [data-col="${n.kind === 'simulation signal' ? 'simulation' : 'fsw'}"]`;
+      (document.querySelector<HTMLElement>(`[data-message~="${n.message}"]${cell}`) ?? document.querySelector<HTMLElement>(cell))?.focus();
     });
   };
   return (

@@ -181,10 +181,10 @@ describe('Signals screen', () => {
     expect(rows[1]).toMatch(/FCC-A.*Receives.*adc_in\.cas_kt.*float32.*SRS-FCC-0457.*sim\/adc1\/cas_kt/);
     expect(rows.length).toBe(4); // ADC-1, FCC-A, FCC-B, EICAS
     fireEvent.click(within(panel).getByRole('link', { name: 'adc_in.cas_kt' }));
-    expect(screen.getByRole('link', { name: 'Software', current: 'page' })).toBeTruthy();
-    const row = screen.getByLabelText('Software variable for [Calibrated Airspeed] in AirData_Status').closest('tr')!;
+    expect(screen.getByRole('link', { name: 'Signal bindings', current: 'page' })).toBeTruthy();
+    const row = screen.getByLabelText(/^Flight software for \[Calibrated Airspeed\] from ADC-1: /).closest('tr')!;
     expect(row.className).toBe('selected');
-    expect((screen.getByLabelText('Simulation signal for [Calibrated Airspeed] in AirData_Status') as HTMLInputElement).value).toBe('sim/adc1/cas_kt');
+    expect(screen.getByLabelText(/^Simulation for \[Calibrated Airspeed\] from ADC-1: /).textContent).toContain('sim/adc1/cas_kt');
   });
 
   it('maps software variables to the signal from its own page', () => {
