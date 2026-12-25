@@ -109,8 +109,9 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
   }
   if (t.device) out.push({ label: `${t.message ? 'at ' : ''}${orGone(deviceById(p, t.device)?.id, t.device)}` });
   if (t.bus) out.push({ label: orGone(busByName(p, t.bus)?.name, t.bus) });
-  if (t.publisher) out.push({ label: `from ${t.publisher}` });
-  if (t.receiver) out.push({ label: `to ${t.receiver}` });
+  // The LRU whose page this is, is named already.
+  if (t.publisher && t.publisher !== r.param) out.push({ label: `from ${t.publisher}` });
+  if (t.receiver && t.receiver !== r.param) out.push({ label: `to ${t.receiver}` });
   return out;
 }
 export const placeText = (p: Project, r: Route) => crumbsOf(p, r).map((c) => c.label).join(' › ');

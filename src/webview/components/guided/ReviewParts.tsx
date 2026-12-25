@@ -40,7 +40,7 @@ function Findings<S extends number>({ title, none, items, onStep }: { title: str
         {items.slice(0, MANY).map(({ finding: f, step, target }) => (
           <li key={f.id} style={{ marginBottom: 8 }}>
             <Level level={f.level} /> <strong>{f.item}</strong>: {f.text}{' '}
-            {step && <button type="button" className="sig-link" aria-label={`Mend in step ${step}: ${f.item}`} onClick={() => onStep(step)}>Mend in step {step}</button>}
+            {step && <button type="button" className="sig-link" aria-label={`Mend in step ${step} of this guide: ${f.item}`} onClick={() => onStep(step)}>Mend in step {step} of this guide</button>}
             {target && <>{step ? ' or ' : ''}<button type="button" className="sig-link" onClick={() => navigate(target.screen, target.param, target.target)}>{step ? 'open' : 'Open'} {target.label} in the project</button></>}
           </li>
         ))}

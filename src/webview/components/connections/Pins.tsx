@@ -413,7 +413,7 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
             <input value={cur[0]} onChange={set(0)} placeholder="CAN1_H" style={fieldStyle} />
           </label>
           <label className="field">
-            <span>Interface</span>
+            <span>Bus, power or shield</span>
             <select value={cur[1]} onChange={set(1)} style={fieldStyle}>
               <option value="">Spare</option>
               {ifaceOptions.map((x) => <option key={x} value={x}>{x}</option>)}
@@ -445,7 +445,7 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
             <tr>
               <th scope="col" style={{ width: '9%' }}>Pin</th>
               <th scope="col" style={{ width: '22%' }}>Signal name</th>
-              <th scope="col" style={{ width: '15%' }}>Interface</th>
+              <th scope="col" style={{ width: '15%' }}>Bus, power or shield</th>
               <th scope="col" style={{ width: '13%' }}>Direction</th>
               <th scope="col" style={{ width: '21%' }}>Wire</th>
               <th scope="col" style={{ width: '20%' }}>Goes to</th>

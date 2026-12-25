@@ -12,11 +12,11 @@ import './connections.css';
 const EMPTY = { device: '', port: '' };
 
 /** A link from one port to another, or a port put on a bus that exists. It says whether they agree before anything is added. */
-export function AddConnection({ onDone, onCancel }: { onDone: (bus: string) => void; onCancel: () => void }) {
+export function AddConnection({ start, onDone, onCancel }: { /** What a link came with: the bus, and the port that is to be put on it. */ start?: { onto: string; from: { device: string; port: string } }; onDone: (bus: string) => void; onCancel: () => void }) {
   const { project, update } = useProject();
-  const [from, setFrom] = useState(EMPTY);
+  const [from, setFrom] = useState(start?.from ?? EMPTY);
   const [to, setTo] = useState(EMPTY);
-  const [onto, setOnto] = useState('');
+  const [onto, setOnto] = useState(start?.onto ?? '');
   const [typed, setTyped] = useState<string>();
   const [picked, setPicked] = useState<string>();
   const [role, setRole] = useState<'Transmitter' | 'Receiver'>('Receiver');

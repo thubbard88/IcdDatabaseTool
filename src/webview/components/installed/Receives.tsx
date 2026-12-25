@@ -71,6 +71,8 @@ function Stored({ view, project, device }: Props) {
     const { problems } = view.run(edit);
     setFailed(problems);
     setSaid(problems.length ? '' : text);
+    // What the reader chose themselves is not a row to tell them about.
+    if (!problems.length) forget();
     if (!problems.length) line.current?.focus();
     return !problems.length;
   };
@@ -132,7 +134,7 @@ function Stored({ view, project, device }: Props) {
       </div>
       <ul className="rcv-tiles" aria-label={`What ${name} receives`}>
         {own && <Tile value={`${required.filter((n) => n.sources.length).length} of ${required.length}`} text="required needs have a source" warn={required.some((n) => !n.sources.length)} />}
-        <Tile value={new Set(all.filter((r) => r.subscribed).map((r) => r.message.id)).size} text="messages subscribed" />
+        <Tile value={new Set(all.filter((r) => r.subscribed).map((r) => r.message.id)).size} text={`messages subscribed, on ${plural(all.filter((r) => r.subscribed).length, 'path')}`} />
         <Tile value={count('unavailable')} text="unavailable paths, each with its reason" warn={count('unavailable') > 0} />
       </ul>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
@@ -156,7 +158,7 @@ function Stored({ view, project, device }: Props) {
             {chosen && <button type="button" className="btn" onClick={() => choose('')}>Show every need</button>}
           </div>
           {left && <RowLeft why={`${left.name}${left.bus ? ` on ${left.bus}` : ''} is now ${left.subscribed && !left.reasons.length ? 'Subscribed' : left.reasons.length ? 'Unavailable' : 'Available'}, and the list shows ${FILTER_NAMES[filter]}${words.length ? ` for "${search.trim()}"` : ''}.`} onShow={() => show(left)} />}
-          <p className="muted">A subscription is to the message, so it covers every path that the message arrives by.</p>
+          <p className="muted">A subscription is to the message, so it covers every path that the message arrives by. The buttons above count paths.</p>
           {held > 0 && <p className="muted" role="status">{plural(held, 'unavailable path')} {held === 1 ? 'is' : 'are'} not listed. Choose a need or search to list {held === 1 ? 'it' : 'them'}.</p>}
           {shown.length === 0 ? <p className="muted">{chosen && !scoped.length ? `No LRU sends what ${chosen.name} accepts.` : all.length ? 'No message is listed.' : `No other LRU sends a message.`}</p> : (
             <div ref={table} className="rcv-table">
@@ -192,7 +194,7 @@ function Stored({ view, project, device }: Props) {
                             <span className={`badge${row.reasons.length ? ' warn' : row.subscribed ? ' ok' : ''}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
                             {reader && <span className={chosen && reader !== chosen ? 'warn' : 'muted'}> for {chosen && reader !== chosen ? 'another need, ' : ''}{reader.name}</span>}
                             {row.subscribed && row.reasons.length > 0 && <div className="warn">Unavailable on this path. Repair it, or untick to remove the subscription.</div>}
-                            {row.reasons.length > 0 && <Why project={project} reasons={row.reasons} bus={row.bus} what={label} back={{ label: `${name} › Receives`, row: row.key }} />}
+                            {row.reasons.length > 0 && <Why project={project} lru={name} reasons={row.reasons} bus={row.bus} what={label} back={{ label: `${name} › Receives`, row: row.key }} />}
                             {refused && <div className="muted">{refused}</div>}
                           </td>
                         </tr>
