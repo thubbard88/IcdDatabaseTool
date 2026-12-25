@@ -19,6 +19,9 @@ import { keepRemoved, nextId } from './usedIds';
 
 export type RouteStatus = 'Unknown' | 'Unrealized' | 'Incompatible' | 'Realized';
 
+/** The status as it is shown. The values themselves are kept, as files and the command line tool give them. */
+export const STATUS_WORD: Record<RouteStatus, string> = { Unknown: 'Unknown', Unrealized: 'Not delivered yet', Incompatible: 'Incompatible', Realized: 'Delivered' };
+
 export const STATUS_MEANING: Record<RouteStatus, string> = {
   Unknown: 'The hardware is not fully defined, so it is not known whether this can be delivered.',
   Unrealized: 'Compatible interfaces exist, but the wiring or the message assignment is not complete.',

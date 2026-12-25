@@ -20,6 +20,7 @@
 - "Installation" is said only of an LRU that uses an interface. An LRU of a type is "of this type".
 - **Receiver**, not subscriber: an LRU is a receiver of a message. A **subscription** is one LRU reading one message from one source. The latency report keeps its words.
 - **Frames, not realizations**: Messages says **Put on a bus** and **Take off CAN-A**, and calls a frame a word on ARINC 429 and a channel on an analog link.
+- A route that arrives is **Delivered**, not Realized, and one that does not yet is **Not delivered yet**.
 
 ## 0.0.25
 

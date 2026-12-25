@@ -62,7 +62,7 @@ function Legend({ detailed }: { detailed: boolean }) {
       <span><b className="role-mark sub"><span>{detailed ? 'SUB' : 'S'}</span></b> receiver</span>
       <span><b className="role-mark sub pending"><span>{detailed ? 'SUB' : 'S'}</span></b> pending: no wiring carries it</span>
       {detailed
-        ? <span>Realized: hardware and wiring deliver it. Not confirmed: that rests on capabilities nobody has defined.</span>
+        ? <span>Delivered: hardware and wiring deliver it. Not confirmed: that rests on capabilities nobody has defined.</span>
         : MARKS.map((x) => <span key={x.mark}><b className={x.tone}>{x.mark}</b> {x.says}</span>)}
     </span>
   );

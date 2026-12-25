@@ -43,7 +43,7 @@ afterEach(cleanup);
 describe('routing inspector', () => {
   it('opens without changing the role or the project', () => {
     open(sampleProject(), 'routing');
-    press('FCC-A is a receiver of AirData_Status on CAN-A. Realized, capabilities not confirmed');
+    press('FCC-A is a receiver of AirData_Status on CAN-A. Delivered, capabilities not confirmed');
     expect(screen.getByRole('heading', { name: 'AirData_Status at FCC-A' })).toBeTruthy();
     expect(screen.getByText(/ADC-1 CAN1 → CAN-A → FCC-A CAN1, as ICD-PHY-0301/)).toBeTruthy();
     expect(store.dirty).toBe(false);
@@ -53,35 +53,35 @@ describe('routing inspector', () => {
 
   it('proposes a connection, previews it, and applies it as one step', () => {
     open(spares(), 'routing');
-    press('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Unrealized');
+    press('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Not delivered yet');
     const panel = within(screen.getByRole('region', { name: 'FCC_ModeCmd at EICAS' }));
     expect(panel.getAllByText(/EICAS has no CAN port that can receive/)[0].textContent).toMatch(/FCC-A CAN1 on CAN-A/);
     fireEvent.click(panel.getByRole('button', { name: 'FCC-A TX2 → EICAS RX3 over new bus A429-A' }));
     const preview = within(screen.getByRole('group', { name: 'Preview of the connection' }));
-    expect(preview.getByText(/FCC_ModeCmd to EICAS: Unrealized becomes Realized/)).toBeTruthy();
+    expect(preview.getByText(/FCC_ModeCmd to EICAS: Not delivered yet becomes delivered/)).toBeTruthy();
     expect(store.dirty).toBe(false);
-    expect(button('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Unrealized')).toBeTruthy();
+    expect(button('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Not delivered yet')).toBeTruthy();
 
     // Review only looks at it.
     expect((preview.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
     press('Edit');
     fireEvent.click(preview.getByRole('button', { name: 'Apply' }));
-    expect(button('EICAS is a receiver of FCC_ModeCmd on A429-A. Realized')).toBeTruthy();
+    expect(button('EICAS is a receiver of FCC_ModeCmd on A429-A. Delivered')).toBeTruthy();
     expect(store.edits).toBe(1);
     expect(device('FCC-B').ports.some((x) => x.portId === 'TX2')).toBe(false);
     act(() => store.undo());
-    expect(button('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Unrealized')).toBeTruthy();
+    expect(button('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Not delivered yet')).toBeTruthy();
     expect(store.project.buses).toHaveLength(7);
   });
 
   it('wiring without the message leaves it unrealized', () => {
     open(spares(), 'routing');
-    press('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Unrealized');
+    press('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Not delivered yet');
     press('FCC-A TX2 → EICAS RX3 over new bus A429-A');
     fireEvent.click(screen.getByLabelText(/Also assign the message/));
     press('Edit');
     press('Apply');
-    expect(button('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Unrealized')).toBeTruthy();
+    expect(button('EICAS is a receiver of FCC_ModeCmd, pending: no wiring carries it. Not delivered yet')).toBeTruthy();
     expect(screen.getByText('Assign the message to A429-A.')).toBeTruthy();
   });
 
@@ -161,7 +161,7 @@ describe('interfaces on LRUs', () => {
     const effect = within(screen.getByRole('group', { name: 'Effect of the change' }));
     expect(effect.getByText('2 LRUs affected:')).toBeTruthy();
     expect(effect.getAllByText(/CAN1, wired to CAN-A, will refer to a port that no longer exists/)).toHaveLength(2);
-    expect(effect.getByText(/AirData_Status to FCC-B: Realized becomes Unknown/)).toBeTruthy();
+    expect(effect.getByText(/AirData_Status to FCC-B: Delivered becomes unknown/)).toBeTruthy();
     expect(store.dirty).toBe(false);
     fireEvent.click(effect.getByRole('button', { name: 'Apply to 2 LRUs' }));
     expect(device('FCC-B').ports[0]).toEqual({ name: 'CAN1', bus: 'CAN-A', portId: 'CAN1' });

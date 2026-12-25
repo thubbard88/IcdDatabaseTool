@@ -62,14 +62,14 @@ describe('Routing screen', () => {
     renderScreen();
     expect(cell(/^ADC-1 publishes AirData_Status on /).textContent).toBe('P');
     const s = cell(/^FCC-A is a receiver of AirData_Status on /);
-    expect([s.textContent, s.title]).toEqual(['S ~', 'FCC-A is a receiver of AirData_Status on CAN-A. Realized, capabilities not confirmed']);
+    expect([s.textContent, s.title]).toEqual(['S ~', 'FCC-A is a receiver of AirData_Status on CAN-A. Delivered, capabilities not confirmed']);
     expect(cell(/^EICAS is a receiver of FCC_ModeCmd, pending/).textContent).toBe('S ?');
     expect(cell(/^DCU no role Crew_Alerts$/).textContent).toBe('–');
     const legend = () => screen.getByRole('note', { name: 'Legend' }).textContent;
     for (const x of ['P publishes', 'S receiver', 'S pending', '✓ delivered', '~ delivered, capabilities not confirmed', '○ still to be wired', '✕ cannot be delivered', '? cannot be told']) expect(legend()).toContain(x);
     fireEvent.click(cell(/^Larger cells$/));
-    expect(cell(/^FCC-A is a receiver of AirData_Status on /).textContent).toBe('SUBCAN-ARealizednot confirmed');
-    expect(legend()).toMatch(/Realized: .*Not confirmed: /);
+    expect(cell(/^FCC-A is a receiver of AirData_Status on /).textContent).toBe('SUBCAN-ADeliverednot confirmed');
+    expect(legend()).toMatch(/Delivered: .*Not confirmed: /);
   });
   it('has a mark of its own for each way a subscription can fare', () => {
     const at = (status: RouteEvaluation['status'], confirmed = false) => MARKS.find((x) => x.of({ status, confirmed } as RouteEvaluation))!.mark;
@@ -254,7 +254,7 @@ describe('a message that has to leave by a named port', () => {
       act(() => navigate('routing', undefined, { message: s.messages[0], device: 'FCC-1' }));
       render(<ProjectProvider initial={inStore(now)}><Shell /></ProjectProvider>);
       const panel = within(screen.getByRole('region', { name: 'ADC-L.AirData_Status at FCC-1' }));
-      return [cell(/^FCC-1 is a receiver of ADC-L\./).getAttribute('aria-label')!.includes('pending'), !!panel.queryByText('Realized')];
+      return [cell(/^FCC-1 is a receiver of ADC-L\./).getAttribute('aria-label')!.includes('pending'), !!panel.queryByText('Delivered')];
     };
     expect(status(d)).toEqual([false, true]);
     expect(status(done(wire(d, s.adcs[0], 'P1', s.buses[2])))).toEqual([true, false]);
@@ -280,13 +280,13 @@ describe('a proposed connection that gives a shared definition another way of se
   it('closes its preview once it is made', () => {
     const panel = apply(false);
     expect(panel.queryByRole('group', { name: 'Preview of the connection' })).toBeNull();
-    expect(panel.getByText('Realized')).toBeTruthy();
+    expect(panel.getByText('Delivered')).toBeTruthy();
   });
   it('keeps its preview when a released revision stands in the way', () => {
     const panel = apply(true);
     fireEvent.click(within(screen.getByRole('dialog', { name: /is released and cannot be changed$/ })).getByRole('button', { name: 'Close' }));
     expect(panel.getByRole('group', { name: 'Preview of the connection' })).toBeTruthy();
-    expect(panel.queryByText('Realized')).toBeNull();
+    expect(panel.queryByText('Delivered')).toBeNull();
   });
 });
 
