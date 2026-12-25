@@ -15,8 +15,8 @@ export interface ShapeProblem {
   actual: string;
 }
 
-/** With `strict`, a field that is not known is a problem too. */
-type Found = ShapeProblem[] & { strict?: true };
+/** With `strict`, a field that is not known is a problem too. With `quick`, only whether there is a problem counts, and no path is put together. */
+type Found = ShapeProblem[] & { strict?: true; quick?: true };
 type Check = (value: unknown, path: string, out: Found) => void;
 
 export function describe(v: unknown): string {
@@ -38,22 +38,25 @@ const any: Check = () => {};
 const oneOf = (...xs: string[]): Check => (v, path, out) => { if (typeof v !== 'string' || !xs.includes(v)) fail(out, path, `one of ${xs.map((x) => JSON.stringify(x)).join(', ')}`, v); };
 const list = (item: Check): Check => (v, path, out) => {
   if (!Array.isArray(v)) return fail(out, path, 'a list', v);
-  v.forEach((x, i) => item(x, `${path}[${i}]`, out));
+  v.forEach((x, i) => item(x, out.quick ? path : `${path}[${i}]`, out));
 };
 const tuple = (n: number): Check => (v, path, out) => {
   if (!Array.isArray(v) || v.length !== n || v.some((x) => typeof x !== 'string')) fail(out, path, `a list of ${n} texts`, v);
 };
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const obj = (required: Record<string, Check>, optional: Record<string, Check> = {}): Check => (v, path, out) => {
-  if (!isObj(v)) return fail(out, path, 'an object', v);
-  const at = (k: string) => (path ? `${path}.${k}` : k);
-  for (const [k, check] of Object.entries(required)) check(v[k], at(k), out);
-  for (const [k, check] of Object.entries(optional)) if (v[k] !== undefined) check(v[k], at(k), out);
-  if (out.strict) for (const k of Object.keys(v)) if (!Object.hasOwn(required, k) && !Object.hasOwn(optional, k)) fail(out, at(k), 'nothing, as this version does not know it', v[k]);
+const obj = (required: Record<string, Check>, optional: Record<string, Check> = {}): Check => {
+  const [always, sometimes] = [Object.entries(required), Object.entries(optional)];
+  return (v, path, out) => {
+    if (!isObj(v)) return fail(out, path, 'an object', v);
+    const at = (k: string) => (out.quick ? path : path ? `${path}.${k}` : k);
+    for (const [k, check] of always) check(v[k], at(k), out);
+    for (const [k, check] of sometimes) if (v[k] !== undefined) check(v[k], at(k), out);
+    if (out.strict) for (const k of Object.keys(v)) if (!Object.hasOwn(required, k) && !Object.hasOwn(optional, k)) fail(out, at(k), 'nothing, as this version does not know it', v[k]);
+  };
 };
 const record = (item: Check): Check => (v, path, out) => {
   if (!isObj(v)) return fail(out, path, 'an object', v);
-  for (const [k, x] of Object.entries(v)) item(x, path ? `${path}.${k}` : k, out);
+  for (const [k, x] of Object.entries(v)) item(x, out.quick ? path : path ? `${path}.${k}` : k, out);
 };
 const either = (test: (v: unknown) => boolean, a: Check, b: Check): Check => (v, path, out) => (test(v) ? a : b)(v, path, out);
 
@@ -251,18 +254,23 @@ export function packageShapeProblems(value: unknown): ShapeProblem[] {
   return [...out];
 }
 
+/** Looks twice only where something is wrong: to say where takes far longer than to find that there is nothing. */
+function problemsOf(check: Check | undefined, value: unknown): ShapeProblem[] {
+  const quick: Found = Object.assign([], { quick: true as const });
+  check?.(value, '', quick);
+  const out: ShapeProblem[] = [];
+  if (quick.length) check!(value, '', out);
+  return out;
+}
+
 /** Problems with the shape of one collection of a project in format 4. */
 export function instanceShapeProblems(collection: string, value: unknown): ShapeProblem[] {
-  const out: ShapeProblem[] = [];
-  (RECORD_COLLECTIONS[collection] ?? COLLECTIONS[collection])?.(value, '', out);
-  return out;
+  return problemsOf(RECORD_COLLECTIONS[collection] ?? COLLECTIONS[collection], value);
 }
 
 /** Problems with the shape of one collection, up to format 3. */
 export function shapeProblems(collection: string, value: unknown): ShapeProblem[] {
-  const out: ShapeProblem[] = [];
-  COLLECTIONS[collection]?.(value, '', out);
-  return out;
+  return problemsOf(COLLECTIONS[collection], value);
 }
 
 export interface ReferenceProblem {

@@ -1,7 +1,7 @@
 /** What JSON.parse does not say about a text. */
 
 /** Text Git leaves in a file it could not merge. No line of JSON can start this way. */
-export const unmerged = (text: string | undefined) => text !== undefined && /^<{7}( |\r?$)/m.test(text) && /^>{7}( |\r?$)/m.test(text);
+export const unmerged = (text: string | undefined) => text !== undefined && text.includes('<<<<<<<') && /^<{7}( |\r?$)/m.test(text) && /^>{7}( |\r?$)/m.test(text);
 
 /**
  * A key that one object has twice, with the line it is on. JSON.parse takes

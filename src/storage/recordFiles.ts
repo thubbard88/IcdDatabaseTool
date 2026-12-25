@@ -12,7 +12,10 @@ import { ownFiles } from './order';
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 /** As it was written: Git may have changed the line ends, and an editor may have put a mark in front. Neither means anything. */
-export const plainText = (text: string) => (text.startsWith('\uFEFF') ? text.slice(1) : text).replace(/\r\n/g, '\n');
+export const plainText = (text: string) => {
+  const own = text.startsWith('\uFEFF') ? text.slice(1) : text;
+  return own.includes('\r\n') ? own.replace(/\r\n/g, '\n') : own;
+};
 
 export function sealed(body: Obj): string {
   const rest = JSON.stringify(body, null, 2).slice(2) + '\n';
