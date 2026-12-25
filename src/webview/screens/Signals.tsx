@@ -65,7 +65,7 @@ const COLUMNS: { key: SortKey; label: string; width: string }[] = [
   { key: 'latency', label: 'Specified delay', width: '7%' },
   { key: 'usedBy', label: 'Used by', width: '15%' },
   { key: 'buses', label: 'On bus', width: '12%' },
-  { key: 'chain', label: 'End to end', width: '19%' },
+  { key: 'chain', label: 'Completeness', width: '19%' },
   { key: 'problems', label: 'Problems', width: '11%' },
 ];
 
@@ -232,7 +232,7 @@ function EndToEnd({ stages }: { stages: Stage[] }) {
   if (stages.every((x) => x.state === 'na')) return null;
   const done = stages.filter((x) => x.state === 'complete').length;
   return (
-    <Panel title="End to end" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
+    <Panel title="Completeness" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
       <ol className="sig-stages">
         {stages.map((x) => (
           <li key={x.key} className={'sig-stage ' + x.state}>
