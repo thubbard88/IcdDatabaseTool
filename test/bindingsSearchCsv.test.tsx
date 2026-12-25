@@ -160,6 +160,36 @@ describe('the CSV', () => {
     expect(readCsv(retired, 'FCC-2', csv(head, ['FCC-2', cas, 'ADC-L', 'hil', 'a', ''])).refused[0].why).toContain('retired');
   });
 
+  it('refuses a new unit where a conversion is stated, and says so on the page', () => {
+    const { p } = bound();
+    const stated: Project = { ...p, signalBindings: p.signalBindings!.map((b) => ({ ...b, unit: 'angels', conversion: { scale: 100, offset: 5 } })) };
+    const head = ['signal_id', 'source', 'target', 'path', 'unit'];
+    const read = readCsv(stated, 'FCC-2', csv(head, [cas, 'ADC-L', 'hil', 'NEW', 'kt']));
+    expect(read.refused).toEqual([{ row: 2, why: 'A conversion is stated for angels. Change the unit on the page, where the conversion can be changed with it.' }]);
+    expect(read.project).toBe(stated);
+    expect(readCsv(stated, 'FCC-2', csv(head, [cas, 'ADC-L', 'hil', 'NEW', 'angels'])).changes).toHaveLength(1);
+    render(<ProjectProvider initial={stated}><Software param="FCC-2" /></ProjectProvider>);
+    fireEvent.click(document.querySelector<HTMLElement>(`[data-col="${p.targets![0].id}"]`)!);
+    expect(screen.getByText(/stays when the unit is changed: then state it again/)).toBeTruthy();
+  });
+
+  it('is read as a spreadsheet saves it: with a byte order mark, and ; or a tab between the cells', () => {
+    const { p } = bound();
+    const saved = (project: Project, separator: string) => '\uFEFF' + parseCsv(bindingsToCsv(project, 'FCC-2'))
+      .map((r) => r.map((c) => (c.includes(separator) || c === 'lru' ? `"${c}"` : c)).join(separator)).join('\r\n');
+    const none: Project = { ...p, signalBindings: p.signalBindings!.map(({ alternates, ...b }) => b) };
+    for (const separator of [';', '\t', ',']) {
+      for (const project of [p, none]) {
+        const read = readCsv(project, 'FCC-2', saved(project, separator));
+        expect([separator, read.changes, read.refused]).toEqual([separator, [], []]);
+      }
+      // What is in a file of the other project is taken over, the two names in one cell too.
+      expect(readCsv(none, 'FCC-2', saved(p, separator)).project.signalBindings).toEqual(p.signalBindings);
+      expect(readCsv(p, 'FCC-2', saved(none, separator)).project.signalBindings![0].alternates).toBeUndefined();
+    }
+    expect(applyCsv(several, 'FCC-2', `\uFEFF"signal_id";variable;subscription\n${cas};semi;${subscriptionOf(base, sources[0].id, 'FCC-2')}`).applied).toBe(1);
+  });
+
   it('of an earlier version still imports, and names the rows it cannot', () => {
     const text = csv(['signal_id', 'signal', 'variable', 'type', 'requirement', 'simulation'], [cas, 'x', 'v', 't', '', ''], ['ICD-SIG-0000', 'y', 'w', '', '', '']);
     const p = sampleProject();

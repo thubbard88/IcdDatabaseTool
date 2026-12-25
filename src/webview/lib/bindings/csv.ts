@@ -186,6 +186,8 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     else {
       const bound = { ...(had ?? { path: '' }), ...patch };
       const { signal } = r.value;
+      // The stated numbers would stay as they are, and be wrong for the new unit.
+      if (had?.conversion && 'unit' in patch) { no(`A conversion is stated for ${had.unit || 'this binding'}. Change the unit on the page, where the conversion can be changed with it.`); continue; }
       if (bound.unit && (!had || 'unit' in patch)) {
         if (signal.type !== 'float' && signal.type !== 'uint') { no(`${signal.name} has no unit, and the row states ${bound.unit}.`); continue; }
         const wrong = convert(signal, bound, 'binding').problems.find((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible');

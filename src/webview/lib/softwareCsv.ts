@@ -2,6 +2,7 @@ import type { Project, SoftwareMapping } from '../model/types';
 import { deviceMessages } from './coverage';
 import { csvRows, toCsv } from './csv';
 import { withOwnMapping } from './bindings/ofSource';
+import { separatorOf } from './sheets/files';
 import { softwareFor } from './signalCatalogue';
 import { otherSources, subscriptionOf } from './sources';
 
@@ -41,7 +42,9 @@ export interface CsvResult {
 
 /** The rows of a file with their numbers, the empty ones left out, and its heading in small letters. */
 export function numbered(text: string): { head: string[]; body: { row: number; cells: string[] }[]; open?: number } {
-  const { rows, open } = csvRows(text);
+  // A spreadsheet may save with a byte order mark, and with ; or a tab between the cells.
+  const plain = text.replace(/^\uFEFF/, '');
+  const { rows, open } = csvRows(plain, separatorOf(plain)[0]);
   const all = rows.map((cells, i) => ({ row: i + 1, cells })).filter((r) => r.cells.some((v) => v.trim() !== ''));
   return { head: (all[0]?.cells ?? []).map((h) => h.trim().toLowerCase()), body: all.slice(1), open };
 }

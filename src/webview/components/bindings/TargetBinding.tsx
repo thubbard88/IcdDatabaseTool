@@ -57,7 +57,7 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
       {open && (
         <fieldset className="bd-stated">
           <legend>State a conversion</legend>
-          <p className="muted">ICD value = variable × scale + offset. It overrules the units.</p>
+          <p className="muted">ICD value = variable × scale + offset. It overrules the units, and stays when the unit is changed: then state it again.</p>
           <div className="bd-pair">
             {box('scale', 'Scale')}
             {box('offset', 'Offset')}
