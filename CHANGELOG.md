@@ -29,6 +29,7 @@
 - A button that opens the ports of an LRU says **Open the ports of**, and the command **Define Physical Interface** is now **Open Ports of LRU**.
 - The screens say **bus** and **buses**, not "bus or link"; "link" is kept for discretes and analog.
 - **A form on Buses or Baselines that was cancelled or discarded opens blank.** Attach LRU kept the typed port, and Release the typed name.
+- **A wrong value in “ID on the bus” is no longer dropped without a word** when you leave the page. You are asked whether to discard it.
 
 ## 0.0.25
 
