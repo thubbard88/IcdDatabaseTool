@@ -539,7 +539,7 @@ Search finds a name with its path, and the hit opens that row. **Copy from a lik
 No ID that exists changes, goes away or gets another meaning.
 
 - `LLR-0611-FCC-B_M0142-010` to `-050`, and the older form without the message, stay. While one variable serves the message at that LRU, **and while a name is not assigned**, the texts are the same to the byte. The same holds where every path of a sender has the same variable.
-- Only where the paths have variables of their own, the existing requirement says so: "FCC-B software shall store the value of Calibrated Airspeed received from ADC-L in a software variable of its own for each path." Each path has a requirement below it, with an ID made of the path:
+- Only where the paths have variables of their own, the existing requirement says so: "FCC-B software shall store the value of Calibrated Airspeed received from ADC-L in a software variable of its own for each path." It keeps its trace to the HLRs. Each path has requirements that trace to that one, and to the requirement that its variable names, with an ID made of the path:
 
 | | ID |
 |---|---|
@@ -548,11 +548,13 @@ No ID that exists changes, goes away or gets another meaning.
 
 - The port is always in the ID of a receiver, not only where two ports make it necessary. `210` and `250` cannot meet `010`, `110` and `120`, which that place has already.
 - Projects with the old scheme of IDs get the same new ones. They are made of records only, so they need no second change.
+- A name that is not assigned is named as before, also once an edit has marked it `unassigned`: the text says nothing of a path, and the page Requirements says beside it that the name is not assigned. A name that is set aside gives [TBD], and so does a path without a name beside one that has its own.
+- The source that is stored with a path is no reason to name it in a text that did not.
 - Sampling (`-030`) is a property of the LRU and stays one requirement.
 
 ### Simulation file
 
-`formatVersion` stays 1. `variables` is unchanged where one variable serves the value. Where paths have variables of their own, the entry is left out of `variables` and stands in `variablesByPath`, with `frame` and `port`. An old reader then finds no variable, not a wrong one. All other files stay the same to the byte.
+`formatVersion` stays 1. `variables` is unchanged where one variable serves the value. Where paths have variables of their own, the entry is left out of `variables` and stands in `variablesByPath`, with `frame` and `port`. An old reader then finds no variable, not a wrong one. A name that is marked `unassigned` or set aside is in neither, and `notModelled` lists it (`variable-path`), as it does a path without a name beside one that has its own (`path-variable`). In a file for Simulink a comment above `mappings` does. All other files stay the same to the byte.
 
 ### Older versions
 
