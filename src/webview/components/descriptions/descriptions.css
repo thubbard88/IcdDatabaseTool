@@ -29,7 +29,7 @@
 .entry-signal { border: 0; margin: 0; padding: 0; min-width: 0; }
 .entry-signal legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
 .entry-required { margin-top: 12px; }
-.entry-required summary, .entry-more summary { cursor: pointer; }
+.entry-required summary { cursor: pointer; }
 .entry-required .entry-fields { margin-top: 8px; }
 .entry-heading { margin: 0; }
 .entry-required p { margin: 4px 0 8px; }

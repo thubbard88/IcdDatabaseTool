@@ -1,7 +1,8 @@
+import { useState } from 'react';
+import { DELAY_HELP } from '../../lib/hints';
 import type { Wire } from '../../lib/descriptions/resembles';
 import { shortfall, shortText } from '../../lib/descriptions/shortfall';
 import { waitWarning } from '../../lib/endToEndDelay';
-import { DELAY_LABEL } from '../NewSignal';
 import { isNumeric, readNumber, type Problems, type SignalForm } from '../../lib/newSignal';
 import { Editing } from '../readOnly/Editing';
 import { Field } from './Field';
@@ -28,23 +29,31 @@ export function Required({ form, wire, problems, onChange }: { form: SignalForm;
   const rate = readNumber(wire.rate);
   const wait = rate !== undefined ? waitWarning(form.latencyMs, [{ rateHz: rate }]) : '';
   const wrong = !!(problems.rateHz || problems.resolution || problems.latencyMs || problems.endToEndMs);
-  const box = (field: 'rateHz' | 'resolution' | 'latencyMs' | 'endToEndMs', label: string) => (
-    <Field label={label} problem={problems[field]}>{(about) => <input {...about} inputMode="decimal" value={form[field]} placeholder="Not stated" onChange={(e) => onChange({ [field]: e.target.value })} />}</Field>
+  // A box that is wrong opens it, and it stays open while the box is put right.
+  const [open, setOpen] = useState(false);
+  if (wrong && !open) setOpen(true);
+  const has = (text: string, before: string, unit = '') => (text.trim() ? [`${before}${text.trim()}${unit}`] : []);
+  const filled = [...has(form.rateHz, '', ' Hz'), ...(numeric ? has(form.resolution, 'steps of ', form.unit.trim() && ` ${form.unit.trim()}`) : []), ...has(form.latencyMs, 'delay ', ' ms'), ...has(form.endToEndMs, 'limit ', ' ms')].join(', ');
+  const box = (field: 'rateHz' | 'resolution' | 'latencyMs' | 'endToEndMs', label: string, hint?: string) => (
+    <Field label={label} problem={problems[field]} hint={hint}>{(about) => <input {...about} inputMode="decimal" value={form[field]} placeholder="Not stated" onChange={(e) => onChange({ [field]: e.target.value })} />}</Field>
   );
   return (
-    <details className="entry-required" open={wrong || undefined}>
-      <summary>Requirements (optional)</summary>
-      <div role="group" aria-label="What the aircraft requires">
-        <p className="muted">The {numeric ? 'rate and scale' : 'rate'} of the {carrier} {numeric ? 'are' : 'is'} what the LRU sends, and {numeric ? 'are' : 'is'} not taken as a requirement.</p>
-        <Editing><div className="entry-fields">
-          {box('rateHz', 'Required rate (Hz)')}
-          {numeric && box('resolution', 'Required resolution')}
-          {box('latencyMs', DELAY_LABEL)}
-          {box('endToEndMs', 'End-to-end limit (ms)')}
-        </div></Editing>
-        <p role="status" className={short ? 'warn' : 'sr-only'}>{short ? `As typed, ${short}. It can be saved: Checks reports it where an installed LRU sends this ${carrier}.` : ''}</p>
-        <p role="status" className={wait ? 'warn' : 'sr-only'}>{wait}</p>
-      </div>
-    </details>
+    <>
+      <details className="entry-required" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>Requirements (optional){filled && `: ${filled}`}</summary>
+        <div role="group" aria-label="What the aircraft requires">
+          <p className="muted">The {numeric ? 'rate and scale' : 'rate'} of the {carrier} {numeric ? 'are' : 'is'} what the LRU sends, and {numeric ? 'are' : 'is'} not taken as a requirement.</p>
+          <Editing><div className="entry-fields">
+            {box('rateHz', 'Required rate (Hz)')}
+            {numeric && box('resolution', 'Required resolution')}
+            {box('latencyMs', 'Specified delay (ms)', DELAY_HELP)}
+            {box('endToEndMs', 'End-to-end limit (ms)')}
+          </div></Editing>
+        </div>
+      </details>
+      {/* Outside, so that they are seen while it is closed. */}
+      <p role="status" className={short ? 'warn' : 'sr-only'}>{short ? `As typed, ${short}. It can be saved: Checks reports it where an installed LRU sends this ${carrier}.` : ''}</p>
+      <p role="status" className={wait ? 'warn' : 'sr-only'}>{wait}</p>
+    </>
   );
 }

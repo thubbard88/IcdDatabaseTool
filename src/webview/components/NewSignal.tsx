@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { emptyForm, formProblems, isNumeric, nextRow, nextSignalId, type EnumRow, type Problems, type SignalForm } from '../lib/newSignal';
 import { quickTitle } from '../lib/addWords';
-import { MAX_RATE_HELP } from '../lib/hints';
+import { DELAY_HELP, MAX_RATE_HELP } from '../lib/hints';
 import { perSecond } from '../lib/sampling';
 import type { Project, Signal } from '../model/types';
 import { Panel } from './ui';
@@ -10,9 +10,6 @@ import './newSignal.css';
 import { useChanged, useUnapplied } from './Unapplied';
 import { applied } from '../lib/openEdits';
 import { Editing } from './readOnly/Editing';
-
-/** The label of the box in which the specified delay is typed, wherever there is one. */
-export const DELAY_LABEL = 'Specified delay (ms): longest wait at the source, one period of the frame included';
 
 const TYPES: { value: Signal['type']; label: string }[] = [
   { value: 'float', label: 'Float' }, { value: 'uint', label: 'Unsigned integer' }, { value: 'bool', label: 'Boolean' }, { value: 'enum', label: 'Enumeration' },
@@ -63,6 +60,8 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
   };
   const setRow = (i: number, patch: Partial<EnumRow>) => set({ enumValues: form.enumValues.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
 
+  const wait = waitWarning(form.latencyMs, frames);
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const now = problemsOf(form);
@@ -81,7 +80,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
   const note = (field: string, help?: ReactNode) => (problems[field] || help
     ? <span id={`${uid}${field}`} className={`new-signal-note ${problems[field] ? 'error' : 'muted'}`}>{problems[field] ?? help}</span>
     : null);
-  const text = (field: 'name' | 'unit' | 'min' | 'max' | 'resolution' | 'accuracy' | 'rateHz' | 'latencyMs' | 'endToEndMs' | 'bandwidthHz' | 'maxRate', label: string, help?: string) => (
+  const text = (field: 'name' | 'unit' | 'min' | 'max' | 'resolution' | 'accuracy' | 'rateHz' | 'latencyMs' | 'endToEndMs' | 'bandwidthHz' | 'maxRate', label: string, help?: ReactNode) => (
     <div className="field">
       <label className="field">
         <span>{label}</span>
@@ -165,7 +164,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
             </select>
           </label>
           {form.update === 'periodic' && text('rateHz', 'Update rate (Hz)')}
-          {text('latencyMs', DELAY_LABEL, waitWarning(form.latencyMs, frames) || 'From a new value in the sending LRU until its message is in the output buffer')}
+          {text('latencyMs', 'Specified delay (ms)', wait ? <span className="warn">{wait}</span> : DELAY_HELP)}
           {text('endToEndMs', 'End-to-end limit (ms)', 'Optional. Longest time from a new value at the publisher to its use at a receiver, the bus and the receiver included')}
           {isNumeric(form.type) && text('bandwidthHz', 'Bandwidth (Hz)')}
           {isNumeric(form.type) && text('maxRate', `Fastest change (${perSecond(form.unit)})`, MAX_RATE_HELP)}
