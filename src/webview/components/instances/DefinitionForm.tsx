@@ -23,7 +23,7 @@ export function DefinitionForm({ view, revision: r, installations: n, onDone, on
     <div className="field frame-setting">
       <label className="field">
         <span>{label}</span>
-        <input type="text" autoComplete="off" autoFocus={first} value={value} aria-invalid={!!plan.problems[key]} aria-describedby={plan.problems[key] ? uid + key : undefined} onChange={(e) => set(e.target.value)} />
+        <input type="text" data-box={key} autoComplete="off" autoFocus={first} value={value} aria-invalid={!!plan.problems[key]} aria-describedby={plan.problems[key] ? uid + key : undefined} onChange={(e) => set(e.target.value)} />
       </label>
       {plan.problems[key] && <span id={uid + key} className="error">{plan.problems[key]}</span>}
     </div>

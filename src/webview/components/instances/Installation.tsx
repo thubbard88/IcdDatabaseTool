@@ -23,8 +23,9 @@ import { UpgradeReview } from './UpgradeReview';
 import { ValueFrom } from './ValueFrom';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { whyNot } from '../../lib/subscribeGuard';
 
-type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
+export type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
 /** One installed LRU that has an interface: which revision, what it sends, and what it needs. `project` is what the design comes to, for wiring and deliveries. */
 export function Installation({ view, project, device, target }: { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string; /** What a link to the LRU was about. */ target?: Target }) {
@@ -194,20 +195,21 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
   ));
 }
 
-function Needs({ view, project, device, run }: PartProps) {
+const Needs = (props: PartProps) => <Panel title="Needs"><NeedsTable {...props} /></Panel>;
+
+/** Each input of the interface with its source. Also on the page of what the LRU receives. */
+export function NeedsTable({ view, project, device, run }: PartProps) {
   const rows = neededOf(view.design, device);
   return (
-    <Panel title="Needs">
-      <div className="scroll-x">
-        <table className="t" aria-label="Needs" style={{ minWidth: 560 }}>
-          <thead><tr><th scope="col">Input</th><th scope="col">Source</th><th scope="col">Delivery</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
-          <tbody>
-            {rows.length === 0 && <tr><td colSpan={4} className="muted">Its interface has no inputs.</td></tr>}
-            {rows.map((x) => <NeedRow key={x.input?.id ?? x.sources[0].id} view={view} project={project} device={device} run={run} need={x} />)}
-          </tbody>
-        </table>
-      </div>
-    </Panel>
+    <div className="scroll-x">
+      <table className="t" aria-label="Needs" style={{ minWidth: 560 }}>
+        <thead><tr><th scope="col">Input</th><th scope="col">Source</th><th scope="col">Delivery</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
+        <tbody>
+          {rows.length === 0 && <tr><td colSpan={4} className="muted">Its interface has no inputs.</td></tr>}
+          {rows.map((x) => <NeedRow key={x.input?.id ?? x.sources[0].id} view={view} project={project} device={device} run={run} need={x} />)}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -223,9 +225,10 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
   // Each row has a form of its own.
   const key = `source${uid}`;
   useUnapplied(key, `Source of ${label}`, choosing !== undefined && picked !== '');
-  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined).map((m) => ({ m, arrival: arrivalAt(project, m.id, name, input) })) : [];
-  const near = options.filter((x) => x.arrival.by.length);
-  const far = options.filter((x) => !x.arrival.by.length);
+  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined).map((m) => ({ m, arrival: arrivalAt(project, m.id, name, input), barred: whyNot(project, m.id, name) })) : [];
+  const barred = options.filter((x) => x.barred !== undefined);
+  const near = options.filter((x) => x.barred === undefined && x.arrival.by.length);
+  const far = options.filter((x) => x.barred === undefined && !x.arrival.by.length);
   const missed = far.find((x) => x.m.id === picked)?.arrival;
   const option = ({ m, arrival }: (typeof options)[number]) => <option key={m.id} value={m.id}>{sourceText(sourceLabel(design, m), arrival)}</option>;
   const start = (id: string) => leaving(() => { setPicked(''); setChoosing(choosing === id ? undefined : id); }, key);
@@ -247,7 +250,7 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
       {sources.length === 0 && (
         <tr>
           {first}
-          <td>{input?.required ? <span className="error">No source assigned</span> : <span className="muted">Not used</span>}</td>
+          <td>{input?.required ? <span className="error">No source yet</span> : <span className="muted">Not used</span>}</td>
           <td className="muted">None</td>
           <td><button ref={button} type="button" className="btn" aria-label={`Assign ${label}`} aria-expanded={choosing === ''} onClick={() => start('')}>Assign</button></td>
         </tr>
@@ -288,10 +291,12 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
                   <option value="">Choose…</option>
                   {near.map(option)}
                   {far.length > 0 && <optgroup label="Cannot be delivered as it is wired">{far.map(option)}</optgroup>}
+                  {barred.length > 0 && <optgroup label="Not available, so it cannot be chosen" disabled>{barred.map(({ m }) => <option key={m.id} value={m.id} disabled>{sourceLabel(design, m)}</option>)}</optgroup>}
                 </select>
                 <button type="button" className="btn primary" disabled={!picked} onClick={assign}>Use this source</button>
                 {choosing && picked && <ChangedSource project={project} id={choosing} messageId={picked} />}
                 <button type="button" className="btn" onClick={stop}>Cancel</button>
+                {barred.length > 0 && <ul className="as-list" style={{ flexBasis: '100%' }}>{barred.map(({ m, barred: why }) => <li key={m.id}>{sourceLabel(design, m)} cannot be chosen. {why}</li>)}</ul>}
                 {missed && <p className="warn" role="status" style={{ flexBasis: '100%' }}>It cannot be delivered: {missed.why}. {missed.detail}</p>}
               </div>
             )}

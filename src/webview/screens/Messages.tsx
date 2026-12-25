@@ -454,6 +454,13 @@ function PhysicalLayer({ message, target, onChange, shown }: {
     focusHere(el);
     el?.scrollIntoView?.({ block: 'center' });
   });
+  // A link to one box of a frame goes on to it.
+  useEffect(() => {
+    if (!target?.box || !byLink()) return;
+    const el = box.current?.querySelector<HTMLElement>(`[data-box="${target.box}:${target.frame}"]`);
+    el?.scrollIntoView?.({ block: 'center' });
+    return focusHere(el);
+  }, [target]);
 
   const said = useRef<HTMLParagraphElement>(null);
   const forgetOther = useForgetOther();
@@ -780,6 +787,7 @@ function MessageScreen({ param, target }: ScreenProps) {
         {definition && (
           <DefinitionPage
             key={definition.id} view={view} definition={definition} messageId={message?.id} onInstance={(id) => { due.current = true; open(id); }} onGone={() => navigate('messages')}
+            asked={wanted !== undefined && target?.box ? target : undefined}
             revisionId={wanted === undefined ? undefined : target?.revision} onRevision={(revision) => navigate('messages', undefined, { definition: definition.id, revision })}
           />
         )}

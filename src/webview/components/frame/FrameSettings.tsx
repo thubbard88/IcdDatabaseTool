@@ -45,7 +45,7 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
       <label className="field">
         <span>{label}</span>
         <input
-          type="text" autoComplete="off" value={draft[key]} placeholder={placeholder} aria-invalid={!!problems[key]} aria-describedby={`${uid}${key}`}
+          type="text" autoComplete="off" data-box={`${key}:${f.id}`} value={draft[key]} placeholder={placeholder} aria-invalid={!!problems[key]} aria-describedby={`${uid}${key}`}
           onChange={(e) => { setTyped({ ...typed, [key]: e.target.value }); setApplied(undefined); }}
         />
       </label>

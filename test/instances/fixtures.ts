@@ -103,7 +103,10 @@ export function threeAdcs({ shared = false, configurable = ['address'] as Settin
 export function withConfiguration(): Scenario & { configuration: string; units: string[]; sources: string[]; inputs: string[] } {
   const s = threeAdcs({ released: false });
   let d = s.d;
-  d = done(addDefinition(d, { name: 'Aircraft_Configuration', subsystemId: d.definitions[0].revisions[0].subsystemId, signalIds: [d.signals[0].id], requirements: [], encodings: [{ id: '', frames: [{ id: '', address: '0x200', rateHz: 1, payloadBytes: 8 }] }] }, '1', s.newId));
+  // Its only signal has its bits, so that the message can be subscribed.
+  const whole = d.definitions[0].revisions[0].encodings[0].frames[0].layout!;
+  const layout = { ...whole, fields: whole.fields.filter((f) => f.signalId === d.signals[0].id) };
+  d = done(addDefinition(d, { name: 'Aircraft_Configuration', subsystemId: d.definitions[0].revisions[0].subsystemId, signalIds: [d.signals[0].id], requirements: [], encodings: [{ id: '', frames: [{ id: '', address: '0x200', rateHz: 1, payloadBytes: 8, layout }] }] }, '1', s.newId));
   const r = d.definitions.at(-1)!.revisions[0];
   const own = d.interfaces[0].revisions[0];
   own.inputs.push(...['Configuration', 'Maintenance'].map((name, i) => ({ id: `${d.interfaces[0].id}-I${i + 1}`, name, accepts: [r.id], required: i === 0, ports: ['CAN1'] })));

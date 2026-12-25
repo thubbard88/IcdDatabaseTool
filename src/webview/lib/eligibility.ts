@@ -275,8 +275,15 @@ export const definitionState = (p: Project, message: Describable, packing?: Pack
 /** "Logical: [Mach] has no range. Physical: it has no frame ID." Signals that lack the same are told together. */
 export function missingText(missing: Missing[]): string {
   return (['logical', 'physical'] as const).flatMap((layer) => {
+    // Several things that one signal or frame has not got are told in one: "has no range or rate".
+    const each = new Map<string, string[]>();
+    for (const x of missing.filter((m) => m.layer === layer)) each.set(x.about, [...(each.get(x.about) ?? []), x.lacks]);
     const groups = new Map<string, string[]>();
-    for (const x of missing.filter((m) => m.layer === layer)) groups.set(x.lacks, [...(groups.get(x.lacks) ?? []), x.about]);
+    for (const [about, all] of each) {
+      const nouns = all.flatMap((x) => (x.startsWith('has no ') ? [x.slice(7)] : []));
+      const said = about && nouns.length > 1 ? [`has no ${nouns.slice(0, -1).join(', ')} or ${nouns.at(-1)}`, ...all.filter((x) => !x.startsWith('has no '))] : all;
+      for (const lacks of said) groups.set(lacks, [...(groups.get(lacks) ?? []), about]);
+    }
     const said = [...groups].map(([lacks, about]) => {
       const names = [...new Set(about.filter(Boolean))];
       if (!names.length) return lacks;
@@ -399,4 +406,21 @@ export function availability(p: Project, receiver: string, messageId: string, pa
   const own = state({ missing: definition.missing.filter((x) => packings.length || x.layer === 'logical'), notApplicable: [] }, { missing: [], notApplicable: [] });
   const ports = portReasons(p, m, d, sent);
   return { available: false, reasons: [...incomplete(own), ...revision, ...(ports.length ? ports : [connectionReason(p, m, d, sent)])], paths: [] };
+}
+
+/**
+ * Subscriptions that are there and not available, one entry for a message, whoever receives it. They are kept. `said` tells
+ * what is reported elsewhere, so that nothing is said twice.
+ */
+export function unavailableSubscriptions(p: Project, said: (messageId: string, receiver: string, kind: ReasonKind) => boolean = () => false): { message: Message; receivers: string[]; reasons: Reason[] }[] {
+  return p.messages.flatMap((message) => {
+    const receivers: string[] = [];
+    const reasons = new Map<string, Reason>();
+    for (const { id } of devicesWith(p, message.id, 'S')) {
+      const open = availability(p, id, message.id).reasons.filter((x) => !said(message.id, id, x.kind));
+      if (open.length) receivers.push(id);
+      for (const x of open) reasons.set(x.text, x);
+    }
+    return receivers.length ? [{ message, receivers, reasons: [...reasons.values()] }] : [];
+  });
 }

@@ -75,6 +75,8 @@ These wait for your decision. The same answer can be given to all of one kind.
 
 The layout of a frame is taken as a whole or not at all. If one of its fields overlaps another, goes past the end or names a signal that is not there, the layout stays as it was, and the fields are listed with the reason. The byte order and the way bits are numbered are never assumed: if the file does not say, they stay open.
 
+A message is received only once it is defined: every signal with its type, range, resolution and rate, and with its bits in a frame that has an ID. A row of Routing that would make an LRU a receiver of another message is left out, and says what is missing. A receiver that the project has already stays.
+
 An import does not move a transmission to another bus, and does not change the protocol of a bus that is there.
 
 ## Shared definitions and interfaces
