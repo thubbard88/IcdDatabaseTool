@@ -137,6 +137,11 @@ Nobody is asked to convert, and nothing is rewritten for its own sake: a mass ed
 - It is one function at the one place that every edit passes, the `settled` step of `model/store.tsx`, with the project before and after. Routing, wiring, layouts, imports, replacing an LRU and taking in the edits of others are all covered, and a new kind of edit is too.
 - It writes to the design only together with an edit that changes the design. No approval ends that would have stood.
 - The same function runs when a folder is opened, with the last commit as "before". The commit is read by names, as the project is (`named` in `storage/names.ts`): in its stored form a bus is not found by its ID, and a port that does not fit it goes unnoticed. That finds what a script, a Git merge or an older version changed since. A folder that is as it was committed gets nothing written. The result is an unsaved edit that the save bar names. The command line does it in memory.
+- In a folder that is opened, a binding for whose value the commit has no path is marked `unassigned` once the design has one: integration data is in no commit, so its age is not known. A variable that the commit does not have is new and is left alone, and without a commit nothing is written.
+- What opening writes is no step of Undo, and Discard keeps it. Otherwise either would let a name go to another path without a word. The save bar says how many names got their path, how many wait, and why.
+- Undo brings back the project as it was, its records included, so it does not pass this function.
+- From none to several, or back, nothing is written: neither hands out the name. The mark is written when one path would come of it.
+- A port that was made since the last save gets its ID in the edit that writes it into a record. A variable whose path another one names already gets `unassigned`, so that neither is lost.
 - Two branches that make the same edit write the same path.
 - Any edit of the record itself, and **Assign**, write the path too. New records always have one.
 
