@@ -76,14 +76,16 @@ function heldBy(p: RecordsPlace & Place, files: FileSet): FileSet {
   for (const name of Object.keys(files)) { const own = within(p, name); if (own !== undefined) out[own] = files[name]; }
   return out;
 }
-/** The same for all of these places, which takes one look at each file. */
-function sorted(places: readonly Place[], files: FileSet): Map<Place, FileSet> {
+/** The same for all of these places, which takes one look at each file. `rest` are the files of none of them. */
+function sorted(places: readonly Place[], files: FileSet): { of: Map<Place, FileSet>; rest: string[] } {
+  const rest: string[] = [];
   const out = new Map<Place, FileSet>(places.filter(isRecords).map((p) => [p, {}]));
   const [own, committed] = [false, true].map((x) => [...out].filter(([p]) => !!p.committed === x) as [RecordsPlace & Place, FileSet][]);
   for (const name of Object.keys(files)) {
-    for (const [p, held] of name.startsWith('committed/') ? committed : own) { const at = within(p, name); if (at !== undefined) { held[at] = files[name]; break; } }
+    const found = (name.startsWith('committed/') ? committed : own).some(([p, held]) => { const at = within(p, name); if (at !== undefined) held[at] = files[name]; return at !== undefined; });
+    if (!found) rest.push(name);
   }
-  return out;
+  return { of: out, rest };
 }
 /** The files of a place that are read: of one in a newer form, only those that say so. */
 function readBy(p: RecordsPlace & Place, held: FileSet): string[] {
@@ -114,7 +116,7 @@ export function toFiles(given: StoredProject | Project, layout: Layout = LAYOUT,
   // A record in a file of its own has its mark there.
   let marks = (project.lastChanged ?? {}) as Obj;
   const inFiles = new Set<string>(layout.places.flatMap((p) => (isRecords(p) ? p.marked : [])));
-  const of = sorted(layout.places, stored);
+  const { of } = sorted(layout.places, stored);
   for (const p of layout.places) {
     if (!isRecords(p)) continue;
     const made = p.write(p.committed ? committed : project, of.get(p)!, p.committed ? {} : marks);
@@ -190,7 +192,7 @@ export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: Readon
   const { places, format } = layoutFor(files, newest);
   // Which values are known in a file depends on the form.
   const same = had && layoutFor(had.files, newest).format === format ? had : undefined;
-  const of = sorted(places, files);
+  const { of } = sorted(places, files);
   for (const p of places) {
     if (!isRecords(p)) continue;
     const held = of.get(p)!;
@@ -216,7 +218,11 @@ export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: Readon
 }
 
 /** What a file of a record holds beside the record and what the workbench says of it. */
-const beside = (p: RecordsPlace, name: string, value: unknown): Obj => (isObj(value) ? Object.fromEntries(Object.entries(value).filter(([k]) => !p.known(name).includes(k))) : {});
+function beside(p: RecordsPlace, name: string, value: unknown): Obj {
+  if (!isObj(value)) return {};
+  const known = p.known(name);
+  return Object.fromEntries(Object.keys(value).filter((k) => !known.includes(k)).map((k) => [k, value[k]]));
+}
 
 const isJson = (text: string) => {
   try {
@@ -302,9 +308,9 @@ export function fixedProblem(stored: FileSet, target: FileSet, layout: Layout = 
 
 const list = (names: string[]) => (names.length > 6 ? `${names.slice(0, 6).join(', ')} and ${names.length - 6} more` : names.join(', '));
 
-/** Files of two forms next to each other, as when Git combined a branch from before a change of form with one from after. */
-function assertOneForm(files: FileSet, layout: Layout, newest: Layout): void {
-  const others = Object.keys(files).filter((name) => isOwn(name, newest) && !layout.places.some((p) => holds(p, name)));
+/** `rest` are the files that no place of records has. Files of two forms next to each other, as when Git combined a branch from before a change of form with one from after. */
+function assertOneForm(rest: string[], layout: Layout, newest: Layout): void {
+  const others = rest.filter((name) => isOwn(name, newest) && !layout.places.some((p) => holds(p, name)));
   if (!others.length) return;
   if (others.includes(CHANGES_FILE)) {
     throw new ProjectFileError(`${CHANGES_FILE} is from before each commit had a file of its own, and it is next to files from after that. This comes from a Git merge of a branch that was not converted yet, and it may hold commits that are in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version and save it, then merge again.`);
@@ -351,7 +357,8 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT, parsed: Reado
   }
   // Before the rest: files in a newer form may fail every other check, and that is not what is wrong with them.
   const layout = layoutFor(files, newest);
-  assertOneForm(files, layout, newest);
+  const { of, rest } = sorted(layout.places, files);
+  assertOneForm(rest, layout, newest);
 
   const values = new Map<string, unknown>();
   const valueOf = (name: string): unknown => {
@@ -372,7 +379,6 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT, parsed: Reado
   const places = new Map<string, string[]>();
   const marks: Obj[] = [];
   const at = new Map<string, (key: string, path: string) => string>();
-  const of = sorted(layout.places, files);
   for (const p of layout.places) {
     const into = p.committed ? committed : raw;
     if (isRecords(p)) {

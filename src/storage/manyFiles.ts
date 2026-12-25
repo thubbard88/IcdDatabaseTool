@@ -34,14 +34,26 @@ interface Asks {
 const CODE = `
 const fs = require('node:fs');
 const { parentPort } = require('node:worker_threads');
-const look = (file) => {
-  const s = fs.statSync(file, { bigint: true });
+let room = Buffer.allocUnsafeSlow(65536);
+const seen = (s) => {
   return { look: s.dev + ' ' + s.ino + ' ' + s.size + ' ' + s.mtimeNs + ' ' + s.ctimeNs, changedMs: Number(s.ctimeMs) };
 };
 const can = {
   list: (folder) => fs.readdirSync(folder, { withFileTypes: true }).map((e) => [e.name, e.isDirectory() ? 'folder' : 'other']),
-  look,
-  read: (file) => { const seen = look(file); return { ...seen, text: fs.readFileSync(file, 'utf8') }; },
+  look: (file) => seen(fs.statSync(file, { bigint: true })),
+  // Looked at and read as one open file: that takes the fewest calls, and what was seen is of the very file that is read.
+  read: (file) => {
+    const open = fs.openSync(file, 'r');
+    try {
+      const s = fs.fstatSync(open, { bigint: true });
+      if (Number(s.size) >= room.length) room = Buffer.allocUnsafeSlow(Number(s.size) * 2);
+      const size = fs.readSync(open, room, 0, room.length, 0);
+      // Not all of it, or more than there was a moment ago: the caller reads it by itself.
+      return size === Number(s.size) ? { ...seen(s), text: room.toString('utf8', 0, size) } : undefined;
+    } finally {
+      fs.closeSync(open);
+    }
+  },
 };
 parentPort.on('message', ({ what, files }) => {
   parentPort.postMessage(files.map((file) => { try { return can[what](file); } catch { return undefined; } }));

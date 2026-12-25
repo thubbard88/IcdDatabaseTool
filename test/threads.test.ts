@@ -141,6 +141,9 @@ describe('very many files', () => {
 });
 
 it('what goes wrong with an answer ends the asking, and the next one is answered', async () => {
+  // One that is larger than a thread has room for at first, and one with letters that take several bytes.
+  const files: Record<string, string> = { ...toFiles(old), 'large.json': 'é€😀'.repeat(40_000), 'empty.json': '' };
+  for (const name of ['large.json', 'empty.json']) writeFileSync(join(dir, name), files[name]);
   const names = Object.keys(files);
   let n = 0;
   await expect(askOfMany('look', names, (x) => join(dir, x), () => { n += 1; throw new Error('enough'); })).rejects.toThrow('enough');
@@ -155,10 +158,10 @@ it('a file is looked at before it is read, so that a change in between is seen a
   const did: string[] = [];
   let ask: (m: object) => void = () => {};
   const parts: Record<string, object> = {
-    'node:fs': { statSync: () => { did.push('look'); return {}; }, readFileSync: () => { did.push('read'); return 'text'; } },
+    'node:fs': { openSync: () => 3, fstatSync: () => { did.push('look'); return { size: 0 }; }, readSync: () => { did.push('read'); return 0; }, closeSync: () => { did.push('close'); } },
     'node:worker_threads': { parentPort: { on: (_: string, work: typeof ask) => { ask = work; }, postMessage: () => { did.push('answer'); } } },
   };
   (new Function('require', own.code) as (get: (name: string) => object) => void)((name) => parts[name]);
   ask({ what: 'read', files: ['a'] });
-  expect(did).toEqual(['look', 'read', 'answer']);
+  expect(did).toEqual(['look', 'read', 'close', 'answer']);
 }, 20_000);
