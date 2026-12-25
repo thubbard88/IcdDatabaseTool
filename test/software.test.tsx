@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SaveBar } from '../src/webview/components/SaveBar';
-import { valueRows } from '../src/webview/lib/bindings/rows';
+import { pathRows, valueRows } from '../src/webview/lib/bindings/rows';
 import { deviceMessages } from '../src/webview/lib/coverage';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
@@ -48,14 +48,15 @@ describe('Signal bindings', () => {
     }
   });
 
-  it('has a row for each value, with its role and source', () => {
+  it('has a row for each path of each value, with its role and source', () => {
     setup();
-    expect(document.querySelectorAll('tbody tr')).toHaveLength(valueRows(now, 'FCC-A').length);
+    expect(document.querySelectorAll('tbody tr[data-row]')).toHaveLength(pathRows(now, 'FCC-A').length);
     expect(cell(`${CAS} from ADC-1`).textContent).toContain('adc_in.cas_kt');
     expect(cell(`${CAS} from ADC-1`).textContent).toContain('float32 · SRS-FCC-0457');
     cleanup();
     setup(sampleProject(), 'ADC-1');
-    expect(screen.getAllByLabelText(new RegExp('^Flight software for \\[Calibrated Airspeed\\]: '))).toHaveLength(1);
+    // It sends the airspeed in a label and in a CAN frame.
+    expect(screen.getAllByLabelText(/^Flight software for \[Calibrated Airspeed\] by /)).toHaveLength(2);
   });
 
   it('has one row for a value that is sent in two messages', () => {
@@ -69,10 +70,10 @@ describe('Signal bindings', () => {
     setup();
     expect(unbound()).toBe('11 unbound');
     fireEvent.click(screen.getByLabelText('Unbound only'));
-    expect(document.querySelectorAll('tbody tr')).toHaveLength(11);
+    expect(document.querySelectorAll('tbody tr[data-row]')).toHaveLength(11);
     enter(cell('[Mach] from ADC-1'), 'adc_in.mach');
     // The row that was just bound stays until something else is done.
-    expect(document.querySelectorAll('tbody tr')).toHaveLength(11);
+    expect(document.querySelectorAll('tbody tr[data-row]')).toHaveLength(11);
     expect(unbound()).toBe('10 unbound');
   });
 
@@ -83,7 +84,7 @@ describe('Signal bindings', () => {
     cleanup();
     setup(sampleProject(), 'ADC-1');
     fireEvent.click(screen.getByRole('button', { name: 'Receives' }));
-    expect(screen.getByText('No value of ADC-1 matches: Receives.')).toBeTruthy();
+    expect(screen.getByText('No path of ADC-1 matches: Receives.')).toBeTruthy();
     fireEvent.click(button('Clear filters'));
     expect(screen.getByRole('grid')).toBeTruthy();
   });
@@ -180,7 +181,7 @@ describe('Signal bindings', () => {
     // EICAS is on no bus that carries the mode command to it.
     setup({ ...p, mappings: [...p.mappings, { device: 'EICAS', signalId: 'ICD-SIG-0650', variable: 'm', type: 'u8', requirement: '' }] }, 'EICAS');
     const lost = document.querySelector('tr[data-signal="ICD-SIG-0650"] [data-col="fsw"]')!;
-    expect(lost.textContent).toMatch(/^⚠ m.*no frame carries it$/);
+    expect(lost.textContent).toMatch(/^— m.*no path yet$/);
   });
 
   it('shows the simulation column only while some LRU has a name, and offers the box in the inspector otherwise', () => {
@@ -202,17 +203,19 @@ describe('Signal bindings', () => {
     const row = document.querySelector('tr.selected')!;
     expect(row.getAttribute('data-signal')).toBe('ICD-SIG-0613');
     expect(document.activeElement).toBe(row.querySelector('[data-col="fsw"]'));
-    expect(screen.getByRole('region', { name: 'Where it is sent' }).textContent).toContain('CAN-A');
+    expect(screen.getByRole('region', { name: 'Path' }).textContent).toContain('CAN-A');
   });
 
   it('says where a value is sent', () => {
     setup(sampleProject(), 'ADC-1');
-    act(() => cell(CAS).focus());
-    const sent = screen.getByRole('region', { name: 'Where it is sent' }).textContent!;
+    act(() => screen.getByLabelText(/^Flight software for \[Calibrated Airspeed\] by .*A429-TX3/).focus());
+    const sent = screen.getByRole('region', { name: 'Path' }).textContent!;
     expect(sent).toContain('A429-TX3');
-    expect(sent).toContain('Label ');
+    expect(sent).toMatch(/label \d+/);
+    expect(sent).toMatch(/bits \d+ to \d+ of 32/);
     expect(sent).toContain('50 Hz');
     expect(sent).toContain('kt/LSB');
+    expect(sent).not.toContain('CAN-A');
   });
 
   it('has its own words where there is nothing to show', () => {

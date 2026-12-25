@@ -33,9 +33,10 @@ export const bindingsAt = (p: Project, target: string, path: PathAt): SignalBind
 /**
  * The bindings of one target for one value: those that say no path, as in data from before, or those of its paths where
  * every path has the same. Where the paths have different ones, or some have none, there is no answer. Nor is there for
- * one that is marked `unassigned`. Who shows or writes a name for a path asks `bindingsAt`.
+ * one that is marked `unassigned`. For a row that has a path it is `bindingsAt` of that path alone.
  */
 export function bindingsOf(p: Project, target: string, row: ValueRow): SignalBinding[] {
+  if (row.path) return bindingsAt(p, target, row.path);
   const all = p.signalBindings;
   if (!all) return [];
   let index = indexes.get(all);

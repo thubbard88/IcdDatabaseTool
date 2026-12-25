@@ -8,7 +8,7 @@ import { explicitMembership, subsystemId } from '../editMessage';
 import { subscriptionId } from '../instances/form';
 import { givenPortIds } from '../bindings/fixPaths';
 import { pathsOfLru, placeRecords, type SignalPath } from '../bindings/paths';
-import { NOT_ASSIGNED, notAssignedNote, onlyPath, pathText, type NoPath } from '../softwareCsv';
+import { NOT_ASSIGNED, notAssignedNote, onlyPath, pathForFile, type NoPath } from '../softwareCsv';
 import { changeProblems, fixedFor, fixedIn, formOf, replaceSignal, SPEC } from '../editSignal';
 import { bracketed, isNumeric, plainName } from '../newSignal';
 import { busByName, messageById, signalById } from '../lookup';
@@ -617,7 +617,7 @@ export function software(pl: Planner) {
     } else if (frame !== undefined) {
       const paths = values.flatMap((x) => x.paths);
       const fit = paths.filter((x) => x.frameId === frame && (port === undefined || x.port === port || x.portName === port));
-      if (fit.length > 1) { pl.out(r, shown, `Several paths of it are in the frame ${frame}. Say which: ${fit.map(pathText).join(' or ')}.`); continue; }
+      if (fit.length > 1) { pl.out(r, shown, `Several paths of it are in the frame ${frame}. Say which: ${fit.map(pathForFile).join(' or ')}.`); continue; }
       [path] = fit;
       if (path) {
         const had = onPaths.get(path.key)?.[0];
@@ -629,7 +629,7 @@ export function software(pl: Planner) {
         else if (!stays && /^ICD-PHY-\d+-[FA]\d+$/.test(frame) && (source === undefined) === (port === undefined)) {
           noPath = { frameId: frame, ...(port === undefined ? {} : { port }) };
           r.details.push({ text: `${l.is} has no path in ${frame}${port ? ` at ${port}` : ''}, so the variable is set aside.` });
-        } else if (!stays) { pl.out(r, shown, `${l.is} has no path of it in the frame ${frame}${port ? ` at the port ${port}` : ''}.${paths.length ? ` Its paths: ${paths.map(pathText).join(' or ')}.` : ''}`); continue; }
+        } else if (!stays) { pl.out(r, shown, `${l.is} has no path of it in the frame ${frame}${port ? ` at the port ${port}` : ''}.${paths.length ? ` Its paths: ${paths.map(pathForFile).join(' or ')}.` : ''}`); continue; }
       }
     } else {
       const bare = mine.filter(({ m }) => m.frameId === undefined && sameSource(m));

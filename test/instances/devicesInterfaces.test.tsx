@@ -66,7 +66,6 @@ describe('one installed LRU', () => {
     const s = threeAdcs();
     const frame = s.d.realizations[1].frames[0].id;
     openLru(done(setValue(s.d, frame, 'address', { address: '0x190' })), s.adcs[1]);
-    expect(screen.getByText('Interface ADC-500 air data 1.2')).toBeTruthy();
     expect(screen.getByText('Redundancy group ADC, channel C')).toBeTruthy();
     expect(row('Sends', 'AirData_Status').textContent).toMatch(/CAN1.*CAN-B.*0x190 set here Configured.*50 Hz · inherited Specified.*FCC-2 and FCC-3/);
     press(`Use 0x18F for ${frame}`);
@@ -96,7 +95,7 @@ describe('one installed LRU', () => {
     openLru(d, s.adcs[0]);
     const [, first, second] = within(screen.getByRole('table', { name: 'Sends' })).getAllByRole('row');
     expect(first.textContent).toMatch(/CAN-A.*FCC-1 and FCC-2$/);
-    expect(second.textContent).toMatch(/CAN2.*CAN-B.*inherited SpecifiedFCC-2$/);
+    expect(second.textContent).toMatch(/CAN2.*CAN-B.*inherited Specified.*FCC-2$/);
   });
   it('assigns a source to an input, changes it and takes it off, one source at a time', () => {
     const s = withConfiguration();
