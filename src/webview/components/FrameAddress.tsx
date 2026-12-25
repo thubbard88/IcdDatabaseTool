@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { frameReach, setFrameFor } from '../lib/frameReach';
 import { addressProblem, frameAddress, frameLabel, labelDoubt, setFrameAddress } from '../lib/frames';
 import { addressIsLabel } from '../lib/instances/sharedEdit';
@@ -9,6 +9,7 @@ import type { Project } from '../model/types';
 import { useEdit } from './instances/SharedGate';
 import { useUnapplied } from './Unapplied';
 import { Editing, useReadOnly } from './readOnly/Editing';
+import { useTyped } from './readOnly/useTyped';
 
 /** Shows a frame's address on the bus, and lets it be set. Applied when the box is left or Enter is pressed. */
 export function FrameAddress({ frameId }: { frameId: string }) {
@@ -19,31 +20,38 @@ export function FrameAddress({ frameId }: { frameId: string }) {
   const f = r?.frames.find((x) => x.id === frameId);
   const bus = r && busByName(project, r.bus);
   const saved = f ? frameAddress(bus, f) ?? '' : '';
-  const [text, setText] = useState(saved);
-  useEffect(() => setText(saved), [saved]);
+  const box = useRef<HTMLInputElement>(null);
+  const typed = useTyped({
+    value: saved, readOnly, box, key: `address-kept:${frameId}`, name: `ID on the bus of ${frameId}`,
+    apply: (text) => {
+      const no = addressProblem(bus, text);
+      if (no !== undefined && text.trim()) return no;
+      // 206 typed over 0206 is the same label, so there is nothing to change.
+      if (!f || text.trim() === saved || (saved && addressChange(bus, f, text).address === saved)) return undefined;
+      const reach = addressIsLabel(bus) ? undefined : frameReach(project, frameId, 'address');
+      const own = reach?.permitted ? { lru: reach.lru, what: 'frame ID', change: (p: Project) => setFrameFor(p, frameId, 'address', true, addressChange(bus, f, text)) } : undefined;
+      edit((p) => setFrameAddress(p, frameId, text), undefined, own);
+      return undefined;
+    },
+  });
+  // A value from elsewhere takes the place of what was typed, unless that is being kept.
+  useEffect(() => { if (!typed.keeps()) typed.drop(); }, [saved]);
+  const text = typed.draft ?? saved;
   const problem = f && text.trim() ? addressProblem(bus, text) : undefined;
   // A value that cannot be applied is only in this box, so leaving it asks. One that can is applied as the box is left.
   useUnapplied(`address:${frameId}`, `ID on the bus of ${frameId}`, !!problem && text !== saved);
   if (!r || !f) return null;
   const label = frameLabel(bus, f);
   // A stored label in doubt leaves the box empty, so it is only settled by typing one.
-  const shown = problem ?? (text.trim() ? undefined : labelDoubt(bus, f));
-  const apply = () => {
-    // Without the right to edit what was typed stays in the box.
-    if (readOnly || problem || text.trim() === saved) return;
-    // 206 typed over 0206 is the same label, so there is nothing to change.
-    if (saved && addressChange(bus, f, text).address === saved) { setText(saved); return; }
-    const reach = addressIsLabel(bus) ? undefined : frameReach(project, frameId, 'address');
-    const own = reach?.permitted ? { lru: reach.lru, what: 'frame ID', change: (p: Project) => setFrameFor(p, frameId, 'address', true, addressChange(bus, f, text)) } : undefined;
-    if (!edit((p) => setFrameAddress(p, frameId, text), undefined, own)) setText(saved);
-  };
+  const shown = problem ?? typed.note ?? (text.trim() ? undefined : labelDoubt(bus, f));
+  const apply = (meant?: boolean) => { if (!problem) typed.commit(meant); };
   return (
     <Editing>
     <>
       <input
-        className="mono" value={text} placeholder={addressWords(bus).placeholder} aria-label={`ID on the bus of ${label ? `${label}, ` : ''}${frameId}`}
+        ref={box} className="mono" value={text} placeholder={addressWords(bus).placeholder} aria-label={`ID on the bus of ${label ? `${label}, ` : ''}${frameId}`}
         aria-invalid={!!shown} style={{ width: addressWords(bus).placeholder.length > 6 ? 140 : 110 }}
-        onChange={(e) => setText(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === 'Enter' && apply()}
+        onChange={(e) => typed.type(e.target.value)} onBlur={() => apply()} onKeyDown={(e) => e.key === 'Enter' && apply(true)}
       />
       {shown && <div className="error" role="alert" style={{ fontSize: 12, marginTop: 4 }}>{shown}</div>}
     </>

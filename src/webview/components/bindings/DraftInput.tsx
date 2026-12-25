@@ -1,6 +1,7 @@
-import { useId, useRef, useState, type InputHTMLAttributes } from 'react';
+import { useId, useRef, type InputHTMLAttributes } from 'react';
 import { flushSync } from 'react-dom';
 import { useReadOnly } from '../readOnly/Editing';
+import { useTyped } from '../readOnly/useTyped';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur' | 'onKeyDown'> & {
   value: string;
@@ -20,34 +21,28 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
  */
 export function DraftInput({ value, onCommit, onLeave, onBlurred, refusal, seed, ...rest }: Props) {
   const readOnly = useReadOnly();
-  const [draft, setDraft] = useState(seed);
-  const [refused, setRefused] = useState<string>();
   const why = useId();
-  const typed = useRef(seed);
-  const drop = () => { typed.current = undefined; setDraft(undefined); setRefused(undefined); };
-  /** False when what is typed is refused: then it stays in the box. */
-  const commit = () => {
-    const text = typed.current;
-    // Without the right to edit what was typed stays in the box until it is back.
-    if (readOnly && text !== undefined && text !== value) return false;
-    if (text !== undefined && text !== value) {
+  const box = useRef<HTMLInputElement>(null);
+  const { draft, note: refused, type, drop, commit, changed, stays } = useTyped({
+    value, readOnly, seed, box, key: `typed:${why}`, name: rest['aria-label'] ?? 'a box',
+    apply: (text) => {
       const no = refusal?.(text);
-      if (no !== undefined) { setRefused(no); return false; }
-    }
-    drop();
-    if (text !== undefined && text !== value) onCommit(text);
-    return true;
-  };
+      if (no === undefined) onCommit(text);
+      return no;
+    },
+    onReturned: onBlurred,
+  });
   return (
     <>
     <input
       {...rest}
+      ref={box}
       readOnly={!!readOnly || rest.readOnly}
       title={readOnly ?? rest.title}
       value={draft ?? value}
       aria-invalid={refused ? true : undefined}
       aria-describedby={refused ? why : undefined}
-      onChange={(e) => { typed.current = e.target.value; setDraft(e.target.value); setRefused(undefined); }}
+      onChange={(e) => type(e.target.value)}
       onBlur={() => { if (commit()) onBlurred?.(); }}
       onKeyDown={(e) => {
         // The keys of the box are not those of the grid around it.
@@ -55,14 +50,14 @@ export function DraftInput({ value, onCommit, onLeave, onBlurred, refusal, seed,
           e.preventDefault();
           e.stopPropagation();
           if (e.key === 'Escape') drop();
-          else if (readOnly && typed.current !== undefined && typed.current !== value) return;
-          else if (typed.current !== undefined && typed.current !== value && refusal?.(typed.current) !== undefined) { commit(); return; }
+          // Refused, or not to be applied yet: it stays in the box, with the reason.
+          else if (stays() || (changed() && refusal?.(draft!) !== undefined)) { commit(true); return; }
           onLeave();
-          commit();
+          commit(e.key === 'Enter');
           return;
         }
         // Save takes what is typed with it.
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') flushSync(commit);
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') flushSync(() => commit(true));
         else e.stopPropagation();
       }}
     />

@@ -8,7 +8,7 @@ import { useProject } from '../../model/store';
 import { Page, Panel } from '../ui';
 import { focusFirst } from './fields';
 import { useSharedChange } from './SharedChange';
-import { Editing, useNoRelease } from '../readOnly/Editing';
+import { Editing, useNoRelease, useReadOnly } from '../readOnly/Editing';
 import './guided.css';
 
 /** The frame around every guided workflow: its steps, its messages and the bar at the bottom. What a step asks is up to the workflow. */
@@ -268,6 +268,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
 export function Applied<D, S extends number, H, X extends object>({ guide, title, undo: undoText, actions, onClose, children }: { guide: Guide<D, S, H, X>; title: string; undo: string; actions: ReactNode; /** Where the origin is not the place to go back to any more. */ onClose?: () => void; children: ReactNode }) {
   const { project, undo, dirty } = useProject();
   const same = project === guide.current()?.applied?.project;
+  const readOnly = useReadOnly();
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
   return (
@@ -276,9 +277,10 @@ export function Applied<D, S extends number, H, X extends object>({ guide, title
       {children}
       <div className="row">
         {actions}
-        <button type="button" className="btn" disabled={!same} onClick={undo}>{undoText}</button>
+        <Editing><button type="button" className="btn" disabled={!same} onClick={undo}>{undoText}</button></Editing>
         <button type="button" className="btn" onClick={onClose ?? (() => leave(guide as unknown as AnyGuide))}>Close</button>
       </div>
+      {readOnly && <p className="as-hint">{readOnly}</p>}
       {!same && <p className="as-hint">The project has been edited since. Use Undo above to step back.</p>}
     </>
   );

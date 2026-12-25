@@ -262,32 +262,71 @@ describe('a right that is taken away', () => {
     expect(name.isConnected && !name.matches(':disabled')).toBe(true);
   });
 
-  it('keeps what is typed in a cell of the bindings, and takes it once it is back', async () => {
-    await mount();
-    go('software', 'ADC-1');
-    fireEvent.doubleClick(document.querySelector('.bd-grid td[aria-label$=": not bound"]')!);
-    const box = document.querySelector<HTMLInputElement>('.bd-grid input.bd-in')!;
-    act_(() => box.focus());
-    fireEvent.change(box, { target: { value: 'kept_name' } });
+  /** The two boxes whose text is applied as they are left. Each is typed in, the right goes, and the box loses the focus, once. */
+  const boxes: [string, () => HTMLInputElement, string][] = [
+    ['a cell of the bindings', () => {
+      go('software', 'ADC-1');
+      fireEvent.doubleClick(document.querySelector('.bd-grid td[aria-label$=": not bound"]')!);
+      return document.querySelector<HTMLInputElement>('.bd-grid input.bd-in')!;
+    }, 'kept_name'],
+    ['an ID on a bus', () => {
+      go('messages', project.messages[1].id);
+      const box = screen.getAllByRole<HTMLInputElement>('textbox', { name: /^ID on the bus of/ })[0];
+      act_(() => box.focus());
+      return box;
+    }, '0x1A'],
+  ];
+  const keptIn = (open: () => HTMLInputElement, text: string) => {
+    const box = open();
+    fireEvent.change(box, { target: { value: text } });
     rights(WHY);
-    fireEvent.keyDown(box, { key: 'Enter' });
-    fireEvent.blur(box);
-    expect(box.isConnected && box.value).toBe('kept_name');
+    act_(() => box.blur());
+    return box;
+  };
+
+  it.each(boxes)('keeps what is typed in %s, and applies it once the right is back', async (_box, open, text) => {
+    await mount();
+    const box = keptIn(open, text);
+    expect(box.value).toBe(text);
     expect(now.dirty).toBe(false);
+    expect(refused()).toBe(false);
     rights();
-    fireEvent.blur(box);
     expect(now.dirty).toBe(true);
+    expect(JSON.stringify(now.project)).toContain(text);
   });
 
-  it('keeps what is typed as an ID on a bus', async () => {
+  it.each(boxes)('asks before what is kept in %s is left', async (_box, open, text) => {
     await mount();
-    go('messages', project.messages[1].id);
-    const box = screen.getAllByRole<HTMLInputElement>('textbox', { name: /^ID on the bus of/ })[0];
-    fireEvent.change(box, { target: { value: '0x1A' } });
-    rights(WHY);
-    fireEvent.blur(box);
-    expect(box.value).toBe('0x1A');
-    expect(refused()).toBe(false);
+    keptIn(open, text);
+    fireEvent.click(screen.getAllByRole('link', { name: /Health/ })[0]);
+    await screen.findByRole('alertdialog', { name: 'Discard the edits?' });
+  });
+
+  it.each(boxes)('does not put what is kept in %s over a value that somebody else stored meanwhile', async (_box, open, text) => {
+    await mount();
+    const box = keptIn(open, text);
+    // The same box, changed by somebody else.
+    const theirs = text === '0x1A' ? '0x2B' : 'their_name';
+    const changed = JSON.parse(JSON.stringify(project)) as Project;
+    if (text === '0x1A') {
+      const id = box.getAttribute('aria-label')!.split(' ').pop()!;
+      changed.realizations.flatMap((r) => r.frames).find((f) => f.id === id)!.address = theirs;
+    } else {
+      const s = changed.signals.find((x) => box.getAttribute('aria-label')!.includes(x.name))!;
+      const adc = changed.devices.find((d) => d.id === 'ADC-1')!;
+      changed.mappings = [...changed.mappings.filter((m) => !(m.signalId === s.id && m.device === adc.id)), { signalId: s.id, device: adc.id, variable: theirs, type: '', requirement: '' }];
+    }
+    post({ type: 'project', reason: 'external', session: 1, revision: 'r2', project: changed, folder: '/work/icd', user: 'Ann', readOnly: WHY } as ToWebview);
+    rights();
+    expect(now.dirty).toBe(false);
+    expect(box.isConnected && box.value).toBe(text);
+    expect(document.body.textContent).toContain(`Somebody else changed this to ${theirs}. What you typed is not applied.`);
+    act_(() => box.focus());
+    act_(() => box.blur());
+    expect(now.dirty).toBe(false);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(now.dirty).toBe(true);
+    expect(JSON.stringify(now.project)).toContain(text);
   });
 
   it('keeps what is typed in an open form, switched off', async () => {
@@ -299,5 +338,19 @@ describe('a right that is taken away', () => {
     rights(WHY);
     expect(name.isConnected && name.value).toBe('Typed before');
     expect(name.matches(':disabled')).toBe(true);
+  });
+});
+
+describe('the page of a guide that has been applied', () => {
+  it('offers no Undo without the right, and says why', async () => {
+    await mount();
+    const { Applied } = await import('../src/webview/components/guided/Guided');
+    const { ProjectProvider } = await import('../src/webview/model/store');
+    cleanup();
+    const guide = { current: () => ({ applied: { project: undefined } }) } as never;
+    render(<ProjectProvider><Applied guide={guide} title="Done" undo="Undo this signal" actions={null}>{null}</Applied></ProjectProvider>);
+    post({ type: 'project', reason: 'load', session: 1, revision: 'r1', project, folder: '/work/icd', user: 'Ann', readOnly: WHY } as ToWebview);
+    expect(screen.getByRole('button', { name: 'Undo this signal' }).matches(':disabled')).toBe(true);
+    expect(document.body.textContent).toContain(WHY);
   });
 });
