@@ -42,7 +42,10 @@ import { DelayOutcome } from '../components/timing/Status';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import { leaving } from '../lib/openEdits';
-import type { Signal } from '../model/types';
+import type { Project, Signal } from '../model/types';
+import { LruLinks } from '../components/catalogue/LruLinks';
+import type { InstanceDesign } from '../lib/instances/types';
+import { useInstances } from '../model/instances';
 import './signals/signals.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
 
@@ -110,6 +113,9 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
   const unnamed = useMemo(() => missingMappings(project), [project]);
   const held = useMemo(() => heldBack(project), [project]);
   const groups = useMemo(() => arrange(rows, view, groupOrder(project, view.group)), [rows, view, project]);
+  const { design } = useInstances();
+  /** The LRUs that send each signal. */
+  const senders = useMemo(() => new Map(rows.map((r) => [r.signal.id, [...new Set(carriedBy(project, r.signal).flatMap((c) => c.publishers))]])), [rows, project]);
   const places = useMemo(() => groups.flatMap((g) => g.rows.map((r) => [placeOf(g.title, r), r.signal.id] as const)), [groups]);
   const shown = useMemo(() => new Set(places.map(([, id]) => id)).size, [places]);
   const { list, tab } = useRows({ screen: 'signals', selected, places, onSelect: useCallback((id: string | undefined) => select(id === undefined ? undefined : { signal: id }), []) });
@@ -173,7 +179,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
                 <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No signals yet.' : <>No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
-                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} why={whyFound(r, view.search)} place={place} selected={r.signal.id === selected} tab={place === tab} />; })}</GroupRows>
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} project={project} design={design} senders={senders.get(r.signal.id)!} why={whyFound(r, view.search)} place={place} selected={r.signal.id === selected} tab={place === tab} />; })}</GroupRows>
               ))}
             </tbody>
           </table>
@@ -183,8 +189,11 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
   );
 }
 
+/** Senders named in one row. */
+const SENDERS = 3;
+
 /** Memoized, so that choosing a row draws two of them and not every one. */
-const SignalRow = memo(function SignalRow({ row: r, why, place, selected, tab }: { row: CatalogueRow; why?: string; place: string; selected: boolean; tab: boolean }) {
+const SignalRow = memo(function SignalRow({ row: r, project, design, senders, why, place, selected, tab }: { row: CatalogueRow; project: Project; design: InstanceDesign; senders: string[]; why?: string; place: string; selected: boolean; tab: boolean }) {
   const s = r.signal;
   return (
     <tr {...rowProps(s.id, place, selected, tab)}>
@@ -199,6 +208,8 @@ const SignalRow = memo(function SignalRow({ row: r, why, place, selected, tab }:
       <td>
         {r.status === 'Retired' ? <span className="warn">Retired, see {s.retiredBy!.replace(/^ICD-SIG-/, '')}</span>
           : r.messages.length ? r.usedBy.join(', ') : <span className="muted">Not used</span>}
+        {r.status !== 'Retired' && senders.slice(0, SENDERS).map((name) => <div key={name} className="muted">Sent by <LruLinks project={project} design={design} name={name} from="Signal catalogue" /></div>)}
+        {senders.length > SENDERS && <div className="muted">and {senders.length - SENDERS} more</div>}
       </td>
       <td>{r.buses.length ? r.buses.join(', ') : <span className="muted">—</span>}</td>
       <td><ChainMarks stages={r.chain} /></td>

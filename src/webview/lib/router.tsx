@@ -49,7 +49,7 @@ export interface Target {
   tab?: string;
 }
 /** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types` and `interfaces` on Devices, `report` on Timing, `compare` on Baselines, `files` on Signal bindings and Code, `aside` and `lost` on Signal bindings, `simulation` on Code. */
-export type Show = 'new' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost';
+export type Show = 'new' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost' | 'receives';
 const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {

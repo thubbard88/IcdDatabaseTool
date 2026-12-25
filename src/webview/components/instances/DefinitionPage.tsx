@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { connectionsOf } from '../../lib/connections';
+import { valuesOnPage } from '../../lib/editPlaces';
 import { frameAddress, frameName } from '../../lib/frames';
 import { adoptionOf } from '../../lib/instances/adoption';
 import type { AnyRevision } from '../../lib/instances/edit';
@@ -197,7 +198,14 @@ function Installations({ project, d, revision, installed, selected, open, onInst
                     <>
                       <td rowSpan={rows}>{routes.length ? routes.map((x) => <div key={x.receiver}>{x.receiver}{!x.paths.length && <> <span className="error">not delivered</span></>}</div>) : <span className="muted">Nobody</span>}</td>
                       <td rowSpan={rows}>
-                        {m.publisher && <button type="button" className="btn" aria-expanded={open === m.id} title={configurable(d, m).length ? undefined : 'Its interface does not let it set values of its own'} onClick={() => onSet(m.id)}>Set ID or rate for {nameOf(d, m)} only</button>}
+                        {valuesOnPage(d, m.id) !== undefined
+                          ? <Go className="btn" to="devices" param={nameOf(d, m)} target={{ show: 'published' }} comeBack={{ label: `${revision.name} ${revision.label}` }}>Set ID or rate on {nameOf(d, m)}</Go>
+                          : m.publisher && (
+                            <>
+                              <button type="button" className="btn" aria-expanded={open === m.id} onClick={() => onSet(m.id)}>Set ID or rate for {nameOf(d, m)} only</button>
+                              <div className="muted">Here, as its own page has no button for it: {configurable(d, m).some((c) => c !== 'layout') ? 'it sends it on no bus' : 'its interface does not let it set values of its own'}.</div>
+                            </>
+                          )}
                       </td>
                     </>
                   )}

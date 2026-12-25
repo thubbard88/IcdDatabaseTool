@@ -12,6 +12,8 @@ import { SourceBar } from '../components/routing/SourceBar';
 import { ChipGroup, Page, PageHead } from '../components/ui';
 import { beginMessage } from '../lib/addMessageSession';
 import { connectionsOf } from '../lib/connections';
+import { setOnPage } from '../lib/editPlaces';
+import { WhereChanged } from '../components/catalogue/WhereChanged';
 import { membersOf, type Family } from '../lib/instances/families';
 import { publishOwn, roleProblems, setRolesAt, stepFor, type Step } from '../lib/instances/roles';
 import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
@@ -31,7 +33,7 @@ import type { Device, Message, Project, Role } from '../model/types';
 import { refusal, whyNot } from '../lib/subscribeGuard';
 import { UnresolvedNeeds } from '../components/installed/Unresolved';
 
-const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route.';
+const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route. A receiver is chosen on Receives of the LRU.';
 
 type Mode = 'review' | 'edit';
 const MODES: { value: Mode; label: string }[] = [{ value: 'review', label: 'View' }, { value: 'edit', label: 'Edit' }];
@@ -227,8 +229,10 @@ export function Routing({ param, target }: ScreenProps) {
   };
   const choose = (cell: RoleCellId, role: Role) => {
     if (roleOf(project, cell.messageId, cell.device) === role) return back(cell);
-    const barred = role === 'S' ? whyNot(project, cell.messageId, cell.device) : undefined;
-    const step: Step = barred === undefined ? stepFor(design, recordAt(cell), role) : { kind: 'refused', why: refusal({ device: cell.device, name: nameOf(cell.messageId), why: barred }) };
+    const moved = setOnPage(project, design, cell.messageId, cell.device, role);
+    const barred = !moved && role === 'S' ? whyNot(project, cell.messageId, cell.device) : undefined;
+    const step: Step = moved ? { kind: 'refused', why: moved }
+      : barred === undefined ? stepFor(design, recordAt(cell), role) : { kind: 'refused', why: refusal({ device: cell.device, name: nameOf(cell.messageId), why: barred }) };
     if (step.kind !== 'set') {
       setChoosing(undefined);
       return setAsking({ cell, role, step });
@@ -292,7 +296,10 @@ export function Routing({ param, target }: ScreenProps) {
   };
 
   const nameOf = (id: string) => { const m = messageById(project, id); return m ? called(m) : id; };
-  const problems = useMemo(() => design && ((cells: RoleCellId[], role: Role) => roleProblems(design, cells.map(recordAt), role)), [design, project]);
+  const problems = useMemo(() => design && ((cells: RoleCellId[], role: Role) => {
+    const why = roleProblems(design, cells.map(recordAt), role);
+    return cells.map((c, i) => setOnPage(project, design, c.messageId, c.device, role) ?? why[i]);
+  }), [design, project]);
   /** How many LRUs a device reads the message of this one from as well. */
   const sourcesAt = (m: Message, device: string) => members.get(m.id)?.family.messages.filter((id) => roleOf(project, id, device) === 'S').length;
   type FamilyEntry = Extract<MatrixEntry, { family: unknown }>;
@@ -420,6 +427,8 @@ export function Routing({ param, target }: ScreenProps) {
           )}
         </div>
       </section>
+
+      {at && messageById(project, at.messageId) && <WhereChanged project={project} design={design} messageId={at.messageId} device={at.device} name={nameOf(at.messageId)} />}
 
       {at?.device && roleOf(project, at.messageId, at.device) === 'S' && <ChosenPaths key={cellKey({ messageId: at.messageId, device: at.device })} messageId={at.messageId} name={nameOf(at.messageId)} receiver={at.device} editing={editing} />}
 

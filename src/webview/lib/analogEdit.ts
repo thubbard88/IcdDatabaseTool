@@ -244,7 +244,7 @@ export function linkProblem(p: Project, x: NewLink): string | undefined {
   const pubs = publishersOf(p, m);
   if (pubs.length !== 1) return `${m.name} needs exactly one publisher. Set it on Routing.`;
   if (!m.signalIds.some((id) => isNumeric(signalById(p, id)))) return `${m.name} has no signal of type float or uint.`;
-  if (!x.receivers.length) return subscribersOf(p, m).length ? 'Choose at least one receiver.' : `${m.name} has no receiver. Set one on Routing.`;
+  if (!x.receivers.length) return subscribersOf(p, m).length ? 'Choose at least one receiver.' : `${m.name} has no receiver. Choose one on Receives of an LRU.`;
   return busNameProblem(p, x.name);
 }
 

@@ -4,7 +4,7 @@ import { definitionChanges, intoNewRevisions, intoWorking, inWork, labelFor, new
 import { reachOf } from '../../lib/instances/preview';
 import { deviceName } from '../../lib/instances/values';
 import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
-import { navigate } from '../../lib/router';
+import { Go, navigate } from '../../lib/router';
 import { list } from '../../lib/routing';
 import { editRecords } from '../../lib/editRecords';
 import { useOutcome } from '../../model/analysis';
@@ -23,7 +23,7 @@ export interface RecordsOf {
 }
 type Change = (p: Project) => Project;
 /** The same edit for one LRU, where its interface lets it have a value of its own. `what` is that value: "frame ID". */
-export interface OwnEdit { lru: string; what: string; change: Change }
+export interface OwnEdit { lru: string; what: string; change: Change; /** The page of the LRU sets it, so it is not set here. */ onPage?: boolean }
 /** Carries out an edit, and `then` once it is made: at once, or when it was confirmed. True when it was made at once. `own` is offered beside a new revision. */
 type Edit = (change: Change, then?: () => void, own?: OwnEdit) => boolean;
 
@@ -172,7 +172,9 @@ function Asking({ gated, held, records, update, onRevised, onClose }: { gated: E
           {refused
             ? <button type="button" className={ready ? 'btn' : 'btn primary'} onClick={revise}>{changes.length === 1 ? `Make revision ${labelFor(changes[0])} with this change` : 'Make new revisions with this change'}</button>
             : <button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={apply}>{changeAll(held.after, ids)}</button>}
-          {refused && held.own && <button type="button" className="btn" onClick={() => setOwn(held.own!)}>Set for {held.own.lru}</button>}
+          {refused && held.own && (held.own.onPage
+            ? <Go className="btn" to="devices" param={held.own.lru} target={{ show: 'published' }} comeBack={{ label: 'the message' }} onClick={onClose}>Set it on {held.own.lru}</Go>
+            : <button type="button" className="btn" onClick={() => setOwn(held.own!)}>Set for {held.own.lru}</button>)}
           <button type="button" className="btn" onClick={onClose}>{refused ? 'Close' : 'Do not change'}</button>
         </div>
       </div>

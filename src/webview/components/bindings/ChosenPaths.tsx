@@ -52,7 +52,7 @@ export function ChosenPaths({ messageId, name, receiver, editing }: { messageId:
           </li>
         ))}
       </ul>
-      {changed && !next.length && <p className="warn" role="status">Tick at least one path. To receive the message by none, take the role of receiver away in the matrix.</p>}
+      {changed && !next.length && <p className="warn" role="status">Tick at least one path. To receive the message by none, remove its subscription on its Receives page.</p>}
       {tried?.refused !== undefined && <p className="warn" role="alert">{tried.refused}</p>}
       {effect.map((x) => <p key={x} className="callout warn">{x}</p>)}
       {editing && (
