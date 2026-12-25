@@ -209,7 +209,7 @@ Three things meet, and they are kept apart.
 | Variable unit | `unit` of the binding | m/s |
 | Wire scale and offset | The layout of the frame | 0.0625 kt per bit |
 
-- A **unit table** in the workbench gives each known unit a quantity and a straight line to the SI unit: speed (m/s, kt, km/h, ft/s, ft/min), length, angle, angular rate, temperature (K, °C, °F), pressure, time, frequency, mass, force, voltage, current, ratio (1, %). Spellings such as `kts` and `°C` are read as the Simulink export reads them. 1 kt is 1852/3600 m/s exactly, so 100 m/s is 194.384 kt.
+- A **unit table** in the workbench gives each known unit a quantity and a straight line to the SI unit: speed (m/s, kt, km/h, ft/s, ft/min), acceleration (m/s², ft/s², kt/s, g, which is standard gravity since the table has no gram), length, angle, angular rate, angular acceleration (rad/s², deg/s²), temperature (K, °C, °F), pressure, time, frequency, mass, force, voltage, current, ratio (1, %). Spellings such as `kts` and `°C` are read as the Simulink export reads them. 1 kt is 1852/3600 m/s exactly, so 100 m/s is 194.384 kt.
 - Conversion to the ICD value is `variable × scale + offset`, worked out from the two units. A receiver gets the inverse. The plan holds the numbers, so an adapter looks up nothing.
 - A unit that the table does not know, on either side, is `unit-unknown`. Different quantities are `unit-incompatible`. Both are errors until the binding states a `conversion`, which then counts and is marked as stated by a person.
 - Boolean and enumeration signals have no unit and no conversion. An enumeration passes as its number.

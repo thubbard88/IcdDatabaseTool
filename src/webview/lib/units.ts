@@ -13,7 +13,7 @@ export const SPELT: Record<string, string> = {
 };
 
 export type Quantity =
-  | 'speed' | 'length' | 'angle' | 'angular rate' | 'temperature' | 'pressure' | 'time' | 'frequency'
+  | 'speed' | 'acceleration' | 'length' | 'angle' | 'angular rate' | 'angular acceleration' | 'temperature' | 'pressure' | 'time' | 'frequency'
   | 'mass' | 'force' | 'voltage' | 'current' | 'ratio';
 
 /** A straight line to the SI unit: SI = value × factor + zero. */
@@ -34,12 +34,17 @@ const INHG = INCH * 13595.1 * GRAVITY;
 const of = (quantity: Quantity, factors: Record<string, number>): [string, Unit][] =>
   Object.entries(factors).map(([symbol, factor]) => [symbol, { quantity, factor, zero: 0 }]);
 
-/** By the symbol Simulink uses, where it has one. "g", "M" and "lb" are left out: each can mean more than one thing. */
+/**
+ * By the symbol Simulink uses, where it has one. "g" is standard gravity, not the gram: the table has no gram, mass being
+ * kg and lbm. "M" and "lb" are left out: each can mean more than one thing.
+ */
 const UNITS = new Map<string, Unit>([
   ...of('speed', { 'm/s': 1, kn: NAUTICAL_MILE / 3600, 'km/h': 1000 / 3600, 'ft/s': FOOT, 'ft/min': FOOT / 60 }),
+  ...of('acceleration', { 'm/s^2': 1, 'ft/s^2': FOOT, 'kt/s': NAUTICAL_MILE / 3600, g: GRAVITY }),
   ...of('length', { m: 1, mm: 1 / 1000, cm: 1 / 100, km: 1000, in: INCH, ft: FOOT, NM: NAUTICAL_MILE }),
   ...of('angle', { rad: 1, deg: DEGREE }),
   ...of('angular rate', { 'rad/s': 1, 'deg/s': DEGREE, rpm: (2 * Math.PI) / 60 }),
+  ...of('angular acceleration', { 'rad/s^2': 1, 'deg/s^2': DEGREE }),
   ['K', { quantity: 'temperature', factor: 1, zero: 0 }],
   ['degC', { quantity: 'temperature', factor: 1, zero: 273.15 }],
   // 32 °F is 0 °C, so absolute zero is at -459.67 °F.
@@ -54,21 +59,23 @@ const UNITS = new Map<string, Unit>([
   ...of('ratio', { '1': 1, '%': 1 / 100 }),
 ]);
 
-const exact = (text: string) =>
-  UNITS.get(text.split('/').map((x) => (Object.hasOwn(SPELT, x) ? SPELT[x] : x)).join('/'));
+/** ² is read as ^2, and each part of a unit such as deg/sec^2 by its other spellings. */
+const squared = (text: string) => text.replace(/²/g, '^2');
+const spelt = (part: string) => part.replace(/^[^^]*/, (base) => (Object.hasOwn(SPELT, base) ? SPELT[base] : base));
+const exact = (text: string) => UNITS.get(text.split('/').map(spelt).join('/'));
 
 /**
  * Spellings that mean one thing however their capitals are written. Not here: what a capital changes (mV and MV, mHz and
- * MHz, Pa and pA, NM and Nm, kN and the knot's kn) and single letters.
+ * MHz, Pa and pA, g and G, NM and Nm, kN and the knot's kn) and single letters.
  */
 const CASELESS = new Map(
-  'kt kts knot knots km/h ft ft/s ft/sec ft/min deg deg/s deg/sec rad rad/s rad/sec degC degF °C °F sec min Hz kHz hPa kPa psi inHg kg lbm lbf rpm nmi'
+  'kt kts knot knots km/h ft ft/s ft/sec ft/min deg deg/s deg/sec rad rad/s rad/sec kt/s kts/s ft/s^2 ft/sec^2 deg/s^2 deg/sec^2 rad/s^2 rad/sec^2 degC degF °C °F sec min Hz kHz hPa kPa psi inHg kg lbm lbf rpm nmi'
     .split(' ')
     .map((x) => [x.toLowerCase(), x]),
 );
 
 function read(text: string | undefined): Unit | undefined {
-  const plain = (text ?? '').trim();
+  const plain = squared((text ?? '').trim());
   const other = CASELESS.get(plain.toLowerCase());
   return exact(plain) ?? (other === undefined ? undefined : exact(other));
 }

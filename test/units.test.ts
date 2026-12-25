@@ -15,6 +15,10 @@ const KNOWN: [string, number, string, number][] = [
   ['km/h', 36, 'm/s', 10],
   ['ft/s', 1, 'm/s', 0.3048],
   ['ft/min', 1000, 'm/s', 5.08],
+  ['g', 1, 'ft/s²', 32.17404856],
+  ['g', 1, 'm/s^2', 9.80665],
+  ['kt/s', 1, 'ft/s^2', 1.68780985710],
+  ['deg/s²', 180, 'rad/s^2', 3.14159265359],
   ['km', 1, 'm', 1000],
   ['cm', 1, 'm', 0.01],
   ['mm', 1, 'm', 0.001],
@@ -79,6 +83,8 @@ describe('unit conversion (#280)', () => {
 
   it('says what it cannot convert', () => {
     expect(conversion('kt', 'ft')).toEqual({ problem: 'unit-incompatible' });
+    expect(conversion('g', 'kg')).toEqual({ problem: 'unit-incompatible' });
+    expect(conversion('deg/s²', 'm/s²')).toEqual({ problem: 'unit-incompatible' });
     expect(conversion('rpm', 'Hz')).toEqual({ problem: 'unit-incompatible' });
     expect(conversion('furlong', 'm')).toEqual({ problem: 'unit-unknown', sides: ['from'] });
     expect(conversion('m', 'furlong')).toEqual({ problem: 'unit-unknown', sides: ['to'] });
@@ -90,18 +96,19 @@ describe('unit conversion (#280)', () => {
   it.each([
     [' Knots ', 'kt'], ['KTS', 'kt'], ['FT/SEC', 'ft/s'], ['°/s', 'deg/s'], ['DegC', '°C'], ['deg/sec', 'deg/s'],
     ['HZ', 'Hz'], ['µs', 'us'], ['μs', 'us'], ['℉', 'degF'], ['nmi', 'NM'],
+    ['m/s²', 'm/s^2'], ['FT/SEC²', 'ft/s^2'], ['°/s²', 'deg/s^2'], ['deg/sec^2', 'deg/s²'], ['rad/sec²', 'rad/s^2'], ['KTS/S', 'kt/s'],
   ])('reads %s as %s', (spelling, unit) => expect(line(spelling, unit)).toEqual({ scale: 1, offset: 0 }));
 
   it('keeps apart what a capital changes', () => {
-    for (const x of ['MV', 'mv', 'M', 'MA', 'ma', 'mhz', 'mHz', 'Mpa', 'pA', 'KN', 'Kn', 'Nm', 'nm', 'S', 'k', 'g', 'lb']) {
+    for (const x of ['MV', 'mv', 'M', 'MA', 'ma', 'mhz', 'mHz', 'Mpa', 'pA', 'KN', 'Kn', 'Nm', 'nm', 'S', 'k', 'G', 'M/S^2', 'lb']) {
       expect(conversion(x, x)).toEqual({ problem: 'unit-unknown', sides: ['from', 'to'] });
     }
   });
 
-  it('knows the units of the bundled samples, except a rate of speed', () => {
-    for (const x of ['kt', 'ft', 'degC', '°C', 'ft/min', 'deg', 'deg/s']) expect('problem' in conversion(x, x)).toBe(false);
-    // Acceleration is not among the quantities, and %FS, LSB and ppmFS/°C are error terms of analog channels.
-    for (const x of ['kt/s', '%FS', 'LSB', 'ppmFS/°C', 'V or mA']) expect('problem' in conversion(x, x)).toBe(true);
+  it('knows the units of the bundled samples, and none of its error terms', () => {
+    for (const x of ['kt', 'ft', 'degC', '°C', 'ft/min', 'deg', 'deg/s', 'kt/s']) expect('problem' in conversion(x, x)).toBe(false);
+    // %FS, LSB and ppmFS/°C are error terms of analog channels.
+    for (const x of ['%FS', 'LSB', 'ppmFS/°C', 'V or mA']) expect('problem' in conversion(x, x)).toBe(true);
   });
 
   it('writes the same units for Simulink as before', () => {
