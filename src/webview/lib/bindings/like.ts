@@ -1,18 +1,24 @@
 import type { Device, Project, SignalBinding } from '../../model/types';
 import { deviceById } from '../lookup';
 import { list } from '../routing';
-import { bindingsOf, valueOf } from './bound';
+import { recordsBehind } from '../../../storage/records';
+import { endpointsOf, sends, typeOf } from '../ports';
+import { bindingsAt, signalBindingsOf, valueOf } from './bound';
 import type { Column } from './columns';
-import { isBound, pathIn, pathUsers, written, type Made } from './fill';
-import { setAside } from './follow';
+import { inDesign, isBound, nameAt, pathUsers, spotsOf, written, type Made, type Spot } from './fill';
+import { bindingsInUse } from './follow';
+import type { MappingField } from './ofSource';
+import { placeRecords, type SignalPath } from './paths';
 import { idOf } from './resolve/values';
-import { rowText, valueRows, type ValueRow } from './rows';
+import type { ValueRow } from './rows';
+import { mappingFor } from '../sources';
 
 /**
- * Copy from a like LRU (docs/design/signal-bindings.md, sections 13 and 15, step 17): the bindings of one target, from an
- * LRU of the same interface. A value is like another when it has the same signal and the same output or input of the
- * interface. Where that does not decide it, nothing is guessed: it is listed with the reason.
- */
+ * Copy from a like LRU (docs/design/signal-bindings.md, section 12): the bindings of one target, from an LRU of the same
+ * interface. A path is like another when it has the same signal, the same output or input of the interface, the same
+ * frame of the shared encoding and a port of the same kind. Where that does not decide it, nothing is guessed, and a
+ * sibling path is never taken: it is listed with the reason.
+  */
 
 const interfaceOfLru = (p: Project, d: Device | undefined) =>
   d?.interfaceRevision === undefined ? undefined : p.records?.interfaces.find((x) => x.revisions.some((r) => r.id === d.interfaceRevision));
@@ -48,6 +54,32 @@ export interface CopyAsked {
   otherSource: boolean;
 }
 
+/** The frame of the message definition that the frame of a path is. None for one that is not shared, or an analog channel. */
+const sharedFrame = (p: Project, on: SignalPath): string | undefined =>
+  recordsBehind(p).realizations.find((t) => t.id === on.transmission)?.frames.find((f) => f.id === on.frameId)?.of;
+
+/**
+ * The kind of the port of a path: of the one where it is received, or of those that send it. Between two LRUs of one type
+ * that is the port of the type, else what the type says the port is, and where no type says anything its name.
+ */
+function portKind(p: Project, d: Device, on: SignalPath, sameType: boolean): string {
+  const ports = on.port !== undefined
+    ? d.ports.filter((x) => (x.id ?? x.name) === on.port)
+    : endpointsOf(p, d).filter((e) => e.bus === on.bus && sends(e)).map((e) => d.ports[e.index ?? -1]).filter(Boolean);
+  const kind = (x: Device['ports'][number]) => {
+    if (sameType) return x.portId ?? x.name;
+    const t = typeOf(p, d)?.ports.find((y) => y.id === x.portId);
+    return t ? `${t.protocol} ${t.variant ?? ''}` : x.name;
+  };
+  return [...new Set(ports.map(kind))].sort().join('\n');
+}
+
+/** Whether two paths, of two LRUs, are the like of each other in all but their place in the interface. */
+export function alikePaths(p: Project, a: Device, from: SignalPath, b: Device, to: SignalPath): boolean {
+  const sameType = a.typeId === b.typeId;
+  return sharedFrame(p, from) === sharedFrame(p, to) && portKind(p, a, from, sameType) === portKind(p, b, to, sameType);
+}
+
 export interface Copy extends Made { was: string }
 export interface Left { what: string; path: string; why: string }
 export interface Collision { path: string; who: string[] }
@@ -64,28 +96,33 @@ export interface CopyPlan {
 }
 
 export function copyPlan(p: Project, c: Column, { device, like, find, replace, otherSource }: CopyAsked): CopyPlan {
-  const mine = valueRows(p, device);
+  const mine = spotsOf(p, device);
+  const [here, there] = [deviceById(p, device), deviceById(p, like)];
   const left: Left[] = [];
-  const found: { from: ValueRow; path: string; to: ValueRow }[] = [];
+  const found: { from: Spot; path: string; to: Spot }[] = [];
   const verb = (row: ValueRow) => (row.role === 'Sends' ? 'send' : 'receive');
+  const record = (x: Spot) => (inDesign(c) ? mappingFor(p, x.on) : bindingsAt(p, c.target, x.on)[0]);
 
-  for (const from of valueRows(p, like)) {
-    const path = pathIn(p, c, from);
+  for (const from of spotsOf(p, like)) {
+    const path = nameAt(p, c, from.on);
     if (!path) continue;
-    const leave = (why: string) => left.push({ what: rowText(from), path, why });
-    if (bindingsOf(p, c.target, from).length > 1) { leave(`Several fit: ${like} has ${bindingsOf(p, c.target, from).length} bindings here, as after a Git merge. Remove all but one.`); continue; }
-    const places = placesInInterface(p, from);
+    const leave = (why: string) => left.push({ what: from.text, path, why });
+    const many = inDesign(c) ? 0 : bindingsAt(p, c.target, from.on).length;
+    if (many > 1) { leave(`Several fit: ${like} has ${many} bindings here, as after a Git merge. Remove all but one.`); continue; }
+    const places = placesInInterface(p, from.row);
     if (!places.length) { leave(`At ${like} it is not part of the interface, so nothing says what is like it.`); continue; }
-    const same = mine.filter((r) => r.role === from.role && r.signal.id === from.signal.id);
-    const fit = same.filter((r) => placesInInterface(p, r).some((x) => places.includes(x)));
+    const same = mine.filter((x) => x.row.role === from.row.role && x.row.signal.id === from.row.signal.id);
+    const placed = same.filter((x) => placesInInterface(p, x.row).some((y) => places.includes(y)));
+    const fit = placed.filter((x) => alikePaths(p, there!, from.on, here!, x.on));
     if (!fit.length) {
-      leave(!same.length ? `${device} does not ${verb(from)} it.`
-        : from.role === 'Sends' ? `${device} sends it by another output of the interface.`
-          : `${device} does not receive it at the input ${list(places.map((x) => inputName(p, like, x)))}.`);
+      leave(!same.length ? `${device} does not ${verb(from.row)} it.`
+        : !placed.length ? (from.row.role === 'Sends' ? `${device} sends it by another output of the interface.` : `${device} does not receive it at the input ${list(places.map((x) => inputName(p, like, x)))}.`)
+          : `${device} has no path like this one: none in the same frame with a port of the same kind.`);
     } else if (fit.length > 1) {
-      leave(`Several fit: ${device} has it from ${list(fit.map((r) => r.from ?? 'itself'))}.`);
-    } else if (from.from !== fit[0].from && !otherSource) {
-      leave(`Another source: ${like} has it from ${from.from}, ${device} from ${fit[0].from}.`);
+      const froms = new Set(fit.map((x) => x.row.from ?? 'itself'));
+      leave(`Several fit: ${device} has it ${froms.size > 1 ? `from ${list([...froms])}` : `by ${list(fit.map((x) => x.where ?? x.on.bus))}`}.`);
+    } else if (from.row.from !== fit[0].row.from && !otherSource) {
+      leave(`Another source: ${like} has it from ${from.row.from}, ${device} from ${fit[0].row.from}.`);
     } else {
       found.push({ from, path, to: fit[0] });
     }
@@ -93,27 +130,37 @@ export function copyPlan(p: Project, c: Column, { device, like, find, replace, o
 
   const made: Copy[] = [];
   for (const { from, path, to } of found) {
-    const leave = (why: string) => left.push({ what: rowText(from), path, why });
-    const others = found.filter((x) => x.to.key === to.key);
-    if (others.length > 1) { leave(`Several fit ${rowText(to)} at ${device}: ${list(others.map((x) => x.path))}.`); continue; }
-    if (isBound(p, c, to)) { leave(`${device} has ${pathIn(p, c, to) || 'a binding'} already. It is left as it is.`); continue; }
+    const leave = (why: string) => left.push({ what: from.text, path, why });
+    const others = found.filter((x) => x.to.on.key === to.on.key);
+    if (others.length > 1) { leave(`Several fit ${to.text} at ${device}: ${list(others.map((x) => x.path))}.`); continue; }
+    if (isBound(p, c, to.on)) { leave(`${device} has ${nameAt(p, c, to.on) || 'a binding'} already. It is left as it is.`); continue; }
     const next = find ? path.split(find).join(replace) : path;
     if (!next.trim()) { leave('The replacement leaves no path.'); continue; }
-    const b: SignalBinding | undefined = bindingsOf(p, c.target, from)[0];
+    const [had, got] = [record(to), record(from)];
     // A type that is stated already stays.
-    const type = (c.fields.some((f) => f.key === 'type') ? c.read(p, to, 'type') || c.read(p, from, 'type') : '') || undefined;
-    made.push({ row: to, was: path, path: next, type, unit: c.key === 'fsw' ? c.read(p, to, 'unit') || c.read(p, from, 'unit') || undefined : b?.unit, conversion: b?.conversion });
+    const type = (c.fields.some((f) => f.key === 'type') ? had?.type || got?.type : '') || undefined;
+    const b = got as SignalBinding | undefined;
+    made.push({
+      row: to.row, on: to.on, ...(to.where ? { where: to.where } : {}), was: path, path: next, type,
+      unit: c.key === 'fsw' ? had?.unit || got?.unit || undefined : inDesign(c) ? undefined : b?.unit, conversion: inDesign(c) ? undefined : b?.conversion,
+    });
   }
 
-  // Those that the design has one name for, with another of the list.
-  for (const x of written(p, c, made).skipped as Copy[]) {
-    made.splice(made.indexOf(x), 1);
-    left.push({ what: rowText(x.row), path: x.was, why: `${c.name} has one name for what ${device} sends and receives of this signal, and that is taken by the other.` });
-  }
-
-  const aside = setAside(p).filter((x) => x.binding.target === c.target && deviceById(p, like) && x.binding.device === idOf(deviceById(p, like)!));
-  for (const { binding } of aside) {
-    left.push({ what: p.signals.find((s) => s.id === binding.signalId)?.name ?? binding.signalId, path: binding.path, why: `It is set aside at ${like}: its value is not there.` });
+  // Names of the like LRU that are on no path of it: nothing says where they would go.
+  const offName = (name: string, signalId: string, frameId: string | undefined) => left.push({
+    what: p.signals.find((s) => s.id === signalId)?.name ?? signalId, path: name,
+    why: frameId === undefined ? `It is not assigned to a path at ${like}.` : `It is set aside at ${like}: its path is not there.`,
+  });
+  if (there && inDesign(c)) {
+    for (const { record: m } of placeRecords(p, p.mappings).off) {
+      const name = m.device === like ? m[c.fields[0].key as MappingField] : undefined;
+      if (name) offName(name, m.signalId, m.frameId);
+    }
+  } else if (there) {
+    const used = new Set(bindingsInUse(p));
+    for (const { record: b } of placeRecords(p, signalBindingsOf(p)).off) {
+      if (used.has(b) && b.target === c.target && b.device === idOf(there)) offName(b.path, b.signalId, b.frameId);
+    }
   }
 
   // As the resolver has it: two values written into one path is an error. Several that are read from it is not.
@@ -121,15 +168,15 @@ export function copyPlan(p: Project, c: Column, { device, like, find, replace, o
   const twice: Collision[] = [];
   const shared: Shared[] = [];
   for (const path of new Set(made.map((x) => x.path))) {
-    const here = made.filter((x) => x.path === path).map((x) => ({ who: `${device}, ${rowText(x.row)}`, writes: x.row.role === 'Receives', one: x as unknown }));
-    const all = [...(users.get(path) ?? []), ...here];
+    const mineNow = made.filter((x) => x.path === path).map((x) => ({ who: `${device}, ${mine.find((y) => y.on.key === x.on!.key)!.text}`, writes: x.on!.subscriptionId !== undefined, one: x as unknown }));
+    const all = [...(users.get(path) ?? []), ...mineNow];
     if (all.length < 2) continue;
     const who = [...new Set(all.map((u) => u.who))];
     const writers = new Set(all.filter((u) => u.writes).map((u) => u.one)).size;
     if (writers > 1) twice.push({ path, who });
     else shared.push({ path, who, both: writers === 1 && all.some((u) => !u.writes) });
   }
-  const without = mine.filter((r) => !isBound(p, c, r) && !made.some((x) => x.row.key === r.key)).length;
+  const without = mine.filter((x) => !isBound(p, c, x.on) && !made.some((y) => y.on!.key === x.on.key)).length;
   return { made, left, twice, shared, without };
 }
 
