@@ -161,7 +161,7 @@ describe('making the binding of a recorder', () => {
 
   it('from a CSV, which keeps the earlier names', () => {
     const q = p();
-    const csv = `${bindingsToCsv(q, 'ADAHRS-L').split('\n')[0]}\nADAHRS-L,${CAS},x,,fti,value,ADC_L_CAS_KTS,float32,kt,,ADAHRS_L_CAS_KT; ADC1_CAS`;
+    const csv = `${bindingsToCsv(q, 'ADAHRS-L').split('\n')[0]}\nADAHRS-L,${CAS},x,,,,,fti,value,ADC_L_CAS_KTS,float32,kt,,ADAHRS_L_CAS_KT; ADC1_CAS`;
     const read = readCsv(q, 'ADAHRS-L', csv);
     expect(read.refused).toEqual([]);
     expect(read.project.signalBindings).toMatchObject([{ target: FTI, path: 'ADC_L_CAS_KTS', point: 'wire', sample: 'update', alternates: ['ADAHRS_L_CAS_KT', 'ADC1_CAS'] }]);
