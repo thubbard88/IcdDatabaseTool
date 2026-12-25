@@ -89,7 +89,7 @@ function open(pictures?: Pictures) {
   };
   const mine = host = new SessionHost(() => jsonRepository(dir), { post, ask: async () => 'Discard', error: (e) => errors.push(e), show: () => {}, reopen: () => {} }, { known: 'me', need: async () => 'me' }, undefined, undefined, undefined, pictures);
   link = (m) => { void (m.type === 'ready' ? mine.start(at(dir)) : mine.receive(JSON.parse(JSON.stringify(m)) as ToHost)); };
-  render(<ProjectProvider><Probe /><DeviceCatalogue view={DEFAULT_DEVICE_VIEW} onView={() => {}} /></ProjectProvider>);
+  render(<ProjectProvider><Probe /><DeviceCatalogue view={DEFAULT_DEVICE_VIEW} onView={() => {}} showTypes={false} /></ProjectProvider>);
 }
 const wait = (check: () => void) => waitFor(check, { timeout: 20_000 });
 const found = (a: Analysis) => a.results!.report.findings.filter((f) => f.rule === 'history').map((f) => f.text);
@@ -129,7 +129,7 @@ describe('until the history has been gone through', () => {
     seen = [];
     vi.useFakeTimers();
     try {
-      render(<ProjectProvider initial={p}><Probe /><DeviceCatalogue view={DEFAULT_DEVICE_VIEW} onView={() => {}} /></ProjectProvider>);
+      render(<ProjectProvider initial={p}><Probe /><DeviceCatalogue view={DEFAULT_DEVICE_VIEW} onView={() => {}} showTypes={false} /></ProjectProvider>);
       expect(seen.at(-1)).toMatchObject({ state: 'pending', results: undefined });
       expect(screen.getByText(/Checking…/)).toBeTruthy();
       expect(screen.getAllByText('Not known').length).toBe(p.devices.length);
@@ -161,7 +161,7 @@ describe('until the history has been gone through', () => {
     const p = await read();
     vi.useFakeTimers();
     try {
-      render(<ProjectProvider initial={p}><DeviceCatalogue view={{ ...DEFAULT_DEVICE_VIEW, filter: 'problems' }} onView={() => {}} /></ProjectProvider>);
+      render(<ProjectProvider initial={p}><DeviceCatalogue view={{ ...DEFAULT_DEVICE_VIEW, filter: 'problems' }} onView={() => {}} showTypes={false} /></ProjectProvider>);
       expect(screen.getByText('Which LRUs have problems is not known yet.')).toBeTruthy();
       expect(screen.queryByText(/No LRUs match/)).toBeNull();
       act(() => vi.runAllTimers());

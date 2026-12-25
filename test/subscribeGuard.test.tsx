@@ -2,7 +2,6 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { commitChanges, discardChanges, pendingItems } from '../src/webview/lib/changes';
-import { unavailableSubscriptions } from '../src/webview/lib/eligibility';
 import { subscribe, unsubscribe } from '../src/webview/lib/designEdits';
 import { changeId } from '../src/webview/lib/diff';
 import { setRolesAt } from '../src/webview/lib/instances/roles';
