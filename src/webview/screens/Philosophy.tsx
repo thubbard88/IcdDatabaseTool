@@ -37,7 +37,7 @@ function SignalWorkflow() {
         <div className="phil-down" aria-hidden="true">↓</div>
         <div className="phil-step phil-route">
           <strong>2 · Assign the message</strong>
-          <p>Group the signal in <Go to="messages">Messages</Go>. Choose the publisher and subscribers in <Go to="routing">Routing</Go>.</p>
+          <p>Group the signal in <Go to="messages">Messages</Go>. Choose the publisher and receivers in <Go to="routing">Routing</Go>.</p>
         </div>
         <div className="phil-turn" aria-hidden="true"><span className="phil-down">↓</span></div>
         <div className="phil-finish">
