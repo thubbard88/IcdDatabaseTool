@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 0.0.29
 
 - **A new form of the project folder, format 5: everybody has to update, at the same time.** Merge open Git branches first; [the data format](docs/data-format.md#version-5) says what to do with a branch that is merged later. The first save then asks, and writes nothing on no. A project in a database asks before the first flight software variable with a unit or a physical path is stored. After either, versions 0.0.28 and earlier refuse the project and leave it alone. Each LRU now has a file of its own for its variables, so two Git branches that add variables to different LRUs merge. Commits, releases and approvals stay as they are (#293).
 - **Signal bindings go by physical path**: the frame, and the port where it is received. Two paths of one signal can have a flight software variable and a signal binding each. The page has a row for each path, and **Routing** has **Paths**, where you tick the ports or buses that count. CSV files, the spreadsheet, search, copy, suggestions, coverage and the Signals page go by path too. A CSV row from 0.0.28 applies where one path fits, and is otherwise refused with the choices. Data without a path is not converted. Version 0.0.28 shows no targets once a signal binding has a path, and leaves them as they are (#276).
