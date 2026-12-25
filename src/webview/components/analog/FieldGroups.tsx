@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { Basis } from '../../model/types';
 import { describeValue, fieldRef, fromText, toText, valueOf, type AnalogField, type FieldGroup, type Side } from '../../lib/analogEdit';
+import { leaving } from '../../lib/openEdits';
 import { useChanged, useUnapplied } from '../Unapplied';
 
 /** The field being edited, and how to change which one it is. Only one is open at a time. */
@@ -28,7 +29,7 @@ export function FieldGroups({ side, name, node, groups, editing, closed = [] }: 
         const toggle = () => { if (open) editing.onOpen(undefined); setShut((s) => { const next = new Set(s); if (open) next.add(g.title); else next.delete(g.title); return next; }); };
         return (
           <section key={g.title} className="an-group">
-            <h4><button type="button" className="an-toggle" aria-expanded={open} aria-label={`${g.title} of ${name}`} onClick={toggle}><span aria-hidden="true">{open ? '▾' : '▸'}</span> {g.title}<span className="muted">{missing ? ` ${missing} not stated` : ''}</span></button></h4>
+            <h4><button type="button" className="an-toggle" aria-expanded={open} aria-label={`${g.title} of ${name}`} onClick={() => (open ? leaving(toggle, 'field') : toggle())}><span aria-hidden="true">{open ? '▾' : '▸'}</span> {g.title}<span className="muted">{missing ? ` ${missing} not stated` : ''}</span></button></h4>
             {open && <div className="an-fields">{g.fields.map((f) => <FieldRow key={f.key} field={f} side={side} name={name} value={valueOf(node, f.key)} editing={editing} />)}</div>}
           </section>
         );

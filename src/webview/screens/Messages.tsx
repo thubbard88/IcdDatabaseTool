@@ -448,8 +448,10 @@ function PhysicalLayer({ message, target, onChange, shown }: {
   const said = useRef<HTMLParagraphElement>(null);
   const forgetOther = useForgetOther();
   const open = (which: 'auto' | 'add') => {
-    setStatus('');
-    setPanel(panel === which ? undefined : which);
+    leaving(() => {
+      setStatus('');
+      setPanel(panel === which ? undefined : which);
+    }, 'realization');
   };
   return (
     <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

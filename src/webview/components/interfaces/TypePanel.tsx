@@ -4,6 +4,7 @@ import { deviceById, list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { DeviceType } from '../../model/types';
 import { Go } from '../../lib/router';
+import { leaving } from '../../lib/openEdits';
 import { Panel } from '../ui';
 import { PortTable, readType, rowOf } from './PortTable';
 import { RouteChanges } from './RouteChanges';
@@ -21,9 +22,11 @@ export interface TypeDraft {
 /** Installations named in a row. */
 const NAMED = 8;
 
-export function TypePanel({ draft, onDraft }: { draft: TypeDraft | undefined; onDraft: (d: TypeDraft | undefined) => void }) {
+export function TypePanel({ draft, onDraft: put }: { draft: TypeDraft | undefined; onDraft: (d: TypeDraft | undefined) => void }) {
   const { project, update } = useProject();
   const types = project.deviceTypes ?? [];
+  /** Another draft takes the place of the one that is open. */
+  const onDraft = (d: TypeDraft) => { if (d.type.id !== draft?.type.id) leaving(() => put(d), 'type'); };
   const copy = (t: DeviceType) => onDraft({ type: { ...t, id: nextTypeId(project), revision: '' }, note: `A copy of ${t.name}. Give it its own revision. No device uses it until you choose it for one.` });
   return (
     <Panel title="LRU types" note="Hardware, defined once and installed as often as needed" actions={<button type="button" className="btn" onClick={() => onDraft({ type: { id: nextTypeId(project), name: '', ports: [] } })}>New type</button>}>
@@ -54,7 +57,7 @@ export function TypePanel({ draft, onDraft }: { draft: TypeDraft | undefined; on
           </table>
         </div>
       )}
-      {draft && <TypeEditor key={draft.type.id} draft={draft} onClose={() => onDraft(undefined)} />}
+      {draft && <TypeEditor key={draft.type.id} draft={draft} onClose={() => put(undefined)} />}
     </Panel>
   );
 }

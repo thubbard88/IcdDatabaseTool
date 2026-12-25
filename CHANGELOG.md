@@ -15,6 +15,7 @@
 - **A signal can be found by its software variable, software requirement or simulation signal**, in the search on Signals and with Find Object. Software has a search over all LRUs.
 - **The Routing matrix shows more at one look**: a letter and a mark in each cell with a legend, and the filters in one row above it. The choice of a role is no longer cut off in the last row.
 - Rows and links on Checks, Routing and Properties name a message and its bus, with the ID beside it.
+- **A form with values that are not applied asks before you leave it**, by the menu, a link, Back and Forward, the side bar, or the button that opened it or opens another form in its place: Discard the edits, or Keep editing. Before, what was typed was lost without a word. The steps of a guided workflow keep their draft as before.
 - **An empty project offers to start with a signal**, on the first page and in the side bar. The ways to start can be hidden, and keep out of the way of a workflow that is open. Add signal lets you name the first LRU where it asks for a publisher.
 - **Ports are added, renamed and removed on the page of an LRU.** Before a port that is wired is removed, you see which messages no longer arrive. Where the ports come from an LRU type, the page says so and opens that type.
 - **The panel of a route in Routing says first why the message does not arrive**, and offers only what mends it, such as attaching the LRU to the bus that carries the message, with the form filled in.

@@ -17,6 +17,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { SaveBar } from '../src/webview/components/SaveBar';
 import { Baselines } from '../src/webview/screens/Baselines';
 import { Changes } from '../src/webview/screens/Changes';
+import { Files } from '../src/webview/components/files/Files';
 import { Requirements } from '../src/webview/screens/Requirements';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { currentRoute, navigate } from '../src/webview/lib/router';
@@ -148,7 +149,7 @@ describe('until the folder has been read', () => {
     await byOther(describeSignal(3, 'to commit'));
     await before();
     const go = hold();
-    open({ screens: <><Changes /><Requirements /><Baselines /></> });
+    open({ screens: <><Changes /><Requirements /><Baselines /><Files /></> });
     await wait(() => expect(store.source.unchecked).toBe(true));
     screen.getByText('Checking the folder. This is how it was last time');
     screen.getByText(/^\d+ changed items? not committed \(not checked yet\)$/);
@@ -159,7 +160,7 @@ describe('until the folder has been read', () => {
     fireEvent.click(save);
     act(() => store.save());
     fireEvent.keyDown(window, { key: 's', ctrlKey: true });
-    for (const name of [/^Commit \d+ change/, /^Export \d+|^Export all/, 'Export Pin lists']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).matches(':disabled')).toBe(true);
+    for (const name of [/^Commit \d+ change/, /^Export \d+|^Export all/, 'Export pin lists', 'Export workbook', 'Export CSV files']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).matches(':disabled')).toBe(true);
     // Also by a way that forgets to wait.
     let took = true;
     act(() => { took = store.update((p) => commitAll(p)); });
@@ -175,6 +176,7 @@ describe('until the folder has been read', () => {
     expect(screen.queryByText(/This is how it was last time|not checked yet/)).toBeNull();
     expect(store.project.signals[0].description).toBe('mine');
     expect((screen.getByRole('button', { name: /^Export \d+|^Export all/ }) as HTMLButtonElement).matches(':disabled')).toBe(false);
+    expect((screen.getByRole('button', { name: 'Export workbook' }) as HTMLButtonElement).matches(':disabled')).toBe(false);
     act(() => store.save());
     await wait(() => expect(store.dirty).toBe(false));
     expect((await jsonRepository(dir).load())!.project.signals[0].description).toBe('mine');

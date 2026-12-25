@@ -4,6 +4,7 @@ import { candidateOf, type Candidate } from '../lib/baselines';
 import { historyProblems } from '../lib/commits';
 import { Go } from '../lib/router';
 import { cleanName, standingOf } from '../lib/people';
+import { leaving } from '../lib/openEdits';
 import { useProject } from '../model/store';
 import type { ApprovalRecord, Project } from '../model/types';
 import { ReleaseRule } from './ReleaseRule';
@@ -29,7 +30,8 @@ export function ApprovalsPanel() {
   const [problem, setProblem] = useState('');
   const [role, setRole] = useState('');
   const [roleError, setRoleError] = useState('');
-  useUnapplied('approval', 'Approvals', [useChanged(open && name, open?.role), role !== ''].includes(true));
+  useUnapplied('approval', `Record ${open?.role}`, useChanged(open && name, open?.role));
+  useUnapplied('approvalRole', 'Approvals', role !== '');
   const asked = states.filter((s) => s.asked);
   const given = asked.filter((s) => s.current).length;
 
@@ -77,7 +79,7 @@ export function ApprovalsPanel() {
                       <div className="row">
                         {s.current
                           ? <button type="button" className="btn" style={small} aria-label={`Withdraw ${s.role}`} onClick={() => update((p) => removeApproval(p, s.current!))}>Withdraw</button>
-                          : s.asked && <button type="button" className="btn" style={small} disabled={!!blocker} aria-describedby={blocker ? 'approval-blocker' : undefined} aria-label={`Record ${s.role}`} aria-expanded={open?.role === s.role} onClick={() => start(s.role)}>Record</button>}
+                          : s.asked && <button type="button" className="btn" style={small} disabled={!!blocker} aria-describedby={blocker ? 'approval-blocker' : undefined} aria-label={`Record ${s.role}`} aria-expanded={open?.role === s.role} onClick={() => leaving(() => (open?.role === s.role ? setOpen(undefined) : start(s.role)), 'approval')}>Record</button>}
                         {s.asked && !s.current && <button type="button" className="btn" style={small} aria-label={`Stop asking for ${s.role}`} onClick={() => { update((p) => stopAsking(p, s.role)); if (open?.role === s.role) setOpen(undefined); }}>Stop asking</button>}
                       </div>
                     </td>

@@ -5,6 +5,7 @@ import { busVariant, directionOf, endpointsOf, gaps, protocolOf, typeOf, wiringF
 import { Go, type Target } from '../../lib/router';
 import { busByName, busScreen, list, plural, trafficOn } from '../../lib/routing';
 import { carriesFrames, portFits } from '../../lib/protocols';
+import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import type { Device, Project } from '../../model/types';
 import { Panel } from '../ui';
@@ -37,7 +38,10 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
   const [said, setSaid] = useState('');
   const from = useRef<HTMLElement | null>(null);
   const add = useRef<HTMLButtonElement>(null);
-  const ask = (next: typeof asking) => { from.current = document.activeElement as HTMLElement | null; setSaid(''); setAsking(next); };
+  const ask = (next: typeof asking) => {
+    const opener = document.activeElement as HTMLElement | null;
+    leaving(() => { from.current = opener; setSaid(''); setAsking(next); }, 'port');
+  };
   const done = (text?: string) => {
     setAsking(undefined);
     setSaid(text ?? '');
@@ -131,7 +135,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
                             {free.map((x) => <option key={x.id}>{x.id}</option>)}
                           </select>
                         )}
-                        <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Rename ${e.name}`} onClick={() => ask({ what: 'rename', index: e.index! })}>Rename</button>
+                        <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Rename ${e.name}`} onClick={() => { if (asking?.what !== 'rename' || asking.index !== e.index) ask({ what: 'rename', index: e.index! }); }}>Rename</button>
                         <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Remove ${e.name}`} onClick={() => (e.bus ? ask({ what: 'remove', index: e.index! }) : update((p) => removePort(p, e)))}>Remove</button>
                       </div>
                     )}
@@ -144,7 +148,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
         </table>
       </div>
       {type ? <p className="secondary" style={{ fontSize: 13, marginTop: 10 }}>These are the ports of LRU type {type.name}. To add, rename or remove one: <button type="button" className="sig-link" onClick={() => onEdit(type.id)}>Edit the ports in type {type.name}</button>.</p>
-        : <div className="row" style={{ marginTop: 10 }}><button ref={add} type="button" className="btn" aria-expanded={asking?.what === 'add'} onClick={() => (asking?.what === 'add' ? done() : ask({ what: 'add' }))}>Add port</button></div>}
+        : <div className="row" style={{ marginTop: 10 }}><button ref={add} type="button" className="btn" aria-expanded={asking?.what === 'add'} onClick={() => (asking?.what === 'add' ? leaving(done, 'port') : ask({ what: 'add' }))}>Add port</button></div>}
       {asking?.what === 'add' && !type && <AddPort device={device} onDone={done} />}
       {asked && asking?.what === 'rename' && <RenamePort key={asked.index} end={asked} onDone={done} />}
       {asked && asking?.what === 'remove' && <RemovePort key={asked.index} end={asked} onDone={done} />}

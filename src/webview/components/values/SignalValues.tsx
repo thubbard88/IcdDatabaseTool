@@ -4,6 +4,7 @@ import { fixedIn } from '../../lib/editSignal';
 import type { SignalForm } from '../../lib/newSignal';
 import { Go } from '../../lib/router';
 import { pathsOf, untimedOf } from '../../lib/shared';
+import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import type { Signal } from '../../model/types';
 import { SignalChange, wayText } from '../logical/SignalChange';
@@ -33,6 +34,7 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
     setChanging(undefined);
     asker.current?.focus();
   };
+  const toggle = (what: Changing, open: boolean, from: HTMLElement) => leaving(() => (open ? close() : start(what, from)), 'sent', 'signal');
   const tell = (text: string) => {
     setSaid(text);
     line.current?.focus();
@@ -45,7 +47,7 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
     <section ref={box} tabIndex={-1} className="values" aria-label={`${s.name}: needed and sent`}>
       <div className="values-head">
         <h3>{s.name} <span className="mono muted">{s.id}</span></h3>
-        <button type="button" className="btn" onClick={onClose}>Close</button>
+        <button type="button" className="btn" onClick={() => leaving(onClose, 'sent', 'signal')}>Close</button>
       </div>
       <p ref={line} tabIndex={-1} role="status" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <div className="values-sides">
@@ -55,7 +57,7 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
           <dl className="values-kv">
             {needsOf(s).map((n) => <div key={n.key} style={{ display: 'contents' }}><dt>{n.label}</dt><dd>{n.value ?? <span className="warn">Not stated</span>}</dd></div>)}
           </dl>
-          {!s.retiredBy && <div className="row"><button type="button" className="btn primary" aria-expanded={changing?.what === 'need'} onClick={(e) => start({ what: 'need' }, e.currentTarget)}>Change what is needed</button></div>}
+          {!s.retiredBy && <div className="row"><button type="button" className="btn primary" aria-expanded={changing?.what === 'need'} onClick={(e) => toggle({ what: 'need' }, changing?.what === 'need', e.currentTarget)}>Change what is needed</button></div>}
           <p className="muted">{wayText(p, s)}{fixed && !s.retiredBy && ' You enter the new values first, then see what follows before anything changes.'}</p>
         </div>
         <div className="values-sent">
@@ -68,7 +70,7 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
                 <h4>Sent on {d.at}{d.realization.example && ' (example)'} <span className="muted">· physical layer</span></h4>
                 <ValueRows rows={[...d.rows, ...(late ? [late] : [])]} label={`${s.name} as sent on ${d.at}`} />
                 <div className="row">
-                  {d.frame ? <button type="button" className="btn primary" aria-expanded={open} aria-label={`Change what is sent on ${d.at}`} onClick={(e) => (open ? close() : start({ what: 'sent', key: d.key }, e.currentTarget))}>Change what is sent</button>
+                  {d.frame ? <button type="button" className="btn primary" aria-expanded={open} aria-label={`Change what is sent on ${d.at}`} onClick={(e) => toggle({ what: 'sent', key: d.key }, open, e.currentTarget)}>Change what is sent</button>
                     : <Go to="analog" param={d.realization.bus} target={{ realization: d.realization.id, channel: d.channel!.id }} className="btn">Change the analog channel</Go>}
                 </div>
                 {open && d.frame && (
