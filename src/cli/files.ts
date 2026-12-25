@@ -143,11 +143,13 @@ export async function connections(o: Opened, label: string | undefined, asked: s
   const { id } = configurationOf(o, asked);
   const { plan, text } = connectionPlan(o.project, id, b);
   const made = { key: 'connections', ...await put(out, basename(file), () => new TextEncoder().encode(text)) };
-  const errors = plan.diagnostics.filter((d) => d.level === 'error').map(({ code, record, message }) => ({ code, record, message }));
+  const of = (observer: boolean) => plan.diagnostics.filter((d) => d.level === 'error' && !!d.observer === observer).map(({ code, record, message }) => ({ code, record, message }));
+  const [errors, observerErrors] = [of(false), of(true)];
   return {
-    data: { configuration: plan.configuration, ready: plan.ready, observersReady: plan.observersReady, errors, files: [made] },
+    data: { configuration: plan.configuration, ready: plan.ready, observersReady: plan.observersReady, errors, observerErrors, files: [made] },
     text: [
       ...section('Files', fileLines([made])), ...section('Errors', errors.map((e) => `${e.code}: ${e.message}`)),
+      ...section('Not recorded', observerErrors.map((e) => `${e.code}: ${e.message}`)),
       '', `Configuration "${plan.configuration.name}": the connections are ${plan.ready ? 'ready' : `not ready, ${plural(errors.length, 'error')}`}.`,
       ...(plan.observersReady ? [] : ['What the observers record is not ready.']),
     ],

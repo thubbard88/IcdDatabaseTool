@@ -1,12 +1,13 @@
 /**
  * The example reader of a connection plan (docs/connections.md): it takes the plan and the file for simulation, reads
- * the variables of the senders from a table of values, and writes those of the receivers. Plain Node, no dependencies,
+ * the variables of the senders from a table of values, writes those of the receivers, and takes the samples of what
+ * observers record. Plain Node, no dependencies,
  * and nothing of the workbench. It is run by harness.mjs, on the frames that the plan has.
  *
  * It does only what the two files say. What they leave open, or what it cannot do, is listed in `leftOut`.
  */
 import { createHash } from 'node:crypto';
-import { encode, readFile, run } from './harness.mjs';
+import { decode, encode, readFile, run } from './harness.mjs';
 
 /** A read rate for an LRU that has none, so that a source that stops is seen to be stale. */
 const READ_HZ = 100;
@@ -17,7 +18,7 @@ export function readPlan(planText, simulationBytes) {
   const plan = JSON.parse(planText);
   if (plan.format !== 'icd-workbench-connections') throw new Error('This is not a connection plan made by ICD Workbench.');
   if (plan.formatVersion !== 1) throw new Error(`The plan has format version ${plan.formatVersion}, and this program reads version 1.`);
-  if (plan.ready !== true) throw new Error(`The plan is not ready, so it is not run:\n${plan.diagnostics.filter((d) => d.level === 'error').map((d) => `- ${d.message}`).join('\n')}`);
+  if (plan.ready !== true) throw new Error(`The plan is not ready, so it is not run:\n${plan.diagnostics.filter((d) => d.level === 'error' && !d.observer).map((d) => `- ${d.message}`).join('\n')}`);
   const file = readFile(Buffer.from(simulationBytes).toString('utf8'));
   const found = createHash('sha256').update(simulationBytes).digest('hex');
   const make = 'Make both from the same source with the same version, the file for simulation for the whole system.';
@@ -99,14 +100,86 @@ function parts(file, plan) {
   }
 
   if (plan.notInPlan?.discretes.length) leftOut.add(`Discretes, which are not in the plan: ${plan.notInPlan.discretes.join(', ')}.`);
-  leftOut.add('Not checked: the targets and bindings behind the plan, whether the software has the variables, their types, and what observers record.');
+  leftOut.add('Not checked: the targets and bindings behind the plan, whether the software has the variables, their types, and whether a recorder is wired to the bus it reads from.');
   return { sent, deliveries, leftOut: [...leftOut], key };
+}
+
+/** ICD value = variable × scale + offset, the other way. */
+const toVariable = (line, x) => (line && typeof x !== 'boolean' ? (Number(x) - line.offset) / line.scale : x);
+
+/**
+ * What an observer records of one value: the latest value at its own rate or at each update, with the time and validity
+ * of that value. A repeated sample has the time of the first. A value that is older than the signal may be is stale, and
+ * is never given as fresh. Nothing is changed by it.
+ */
+function samples(o, updates, staleAfterMs, untilMs) {
+  const taken = (tMs, u) => {
+    const stale = staleAfterMs !== null && tMs - u.tMs > staleAfterMs + ROUNDING;
+    const state = stale ? 'stale' : u.state ?? (u.value === null ? 'invalid' : staleAfterMs === null ? 'unjudged' : 'ok');
+    return { tMs, sampleMs: u.madeMs, value: u.value, state };
+  };
+  if (o.sample === 'update') return updates.map((u) => taken(u.tMs, u));
+  const out = [];
+  let next = 0;
+  for (let n = 0; ; n++) {
+    const tMs = (n * 1000) / o.sample.rateHz;
+    if (tMs > untilMs) return out;
+    while (next < updates.length && updates[next].tMs <= tMs) next++;
+    if (next) out.push(taken(tMs, updates[next - 1]));
+  }
+}
+
+/**
+ * The samples of every observation. From the wire: the frames that were not lost. Inside a sender: its variable, each
+ * time a frame takes it. Inside a receiver: what is written into its variable.
+ */
+function records({ file, plan, events, sentLog, written, given, sent, key, untilMs, freeze, leftOut }) {
+  const names = new Map(plan.lrus.map((l) => [l.id, l.name]));
+  const targets = new Map(plan.targets.map((t) => [t.id, t.key]));
+  const signals = new Map(file.signals.map((s) => [s.id, s]));
+  return plan.observations.flatMap((o) => {
+    const signal = signals.get(o.signal);
+    const who = `What ${targets.get(o.target)} records as ${o.path}`;
+    let updates = [];
+    if (o.channel) { leftOut.push(`${who}: it is taken from an analog channel, which this example does not run.`); return []; }
+    if (o.point === 'wire') {
+      events.forEach((e, i) => {
+        if (e.transmission !== o.transmission || e.frame.id !== o.frame || sentLog[i].lost) return;
+        const field = e.frame.encoding?.fields.find((f) => f.signalId === o.signal);
+        const bytes = sentLog[i].bytes;
+        const filled = sent.get(key(o.transmission, o.frame))?.fields.find((x) => x.signal === o.signal)?.variable;
+        if (field && bytes && filled) updates.push({ tMs: e.tMs, madeMs: e.tMs, value: decode(e.frame.encoding, bytes)[field.name] });
+      });
+    } else if (o.subscription) {
+      // The receiver's variable, back to the ICD value.
+      updates = written.filter((w) => w.id === o.reads.id && w.signal === o.signal)
+        .map((w) => ({ tMs: w.tMs, madeMs: w.tMs - (w.ageMs ?? 0), value: w.value === null ? null : onLine(o.reads.toIcd, w.value), state: w.state }));
+    } else {
+      // The sender's variable as the table has it, in the ICD unit: when each frame takes it, and where none does, as the table changes.
+      const rows = given.get(o.reads.id) ?? [];
+      const carrying = events.filter((e) => e.source === o.lru && e.frame.signals?.includes(o.signal));
+      const first = carrying[0]?.frame.id;
+      let last;
+      updates = (first ? carrying.filter((e) => e.frame.id === first) : rows.map((r) => ({ tMs: r.tMs }))).flatMap((e) => {
+        const row = rows.findLast((r) => r.tMs <= e.tMs);
+        if (!row) return [];
+        if (!last || !freeze?.(e)) last = { madeMs: e.tMs, value: row.value === null ? null : onLine(o.reads.toIcd, row.value) };
+        return [{ tMs: e.tMs, ...last }];
+      });
+    }
+    // A number of the ICD into the recorder's unit. A yes or no is recorded as it is.
+    return samples(o, updates, signal.stale.afterMs, untilMs).map((s) => ({
+      ...s, observation: o.id, target: targets.get(o.target), lru: names.get(o.lru), variable: o.path,
+      value: s.value === null ? null : signal.type === 'bool' ? !!s.value : toVariable(o.fromIcd && { scale: 1 / o.fromIcd.scale, offset: -o.fromIcd.offset / o.fromIcd.scale }, s.value),
+      ...(o.unit ? { unit: o.unit } : {}),
+    }));
+  });
 }
 
 /**
  * Runs the plan for some time. `rows` is the table of values. The options are those of `run` in harness.mjs, without
  * `values`. Gives `writes`, what would be written into the receivers' variables; `problems`, the values that could not
- * be sent; `sent`, the frames; `leftOut`; and `assumptions`.
+ * be sent; `sent`, the frames; `records`, the samples of what observers record; `leftOut`; and `assumptions`.
  */
 export function runPlan(file, plan, rows, options = {}) {
   const { sent, deliveries, leftOut, key } = parts(file, plan);
@@ -116,7 +189,9 @@ export function runPlan(file, plan, rows, options = {}) {
   const given = new Map();
   for (const row of [...rows].sort((a, b) => a.tMs - b.tMs)) {
     const lru = plan.lrus.find((l) => l.id === row.lru || l.name === row.lru);
-    const meant = plan.variables.filter((v) => v.access === 'read' && v.lru === lru?.id && (v.id === row.variable || v.path === row.variable));
+    // A variable that only a recorder reads can be given too.
+    const read = [...plan.variables.filter((v) => v.access === 'read'), ...plan.observations.filter((o) => o.reads && !o.subscription && !variables.has(o.reads.id)).map((o) => ({ ...o.reads, lru: o.lru }))];
+    const meant = [...new Map(read.filter((v) => v.lru === lru?.id && (v.id === row.variable || v.path === row.variable)).map((v) => [v.id, v])).values()];
     if (!meant.length) throw new Error(`The table gives ${row.variable} of ${row.lru}, and the plan reads no such variable.`);
     for (const v of meant) given.set(v.id, [...(given.get(v.id) ?? []), row]);
   }
@@ -160,7 +235,9 @@ export function runPlan(file, plan, rows, options = {}) {
     transmissions: file.transmissions.map((t) => ({ ...t, frames: t.frames.filter((f) => sent.has(key(t.id, f.id))) })),
     subscriptions: file.subscriptions.map((s) => ({ ...s, paths: s.paths.filter((p) => paths.has(`${s.id} ${p.transmission}`)) })).filter((s) => s.paths.length),
   };
-  const result = run(part, { ...options, values, drop: (e) => !!made.get(key(e.transmission, e.frame.id))?.bad || !!options.drop?.(e) });
+  const events = [];
+  const onFrame = (e, bytes) => { events.push(e); options.onFrame?.(e, bytes); };
+  const result = run(part, { ...options, values, onFrame, drop: (e) => !!made.get(key(e.transmission, e.frame.id))?.bad || !!options.drop?.(e) });
 
   // What each receiver writes, by subscription and signal, where something fills the field at the sender.
   const writing = new Map();
@@ -175,11 +252,20 @@ export function runPlan(file, plan, rows, options = {}) {
     return [{ tMs: r.tMs, lru: names.get(v.lru), variable: v.path, value: r.value === null ? null : onLine(v.fromIcd, r.value), ...(v.unit ? { unit: v.unit } : {}), state: r.state, ...(r.ageMs === undefined ? {} : { ageMs: r.ageMs }) }];
   });
 
+  const written = result.reads.flatMap((r) => {
+    const v = writing.get(`${r.subscription} ${r.signal}`);
+    if (!v || r.state === 'none') return [];
+    return [{ id: v.id, signal: r.signal, tMs: r.tMs, ageMs: r.ageMs, state: r.state, value: r.value === null ? null : onLine(v.fromIcd, r.value) }];
+  });
+  const unrecorded = [];
+  const recorded = records({ file, plan, events, sentLog: result.sent, written, given, sent, key, untilMs: options.untilMs ?? 1000, freeze: options.freeze, leftOut: unrecorded });
+
   return {
+    records: recorded,
     writes,
     problems: [...problems.values()],
     sent: result.sent,
-    leftOut,
+    leftOut: [...leftOut, ...new Set(unrecorded)],
     assumptions: [...result.assumptions.filter((a) => !a.startsWith('Values are made up')), ...assumed, 'A frame with a value that is missing or cannot be sent is not sent.'],
   };
 }

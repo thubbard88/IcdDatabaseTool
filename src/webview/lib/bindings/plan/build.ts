@@ -5,10 +5,10 @@ import { sha256 } from '../../sha256';
 import { simulationFile, simulationText } from '../../simulation/build';
 import { sourceOf } from '../../simulation/files';
 import { allTargets, integrationChecksum, listsOf, type Integration } from '../data';
-import { resolve, type Variable } from '../resolve';
+import { resolve, type Observation, type Variable } from '../resolve';
 import { compare } from '../resolve/diagnostics';
 import { idOf } from '../resolve/values';
-import { FORMAT, FORMAT_VERSION, type ConnectionPlan, type PlanTarget, type PlanVariable } from './file';
+import { FORMAT, FORMAT_VERSION, type ConnectionPlan, type PlanObservation, type PlanTarget, type PlanVariable } from './file';
 
 /** Writes what the resolver finds as the connection plan. Nothing is worked out a second time. */
 
@@ -31,6 +31,11 @@ function planVariable({ toIcd, fromIcd, basis, ...v }: Variable): PlanVariable {
   return { ...v, ...(toIcd ? { toIcd: { ...toIcd, basis } } : {}), ...(fromIcd ? { fromIcd: { ...fromIcd, basis } } : {}) };
 }
 
+function planObservation({ fromIcd, basis, reads, ...o }: Observation): PlanObservation {
+  const read = reads && (({ toIcd, basis: from, ...r }) => ({ ...r, toIcd: { ...toIcd, basis: from } }))(reads);
+  return { ...o, ...(fromIcd ? { fromIcd: { ...fromIcd, basis } } : {}), ...(read ? { reads: read } : {}) };
+}
+
 function planOf(design: Project, data: Integration, c: Configuration, baseline?: Baseline): ConnectionPlan {
   const r = resolve(design, data, c.id);
   const source = sourceOf(design, baseline);
@@ -50,7 +55,7 @@ function planOf(design: Project, data: Integration, c: Configuration, baseline?:
     lrus: r.lrus.map(({ id, ...l }) => ({ id, name: names.get(id)!, ...l })),
     targets,
     variables: r.variables.map(planVariable),
-    frames: r.frames, deliveries: r.deliveries, external: r.external, observations: r.observations,
+    frames: r.frames, deliveries: r.deliveries, external: r.external, observations: r.observations.map(planObservation),
     diagnostics: r.diagnostics,
     ...(discretes.length ? { notInPlan: { discretes } } : {}),
   };

@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SaveBar } from '../src/webview/components/SaveBar';
 import { addBinding, addTarget } from '../src/webview/lib/bindings/edit';
-import { made, seeded } from './integrationFixture';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
@@ -197,18 +196,31 @@ describe('Targets and their cells', () => {
     expect(heads()[0]).toMatch(/^HIL/);
   });
 
-  it('offers no kind that records, and keeps one that the files have, said to come later', () => {
+  it('adds a recorder, binds in its cell, and shows what only a recorder says', () => {
     setup();
     click('+ Add target');
-    expect(screen.queryByLabelText('Kind')).toBeNull();
+    const form = within(screen.getByRole('form', { name: 'Add a target' }));
+    fireEvent.change(form.getByLabelText('Kind'), { target: { value: 'observer' } });
+    expect(form.queryByLabelText('Paths')).toBeNull();
+    add('Recorder', 'rec');
+    expect(now.targets![0]).toMatchObject({ kind: 'observer', names: 'target' });
+    enter(FROM, 'Recorder', 'ADC_L_CAS');
+    expect(now.signalBindings).toMatchObject([{ point: 'wire', sample: 'update', path: 'ADC_L_CAS' }]);
+    inspect(FROM, 'Recorder');
+    fireEvent.change(screen.getByLabelText(`Sampled, of ${FROM}`), { target: { value: 'rate' } });
+    type(screen.getByLabelText(`Rate in Hz of ${FROM}`), '25');
+    expect(now.signalBindings![0].sample).toEqual({ rateHz: 25 });
+    type(screen.getByLabelText(`Rate in Hz of ${FROM}`), '0');
+    expect(now.signalBindings![0].sample).toEqual({ rateHz: 25 });
+    fireEvent.change(screen.getByLabelText(`Records from, of ${FROM}`), { target: { value: 'variable' } });
+    fireEvent.click(screen.getByLabelText(/^Optional:/));
+    expect(now.signalBindings![0]).toMatchObject({ point: 'variable', optional: true });
+    // A target of software has none of these.
     add('Bench two', 'two');
-    expect(now.targets![0]).toMatchObject({ kind: 'software' });
-    cleanup();
-    setup(made(addTarget(named(sampleProject()), { key: 'rec', name: 'Recorder', kind: 'observer', names: 'target' }, seeded())).project);
-    expect(screen.queryByRole('columnheader', { name: /Recorder/ })).toBeNull();
-    expect(screen.getByText('Recorder: Recorders come in a later version.')).toBeTruthy();
-    click('Manage targets');
-    expect(document.querySelector('.bd-targets')!.textContent).toContain('Recorders come in a later version');
+    enter(FROM, 'Bench two', 'x');
+    inspect(FROM, 'Bench two');
+    expect(screen.queryByLabelText(/^Records from/)).toBeNull();
+    expect(document.body.textContent).not.toContain('later version');
   });
 
   it('holds type, unit, a worked conversion, requirement and note in the inspector', () => {

@@ -59,10 +59,22 @@ const follows = (plan: ConnectionPlan) => faults(JSON.parse(JSON.stringify(plan)
 function everyKind(): ConnectionPlan[] {
   const p = whole((d) => {
     d.configurations![0].observers = [FTI];
-    d.signalBindings!.push(bind(SIL, 'ICD-DEV-0099', CAS, 'gone'));
+    d.signalBindings!.push(
+      bind(SIL, 'ICD-DEV-0099', CAS, 'gone'),
+      bind(FTI, ADL, CAS, 'inside', { point: 'variable', sample: { rateHz: 10 }, optional: true }),
+      bind(FTI, FCCA, CAS, 'wired', { point: 'wire', sample: 'update', subscriptionId: sub(airData()) }),
+    );
   });
   const analog = analogProject();
-  const analogData: Integration = { configurations: [{ id: 'ICD-CFG-9', name: 'All hardware', default: 'hardware', lrus: {} }, { id: 'ICD-CFG-8', name: 'All software', default: FSW, lrus: {} }] };
+  // A recorder on an analog channel, from the wire.
+  const link = analog.realizations.find((r) => r.channels?.length)!;
+  const channel = link.channels![0];
+  const sender = analog.devices.find((d) => analog.roles[link.messageId]?.[d.id] === 'P')!;
+  const analogData: Integration = {
+    targets: [{ id: FTI, key: 'fti', name: 'Recorder', kind: 'observer', names: 'target' }],
+    signalBindings: [bind(FTI, sender.uid!, channel.signalId, 'volts', { point: 'wire', sample: 'update', unit: undefined })],
+    configurations: [{ id: 'ICD-CFG-9', name: 'All hardware', default: 'hardware', lrus: {}, observers: [FTI] }, { id: 'ICD-CFG-8', name: 'All software', default: FSW, lrus: {} }],
+  };
   const out = released(whole());
   return [
     ...[DESKTOP, BENCH, AIRCRAFT].map((c) => connectionPlan(p, c).plan),

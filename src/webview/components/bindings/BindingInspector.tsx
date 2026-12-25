@@ -6,6 +6,9 @@ import { Go } from '../../lib/router';
 import { messageText, sourceOf } from '../../lib/sources';
 import type { Message, Project } from '../../model/types';
 import { Id, KeyValue } from '../ui';
+import { useProject } from '../../model/store';
+import { bindingsOf } from '../../lib/bindings/bound';
+import { changeBinding } from '../../lib/bindings/edit';
 import { DraftInput } from './DraftInput';
 import { TargetBinding } from './TargetBinding';
 
@@ -29,6 +32,13 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
   if (!simulationShown && column.key === 'fsw') fields.push(...SIMULATION.fields.map((f) => ({ of: SIMULATION, ...f })));
   const places = placesOf(p, row);
   const from = (m: Message) => sourceOf(p, m.id) ?? m.id;
+  const { update } = useProject();
+  /** One click chooses it, never by itself. */
+  const readFrom = (via: string) => {
+    const b = bindingsOf(p, column.target, row)[0];
+    if (b) update((x) => changeBinding(x, b.id, { point: 'wire', via }).project ?? x);
+    onLeave();
+  };
   return (
     <div className="stack">
       <div>
@@ -45,6 +55,11 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
           {cell.open && (
             <div className="row">
               {cell.open.sources.map((m) => <button key={m.id} type="button" className="btn" aria-label={`It is from ${from(m)}: ${cell.path || row.signal.name}`} onClick={() => onGive(cell, m)}>It is from {from(m)}</button>)}
+            </div>
+          )}
+          {cell.vias && (
+            <div className="row">
+              {cell.vias.map((x) => <button key={x.id} type="button" className="btn" onClick={() => readFrom(x.id)}>Record from {x.text}</button>)}
             </div>
           )}
           {cell.note === 'no frame carries it' && <p><Go to="routing" param={row.messages[0].id}>Open Routing</Go></p>}

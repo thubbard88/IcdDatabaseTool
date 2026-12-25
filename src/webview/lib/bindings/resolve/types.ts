@@ -13,7 +13,8 @@ export type Code =
   | 'unbound' | 'duplicate-binding' | 'source-not-named'
   | 'path-empty' | 'type-not-checked' | 'type-mismatch' | 'range-too-small' | 'unit-not-stated' | 'unit-unknown' | 'unit-incompatible'
   | 'written-twice' | 'read-and-written' | 'frame-not-received' | 'several-paths' | 'frame-not-encoded' | 'analog-not-encoded' | 'set-aside'
-  | 'observers-not-worked-out';
+  // Step 9: of what observers record.
+  | 'observer-no-source' | 'no-read-path' | 'path-not-chosen' | 'via-gone' | 'tap-not-shown' | 'channel-twice' | 'faster-than-source';
 
 /** Why a binding is set aside. */
 export type SetAside = 'lru-gone' | 'signal-gone' | 'subscription-gone' | 'not-sent' | 'not-received';
@@ -30,6 +31,8 @@ export interface Diagnostic {
   target?: string;
   /** Of `set-aside` only. */
   reason?: SetAside;
+  /** It is about what an observer records: it never changes whether the connections are ready. */
+  observer?: true;
   /** What is wrong and what to do, for a person. */
   message: string;
 }
@@ -104,6 +107,46 @@ export interface Delivery extends Analog {
 /** A port at which real hardware sends or receives. */
 export interface External { lru: string; port: string; bus: string; direction: 'sends' | 'receives'; frames: string[] }
 
+/** What a variable that an observer reads is: that of the software that runs the LRU. */
+export interface Read {
+  /** As Variable.id. */
+  id: string;
+  target: string;
+  path: string;
+  type?: string;
+  unit?: string;
+  /** ICD value = variable × scale + offset. */
+  toIcd: Line;
+  basis: Variable['basis'];
+}
+
+/** One value that an observer records, by one variable or one frame or analog channel. */
+export interface Observation extends Analog {
+  /** The binding's ID. */
+  id: string;
+  target: string;
+  lru: string;
+  signal: string;
+  subscription?: string;
+  point: 'variable' | 'wire';
+  /** Where it goes: what the observer calls it. */
+  path: string;
+  type?: string;
+  unit?: string;
+  icdUnit?: string;
+  /** Recorded = ICD value × scale + offset. Absent while it cannot be worked out. */
+  fromIcd?: Line;
+  basis: Variable['basis'];
+  sample: 'update' | { rateHz: number };
+  optional?: true;
+  /** Of `variable`: what it is read from. */
+  reads?: Read;
+  /** Of `wire`: the path it is taken from. */
+  transmission?: string;
+  frame?: string;
+  bus?: string;
+}
+
 export interface Resolved {
   configuration?: string;
   lrus: Lru[];
@@ -111,8 +154,9 @@ export interface Resolved {
   frames: Frame[];
   deliveries: Delivery[];
   external: External[];
-  /** Observers are not worked out yet: step 9 of section 8, issue #291. */
-  observations: never[];
+  observations: Observation[];
+  /** The observers that the configuration has on, whether or not anything of theirs can be recorded. */
+  recording: string[];
   diagnostics: Diagnostic[];
   /** No connection has an error. */
   ready: boolean;

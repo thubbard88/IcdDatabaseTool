@@ -4,7 +4,7 @@ import { deviceById } from '../lookup';
 import { atOdds, numbered, readMappings, type Change, type Refused } from '../softwareCsv';
 import { bindingsOf, valueOf } from './bound';
 import { allTargets, isBuiltIn, BUILT_IN_TARGETS } from './data';
-import { addBinding, changeBinding, removeBinding } from './edit';
+import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from './edit';
 import { convert } from './resolve/convert';
 import { valueRows, withMapping, type MappingField, type ValueRow } from './rows';
 
@@ -193,7 +193,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
         const wrong = convert(signal, bound, 'binding').problems.find((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible');
         if (wrong) { no(`${signal.name} ${wrong.text}`); continue; }
       }
-      made = had ? changeBinding(project, had.id, patch) : addBinding(project, { target: r.target.id, ...valueOf(p, r.value), path: '', ...patch });
+      made = had ? changeBinding(project, had.id, patch) : addBinding(project, { target: r.target.id, ...valueOf(p, r.value), path: '', ...(isObserver(project, r.target.id) ? OBSERVED : {}), ...patch });
     }
     if (made.refused !== undefined) { no(made.refused); continue; }
     project = made.project;

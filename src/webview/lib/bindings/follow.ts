@@ -5,6 +5,7 @@ import type { Subscription } from '../instances/types';
 import { once } from '../once';
 import { plural } from '../routing';
 import { allTargets, tidied } from './data';
+import { viaGone } from './observed';
 import { keyOf as valueKey, valuesOfDevice } from './resolve/values';
 import type { ValueRow } from './rows';
 
@@ -179,12 +180,21 @@ export function changedBindings(before: Project, after: Project): { aside: Signa
   };
 }
 
+/** Those of a recorder whose path on the bus no longer carries the value. They stay attached, and ask for another path. */
+const offPath = once((p: Project): SignalBinding[] => bindingsInUse(p).filter((b) => {
+  const value = b.via === undefined ? undefined : valuesOf(p, b.device).get(keyOf(b));
+  return !!value && viaGone(p, b, value.row);
+}));
+
 /** The sentences for the preview of an edit. None where it touches no binding. */
 export function bindingEffect(before: Project, after: Project): string[] {
   const { aside, along } = changedBindings(before, after);
   const out: string[] = [];
   if (aside.length) { const x = byTarget(after, aside); out.push(`${x.many} will be set aside: ${x.each}. ${aside.length === 1 ? 'It is' : 'They are'} kept.`); }
   if (along.length) { const x = byTarget(after, along); out.push(`${x.many} ${along.length === 1 ? 'goes' : 'go'} along to the new place: ${x.each}.`); }
+  const had = new Set(before === after ? [] : offPath(before).map((b) => b.id));
+  const lost = before === after ? [] : offPath(after).filter((b) => !had.has(b.id));
+  if (lost.length) { const x = byTarget(after, lost); out.push(`${x.many} will lose the path ${lost.length === 1 ? 'it is' : 'they are'} recorded from: ${x.each}. ${lost.length === 1 ? 'It is' : 'They are'} kept, and ${lost.length === 1 ? 'asks' : 'ask'} for another path.`); }
   return out;
 }
 

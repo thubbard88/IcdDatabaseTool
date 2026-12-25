@@ -10,6 +10,7 @@ import { useNarrow } from '../../lib/panel';
 import { Go } from '../../lib/router';
 import type { Configuration, Device, Project } from '../../model/types';
 import { Panel } from '../ui';
+import { ObserverBranches } from './ObserverBranches';
 
 /**
  * How the selected value goes in the chosen configuration: publisher, bus and frame, receiver, each with what it runs
@@ -23,7 +24,7 @@ export function ConnectionPreview({ project: p, resolved, configuration, row }: 
         <summary>{row ? rowText(row) : 'No value selected'}</summary>
         {!resolved ? <p className="muted">Choose or make a configuration.</p>
           : !row ? <p className="muted">Select a value to see how it is connected.</p>
-            : <Chain project={p} resolved={resolved} row={row} />}
+            : <><Chain project={p} resolved={resolved} row={row} /><ObserverBranches project={p} resolved={resolved} row={row} /></>}
       </details>
     </Panel>
   );

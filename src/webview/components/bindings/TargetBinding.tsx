@@ -1,13 +1,14 @@
 import { useId, useState } from 'react';
 import { bindingsOf, worked } from '../../lib/bindings/bound';
 import type { Column } from '../../lib/bindings/columns';
-import { removeBinding } from '../../lib/bindings/edit';
+import { isObserver, removeBinding } from '../../lib/bindings/edit';
 import { convert } from '../../lib/bindings/resolve/convert';
 import { rowText, type ValueRow } from '../../lib/bindings/rows';
 import { standingOf, standingText } from '../../lib/people';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { DraftInput } from './DraftInput';
+import { ObserverFields } from './ObserverFields';
 
 const TYPES = ['boolean', 'int8', 'uint8', 'int16', 'uint16', 'int32', 'uint32', 'int64', 'uint64', 'float32', 'float64'];
 const UNITS = ['m/s', 'kt', 'km/h', 'ft/s', 'ft/min', 'm/s^2', 'ft/s^2', 'kt/s', 'g', 'm', 'km', 'ft', 'NM', 'rad', 'deg', 'rad/s', 'deg/s', 'rad/s^2', 'deg/s^2', 'K', 'degC', 'degF', 'Pa', 'hPa', 'kPa', 'psi', 'inHg', 's', 'ms', 'Hz', 'kg', 'lbm', 'N', 'lbf', 'V', 'A', '%'];
@@ -30,7 +31,9 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
   const numeric = row.signal.type === 'float' || row.signal.type === 'uint';
   const wrong = b && convert(row.signal, b, 'binding').problems.some((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible');
   const open = numeric && !!b && (stating || !!b.conversion || wrong);
-  const line = b && worked(row.signal, b, row.role);
+  // A recorder is written the ICD value, also of a value that the LRU sends.
+  const records = isObserver(p, column.target);
+  const line = b && worked(row.signal, b, records ? 'Receives' : row.role);
 
   const box = (field: string, label: string, choices?: string) => (
     <label className="field">
@@ -65,6 +68,7 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
           {b.conversion && <div><button type="button" className="btn" onClick={() => { setStating(false); onCommit(row, column, 'scale', ''); }}>Remove the stated conversion</button></div>}
         </fieldset>
       )}
+      {records && b && <ObserverFields project={p} row={row} binding={b} />}
       {box('requirement', 'Requirement')}
       {box('note', 'Note')}
       {others.length > 0 && (

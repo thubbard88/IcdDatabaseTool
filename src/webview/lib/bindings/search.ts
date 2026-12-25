@@ -78,7 +78,7 @@ export function searchAll(p: Project, search: string): Found[] {
     for (const r of rows) if (n.devices.includes(r.device) && r.signal.id === n.signal.id && (n.source === undefined || r.messages.some((m) => m.id === n.message))) listed.add(r.key);
   }
 
-  const targets = allTargets(p).filter((t) => !isBuiltIn(t.id) && !t.retired && t.kind !== 'observer');
+  const targets = allTargets(p).filter((t) => !isBuiltIn(t.id) && !t.retired);
   if (p.signalBindings?.length) {
     for (const row of rows) {
       for (const t of targets) {

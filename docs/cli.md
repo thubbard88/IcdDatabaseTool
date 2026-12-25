@@ -131,7 +131,7 @@ With `--baseline` the design is that of the baseline. The targets, signal bindin
 
 A plan that is not ready is written too. The command says so, lists the errors and ends with exit code 20, which `--fail-on none` turns off. A file that is there with other content stays, with exit code 1, unless you add `--replace`.
 
-With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `errors` (each with `code`, `record` and `message`) and `files`.
+With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `errors` (each with `code`, `record` and `message`), `observerErrors` (the same for what recorders cannot record, which do not change `ready`) and `files`.
 
 ### Verify a release
 

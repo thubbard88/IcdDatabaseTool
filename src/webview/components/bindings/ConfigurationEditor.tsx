@@ -127,8 +127,7 @@ function One({ project, configuration: c, onChange, onRemove }: { project: Proje
   const selected = shown.filter((x) => !x.gone && picked.has(x.id)).map((x) => x.id);
   const able = shown.filter((x) => !x.gone);
   const unset = `Default (${choiceName(project, c.default)})`;
-  // Recorders cannot be switched on until their bindings are built (issue 291). What the files have on is kept and said.
-  const observers = observerEntries(project, c).filter((o) => o.on);
+  const observers = observerEntries(project, c);
   const pick = (ids: string[], on: boolean) => setPicked((had) => {
     const next = new Set(had);
     for (const id of ids) {
@@ -137,7 +136,7 @@ function One({ project, configuration: c, onChange, onRemove }: { project: Proje
     }
     return next;
   });
-  const dropRecorder = (id: string) => onChange({ observers: c.observers?.filter((x) => x !== id) });
+  const record = (id: string, on: boolean) => onChange({ observers: on ? [...(c.observers ?? []), id] : c.observers?.filter((x) => x !== id) });
 
   return (
     <>
@@ -149,13 +148,13 @@ function One({ project, configuration: c, onChange, onRemove }: { project: Proje
 
       {observers.length > 0 && (
         <section className="stack" aria-label="Recorders">
-          <h3>Recorders</h3>
+          <h3>Records</h3>
           {observers.map((o) => (o.gone ? (
             <div key={o.id} className="row">
               <span>{o.name}</span>
-              <button type="button" className="btn" aria-label={`Remove ${o.id}`} onClick={() => dropRecorder(o.id)}>Remove</button>
+              <button type="button" className="btn" aria-label={`Remove ${o.id}`} onClick={() => record(o.id, false)}>Remove</button>
             </div>
-          ) : <p key={o.id}>{o.name}: Recorders come in a later version.</p>))}
+          ) : <label key={o.id} className="row"><input type="checkbox" checked={o.on} onChange={(e) => record(o.id, e.target.checked)} /> {o.name}</label>))}
         </section>
       )}
 

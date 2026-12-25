@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Recorders.** A target that only records has its own column, is switched on in a configuration, and says for each value whether it reads the software variable or the wire, and how often. The page and the connection plan say what it records and what it cannot; that never changes whether the connections are ready (#291).
 - **The connection plan has the scaling of analog channels**, with the channel and its quantity, and names the discretes, which it does not hold. The warning for an analog channel is now only for one whose scaling is not stated (#295).
 - **The example harness runs a connection plan** with the file for simulation: values go from the senders' variables to the receivers', converted and encoded, in simulated time. See [docs/simulation.md](docs/simulation.md#running-a-connection-plan) (#289).
 - **The exported plan and the command line call an LRU that is gone by its last name**, as the page does (#276).

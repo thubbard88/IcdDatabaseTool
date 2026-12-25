@@ -29,6 +29,13 @@ const take = (prefix: string, have: Rec[], numbers: Numbers) => numbers.take(pre
 
 /* ---------- Signal bindings ---------- */
 
+/**
+ * How a recorder's binding begins where nothing says more, as one typed in a cell or read from a CSV. From the wire it
+ * works whether the LRU is software or real hardware.
+ */
+export const OBSERVED = { point: 'wire', sample: 'update' } satisfies Partial<SignalBinding>;
+export const isObserver = (p: Project, target: string): boolean => allTargets(p).find((t) => t.id === target)?.kind === 'observer';
+
 function bindingProblem(p: Project, b: SignalBinding): string | undefined {
   const target = allTargets(p).find((t) => t.id === b.target);
   if (!target) return gone('target');
@@ -36,6 +43,7 @@ function bindingProblem(p: Project, b: SignalBinding): string | undefined {
   if (!b.path) return 'Give a path: what the target calls this value.';
   if (!/^ICD-DEV-\d+$/.test(b.device) || !b.signalId) return 'A binding is for one signal at one LRU.';
   if (target.kind === 'observer' && (!b.point || b.sample === undefined)) return `${target.name} records, so a binding needs to say where it records and how often.`;
+  if (typeof b.sample === 'object' && !(Number.isFinite(b.sample.rateHz) && b.sample.rateHz > 0)) return 'A rate is a number above 0, in Hz.';
   if (b.conversion && !(Number.isFinite(b.conversion.scale) && Number.isFinite(b.conversion.offset))) return 'A conversion needs a number for the scale and for the offset.';
   return undefined;
 }
@@ -52,7 +60,10 @@ export function changeBinding(p: Project, id: string, patch: Partial<Omit<Signal
   if (p.integrationNewer !== undefined) return { refused: NEWER };
   const had = p.signalBindings?.find((x) => x.id === id);
   if (!had) return { refused: gone('signal binding') };
-  const next = without({ ...had, ...patch, id });
+  // One that a file holds without them is completed, so that it can be changed.
+  const next = without({ ...(isObserver(p, had.target) ? OBSERVED : {}), ...had, ...patch, id });
+  // Only what is read from the wire has a path.
+  if (next.point === 'variable') delete next.via;
   const refused = bindingProblem(p, next);
   return refused ? { refused } : put(p, 'signalBindings', id, next);
 }

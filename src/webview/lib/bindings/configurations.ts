@@ -81,10 +81,10 @@ export function columnMarks(c: Configuration | undefined, lru: string): Record<s
   return Object.fromEntries([...(c.observers ?? []).map((id) => [columnKey(id), 'Records']), [columnKey(runsAs(c, lru)), 'Runs here']]);
 }
 
-/** "FCC-A runs as Bench HIL. FTI: Recorders come in a later version." */
+/** "FCC-A runs as Bench HIL. FTI records." */
 export function runsText(p: Project, c: Configuration, lru: { id: string; name: string }): string {
   const x = runsAs(c, lru.id);
   const is = x === 'hardware' ? 'is real hardware' : x === 'off' ? 'is off' : `runs as ${choiceName(p, x)}`;
   const on = observerEntries(p, c).filter((o) => o.on).map((o) => o.name);
-  return `${lru.name} ${is}.${on.length ? ` ${list(on)}: Recorders come in a later version.` : ''}`;
+  return `${lru.name} ${is}.${on.length ? ` ${list(on)} ${on.length === 1 ? 'records' : 'record'}.` : ''}`;
 }
