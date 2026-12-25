@@ -15,6 +15,7 @@ import { StepOf } from '../components/workflow/StepOf';
 import { ADD_BUS, beginBus } from '../lib/addBusSession';
 import { addBus } from '../lib/busEdit';
 import { currentName } from '../lib/currentName';
+import { dbcBuses } from '../lib/dbc/draft';
 import { beginImport, IMPORT_DBC } from '../lib/dbc/session';
 import { FILES } from '../lib/files';
 import { leaving } from '../lib/openEdits';
@@ -91,7 +92,7 @@ function BusPart({ param, target }: ScreenProps) {
           onFull={() => beginBus(project, { opening, folder: source.folder }, { screen: 'buses' })}
         />
       </Head>
-      <p className="muted" style={{ fontSize: 13 }}>Import DBC needs a CAN or CAN FD bus to compare the file with.</p>
+      {!dbcBuses(project).length && <p className="muted" style={{ fontSize: 13 }}>Import DBC needs a CAN or CAN FD bus to compare the file with.</p>}
 
       {types && (
         <BusTypes

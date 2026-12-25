@@ -2,6 +2,8 @@
 
 A DBC file describes the messages of one CAN network. **Import DBC** on Connections compares such a file with one CAN or CAN FD bus of the project and takes over what you choose. **Export DBC** on a bus writes one, from the working copy or from a baseline.
 
+It is the import of a network, not of one LRU. It needs a CAN or CAN FD bus that is in the project already, and makes none. A node that you take over becomes an installed LRU, without an [LRU description](redundant-lrus.md): no node can be brought in as one, and Descriptions has no way in for a DBC file.
+
 A DBC file holds less than an ICD, and in some places other things. This page says how one is mapped onto the other, and what is left out. Two rules hold throughout:
 
 - **Nothing is dropped in silence.** What is not taken over is listed with its line number, on import, or with the name of the record, on export.
