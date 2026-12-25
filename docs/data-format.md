@@ -260,7 +260,7 @@ A save that touches `integration/` writes `"format": 5` into `.icd-journal.json`
 | `library` | a [library source](#library-source) | no | Who this project is as a supplier of library packages. Written by the workbench at the first export |
 | `commitDraft` | text | yes | Change message being written on the Changes screen |
 | `samplingMethods` | list of [sampling methods](#sampling-method) | no | Methods this project adds to the built-in ones: `zoh`, `foh`, `interp`, `predictive-foh`, `nearest` |
-| `deviceTypes` | list of [device types](#device-type) | no | Hardware definitions. The screens call them LRU types |
+| `deviceTypes` | list of [device types](#device-type) | no | Hardware definitions: the part and ports of an LRU description. Forms call one an LRU type |
 | `busTypes` | list of [bus types](#bus-type) | no | Kinds of bus this project defines itself |
 | `requirementIds` | [requirement IDs](#requirement-ids) | no | How the IDs of generated requirements are made. Without it, by the order of messages, as up to version 0.0.21 |
 | `dispositions` | list of [dispositions](#disposition) | no | Warnings somebody accepted, with the reason |

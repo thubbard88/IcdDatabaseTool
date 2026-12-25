@@ -1,6 +1,6 @@
 # DBC files
 
-A DBC file describes the messages of one CAN network. **Import DBC** on Buses compares such a file with one CAN or CAN FD bus of the project and takes over what you choose. **Export DBC** on a bus writes one, from the working copy or from a baseline.
+A DBC file describes the messages of one CAN network. **Import DBC** on Connections compares such a file with one CAN or CAN FD bus of the project and takes over what you choose. **Export DBC** on a bus writes one, from the working copy or from a baseline.
 
 A DBC file holds less than an ICD, and in some places other things. This page says how one is mapped onto the other, and what is left out. Two rules hold throughout:
 

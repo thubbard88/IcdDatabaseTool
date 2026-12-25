@@ -19,6 +19,9 @@ import { useInstances } from '../model/instances';
 
 type Adding = 'choose' | 'type' | 'interface' | 'package';
 
+/** The way to add a description that a link asks for: the choice of them, the form of a part and its ports, or the package. */
+const wayIn = (t?: Target): Adding | undefined => (t?.show === 'new' ? 'choose' : t?.show === 'describe' ? 'type' : t?.show === 'package' ? 'package' : undefined);
+
 /** Step 1: an LRU type and its interface as one page, for each LRU description. */
 export function Descriptions({ target }: ScreenProps) {
   const view = useInstances();
@@ -28,14 +31,14 @@ export function Descriptions({ target }: ScreenProps) {
   const half = target?.show === 'types' ? all.find((y) => y.type) : target?.show === 'interfaces' ? all.find((y) => y.owner) : undefined;
   const x = findDescription(all, target) ?? (named ? undefined : half ?? all[0]);
   const section = SECTIONS.find((s) => s === target?.tab) ?? (target?.show === 'types' || (target?.type && !target.interface) ? 'ports' : target?.show === 'interfaces' || target?.interface ? 'revisions' : 'overview');
-  const [adding, setAdding] = useState<Adding | undefined>(target?.show === 'new' ? 'choose' : undefined);
+  const [adding, setAdding] = useState<Adding | undefined>(() => wayIn(target));
   // A link from another screen that asks for a way to add one.
-  useEffect(() => { if (target?.show === 'new') setAdding('choose'); }, [target]);
+  useEffect(() => { const way = wayIn(target); if (way) setAdding(way); }, [target]);
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
   // A link from elsewhere that names a description. What is chosen on the page itself leaves the focus alone.
   // Where the section asked for is not there, as under a project with no description, the page takes the focus instead.
-  const page = useArrival<HTMLDivElement>(target, fromLink() && (section === 'revisions' ? !x?.owner : named || target?.show === 'new'));
+  const page = useArrival<HTMLDivElement>(target, fromLink() && (section === 'revisions' ? !x?.owner : named || !!wayIn(target)));
   const open = (t: Target | undefined, text = '') => { setSaid(text); setAdding(undefined); select(t); if (text) line.current?.focus(); };
   // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
   const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);

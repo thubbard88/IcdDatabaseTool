@@ -393,7 +393,7 @@ export function connectors(pl: Planner) {
     if ('problem' in d) { pl.out(r, shown, d.problem); continue; }
     if (!ref) { pl.out(r, shown, 'Connector is missing.'); continue; }
     const known = type === undefined ? undefined : library.find((t) => plainName(t.id) === plainName(type) || plainName(t.label) === plainName(type));
-    if (type !== undefined && !known) { pl.out(r, shown, `The project knows no connector type ${type}. Add it on Connectors first.`); continue; }
+    if (type !== undefined && !known) { pl.out(r, shown, `The project knows no connector type ${type}. Add it on Connections first.`); continue; }
     if (known) r.cells = new Map(r.cells).set('type', { value: known.id, text: type! });
     const key = `${d.is}|${ref}`;
     const was = all.get(key);
