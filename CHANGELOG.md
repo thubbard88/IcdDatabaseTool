@@ -36,6 +36,7 @@
 - **Step 3 of Add signal has one main button**, Continue. What mends a route is an ordinary button beside it.
 - **Clear and Give to are in sight in “Variables without a source”** on Software in a narrower window: they stand under the name of the signal.
 - **After an LRU is deleted, the links to what is left to do stay**, such as **Open on Software** for variables without a source.
+- **Two ARINC 429 words with one label and a different SDI are no longer reported as a duplicate**, by Checks or in the header. Where a word records no SDI, or uses bits 9 and 10 for data, the finding stays and says so.
 
 ## 0.0.25
 

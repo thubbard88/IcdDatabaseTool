@@ -10,7 +10,7 @@ import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
 import { assessFrame, boundsProblems } from './encoding';
-import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress } from './frames';
+import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress, wordOn } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
@@ -18,7 +18,7 @@ import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { messagesWith } from './lookup';
 import { portLabel, transmitterConflicts } from './ports';
-import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes } from './protocols';
+import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes, type ScheduleId } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, deviceById, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
@@ -28,6 +28,15 @@ import { addressOf } from './targets';
 import type { TimingPath } from './timing';
 
 /** Every rule, run across the whole project. */
+
+/** How the finding about two words with one label ends: by their source where both record it, and else by what is missing to tell them apart. */
+function whyTwins(a: ScheduleId | undefined, b: ScheduleId | undefined): string {
+  if (!a || !b) return '.';
+  if (a.source !== undefined && b.source !== undefined) return `, with the same SDI ${a.source}.`;
+  const lacks = (x: ScheduleId) => (x.note?.includes('carry data') ? 'uses bits 9 and 10 for data' : 'records no SDI value');
+  const missing = [a, b].flatMap((x, i) => (x.source === undefined ? [`${i ? 'the other word' : 'this word'} ${lacks(x)}`] : []));
+  return `. The two words cannot be told apart, as ${missing.join(' and ')}.`;
+}
 
 export type ScreenId =
   | 'philosophy' | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
@@ -266,7 +275,10 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       const bad = frameProblem(b, x.f);
       if (bad) return [finding('address', x.f.id, { item: x.item, record: x.r.id, level: 'Error', text: x.at + bad, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] })];
       const [first] = addressTwins(b, here.slice(0, i), x.f);
-      return first ? [finding('address-reused', x.f.id, { item: x.item, record: x.r.id, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${realizationText(p, first.r)}.`, where: 'messages', devices: [], targets: [x, first].map((y) => toFrame(y.r, y.f)) })] : [];
+      if (!first) return [];
+      const used = `${x.at}${frameAddress(b, x.f)} is already used by ${realizationText(p, first.r)}`;
+      // Evidence stays what it was before the source of a word was told apart, so that nothing decided about it is opened again.
+      return [finding('address-reused', x.f.id, { item: x.item, record: x.r.id, level: 'Error', text: used + whyTwins(wordOn(b, x.f), wordOn(b, first.f)), evidence: `${used}.`, where: 'messages', devices: [], targets: [x, first].map((y) => toFrame(y.r, y.f)) })];
     });
   });
   for (const x of addressed) {

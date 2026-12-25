@@ -53,7 +53,7 @@ describe('an ARINC 429 label typed in the ID box', () => {
     type(box, typed);
     expect(frameOf(project)).toMatchObject({ label: '206', address: '0206' });
     expect(box.value).toBe('0206');
-    expect(addressFindings(project).map((f) => f.text)).toEqual(['Label 206: 0206 is already used by AirData_Status on A429-TX3.']);
+    expect(addressFindings(project).map((f) => f.text)).toEqual(['Label 206: 0206 is already used by AirData_Status on A429-TX3, with the same SDI 01.']);
   });
 
   it('shows the same label in the title, the summary and the header', () => {

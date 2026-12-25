@@ -1,7 +1,7 @@
 import type { Bus, Frame, Message, Project, Realization } from '../model/types';
 import { frameGap, framesOf } from './busLoad';
 import { receiversOf, sendersOf } from './connections';
-import { frameSignals } from './frames';
+import { frameSignals, sourcesDiffer } from './frames';
 import { portLabel, transmittersOn } from './ports';
 import { loadOf, scheduleRule, valueOf, withBusTypes, type ScheduleId, type ScheduleRule } from './protocols';
 import { deviceById, list, messageById, publishersOf, realizationsOn, subscribersOf } from './routing';
@@ -106,11 +106,9 @@ export const scheduleOf = (p: Project, bus: Bus): Schedule | undefined => withBu
       };
     });
   });
-  const count = new Map<string, number>();
-  // Words with one label are told apart by the source in them, where that is recorded.
-  const key = ({ id }: ScheduleRow) => (!id.doubt && id.text ? `${id.text}/${id.source ?? ''}` : undefined);
-  for (const row of rows) { const k = key(row); if (k) count.set(k, (count.get(k) ?? 0) + 1); }
-  for (const row of rows) row.twins = (count.get(key(row) ?? '') ?? 1) - 1;
+  // Words with one label are told apart by the source in them, where both record one.
+  const readable = rows.filter((r) => !r.id.doubt && r.id.text);
+  for (const row of readable) row.twins = readable.filter((x) => x !== row && x.id.text === row.id.text && !sourcesDiffer(x.id, row.id)).length;
   // Those that cannot be read come last, in the order of the project.
   rows.sort((a, b) => (a.id.order ?? Infinity) - (b.id.order ?? Infinity) || (a.id.source ?? '').localeCompare(b.id.source ?? ''));
   return {

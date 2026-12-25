@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addedWord, addWord, wordProblems } from '../src/webview/lib/addWord';
+import { runChecks } from '../src/webview/lib/checks';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { attachDevice } from '../src/webview/lib/busEdit';
 import { arinc429 } from '../src/webview/lib/protocols/arinc429';
@@ -48,6 +49,27 @@ describe('the words of an ARINC 429 bus', () => {
     expect(twin().rows.map((r) => r.id.note)).toContain('SDI, value not recorded');
     const data = list(onTx(p, (fs) => [{ ...fs[0], layout: { ...fs[0].layout!, fields: fs[0].layout!.fields.filter((x) => x.tag !== 'SDI').map((x) => (x.tag === 'CAS' ? { ...x, start: 8, len: 20 } : x)) } }]));
     expect(data.rows[0].id.note).toBe('Bits 9–10 carry data, no SDI');
+  });
+
+  it('are two words to Checks when their SDI differs, and else it says what is missing (#277)', () => {
+    const p = sampleProject();
+    type Word = (f: Frame) => Frame;
+    const sdi = (detail: string): Word => (f) => ({ ...f, layout: { ...f.layout!, fields: f.layout!.fields.map((x) => (x.tag === 'SDI' ? { ...x, detail } : x)) } });
+    const asData: Word = (f) => ({ ...f, layout: { ...f.layout!, fields: f.layout!.fields.filter((x) => x.tag !== 'SDI').map((x) => (x.tag === 'CAS' ? { ...x, start: 8, len: 20 } : x)) } });
+    const said = (second: Word, first: Word = (f) => f) => {
+      const q = onTx(p, (fs) => [first(fs[0]), second({ ...fs[0], id: 'X-F9' })]);
+      return runChecks(q).findings.filter((f) => f.rule === 'address-reused').map((f) => [f.id, f.text.replace(/^.*?is already used by [^,.]+ on [^,.]+/, '')]);
+    };
+    const id = 'address-reused:X-F9';
+    expect(said(sdi('bits 9–10 · 10 = ADC-2'))).toEqual([]);
+    expect(said(sdi('bits 9–10 · 01 = ADC-1'))).toEqual([[id, ', with the same SDI 01.']]);
+    expect(said(sdi('bits 9–10'))).toEqual([[id, '. The two words cannot be told apart, as this word records no SDI value.']]);
+    expect(said(asData)).toEqual([[id, '. The two words cannot be told apart, as this word uses bits 9 and 10 for data.']]);
+    expect(said(sdi('bits 9–10'), asData)).toEqual([[id, '. The two words cannot be told apart, as this word records no SDI value and the other word uses bits 9 and 10 for data.']]);
+    // What a finding rests on is what it was, and the schedule counts twins as Checks does.
+    const q = onTx(p, (fs) => [fs[0], sdi('bits 9–10')({ ...fs[0], id: 'X-F9' })]);
+    expect(runChecks(q).findings.find((f) => f.id === id)!.evidence).toMatch(/^Label 206: \S+ is already used by [^,]+\.$/);
+    expect(list(q).rows.map((r) => r.twins)).toEqual([1, 1]);
   });
 
   it('add up before anything is rounded: 360 words/s are 12.96 %', () => {
