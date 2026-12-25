@@ -89,29 +89,27 @@ describe('a role set on Routing', () => {
   it('shows on Topology without wiring anything', () => {
     // As the workbench opens it, with its records.
     const { container } = open('#/topology', named(opened(kept(sampleProject()))));
-    expect(lines(container)).not.toContain('ADC-1 to SPT-L');
     const wiring = container.querySelectorAll('path[data-bus]').length;
     fireEvent.click(screen.getByRole('link', { name: 'Set roles on Routing' }));
     const before = project;
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    fireEvent.click(screen.getByRole('button', { name: /^SPT-L no role AirData_Status/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^DCU no role AirData_Status/ }));
     expect(edits).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: 'Receive' }));
     expect(edits).toBe(1);
     expect(project.devices).toBe(before.devices);
     expect(project.realizations).toBe(before.realizations);
-    expect(screen.getByText(/SPT-L is now a receiver of AirData_Status\./)).toBeTruthy();
-    fireEvent.click(within(screen.getAllByRole('status').find((x) => /SPT-L is now/.test(x.textContent!))!).getByRole('link', { name: 'Show on Topology' }));
+    expect(screen.getByText(/DCU is now a receiver of AirData_Status\./)).toBeTruthy();
+    fireEvent.click(within(screen.getAllByRole('status').find((x) => /DCU is now/.test(x.textContent!))!).getByRole('link', { name: 'Show on Topology' }));
 
-    expect(lines(container)).toContain('ADC-1 to SPT-L');
+    // A receiver is made only where the wiring already delivers (#311), so the wiring is as it was.
     expect(container.querySelectorAll('path[data-bus]').length).toBe(wiring);
     const routes = within(screen.getByRole('region', { name: 'Routes of AirData_Status' }));
-    const row = routes.getAllByRole('row').find((r) => /ADC-1\s*SPT-L/.test(r.textContent!))!;
+    const row = routes.getAllByRole('row').find((r) => /ADC-1\s*DCU/.test(r.textContent!))!;
     expect(row.className).toContain('selected');
-    expect(within(row).getByRole('link', { name: 'Ports of SPT-L' }).getAttribute('href')).toBe('#/devices/SPT-L');
     // And back to the very cell.
-    fireEvent.click(within(row).getByRole('link', { name: 'AirData_Status at SPT-L on Routing' }));
-    expect(screen.getByRole('heading', { name: 'AirData_Status at SPT-L' })).toBeTruthy();
+    fireEvent.click(within(row).getByRole('link', { name: 'AirData_Status at DCU on Routing' }));
+    expect(screen.getByRole('heading', { name: 'AirData_Status at DCU' })).toBeTruthy();
     expect(edits).toBe(1);
   });
 

@@ -121,6 +121,21 @@ export function withConfiguration(): Scenario & { configuration: string; units: 
   return { ...s, d, configuration: r.id, units, sources, inputs: own.inputs.map((x) => x.id) };
 }
 
+/**
+ * The configuration units send on every bus, so that each ADC can take either of them: a source is chosen only where it
+ * arrives (#311).
+ */
+export function onEveryBus<T extends ReturnType<typeof withConfiguration>>(c: T): T {
+  let d = copy(c.d);
+  for (const [i, unit] of c.units.entries()) {
+    for (const [k, bus] of c.buses.filter((_, n) => n !== i).entries()) {
+      d.devices.find((x) => x.id === unit)!.ports.push({ id: `P${k + 2}`, name: `CAN${k + 2}`, bus });
+      d = done(transmit(d, c.sources[i], { bus, port: `P${k + 2}` }, c.newId));
+    }
+  }
+  return { ...c, d };
+}
+
 /** Numbers that look random and are the same in every run. */
 export function dice(seed: number) {
   let s = seed;

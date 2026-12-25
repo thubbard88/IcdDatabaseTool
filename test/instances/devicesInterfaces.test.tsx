@@ -14,7 +14,7 @@ import { checksOf } from '../../src/webview/lib/shared';
 import { outcomeOf } from '../../src/webview/lib/guided/review';
 import { AskLeave } from '../../src/webview/components/Unapplied';
 import { ProjectProvider } from '../../src/webview/model/store';
-import { done, threeAdcs, view as present, withConfiguration, type Scenario } from './fixtures';
+import { done, threeAdcs, view as present, withConfiguration, type Scenario, onEveryBus } from './fixtures';
 import { useLocalView } from './localView';
 import { inStore } from './withView';
 
@@ -329,7 +329,7 @@ describe('an upgrade', () => {
     expect(shown.design.realizations[0].frames[0]).not.toHaveProperty('address');
   });
   it('asks for the source of a new required input, and leaves it open when none is chosen', () => {
-    const s = releasedConfiguration();
+    const s = onEveryBus(releasedConfiguration());
     const { d, to } = next(s, (c) => ({ ...c, inputs: [...c.inputs, { id: '', name: 'Second configuration', accepts: [s.configuration], required: true, ports: ['CAN1'] }] }));
     const input = d.interfaces[0].revisions[1].inputs[2].id;
     const key = `needs:${s.adcs[0]}:${input}`;

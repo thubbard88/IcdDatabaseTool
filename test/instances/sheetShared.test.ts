@@ -392,32 +392,36 @@ describe('what one LRU has for itself', () => {
 });
 
 describe('the source of an input', () => {
+  /** A source is taken only where it arrives (#311), and Air data 1 takes it at CAN1 only. */
+  const rewired = (p: Project): Project => ({ ...p, devices: p.devices.map((d) => (d.id === 'FCC-1' ? { ...d, ports: d.ports.map((x) => (x.name === 'CAN1' ? { ...x, bus: 'CAN-C' } : x)) } : d)) });
   const file = { Routing: `Message ID,LRU,Role,Interface input\n${right.id},FCC-1,Receives,Air data 1` };
   const sources = (p: Project, lru: string) => { const d = keptDesign(p); const { id } = d.devices.find((x) => x.name === lru)!; return d.subscriptions.filter((s) => s.device === id).map((s) => [s.messageId, s.input]); };
   it('is asked about when the input has another', async () => {
-    const got = await planCsv(example, file);
+    const from = rewired(example);
+    const got = await planCsv(from, file);
     expect(got.conflicts).toMatchObject([{ kind: 'source', text: 'FCC-1 takes Air data 1 from ADC-L, and the file says ADC-R' }]);
-    expect(got.project).toBe(example);
+    expect(got.project).toBe(from);
     const key = got.conflicts[0].key;
-    expect((await planCsv(example, file, { answers: { [key]: 'keep' } })).project).toBe(example);
-    const taken = await planCsv(example, file, { answers: { [key]: 'take' } });
+    expect((await planCsv(from, file, { answers: { [key]: 'keep' } })).project).toBe(from);
+    const taken = await planCsv(from, file, { answers: { [key]: 'take' } });
     expect(sources(taken.project, 'FCC-1')).toEqual([[right.id, fcc.inputs[0].id]]);
     // The variables stay with the source they were for.
-    expect(taken.project.mappings).toEqual(example.mappings);
+    expect(taken.project.mappings).toEqual(from.mappings);
     expect(taken.faults).toEqual([]);
   });
   it('leaves the variables with the source before, also when the file has them for it', async () => {
-    const sheets = structuredClone(sheetsOf(example));
+    const from = rewired(example);
+    const sheets = structuredClone(sheetsOf(from));
     const s = sheets.find((x) => x.name === 'Routing')!;
     const [lru, input, message] = ['LRU', 'Interface input', 'Message ID'].map((h) => s.columns.findIndex((c) => c.heading === h));
     s.rows.find((x) => x[lru] === 'FCC-1' && x[input])![message] = right.id;
     const files = await book(sheets);
-    const got = plan(example, files, { answers: { [plan(example, files).conflicts[0].key]: 'take' } });
+    const got = plan(from, files, { answers: { [plan(from, files).conflicts[0].key]: 'take' } });
     expect(got.rows.filter((r) => r.state === 'out')).toEqual([]);
     expect(texts(got).filter((x) => x === 'same: FCC-1 takes it from ADC-R now. The variable stays with the source it was for, and is set aside.')).toHaveLength(3);
     const mine = (p: Project) => p.mappings.filter((m) => m.device === 'FCC-1').map((m) => m.variable);
-    expect(mine(got.project)).toEqual(mine(example));
-    expect(got.project.mappings).toEqual(example.mappings);
+    expect(mine(got.project)).toEqual(mine(from));
+    expect(got.project.mappings).toEqual(from.mappings);
   });
   it('can change places with another without a question', async () => {
     const got = await back(example, (() => {

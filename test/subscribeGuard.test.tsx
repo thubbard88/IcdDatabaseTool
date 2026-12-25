@@ -41,7 +41,7 @@ describe('the store', () => {
     const { result } = start(bad);
     let why = '';
     act(() => { expect(result.current.store.take((p) => subscribe(p, [at]), (x) => { why = x; })).toBe(false); });
-    expect(why).toBe('FCC-A cannot subscribe to New_Message. It is not completely defined. Logical: [Speed] has no range. Nothing was changed.');
+    expect(why).toBe('FCC-A cannot be a receiver of New_Message. It is not completely defined. Logical: [Speed] has no range. Nothing was changed.');
     act(() => { expect(result.current.store.update((p) => ({ ...p, roles: { ...p.roles, [M]: { ...p.roles[M], 'FCC-A': 'S' } } }))).toBe(false); });
     act(() => {
       const uid = deviceById(result.current.store.project, 'FCC-A')!.uid!;

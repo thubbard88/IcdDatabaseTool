@@ -429,7 +429,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (working === s.working) return true;
     const settles = s.unchecked && (working.history !== s.working.history || working.baselines !== s.working.baselines);
     // The example comes into an empty project with a committed design of its own. That opens a project, and subscribes nobody.
-    const loads = working.committed !== s.working.committed && isEmptyProject(s.working);
+    const loads = isEmptyProject(s.working) && working.committed !== s.working.committed;
     const why = settles ? 'The folder is still being checked. Commit or release once that is done.' : releasedChange(s.saved.records, s.working.records, working.records) ?? whileReleasing(s, working) ?? (loads ? undefined : subscribeRefused(s.working, working));
     if (why) { setNotice(why); refused?.(why); return false; }
     // Typing on in the same box extends the current undo step rather than adding one per keystroke.

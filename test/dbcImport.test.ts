@@ -43,7 +43,7 @@ describe('a file into a project without its records', () => {
     expect(m.description).toBe('Speeds and state of the engine.\nOn two lines.');
     expect([publishersOf(p, m), subscribersOf(p, m)]).toEqual([['ENGINE_1'], []]);
     // A DBC file gives a signal no rate, so no message is defined by it alone, and nobody receives one yet (#307).
-    expect(got.notes.filter((n) => n.what === NOT_SUBSCRIBED).map((n) => n.text)).toContainEqual(expect.stringMatching(/^LOGGER cannot subscribe to Engine_Speeds, as it is not defined yet\. Logical: .* rate/));
+    expect(got.notes.filter((n) => n.what === NOT_SUBSCRIBED).map((n) => n.text)).toContainEqual(expect.stringMatching(/^LOGGER cannot be a receiver of Engine_Speeds\. It is not completely defined\. Logical: .* rate/));
     expect(frameOf(p, 'Engine_Speeds')).toMatchObject({ address: '0x100', payloadBytes: 8, rateHz: 50 });
     expect(signal(p, '[N1_Speed]')).toMatchObject({ type: 'float', unit: '%', min: 0, max: 130, description: 'Speed of the "low" spool' });
     expect(signal(p, '[Speeds_Valid]').type).toBe('bool');

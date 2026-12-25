@@ -37,6 +37,10 @@ const ALERTS = stated(exampleProject(), 'ICD-MSG-0170');
 const checks = () => within(screen.getByRole('list', { name: 'Open checks' }));
 const cell = (re: RegExp) => screen.getByRole('button', { name: re });
 
+/** FCC-1 is wired to every bus, as a source can be chosen only where it arrives (#311). */
+const wired = (d: InstanceDesign): InstanceDesign => ({ ...d, devices: d.devices.map((x) => (x.name !== 'FCC-1' ? x
+  : { ...x, ports: [...x.ports, ...['CAN-B', 'CAN-C'].map((bus, i) => ({ ...x.ports[0], id: `P${i + 2}`, name: `CAN${i + 2}`, bus }))] })) });
+
 describe('Routing screen', () => {
   it('has the name of its tab first', () => {
     renderScreen();
@@ -101,10 +105,9 @@ describe('Routing screen', () => {
   });
 
   it('shows a role that nothing carries as pending', () => {
-    renderScreen(ALERTS);
+    // A role from before (#311): no new one is made where nothing carries the message.
+    renderScreen({ ...ALERTS, roles: { ...ALERTS.roles, 'ICD-MSG-0170': { ...ALERTS.roles['ICD-MSG-0170'], 'ADC-1': 'S' } } });
     fireEvent.click(cell(/^Edit$/));
-    fireEvent.click(cell(/^ADC-1 no role Crew_Alerts$/));
-    fireEvent.click(cell(/^Receive$/));
     const c = cell(/^ADC-1 receives Crew_Alerts, pending: no wiring carries it/);
     expect([c.textContent, c.className]).toEqual([expect.stringMatching(/^R [^✓~]$/), expect.stringContaining('pending')]);
     expect(checks().getByText('ADC-1 is on no bus that carries this message.')).toBeTruthy();
@@ -190,7 +193,7 @@ describe('several LRUs that publish one definition', () => {
   const set = (at: RegExp, role: string) => { fireEvent.click(cell(at)); fireEvent.click(cell(new RegExp(`^${role}$`))); };
   it('give a subscription to the input that fits, or ask which', () => {
     const s = withInputs();
-    open(s.d);
+    open(wired(s.d));
     fireEvent.click(cell(/^Edit$/));
     set(/^FCC-1 no role ADC-R\./, 'Receive');
     expect(now.subscriptions.at(-1)).toMatchObject({ messageId: s.messages[2], device: s.fccs[0], input: 'ICD-IFC-0600-I2' });
@@ -198,7 +201,7 @@ describe('several LRUs that publish one definition', () => {
     expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain('Every input of FCC-1 for it has a source');
     cleanup();
     const three = withInputs(3);
-    open(three.d);
+    open(wired(three.d));
     fireEvent.click(cell(/^Edit$/));
     set(/^FCC-1 no role ADC-R\./, 'Receive');
     fireEvent.click(screen.getByRole('radio', { name: /^Air data 3/ }));
@@ -219,7 +222,7 @@ describe('several LRUs that publish one definition', () => {
 
   it('are changed together, and what an interface does not permit is refused', () => {
     const s = withInputs();
-    open(s.d);
+    open(wired(s.d));
     fireEvent.click(cell(/^Edit$/));
     fireEvent.click(cell(/^FCC-1 no role ADC-C\./), { ctrlKey: true });
     fireEvent.click(cell(/^FCC-1 no role ADC-R\./), { ctrlKey: true });
@@ -328,7 +331,7 @@ describe('what is set on Routing and Buses', () => {
 
   it('is stored with the input it goes to', async () => {
     const s = withInputs(3);
-    open(inStore(s.d), 'routing');
+    open(inStore(wired(s.d)), 'routing');
     const next = await proves(() => { role(/^FCC-1 no role ADC-R\./, 'Receive'); fireEvent.click(screen.getByRole('radio', { name: /^Air data 3/ })); fireEvent.click(cell(/^Assign$/)); });
     expect(records(next).subscriptions.find((x) => x.device === s.fccs[0] && x.messageId === s.messages[2])!.input).toBe('ICD-IFC-0600-I3');
     open(next, 'routing');

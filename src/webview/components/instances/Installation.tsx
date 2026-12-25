@@ -24,7 +24,7 @@ import { UpgradeReview } from './UpgradeReview';
 import { SourcedValue } from './SourcedValue';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
-import { whyNot } from '../../lib/subscribeGuard';
+import { newUnavailable } from '../../lib/subscribeGuard';
 
 export type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
@@ -230,7 +230,9 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
   // Each row has a form of its own.
   const key = `source${uid}`;
   useUnapplied(key, `Source of ${label}`, choosing !== undefined && picked !== '');
-  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined).map((m) => ({ m, arrival: arrivalAt(project, m.id, name, input), barred: whyNot(project, m.id, name) })) : [];
+  // Asked of the edit itself, as the store asks it: it is this input that has to take the message.
+  const barredBy = (messageId: string) => newUnavailable(project, editRecords(project, (d) => (choosing ? changeSource(d, choosing, messageId) : subscribe(d, { messageId, device, input: input!.id }))).project)[0]?.why;
+  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined).map((m) => ({ m, arrival: arrivalAt(project, m.id, name, input), barred: barredBy(m.id) })) : [];
   const barred = options.filter((x) => x.barred !== undefined);
   const near = options.filter((x) => x.barred === undefined && x.arrival.by.length);
   const far = options.filter((x) => x.barred === undefined && !x.arrival.by.length);
@@ -296,7 +298,7 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
                   <option value="">Choose…</option>
                   {near.map(option)}
                   {far.length > 0 && <optgroup label="Cannot be delivered as it is wired">{far.map(option)}</optgroup>}
-                  {barred.length > 0 && <optgroup label="Not available, so it cannot be chosen" disabled>{barred.map(({ m }) => <option key={m.id} value={m.id} disabled>{sourceLabel(design, m)}</option>)}</optgroup>}
+                  {barred.length > 0 && <optgroup label="Not available, so it cannot be chosen" disabled>{barred.map(({ m, arrival }) => <option key={m.id} value={m.id} disabled>{sourceText(sourceLabel(design, m), arrival)}</option>)}</optgroup>}
                 </select>
                 <button type="button" className="btn primary" disabled={!picked} onClick={assign}>Use this source</button>
                 {choosing && picked && <ChangedSource project={project} id={choosing} messageId={picked} />}

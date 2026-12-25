@@ -33,7 +33,7 @@ export function whyNot(p: Project, messageId: string, device: string): string | 
   return got.available ? undefined : got.reasons.map(said).join(' ');
 }
 
-export const refusal = (x: Pick<LeftOut, 'device' | 'name' | 'why'>): string => `${x.device} cannot subscribe to ${x.name}. ${x.why}`;
+export const refusal = (x: Pick<LeftOut, 'device' | 'name' | 'why'>): string => `${x.device} cannot be a receiver of ${x.name}. ${x.why}`;
 
 /** What an import calls these, among what it does not take from the file. */
 export const NOT_SUBSCRIBED = 'Subscriptions that cannot be made';

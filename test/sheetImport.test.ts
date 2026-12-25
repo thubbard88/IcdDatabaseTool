@@ -332,7 +332,8 @@ describe('a large file', () => {
     const took = performance.now() - t;
     console.log(`10,000 signals into an empty project: ${Math.round(took)} ms`);
     expect(got.faults).toEqual([]);
-    expect(got.notes.slice(0, 5)).toEqual([]);
+    // The files wire nothing, so no receiver can be made, and each is told (#311).
+    expect(got.notes.map((n) => n.what)).toEqual(Array(500).fill(NOT_SUBSCRIBED));
     expect(got.project.signals).toHaveLength(10_000);
     expect(got.project.realizations.flatMap((r) => r.frames.flatMap((f) => f.layout!.fields))).toHaveLength(10_000);
     const t2 = performance.now();

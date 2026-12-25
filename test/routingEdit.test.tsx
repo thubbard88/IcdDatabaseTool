@@ -71,9 +71,10 @@ describe('many roles', () => {
     expect(setRoles(two, cells(['DCU']), '').changed).toBe(1);
     expect(setRoles(two, cells(['DCU', 'ADC-1']), 'S')).toMatchObject({ changed: 0, refused: 2 });
   });
-  it('are pending where nothing carries the message to the LRU', () => {
+  it('make no receiver where nothing carries the message to the LRU', () => {
     const change = setRoles(p, cells(['SPT-L']), 'S');
-    expect([change.changed, change.pending]).toEqual([1, 1]);
+    expect([change.changed, change.pending, change.refused]).toEqual([0, 0, 1]);
+    expect(change.rows[0].why).toContain('SPT-L is not connected to');
   });
 });
 

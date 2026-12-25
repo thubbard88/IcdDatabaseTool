@@ -235,6 +235,8 @@ export interface Rules {
   /** Undefined when it carries no frames, so nothing is addressed, sized, timed, packed or drawn. */
   address: AddressRule | undefined;
   payload: PayloadRule | undefined;
+  /** Its framing is part of what describes a message: the settings of the link say how the bytes of one are told apart. */
+  framing?: true;
   /** Longest the frame can take, with everything that keeps the next one waiting. */
   wire: ((bus: BusView, f: FrameView) => Answer<WirePart[]>) | undefined;
   /** Share of the bus in use. Undefined means the time of each frame at the rate it is sent. */

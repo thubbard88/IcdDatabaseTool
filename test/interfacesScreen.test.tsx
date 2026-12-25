@@ -85,15 +85,14 @@ describe('routing inspector', () => {
     expect(screen.getByText('Assign the message to A429-A.')).toBeTruthy();
   });
 
-  it('roles stay editable with no hardware, and set nothing but the role', () => {
+  it('makes no receiver where there is no hardware, and says why (#311)', () => {
     const p = { ...sampleProject(), devices: sampleProject().devices.map((d) => ({ ...d, ports: [] })) };
     open(p, 'routing');
     press('Edit');
     press('DCU no role AirData_Status');
     press('Receive');
-    expect(button('DCU receives AirData_Status, pending: no wiring carries it. Unknown')).toBeTruthy();
-    expect(store.project.roles['ICD-MSG-0142'].DCU).toBe('S');
-    expect({ ...store.project, roles: p.roles }).toEqual(p);
+    expect(screen.getAllByText(/DCU is not connected to ADC-1|cannot be a receiver of AirData_Status/).length).toBeGreaterThan(0);
+    expect(store.project).toEqual(p);
   });
 });
 

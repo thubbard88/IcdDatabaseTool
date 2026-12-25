@@ -104,7 +104,7 @@ describe('what is made with other things', () => {
     const option = choice.options.find((o) => o.value === s.sources[0])!;
     expect(option.label).toMatch(/cannot be chosen\. It is not completely defined\. Physical: .* no bits/);
     const picked = upgradeWith(made.design, [s.adcs[0]], next, { [choice.key]: s.sources[0] }, s.newId);
-    expect(picked.problems[0]).toMatch(/cannot subscribe to .*no bits/);
+    expect(picked.problems[0]).toMatch(/cannot be a receiver of .*no bits/);
     expect(picked.design).toBe(made.design);
   });
 
@@ -112,7 +112,7 @@ describe('what is made with other things', () => {
     const got = await planCsv(emptyProject(), { LRUs: 'Name\nA-1\nB-1', Subsystems: 'Name\nAir', Signals: 'Name,Type\nSpeed,Float', Messages: 'Name,Subsystem\nMSG,Air', Message_signals: 'Message,Signal\nMSG,Speed', Routing: 'Message,LRU,Role\nMSG,A-1,Publishes\nMSG,B-1,Receives' });
     expect(Object.values(got.project.roles)).toEqual([{ 'A-1': 'P' }]);
     const notes = got.notes.filter((n) => n.what === NOT_SUBSCRIBED);
-    expect(notes.map((n) => [n.place, n.text])).toEqual([['Routing, row 3', expect.stringMatching(/^B-1 cannot subscribe to MSG\. It is not completely defined\. Logical: \[Speed\] has no range, resolution or rate\. A-1 does not send MSG on any bus\.$/)]]);
+    expect(notes.map((n) => [n.place, n.text])).toEqual([['Routing, row 3', expect.stringMatching(/^B-1 cannot be a receiver of MSG\. It is not completely defined\. Logical: \[Speed\] has no range, resolution or rate\. A-1 does not send MSG on any bus\.$/)]]);
   });
 });
 

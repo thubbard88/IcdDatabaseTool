@@ -79,7 +79,7 @@ describe('a node', () => {
     expect(m.subsystemId).toBe('air');
     expect([publishersOf(q, m), subscribersOf(q, m)]).toEqual([['ADC-1'], []]);
     // A DBC file has no resolution and no rate of a signal (#307).
-    expect(got.notes.filter((n) => n.what === NOT_SUBSCRIBED).map((n) => n.text)).toEqual(['FCC-A cannot subscribe to Extra, as it is not defined yet. Logical: [Beat] has no resolution or rate.']);
+    expect(got.notes.filter((n) => n.what === NOT_SUBSCRIBED).map((n) => n.text)).toEqual(['FCC-A cannot be a receiver of Extra. It is not completely defined. Logical: [Beat] has no resolution or rate.']);
     expect(errors(q)).toBe(errors(p));
   });
   it('that has a free port asks which one it is', () => {
