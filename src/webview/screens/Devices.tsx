@@ -221,7 +221,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                       );
                     })}
                     {rows.length === 0 && (
-                      <tr><td colSpan={5} className="muted">This LRU neither publishes nor subscribes to any message.</td></tr>
+                      <tr><td colSpan={5} className="muted">This LRU publishes no message and is a receiver of none.</td></tr>
                     )}
                   </tbody>
                 </table>

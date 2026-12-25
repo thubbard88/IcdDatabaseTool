@@ -110,7 +110,7 @@ export function Software({ param, target }: ScreenProps) {
   const head = (
     <PageHead
       title="Software mapping"
-      lede="For one LRU, every signal it publishes or subscribes to, and the software variable and requirement that handle it. The signal list comes from Routing; the mapping belongs to this LRU alone."
+      lede="For one LRU, every signal it publishes or is a receiver of, and the software variable and requirement that handle it. The signal list comes from Routing; the mapping belongs to this LRU alone."
     />
   );
   if (!device) {

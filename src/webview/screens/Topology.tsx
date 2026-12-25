@@ -111,7 +111,7 @@ export function Topology({ param, target }: ScreenProps) {
   const drawn = useMemo(() => project.devices.filter((d) => g.cards.some((c) => c.id === d.id)), [project, g]);
   const roles = (id: string) => {
     const n = (role: 'P' | 'S') => messagesAt(project, id).filter((m) => roleOf(project, m.id, id) === role).length;
-    return `Publishes ${n('P')}, subscribes to ${n('S')}`;
+    return `Publishes ${n('P')}, receiver of ${n('S')}`;
   };
 
   const scale = room ? Math.max(SMALLEST, Math.min(1, room / b.w)) : 1;
@@ -134,7 +134,7 @@ export function Topology({ param, target }: ScreenProps) {
       {message && (
         <div className="callout row" role="group" aria-label="Message shown" style={{ justifyContent: 'space-between' }}>
           <span>
-            Showing <b>{message.name}</b>, published by {list(publishersOf(project, message)) || 'nobody'} and subscribed to by {list(subscribersOf(project, message)) || 'nobody'}.
+            Showing <b>{message.name}</b>, published by {list(publishersOf(project, message)) || 'nobody'}; receivers: {list(subscribersOf(project, message)) || 'none'}.
             {carrying.size > 0 && ` ${list([...carrying])}, outlined, ${carrying.size === 1 ? 'delivers' : 'deliver'} it.`}
             {about!.some(isOpen) && ' A dashed line is a route that no wiring delivers yet.'}
           </span>
@@ -326,7 +326,7 @@ export function Topology({ param, target }: ScreenProps) {
             project={project} all={flows} headingRef={flowHeading} marked={marked}
             title={picked ? `Not delivered from ${picked.from} to ${picked.to}` : message ? `Routes of ${calledWithSource(project, message)}` : 'On Routing, not delivered yet'}
             flows={picked ? picked.flows : about ?? open}
-            empty={message ? 'It needs a publisher and a subscriber on Routing before there is a route.' : flows.length ? 'Wiring delivers every message to every LRU that subscribes to it.' : 'No message has both a publisher and a subscriber on Routing yet.'}
+            empty={message ? 'It needs a publisher and a receiver on Routing before there is a route.' : flows.length ? 'Wiring delivers every message to all its receivers.' : 'No message has both a publisher and a receiver on Routing yet.'}
             onSelect={(f) => select({ message: f.message.id, publisher: f.publisher, receiver: f.receiver })}
             onAll={picked ? () => setPair(undefined) : undefined}
           />

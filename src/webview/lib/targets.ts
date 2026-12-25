@@ -87,10 +87,10 @@ export function missingParts(p: Project, { screen, param, target: t = {} }: Plac
   }
 
   const message = about ?? messageById(p, (realization ?? home)?.messageId ?? t.message ?? '');
-  for (const [id, role, verb] of [[t.publisher, 'P', 'publishes'], [t.receiver, 'S', 'subscribes to']] as const) {
+  for (const [id, role, verb] of [[t.publisher, 'P', 'no longer publishes'], [t.receiver, 'S', 'is no longer a receiver of']] as const) {
     if (!id) continue;
     if (!deviceById(p, id)) gone('device', id);
-    else if (message && roleOf(p, message.id, id) !== role) moved('device', id, `${id} no longer ${verb} ${message.name}.`);
+    else if (message && roleOf(p, message.id, id) !== role) moved('device', id, `${id} ${verb} ${message.name}.`);
   }
   return out;
 }

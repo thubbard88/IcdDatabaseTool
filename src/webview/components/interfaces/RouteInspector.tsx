@@ -102,7 +102,7 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
           );
         })} /> : <p className="muted">Not assigned to any bus yet.</p>}
       </Part>
-      <Part title="Subscribers">
+      <Part title="Receivers">
         {subs.length ? (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {subs.map((d) => (
@@ -112,7 +112,7 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
               </li>
             ))}
           </ul>
-        ) : <p className="muted">No LRU subscribes.</p>}
+        ) : <p className="muted">No LRU is a receiver of it.</p>}
       </Part>
     </>
   );
@@ -166,7 +166,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
       <p className="secondary" style={{ ...small, margin: '8px 0' }}>{plain ? 'Nothing delivers it yet.' : STATUS_MEANING[e.status]}</p>
       <KeyValue rows={[
         ['Publisher', e.publishers.length ? list(e.publishers) : 'None chosen'],
-        ['Subscriber', receiver],
+        ['Receiver', receiver],
         ['Required rate', need.rateHz ? `${need.rateHz} Hz` : 'None stated'],
         ['Shortest specified delay', need.latencyMs !== undefined ? `${need.latencyMs} ms` : 'None stated'],
         ...(need.endToEndMs !== undefined ? [['Tightest end-to-end limit', `${need.endToEndMs} ms`] as [string, string]] : []),

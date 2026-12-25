@@ -187,8 +187,8 @@ describe('a signal added to a message with several publishers', () => {
     const p = two();
     const { container } = render(<MessageStep base={p} draft={draftFor(p)} edit={() => {}} problems={[]} />);
     expect(container.querySelector('.readonly')!.textContent).toBe('ADC-1 and DCU');
-    const roles = within(screen.getByRole('table', { name: 'Publish and subscribe' })).getAllByRole('row').slice(1).map((r) => r.textContent);
-    expect(roles.slice(0, 3)).toEqual(['ADC-1P, publishes', 'DCUP, publishes', expect.stringMatching(/S, subscribes$/)]);
+    const roles = within(screen.getByRole('table', { name: 'Who sends and who receives' })).getAllByRole('row').slice(1).map((r) => r.textContent);
+    expect(roles.slice(0, 3)).toEqual(['ADC-1P, publishes', 'DCUP, publishes', expect.stringMatching(/S, receiver$/)]);
     expect(screen.queryByRole('checkbox', { name: /^DCU/ })).toBeNull();
   });
 });

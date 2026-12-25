@@ -256,9 +256,9 @@ export function routeChanges(p: Project, next: Project): RouteChange[] {
 export function routeSentence(e: RouteEvaluation): string {
   switch (e.status) {
     case 'Realized': return `${e.receiver} receives it on ${list(unique(e.paths.map((x) => x.bus)))}.`;
-    case 'Unknown': return `${e.receiver} subscribes, but it is not known whether it can receive this. ${e.unknown.length ? e.unknown.join(' ') : e.missing.join(' ')}`;
-    case 'Unrealized': return `${e.receiver} subscribes and has a compatible interface, but nothing delivers it yet. ${e.missing.join(' ')}`;
-    case 'Incompatible': return `${e.receiver} subscribes, but the defined hardware cannot deliver it. ${unique(e.rejected.map((x) => x.reason)).join(' ')}`;
+    case 'Unknown': return `${e.receiver} is a receiver of it, but it is not known whether it can receive this. ${e.unknown.length ? e.unknown.join(' ') : e.missing.join(' ')}`;
+    case 'Unrealized': return `${e.receiver} is a receiver of it and has a compatible interface, but nothing delivers it yet. ${e.missing.join(' ')}`;
+    case 'Incompatible': return `${e.receiver} is a receiver of it, but the defined hardware cannot deliver it. ${unique(e.rejected.map((x) => x.reason)).join(' ')}`;
   }
 }
 

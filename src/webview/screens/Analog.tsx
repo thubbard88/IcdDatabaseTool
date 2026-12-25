@@ -203,7 +203,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
         </div>
         {free.map((device) => (
           <div key={device} className="row" style={{ marginTop: 12 }}>
-            <span className="secondary">{device} subscribes to {message!.name} and is not on this channel.</span>
+            <span className="secondary">{device} is a receiver of {message!.name} and is not on this channel.</span>
             <button type="button" className="btn" onClick={() => update((q) => addReceiver(q, c.id, device, 'converter'))}>Add {device} with an A/D input</button>
             <button type="button" className="btn" onClick={() => update((q) => addReceiver(q, c.id, device, 'direct'))}>Add {device} as an analog load</button>
           </div>

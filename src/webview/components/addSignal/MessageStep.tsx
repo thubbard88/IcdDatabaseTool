@@ -110,12 +110,12 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
             {realizationsOf(base, m.id).length ? <ul className="as-list">{realizationsOf(base, m.id).map((r) => <li key={r.id}>{r.bus}, {r.channels?.length ? plural(r.channels.length, 'analog channel') : plural(r.frames.length, 'frame')} <span className="mono muted">{r.id}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 13 }}>No bus yet.</p>}
           </Panel>
         )}
-        <Panel title="Publish and subscribe">
+        <Panel title="Who sends and who receives">
           <div className="scroll-x">
-            <table className="t" aria-label="Publish and subscribe">
+            <table className="t" aria-label="Who sends and who receives">
               <thead><tr><th scope="col">LRU</th><th scope="col">{f.mode === 'existing' ? (m ? calledWithSource(base, m) : 'Message') : f.name.trim() || 'New message'}</th></tr></thead>
               <tbody>
-                {[...publishers, ...allReceivers(base, draft)].map((id, i) => <tr key={id}><th scope="row">{id}</th><td>{i < publishers.length ? 'P, publishes' : 'S, subscribes'}</td></tr>)}
+                {[...publishers, ...allReceivers(base, draft)].map((id, i) => <tr key={id}><th scope="row">{id}</th><td>{i < publishers.length ? 'P, publishes' : 'S, receiver'}</td></tr>)}
                 {!publishers.length && !allReceivers(base, draft).length && <tr><td colSpan={2} className="muted">Nobody yet.</td></tr>}
               </tbody>
             </table>

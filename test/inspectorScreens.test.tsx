@@ -113,7 +113,7 @@ describe('Routing', () => {
   const cell = (name: RegExp) => within(screen.getByRole('grid')).getByRole('button', { name });
   it('keeps the chosen cell in the address, and changes nothing', () => {
     open('routing');
-    fireEvent.click(cell(/^FCC-A subscribes AirData_Status/));
+    fireEvent.click(cell(/^FCC-A is a receiver of AirData_Status/));
     expect(title()).toBe('AirData_Status at FCC-A');
     expect(address()).toEqual({ screen: 'routing', param: undefined, target: { message: AIR, device: 'FCC-A' } });
     fireEvent.click(cell(/^DCU no role AirData_Status/));
@@ -127,7 +127,7 @@ describe('Routing', () => {
     open('routing');
     fireEvent.change(screen.getByLabelText('Bus or link'), { target: { value: 'CAN-A' } });
     press('Edit');
-    fireEvent.click(cell(/^FCC-A subscribes AirData_Status/));
+    fireEvent.click(cell(/^FCC-A is a receiver of AirData_Status/));
     fireEvent.click(shown().getByRole('link', { name: 'Ports of FCC-A' }));
     press('Go back');
     expect(title()).toBe('AirData_Status at FCC-A');
@@ -136,7 +136,7 @@ describe('Routing', () => {
   });
   it('gives the focus back to the cell on Escape in the panel, and lets go of it on Escape in the matrix', () => {
     open('routing', AIR, { receiver: 'FCC-A' });
-    const at = cell(/^FCC-A subscribes AirData_Status/);
+    const at = cell(/^FCC-A is a receiver of AirData_Status/);
     act(() => document.querySelector<HTMLElement>('.inspector h2')!.focus());
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(document.activeElement).toBe(at);
@@ -148,7 +148,7 @@ describe('Routing', () => {
   });
   it('gives the focus to the cell a link names, also when it is the one chosen', () => {
     open('routing');
-    const at = cell(/^FCC-A subscribes AirData_Status/);
+    const at = cell(/^FCC-A is a receiver of AirData_Status/);
     fireEvent.click(at);
     act(() => screen.getByLabelText('Search messages').focus());
     act(() => navigate('routing', AIR, { receiver: 'FCC-A' }));
@@ -167,18 +167,18 @@ describe('Routing', () => {
   it('works out one route for a cell that is chosen, and not the matrix again', () => {
     open('routing');
     vi.mocked(evaluateRoute).mockClear();
-    fireEvent.click(cell(/^FCC-A subscribes AirData_Status/));
+    fireEvent.click(cell(/^FCC-A is a receiver of AirData_Status/));
     expect(vi.mocked(evaluateRoute).mock.calls.length).toBeLessThanOrEqual(1);
   });
   it('runs the checks of a large project once, and only after a pause', async () => {
     open('routing', undefined, undefined, largeProject(60));
     const first = (name: RegExp) => within(screen.getByRole('grid')).getAllByRole('button', { name })[0];
     vi.mocked(runChecks).mockClear();
-    for (const name of [/^FCC-A subscribes ADC-1\.AirData_Status/, /^FCC-B subscribes ADC-1\.AirData_Status/, /^DCU no role ADC-1\.AirData_Status/]) fireEvent.click(first(name));
+    for (const name of [/^FCC-A is a receiver of ADC-1\.AirData_Status/, /^FCC-B is a receiver of ADC-1\.AirData_Status/, /^DCU no role ADC-1\.AirData_Status/]) fireEvent.click(first(name));
     expect(shown().getByText('Checking…')).toBeTruthy();
     expect(runChecks).not.toHaveBeenCalled();
     await waitFor(() => expect(shown().queryByText('Checking…')).toBeNull());
-    fireEvent.click(first(/^FCC-A subscribes ADC-1\.AirData_Status/));
+    fireEvent.click(first(/^FCC-A is a receiver of ADC-1\.AirData_Status/));
     expect(shown().queryByText('Checking…')).toBeNull();
     expect(runChecks).toHaveBeenCalledTimes(1);
   });
@@ -255,16 +255,16 @@ describe('a narrow editor', () => {
   it('opens a route in the drawer, and closes back to the cell', async () => {
     vi.stubGlobal('innerWidth', 600);
     open('routing');
-    fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: /^FCC-A subscribes AirData_Status/ }));
+    fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: /^FCC-A is a receiver of AirData_Status/ }));
     expect(screen.getByRole('dialog', { name: 'Properties' })).toBeTruthy();
     press('Close properties');
-    await waitFor(() => expect(document.activeElement!.getAttribute('aria-label')).toMatch(/^FCC-A subscribes AirData_Status/));
+    await waitFor(() => expect(document.activeElement!.getAttribute('aria-label')).toMatch(/^FCC-A is a receiver of AirData_Status/));
     vi.unstubAllGlobals();
   });
   it('closes the drawer when the keyboard goes on to the page beneath it, and not within it or to the bars', () => {
     vi.stubGlobal('innerWidth', 600);
     open('routing');
-    fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: /^FCC-A subscribes AirData_Status/ }));
+    fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: /^FCC-A is a receiver of AirData_Status/ }));
     const drawer = screen.getByRole('dialog', { name: 'Properties' });
     act(() => within(drawer).getByRole('link', { name: 'Open the message' }).focus());
     act(() => within(drawer).getByRole('button', { name: 'Close properties' }).focus());

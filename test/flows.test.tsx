@@ -96,12 +96,12 @@ describe('a role set on Routing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: /^ADC-1 no role Crew_Alerts/ }));
     expect(edits).toBe(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Receive' }));
     expect(edits).toBe(1);
     expect(project.devices).toBe(before.devices);
     expect(project.realizations).toBe(before.realizations);
-    expect(screen.getByText(/ADC-1 now subscribes to Crew_Alerts\./)).toBeTruthy();
-    fireEvent.click(within(screen.getAllByRole('status').find((x) => /ADC-1 now/.test(x.textContent!))!).getByRole('link', { name: 'Show on Topology' }));
+    expect(screen.getByText(/ADC-1 is now a receiver of Crew_Alerts\./)).toBeTruthy();
+    fireEvent.click(within(screen.getAllByRole('status').find((x) => /ADC-1 is now/.test(x.textContent!))!).getByRole('link', { name: 'Show on Topology' }));
 
     expect(lines(container)).toContain('EICAS to ADC-1');
     expect(container.querySelectorAll('path[data-bus]').length).toBe(wiring);
@@ -117,7 +117,7 @@ describe('a role set on Routing', () => {
 
   it('is listed for the LRU even with the lines switched off', () => {
     const { container } = open('#/topology', withDcu());
-    const roles = within(screen.getByRole('region', { name: 'Published and subscribed by LRU' }));
+    const roles = within(screen.getByRole('region', { name: 'Publishers and receivers by LRU' }));
     const row = roles.getAllByRole('row').find((r) => r.textContent!.startsWith('DCU'))!;
     expect(row.textContent).toMatch(/AirData_Status \(not delivered[^)]*EICAS\)/);
     expect(lines(container)).toContain('DCU to EICAS');

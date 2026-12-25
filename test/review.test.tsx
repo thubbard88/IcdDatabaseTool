@@ -37,7 +37,7 @@ describe('does a target still resolve', () => {
     const at = (receiver: string) => missingParts(p, { screen: 'routing', param: 'ICD-MSG-0150', target: { receiver } });
     expect(at('EICAS')).toEqual([]);
     p.roles['ICD-MSG-0150'].EICAS = '';
-    expect(at('EICAS')).toMatchObject([{ deleted: false, text: 'EICAS no longer subscribes to FCC_ModeCmd.' }]);
+    expect(at('EICAS')).toMatchObject([{ deleted: false, text: 'EICAS is no longer a receiver of FCC_ModeCmd.' }]);
     expect(at('GONE')).toMatchObject([{ deleted: true }]);
     expect(missingParts(p, { ...FRAME, target: { ...FRAME.target, signal: 'ICD-SIG-0660' } })).toMatchObject([{ kind: 'signal', deleted: false }]);
   });

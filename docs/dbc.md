@@ -14,7 +14,7 @@ A DBC file holds less than an ICD, and in some places other things. This page sa
 | `BU_`, a node | An LRU with a port on the bus. Its comment is the title of the LRU |
 | `BO_`, a message | A message, and a realization of it on the bus with one frame. The ID is the address of the frame, and the length its payload. Bit 31 of the ID says that it has 29 bits |
 | The sender in `BO_` | The LRU that publishes the message. `Vector__XXX` stands for nobody, and the publisher stays open |
-| Receivers in `SG_` | LRUs that subscribe to the message |
+| Receivers in `SG_` | LRUs that are receivers of the message |
 | `SG_`, a signal | A signal in the catalogue, and a field in the layout of the frame with its raw type, scale and offset |
 | Minimum, maximum and unit | Range and unit of the signal. `[0\|0]` means that none is given |
 | `SIG_VALTYPE_` | The raw type `float` or `double` |
@@ -51,7 +51,7 @@ A DBC file does not have these, so an import never fills them in, and Checks sho
 
 Such a message is still on the real bus. The load and the free IDs that the workbench shows do not count it, and the preview says so.
 
-These lines are listed and not used, and the message they belong to is taken over all the same: attributes other than those above, value tables that no signal uses, names of values of a signal that is a number, second senders (`BO_TX_BU_`), receivers of only some signals of a message (an LRU here subscribes to all of it), signal groups, environment variables, signal types, bit timing, and the comment on the network. Bit rates in the file are compared with those of the bus and never change it.
+These lines are listed and not used, and the message they belong to is taken over all the same: attributes other than those above, value tables that no signal uses, names of values of a signal that is a number, second senders (`BO_TX_BU_`), receivers of only some signals of a message (an LRU here is a receiver of all of it), signal groups, environment variables, signal types, bit timing, and the comment on the network. Bit rates in the file are compared with those of the bus and never change it.
 
 ## How records are found
 

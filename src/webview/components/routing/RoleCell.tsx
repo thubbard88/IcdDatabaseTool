@@ -5,7 +5,7 @@ import { list } from '../../lib/routing';
 import type { Device, Message, Role } from '../../model/types';
 import { StatusBadge } from '../interfaces/RouteChanges';
 
-const WORD: Record<Role, string> = { '': 'no role', P: 'publishes', S: 'subscribes' };
+const WORD: Record<Role, string> = { '': 'no role', P: 'publishes', S: 'is a receiver of' };
 const LABEL: Record<Role, string> = { '': '–', P: 'PUB', S: 'SUB' };
 
 /** Whether hardware and wiring deliver a subscription, as the compact cells show it. In words in the legend. */

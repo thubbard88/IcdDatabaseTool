@@ -56,7 +56,7 @@ export function DeviceInspector({ id }: InspectorProps) {
       <Section title="Messages">
         <h4>Publishes {of('P').length}</h4>
         <Messages of={of('P')} device={d.id} role="P" />
-        <h4>Subscribes to {receives.length}</h4>
+        <h4>Receiver of {receives.length}</h4>
         <Messages of={receives} device={d.id} role="S" />
       </Section>
 
@@ -98,7 +98,7 @@ function Messages({ of, device, role }: { of: Message[]; device: string; role: '
   const { project: p } = useProject();
   if (!of.length) return <p className="muted">None.</p>;
   return (
-    <More label={role === 'P' ? 'Published' : 'Subscribed to'} of={of.map((m) => {
+    <More label={role === 'P' ? 'Published' : 'Receiver of'} of={of.map((m) => {
       const buses = carrierBuses(p, m.id, device);
       return (
         <li key={m.id}>

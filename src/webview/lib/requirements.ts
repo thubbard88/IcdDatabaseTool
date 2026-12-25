@@ -427,8 +427,8 @@ export interface RequirementFormula {
 
 export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
   { level: 'HLR', id: 'HLR-nnnn-01x', kind: 'Provision', per: 'message that carries the signal', verification: 'Test',
-    template: '<publisher> shall provide <signal> to <subscribers> in logical message <message>.',
-    source: 'Routing: the publishing and subscribing LRUs of the message' },
+    template: '<publisher> shall provide <signal> to <receivers> in logical message <message>.',
+    source: 'Routing: the publisher and the receivers of the message' },
   { level: 'HLR', id: 'HLR-nnnn-020', kind: 'Definition', per: 'signal', verification: 'Inspection',
     template: '<signal> shall represent the following quantity, expressed as <type> in <unit>: <description>.',
     source: 'Signal: type, unit and description' },

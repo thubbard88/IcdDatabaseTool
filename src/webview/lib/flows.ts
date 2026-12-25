@@ -49,7 +49,7 @@ export function whyOpen(p: Project, f: Flow): { status: RouteStatus; text: strin
 
 /** "not delivered to FCC-A", or nothing when every subscriber gets it from this device. */
 export function sentNote(flows: Flow[]): string {
-  if (!flows.length) return 'no subscriber';
+  if (!flows.length) return 'no receiver';
   const open = flows.filter(isOpen);
   return !open.length ? '' : open.length === flows.length ? 'not delivered' : `not delivered to ${list(open.map((f) => f.receiver))}`;
 }

@@ -253,7 +253,7 @@ function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; on
         </label>
       </div>
       <p className="secondary" style={{ fontSize: 13 }}>
-        Nothing changes until you apply. Buses are chosen so every subscriber is reached with as few as possible; fields are sized from each signal’s range and
+        Nothing changes until you apply. Buses are chosen so every receiver is reached with as few as possible; fields are sized from each signal’s range and
         resolution and grouped by the rate they need.
       </p>
       {proposal.empty ? (
@@ -626,9 +626,9 @@ function PubSub({ message }: { message: Message }) {
   const rows = (['P', 'S'] as const).flatMap((role) => p.devices.filter((d) => roleOf(p, message.id, d.id) === role).map((d) => ({ role, device: d.id })));
   return (
     <section className="panel">
-      <h2 style={{ marginBottom: 12 }}>Publishers and subscribers</h2>
+      <h2 style={{ marginBottom: 12 }}>Publishers and receivers</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
-        {rows.length === 0 && <div className="muted">No publisher or subscriber assigned.</div>}
+        {rows.length === 0 && <div className="muted">No publisher or receiver assigned.</div>}
         {rows.map(({ role, device }) => (
           <div key={device} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span className={'mono msg-role ' + (role === 'P' ? 'pub' : 'sub')}>{role === 'P' ? 'PUB' : 'SUB'}</span>

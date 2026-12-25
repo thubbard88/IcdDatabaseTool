@@ -18,6 +18,7 @@
 - A save is no longer reported as failed when only its lock file could not be removed.
 - Releasing a revision of a shared message or an interface saves the project at once and cannot be undone, as releasing a baseline.
 - "Installation" is said only of an LRU that uses an interface. An LRU of a type is "of this type".
+- **Receiver**, not subscriber: an LRU is a receiver of a message. A **subscription** is one LRU reading one message from one source. The latency report keeps its words.
 
 ## 0.0.25
 

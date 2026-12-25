@@ -295,7 +295,7 @@ try {
   await until('its properties again', () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === '[Calibrated Airspeed]'`));
   done('Selecting a signal shows its properties, and Back returns to them from a device');
   for (const [name, css, title] of [
-    ['LRUs', '[data-record] td', 'ADC-1'], ['Routing', '[role=grid] button[aria-label^="FCC-A subscribes AirData_Status"]', 'AirData_Status at FCC-A'],
+    ['LRUs', '[data-record] td', 'ADC-1'], ['Routing', '[role=grid] button[aria-label^="FCC-A is a receiver of AirData_Status"]', 'AirData_Status at FCC-A'],
     ['Topology', '[data-testid=topology-canvas] [aria-label="CAN-A"]', 'CAN-A'], ['Messages', '[data-record="ICD-SIG-0613"] td', '[Mach]'],
   ]) {
     await goTo(name);

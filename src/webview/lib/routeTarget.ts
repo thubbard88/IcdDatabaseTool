@@ -22,12 +22,12 @@ export function openTarget(p: Project, param: string | undefined, target: Target
   const cell = (id: string | undefined, role?: Role, verb?: string) => {
     if (!id) return undefined;
     if (!deviceById(p, id)) notes.push(`${id} is no longer an LRU in this project.`);
-    else if (role && roleOf(p, m.id, id) !== role) notes.push(`${id} no longer ${verb} ${m.name}.`);
+    else if (role && roleOf(p, m.id, id) !== role) notes.push(`${id} ${verb} ${m.name}.`);
     return deviceById(p, id)?.id;
   };
   const own = cell(target.device);
-  const publisher = cell(target.publisher, 'P', 'publishes');
-  const receiver = cell(target.receiver, 'S', 'subscribes to');
+  const publisher = cell(target.publisher, 'P', 'no longer publishes');
+  const receiver = cell(target.receiver, 'S', 'is no longer a receiver of');
   const pubs = publishersOf(p, m);
   const device = own ?? receiver ?? publisher ?? (target.realization && !target.device && !target.receiver && !target.publisher && pubs.length === 1 ? pubs[0] : undefined);
   return { at: { messageId: m.id, ...(device ? { device } : {}), ...(realization ? { realization: realization.id } : {}) }, notes };

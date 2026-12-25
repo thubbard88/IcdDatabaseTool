@@ -27,7 +27,7 @@ import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../model/types';
 
-const LEDE = 'Who publishes and who subscribes to each message, and whether it is delivered. Select a cell for its route.';
+const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route.';
 
 type Mode = 'review' | 'edit';
 const MODES: { value: Mode; label: string }[] = [{ value: 'review', label: 'Review' }, { value: 'edit', label: 'Edit' }];
@@ -46,7 +46,7 @@ function AfterRole({ project: p, messageId, device, name }: { project: Project; 
   const buses = carrierBuses(p, messageId, device);
   return (
     <p className={`callout${buses.length ? '' : ' warn'}`}>
-      {device} now {role === 'P' ? 'publishes' : 'subscribes to'} {name ?? m.name}.{' '}
+      {device} {role === 'P' ? 'now publishes' : 'is now a receiver of'} {name ?? m.name}.{' '}
       {buses.length ? `${role === 'P' ? 'It can send it' : 'It receives it'} on ${list(buses)}.` : `It is pending: no wiring carries it ${role === 'P' ? 'from' : 'to'} ${device} yet, because a role wires nothing.`}{' '}
       <Go to="topology" param={m.id} target={role === 'P' ? { publisher: device } : { receiver: device }}>Show on Topology</Go>
       {!buses.length && <> · <Go to="devices" param={device}>Wire the ports of {device}</Go></>}
@@ -59,7 +59,7 @@ function Legend({ detailed }: { detailed: boolean }) {
   return (
     <span className="matrix-legend" role="note" aria-label="Legend">
       <span><b className="role-mark pub"><span>{detailed ? 'PUB' : 'P'}</span></b> publishes</span>
-      <span><b className="role-mark sub"><span>{detailed ? 'SUB' : 'S'}</span></b> subscribes</span>
+      <span><b className="role-mark sub"><span>{detailed ? 'SUB' : 'S'}</span></b> receiver</span>
       <span><b className="role-mark sub pending"><span>{detailed ? 'SUB' : 'S'}</span></b> pending: no wiring carries it</span>
       {detailed
         ? <span>Realized: hardware and wiring deliver it. Not confirmed: that rests on capabilities nobody has defined.</span>
@@ -319,7 +319,7 @@ export function Routing({ param, target }: ScreenProps) {
     project.messages.length === 0
       ? 'No messages to check yet.'
     : issues.length === 0
-      ? 'All messages have one publisher and at least one subscriber.'
+      ? 'All messages have one publisher and at least one receiver.'
       : issues.length === 1
         ? '1 open check'
         : `${issues.length} open checks`;

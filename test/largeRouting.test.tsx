@@ -114,9 +114,9 @@ describe('the matrix of a large project', () => {
     open(big);
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(button('ACE-1 no role Message_1'));
-    fireEvent.click(button('Subscribe'));
+    fireEvent.click(button('Receive'));
     expect(store.project.roles['ICD-MSG-0001']['ACE-1']).toBe('S');
-    expect(focused()).toMatch(/^ACE-1 subscribes Message_1, pending: no wiring carries it/);
+    expect(focused()).toMatch(/^ACE-1 is a receiver of Message_1, pending: no wiring carries it/);
   });
 
   it('opens a link on the cell, whatever is filtered', () => {
@@ -126,9 +126,9 @@ describe('the matrix of a large project', () => {
     type('Search LRUs', 'zzz');
     act(() => navigate('routing', 'ICD-MSG-0903', { receiver }));
     expect(screen.getByRole('region', { name: `Message_903 at ${receiver}` })).toBeTruthy();
-    expect(focused()).toMatch(new RegExp(`^${receiver} subscribes Message_903 on `));
+    expect(focused()).toMatch(new RegExp(`^${receiver} is a receiver of Message_903 on `));
     fireEvent.click(screen.getByRole('button', { name: 'Collapse properties' }));
-    expect(focused()).toMatch(new RegExp(`^${receiver} subscribes Message_903 on `));
+    expect(focused()).toMatch(new RegExp(`^${receiver} is a receiver of Message_903 on `));
   });
 
   it('brings the row of a linked message into view without taking the focus', () => {

@@ -38,9 +38,9 @@ icd-workbench validate <folder> [--baseline <label>]
 icd-workbench timing <folder> [--baseline <label>]
 ```
 
-`validate` runs every check, as the Checks screen does. `timing` lists the delay of every signal to every LRU that subscribes to it.
+`validate` runs every check, as the Checks screen does. `timing` lists the delay of every signal to each of its receivers.
 
-A **critical path** is the way of a signal that has an end-to-end limit to one LRU. Both commands give each a verdict, as Health does: `Verified`, `Failed`, `Estimated`, `Unassessed`. A path without a limit is `N/A`. A signal with a limit in a message that no LRU subscribes to is `Unassessed`.
+A **critical path** is the way of a signal that has an end-to-end limit to one LRU. Both commands give each a verdict, as Health does: `Verified`, `Failed`, `Estimated`, `Unassessed`. A path without a limit is `N/A`. A signal with a limit in a message that has no receiver is `Unassessed`.
 
 A baseline is checked with the warnings that were accepted when it was released.
 
@@ -238,7 +238,7 @@ Lists are in a fixed order: findings by level and then by key, everything else b
 | `unassessed` | What could not be judged or rests on an estimate: `key`, `item`, `realizations`, `text`, and the `screen` where it is fixed |
 | `passing` | Rules with nothing to report |
 | `assumptions` | What the load and timing figures take for granted |
-| `paths` | Critical paths, and in `timing` all of them: `key`, `message`, `signal` and `receiver` with `id` and `name`, `critical`, `limitMs`, `state`, `verdict`, `reasons`, `routes`. `receiver` is null when nobody subscribes |
+| `paths` | Critical paths, and in `timing` all of them: `key`, `message`, `signal` and `receiver` with `id` and `name`, `critical`, `limitMs`, `state`, `verdict`, `reasons`, `routes`. `receiver` is null when there is none |
 | `routes` | Each way over a `bus`: `realization`, `frame` or `channel`, `state`. When it was timed also `delayMs`, `complete`, `marginMs`, and in words `delay` and `margin`. While `complete` is false, `delayMs` is only the part that is known, or null when there is no limit to it |
 | `summary` | `errors`, `warnings`, `accepted`, `reopened`, `unassessed`, and `paths` by verdict. In `timing`, `withoutLimit` counts the paths that have no limit |
 

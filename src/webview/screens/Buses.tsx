@@ -57,9 +57,9 @@ export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
   const { published, subscribed } = trafficOn(p, d.id, bus);
   const pub = published.length;
   const sub = subscribed.length;
-  if (pub && sub) return `Publishes ${pub}, subscribes to ${sub}`;
+  if (pub && sub) return `Publishes ${pub}, receiver of ${sub}`;
   if (pub) return `Publishes ${plural(pub, 'message')}`;
-  if (sub) return `Subscribes to ${sub}`;
+  if (sub) return `Receiver of ${sub}`;
   return 'No messages yet';
 }
 

@@ -58,7 +58,7 @@ describe('Messages screen', () => {
     expect((within(panel).getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Replace existing realizations on these buses' }));
     expect(within(panel).getByText('Proposed: 1 realization on CAN-A.')).toBeTruthy();
-    expect(within(panel).getByText(/Warning: EICAS subscribes/)).toBeTruthy();
+    expect(within(panel).getByText(/Warning: EICAS is a receiver but/)).toBeTruthy();
     expect(within(panel).getByText('CAN-A · frame ID not set · DLC 2 · transmitted at 20 Hz · ICD-PHY-0304')).toBeTruthy();
     expect(within(panel).getByRole('group', { name: 'Proposed fields on CAN-A' })).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));

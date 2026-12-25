@@ -539,7 +539,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
   const open = candidates.filter((b) => !kept.includes(b));
 
   if (subs.length === 0) {
-    return { ...out, empty: `${m.name} has no subscribers, so there is no bus to choose. Add subscribers in the routing matrix first.` };
+    return { ...out, empty: `${m.name} has no receivers, so there is no bus to choose. Add receivers in the routing matrix first.` };
   }
 
   // Greedy cover: the bus reaching most of what is left, ties to the less loaded bus, then by name.
@@ -558,11 +558,11 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
     pool.splice(pool.indexOf(best.bus), 1);
     left = left.filter((s) => !best.reach.includes(s));
   }
-  for (const s of left) out.warnings.push(`${s} subscribes but is reached by no bus ${publisher.id} transmits on.`);
+  for (const s of left) out.warnings.push(`${s} is a receiver but is reached by no bus ${publisher.id} transmits on.`);
 
   if (chosen.length === 0) {
     const why = covered.size === subs.length
-      ? `Every subscriber already receives ${m.name} on ${list(out.skipped.map((x) => x.bus).length ? out.skipped.map((x) => x.bus) : keptAll)}. Tick “Replace existing realizations” to redo ${keptAll.length === 1 ? 'it' : 'them'}.`
+      ? `${m.name} already reaches every receiver on ${list(out.skipped.map((x) => x.bus).length ? out.skipped.map((x) => x.bus) : keptAll)}. Tick “Replace existing realizations” to redo ${keptAll.length === 1 ? 'it' : 'them'}.`
       : `No bus that ${publisher.id} transmits on reaches ${list(left)}.`;
     return { ...out, empty: why };
   }
@@ -596,7 +596,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
     const reason =
       `${bus.name} reaches ${list(reach)}` +
       (index === 0
-        ? chosen.length === 1 && left.length === 0 ? (covered.size ? ', every subscriber not already served' : ', every subscriber') : ''
+        ? chosen.length === 1 && left.length === 0 ? (covered.size ? ', every receiver not already served' : ', every receiver') : ''
         : `, which ${list(chosen.slice(0, index).map((c) => c.bus.name))} ${index === 1 ? 'does' : 'do'} not`) +
       '. ' +
       (replaces.length ? `Replaces ${list(replaces)}.` : 'New realization.');

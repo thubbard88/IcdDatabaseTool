@@ -12,12 +12,13 @@ To follow along, open an empty folder and press **Load the example with redundan
 
 Nothing in it is wrong. Two notes are there on purpose: FCC-1 and FCC-4 do not use their second input, **Air data 2**, which is optional.
 
-## Four words
+## The words
 
 - A **message definition** says what a message is: its name, its signals, their layout and the rate. It is written once, however many LRUs send it.
 - An **interface** says what a kind of LRU sends and needs, through which ports, and what each LRU may set for itself.
 - An **installation** is one LRU in the aircraft, such as ADC-L. It uses an interface, and has its own wiring and its own copy of each message it sends. Such a copy is a published **instance**, with an ID of its own: `ICD-MSG-0201` for ADC-L.
 - A **source** is the LRU that one input is read from. FCC-2 reads **Air data 1** from ADC-L and **Air data 2** from ADC-C.
+- A **subscription** is one LRU reading one message from one source. The LRU that reads is a **receiver** of the message.
 
 Definitions and interfaces have **revisions**. A *working* revision can be edited, and the edit reaches every LRU that uses it. A *released* one never changes. To change it, make a new revision, and move LRUs to it when you decide to. A release of the project may hold working revisions: it keeps an exact copy, and says how many there are.
 
@@ -60,7 +61,7 @@ Two warnings are left. Give the new ports their pins on **Connectors**, and give
 
 If you keep an ID that is used twice, the review shows the error and asks you to tick **Apply with this error open**. Checks reports it until one of the two has another ID. An LRU can have an ID of its own only because the interface allows it. If it did not, you would need a new revision of the interface that does.
 
-Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus that carries this message." and "Published but no LRU subscribes."
+Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus that carries this message." and "Published but no LRU is a receiver of it."
 
 A source that comes in at the wrong port is not delivered either. With ADC-S on CAN-A and CAN2 of FCC-1 not wired, Checks reports: "FCC-1 takes it for Air data 2 at CAN2 only, and it would arrive at CAN1, on CAN-A. Wire CAN2 of FCC-1 to CAN-A."
 
@@ -132,7 +133,7 @@ On the **LRUs** screen, open ADC-C and set its port CAN1 to **Not wired**. Nothi
 
 - For the LRU: "ADC-C publishes but is on no bus that carries this message."
 - For its transmission: "ICD-PHY-0402 puts it on CAN-B, where ADC-C cannot transmit." and "ICD-PHY-0402 is sent through CAN1, which is not wired to its bus."
-- For each receiver: "FCC-2 subscribes and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B." and "FCC-3 subscribes and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B."
+- For each receiver: "FCC-2 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B." and "FCC-3 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B."
 
 FCC-2 has lost **Air data 2** and still has **Air data 1** from ADC-L. FCC-3 has lost **Air data 1** and still has **Air data 2** from ADC-R. FCC-1 and FCC-4 do not read ADC-C, so nothing is said about them.
 
