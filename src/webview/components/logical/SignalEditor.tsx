@@ -9,8 +9,8 @@ import { Ask } from './Ask';
 import { SignalChange, wayText } from './SignalChange';
 import { applied, leaving } from '../../lib/openEdits';
 
-/** The box of the form for each field that a link can ask for. */
-const LINKED: Record<string, string> = { latencyMs: 'latencyMs', endToEndMs: 'endToEndMs', type: 'type', unit: 'unit', range: 'min', resolution: 'resolution', rate: 'rateHz', values: 'enumValues' };
+/** How the box of each linked field begins. The last five are those of lib/eligibility.ts. */
+const LINKED: Record<string, string> = { latencyMs: 'Specified delay', endToEndMs: 'End-to-end limit', type: 'Type', unit: 'Unit', range: 'Minimum', resolution: 'Resolution', rate: 'Update rate', values: 'Enumeration values' };
 
 /**
  * Edits, replaces or deletes a signal. Which of the first two depends on whether it is committed. `onMoved` is told where
@@ -32,14 +32,15 @@ export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', 
     asker.current?.focus();
   };
   const way = fixed ? 'replace' : 'edit';
-  // A link to one field of the signal opens the form at its box.
+  // A link to the specified delay or the end-to-end limit opens the form at that box.
   const route = useRoute();
   const bar = useRef<HTMLDivElement>(null);
   const wanted = route.screen === 'signals' && route.param === s.id && !s.retiredBy ? LINKED[route.target?.field ?? ''] : undefined;
   useEffect(() => { if (wanted) setOpen(way); }, [route]);
   useEffect(() => {
     if (!wanted || open !== way) return;
-    const box = bar.current?.querySelector<HTMLElement>(`[data-field="${wanted}"]`);
+    const box = wanted === LINKED.values ? bar.current?.querySelector<HTMLElement>('[data-field="enumValues"]')
+      : [...(bar.current?.querySelectorAll('label') ?? [])].find((l) => l.textContent?.startsWith(wanted))?.querySelector<HTMLElement>('input, select');
     box?.scrollIntoView?.({ block: 'center' });
     box?.focus();
   }, [route, open]);

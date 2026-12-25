@@ -17,7 +17,7 @@ export const ABOUT: ScreenEntry = { id: 'philosophy', label: 'Philosophy' };
 
 export const GROUPS: ScreenGroup[] = [
   {
-    id: 'descriptions', label: 'Descriptions', screens: [],
+    id: 'descriptions', label: 'Descriptions', screens: [{ id: 'descriptions', label: 'LRU descriptions' }],
     parts: [{ label: 'LRU types', screen: 'devices', show: 'types', record: 'type' }, { label: 'Interfaces', screen: 'devices', show: 'interfaces', record: 'interface' }],
   },
   {

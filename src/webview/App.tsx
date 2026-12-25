@@ -29,6 +29,7 @@ import { Changes } from './screens/Changes';
 import { Checks } from './screens/Checks';
 import { Code } from './screens/Code';
 import { Connectors } from './screens/Connectors';
+import { Descriptions } from './screens/Descriptions';
 import { Devices } from './screens/Devices';
 import { Health } from './screens/Health';
 import { Io } from './screens/Io';
@@ -51,7 +52,7 @@ export interface ScreenProps {
 
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
   philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Io, analog: Io,
-  connectors: Connectors, topology: Topology, routing: Routing, timing: Timing, software: Software,
+  connectors: Connectors, descriptions: Descriptions, topology: Topology, routing: Routing, timing: Timing, software: Software,
   code: Code, health: Health, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };
 

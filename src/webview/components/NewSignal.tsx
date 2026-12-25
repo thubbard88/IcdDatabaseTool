@@ -97,7 +97,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
           )}
           <label className="field">
             <span>Type</span>
-            <select data-field="type" value={form.type} autoFocus={fixedName !== undefined} onChange={(e) => set({ type: e.target.value as Signal['type'] })}>
+            <select value={form.type} autoFocus={fixedName !== undefined} onChange={(e) => set({ type: e.target.value as Signal['type'] })}>
               {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
@@ -152,7 +152,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
         <div className="new-signal-grid">
           <label className="field">
             <span>Sent</span>
-            <select data-field="update" value={form.update} onChange={(e) => set({ update: e.target.value as SignalForm['update'] })}>
+            <select value={form.update} onChange={(e) => set({ update: e.target.value as SignalForm['update'] })}>
               <option value="periodic">At a fixed rate</option>
               <option value="change">On change</option>
             </select>

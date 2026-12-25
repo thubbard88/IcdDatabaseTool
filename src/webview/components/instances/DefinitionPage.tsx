@@ -3,12 +3,12 @@ import { connectionsOf } from '../../lib/connections';
 import { frameAddress, frameName } from '../../lib/frames';
 import { adoptionOf } from '../../lib/instances/adoption';
 import type { AnyRevision } from '../../lib/instances/edit';
-import { at, ownValue, sampleOf, type FrameText } from '../../lib/instances/sharedEdit';
+import { at as boxOf, ownValue, sampleOf } from '../../lib/instances/sharedEdit';
 import type { DefinitionRevision, FrameAssignment, InstanceDesign, MessageDefinition, PublishedMessage, Transmission } from '../../lib/instances/types';
 import { configurable, deviceName, deviceOf, effectiveFrame, notPermitted } from '../../lib/instances/values';
 import { byInterface, upgradeWaits } from '../../lib/instances/move';
 import type { InstanceView } from '../../lib/instances/view';
-import { Go } from '../../lib/router';
+import { Go, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { upgradable } from '../../lib/upgradeLrus';
 import { beginUpgrade } from '../../lib/upgradeLrusSession';
@@ -17,8 +17,7 @@ import type { Project } from '../../model/types';
 import { leaving } from '../../lib/openEdits';
 import { Panel } from '../ui';
 import { DefinitionForm } from './DefinitionForm';
-import type { Target } from '../../lib/router';
-import { focusHere } from '../useArrival';
+import { askedField } from './askedField';
 import { InstallationValues } from './InstallationValues';
 import { MoveReview } from './MoveReview';
 import { NextSteps } from './NextSteps';
@@ -29,18 +28,18 @@ import './instances.css';
 const nameOf = (d: InstanceDesign, m: PublishedMessage) => (m.publisher ? deviceName(d, m.publisher) : m.id);
 
 /** A message that several LRUs send: its revisions, who sends it and how, and what they share. */
-export function DefinitionPage({ view, definition, messageId, revisionId, onRevision, onInstance, onGone, asked: link }: {
+export function DefinitionPage({ view, definition, messageId, revisionId, asked: link, onRevision, onInstance, onGone }: {
   view: InstanceView;
   definition: MessageDefinition;
   /** The instance that was asked for. Its revision is shown first. */
   messageId?: string;
+  /** A link to something that the revision does not state. */
+  asked?: Target;
   /** The revision on show, when the caller keeps it. */
   revisionId?: string;
   onRevision?: (id: string) => void;
   onInstance?: (messageId: string) => void;
   onGone?: () => void;
-  /** A link to one box of a frame of this definition. */
-  asked?: Target;
 }) {
   const d = view.design;
   const { project, opening, source } = useProject();
@@ -51,16 +50,14 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
   const line = useRef<HTMLParagraphElement>(null);
   const asked = d.messages.find((m) => m.id === messageId)?.definition;
   const r = revisions.find((x) => x.id === (onRevision ? revisionId : picked)) ?? revisions.find((x) => x.id === asked) ?? revisions[revisions.length - 1];
-  // Such a link opens the form at that box. A released revision has none.
-  const form = useRef<HTMLDivElement>(null);
-  const editable = link && r?.state === 'working' ? r.id : undefined;
-  useEffect(() => { if (editable) setOpen({ what: 'all', id: editable }); }, [link]);
+  const missing = r && askedField(d, r, link, project);
+  const note = useRef<HTMLParagraphElement>(null);
+  // Where there is a box for it, the form opens at it. Where there is none, the page says what is not stated.
   useEffect(() => {
-    if (!link?.box || !link.packing || open?.id !== editable) return;
-    const el = form.current?.querySelector<HTMLElement>(`[data-box="${at(link.packing, link.box as keyof FrameText)}"]`);
-    el?.scrollIntoView?.({ block: 'center' });
-    return focusHere(el);
-  }, [link, open]);
+    if (!missing) return;
+    if (missing.box) setOpen({ what: 'all', id: r.id });
+    else note.current?.focus();
+  }, [link]);
   if (!r) return null;
   const installed = d.messages.filter((m) => m.definition === r.id);
   const all = d.messages.filter((m) => revisions.some((x) => x.id === m.definition));
@@ -86,6 +83,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
         {r.description && <p className="lede">{r.description}</p>}
       </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
+      {missing && !missing.box && <p ref={note} tabIndex={-1} className="callout warn" role="status">{missing.said}</p>}
       <Panel title="Revisions" note={plural(revisions.length, 'revision')} actions={!adoptionOf(d, r.id) && upgradable(d).includes(definition) && <button type="button" className="btn" title="A new revision, the interfaces and the LRUs, as one edit" onClick={guide}>Upgrade step by step</button>}>
         <Revisions view={view} owner={definition} selected={r.id} onSelect={(id) => leave(() => select(id))} onEdit={(id) => { if (!editing || id !== r.id) leave(() => { select(id); setOpen({ what: 'all', id }); }); }} onGone={onGone} uses={uses} />
       </Panel>
@@ -94,9 +92,9 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
         title={`What ${r.name} ${r.label} is`} note={<RevisionState revision={r} />}
         actions={r.state === 'working' && !editing && <button type="button" className="btn" onClick={() => leave(() => { setSaid(''); setOpen({ what: 'all', id: r.id }); })}>{installed.length > 1 ? `Edit for all ${installed.length}` : 'Edit'}</button>}
       >
-        <div ref={form}>{editing
-          ? <DefinitionForm key={r.id} view={view} revision={r} installations={installed.length} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} />
-          : <Content d={d} revision={r} />}</div>
+        {editing
+          ? <DefinitionForm key={`${r.id} ${missing?.box ?? ''}`} view={view} revision={r} installations={installed.length} arrive={missing?.box && boxOf(...missing.box)} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} />
+          : <Content d={d} revision={r} />}
       </Panel>
       <Panel
         title="Sent by" note={plural(installed.length, 'installation')}

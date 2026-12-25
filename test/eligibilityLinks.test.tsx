@@ -24,13 +24,15 @@ function followed(p: Project, field: Field): Element {
 
 describe('the link of a missing item', () => {
   it.each<[Field, string, Partial<Signal>, string]>([
-    ['unit', NUMBER, { unit: undefined }, 'unit'],
-    ['range', NUMBER, { min: undefined, max: undefined, range: undefined }, 'min'],
-    ['resolution', NUMBER, { resolution: undefined }, 'resolution'],
-    ['rate', NUMBER, { rateHz: undefined }, 'rateHz'],
+    ['unit', NUMBER, { unit: undefined }, 'Unit'],
+    ['range', NUMBER, { min: undefined, max: undefined, range: undefined }, 'Minimum'],
+    ['resolution', NUMBER, { resolution: undefined }, 'Resolution'],
+    ['rate', NUMBER, { rateHz: undefined }, 'Update rate'],
     ['values', STATE, { enumValues: undefined }, 'enumValues'],
   ].filter(([field]) => field !== 'unit') as [Field, string, Partial<Signal>, string][])('puts the focus on the %s of the signal', (field, id, x, on) => {
-    expect(followed(signal(sent('CAN'), id, x), field).closest(`[data-field="${on}"]`)).not.toBeNull();
+    const got = followed(signal(sent('CAN'), id, x), field);
+    // The values have a box of their own, the others are told apart by their label.
+    expect(on === 'enumValues' ? got.closest('[data-field="enumValues"]') !== null : got.closest('label')?.textContent?.startsWith(on)).toBe(true);
   });
   it.each<[Field, Partial<Frame>]>([['address', { address: '' }], ['payload', { payloadBytes: undefined }]])('puts the focus on the %s of the frame', (field, x) => {
     const got = followed(frames(sent('CAN'), x), field);
@@ -47,6 +49,6 @@ describe('the link of a missing item', () => {
     const at = definitionState(q, revision, packingsOf(q, revision)[0]).missing.find((x) => x.field === 'address')!.at;
     navigate(at.screen, at.param, at.target);
     render(<ProjectProvider initial={q}><Shell /></ProjectProvider>);
-    expect(document.activeElement!.closest('[data-box*="address"]')).not.toBeNull();
+    expect(document.activeElement!.closest('label')?.textContent).toMatch(/label|ID/i);
   });
 });
