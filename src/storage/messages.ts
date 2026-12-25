@@ -1,4 +1,5 @@
 import type { Project } from '../model/types';
+import type { Delta } from './delta';
 import type { Sent } from './records';
 
 /** Where a project is kept, beside its whole label: the short name, and the kind of storage. */
@@ -22,6 +23,23 @@ export interface PageAddress {
  * be taken for one about that. `version` counts edits in the
  * webview; `base` is the stored revision they were made on.
  */
+/**
+ * What a page that is cut off from its extension host hands to the one that came after it. It cannot post to that one, so it
+ * goes in a command link, which the editor itself follows: see extension/alive.ts.
+ */
+export interface Handover {
+  /** The run of the extension that made the page. */
+  run: string;
+  /** Where the project is kept, as the page was told. */
+  folder?: string;
+  /** Revision that unsaved edits were made on, the project it is, and what differs from it. No `changes`: nothing unsaved. */
+  base: string;
+  stored?: Sent;
+  changes?: Delta;
+  /** What a guided workflow was adding: as in `signalDraft`. */
+  adding?: string;
+}
+
 export type ToHost =
   | { type: 'ready' }
   | { type: 'save'; session: number; version: number; base: string; project: Sent }

@@ -18,6 +18,12 @@ it('allows its one script by a nonce that is new for every page and does not com
   expect(new Set(seen).size).toBe(20);
   expect(random).not.toHaveBeenCalled();
 });
+it('tells a page which run made it, and lets it read the file of that run', () => {
+  const html = workbenchPage('https://csp.example', (name) => `https://asset.example/${name}`, { id: '0badc0de', mark: 'https://host.example/alive' });
+  expect(html).toContain('<meta name="icd-run" content="0badc0de" data-mark="https://host.example/alive" data-control="https://asset.example/index.css">');
+  expect(html).toContain('connect-src https://csp.example');
+  expect(page()).not.toContain('connect-src');
+});
 it('loads the script and styles, and nothing else from elsewhere', () => {
   expect(page()).toContain('src="https://asset.example/index.js"');
   expect(page()).toContain('href="https://asset.example/index.css"');
