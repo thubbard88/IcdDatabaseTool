@@ -213,7 +213,7 @@ const offers = (p: Project, definition: string): { output: InterfaceOutput; prot
   })));
 
 /** A protocol as a bus, for the rules that ask a bus for it, where a description has none. */
-export const asBus = (protocol: string): Bus => ({ name: protocol, id: protocol, protocol, kind: protocol, settings: [], color: '', fill: '', diagram: { kind: 'link', route: 'straight' } });
+export const asBus = (protocol: string): Bus => ({ name: protocol, id: protocol, protocol, kind: protocol, settings: [['Identifier length', '29-bit']], color: '', fill: '', diagram: { kind: 'link', route: 'straight' } });
 const onlyChannels = (protocols: string[]) => protocols.length > 0 && protocols.every((x) => carriesChannels({ protocol: x }));
 
 /**
