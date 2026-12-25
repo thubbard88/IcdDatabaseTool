@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
-import { navigate } from '../src/webview/lib/router';
+import { currentRoute, navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { ADAHRS, CAS, described, installed } from './lruFirstFixture';
@@ -12,7 +12,7 @@ import { fromFiles, toFiles } from './present';
 
 const saved = (p: Project) => named(fromFiles(toFiles(p)));
 const show = (p: Project, ...to: Parameters<typeof navigate>) => { act(() => navigate(...to)); return render(<ProjectProvider initial={p}><Shell /></ProjectProvider>); };
-const open = (p: Project, tab?: string) => show(p, 'descriptions', undefined, { type: ADAHRS, ...(tab ? { tab } : {}) });
+const open = (p: Project, tab = 'overview') => show(p, 'descriptions', undefined, { type: ADAHRS, tab });
 const main = () => within(screen.getByRole('main', { hidden: false }).querySelector<HTMLElement>('.desc-main')!);
 const tile = (label: string) => [...document.querySelectorAll('.desc-tiles .stat')].find((x) => x.querySelector('.label')!.textContent === label)!.querySelector('.value')!.textContent;
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -67,6 +67,13 @@ describe('a description with no aircraft', () => {
     expect(within(signals).getByText('[Mach]').closest('tr')!.textContent).toContain('no unit is stated');
   });
 
+  it('gives the bit positions of a field once, whatever its note says of them', () => {
+    open(described(), 'sends');
+    const words = within(screen.getByRole('region', { name: 'Port A429-TX1' })).getByRole('table', { name: 'Words of ARINC 429' });
+    expect(words.textContent).toContain('Label bits 1–8');
+    expect(words.textContent).not.toContain('bits 0–7');
+  });
+
   it('names what comes with the installed LRU once', () => {
     open(described());
     expect(main().getAllByText(/Wait for the bus, receivers and end-to-end delay/)).toHaveLength(1);
@@ -82,6 +89,10 @@ describe('what is missing', () => {
     expect(tile('Definitions complete')).toBe('1 of 2');
     fireEvent.click(within(table('Definition complete')).getByRole('link', { name: `${s.name} has no range` }));
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Minimum' }));
+    // And back to the section the link was in.
+    press('Back to the description');
+    expect(currentRoute()).toMatchObject({ screen: 'descriptions', target: { type: ADAHRS, tab: 'sends' } });
+    expect(screen.getByRole('heading', { name: 'Sends', level: 2 })).toBeTruthy();
   });
 
   it('opens the form of the definition at the ID of a frame', () => {
@@ -116,13 +127,13 @@ describe('editing what there is', () => {
     expect((screen.getByLabelText('Part number') as HTMLInputElement).value).toBe('AH-200');
   });
 
-  it('does not edit a released revision, and says why', () => {
+  it('does not edit a released revision, and offers a new one', () => {
     const p = described();
     p.records!.interfaces[0].revisions[0].state = 'released';
     open(p);
-    const edit = screen.getByRole('button', { name: 'Edit what it sends and needs' }) as HTMLButtonElement;
-    expect(edit.disabled).toBe(true);
-    expect(document.getElementById(edit.getAttribute('aria-describedby')!)!.textContent).toMatch(/released/);
+    press('Change the specification, under Revisions');
+    expect(screen.queryByRole('button', { name: /^Edit 1/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^New revision from/ })).toBeTruthy();
   });
 
   it('cannot delete a part that LRUs are of, and says why', () => {

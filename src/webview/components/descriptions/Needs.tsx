@@ -31,7 +31,8 @@ export function Needs({ view, revision: r }: { view: InstanceView; revision: Int
   const done = (text: string) => { applied(NEED_EDIT); setDoing(undefined); setSaid(text); };
   /** Where no LRU is installed from the revision, there is nothing to preview. */
   const apply = (change: (inputs: InterfaceInput[]) => InterfaceInput[], text: string) => {
-    const edit: Edit = (design, newId) => editInterface(design, r.id, (c) => ({ ...c, inputs: change(c.inputs) }), newId);
+    // A copy each time: the edit names a new part, and it runs once for the preview and once again.
+    const edit: Edit = (design, newId) => editInterface(design, r.id, (c) => ({ ...c, inputs: structuredClone(change(c.inputs)) }), newId);
     if (installed) return setDoing({ what: 'preview', edit, said: text });
     const result = view.run(edit);
     setFailed(result.problems);
