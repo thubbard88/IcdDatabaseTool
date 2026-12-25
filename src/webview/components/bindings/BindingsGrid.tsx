@@ -23,8 +23,8 @@ interface Props {
   cellOf: (row: ValueRow, column: Column) => Cell;
   /** By the key of a column, what the configuration that is shown says of it: "Runs here" or "Records". */
   marks?: Record<string, string>;
-  /** The values that each column is open on. */
-  openCount: (column: Column) => number;
+  /** The values that each column is open on, where its head counts them. */
+  openCount: (column: Column) => number | undefined;
   read: (row: ValueRow, column: Column, field: string) => string;
   chosen?: At;
   onChoose: (at: At) => void;
@@ -95,7 +95,7 @@ export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, 
                 {c.name} {c.mark && <span className="bd-mark">{c.mark}</span>}
                 {marks?.[c.key] && <span className="bd-mark runs">{marks[c.key]}</span>}
                 {c.apart && <Hint of={HINTS.apartColumn} />}
-                {c.needed && <span className="bd-count">{openCount(c)} unbound</span>}
+                {openCount(c) !== undefined && <span className="bd-count">{openCount(c)} unbound</span>}
               </th>
             ))}
           </tr>

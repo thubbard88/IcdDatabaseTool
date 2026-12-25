@@ -62,3 +62,21 @@
 .bd-aside li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .bd-group .row { flex-wrap: wrap; }
 .bd-group select { max-width: 100%; }
+/* The result line, the check, and the preview. */
+.bd-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0; padding: 8px 12px; border: 1px solid var(--line-strong); border-left-width: 3px; border-radius: 4px; background: var(--panel); }
+.bd-result.ready { border-left-color: var(--ok); }
+.bd-result.not-ready { border-left-color: var(--warn); }
+.bd-result p { flex: 1 1 260px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bd-result.ready p > :first-child, .bd-result.ready strong { color: var(--ok); }
+.bd-result.not-ready p > :first-child, .bd-result.not-ready strong { color: var(--warn); }
+.bd-step { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.bd-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.bd-finding { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.bd-finding > span { flex: 1 1 240px; min-width: 0; }
+.bd-level { font-weight: 600; }
+.bd-level.error, .bd-level.warning { color: var(--warn); }
+.bd-level.note, .bd-level.not-checked { color: var(--muted); }
+.bd-chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.bd-node { flex: 1 1 160px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 4px; overflow-wrap: anywhere; }
+.bd-node-title { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.bd-arrow { align-self: center; color: var(--accent); }

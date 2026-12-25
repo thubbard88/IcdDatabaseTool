@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { Column } from '../../lib/bindings/columns';
 import { allTargets } from '../../lib/bindings/data';
 import { leaving } from '../../lib/openEdits';
@@ -7,9 +6,12 @@ import { Chip } from '../ui';
 import { TargetManager } from './TargetManager';
 
 /** Which columns are shown, and the targets they are of. */
-export function TargetBar({ columns, hidden, onHidden }: { columns: Column[]; hidden: string[]; onHidden: (keys: string[]) => void }) {
+export function TargetBar({ columns, hidden, onHidden, open, onOpen: setOpen }: {
+  columns: Column[]; hidden: string[]; onHidden: (keys: string[]) => void;
+  /** The panel that is open below the bar. */
+  open?: 'manage' | 'add'; onOpen: (open?: 'manage' | 'add') => void;
+}) {
   const { project: p } = useProject();
-  const [open, setOpen] = useState<'manage' | 'add'>();
   if (p.integrationNewer !== undefined) return <p className="callout warn bd-whole">Targets and signal bindings were made by a newer version of ICD Workbench, and only what the design holds is shown. Update the extension.</p>;
   /** What closes the panel asks first, while a new target is half typed. */
   const show = (next?: 'manage' | 'add') => leaving(() => setOpen(next), 'add-target');

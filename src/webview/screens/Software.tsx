@@ -3,6 +3,10 @@ import type { ScreenProps } from '../App';
 import { BindingInspector } from '../components/bindings/BindingInspector';
 import { BindingsGrid, type At } from '../components/bindings/BindingsGrid';
 import { SetAside } from '../components/bindings/SetAside';
+import { CheckList } from '../components/bindings/CheckList';
+import { ConnectionPreview } from '../components/bindings/ConnectionPreview';
+import { ExportPlan } from '../components/bindings/ExportPlan';
+import { ResultLine } from '../components/bindings/ResultLine';
 import { ConfigurationPicker } from '../components/bindings/ConfigurationPicker';
 import { KeyPicker, type Asked } from '../components/bindings/KeyPicker';
 import { TargetBar } from '../components/bindings/TargetBar';
@@ -13,14 +17,18 @@ import { Hint } from '../components/Hint';
 import { UntilChecked } from '../components/UntilChecked';
 import { useArrival, focusHere } from '../components/useArrival';
 import { ChipGroup, Columns, Page, PageHead, Panel, PickOne } from '../components/ui';
-import { cellsOf, type Cell } from '../lib/bindings/cells';
+import { cellsOf, runOf, type Cell } from '../lib/bindings/cells';
 import { columnMarks } from '../lib/bindings/configurations';
 import { columnsOf, FLIGHT_SOFTWARE, SIMULATION, type Column } from '../lib/bindings/columns';
+import { valueOf } from '../lib/bindings/bound';
+import { leadOf } from '../lib/bindings/findings';
 import { enterCell } from '../lib/bindings/quickEntry';
+import type { Diagnostic } from '../lib/bindings/resolve';
+import { resolvedFor } from '../lib/bindings/resolved';
 import { valueRows, type ValueRow } from '../lib/bindings/rows';
 import { HINTS } from '../lib/hints';
 import { useNarrow } from '../lib/panel';
-import { Go, showRecord, useRoute, type Route } from '../lib/router';
+import { Go, navigate, showRecord, useRoute, type Route } from '../lib/router';
 import { list } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
@@ -43,7 +51,9 @@ export function Software({ param, target }: ScreenProps) {
   const { project, update } = useProject();
   // The address is a device, or "device~signal" to arrive at one signal's row. `target` names the message where the LRU has the signal from several sources.
   const [paramDevice, focusSignal] = (param ?? '').split('~');
-  const [picked, setDevice] = useState(paramDevice);
+  // Without one in the address, the LRU that was looked at, so that coming back from Routing shows it again.
+  const [lastDevice, keepDevice] = useView<string>('software/device', '');
+  const [picked, setDevice] = useState(paramDevice || (project.devices.some((d) => d.id === lastDevice) ? lastDevice : ''));
   const [lastParam, setLastParam] = useState(paramDevice);
   if (paramDevice !== lastParam) {
     setLastParam(paramDevice);
@@ -57,6 +67,7 @@ export function Software({ param, target }: ScreenProps) {
   const known = project.devices.some((d) => d.id === picked);
   // Without a choice the first device is shown. One that was asked for and is not there is reported instead.
   const device = known ? picked : picked ? '' : project.devices[0]?.id ?? '';
+  useEffect(() => { if (device && device !== lastDevice) keepDevice(device); }, [device, lastDevice, keepDevice]);
 
   const rows = useMemo(() => valueRows(project, device), [project, device]);
   const all = useMemo(() => columnsOf(project), [project]);
@@ -66,13 +77,15 @@ export function Software({ param, target }: ScreenProps) {
     () => all.filter((c) => !hidden.includes(c.key) && (c.shown(project) || (c.key === SIMULATION.key && chosen?.col === c.key))),
     [all, hidden, project, chosen?.col],
   );
-  const cells = useMemo(() => cellsOf(project, device, rows, all), [project, device, rows, all]);
-  const cellOf = (row: ValueRow, column: Column): Cell => cells.get(row.key)![all.indexOf(column)];
-  const unbound = (row: ValueRow) => all.some((c) => c.needed && cellOf(row, c).state === 'needed');
-  const listed = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.unbound || unbound(r) || r.key === kept));
-
   const [configuration] = useConfiguration();
   const lru = project.devices.find((d) => d.id === device);
+  // Worked out once for each version of the project and configuration, not at each key.
+  const resolved = configuration && project.integrationNewer === undefined ? resolvedFor(project, configuration.id) : undefined;
+  const run = useMemo(() => resolved && runOf(resolved, lru?.uid ?? device), [resolved, lru, device]);
+  const cells = useMemo(() => cellsOf(project, device, rows, all, run), [project, device, rows, all, run]);
+  const cellOf = (row: ValueRow, column: Column): Cell => cells.get(row.key)![all.indexOf(column)];
+  const unbound = (row: ValueRow) => all.some((c) => cellOf(row, c).state === 'needed');
+  const listed = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.unbound || unbound(r) || r.key === kept));
 
   const narrow = useNarrow();
   const [drawer, setDrawer] = useState(false);
@@ -85,6 +98,15 @@ export function Software({ param, target }: ScreenProps) {
   const route = useRoute();
   const [arrived, setArrived] = useView<Route | undefined>('software/arrived', undefined);
   const [toShow, setToShow] = useState<At>();
+  const [editing, setEditing] = useState(false);
+  const [targets, setTargets] = useState<'manage' | 'add'>();
+  const [step, setStep] = useView<number>('software/step', 0);
+  const [checking, setChecking] = useView<boolean>('software/check', false);
+  const checkList = useRef<HTMLDivElement>(null);
+  const showList = () => {
+    setChecking(true);
+    requestAnimationFrame(() => { checkList.current?.scrollIntoView?.({ block: 'nearest' }); checkList.current?.focus(); });
+  };
   useEffect(() => {
     if (!focusSignal || device !== paramDevice || arrived === route) return;
     const row = rows.find((r) => r.signal.id === focusSignal && r.messages.some((m) => m.id === target?.message)) ?? rows.find((r) => r.signal.id === focusSignal);
@@ -130,6 +152,34 @@ export function Software({ param, target }: ScreenProps) {
     cellNode({ row: asked.row.key, col: asked.column.key })?.focus();
   };
 
+  /** To where what was found is mended. */
+  const resolveIt = (d: Diagnostic) => {
+    const where = leadOf(project, d);
+    if (where === 'configuration') return setEditing(true);
+    if (where === 'target') return setTargets('manage');
+    if (where === 'aside') {
+      const el = page.current?.querySelector<HTMLElement>('[aria-label="Set aside"]');
+      el?.scrollIntoView?.({ block: 'nearest' });
+      return el?.focus();
+    }
+    const of = project.devices.find((x) => (x.uid ?? x.id) === d.lru);
+    const at = of && valueRows(project, of.id).find((r) => {
+      const v = valueOf(project, r);
+      return v.signalId === d.signal && v.subscriptionId === d.subscription;
+    });
+    if (where === 'cell' && of && at) {
+      const column = all.find((c) => c.target === d.target) ?? all.find((c) => c.target === (resolved && runOf(resolved, d.lru!).target)) ?? FLIGHT_SOFTWARE;
+      if (of.id !== device) pickDevice(of.id);
+      setFilter(ALL);
+      setHidden(hidden.filter((x) => x !== column.key));
+      setChosen({ row: at.key, col: column.key });
+      return setToShow({ row: at.key, col: column.key });
+    }
+    // Routing: the message of the value, or the realization that has the frame or channel.
+    const holds = project.realizations.find((r) => r.frames.some((f) => f.id === d.record) || r.channels?.some((c) => c.id === d.record));
+    navigate('routing', at?.messages[0].id ?? holds?.messageId, holds ? { realization: holds.id } : undefined);
+  };
+
   const open = openVariables(project, device);
   const from = (m: Message) => sourceOf(project, m.id) ?? m.id;
   /** Sources that all of them can be from, for one button instead of one for each. */
@@ -155,7 +205,13 @@ export function Software({ param, target }: ScreenProps) {
       title="Signal bindings"
       lede="For one LRU, every value it sends or receives, and what software calls it. The list of values comes from Routing; the names belong to this LRU alone."
     >
-      <ConfigurationPicker device={device} />
+      <ConfigurationPicker device={device} editing={editing} onEditing={setEditing} />
+      {device && (
+        <div className="bd-actions">
+          <button type="button" className="btn primary" disabled={!resolved} aria-expanded={checking && !!resolved} onClick={() => (checking ? setChecking(false) : showList())}>Check connections</button>
+          <ExportPlan configuration={configuration} onSaid={setStatus} />
+        </div>
+      )}
     </PageHead>
   );
   if (!device) {
@@ -192,6 +248,11 @@ export function Software({ param, target }: ScreenProps) {
           <div className="row">{together.map((m) => <button key={m.id} type="button" className="btn" onClick={() => give(open, m)}>All are from {from(m)}</button>)}</div>
         </section>
       )}
+      {checking && resolved && (
+        <div ref={checkList} tabIndex={-1} role="region" aria-label="Check connections">
+          <CheckList project={project} diagnostics={resolved.diagnostics} onResolve={resolveIt} onClose={() => setChecking(false)} />
+        </div>
+      )}
       {asked && <KeyPicker asked={asked} columns={all} onAnswer={answered} />}
       <Panel title={device} note={<span>{rows.length === 1 ? '1 value' : `${rows.length} values`}</span>}>
         {rows.length === 0 ? (
@@ -204,7 +265,7 @@ export function Software({ param, target }: ScreenProps) {
         ) : (
           <BindingsGrid
             device={device} rows={listed} columns={columns} cellOf={cellOf} marks={columnMarks(configuration, lru?.uid ?? device)}
-            openCount={(c) => rows.filter((r) => cellOf(r, c).state === 'needed').length}
+            openCount={(c) => ((run ? c.target === run.target : c.needed) ? rows.filter((r) => cellOf(r, c).state === 'needed').length : undefined)}
             read={(r, c, f) => c.read(project, r, f)}
             chosen={chosen} onChoose={setChosen}
             onCommit={enter}
@@ -212,6 +273,7 @@ export function Software({ param, target }: ScreenProps) {
           />
         )}
       </Panel>
+      <ConnectionPreview key={chosen?.row} project={project} resolved={resolved} configuration={configuration} row={row} />
       {/* Variables whose source is gone are listed here too, when that comes (lib/sources.ts lostVariables). */}
       <SetAside target={target} />
       <div ref={files} tabIndex={-1}>
@@ -250,8 +312,9 @@ export function Software({ param, target }: ScreenProps) {
         <label className="row"><input type="checkbox" checked={filter.unbound} onChange={(e) => { setKept(undefined); setFilter({ ...filter, unbound: e.target.checked }); }} /> Unbound only</label>
         {narrow && <button type="button" className="btn" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>Properties</button>}
         {status && <span role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
-        <TargetBar columns={all} hidden={hidden} onHidden={setHidden} />
+        <TargetBar columns={all} hidden={hidden} onHidden={setHidden} open={targets} onOpen={setTargets} />
       </div>
+      {project.integrationNewer === undefined && <ResultLine diagnostics={resolved?.diagnostics} at={step} onStep={setStep} onResolve={resolveIt} onList={showList} />}
       <div ref={page}>
         {narrow ? (
           <>
