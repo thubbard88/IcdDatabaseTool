@@ -27,6 +27,7 @@ import { useProject } from '../model/store';
 import type { Revision } from '../model/types';
 import { useUnapplied } from '../components/Unapplied';
 import { UntilChecked } from '../components/UntilChecked';
+import { Editing, useReadOnly } from '../components/readOnly/Editing';
 
 export { nextRevision };
 
@@ -34,6 +35,7 @@ const heading = { fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase
 const when = (iso: string | undefined) => (iso ? moment(iso) : 'date not recorded');
 
 export function Changes({ param }: ScreenProps) {
+  const readOnly = useReadOnly();
   const { project, saved, update, settle, saving, review, setReview } = useProject();
   // Typing the message makes a new project on every key. What was reviewed did not change, so it is not worked out again.
   const reviewed = useMemo(() => project, [project.committed, project.history, ...DESIGN_KEYS.map((k) => project[k])]);
@@ -195,7 +197,7 @@ export function Changes({ param }: ScreenProps) {
                 <div className="stack" style={{ gap: 14 }}>
                   <label className="field">
                     <span>Change message, required: what changed and why</span>
-                    <textarea rows={3} value={message} aria-invalid={!!error} aria-describedby={error ? 'commit-error' : undefined}
+                    <textarea rows={3} readOnly={!!readOnly} title={readOnly} value={message} aria-invalid={!!error} aria-describedby={error ? 'commit-error' : undefined}
                       onChange={(e) => { setMessage(e.target.value); if (error) setError(''); }} />
                   </label>
                   <p className="muted" style={{ fontSize: 13 }}>What you type is kept when you save. It does not count as a change to the design.</p>
@@ -204,14 +206,15 @@ export function Changes({ param }: ScreenProps) {
                     <NameField label="Author, required" you={you} style={{ flex: '1 1 160px' }} onEdit={() => setError('')} />
                     <label className="field" style={{ flex: '1 1 160px' }}>
                       <span>Change request, if there is one</span>
-                      <input className="mono" value={request} onChange={(e) => setRequest(e.target.value)} />
+                      <input className="mono" readOnly={!!readOnly} title={readOnly} value={request} onChange={(e) => setRequest(e.target.value)} />
                     </label>
-                    <button type="button" className="btn" disabled={!selected.length || !!asking} onClick={() => ask('discard')}>Discard selected</button>
-                    <UntilChecked><button type="button" className="btn primary" disabled={!selected.length || !!asking || saving} aria-describedby="commit-lasts" onClick={() => ask('commit')}>Commit {plural(count, 'change')}</button></UntilChecked>
+                    <Editing><button type="button" className="btn" disabled={!selected.length || !!asking} onClick={() => ask('discard')}>Discard selected</button></Editing>
+                    {!readOnly && <UntilChecked><button type="button" className="btn primary" disabled={!selected.length || !!asking || saving} aria-describedby="commit-lasts" onClick={() => ask('commit')}>Commit {plural(count, 'change')}</button></UntilChecked>}
                   </div>
                   <div className="muted" style={{ fontSize: 13 }}>{count === total ? total === 1 ? 'The one change is selected.' : `All ${total} changes selected.` : `${count} of ${total} changes selected.`}{others.length > 0 && ` Includes changes last saved by ${list(others)}.`}</div>
-                  <p id="commit-lasts" className="muted" style={{ fontSize: 13 }}>Commit saves the project at once, with every unsaved edit in it. It cannot be undone.</p>
-                  {asking && (
+                  {readOnly && <p className="warn" style={{ fontSize: 13 }}>Nothing can be committed or discarded here. {readOnly}</p>}
+                  {!readOnly && <p id="commit-lasts" className="muted" style={{ fontSize: 13 }}>Commit saves the project at once, with every unsaved edit in it. It cannot be undone.</p>}
+                  {asking && !readOnly && (
                     <div className="callout warn" role="alertdialog" aria-label={`Confirm ${asking.how}`}>
                       {also.length > 0 && (
                         <>

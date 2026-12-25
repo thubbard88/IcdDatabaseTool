@@ -8,6 +8,7 @@ import { rowProps, useRows } from '../inspector/rows';
 import type { Message, Signal } from '../../model/types';
 import { ChangeMany } from './ChangeMany';
 import './values.css';
+import { Editing } from '../readOnly/Editing';
 
 const TONE = { meets: 'ok', fails: 'error', unknown: 'muted' } as const;
 
@@ -32,8 +33,8 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <h2>Logical layer · signal requirements</h2>
         <div className="row">
-          {signals.length > 1 && <button type="button" className="msg-btn plain" aria-expanded={many} onClick={() => leaving(() => { pick(); setMany(!many); }, 'many', 'sent', 'signal')}>Change several signals</button>}
-          <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: message.id }, { messageId: message.id })}>Add signal from catalogue</button>
+          <Editing>{signals.length > 1 && <button type="button" className="msg-btn plain" aria-expanded={many} onClick={() => leaving(() => { pick(); setMany(!many); }, 'many', 'sent', 'signal')}>Change several signals</button>}
+          <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: message.id }, { messageId: message.id })}>Add signal from catalogue</button></Editing>
         </div>
       </div>
       <p style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10, maxWidth: 760 }}>
@@ -68,7 +69,7 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
                     <div>{s.name}</div>
                     <div className="mono muted" style={{ fontWeight: 400 }}>{s.id}</div>
                   </th>
-                  <td><button type="button" className="msg-btn accent" data-edit={s.id} aria-label={`Edit ${s.name}`} aria-expanded={s.id === open} onClick={() => leaving(() => pick(s.id === open ? undefined : s.id), 'many', 'sent', 'signal')}>Edit</button></td>
+                  <td><Editing><button type="button" className="msg-btn accent" data-edit={s.id} aria-label={`Edit ${s.name}`} aria-expanded={s.id === open} onClick={() => leaving(() => pick(s.id === open ? undefined : s.id), 'many', 'sent', 'signal')}>Edit</button></Editing></td>
                   <td>{s.type}</td>
                   <td>{s.unit}</td>
                   <td>{s.range}</td>

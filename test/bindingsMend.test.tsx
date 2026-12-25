@@ -86,7 +86,7 @@ describe('a result of the search', () => {
     }
   });
 
-  it('of a name whose value is gone leads to the names without a value of its LRU', async () => {
+  it('of a name whose value is gone leads to the names that are set aside', async () => {
     const p: Project = { ...withUnrouted, mappings: [map({ variable: 'old.cas', signalId: notThere, subscriptionId: undefined })] };
     expect(searchAll(p, 'old.cas')[0]).toMatchObject({ handled: false, screen: 'software', param: 'FCC-2', target: { show: 'lost' } });
     open(p);
@@ -94,7 +94,7 @@ describe('a result of the search', () => {
       find('old.cas');
       act(() => focused().blur());
       fireEvent.click(result('old.cas'));
-      await waitFor(() => expect(focused()).toBe(screen.getByRole('region', { name: 'Variables without a source' })));
+      await waitFor(() => expect(focused()).toBe(screen.getByRole('region', { name: 'Set aside' })));
     }
     // One that no list has, as its LRU is not there, leads where it did.
     expect(searchAll({ ...withUnrouted, mappings: [map({ device: 'FCC-9', variable: 'old.cas', signalId: notThere })] }, 'old.cas')[0]).toMatchObject({ handled: false, screen: 'signals' });
@@ -139,7 +139,7 @@ describe('copy from a like LRU and one path for several values', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /another source/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'In the paths, replace' }), { target: { value: 'CFG' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'with' }), { target: { value: 'BOTH' } });
-    expect(within(screen.getByRole('list', { name: 'Paths for several values' })).getByText(/both read and written, which Check connections warns of/)).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Names for several values' })).getByText(/both read and written, which Check connections warns of/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Apply 2 bindings' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

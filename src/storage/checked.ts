@@ -3,7 +3,7 @@ import { migrate } from './migrate';
 import { TwoFormsError } from './names';
 import { inOrder } from './order';
 import { converted } from './records';
-import { ConflictError, type ProjectRepository, type Stored } from './repository';
+import { ConflictError, type Access, type ProjectRepository, type Stored } from './repository';
 import { refusal, storeProblems } from './storable';
 import type { StoredProject } from './storedProject';
 import { describe, INSTANCE_KEYS, instanceShapeProblems, shapeProblems } from './validate';
@@ -103,8 +103,9 @@ export function checked(repository: ProjectRepository<StoredProject>): ProjectRe
     },
     ...(repository.conversion && { conversion: (project?: StoredProject) => repository.conversion!(project) }),
     ...(repository.others && { others: () => repository.others!() }),
+    ...(repository.access && { access: () => repository.access!() }),
     ...(repository.watch && {
-      watch: (onChange: (stored: Stored<StoredProject>) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void) => repository.watch!((stored) => {
+      watch: (onChange: (stored: Stored<StoredProject>) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void, onAccess?: (access: Access) => void) => repository.watch!((stored) => {
         let good: Stored<StoredProject>;
         try {
           good = accept(stored);
@@ -112,7 +113,7 @@ export function checked(repository: ProjectRepository<StoredProject>): ProjectRe
           return onError(e as Error);
         }
         onChange(good);
-      }, onError, onFine),
+      }, onError, onFine, onAccess),
     }),
   };
 }

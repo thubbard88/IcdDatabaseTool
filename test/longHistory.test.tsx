@@ -50,13 +50,14 @@ beforeAll(() => {
   expect(historyProblems(p)).toEqual([]);
   files = toFiles(stored(p));
 }, 60_000);
+// Writing and removing a folder of this size takes more than the ten seconds of a hook on the build server with Windows.
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'icd-long-'));
   dir = join(root, 'data');
   mkdirSync(dir);
   writeFolder(dir, files);
-});
-afterEach(() => { cleanup(); void host?.closed(); host = undefined; rmSync(root, { recursive: true, force: true, maxRetries: 5 }); });
+}, 60_000);
+afterEach(() => { cleanup(); void host?.closed(); host = undefined; rmSync(root, { recursive: true, force: true, maxRetries: 5 }); }, 60_000);
 
 const read = async () => (await jsonRepository(dir).load())!.project;
 const change = (name: string, from: string, to: string) => {

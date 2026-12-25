@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { beyondPath } from '../src/webview/lib/diff';
 import { checksum } from '../src/model/keys';
 import { recordsBehind } from '../src/storage/records';
 import { bindingsToCsv, readCsv } from '../src/webview/lib/bindings/csv';
@@ -217,6 +218,8 @@ describe('the page', () => {
     fireEvent.change(screen.getByLabelText(/^Software unit of /), { target: { value: '' } });
     fireEvent.keyDown(screen.getByLabelText(/^Software unit of /), { key: 'Enter' });
     expect('unit' in at()).toBe(false);
-    expect(checksum(now.mappings)).toBe(checksum(p.mappings));
+    // The edit wrote the path of the variable, which stays. Undo of both leaves no trace at all.
+    expect(now.mappings.map(beyondPath)).toEqual(p.mappings);
+    expect(at().frameId).toBe('ICD-PHY-0001-F1');
   });
 });

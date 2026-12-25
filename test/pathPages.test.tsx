@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runChecks } from '../src/webview/lib/checks';
 import { compareDesigns } from '../src/webview/lib/changes';
@@ -9,7 +9,7 @@ import { softwareByPath, signalTrace } from '../src/webview/lib/signalCatalogue'
 import { mappingFor } from '../src/webview/lib/sources';
 import { fillMappings, missingMappings } from '../src/webview/lib/suggestMappings';
 import { sampleProject } from '../src/webview/model/sample';
-import { ProjectProvider, useProject } from '../src/webview/model/store';
+import { ProjectProvider } from '../src/webview/model/store';
 import { Shell } from '../src/webview/App';
 import type { Project, SoftwareMapping } from '../src/webview/model/types';
 
@@ -81,21 +81,15 @@ describe('the variables of a signal', () => {
 });
 
 describe('the Signals page', () => {
-  it('shows the variable of each path, and writes a box to its path', () => {
+  it('shows the variable of each path in a row of its own, with a link to it on Signal bindings (#306)', () => {
     location.hash = `#/signals/${CAS}`;
-    let now!: Project;
-    const Spy = () => { now = useProject().project; return null; };
     const start = withCas(variable({ ...one, variable: 'adc_in.cas_can' }), variable({ ...two, variable: 'adc_in.cas_429' }));
-    render(<ProjectProvider initial={start}><Spy /><Shell /></ProjectProvider>);
-    const panel = screen.getByRole('heading', { name: 'Software variables' }).closest('section')!;
-    expect(within(panel).getByText('adc_in.cas_can')).toBeTruthy();
-    expect(within(panel).getByText('adc_in.cas_429')).toBeTruthy();
-    expect(within(panel).getByText('by CAN-A at CAN2')).toBeTruthy();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Map variables' }));
-    fireEvent.change(within(panel).getByLabelText(/^Software variable for .* in FCC-A by CAN-A at CAN2$/), { target: { value: 'adc_in.other' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
-    expect(paths(now).map((x) => mappingFor(now, x)?.variable)).toEqual(['adc_in.cas_can', 'adc_in.other']);
-    expect(now.mappings.filter((m) => m.device === FCC && m.signalId === CAS).length).toBe(2);
+    render(<ProjectProvider initial={start}><Shell /></ProjectProvider>);
+    const panel = screen.getByRole('heading', { name: 'Signal bindings' }).closest('section')!;
+    const rows = within(panel).getAllByRole('row').filter((r) => r.querySelector('th a')?.textContent === FCC);
+    expect(rows.map((r) => [...r.querySelectorAll('td')].slice(1, 3).map((c) => c.textContent))).toEqual([['CAN1', expect.stringContaining('adc_in.cas_can')], ['CAN2', expect.stringContaining('adc_in.cas_429')]]);
+    expect(within(panel).queryByText('Not assigned to a path')).toBeNull();
+    expect(within(rows[1]).getByRole('link', { name: 'adc_in.cas_429' }).getAttribute('href')).toBe(`#/software/${FCC}~${CAS}?message=${MSG}`);
   });
 });
 

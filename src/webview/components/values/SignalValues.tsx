@@ -10,6 +10,7 @@ import type { Signal } from '../../model/types';
 import { SignalChange, wayText } from '../logical/SignalChange';
 import { SentEditor } from './SentEditor';
 import { ValueRows } from './ValueRows';
+import { Editing } from '../readOnly/Editing';
 
 type Changing = { what: 'need'; carried?: Partial<SignalForm> } | { what: 'sent'; key: string };
 
@@ -57,7 +58,7 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
           <dl className="values-kv">
             {needsOf(s).map((n) => <div key={n.key} style={{ display: 'contents' }}><dt>{n.label}</dt><dd>{n.value ?? <span className="warn">Not stated</span>}</dd></div>)}
           </dl>
-          {!s.retiredBy && <div className="row"><button type="button" className="btn primary" aria-expanded={changing?.what === 'need'} onClick={(e) => toggle({ what: 'need' }, changing?.what === 'need', e.currentTarget)}>Change what is needed</button></div>}
+          <Editing>{!s.retiredBy && <div className="row"><button type="button" className="btn primary" aria-expanded={changing?.what === 'need'} onClick={(e) => toggle({ what: 'need' }, changing?.what === 'need', e.currentTarget)}>Change what is needed</button></div>}</Editing>
           <p className="muted">{wayText(p, s)}{fixed && !s.retiredBy && ' You enter the new values first, then see what follows before anything changes.'}</p>
         </div>
         <div className="values-sent">
@@ -70,15 +71,15 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
                 <h4>Sent on {d.at}{d.realization.example && ' (example)'} <span className="muted">· physical layer</span></h4>
                 <ValueRows rows={[...d.rows, ...(late ? [late] : [])]} label={`${s.name} as sent on ${d.at}`} />
                 <div className="row">
-                  {d.frame ? <button type="button" className="btn primary" aria-expanded={open} aria-label={`Change what is sent on ${d.at}`} onClick={(e) => toggle({ what: 'sent', key: d.key }, open, e.currentTarget)}>Change what is sent</button>
+                  {d.frame ? <Editing><button type="button" className="btn primary" aria-expanded={open} aria-label={`Change what is sent on ${d.at}`} onClick={(e) => toggle({ what: 'sent', key: d.key }, open, e.currentTarget)}>Change what is sent</button></Editing>
                     : <Go to="analog" param={d.realization.bus} target={{ realization: d.realization.id, channel: d.channel!.id }} className="btn">Change the analog channel</Go>}
                 </div>
                 {open && d.frame && (
-                  <SentEditor
+                  <Editing><SentEditor
                     signal={s} realization={d.realization} frame={d.frame} at={d.at} onClose={close}
                     onApplied={() => { setChanging(undefined); tell(`Applied on ${d.at}. What ${s.name} needs is unchanged.`); }}
                     onNeed={(carried) => start({ what: 'need', carried })}
-                  />
+                  /></Editing>
                 )}
               </div>
             );
@@ -86,14 +87,14 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
         </div>
       </div>
       {changing?.what === 'need' && !s.retiredBy && (
-        <SignalChange
+        <Editing><SignalChange
           key={JSON.stringify(changing.carried ?? {})} signal={s} carried={changing.carried} onClose={close}
           onDone={(id) => {
             setChanging(undefined);
             if (id === s.id) tell(`Changed what ${s.name} needs. What each bus sends is unchanged, and is compared with it here.`);
             else onReplaced(id);
           }}
-        />
+        /></Editing>
       )}
     </section>
   );

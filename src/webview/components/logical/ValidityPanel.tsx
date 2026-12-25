@@ -6,6 +6,7 @@ import { useUnfinished } from '../inspector/unfinished';
 import { KeyValue, Panel } from '../ui';
 import './logical.css';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 const FIELDS: { key: keyof Validity; label: string; hint: string }[] = [
   { key: 'validWhen', label: 'Valid when', hint: 'A condition, for example [Air Data Valid] is true' },
@@ -28,6 +29,7 @@ export function ValidityPanel({ signal: s }: { signal: Signal }) {
     setTimeout(() => button.current?.focus());
   };
   return (
+    <Editing>
     <Panel
       title="Validity, loss and owner"
       actions={draft ? undefined : <button ref={button} type="button" className="btn" aria-label="Edit validity, loss and owner" onClick={() => setDraft(Object.fromEntries(FIELDS.map((f) => [f.key, s[f.key] ?? ''])))}>Edit</button>}
@@ -58,5 +60,6 @@ export function ValidityPanel({ signal: s }: { signal: Signal }) {
       )}
       <p className="muted" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>Every receiver uses the same rules, so a lost signal is handled the same way in each LRU. Changing them does not make a new signal.</p>
     </Panel>
+    </Editing>
   );
 }

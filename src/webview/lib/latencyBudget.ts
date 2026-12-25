@@ -87,7 +87,7 @@ export function budgetOf(p: Project, r: ReceiverDelay): Contribution[] {
     frame: {
       source: 'Frame and bus',
       equation: 'Bits / bit rate, for each rate the frame uses',
-      worked: steps.get('Transmission')!,
+      worked: steps.get('Transmission Time')!,
       assumption: `${path.frameBits} bits on the wire, with everything ${bus.protocol} adds to the payload.`,
       inputs: [
         { label: 'Payload', value: frame.payloadBytes === undefined ? 'Set by the protocol' : `${frame.payloadBytes} ${frame.payloadBytes === 1 ? 'byte' : 'bytes'}`, source: `Frame ${frame.id} of ${realization.id}`, edit: onFrame('Edit the frame') },

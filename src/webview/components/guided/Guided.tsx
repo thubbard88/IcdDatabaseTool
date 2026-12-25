@@ -8,6 +8,7 @@ import { useProject } from '../../model/store';
 import { Page, Panel } from '../ui';
 import { focusFirst } from './fields';
 import { useSharedChange } from './SharedChange';
+import { Editing, useNoRelease, useReadOnly } from '../readOnly/Editing';
 import './guided.css';
 
 /** The frame around every guided workflow: its steps, its messages and the bar at the bottom. What a step asks is up to the workflow. */
@@ -48,7 +49,9 @@ export function Guided<D, S extends number, H, X extends object>({ guide: own, f
   const body = !s ? <p className="muted">Opening a draft…</p>
     : guide.isApplied(s, project) ? done
       : isElsewhere(s, place) ? <Elsewhere guide={guide} />
-        : waits ? <Waiting guide={guide} for={waits} /> : children;
+        : waits ? <Waiting guide={guide} for={waits} />
+          // Off and not taken away without the right to edit: what is typed in a form of a step is held by the form alone.
+          : <>{source.readOnly && <p className="callout warn">{source.readOnly} What you entered stays here.</p>}<Editing>{children}</Editing></>;
   return <Page><div className="as">{body}</div></Page>;
 }
 
@@ -109,6 +112,8 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
   const steps = guide.stepsOf(draft);
   const place = { opening, folder: source.folder };
   const stale = any.isStale(s, project, place);
+  const noRelease = useNoRelease();
+  const held = act === 'release' ? noRelease : undefined;
   const last = lastStep(steps);
   const before = steps[steps.length - 2].id;
   const caller = callerOf(s);
@@ -236,6 +241,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         <div className="callout error" role="alert"><strong>{shown.length === 1 ? 'One thing to mend' : `${shown.length} things to mend`}</strong><ul className="as-list">{shown.map((x) => <li key={(x.field ?? '') + x.text}>{x.text}</li>)}</ul></div>
       )}
       {refused && <p className="callout error" role="alert">{refused}</p>}
+      {held && step === last && <p className="callout warn" role="status">{held}</p>}
       {leaving && (
         <div className="callout warn" role="alertdialog" aria-label="Discard the draft">
           <p>Discard this draft{besides ? ` ${besides}` : ''}? {caller ? `The ${caller.rules.noun} it is for is kept as it is.` : 'The project is not affected.'}</p>
@@ -251,7 +257,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         <span className="as-hint">{promise ?? `Draft only. The project is not changed until you apply${caller ? ` the ${caller.rules.noun}` : ''}.`}</span>
         <span className="spacer" />
         {!setup && (step === last
-          ? <button type="button" className="btn primary" disabled={!ready || (!!act && saving)} onClick={finish}>{act && saving ? 'Saving…' : caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
+          ? <button type="button" className="btn primary" disabled={!ready || (!!act && saving) || !!held} title={held} onClick={finish}>{act && saving ? 'Saving…' : caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
           : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}
       </div>
     </>
@@ -262,6 +268,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
 export function Applied<D, S extends number, H, X extends object>({ guide, title, undo: undoText, actions, onClose, children }: { guide: Guide<D, S, H, X>; title: string; undo: string; actions: ReactNode; /** Where the origin is not the place to go back to any more. */ onClose?: () => void; children: ReactNode }) {
   const { project, undo, dirty } = useProject();
   const same = project === guide.current()?.applied?.project;
+  const readOnly = useReadOnly();
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
   return (
@@ -270,9 +277,10 @@ export function Applied<D, S extends number, H, X extends object>({ guide, title
       {children}
       <div className="row">
         {actions}
-        <button type="button" className="btn" disabled={!same} onClick={undo}>{undoText}</button>
+        <Editing><button type="button" className="btn" disabled={!same} onClick={undo}>{undoText}</button></Editing>
         <button type="button" className="btn" onClick={onClose ?? (() => leave(guide as unknown as AnyGuide))}>Close</button>
       </div>
+      {readOnly && <p className="as-hint">{readOnly}</p>}
       {!same && <p className="as-hint">The project has been edited since. Use Undo above to step back.</p>}
     </>
   );

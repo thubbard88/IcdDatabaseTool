@@ -4,6 +4,7 @@ import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import { Chip } from '../ui';
 import { TargetManager } from './TargetManager';
+import { Editing } from '../readOnly/Editing';
 
 /** Which columns are shown, and the targets they are of. */
 export function TargetBar({ columns, hidden, onHidden, open, onOpen: setOpen }: {
@@ -23,9 +24,9 @@ export function TargetBar({ columns, hidden, onHidden, open, onOpen: setOpen }: 
           <Chip key={c.key} pressed={!hidden.includes(c.key)} onClick={() => onHidden(hidden.includes(c.key) ? hidden.filter((x) => x !== c.key) : [...hidden, c.key])}>{c.name}</Chip>
         ))}
       </div>
-      <button type="button" className="btn" aria-expanded={open === 'manage'} onClick={() => toggle('manage')}>Manage targets</button>
-      <button type="button" className="btn" aria-expanded={open === 'add'} onClick={() => toggle('add')}>+ Add target</button>
-      {open && <TargetManager key={open} adding={open === 'add'} onClose={() => show()} />}
+      <Editing><button type="button" className="btn" aria-expanded={open === 'manage'} onClick={() => toggle('manage')}>Manage targets</button>
+      <button type="button" className="btn" aria-expanded={open === 'add'} onClick={() => toggle('add')}>+ Add target</button></Editing>
+      {open && <Editing><TargetManager key={open} adding={open === 'add'} onClose={() => show()} /></Editing>}
       {!p.targets?.some((t) => !allTargets({}).some((x) => x.id === t.id)) && <p className="muted bd-whole">Add a target to name these signals in a simulation or on a bench.</p>}
     </>
   );

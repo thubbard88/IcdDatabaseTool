@@ -7,7 +7,7 @@ import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrat
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
 import { GOVERNED, GOVERNED_FROM } from './postgresProtection';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
-import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
+import { ConflictError, EMPTY, UnreachableError, unknownAccess, type Access, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -239,6 +239,25 @@ class Refused extends Error {}
 /** `refused`: the server refused an act, which is recorded, and nothing else was written. */
 interface Published { revision: string; stamp: string; extras: Content; refused?: string }
 
+/**
+ * Everything a save does to these tables. A table that is not there yet, and a schema that is not there, give no answer, and
+ * are left to the save to report.
+ */
+const RIGHTS = `select pg_is_in_recovery() or current_setting('default_transaction_read_only') = 'on' as server_reads,
+  has_schema_privilege(to_regnamespace($1)::oid, 'usage')
+  and (select bool_and(has_table_privilege(to_regclass(t)::oid, 'select') and has_table_privilege(to_regclass(t)::oid, 'insert')
+    and has_table_privilege(to_regclass(t)::oid, 'update') and has_table_privilege(to_regclass(t)::oid, 'delete')) from unnest($2::text[]) as t) as edit`;
+const WRITTEN = ['projects', 'project_parts', ...TABLE_NAMES, 'integration_records'].map((t) => `${SCHEMA}.${t}`);
+
+async function accessOn(c: Connection, user: string, project: string): Promise<Access> {
+  const { server_reads, edit } = (await c.query(RIGHTS, [SCHEMA, WRITTEN])).rows[0] as { server_reads: boolean; edit: boolean | null };
+  if (server_reads) return { edit: false, why: 'The database lets this account only read at the moment, for example because the server is a standby copy. Connect to a server that takes changes, or ask whoever runs the database.' };
+  const standing = await standingOf(c, project);
+  if (standing && !standing.mayEdit) return { edit: false, why: `You can read this project. Editing needs the right to edit. Ask the project manager to give it to the account "${user}".` };
+  if (edit === false) return { edit: false, why: `You can read this project. Editing needs the right to edit. Ask whoever runs the database to give it to the account "${user}".` };
+  return { edit: true };
+}
+
 /** Someone else got in between: start over, and see what they did. */
 const OVERTAKEN = new Set<unknown>(['40001', '40P01', '23505']);
 const ATTEMPTS = 5;
@@ -324,6 +343,13 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       if (stored) this.extras = stored.unknown ?? {};
       return stored;
     }).catch((e) => { throw this.explain(e, 'read'); });
+  }
+
+  access(): Promise<Access> {
+    return this.run((c) => accessOn(c, this.options.user, this.name)).catch((e) => {
+      if (e instanceof UnreachableError) throw e;
+      return unknownAccess(e);
+    });
   }
 
   /** Says so before the save that changes the tables, which shuts older versions out. */
@@ -422,13 +448,16 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     return { revision: alike ? revisionHeld(now) : revision, stamp: alike ? await this.readStamp(c) : '', extras: unknownIn(target) };
   }
 
-  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void } {
+  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void, onAccess?: (access: Access) => void): { dispose(): void } {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     /** Said once, not every few seconds while the database is away. */
     let said = '';
     const check = () => this.run(async (c) => {
-      if (stopped || (await this.readStamp(c)) === this.stamp) return undefined;
+      if (stopped) return undefined;
+      // First, so that it is told also when the tables can no longer be read.
+      if (onAccess) onAccess(await accessOn(c, this.options.user, this.name).catch((e) => { if (e instanceof UnreachableError) throw e; return unknownAccess(e); }));
+      if ((await this.readStamp(c)) === this.stamp) return undefined;
       const { held, stamp } = await this.look(c);
       this.stamp = stamp;
       if (!held) {
@@ -452,6 +481,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
         else if (!this.refused && !stopped) onFine?.(false);
       } catch (e) {
         const error = this.explain(e, 'read') as Error;
+        if (!stopped && sqlState(e) === '42501') onAccess?.({ edit: false, why: error.message });
         if (!stopped && error.message !== said) onError(error);
         said = error.message;
       }

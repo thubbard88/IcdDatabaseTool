@@ -6,6 +6,7 @@ import { busByName, list, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
 import { calledWithSource } from '../lib/sources';
 import { useEdit } from './instances/SharedGate';
+import { Editing } from './readOnly/Editing';
 
 /** What is to be removed: a whole realization, or one of its frames. */
 export interface Removing {
@@ -64,7 +65,7 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
         )}
       </div>
       <div className="row">
-        {!x.problem && <button type="button" className="btn danger" onClick={go}>{frame ? `Remove ${word}` : 'Confirm removal'}</button>}
+        <Editing>{!x.problem && <button type="button" className="btn danger" onClick={go}>{frame ? `Remove ${word}` : 'Confirm removal'}</button>}</Editing>
         <button ref={keep} type="button" className="btn" onClick={onCancel}>{x.problem ? 'Close' : 'Keep it'}</button>
       </div>
     </div>

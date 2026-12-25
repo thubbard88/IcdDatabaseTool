@@ -33,6 +33,8 @@ let answer: string | undefined;
 let onWrite: (() => Promise<void> | void) | undefined;
 let held: () => Unsaved | undefined;
 let host: SessionHost;
+/** Ends what a host of this test can still tell. A test that fails leaves one at work, which would answer the page of the next one. */
+let leave: () => void;
 let running: Promise<unknown>[];
 let now: ReturnType<typeof import('../src/webview/model/store').useProject>;
 let view: import('../src/webview/lib/instances/view').InstanceView;
@@ -59,6 +61,8 @@ async function mount(screenId: 'changes' | 'baselines' | 'devices' | 'messages',
   const Spy = () => { now = useProject(); view = useInstances(); return null; };
   navigate(screenId, undefined, target);
   render(<ProjectProvider><Spy /><Shell /></ProjectProvider>);
+  // The host has answered once the folder is read. That takes as long as the disk takes: the workbench promises no time for it.
+  await settled();
   await waitFor(() => expect(now).toBeTruthy());
   return navigate;
 }
@@ -76,10 +80,12 @@ beforeEach(async () => {
   [posted, asked, errors, running, pictured] = [[], [], [], [], []];
   [answer, onWrite] = [undefined, undefined];
   held = () => undefined;
+  let here = true;
+  leave = () => { here = false; };
   host = new SessionHost(() => checked(repository()), {
-    post: (m: ToWebview) => void act(() => void window.dispatchEvent(new MessageEvent('message', { data: structuredClone(m) }))),
-    ask: async (message, _detail, ...choices) => { asked.push({ message, choices }); return answer; },
-    error: (m) => void errors.push(m), show: () => {}, reopen: () => {},
+    post: (m: ToWebview) => { if (here) act(() => void window.dispatchEvent(new MessageEvent('message', { data: structuredClone(m) }))); },
+    ask: async (message, _detail, ...choices) => { if (!here) return 'Discard'; asked.push({ message, choices }); return answer; },
+    error: (m) => { if (here) errors.push(m); }, show: () => {}, reopen: () => {},
   }, { known: 'Ann', need: async () => 'Ann' }, undefined, { hold: (of) => { held = of; }, any: async () => false, find: async () => [], adopt: async () => true, drop: async () => {} }, undefined, { find: async () => undefined, keep: (_at, stored) => void pictured.push(label(stored.project)) });
   vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => {
     posted.push(m);
@@ -88,6 +94,7 @@ beforeEach(async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(async () => {
+  leave();
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -98,6 +105,9 @@ afterEach(async () => {
 const breaks = () => { let writes = 0; onWrite = () => { if (++writes > 1) { chmodSync(dir, 0o555); throw new Error('disk gone'); } }; };
 const commit = (message = 'why') => { type(/Change message, required/, message); press(/^Commit \d+ changes?$/); };
 const release = () => { press('Release 2.4'); press('Confirm release'); };
+
+const AWAY = 'The server did not answer in time.';
+const away = () => act(() => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'storage', session: now.session, trouble: { offline: true, message: AWAY } } })));
 
 describe('Commit', () => {
   it('stores the edits and the commit in one save, and Undo and Discard do not reach it', async () => {
@@ -359,6 +369,15 @@ describe('Confirm release', () => {
     expect(main()).toMatch(/Blocked by 1 uncommitted change/);
   });
 
+  it('confirms no release while storage cannot be reached, also one whose question was open', async () => {
+    await mount('baselines');
+    await settled();
+    press('Release 2.4');
+    away();
+    expect(button('Confirm release').disabled).toBe(true);
+    expect(main()).toContain(AWAY);
+  });
+
   it('commit, release, close: both are there on opening again', async () => {
     const navigate = await mount('changes');
     act(() => void now.update(describeSignal('mine')));
@@ -397,6 +416,16 @@ describe('Release of a revision', () => {
     rmSync(dir, { recursive: true, force: true });
     dir = mkdtempSync(join(tmpdir(), 'icd-lasting-'));
     writeFolder(dir, toFiles(stored(projectOf(s.d))));
+  });
+
+  it('cannot be confirmed while storage cannot be reached', async () => {
+    await openInterface();
+    await settled();
+    press('Release 1.2');
+    away();
+    const form = screen.getByRole('form', { name: /^Release ADC-500/ });
+    expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    expect(form.textContent).toContain(AWAY);
   });
 
   it('is saved at once with the edits and the definitions it names, and Undo and Discard do not reach it', async () => {

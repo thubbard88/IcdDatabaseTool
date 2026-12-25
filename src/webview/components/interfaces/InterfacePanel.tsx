@@ -12,6 +12,7 @@ import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import { AddPort, RemovePort, RenamePort } from './PortEdits';
 import { RouteChanges } from './RouteChanges';
+import { Editing } from '../readOnly/Editing';
 
 function carries(p: Project, id: string, bus: string): string {
   const link = p.discreteLinks.find((l) => l.bus === bus && (l.from === id || l.to === id));
@@ -58,6 +59,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
   };
 
   return (
+    <Editing>
     <Panel title={`${device.id} · ports`} note={type ? [type.name, type.partNumber, type.revision && `revision ${type.revision}`].filter(Boolean).join(', ') : 'Capabilities not defined'}>
       <div className="row" style={{ alignItems: 'flex-end', marginBottom: 6 }}>
         <label className="field">
@@ -155,5 +157,6 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
       <p role="status" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13, marginTop: said ? 8 : 0 }}>{said}</p>
       {refused && <p className="callout error" role="alert" style={{ marginTop: 10 }}>{refused}</p>}
     </Panel>
+    </Editing>
   );
 }

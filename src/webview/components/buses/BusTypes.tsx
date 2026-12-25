@@ -9,6 +9,7 @@ import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** A type being made or changed. Kept on screen only, until it is saved. */
 export interface TypeForm {
@@ -28,6 +29,7 @@ export function BusTypes({ form, onForm: put, onSaved }: { form: TypeForm | unde
   const types = project.busTypes ?? [];
   const unknown = unknownTypes(project);
   return (
+    <Editing>
     <Panel title="Bus types" note="Kinds of bus this project defines itself" actions={<button type="button" className="btn" onClick={() => onForm(newType())}>Define a bus type</button>}>
       {!types.length && !form && <p className="muted" style={{ fontSize: 13 }}>None yet. Define one for a bus that is not in the protocol list, such as an in-house or time-triggered bus.</p>}
       {types.length > 0 && (
@@ -70,6 +72,7 @@ export function BusTypes({ form, onForm: put, onSaved }: { form: TypeForm | unde
       ))}
       {form && <Editor key={keyOf(form)} form={form} onClose={() => put(undefined)} onSaved={onSaved} />}
     </Panel>
+    </Editing>
   );
 }
 

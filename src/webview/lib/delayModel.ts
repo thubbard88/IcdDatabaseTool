@@ -25,7 +25,7 @@ export const TERMS = {
     input: { screen: 'messages', label: 'Frame IDs and priorities' },
   },
   frame: {
-    label: 'Transmission',
+    label: 'Transmission Time',
     definition: 'Time the frame itself takes on the bus, in ms: its bits divided by the bit rate, with each part at its own rate where a frame has two. On a serial line every byte takes a start bit, the data bits, a parity bit if there is one, and the stop bits: 10 bits with 8 data bits, no parity and one stop bit, 11 with two.',
     input: { screen: 'buses', label: 'Bit rates' },
   },
@@ -83,7 +83,7 @@ export function delaySteps(r: ReceiverDelay): Step[] {
   const steps: Step[] = [
     ['Specified delay', d === undefined ? 'Not set' : `${plain(d)} ms`],
     ['Wait for the bus', accessText(r)],
-    ['Transmission', `${transmissionText(path)} = ${plain(r.frameMs)} ms`],
+    ['Transmission Time', `${transmissionText(path)} = ${plain(r.frameMs)} ms`],
     ['Receiver period', tr === undefined ? (s.rateInvalid ? 'Invalid input' : 'Not configured') : `1000 / ${s.rateHz} Hz = ${plain(tr)} ms`],
     ['Reconstruction', k === undefined ? `${s.choice.method ? 'Invalid input, ' : ''}${methodLabel(s.choice)}`
       : k === 0 ? `0 ms, ${methodLabel(s.choice)}`

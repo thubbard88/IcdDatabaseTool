@@ -29,6 +29,7 @@ import { VerdictText } from '../values/ValueRows';
 import { Findings } from './Findings';
 import type { InspectorProps } from './Inspector';
 import { Facts, Gone, Mark, Section, type Fact } from './parts';
+import { Editing } from '../readOnly/Editing';
 
 const ms = (n: number) => `${Number(n.toFixed(3))} ms`;
 const COMPUTED = <Mark kind="computed" title="Worked out by the workbench from the values it rests on" />;
@@ -203,13 +204,13 @@ function Place({ signal: s, chosen, shown, receiver, onHold }: { signal: Signal;
           mark: row.key === 'rate' ? (channel ? undefined : <Mark kind="inherited" from="the frame" title="Set for the frame, and so for every signal in it" />) : COMPUTED,
         }))} />
         <div className="row">
-          {f && item && <button type="button" className="btn" aria-expanded={!!changing} onClick={() => leaving(() => setChanging(changing ? undefined : {}), inPanel('sent'), inPanel('signal'))}>Change what is sent</button>}
+          <Editing>{f && item && <button type="button" className="btn" aria-expanded={!!changing} onClick={() => leaving(() => setChanging(changing ? undefined : {}), inPanel('sent'), inPanel('signal'))}>Change what is sent</button>}</Editing>
           {f ? <Go to="messages" param={carried.message.id} target={{ realization: r.id, frame: f.id, ...(field ? { field } : {}), signal: s.id }}>Open the frame in Messages</Go>
             : <Go to="analog" param={r.bus} target={{ realization: r.id, channel: channel!.id }}>Open the analog channel</Go>}
           <Go to={busScreen(p, r.bus)} param={r.bus}>Open {r.bus}</Go>
         </div>
-        {changing && f && !changing.need && <SentEditor signal={s} realization={r} frame={f} at={d.at} onClose={close} onApplied={close} onNeed={(need) => setChanging({ need })} />}
-        {changing?.need && <SignalChange signal={s} carried={changing.need} onClose={close} onDone={(to) => { close(); if (to !== s.id) selectSignal({ signal: to }); }} />}
+        {changing && f && !changing.need && <Editing><SentEditor signal={s} realization={r} frame={f} at={d.at} onClose={close} onApplied={close} onNeed={(need) => setChanging({ need })} /></Editing>}
+        {changing?.need && <Editing><SignalChange signal={s} carried={changing.need} onClose={close} onDone={(to) => { close(); if (to !== s.id) selectSignal({ signal: to }); }} /></Editing>}
       </Section>
       {shown && !r.example && <Arrival signal={s} chosen={chosen} receiver={receiver} />}
     </>
@@ -250,7 +251,7 @@ function Parts({ signal: s, chosen: { carried, place }, to }: { signal: Signal; 
     { label: 'Specified delay', value: s.latencyMs === undefined ? undefined : ms(s.latencyMs) },
     ...(d && !analog ? [
       { label: 'Wait for the bus, slowest', value: d.accessMs && ms(d.accessMs.worst), absent: 'No limit', mark: COMPUTED },
-      { label: 'Transmission', value: ms(d.frameMs), mark: COMPUTED },
+      { label: 'Transmission Time', value: ms(d.frameMs), mark: COMPUTED },
     ] : []),
     { label: `Sample rate of ${to.receiver}`, value: device?.sampling?.rateHz === undefined ? undefined : `${device.sampling.rateHz} Hz`, mark: <Mark kind="inherited" from={to.receiver} title={`Set for ${to.receiver}, and so for everything it receives`} /> },
     { label: 'Nominal delay', value: d?.nominalMs === undefined ? undefined : ms(d.nominalMs), absent: 'Not known', mark: COMPUTED },

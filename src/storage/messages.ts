@@ -80,8 +80,11 @@ export type ToWebview =
    * where it is kept, as text to show, whichever backend keeps it. `place`, the page that
    * was open last, comes with `load`, and once more when it is another one after a check. `unchecked`: it is how the folder was when it was last
    * open here, shown until the folder has been read. Then `checked` follows, or what is stored now as `external`.
+   * `readOnly`: the project cannot be edited, and why. Without it, it can.
    */
-  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress } & Kept)
+  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress; readOnly?: string } & Kept)
+  /** Whether the open project can be edited has changed. `readOnly` as in `project`. */
+  | { type: 'access'; session: number; readOnly?: string }
   /** What was shown `unchecked` is what is stored. */
   | { type: 'checked'; session: number }
   /** Put back unsaved edits, made on the project just loaded. */

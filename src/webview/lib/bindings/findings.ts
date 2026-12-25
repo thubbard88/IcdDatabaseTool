@@ -42,8 +42,6 @@ export const LEADS: Record<Code, Where> = {
   'set-aside': 'aside', // of a retired target, whose bindings are not listed: target
   'observer-no-source': 'cell',
   'no-read-path': 'cell',
-  'path-not-chosen': 'cell',
-  'via-gone': 'cell',
   'tap-not-shown': 'routing',
   'channel-twice': 'cell',
   'faster-than-source': 'cell',
@@ -80,8 +78,6 @@ export function noteOf(code: Code, typed: boolean): string {
     'read-and-written': 'read and written',
     'observer-no-source': 'nothing to record',
     'no-read-path': 'cannot read inside hardware',
-    'path-not-chosen': 'choose a path',
-    'via-gone': 'its path is gone',
     'tap-not-shown': 'wiring not checked',
     'channel-twice': 'name used twice',
   };

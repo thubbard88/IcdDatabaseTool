@@ -3,6 +3,7 @@ import type { Finding } from '../../lib/checks';
 import { cleanName } from '../../lib/people';
 import { NameField, useYourName } from '../YourName';
 import { useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** Asks for the reason and the name that an accepted warning is recorded with. */
 export function AcceptForm({ finding, onAccept, onCancel }: { finding: Finding; onAccept: (reason: string, reviewer: string) => void; onCancel: () => void }) {
@@ -15,6 +16,7 @@ export function AcceptForm({ finding, onAccept, onCancel }: { finding: Finding; 
   useEffect(() => { form.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
   const ready = !!reason.trim() && !you.problem;
   return (
+    <Editing>
     <form
       ref={form}
       className="row" aria-label={`Accept ${finding.item}`} style={{ marginTop: 8 }}
@@ -27,5 +29,6 @@ export function AcceptForm({ finding, onAccept, onCancel }: { finding: Finding; 
       <button type="button" className="btn" onClick={onCancel} style={{ alignSelf: 'flex-end' }}>Cancel</button>
       {you.typed && you.problem && <span className="error" role="alert">{you.problem}</span>}
     </form>
+    </Editing>
   );
 }

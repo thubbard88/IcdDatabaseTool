@@ -9,6 +9,7 @@ import type { Project } from '../../model/types';
 import { Panel } from '../ui';
 import type { useYourName } from '../YourName';
 import { UntilChecked } from '../UntilChecked';
+import { useNoRelease } from '../readOnly/Editing';
 
 /** Lines of the list before the rest is only counted. */
 const FIRST = 12;
@@ -20,6 +21,7 @@ export function WorkingRevisions({ base, you }: { base: Project; you: ReturnType
   const all = useMemo(() => workingRevisions(base), [base]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [more, setMore] = useState(false);
+  const held = useNoRelease();
   const [problems, setProblems] = useState<string[]>([]);
   const [released, setReleased] = useState<string[]>([]);
   if (!all.length && !released.length) return null;
@@ -53,8 +55,9 @@ export function WorkingRevisions({ base, you }: { base: Project; you: ReturnType
         {!more && all.length > FIRST && <button type="button" className="btn as-gap" onClick={() => setMore(true)}>Show all {all.length}</button>}
         <div className="row as-gap">
           <button type="button" className="btn" onClick={() => setChosen(chosen.length === all.length ? [] : all.map((x) => x.id))}>{chosen.length === all.length ? 'Select none' : 'Select all'}</button>
-          <UntilChecked><button type="button" className="btn" disabled={saving || !going.length || project !== base} onClick={release}>Release {going.length ? plural(going.length, 'revision') : 'the selected'}</button></UntilChecked>
+          <UntilChecked><button type="button" className="btn" disabled={saving || !going.length || project !== base || !!held} title={held} onClick={release}>Release {going.length ? plural(going.length, 'revision') : 'the selected'}</button></UntilChecked>
         </div>
+        {held && <p className="as-hint">{held}</p>}
         {extra > 0 && <p className="as-hint">{plural(extra, 'message definition')} that a selected interface names {extra === 1 ? 'goes' : 'go'} with it.</p>}
       </>}
       {problems.length > 0 && <div className="callout error as-gap" role="alert">{problems.slice(0, FIRST).map((x) => <p key={x}>{x}</p>)}</div>}
