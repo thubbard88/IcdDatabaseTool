@@ -21,7 +21,7 @@ import { NEED_EDIT, Needs } from './Needs';
 import { Overview } from './Overview';
 import { Ports } from './Ports';
 import { Sends } from './Sends';
-import { ENTRY_EDIT } from './EntryForm';
+import { ENTRY_EDIT, type EntryProps } from './EntryForm';
 import { FrameForm } from './FrameForm';
 import { WordForm } from './WordForm';
 
@@ -46,7 +46,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
   const [editing, setEditing] = useState<Editing>();
   const [asked, setAsked] = useState<Target>();
   /** The word or frame being entered. `n` makes each one a form of its own. */
-  const [word, setWord] = useState<{ port: string; message?: string; n: number }>();
+  const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; n: number }>();
   const [added, setAdded] = useState('');
   if (editPorts !== asked) {
     setAsked(editPorts);
@@ -74,7 +74,10 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
   };
   const edit = (next: Editing) => leaving(() => setEditing(next), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT);
   const opener = useRef<HTMLElement>(null);
-  const enter = (port: string) => leaving(() => { opener.current = document.activeElement as HTMLElement; setAdded(''); setWord({ port, n: (word?.n ?? 0) + 1 }); }, ENTRY_EDIT);
+  const enter = (port: string, more?: { message: string; copy: EntryProps['copy'] }) => {
+    const from = document.activeElement as HTMLElement;
+    leaving(() => { opener.current = from; setAdded(''); setWord({ port, ...more, n: (word?.n ?? 0) + 1 }); }, ENTRY_EDIT);
+  };
   const wordPort = word && x.type?.ports.find((y) => y.id === word.port);
   const entered = !!x.type?.ports.some((y) => takesWords(y) || takesFrames(y));
   const Form = wordPort && takesWords(wordPort) ? WordForm : FrameForm;
@@ -144,10 +147,10 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       <div hidden={section !== 'sends'}>{drawn('sends') && <div className="stack">
         <p aria-live="polite" className={added ? 'ok' : 'sr-only'}>{added}</p>
         {!r && !entered && none('Sends')}
-        {(r || entered) ? <Sends d={d} revision={r} type={x.type} sent={sent} onAdd={x.type ? enter : undefined} onRevisions={() => to('revisions')} onDescribe={() => edit({ what: 'interface' })} /> : null}
+        {(r || entered) ? <Sends d={d} revision={r} type={x.type} place={`descriptions/sends/${x.key}/${r?.id ?? ''}`} sent={sent} onAdd={x.type ? enter : undefined} onRevisions={() => to('revisions')} onDescribe={() => edit({ what: 'interface' })} /> : null}
         {word && wordPort && r?.state !== 'released' && (
           <Form
-            key={word.n} view={view} place={{ type: x.type!, port: wordPort, ...(r ? { revisionId: r.id } : {}) }} message={word.message} onClose={closeWord}
+            key={word.n} view={view} place={{ type: x.type!, port: wordPort, ...(r ? { revisionId: r.id } : {}) }} message={word.message} copy={word.copy} onClose={closeWord}
             onAdded={({ output, another, said }) => { setAdded(said); if (another) setWord({ port: word.port, message: output, n: word.n + 1 }); else closeWord(); }}
           />
         )}

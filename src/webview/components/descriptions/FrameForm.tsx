@@ -22,7 +22,10 @@ const ofRow = (problems: Problems, i: number): Problems => Object.fromEntries(Ob
 export function FrameForm(props: EntryProps) {
   const { view, place } = props;
   const { design: d, project } = view;
-  const [x, setX] = useState<Typed>(() => ({ address: '', rate: '', bytes: '8', byteOrder: '', rows: [emptyRow()], message: firstMessage(props) }));
+  const [x, setX] = useState<Typed>(() => {
+    const { rows, ...copied } = props.copy?.frame ?? {};
+    return { address: '', rate: '', bytes: '8', byteOrder: '', message: firstMessage(props), ...copied, rows: rows?.map((r) => ({ ...r, key: Math.random() })) ?? [emptyRow()] };
+  });
   const set = (change: Partial<Typed>) => setX((y) => ({ ...y, ...change }));
   const setRow = (i: number, change: Partial<FrameRow>) => set({ rows: x.rows.map((r, n) => (n === i ? { ...r, ...change } : r)) });
   // Keys of rows are no part of what is typed.
