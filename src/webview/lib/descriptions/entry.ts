@@ -55,6 +55,13 @@ export function fullCode(part: 'sdi' | 'ssm', text: string, numeric: boolean): s
   return ssmUsual(numeric).find((x) => x.startsWith(`${bits} `)) ?? text;
 }
 
+/** A usual SSM of the word before, for a word of the other kind: the one with the same meaning, as its bits differ. One of its own has no such pair. */
+export function keptSsm(text: string, was: boolean, numeric: boolean): string {
+  if (was === numeric) return text;
+  const meaning = ssmUsual(was).find((x) => x === text.trim())?.slice(2);
+  return ssmUsual(numeric).find((x) => meaning && x.endsWith(meaning)) ?? '';
+}
+
 /** The word of the chosen message that has the typed label, which flags can join. */
 export function joinedWord(d: InstanceDesign, place: Place, x: Pick<WordDraft, 'label' | 'message'>): Frame | undefined {
   const bus = benchBus(place.port);

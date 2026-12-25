@@ -19,7 +19,7 @@ export const ENTRY_EDIT = 'description/entry';
 
 /** What was applied: the output of the message, so that the next one can go into it, and whether another follows. */
 export interface Added { output: string; another: boolean; said: string; keep?: Kept }
-export interface Kept { word?: Partial<WordDraft>; frame?: Partial<FrameDraft> }
+export interface Kept { word?: Partial<WordDraft>; /** Whether that word held a number, which decides what its SSM means. */ numeric?: boolean; frame?: Partial<FrameDraft> }
 
 /** The same fields put to another use: another title, another button, and another edit for what is typed. */
 export interface EntryAs<T> {
