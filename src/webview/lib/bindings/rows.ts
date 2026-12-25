@@ -2,7 +2,8 @@ import type { Message, Project, Signal, SoftwareMapping } from '../../model/type
 import { deviceMessages } from '../coverage';
 import { list, publishersOf } from '../routing';
 import { isApart } from '../signalCatalogue';
-import { mappingFor, subscriptionOf } from '../sources';
+import { mappingFor, otherSources, subscriptionOf } from '../sources';
+import { FIELDS, withOwnMapping, type MappingField } from './ofSource';
 
 /**
  * The rows of Signal bindings: one for each value of one LRU (docs/design/signal-bindings.md, section 4).
@@ -46,15 +47,15 @@ export function valueRows(p: Project, device: string): ValueRow[] {
 /** "[Mach]", or "[Mach] from ADC-L": which row, in the label of a box or a cell. */
 export const rowText = (row: ValueRow): string => row.signal.name + (row.from === undefined ? '' : ` from ${row.from}`);
 
-export type MappingField = 'variable' | 'type' | 'requirement' | 'simulation';
-const FIELDS: MappingField[] = ['variable', 'type', 'requirement', 'simulation'];
+export type { MappingField };
 
 /** The project with one field of a value's software mapping changed. The same project where nothing changes. */
 export function withMapping(p: Project, row: ValueRow, field: MappingField, value: string): Project {
   const { device, signal, messages: [message] } = row;
+  if (otherSources(p, device, signal.id).length) return withOwnMapping(p, device, signal.id, message.id, { [field]: value });
   const cur = mappingFor(p, device, signal.id, message.id);
   if ((cur?.[field] ?? '') === value) return p;
-  const subscriptionId = row.role === 'Receives' && isApart(p, device, message.id) ? subscriptionOf(p, message.id, device) : undefined;
+  const subscriptionId = row.role === 'Receives' && isApart(p, device, message.id, signal.id) ? subscriptionOf(p, message.id, device) : undefined;
   const next: SoftwareMapping = { device, signalId: signal.id, variable: '', type: '', requirement: '', ...cur, ...(subscriptionId === undefined ? {} : { subscriptionId }), [field]: value };
   if (!next.simulation) delete next.simulation;
   const empty = FIELDS.every((f) => !next[f]);

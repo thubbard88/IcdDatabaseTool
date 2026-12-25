@@ -1,10 +1,10 @@
 import type { Project, Signal, SoftwareMapping } from '../model/types';
 import { wordsOf, hasWords } from './catalogue';
-import { messagesAt, signalById } from './lookup';
+import { messageById, messagesAt, signalById } from './lookup';
 import { once } from './once';
-import { list } from './routing';
+import { list, publishersOf } from './routing';
 import type { Target } from './router';
-import { messageOf, sourceOf } from './sources';
+import { messageOf, otherSources, sourceOf } from './sources';
 
 /** What people type on Signal bindings, to go from it to the signal: variables, software requirements and simulation signals. */
 
@@ -42,7 +42,10 @@ export const softwareNames = once((p: Project): SoftwareName[] => {
     if (!signal) continue;
     const { device } = mapping;
     const message = mapping.subscriptionId === undefined ? undefined : messageOf(p, mapping.subscriptionId);
-    const source = message === undefined ? undefined : sourceOf(p, message);
+    const sent = message === undefined ? undefined : messageById(p, message);
+    // Instances of one definition say their source anyway. Another message does where the LRU has the signal from several.
+    const source = sent === undefined ? undefined : sourceOf(p, sent.id)
+      ?? (otherSources(p, device, signal.id).includes(sent) ? list(publishersOf(p, sent)) || 'nobody' : undefined);
     const add = (kind: SoftwareNameKind, given: string | undefined) => {
       const text = given?.trim();
       if (!text) return;
