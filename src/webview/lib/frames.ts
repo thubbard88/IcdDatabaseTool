@@ -129,6 +129,8 @@ export interface RateNote {
   text: string;
   /** False when a signal is sent slower than it needs. */
   ok: boolean;
+  /** True when a signal states no rate that it needs, so that nobody can tell. */
+  open?: true;
 }
 
 /** How the transmitted rates compare with what the signals need, from the data as it is now. */
@@ -136,9 +138,11 @@ export function rateNote(p: Project, r: Realization): RateNote | undefined {
   if (r.example) return r.rateNote ? { text: r.rateNote, ok: true } : undefined;
   const slow: string[] = [];
   const fast: string[] = [];
+  const unrequired = new Set<string>();
   let compared = 0;
   for (const f of r.frames) {
     for (const s of frameSignals(p, r, f).signalIds.map((id) => signalById(p, id)).filter((x): x is Signal => !!x)) {
+      if (!s.onChange && s.rateHz === undefined) unrequired.add(s.name);
       if (s.onChange || !s.rateHz) continue;
       compared += 1;
       if (f.rateHz < s.rateHz) slow.push(`${s.name} is sent at ${hz(f.rateHz)} but needs ${hz(s.rateHz)}`);
@@ -148,7 +152,8 @@ export function rateNote(p: Project, r: Realization): RateNote | undefined {
       }
     }
   }
-  if (slow.length) return { ok: false, text: `${slow.join('; ')}.` };
-  if (!compared) return undefined;
-  return { ok: true, text: `Meets the update rate of ${compared === 1 ? 'its signal' : `all ${compared} periodic signals`}.${fast.length ? ` Sent faster than required: ${list(fast)}.` : ''} The specified delay is checked on Checks and Timing.` };
+  const open = unrequired.size ? `No required rate is stated for ${list([...unrequired])}, so ${unrequired.size === 1 ? 'its rate is' : 'their rates are'} not compared.` : '';
+  if (slow.length) return { ok: false, text: [`${slow.join('; ')}.`, open].filter(Boolean).join(' ') };
+  if (!compared) return open ? { ok: true, open: true, text: open } : undefined;
+  return { ok: true, ...(open ? { open: true } : {}), text: `${open ? `${open} Meets the update rate of ${compared === 1 ? 'the other signal' : `the ${compared} others`}` : `Meets the update rate of ${compared === 1 ? 'its signal' : `all ${compared} periodic signals`}`}.${fast.length ? ` Sent faster than required: ${list(fast)}.` : ''} The specified delay is checked on Checks and Timing.` };
 }

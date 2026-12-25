@@ -57,13 +57,13 @@ describe('what is there and not available', () => {
 describe('what is made with other things', () => {
   it('says in the review of a new message who does not receive it, and makes the rest', () => {
     const p = hardware();
-    // The altitude rate has neither a range nor a resolution.
+    // The altitude rate has no range. Its resolution is answered by the frame (issue 361).
     const [bad] = p.messages.find((m) => m.id === RATES)!.signalIds;
     let d = withPlans(p, { ...newMessage(p, { bus: 'CAN-B', publisher: 'ADC-1' }), name: 'Probe_Health', subsystem: 'air', signals: [bad], receivers: ['FCC-A', 'FCC-B'] });
     d = { ...d, plans: Object.fromEntries(Object.entries(d.plans).map(([bus, x]) => [bus, { ...x, frames: x.frames.map((f) => ({ ...f, address: '0x190' })) }])) };
     const r = reviewMessage(p, d);
     expect(r.left!.map((x) => [x.device, x.name])).toEqual([['FCC-A', 'Probe_Health'], ['FCC-B', 'Probe_Health']]);
-    expect(r.left![0].why).toMatch(/Logical: .* no range.*resolution\./);
+    expect(r.left![0].why).toMatch(/Logical: .* no range\./);
     const got = applyMessage(true, p, d, r.evidence);
     if (!got.ok) throw new Error(got.text);
     expect(got.project.roles[d.id]).toEqual({ 'ADC-1': 'P' });
@@ -74,9 +74,9 @@ describe('what is made with other things', () => {
     const s = threeAdcs();
     const right = s.d.devices.find((x) => x.name === 'ADC-R')!;
     const gone = done(removeDevice(s.d, right.id));
-    // ADC-R is there and wired, and sends nothing. One signal has no resolution.
+    // ADC-R is there and wired, and sends nothing. One signal has a resolution of zero.
     const [first] = gone.definitions.flatMap((x) => x.revisions).find((r) => r.id === s.definition)!.signalIds;
-    const p = projectOf({ ...gone, devices: s.d.devices, signals: s.d.signals.map((x) => (x.id === first ? { ...x, resolution: undefined } : x)) });
+    const p = projectOf({ ...gone, devices: s.d.devices, signals: s.d.signals.map((x) => (x.id === first ? { ...x, resolution: '0' } : x)) });
     const x = { ...newSend(p, { publisher: 'ADC-R' }), revision: s.definition };
     const { readers } = lookUp(p, x);
     expect(readers.length).toBeGreaterThan(0);

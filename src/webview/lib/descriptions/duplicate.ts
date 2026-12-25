@@ -11,7 +11,7 @@ import { asksByteOrder, type FrameDraft, type FrameRow } from './frameEntry';
  * label or ID and the name of each signal are left to be given, and the edit and its checks are those of entry.
  */
 
-/** A new signal like this one, without its name. What the form does not show is not copied. */
+/** A new signal like this one, without its name. What the aircraft requires of this one is not required of the copy, so it is left out, as is what the form does not show. */
 export function likeSignal(s: Signal): SignalPick {
   return {
     id: '',

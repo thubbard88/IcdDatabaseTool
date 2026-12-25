@@ -3,14 +3,14 @@ import { channelsOf } from './analogPolicy';
 import { fieldRef } from './analogEdit';
 import type { ScreenId } from './checks';
 import { barred, connectionsOf, pathsBetween, wrongPort } from './connections';
-import { frameName, frameProblem, labelDoubt, frameAddress, placeOf } from './frames';
+import { frameName, frameProblem, labelDoubt, frameAddress, layoutSignals, placeOf } from './frames';
 import { wrongPortText } from './instances/inputPorts';
 import type { DefinitionRevision, Encoding, InterfaceOutput } from './instances/types';
 import { busByName, deviceById, devicesWith, messageById, realizationsOf, signalById } from './lookup';
 import { isNumeric } from './newSignal';
 import { once } from './once';
 import { endpointsOf, listenersOn, portLabel, portsDiffer, receives, wiringFaults, type Endpoint } from './ports';
-import { addressProblem, addressWords, carriesChannels, carriesLevels, payloadRule, protocolNames, scheduleRule, settingProblem, valueOf, wireParts, hasFraming } from './protocols';
+import { addressProblem, addressWords, carriesChannels, carriesLevels, packingStyle, payloadRule, protocolNames, scheduleRule, settingProblem, valueOf, wireParts, hasFraming } from './protocols';
 import type { Target } from './router';
 import { list } from './routing';
 
@@ -59,6 +59,8 @@ export type PackingRef = { realization: string } | { definition: string; encodin
 export type Describable = Pick<Message, 'id' | 'name' | 'signalIds'> | DefinitionRevision;
 
 type Found = Pick<DefinitionState, 'missing' | 'notApplicable' | 'protocol'>;
+/** The signals, by ID, whose words or frames say how often they are sent, and in what steps. */
+interface Packed { rate: ReadonlySet<string>; step: ReadonlySet<string> }
 
 const given = (text: string | undefined) => !!text?.trim();
 const finite = (n: number | undefined): n is number => n !== undefined && Number.isFinite(n);
@@ -67,7 +69,12 @@ const nameOf = (p: Project, id: string) => signalById(p, id)?.name ?? id;
 // ---------------------------------------------------------------------------
 // Logical
 
-function logicalOf(p: Project, message: Describable): Found {
+/**
+ * What the aircraft requires of a rate or a resolution is not part of a definition: a supplier's document does not hold it.
+ * So where a signal states none, the rate and the step of its words or frames in this packing answer that point. They stay
+ * what they are, specified: nothing takes them for a requirement. A signal with neither lacks it.
+ */
+function logicalOf(p: Project, message: Describable, packed?: Packed): Found {
   const out: Found = { missing: [], notApplicable: [] };
   const ids = [...new Set(message.signalIds)];
   if (!ids.length) out.missing.push({ layer: 'logical', field: 'signals', about: '', lacks: 'it has no signals', at: definitionAt(p, message) });
@@ -77,23 +84,26 @@ function logicalOf(p: Project, message: Describable): Found {
     const lacks = (field: Field, what: string) => out.missing.push({ layer: 'logical', field, about, lacks: what, at: { screen: 'signals', param: id, target: { field } } });
     const not = (field: Field, why: string) => out.notApplicable.push({ layer: 'logical', field, about, why });
     if (!s) lacks('type', 'has no definition');
-    else signalState(s, lacks, not);
+    else signalState(s, lacks, not, packed);
   }
   return out;
 }
 
-function signalState(s: Signal, lacks: (field: Field, what: string) => void, not: (field: Field, why: string) => void) {
+function signalState(s: Signal, lacks: (field: Field, what: string) => void, not: (field: Field, why: string) => void, packed?: Packed) {
   if (!s.type) lacks('type', 'has no type');
   if (isNumeric(s.type)) {
     // The model does not tell a number without a unit from one whose unit nobody has given, so a unit is never asked for.
     if (!given(s.unit)) not('unit', 'no unit is stated, as for a number that has none');
     if (!(finite(s.min) && finite(s.max)) && !given(s.range)) lacks('range', 'has no range');
-    if (!given(s.resolution) || Number(s.resolution) <= 0) lacks('resolution', 'has no resolution');
+    if (!given(s.resolution) && packed?.step.has(s.id)) not('resolution', 'none is required, and its word or frame says in what steps it is sent');
+    else if (!given(s.resolution) || Number(s.resolution) <= 0) lacks('resolution', 'has no resolution');
   } else if (s.type) {
     for (const f of ['unit', 'range', 'resolution'] as const) not(f, `${s.type === 'bool' ? 'a bool' : 'an enumeration'} has none`);
     if (s.type === 'enum' && !s.enumValues?.some((v) => !v.reserved)) lacks('values', 'has no values');
   }
-  if (!s.onChange && !(finite(s.rateHz) && s.rateHz > 0)) lacks('rate', 'has no rate');
+  if (s.onChange) return;
+  if (s.rateHz === undefined && packed?.rate.has(s.id)) not('rate', 'none is required, and its word or frame says how often it is sent');
+  else if (!(finite(s.rateHz) && s.rateHz > 0)) lacks('rate', 'has no rate');
 }
 
 // ---------------------------------------------------------------------------
@@ -108,8 +118,9 @@ const onBus = (r: Realization): FrameAt => (field, f, signal) => ({
 });
 
 /** What the layout of frames, their IDs and their sizes lack. `bus` is absent in a description whose protocol nothing says. */
-function framesState(p: Project, ids: string[], frames: Frame[], bus: Bus | undefined, at: FrameAt, open: ReadonlySet<string> = new Set()): Found {
-  const out: Found = { missing: [], notApplicable: [] };
+function framesState(p: Project, ids: string[], frames: Frame[], bus: Bus | undefined, at: FrameAt, open: ReadonlySet<string> = new Set()): Found & { packed: Packed } {
+  const [rate, step] = [new Set<string>(), new Set<string>()];
+  const out: Found & { packed: Packed } = { missing: [], notApplicable: [], packed: { rate, step } };
   const lacks = (field: Field, about: string, what: string, f?: Frame, signal?: string) => out.missing.push({ layer: 'physical', field, about, lacks: what, at: at(field, f, signal) });
   const not = (field: Field, about: string, why: string) => out.notApplicable.push({ layer: 'physical', field, about, why });
   if (!frames.length) {
@@ -147,10 +158,14 @@ function framesState(p: Project, ids: string[], frames: Frame[], bus: Bus | unde
   const garbled = bus?.settings.some(([label, text]) => settingProblem(bus, label, text));
   const framing = garbled ? wireParts(bus!, frames[0]) : undefined;
   if (framing?.status === 'unassessed' && hasFraming(bus!.protocol)) out.missing.push({ layer: 'physical', field: 'framing', about: '', lacks: `the framing of ${bus!.name} is not known: ${framing.reason.replace(/\.$/, '')}`, at: { screen: 'buses', param: bus!.name } });
+  // A word of a number always has its scale written down. Elsewhere a count without one is a step of one.
+  const written = !bus || packingStyle(bus) === 'words';
   for (const id of ids) {
     const about = nameOf(p, id);
     const s = signalById(p, id);
+    if (frames.some((f) => f.rateHz > 0 && (f.signalIds?.includes(id) ?? (frames.length === 1 || layoutSignals(f.layout).includes(id))))) rate.add(id);
     const places = frames.flatMap((f) => { const x = placeOf(f.layout, id); return x && (x.code?.bitLength ?? x.field.len) > 0 ? [{ ...x, f }] : []; });
+    if (places.some(({ code }) => code && code.scale !== 0 && (code.scale !== undefined || !written))) step.add(id);
     // With one frame it is that frame; otherwise the first one without a layout is where it can be put.
     const where = places[0]?.f ?? frames.find((f) => !f.layout) ?? frames[0];
     // A link cannot name a signal that the frame does not carry yet.
@@ -177,7 +192,7 @@ function channelsState(p: Project, ids: string[], r: Realization): Found {
   return out;
 }
 
-function realizationState(p: Project, ids: string[], r: Realization): Found {
+function realizationState(p: Project, ids: string[], r: Realization): Found & { packed?: Packed } {
   const bus = busByName(p, r.bus);
   if (!bus) return { missing: [{ layer: 'physical', field: 'frame', about: '', lacks: `${r.bus} is not in the project`, at: { screen: 'messages', param: r.messageId, target: { realization: r.id } } }], notApplicable: [] };
   const protocol = bus.protocol;
@@ -234,12 +249,12 @@ function protocolsFor(p: Project, revision: DefinitionRevision, e: Encoding) {
 /** The protocols that a packing of a description may be for. One: it is known. Several or none: no record says which. */
 export const encodingProtocols = (p: Project, revision: DefinitionRevision, e: Encoding): string[] => protocolsFor(p, revision, e).candidates;
 
-function encodingState(p: Project, revision: DefinitionRevision, e: Encoding): Found {
+function encodingState(p: Project, revision: DefinitionRevision, e: Encoding): Found & { packed: Packed } {
   const { mine, candidates: known } = protocolsFor(p, revision, e);
   const candidates = known.length ? known : [undefined];
   const open = new Set<string>(mine.length && mine.every((x) => x.output.configurable.includes('address')) ? ['address'] : []);
   const at: FrameAt = (field, f) => definitionAt(p, revision, field, f?.id ?? e.id);
-  const judged = candidates.map((protocol): Found => ({ ...(protocol === undefined ? {} : { protocol }), ...framesState(p, [...new Set(revision.signalIds)], e.frames as Frame[], protocol === undefined ? undefined : asBus(protocol), at, open) }));
+  const judged = candidates.map((protocol): Found & { packed: Packed } => ({ ...(protocol === undefined ? {} : { protocol }), ...framesState(p, [...new Set(revision.signalIds)], e.frames as Frame[], protocol === undefined ? undefined : asBus(protocol), at, open) }));
   const best = nearest(judged);
   if (candidates.length > 1 && best.missing.length) delete best.protocol;
   return best;
@@ -257,7 +272,7 @@ export function packingsOf(p: Project, message: Describable): PackingRef[] {
   ];
 }
 
-function physicalOf(p: Project, message: Describable, packing: PackingRef | undefined): Found {
+function physicalOf(p: Project, message: Describable, packing: PackingRef | undefined): Found & { packed?: Packed } {
   const ids = [...new Set(message.signalIds)];
   const revision = revisionOf(p, message);
   if (packing && 'realization' in packing) {
@@ -281,9 +296,11 @@ const state = (logical: Found, physical: Found): DefinitionState => {
   return { complete: !missing.length, missing, notApplicable: [...logical.notApplicable, ...physical.notApplicable], ...(physical.protocol === undefined ? {} : { protocol: physical.protocol }) };
 };
 
+const judge = (p: Project, message: Describable, physical: Found & { packed?: Packed }): DefinitionState => state(logicalOf(p, message, physical.packed), physical);
+
 /** Whether a message is defined in one of its packings. Without a packing, only a description whose signals need none is complete. */
 export const definitionState = (p: Project, message: Describable, packing?: PackingRef): DefinitionState =>
-  state(logicalOf(p, message), physicalOf(p, message, packing));
+  judge(p, message, physicalOf(p, message, packing));
 
 /** "Logical: [Mach] has no range. Physical: it has no frame ID." Signals that lack the same are told together. */
 export function missingText(missing: Missing[]): string {
@@ -337,7 +354,7 @@ function onPath(p: Project, m: Message, r: Realization): DefinitionState {
   const key = `${m.id} ${r.id} ${r.bus}`;
   const known = judged(p);
   let s = known.get(key);
-  if (!s) known.set(key, (s = state(logicalOf(p, m), realizationState(p, [...new Set(m.signalIds)], r))));
+  if (!s) known.set(key, (s = judge(p, m, realizationState(p, [...new Set(m.signalIds)], r))));
   return s;
 }
 

@@ -3,6 +3,7 @@ import { enterWord, wordEdit, type WordDraft } from '../../lib/descriptions/entr
 import { emptyForm, isNumeric } from '../../lib/newSignal';
 import { EntryForm, firstMessage, type EntryProps } from './EntryForm';
 import { Field } from './Field';
+import { unstatedText } from './Required';
 import { SignalChoice } from './SignalChoice';
 import { Editing } from '../readOnly/Editing';
 
@@ -19,7 +20,7 @@ export function WordForm(props: EntryProps) {
       {...props} title={`Add a word on ${place.port.id}`} note={`${place.port.protocol}. Start from the word, as the specification lists it.`}
       about="word" what={`label ${x.label.trim()}`} typed={x} pick={x.message} onPick={(message) => set({ message })}
       check={(design, newId) => enterWord(project, design, place, x, newId)} edit={() => wordEdit(project, place, x)}
-      footnote={x.signal.id ? '' : ` The new signal takes its rate${numeric ? ' and resolution' : ''} from the word.`}
+      footnote={unstatedText(x.signal.id ? [] : [x.signal.form])}
     >
       {(problems) => <>
         <Editing><div className="entry-fields">

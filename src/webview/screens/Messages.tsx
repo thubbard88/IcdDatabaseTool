@@ -554,7 +554,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
               <div className="mono secondary" style={{ flex: '1 1 260px', minWidth: 0, overflowWrap: 'anywhere' }}>{realizationTitle(p, real)}</div>
               <Editing><button type="button" className="msg-btn" onClick={(e) => askRemove({ realization: real.id }, e.currentTarget)}>Take off {real.bus}{(real.frames.length || real.channels?.length || 0) > 1 ? ` (${real.frames.length || real.channels!.length} ${frameWord(bus)}s)` : ''}</button></Editing>
             </div>
-            {note && <div className={note.ok ? 'ok' : 'error'} style={{ fontSize: 13 }}>{note.text}</div>}
+            {note && <div className={!note.ok ? 'error' : note.open ? 'warn' : 'ok'} style={{ fontSize: 13 }}>{note.text}</div>}
           </div>
           {removing?.realization === real.id && (
             <RemoveRealization

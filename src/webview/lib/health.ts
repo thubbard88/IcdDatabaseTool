@@ -219,6 +219,9 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
         const size = frameGap(p, bus, r, frame);
         if (size) reasons.push(open(`${name} has ${size}.`));
       }
+      // A rate that nothing asks for cannot have passed.
+      const paced = carriers.some(({ frame, channel }) => frame || [channel!.source, ...channel!.receivers].some((e) => e.kind === 'converter'));
+      if (paced && !s.onChange && s.rateHz === undefined) reasons.push(open('No required rate is stated, so the rate it is sent at is not compared with anything.'));
       const [first] = carriers;
       return itemOf({
         key: `${m.id}/${s.id}`, name: s.name, detail: `in ${messageText(p, m)}`,
