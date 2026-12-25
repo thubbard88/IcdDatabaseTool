@@ -25,6 +25,12 @@ import { takesWords } from '../../lib/descriptions/entry';
 import { takesFrames } from '../../lib/descriptions/frameEntry';
 import { MissingLinks } from './Complete';
 import { Editing } from '../readOnly/Editing';
+import { fromOtherPorts } from '../../lib/descriptions/table/rows';
+import type { InstanceView } from '../../lib/instances/view';
+import { leaving } from '../../lib/openEdits';
+import { ENTRY_EDIT } from './EntryForm';
+import { PortTable } from './table/PortTable';
+import { RequirementTable } from './table/RequirementTable';
 
 /** What a field's note says beside where it is. Its own bit numbers are dropped, as the position is given already. */
 const meaning = (detail = '') => detail.split(' · ').filter((x) => x && !/^bits? \d/.test(x)).map((x) => `, ${x}`).join('');
@@ -192,8 +198,8 @@ function Finding({ looking, onChange, protocols, directions, said, children }: {
 }
 
 /** What the unit sends: by port, then word or frame, then signal. */
-export function Sends({ d, revision, type, place, sent, onAdd, onRevisions, onDescribe }: {
-  d: InstanceDesign;
+export function Sends({ view, revision, type, place, sent, onAdd, onRevisions, onDescribe, onTable }: {
+  view: InstanceView;
   /** Absent while the description says only its ports. */
   revision?: InterfaceRevision;
   type?: DeviceType; sent: Sent[];
@@ -205,7 +211,10 @@ export function Sends({ d, revision, type, place, sent, onAdd, onRevisions, onDe
   onDescribe: () => void;
   /** Leads to where a new revision is made. */
   onRevisions: () => void;
+  /** A table is opened, so that the form of one word or frame is closed. */
+  onTable: () => void;
 }) {
+  const d = view.design;
   const { project } = useProject();
   const all = useMemo(() => (revision ? portsOf(d, revision, type) : type?.ports ?? []), [d, revision, type]);
   const ports = useMemo(() => all.filter((x) => x.direction !== 'Receive' && (x.direction === 'Transmit' || takesWords(x) || takesFrames(x) || sent.some((s) => s.ports.includes(x)))), [all, sent]);
@@ -242,6 +251,17 @@ export function Sends({ d, revision, type, place, sent, onAdd, onRevisions, onDe
     });
   }, [ports]);
   const [refused, setRefused] = useState('');
+  /** The table that is open: of a port, or of what the signals require. */
+  const [table, setTable] = useState<{ port: string; paste: boolean; n: number } | 'requirements'>();
+  const [tabled, setTabled] = useState('');
+  const opener = useRef<HTMLElement>(null);
+  const openTable = (next: NonNullable<typeof table>) => {
+    const from = document.activeElement as HTMLElement;
+    leaving(() => { opener.current = from; setTabled(''); onTable(); setTable(next); }, ENTRY_EDIT);
+  };
+  const closeTable = () => { setTable(undefined); opener.current?.focus(); };
+  const tableDone = (said: string) => { setTabled(said); closeTable(); };
+  const add = (port: string) => leaving(() => { setTable(undefined); onAdd!(port); }, ENTRY_EDIT);
 
   // A row that the search or a filter hides after an edit, or that an edit adds out of sight, is said. Kept in the view, as the edit may be made on another screen.
   const [seen, setSeen] = useView<{ of: string; all: string[]; shown: string[] } | undefined>(`${place}/seen`, undefined);
@@ -258,12 +278,12 @@ export function Sends({ d, revision, type, place, sent, onAdd, onRevisions, onDe
     const next = { of, all: keys, shown: [...visible] };
     if (JSON.stringify(next) !== JSON.stringify(seen)) setSeen(next);
   }, [left, of, keys, visible, seen, setSeen]);
-  const table = useRef<HTMLDivElement>(null);
+  const rowsArea = useRef<HTMLDivElement>(null);
   const show = (row: FrameRow) => {
     setLooking(EVERYTHING);
     setFolded(folded.filter((k) => k !== row.key && k !== `port ${row.port}`));
     // Drawn by then.
-    setTimeout(() => [...table.current?.querySelectorAll<HTMLElement>('[data-row]') ?? []].find((x) => x.dataset.row === row.key)?.focus(), 0);
+    setTimeout(() => [...rowsArea.current?.querySelectorAll<HTMLElement>('[data-row]') ?? []].find((x) => x.dataset.row === row.key)?.focus(), 0);
   };
 
   const [one, many] = unitOf(blocks);
@@ -292,7 +312,11 @@ export function Sends({ d, revision, type, place, sent, onAdd, onRevisions, onDe
     );
   };
   const entry = !!onAdd && ports.some((x) => takesWords(x) || takesFrames(x));
-  if (!sent.length && !entry) return <Panel title="Sends"><p className="muted">It sends nothing yet.</p></Panel>;
+  // A port that cannot send is named too, so that it is not looked for.
+  const receiveOnly = !narrowed && type && all.filter((x) => x.direction === 'Receive').map((port) => (
+    <p key={port.id} className="muted">{port.id} only receives.<Editing> <Go to="descriptions" target={{ type: type.id }}>Edit ports</Go> to send through it.</Editing></p>
+  ));
+  if (!sent.length && !entry) return <Panel title="Sends"><p className="muted">It sends nothing yet.</p>{receiveOnly}</Panel>;
   const nowhere = shown.filter((b) => !b.port);
   // The signals of what is shown, by message.
   const signalsShown = (s: Sent) => (narrowed ? new Set(shown.filter((b) => b.sent.message === s.message).flatMap((b) => (b.packings.some((p) => p.rows.length) ? rowsOf([b]).flatMap((r) => r.signalIds) : s.message!.signalIds))) : undefined);
@@ -302,7 +326,8 @@ export function Sends({ d, revision, type, place, sent, onAdd, onRevisions, onDe
   return (
     <>
       <Panel title="Sends" note="By port, then word or frame, then signal">
-        <div className="stack" ref={table}>
+        <div className="stack" ref={rowsArea}>
+          <p aria-live="polite" className={tabled ? 'ok' : 'sr-only'}>{tabled}</p>
           {!revision && <p>So far only the part and its ports are described. <Editing><button type="button" className="sig-link" onClick={onDescribe}>Say what it sends and needs</button></Editing></p>}
           {entry && released && <p id="desc-sends-released" className="muted">Revision {revision.label} is released and cannot be changed. Make a new revision under Revisions. <button type="button" className="sig-link" onClick={onRevisions}>Open Revisions</button></p>}
           {sent.length > 0 && (
@@ -317,25 +342,38 @@ export function Sends({ d, revision, type, place, sent, onAdd, onRevisions, onDe
           {ports.map((port) => {
             const mine = shown.filter((b) => b.port === port);
             // A port that a filter rules out is left out, and so is one with nothing that answers the search or is incomplete.
-            if (!fitsPort(port, looking) || ((looking.search.trim() || looking.incomplete) && !mine.length)) return null;
+            const tabledHere = !!table && table !== 'requirements' && table.port === port.id;
+            if (!tabledHere && (!fitsPort(port, looking) || ((looking.search.trim() || looking.incomplete) && !mine.length))) return null;
             const key = `port ${port.id}`;
             const open = !closed.has(key);
             return (
               <section key={port.id} aria-label={`Port ${port.id}`} className="stack">
                 <h3 className="desc-port">
                   <button type="button" className="btn fold inst-small" aria-expanded={open} aria-label={`Contents of port ${port.id}`} onClick={() => turn(key)}>Port {port.id}</button> <span className="muted">{speed(port)}{!open && ` · ${countOf(mine)} ${unitOf(mine)[countOf(mine) === 1 ? 0 : 1]} folded`}</span>
-                  {onAdd && (takesWords(port) || takesFrames(port)) && <Editing><button type="button" className="btn" aria-label={`Add ${takesWords(port) ? 'word' : 'frame'} on ${port.id}`} disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} onClick={() => onAdd(port.id)}>Add {takesWords(port) ? 'word' : 'frame'}</button></Editing>}
+                  {onAdd && (takesWords(port) || takesFrames(port)) && <Editing><button type="button" className="btn" aria-label={`Add ${takesWords(port) ? 'word' : 'frame'} on ${port.id}`} disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} onClick={() => add(port.id)}>Add {takesWords(port) ? 'word' : 'frame'}</button></Editing>}
+                  {onAdd && !released && (takesWords(port) || takesFrames(port)) && <Editing>
+                    {revision && fromOtherPorts(project, d, revision, port).length > 0 && <button type="button" className="btn" aria-label={`Add from another port on ${port.id}`} onClick={() => openTable({ port: port.id, paste: false, n: Date.now() })}>Add from another port...</button>}
+                    <button type="button" className="btn" aria-label={`Paste rows on ${port.id}`} onClick={() => openTable({ port: port.id, paste: true, n: Date.now() })}>Paste rows</button>
+                  </Editing>}
                 </h3>
+                {tabledHere && !released && (
+                  <PortTable key={(table as { n: number }).n} view={view} place={{ type: type!, port, ...(revision ? { revisionId: revision.id } : {}) }} paste={(table as { paste: boolean }).paste} onClose={closeTable} onDone={tableDone} />
+                )}
                 {open && (mine.length ? mine.map(message) : <p className="muted">Nothing is sent through it.</p>)}
               </section>
             );
           })}
+          {receiveOnly}
           {nowhere.length > 0 && <section aria-label="No port chosen" className="stack"><h3 className="desc-port">No port chosen</h3>{nowhere.map(message)}</section>}
           {narrowed && !shown.length && <p className="muted">Nothing answers the search and filters.</p>}
         </div>
       </Panel>
       {listed.length > 0 && <Panel title="Signals" note={narrowed ? `The logical layer. Showing ${listedSignals} of ${allSignals} signals` : 'The logical layer, shared by every port'}>
-        <div className="stack">{listed.map((s) => <Signals key={s.output.id} sent={s} only={signalsShown(s)} />)}</div>
+        <div className="stack">
+          <div className="row"><Editing><button type="button" className="btn" onClick={() => openTable('requirements')}>Edit requirements</button></Editing></div>
+          {table === 'requirements' && <RequirementTable signalIds={[...new Set(sent.flatMap((s) => s.message?.signalIds ?? []))]} onClose={closeTable} onDone={tableDone} />}
+          {listed.map((s) => <Signals key={s.output.id} sent={s} only={signalsShown(s)} />)}
+        </div>
       </Panel>}
     </>
   );

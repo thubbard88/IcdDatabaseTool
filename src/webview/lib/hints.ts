@@ -25,6 +25,8 @@ export function settingHint(protocol: string, label: string): Hint {
 }
 
 /** Shown under every box for the fastest change of a signal. */
+/** Under the box in which the specified delay is typed, wherever there is one. */
+export const DELAY_HELP = 'Longest wait at the source, one period of the frame included';
 export const MAX_RATE_HELP = 'The most it can change in one second. An airspeed may reach 10 kt/s. Used to work out how far the value moves between two samples.';
 
 export const HINTS = {

@@ -4,7 +4,7 @@ import { arrivesAt, permits, sentOn, wrongPortText } from './inputPorts';
 import { differsText } from '../expected/compare';
 import { lookupOf, verdictOn } from '../expected/source';
 import type { DefinitionContent, InstalledDevice, InstalledPort, InstanceDesign, InterfaceInput, PublishedMessage, Subscription } from './types';
-import { notPermitted, setHere } from './values';
+import { notAccepted, notPermitted, setHere } from './values';
 
 /**
  * The rules of section 5 of docs/design/redundancy.md. They judge what is stored, however it came there: a merge can put
@@ -131,7 +131,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     const wrong = v.paths.filter((x) => !x.compared.equal);
     const words = [...new Set(wrong.map((x) => differsText(x.compared)))].join(' ');
     const more: More = { ...at, ...(wrong.length ? { wire: input.id, evidence: words } : {}) };
-    if (!v.accepted) return say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept this revision of ${labelOf(m)} at ${input.name}.${words ? ` ${words}` : ''}`, more);
+    if (!v.accepted) return say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept ${labelOf(m)} ${notAccepted(d, input, m, { at: ` at ${input.name}`, ids: !words })}.${words ? ` ${words}` : ''}`, more);
     const own = input.configurable?.includes('address') ? device.strapped?.find((x) => x.input === input.id)?.address : undefined;
     // Under another ID it never gets there. Any other difference comes, and is read wrongly or late.
     const lost = wrong.some((x) => x.compared.rows.some((y) => LOST.has(y.field) && !y.same));

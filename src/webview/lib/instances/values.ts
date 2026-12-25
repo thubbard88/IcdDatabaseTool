@@ -1,4 +1,6 @@
-import type { Frame } from '../../model/types';
+import type { Bus, Frame } from '../../model/types';
+import { addressWords } from '../protocols';
+import { list } from '../routing';
 import type { DefinitionRevision, EncodingFrame, FrameAssignment, InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, PublishedMessage, Setting, Subscription, Transmission } from './types';
 
 /** Finding the shared records behind an installation, and what a value is there and where it is from. */
@@ -18,6 +20,42 @@ export const messageLabel = (d: InstanceDesign, m: PublishedMessage): string => 
   const name = definitionRevision(d, m.definition)?.name ?? m.id;
   return m.publisher ? `${deviceName(d, m.publisher)}.${name}` : name;
 };
+
+/** "revision 1.1 (ID 0x2A8)": a revision of a definition with the ID or label that the message has in it. */
+export function revisionWithId(d: InstanceDesign, revisionId: string, messageId?: string): string {
+  const revision = definitionRevision(d, revisionId);
+  const address = addressIn(d, revisionId, messageId);
+  return `revision ${revision?.label ?? revisionId}${address ? ` (${address})` : ''}`;
+}
+
+/**
+ * "revision 1.1 (ID 0x2A8) at Attitude; it accepts revision 1.0 (ID 0x190)": what an input is given and does not take. An
+ * input can accept a definition of another name, which is then named. Without `ids` where the text says the fields itself.
+ */
+export function notAccepted(d: InstanceDesign, input: InterfaceInput, m: PublishedMessage, { at = '', ids = true } = {}): string {
+  const text = (id: string) => (ids ? revisionWithId(d, id, m.id) : `revision ${definitionRevision(d, id)?.label ?? id}`);
+  const own = d.definitions.find((x) => x.revisions.some((r) => r.id === m.definition));
+  const takes = input.accepts.map((id) => { const r = definitionRevision(d, id); return `${r && !own?.revisions.includes(r) ? `${r.name} ` : ''}${text(id)}`; });
+  return `${text(m.definition)}${at}; it accepts ${list(takes) || 'none'}`;
+}
+
+const wordFor = (address: string, bus?: Bus) => `${bus ? addressWords(bus).noun : /^0x/i.test(address) ? 'ID' : 'label'} ${address}`;
+/**
+ * "ID 0x2A8" or "label 203": the first frame of each transmission of a message as it is sent, so with the ID of its own
+ * where the LRU has one. For another revision than that of the message, or without a transmission, what the definition says.
+ */
+export function addressIn(d: InstanceDesign, revisionId: string, messageId?: string): string | undefined {
+  const own = messageId !== undefined && messageOf(d, messageId)?.definition === revisionId;
+  const encodings = definitionRevision(d, revisionId)?.encodings ?? [];
+  const firstOf = (frames: (Pick<Frame, 'address'> | undefined)[]) => frames.map((f) => f?.address?.trim()).find(Boolean);
+  const sent = d.realizations.filter((r) => r.messageId === messageId && !r.example).flatMap((r) => {
+    const address = firstOf(own ? r.frames.map((f) => effectiveFrame(d, r, f)) : encodings.find((e) => e.id === r.encodingId)?.frames ?? []);
+    return address ? [wordFor(address, d.buses.find((b) => b.id === r.bus || b.name === r.bus))] : [];
+  });
+  if (sent.length) return [...new Set(sent)].join(' and ');
+  const address = firstOf(encodings.flatMap((e) => e.frames));
+  return address && wordFor(address);
+}
 
 export function outputOf(d: InstanceDesign, m: PublishedMessage): InterfaceOutput | undefined {
   return interfaceRevision(d, deviceOf(d, m.publisher)?.interfaceRevision)?.outputs.find((x) => x.id === m.output);

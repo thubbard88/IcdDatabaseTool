@@ -15,7 +15,7 @@ import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscr
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
 import { sentFigure, specifiedFigure } from '../../lib/origin';
 import { frameName } from '../../lib/frames';
-import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
+import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, interfaceRevision, messageLabel, messageOf, notAccepted } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { rateOn } from '../../lib/rateOn';
 import { Go, type Target } from '../../lib/router';
@@ -31,8 +31,10 @@ import { UpgradeReview } from './UpgradeReview';
 import { SourcedValue } from './SourcedValue';
 import { Owner } from '../installed/Owner';
 import { Unsent } from '../installed/Unsent';
+import { SendButton } from '../between/SendButton';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { unusedBuses } from '../../lib/receives';
 import { newUnavailable } from '../../lib/subscribeGuard';
 import { Editing } from '../readOnly/Editing';
 
@@ -142,6 +144,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
   const [setting, setSetting] = useState<string>();
   return (
     <Panel title="Sends">
+      <SendButton view={view} device={device} way="send" />
       <Unsent view={view} device={device} run={run} />
       <div ref={arrival} tabIndex={-1} className="scroll-x bd-holds-names">
         <table className="t" aria-label="Sends" style={{ minWidth: 640 }}>
@@ -345,18 +348,23 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
         const buses = [...new Set(connectionsOf(project, s.messageId).routes.find((r) => r.receiver === name)?.paths.map((p) => p.bus) ?? [])];
         // Path by path, so that one that works does not hide one that does not.
         const sent = realizationsOf(project, s.messageId);
-        const broken = (sent.length ? sent : [undefined]).flatMap((r) => { const { reasons } = availability(project, name, s.messageId, r?.id); return reasons.length ? [{ r, reasons }] : []; });
+        const paths = sent.length ? sent : [undefined];
+        const failed = paths.flatMap((r) => { const { reasons } = availability(project, name, s.messageId, r?.id); return reasons.length ? [{ r, reasons }] : []; });
+        // A bus that the LRU has no port on is no fault while another path works.
+        const unused = unusedBuses(project, name, s.messageId);
+        const broken = failed.filter(({ r }) => !r || !unused.includes(r.bus));
         return (
           <tr key={s.id} role="row" data-place={`need ${s.id}`}>
             {i === 0 && first}
             <td role="cell" data-label="Source">
               {m ? <Go to="messages" param={m.id}>{source}</Go> : <span className="error">{source} (does not exist)</span>}
               {m && <span className="muted"> {definitionRevision(design, m.definition)?.label}</span>}
-              {m && input && !acceptsMessage(design, input, deviceOf(design, device), m.id) && <div className="error">This need does not accept this revision</div>}
+              {m && input && !acceptsMessage(design, input, deviceOf(design, device), m.id) && <div className="error">This need does not accept {notAccepted(design, input, m)}</div>}
               {i > 0 && <div className="error">A need takes one source</div>}
             </td>
             <td role="cell" data-label="State">
               <div>{buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
+              {unused.map((bus) => <div key={bus} className="muted">Not used here: {name} is not on {bus}</div>)}
               {broken.map(({ r, reasons }) => (
                 <div key={r?.id ?? ''} className="warn">Unavailable{r ? ` on ${r.bus}` : ''}:<Why project={project} lru={name} reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
               ))}

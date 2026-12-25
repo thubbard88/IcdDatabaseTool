@@ -77,7 +77,7 @@ describe('a message that is the same on the wire', () => {
   });
   it('is not where the places of the signals are not stated, as nobody can say it then', () => {
     const p = expecting(twoPaths(), (c) => { for (const e of c.encodings) for (const f of e.frames) delete f.layout; });
-    expect(findings(p).every((f) => f.level === 'Error' && f.text.includes('does not accept this revision'))).toBe(true);
+    expect(findings(p).every((f) => f.level === 'Error' && / does not accept .+; it accepts /.test(f.text))).toBe(true);
     expect(findings(p).length).toBeGreaterThan(0);
     const free = without(p, 'FCC-A');
     expect(availability(free, 'FCC-A', message(free)).reasons[0].text).toMatch(/^No input of FCC-A accepts AirData 1\.0\. Its interface is/);

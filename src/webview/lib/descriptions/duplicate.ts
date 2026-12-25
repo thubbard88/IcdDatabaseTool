@@ -1,10 +1,12 @@
 import type { Frame, PortType, Project, Signal } from '../../model/types';
 import { placementOf, RAW_TYPES, type RawType } from '../addSignalFrames';
 import { placeOf } from '../frames';
+import { dbcPlace, wireBits } from '../dbc/bits';
+import { codeSpan } from '../encoding';
 import { emptyForm, isNumeric } from '../newSignal';
 import { signalById } from '../routing';
 import { benchBus, type SignalPick, type WordDraft } from './entry';
-import { asksByteOrder, type FrameDraft, type FrameRow } from './frameEntry';
+import { type FrameDraft, type FrameRow } from './frameEntry';
 
 /**
  * A word, frame or signal to begin another from: what its form is filled with. Nothing is copied that names it: the
@@ -50,18 +52,22 @@ export function copyOfWord(p: Project, port: PortType, f: Frame, signalId: strin
 
 /** The form of a CAN or CAN FD frame, filled from a frame and the signals given of it. */
 export function copyOfFrame(p: Project, port: PortType, f: Frame, signalIds: string[]): { draft: Partial<FrameDraft> } | { why: string } {
+  const big = f.layout?.byteOrder === 'big';
   const rows = signalIds.flatMap((id): FrameRow[] => {
     const s = signalById(p, id);
     if (!s) return [];
     const at = placeOf(f.layout, id);
     const code = at?.code;
+    const { start: from, width: wide } = at ? codeSpan(f.layout!, at.field, code ?? { name: '', value: '', raw: '' }) : {};
+    // The form counts the start bits of a Motorola frame as a DBC file does.
+    const bits = big && from !== undefined ? wireBits(f.layout!, from, wide!) : undefined;
     return [{
       signal: likeSignal(s),
-      start: at ? String(code?.startBit ?? at.field.start) : '', width: at ? String(code?.bitLength ?? at.field.len) : '',
+      start: big ? String((bits && dbcPlace(bits, false)?.start) ?? '') : String(from ?? ''), width: String(wide ?? ''),
       raw: (RAW_TYPES as readonly string[]).includes(code?.raw ?? '') && isNumeric(s.type) ? (code!.raw as RawType) : '',
       scale: isNumeric(s.type) && code?.scale !== undefined ? String(code.scale) : '', offset: isNumeric(s.type) && code?.offset ? String(code.offset) : '',
     }];
   });
   if (!rows.length) return { why: 'It carries no signal that exists.' };
-  return { draft: { rate: String(f.rateHz), bytes: String(f.payloadBytes ?? 8), byteOrder: asksByteOrder(port) ? f.layout?.byteOrder ?? '' : '', rows } };
+  return { draft: { rate: String(f.rateHz), bytes: String(f.payloadBytes ?? 8), byteOrder: big ? 'big' : '', rows } };
 }

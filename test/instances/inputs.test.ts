@@ -48,7 +48,7 @@ describe('the inputs of installed LRUs', () => {
   it('are an error when they do not accept the revision they are given', () => {
     const q = change((d) => { d.interfaces[0].revisions[0].inputs[0].accepts = [s.definition]; });
     expect(found(q).filter((f) => f.id.endsWith('/revision')).map((f) => f.devices)).toEqual([['ADC-L'], ['ADC-C']]);
-    expect(inputs(q)['ADC-L Configuration'].reasons[0].text).toMatch(/does not accept this revision of CFG-1\.Aircraft_Configuration at Configuration/);
+    expect(inputs(q)['ADC-L Configuration'].reasons[0].text).toMatch(/does not accept CFG-1\.Aircraft_Configuration revision \S+.* at Configuration; it accepts /);
   });
   it('are an error with two sources, which only a merge can give them', () => {
     const q = change((d) => { d.subscriptions.push({ ...bound(d, 0), id: 'ICD-SUB-0302-1', messageId: s.sources[1] }); });

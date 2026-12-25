@@ -3,7 +3,7 @@ import { carriedOver, namesFor, recordsBehind, referring } from '../../storage/r
 import type { Frame, Message, Project, Realization, Role } from '../model/types';
 import { carried } from './bindings/follow';
 import { addMessage, addTransmission, messagesRead, realizationsRead, removeMessage as withoutMessage, removeTransmissions, setMessage, setRows, setTransmission } from './instances/present';
-import type { Records } from './instances/types';
+import type { DefinitionRevision, Records } from './instances/types';
 
 /**
  * The one door for edits of roles, messages and what they are sent on. Nothing
@@ -131,6 +131,15 @@ export const editDefinition = (p: Project, at: Which<Message>, change: (m: Messa
   const mine = picks(at);
   return through(p, (d) => p.messages.reduce((x, m, i) => (mine(m) ? setMessage(x, i, change(m)) : x), d));
 };
+
+/** Changes what the messages say that can still be changed, also those that a description has and no installed LRU sends. A released one stays as it is. */
+export const editDescribed = (p: Project, change: (r: DefinitionRevision) => DefinitionRevision): Project => through(p, (d) => {
+  const definitions = d.definitions.map((x) => {
+    const revisions = x.revisions.map((r) => (r.state === 'released' ? r : change(r)));
+    return revisions.every((r, i) => r === x.revisions[i]) ? x : { ...x, revisions };
+  });
+  return definitions.every((x, i) => x === d.definitions[i]) ? d : { ...d, definitions };
+});
 
 /** Removes a message with its roles. What it is sent on has to go first. */
 export function removeMessage(p: Project, id: string): Project {

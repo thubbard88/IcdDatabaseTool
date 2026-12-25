@@ -43,7 +43,7 @@ describe('what one unit needs', () => {
   });
   it('is a step that is enough, and a time-out', () => {
     const [step] = of(needing(installed(), { resolution: [{ signalId: CAS, value: 0.01 }] }), 'encoding');
-    expect(step.text).toMatch(/it needs steps of 0\.01 kt but each count is 0\.0625 kt\. The step is one that FCC-A, .* need by their own description\./);
+    expect(step.text).toMatch(/^AirData carries \[Calibrated Airspeed\] in steps of 0\.0625 kt; required is 0\.01 kt, a step that FCC-A, .* need by their own description\.$/);
     const late = of(needing(installed(), { timeoutMs: 15 }), 'input-timeout');
     expect(late[0]).toMatchObject({ level: 'Error', actual: '50 Hz', text: expect.stringMatching(/Sent every 20 ms, and FCC-A times out after 15 ms at Air data L\.$/) });
     expect(of(needing(installed(), { timeoutMs: 20 }), 'input-timeout')).toEqual([]);

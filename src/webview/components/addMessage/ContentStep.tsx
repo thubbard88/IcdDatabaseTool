@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { SIGNAL, stagedIn, takeBack } from '../../lib/addMessage';
 import { messageGuide } from '../../lib/addMessageSession';
 import { defineSignalFor } from '../../lib/addSignalSession';
-import { canSend } from '../../lib/sendDefinition';
-import { beginSend } from '../../lib/sendDefinitionSession';
+import { canSend, SEND_MESSAGE } from '../../lib/between/choices';
+import { navigate } from '../../lib/router';
 import { list, signalById } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { MessageFields } from '../addSignal/MessageFields';
@@ -21,9 +21,8 @@ export function ContentStep({ base, draft, edit, problems, staged }: StepProps &
   const { project, opening, source } = useProject();
   const session = messageGuide.current();
   const sendExisting = () => {
-    const origin = session?.origin ?? { screen: 'messages' as const };
     messageGuide.end();
-    beginSend(project, { opening, folder: source.folder }, origin, { publisher: draft.publisher || undefined });
+    navigate('messages', SEND_MESSAGE, draft.publisher ? { publisher: draft.publisher } : undefined);
   };
   const [search, setSearch] = useState('');
   const hardware = stagedIn(base, draft);

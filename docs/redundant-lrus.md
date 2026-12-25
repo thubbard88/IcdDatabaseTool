@@ -22,6 +22,8 @@ Nothing in it is wrong. Two notes are there on purpose: FCC-1 and FCC-4 do not u
 
 Definitions and interfaces have **revisions**. A *working* revision can be edited, and the edit reaches every LRU that uses it. A *released* one never changes. To change it, make a new revision, and move LRUs to it when you decide to. A release of the project may hold working revisions: it keeps an exact copy, and says how many there are.
 
+LRUs that were installed without the description of their hardware get it on **Descriptions**: open the description and press **Use this specification for…**.
+
 One LRU that is there once needs none of this. Its message has a definition, but you do not have to think about it.
 
 ## From three LRUs to one interface
@@ -107,8 +109,8 @@ There are two ways, for two different needs.
 
 **Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Upgrade LRUs**, and take the ticks off the other two. On the page of ADC-C, **Upgrade LRUs** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
 
-- "FCC-2 does not accept this revision of ADC-C.AirData_Status at Air data 2. Rate 100 Hz, expected 50 Hz."
-- "FCC-3 does not accept this revision of ADC-C.AirData_Status at Air data 1. Rate 100 Hz, expected 50 Hz."
+- "FCC-2 does not accept ADC-C.AirData_Status revision 1.3 at Air data 2; it accepts revision 1.2. Rate 100 Hz, expected 50 Hz."
+- "FCC-3 does not accept ADC-C.AirData_Status revision 1.3 at Air data 1; it accepts revision 1.2. Rate 100 Hz, expected 50 Hz."
 - As a warning, for as long as they differ: "The LRUs of ADC do not all have the same interface and hardware."
 
 ## Take an interface from a supplier

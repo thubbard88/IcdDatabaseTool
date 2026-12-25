@@ -117,6 +117,12 @@ export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | unde
   return missing.length ? { status: 'unassessed', reasons: missing } : { status: 'fits', reasons: [] };
 }
 
+/** The figures of an encoding whose only fault is that its step is coarser than required. */
+export function coarseStep(got: Assessment): { required: string; step: string } | undefined {
+  const [, required, step] = (got.reasons.length === 1 && /^it needs steps of (.+) but each count is (.+)$/.exec(got.reasons[0])) || [];
+  return required ? { required, step: step! } : undefined;
+}
+
 /** Every signal in the layout of a frame, with how its encoding holds it. */
 export function assessFrame(p: Project, f: Frame, needs: (s: Signal) => Signal = (s) => s): { field: LayoutField; signal: Signal; got: Assessment }[] {
   const { layout } = f;

@@ -574,7 +574,7 @@ The list comes from searching the code for every use of roles, publishers, subsc
 |---|---|
 | Add LRU (#135) | "Install from an interface", several at once, each with ports and sources. Required outputs get their instances |
 | Replace LRU (#138) | Hardware is checked against the interface revision. Instances and subscriptions stay |
-| Add message (#137) | Existing definition or a new one |
+| Add message (#137) | Existing definition or a new one. An existing one is sent in the form of one message between LRUs (#370) |
 | Add signal | Adds to a definition, with the preview of section 4 |
 | Change rate, Fix latency | For the definition, or for one installation if `rate` is configurable |
 | Add bus | The realizations of a port that is wired |
