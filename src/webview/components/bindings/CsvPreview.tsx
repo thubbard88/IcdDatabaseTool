@@ -1,0 +1,62 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { readCsv } from '../../lib/bindings/csv';
+import { signalById } from '../../lib/lookup';
+import { useProject } from '../../model/store';
+
+const SHOWN = 200;
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+
+/** What a CSV file would do, before it does it. Read again from the project as it is now, so that it never goes stale. */
+export function CsvPreview({ device, name, text, onDone }: { device: string; name: string; text: string; onDone: (said?: string) => void }) {
+  const { project, update } = useProject();
+  const read = useMemo(() => readCsv(project, device, text), [project, device, text]);
+  const { changes, refused } = read;
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: 'nearest' });
+    box.current?.focus();
+  }, [text]);
+  const apply = () => {
+    update((p) => readCsv(p, device, text).project);
+    onDone(`Applied ${count(changes.length, 'changed row')} of ${name}${refused.length ? `, ${refused.length} refused` : ''}. Save to keep them.`);
+  };
+  return (
+    <section ref={box} tabIndex={-1} className="stack bd-csv" aria-label="CSV import preview">
+      <p role="status">
+        <b>{name}</b>: {changes.length ? `${count(changes.length, 'row')} would change something` : 'nothing would change'}
+        {refused.length > 0 && `, ${count(refused.length, 'row')} cannot be applied`}. Nothing is changed yet.
+      </p>
+      {refused.length > 0 && (
+        <div className="scroll-x bd-csv-list">
+          <table className="t" aria-label="Rows that cannot be applied">
+            <thead><tr><th scope="col">Row</th><th scope="col">Why</th></tr></thead>
+            <tbody>{refused.slice(0, SHOWN).map((r) => <tr key={r.row}><th scope="row">{r.row}</th><td className="error">{r.why}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+      {changes.length > 0 && (
+        <div className="scroll-x bd-csv-list">
+          <table className="t" aria-label="Changes of the file">
+            <thead><tr><th scope="col">Row</th><th scope="col">LRU</th><th scope="col">Signal</th><th scope="col">Target</th><th scope="col">Change</th></tr></thead>
+            <tbody>
+              {changes.slice(0, SHOWN).map((c) => (
+                <tr key={c.row}>
+                  <th scope="row">{c.row}</th>
+                  <td>{c.lru}</td>
+                  <td>{signalById(project, c.signalId)?.name ?? c.signalId}{c.source && <span className="muted"> from {c.source}</span>}</td>
+                  <td>{c.target}</td>
+                  <td>{c.fields.map((f) => <div key={f.field}>{f.field}: <span className="mono">{f.was || 'empty'}</span> → <span className="mono">{f.now || 'empty'}</span></div>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {Math.max(changes.length, refused.length) > SHOWN && <p className="muted">The first {SHOWN} of each are listed.</p>}
+      <div className="row">
+        <button type="button" className={'btn' + (changes.length ? ' primary' : '')} disabled={!changes.length} onClick={apply}>Apply {changes.length ? count(changes.length, 'row') : ''}</button>
+        <button type="button" className="btn" onClick={() => onDone()}>Cancel</button>
+      </div>
+    </section>
+  );
+}
