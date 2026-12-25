@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { frameReach, setFrameFor } from '../lib/frameReach';
+import { ownedOnPage, valuesOnPage } from '../lib/editPlaces';
 import { addressProblem, frameAddress, frameLabel, labelDoubt, setFrameAddress } from '../lib/frames';
 import { addressIsLabel } from '../lib/instances/sharedEdit';
 import { addressChange, addressWords } from '../lib/protocols';
 import { busByName } from '../lib/routing';
+import { Go } from '../lib/router';
+import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 import { useEdit } from './instances/SharedGate';
@@ -13,6 +16,7 @@ import { useUnapplied } from './Unapplied';
 export function FrameAddress({ frameId }: { frameId: string }) {
   const { project } = useProject();
   const edit = useEdit();
+  const { design } = useInstances();
   const r = project.realizations.find((x) => x.frames.some((f) => f.id === frameId));
   const f = r?.frames.find((x) => x.id === frameId);
   const bus = r && busByName(project, r.bus);
@@ -31,9 +35,18 @@ export function FrameAddress({ frameId }: { frameId: string }) {
     // 206 typed over 0206 is the same label, so there is nothing to change.
     if (saved && addressChange(bus, f, text).address === saved) { setText(saved); return; }
     const reach = addressIsLabel(bus) ? undefined : frameReach(project, frameId, 'address');
-    const own = reach?.permitted ? { lru: reach.lru, what: 'frame ID', change: (p: Project) => setFrameFor(p, frameId, 'address', true, addressChange(bus, f, text)) } : undefined;
+    const own = reach?.permitted ? { lru: reach.lru, what: 'frame ID', onPage: valuesOnPage(design, r.messageId) !== undefined, change: (p: Project) => setFrameFor(p, frameId, 'address', true, addressChange(bus, f, text)) } : undefined;
     if (!edit((p) => setFrameAddress(p, frameId, text), undefined, own)) setText(saved);
   };
+  const lru = ownedOnPage(design, frameId, 'address');
+  if (lru) {
+    return (
+      <>
+        <span className="mono">{saved}</span>
+        <div className="muted" style={{ fontSize: 12 }}>{lru} has its own, so it is changed <Go to="devices" param={lru} target={{ show: 'published' }} comeBack={{ label: 'the message' }}>on {lru}</Go>.</div>
+      </>
+    );
+  }
   return (
     <>
       <input

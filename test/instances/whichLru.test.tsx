@@ -196,9 +196,11 @@ describe('the frame ID of a released message', () => {
     const box = within(screen.getByRole('dialog'));
     expect(box.getByText('The interface of ADC-L lets it have its own frame ID. The other LRUs then stay as they are.')).toBeTruthy();
     expect(box.getByRole('button', { name: 'Make revision 1.3 with this change' })).toBeTruthy();
-    fireEvent.click(box.getByRole('button', { name: 'Set for ADC-L' }));
+    // It is set on the page of the LRU (issue 307), so the dialog leads there and sets nothing.
+    fireEvent.click(box.getByRole('link', { name: 'Set it on ADC-L' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect([address(0), address(1), address(2)]).toEqual(['0x123', '0x18F', '0x18F']);
+    expect(screen.getByRole('heading', { level: 1, name: 'ADC-L' })).toBeTruthy();
+    expect([address(0), address(1), address(2)]).toEqual(['0x18F', '0x18F', '0x18F']);
     expect(now.design.definitions).toEqual(designOf(example).definitions);
   });
   it('is not offered where the interface does not', () => {
@@ -207,5 +209,6 @@ describe('the frame ID of a released message', () => {
     open(p, 'messages', p.messages[0].id);
     type('0x123');
     expect(within(screen.getByRole('dialog')).queryByRole('button', { name: /^Set for/ })).toBeNull();
+    expect(within(screen.getByRole('dialog')).queryByRole('link', { name: /^Set it on/ })).toBeNull();
   });
 });

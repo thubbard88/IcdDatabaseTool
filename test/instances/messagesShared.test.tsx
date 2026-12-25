@@ -88,7 +88,7 @@ describe('the page of a definition on Messages', () => {
     expect(screen.getByText(/^From here down: the message as ADC-L sends it/).textContent).toContain('those of AirData_Status 1.2, so a change of them is for ADC-L and ADC-C.');
     press('Edit message for all 2 LRUs');
     expect(screen.getByRole('form', { name: 'Edit AirData_Status 1.2 for all 2 LRUs' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Set ID or rate for ADC-C only' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Set ID or rate on ADC-C' })).toBeTruthy();
     // The only one on a working revision.
     go('messages', one.id);
     expect(bar()).toEqual(['Edit message for ADC-R', 'Change signals for ADC-R', 'Delete message of ADC-R']);

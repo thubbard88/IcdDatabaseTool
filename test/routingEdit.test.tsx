@@ -103,8 +103,10 @@ describe('View', () => {
 });
 
 describe('Edit', () => {
+  /** AirData_Status with no publisher: a publisher is what the matrix sets (issue 307). */
+  const unsent = { ...p, roles: { ...p.roles, [AIR]: {} } };
   it('sets nothing until a role is chosen, and Escape goes back to the cell', () => {
-    open();
+    open(unsent);
     press('Edit');
     fireEvent.click(inGrid('DCU no role AirData_Status'));
     expect(focused()).toBe('None');
@@ -114,10 +116,20 @@ describe('Edit', () => {
     expect(focused()).toBe('DCU no role AirData_Status');
     expect(store.dirty).toBe(false);
     fireEvent.click(inGrid('DCU no role AirData_Status'));
-    press('Receive');
-    expect(role('DCU')).toBe('S');
-    expect(focused()).toMatch(/^DCU receives AirData_Status/);
+    press('Publish');
+    expect(role('DCU')).toBe('P');
+    expect(focused()).toMatch(/^DCU publishes AirData_Status/);
     expect(store.edits).toBe(1);
+  });
+
+  it('leaves a receiver to Receives of the LRU, and says so', () => {
+    open();
+    press('Edit');
+    fireEvent.click(inGrid('DCU no role AirData_Status'));
+    press('Receive');
+    expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain('Receivers are chosen on Receives of DCU.');
+    expect(screen.getByRole('link', { name: 'Open DCU › Receives' })).toBeTruthy();
+    expect(store.dirty).toBe(false);
   });
 
   it('asks before the only publisher goes, and cancels with Escape', () => {
@@ -189,7 +201,7 @@ describe('several cells', () => {
     fireEvent.click(inGrid(/^ADC-1 publishes AirData_Status/));
     fireEvent.click(inGrid('DCU no role AirData_Status'), { shiftKey: true });
   };
-  it('are previewed one by one and changed as one step', () => {
+  it('are previewed one by one, and receivers are left to Receives', () => {
     select();
     const between = p.devices.findIndex((d) => d.id === 'DCU') + 1;
     const b = bar('Change several roles');
@@ -197,18 +209,25 @@ describe('several cells', () => {
     expect(b.queryByRole('table')).toBeNull();
     fireEvent.click(b.getByRole('button', { name: 'Receive' }));
     expect(b.getAllByRole('row')).toHaveLength(between + 1);
-    // What changes is listed first, and then what is refused.
-    expect(b.getAllByRole('row')[1].textContent).toMatch(/^AirData_StatusDCUNoneReceive/);
-    expect(b.getAllByRole('row')[2].textContent).toMatch(/Refused. It is the only publisher/);
-    expect(b.getByText('1 cell changes · 3 already have this role · 1 refused')).toBeTruthy();
+    expect(b.getAllByRole('row').map((r) => r.textContent).join()).toContain('Receivers are chosen on Receives of DCU.');
+    expect(b.getByText(/^0 cells change/)).toBeTruthy();
     expect(store.dirty).toBe(false);
-    fireEvent.click(b.getByRole('button', { name: 'Set 1 cell to Receive' }));
-    expect([role('ADC-1'), role('DCU')]).toEqual(['P', 'S']);
+  });
+
+  it('change publishers as one step', () => {
+    open({ ...p, roles: { ...p.roles, [AIR]: {}, 'ICD-MSG-0170': {} } });
+    press('Edit');
+    fireEvent.click(inGrid('DCU no role AirData_Status'));
+    fireEvent.click(inGrid('DCU no role Crew_Alerts'), { ctrlKey: true });
+    const b = bar('Change several roles');
+    fireEvent.click(b.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(b.getByRole('button', { name: 'Set 2 cells to Publish' }));
+    expect([role('DCU'), role('DCU', 'ICD-MSG-0170')]).toEqual(['P', 'P']);
     expect(store.edits).toBe(1);
-    expect(screen.getByText(/^Set 1 cell to Receive\./)).toBeTruthy();
+    expect(screen.getByText(/^Set 2 cells to Publish\./)).toBeTruthy();
     act(() => store.undo());
     expect(store.dirty).toBe(false);
-    expect(screen.queryByText(/^Set 1 cell to Receive\./)).toBeNull();
+    expect(screen.queryByText(/^Set 2 cells to Publish\./)).toBeNull();
   });
 
   it('that a filter hides stay selected, are said to be hidden, and are left out unless asked for', () => {

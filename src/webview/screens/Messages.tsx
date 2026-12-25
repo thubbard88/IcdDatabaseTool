@@ -8,6 +8,7 @@ import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
 import { findMessages } from '../lib/messageSearch';
 import { useForgetOther } from '../lib/review';
+import { LruLinks } from '../components/catalogue/LruLinks';
 import { byLink, Go, href, navigate, currentRoute, type Target } from '../lib/router';
 import { selectSignal } from '../lib/selection';
 import { busByName, carrierBuses, list, messageById, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
@@ -478,6 +479,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
       />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <h2>Physical layer · frames</h2>
+        <p className="muted" style={{ fontSize: 13, flexBasis: '100%', order: 1 }}>A frame that exists is changed here, as an LRU description shows it but cannot change it.</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Frames by bus">
           {realizations.map((r) => (
             <button key={r.id} type="button" className="msg-btn" aria-pressed={r.id === real?.id} onClick={() => want({ realization: r.id })}>
@@ -630,8 +632,10 @@ function placeIn(p: Project, m: Message, on: Realization | undefined, id: string
   return here.length === 1 ? here[0] : all.length === 1 ? all[0] : { ...(here.length ? { realization: on!.id } : {}), signal: id };
 }
 
+/** Who sends and receives the message, each with the way to where that is changed. */
 function PubSub({ message }: { message: Message }) {
   const { project: p } = useProject();
+  const { design } = useInstances();
   const rows = (['P', 'S'] as const).flatMap((role) => p.devices.filter((d) => roleOf(p, message.id, d.id) === role).map((d) => ({ role, device: d.id })));
   return (
     <section className="panel">
@@ -641,14 +645,12 @@ function PubSub({ message }: { message: Message }) {
         {rows.map(({ role, device }) => (
           <div key={device} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span className={'mono msg-role ' + (role === 'P' ? 'pub' : 'sub')} title={role === 'P' ? undefined : 'receives'}>{role === 'P' ? 'PUB' : <><span aria-hidden="true">R</span><span className="sr-only">receives</span></>}</span>
-            <span style={{ flex: 1 }}>{device}</span>
+            <span style={{ flex: 1 }}><LruLinks project={p} design={design} name={device} from={calledWithSource(p, message)} /></span>
             <span className="mono muted">{carrierBuses(p, message.id, device).join(', ') || 'No bus'}</span>
           </div>
         ))}
       </div>
-      <div style={{ marginTop: 14, fontSize: 13 }}>
-        <Go to="routing" param={message.id}>Edit in routing matrix</Go>
-      </div>
+      <p className="muted" style={{ marginTop: 14, fontSize: 13 }}>A receiver is chosen on Receives of the LRU. The publisher, and a receiver that Receives cannot list, on <Go to="routing" param={message.id}>Routing</Go>.</p>
     </section>
   );
 }

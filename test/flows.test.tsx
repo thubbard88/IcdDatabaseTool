@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { editRecords } from '../src/webview/lib/editRecords';
+import { edit } from '../src/webview/lib/instances/edit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
 import { kept, opened } from '../src/storage/records';
@@ -87,29 +89,35 @@ describe('a role set on Routing', () => {
   beforeEach(() => navigate('topology'));
 
   it('shows on Topology without wiring anything', () => {
-    // As the workbench opens it, with its records.
-    const { container } = open('#/topology', named(opened(kept(sampleProject()))));
+    // As the workbench opens it, with its records. A publisher is what the matrix sets (issue 307), so AirData_Status has none.
+    const { project: unsent } = editRecords(named(opened(kept(sampleProject()))), (d) => edit(d, (next) => {
+      const at = next.messages.findIndex((x) => x.id === 'ICD-MSG-0142');
+      const { publisher: _p, output: _o, ...other } = next.messages[at];
+      next.messages[at] = other;
+      return [];
+    }));
+    const { container } = open('#/topology', unsent);
     const wiring = container.querySelectorAll('path[data-bus]').length;
     fireEvent.click(screen.getByRole('link', { name: 'Set roles on Routing' }));
     const before = project;
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: /^DCU no role AirData_Status/ }));
     expect(edits).toBe(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Receive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
     expect(edits).toBe(1);
     expect(project.devices).toBe(before.devices);
     expect(project.realizations).toBe(before.realizations);
-    expect(screen.getByText(/DCU is now a receiver of AirData_Status\./)).toBeTruthy();
-    fireEvent.click(within(screen.getAllByRole('status').find((x) => /DCU is now/.test(x.textContent!))!).getByRole('link', { name: 'Show on Topology' }));
+    expect(screen.getByText(/DCU now publishes .*AirData_Status\./)).toBeTruthy();
+    fireEvent.click(within(screen.getAllByRole('status').find((x) => /DCU now publishes/.test(x.textContent!))!).getByRole('link', { name: 'Show on Topology' }));
 
     // A receiver is made only where the wiring already delivers (#311), so the wiring is as it was.
     expect(container.querySelectorAll('path[data-bus]').length).toBe(wiring);
     const routes = within(screen.getByRole('region', { name: 'Routes of AirData_Status' }));
-    const row = routes.getAllByRole('row').find((r) => /ADC-1\s*DCU/.test(r.textContent!))!;
+    const row = routes.getAllByRole('row').find((r) => /DCU\s*FCC-A/.test(r.textContent!))!;
     expect(row.className).toContain('selected');
     // And back to the very cell.
-    fireEvent.click(within(row).getByRole('link', { name: 'AirData_Status at DCU on Routing' }));
-    expect(screen.getByRole('heading', { name: 'AirData_Status at DCU' })).toBeTruthy();
+    fireEvent.click(within(row).getByRole('link', { name: 'AirData_Status at FCC-A on Routing' }));
+    expect(screen.getByRole('heading', { name: 'AirData_Status at FCC-A' })).toBeTruthy();
     expect(edits).toBe(1);
   });
 

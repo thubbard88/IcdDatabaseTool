@@ -93,15 +93,21 @@ describe('Routing screen', () => {
     expect(screen.getByRole('group', { name: 'Publish a message of its own' }).textContent).toContain('A published message has one publisher, so DCU is not added to it.');
     fireEvent.click(cell(/^Cancel$/));
 
+    // A receiver is chosen on Receives (issue 307), so the matrix keeps the publisher.
     choose(/^DCU no role Crew_Alerts$/, 'Receive');
-    expect(cell(/^DCU receives Crew_Alerts on /).textContent).toMatch(/^R /);
-    // It says what that did, where it can be seen. With nothing to say it takes no room.
-    expect(screen.getByText(/^DCU is now a receiver of Crew_Alerts/).closest('[role=status]')!.className).toBe('');
-    expect(checks().queryByText('Published but no LRU is a receiver of it.')).toBeNull();
+    expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain('Receivers are chosen on Receives of DCU.');
+    fireEvent.click(cell(/^Close$/));
+    expect(cell(/^DCU no role Crew_Alerts$/)).toBeTruthy();
 
-    choose(/^DCU receives Crew_Alerts on /, 'None');
+    const [sender] = Object.entries(ALERTS.roles['ICD-MSG-0170']).find(([, r]) => r === 'P')!;
+    choose(new RegExp(`^${sender} publishes Crew_Alerts`), 'None');
     fireEvent.click(cell(/^Remove the role$/));
-    expect(cell(/^DCU no role Crew_Alerts$/).textContent).toContain('–');
+    expect(cell(new RegExp(`^${sender} no role Crew_Alerts$`)).textContent).toContain('–');
+    expect(checks().queryByText('Published but no LRU is a receiver of it.')).toBeNull();
+    // It says what that did, where it can be seen. With nothing to say it takes no room.
+    expect(screen.getByText(`${sender} has no role in Crew_Alerts now.`).closest('[role=status]')!.className).toBe('');
+    choose(new RegExp(`^${sender} no role Crew_Alerts$`), 'Publish');
+    expect(checks().getByText('Published but no LRU is a receiver of it.')).toBeTruthy();
   });
 
   it('shows a role that nothing carries as pending', () => {
@@ -191,24 +197,6 @@ describe('several LRUs that publish one definition', () => {
   });
 
   const set = (at: RegExp, role: string) => { fireEvent.click(cell(at)); fireEvent.click(cell(new RegExp(`^${role}$`))); };
-  it('give a subscription to the input that fits, or ask which', () => {
-    const s = withInputs();
-    open(wired(s.d));
-    fireEvent.click(cell(/^Edit$/));
-    set(/^FCC-1 no role ADC-R\./, 'Receive');
-    expect(now.subscriptions.at(-1)).toMatchObject({ messageId: s.messages[2], device: s.fccs[0], input: 'ICD-IFC-0600-I2' });
-    set(/^FCC-1 no role ADC-C\./, 'Receive');
-    expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain('Every input of FCC-1 for it has a source');
-    cleanup();
-    const three = withInputs(3);
-    open(wired(three.d));
-    fireEvent.click(cell(/^Edit$/));
-    set(/^FCC-1 no role ADC-R\./, 'Receive');
-    fireEvent.click(screen.getByRole('radio', { name: /^Air data 3/ }));
-    fireEvent.click(cell(/^Assign$/));
-    expect(now.subscriptions.at(-1)).toMatchObject({ device: three.fccs[0], input: 'ICD-IFC-0600-I3' });
-  });
-
   it('take another publisher as an instance of its own', () => {
     open(threeAdcs().d);
     fireEvent.click(cell(/^Edit$/));
@@ -220,7 +208,7 @@ describe('several LRUs that publish one definition', () => {
     expect(document.activeElement!.getAttribute('aria-label')).toMatch(/^FCC-4 publishes FCC-4\.AirData_Status, pending/);
   });
 
-  it('are changed together, and what an interface does not permit is refused', () => {
+  it('are changed together, and receivers with a page of their own are refused', () => {
     const s = withInputs();
     open(wired(s.d));
     fireEvent.click(cell(/^Edit$/));
@@ -228,10 +216,8 @@ describe('several LRUs that publish one definition', () => {
     fireEvent.click(cell(/^FCC-1 no role ADC-R\./), { ctrlKey: true });
     const bar = within(screen.getByRole('group', { name: 'Change several roles' }));
     fireEvent.click(bar.getByRole('button', { name: 'Receive' }));
-    expect(bar.getByText(/1 cell changes.*1 refused/)).toBeTruthy();
-    fireEvent.click(bar.getByRole('button', { name: 'Set 1 cell to Receive' }));
-    expect(now.subscriptions).toHaveLength(7);
-    expect(screen.getByText(/^Set 1 cell to Receive\./)).toBeTruthy();
+    expect(bar.getByText(/0 cells change.*2 refused/)).toBeTruthy();
+    expect(bar.getAllByText(/Receivers are chosen on Receives of FCC-1\./)).toHaveLength(2);
   });
 
   it('are named with their source in the properties of a cell and of a bus', () => {
@@ -329,23 +315,16 @@ describe('what is set on Routing and Buses', () => {
   };
   const role = (at: RegExp, to: string) => { fireEvent.click(cell(/^Edit$/)); fireEvent.click(cell(at)); fireEvent.click(cell(new RegExp(`^${to}$`))); };
 
-  it('is stored with the input it goes to', async () => {
-    const s = withInputs(3);
-    open(inStore(wired(s.d)), 'routing');
-    const next = await proves(() => { role(/^FCC-1 no role ADC-R\./, 'Receive'); fireEvent.click(screen.getByRole('radio', { name: /^Air data 3/ })); fireEvent.click(cell(/^Assign$/)); });
-    expect(records(next).subscriptions.find((x) => x.device === s.fccs[0] && x.messageId === s.messages[2])!.input).toBe('ICD-IFC-0600-I3');
-    open(next, 'routing');
-    expect(cell(/^FCC-1 receives ADC-R\./)).toBeTruthy();
-  });
   it('is stored as a message of its own for another publisher', async () => {
     open(inStore(threeAdcs().d), 'routing');
     open(await proves(() => { role(/^FCC-4 no role ADC-L\./, 'Publish'); fireEvent.click(cell(/^Add AirData_Status from FCC-4$/)); }), 'routing');
     expect(cell(/^FCC-4 publishes FCC-4\.AirData_Status/)).toBeTruthy();
   });
   it('is stored in the sample project as well', async () => {
-    open(exampleProject(), 'routing');
-    open(await proves(() => role(/^DCU no role AirData_Status$/, 'Receive')), 'routing');
-    expect(cell(/^DCU receives AirData_Status/)).toBeTruthy();
+    const p = exampleProject();
+    open({ ...p, roles: { ...p.roles, 'ICD-MSG-0142': {} } }, 'routing');
+    open(await proves(() => role(/^DCU no role AirData_Status$/, 'Publish')), 'routing');
+    expect(cell(/^DCU publishes AirData_Status/)).toBeTruthy();
   });
   it('is stored as addresses of their own', async () => {
     open(inStore(threeAdcs({ shared: true }).d), 'buses', 'CAN-A');

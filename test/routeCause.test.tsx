@@ -50,12 +50,12 @@ describe('the example, where EICAS is on no bus with FCC_ModeCmd', () => {
     expect(store.edits).toBe(1);
   });
 
-  it('removes the subscription under Edit, after saying what that does, and Undo brings it back', () => {
+  it('leads to Receives of the LRU to remove the subscription, where it is removed after saying what that does, and Undo brings it back', () => {
     open();
     inspect();
-    expect((panel().getByRole('button', { name: 'Remove this subscription' }) as HTMLButtonElement).disabled).toBe(true);
-    press('Edit');
-    fireEvent.click(panel().getByRole('button', { name: 'Remove this subscription' }));
+    expect(panel().queryByRole('button', { name: 'Remove this subscription' })).toBeNull();
+    fireEvent.click(panel().getByRole('link', { name: 'Remove it on EICAS › Receives' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Subscribe to FCC_ModeCmd/ }));
     expect(roleOf(store.project, MODE, 'EICAS')).toBe('S');
     press('Remove the role');
     expect(roleOf(store.project, MODE, 'EICAS')).toBe('');
