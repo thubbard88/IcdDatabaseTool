@@ -6,6 +6,7 @@ import type { CheckReport, Finding, Unassessed } from '../checks';
 import type { NameOf } from '../fieldWords';
 import { checksOf } from '../shared';
 import type { LeftOut } from '../subscribeGuard';
+import { messageText } from '../sources';
 import { missingParts } from '../targets';
 
 /** What a draft would do to the findings of the project, for the review at the end of a guided workflow. */
@@ -72,6 +73,19 @@ export function outcomeOf(was: CheckReport, now: CheckReport): Outcome {
   };
 }
 
+/**
+ * How a finding of before reads now, where nothing but what a message is called differs: once a second LRU sends it, its
+ * name says from which. Such a finding is the same one.
+ */
+function calledNow(base: Project, candidate: Project): (text: string) => string {
+  const now = new Map(candidate.messages.map((m) => [m.id, m]));
+  const renamed = base.messages.flatMap((m) => {
+    const [was, is] = [messageText(base, m), now.has(m.id) ? messageText(candidate, now.get(m.id)!) : undefined];
+    return is === undefined || is === was ? [] : [[new RegExp(`(?<![\\w-])${was.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g'), is] as const];
+  });
+  return (text) => renamed.reduce((x, [was, is]) => x.replace(was, () => is), text);
+}
+
 /** A project without a list, such as LRU types, has an empty one, so that its first record shows as added and by name. */
 const withLists = (base: Project, like: Project): Project =>
   ({ ...Object.fromEntries(Object.entries(like).filter(([, v]) => Array.isArray(v)).map(([k]) => [k, []])), ...base });
@@ -81,7 +95,9 @@ export function effectOf<S extends number>(base: Project, candidate: Project, st
   const [was, now] = [checksOf(base), checksOf(candidate)];
   const known = new Map(was.findings.map((f) => [f.id, f.evidence]));
   const left = new Set(now.findings.map((f) => f.id));
-  const added = now.findings.filter((f) => known.get(f.id) !== f.evidence).map((finding): Followup<S> => ({
+  const called = calledNow(base, candidate);
+  const same = (f: Finding) => { const had = known.get(f.id); return had !== undefined && (had === f.evidence || called(had) === f.evidence); };
+  const added = now.findings.filter((f) => !same(f)).map((finding): Followup<S> => ({
     finding, step: stepOf(finding),
     target: finding.targets.find((t) => (t.param || t.target) && !missingParts(base, t).length),
     was: routeSubject(finding) ? was.findings.find((f) => f.level === 'Error' && routeSubject(f) === routeSubject(finding)) : undefined,

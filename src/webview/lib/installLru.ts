@@ -10,6 +10,7 @@ import { unstage, wireProblem, withStaged, type StagedEdit } from './guided/hard
 import { encodingProtocols } from './eligibility';
 import { wirePort } from './interfaces';
 import { busProtocols, defaultsOf, valueOf } from './protocols';
+import { newPortOf } from './newPort';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState } from './guided/steps';
 import { inputIsTaken } from './instances/decisions';
@@ -105,13 +106,35 @@ export const canInstall = (p: Project): boolean => !!p.records?.interfaces.lengt
 
 const blank = (p: Project, part: Partial<LruForm> = {}): LruForm => ({ id: draftId(p, 'devices'), name: '', title: '', channel: '', wires: {}, sends: {}, sources: {}, ...part });
 /** Another one like the last. Its name, channel, wiring, sources and readers are its own. */
-export const another = (p: Project, d: InstallDraft): InstallDraft => ({ ...d, lrus: [...d.lrus, blank(p, { title: d.lrus.at(-1)?.title ?? '' })] });
+export const another = (p: Project, d: InstallDraft): InstallDraft => onlyBuses(p, { ...d, lrus: [...d.lrus, blank(p, { title: d.lrus.at(-1)?.title ?? '' })] }, d.lrus.length);
+
+/** Puts each port that the interface uses on its bus where only one fits. Two ports of an LRU are not put on the same one. LRUs before `from` stay as they are. */
+function onlyBuses(p: Project, x: InstallDraft, from = 0): InstallDraft {
+  let next = x;
+  x.lrus.forEach(({ id }, i) => {
+    if (i < from) return;
+    const at = lookUp(p, next);
+    for (const { port } of wiringOf(at, next, next.lrus[i]).filter((w) => w.sends.length || w.reads.length)) {
+      const lru = next.lrus[i];
+      const fit = wiringOf(at, next, lru).find((w) => w.port.id === port.id)!.buses.filter((b) => !b.why);
+      if (fit.length !== 1 || lru.wires[port.id] || Object.values(lru.wires).includes(fit[0].bus.id)) continue;
+      next = { ...next, lrus: next.lrus.map((l) => (l.id === id ? { ...l, wires: { ...l.wires, [port.id]: fit[0].bus.id } } : l)) };
+    }
+  });
+  return next;
+}
+/** The draft on other hardware. That has other ports, so what was wired is not carried over. What the LRU is follows it, unless somebody typed that. */
+export function withHardware(p: Project, d: InstallDraft, typeId: string): InstallDraft {
+  const name = (id: string) => p.deviceTypes?.find((t) => t.id === id)?.name ?? '';
+  return onlyBuses(p, { ...d, typeId, lrus: d.lrus.map((l) => ({ ...l, title: !l.title.trim() || l.title === name(d.typeId) ? name(typeId) : l.title, wires: {}, sends: {} })) });
+}
 
 /** The draft with an interface, and its hardware where there is only one. What was said of outputs and inputs belongs to the one before. */
 export function withInterface(p: Project, d: InstallDraft, revision: string): InstallDraft {
   const types = hardwareOf(p, revision);
   const typeId = types.some((t) => t.id === d.typeId) ? d.typeId : types.length === 1 ? types[0].id : '';
-  return { ...d, revision, typeId, lrus: d.lrus.map((x) => ({ ...x, sends: {}, sources: {}, wires: typeId === d.typeId ? x.wires : {} })) };
+  const next = { ...d, revision, lrus: d.lrus.map((x) => ({ ...x, sends: {}, sources: {} })) };
+  return typeId === d.typeId ? next : withHardware(p, next, typeId);
 }
 export function newInstall(p: Project, { revision, name = '', title = '' }: InstallStart = {}): InstallDraft {
   const all = installable(keptDesign(p));
@@ -142,10 +165,13 @@ export function lookUp(base: Project, x: InstallDraft): Setup {
 // ---------------------------------------------------------------------------
 // What the draft makes on the way
 
-/** What is staged and still used: a new bus that no port was left on is not made. */
+/** The LRUs that are chosen to read something. */
+const receiversOf = (x: InstallDraft): string[] => [...new Set(x.lrus.flatMap((l) => Object.values(l.sends).flatMap((s) => s.readers.map((r) => r.split(' ')[0]))))];
+/** What is staged and still used: a new bus that no port was left on is not made, nor a new port for one, or for LRUs of which none reads any more. */
 export const stagedEdits = (x: InstallDraft): StagedEdit[] => {
   const used = new Set(x.lrus.flatMap((l) => Object.values(l.wires)));
-  return (x.staged ?? []).filter((e) => e.kind !== 'bus' || used.has(e.uid!));
+  const reads = new Set(receiversOf(x));
+  return (x.staged ?? []).filter((e) => (e.kind === 'bus' ? used.has(e.uid!) : e.kind !== 'port' || !e.forBus || (used.has(e.forBus.id) && e.forBus.devices.some((id) => reads.has(id)))));
 };
 
 /** A port added to a type is given to the receivers of the draft that are of that type, so that it can be wired. Other LRUs of the type stay as they are. */
@@ -167,7 +193,7 @@ function withAddedPorts(before: Project, after: Project, receivers: string[]): P
 export function stagedOn(p: Project, x: InstallDraft): Project {
   const edits = stagedEdits(x);
   if (!edits.length) return p;
-  const receivers = [...new Set(x.lrus.flatMap((l) => Object.values(l.sends).flatMap((s) => s.readers.map((r) => r.split(' ')[0]))))];
+  const receivers = receiversOf(x);
   return triedOut(p, `staged ${JSON.stringify([edits, receivers])}`, () => withAddedPorts(p, withStaged(p, edits).project, receivers));
 }
 
@@ -377,6 +403,8 @@ export interface Choice {
   label: string;
   /** Whether it arrives, as things are wired and with what the draft wires. */
   reached: boolean;
+  /** Names of the buses that it arrives on. */
+  by: string[];
   /** Why not, in a few words, and in full where Checks says more. */
   why?: string;
   detail?: string;
@@ -390,7 +418,7 @@ export interface Choice {
   reader?: { lru: string; input: string };
 }
 const choice = (key: string, label: string, x: Arrival, wires: Choice['wires'] = [], place: Choice['place'] = x.by.length ? 'reached' : x.wrong ? 'port' : 'away'): Choice =>
-  ({ key, label, reached: !!x.by.length, ...(x.why ? { why: x.why } : {}), ...(x.detail ? { detail: x.detail } : {}), place, text: sourceText(label, x), wires });
+  ({ key, label, reached: !!x.by.length, by: x.by, ...(x.why ? { why: x.why } : {}), ...(x.detail ? { detail: x.detail } : {}), place, text: sourceText(label, x), wires });
 const reachedFirst = (xs: Choice[]) => [...xs.filter((c) => c.reached), ...xs.filter((c) => !c.reached)];
 
 export const wireKey = (x: Pick<WireOffer, 'device' | 'port'>) => `${x.device} ${x.port}`;
@@ -440,16 +468,66 @@ export function alsoWired(at: Setup, x: InstallDraft, sent: Sent[]): Wired[] {
   return out;
 }
 
+export type NewPort = Extract<StagedEdit, { kind: 'port' }>;
+export const portField = (e: NewPort) => `port-${e.typeId}-${e.forBus?.id}`;
+const newPorts = (x: InstallDraft): NewPort[] => stagedEdits(x).flatMap((e) => (e.kind === 'port' ? [e] : []));
+/** The new ports that are shown at this reader: those of its hardware, at the first LRU of it that is chosen. */
+export function newPortsAt(at: Setup, x: InstallDraft, readers: string[], key: string): NewPort[] {
+  const typeOf = (k: string) => at.d.devices.find((y) => y.id === k.split(' ')[0])?.typeId;
+  const type = typeOf(key);
+  return type === undefined || readers.find((k) => typeOf(k) === type) !== key ? [] : newPorts(x).filter((e) => e.typeId === type);
+}
+/** Whether a wire that is listed at a reader is told by the line of its new port already. */
+export const toldByPort = (at: Setup, shown: NewPort[], w: Pick<WireOffer, 'device' | 'port' | 'bus'>): boolean =>
+  shown.some((e) => e.forBus?.id === w.bus && at.d.devices.find((y) => y.id === w.device)?.ports.find((q) => q.id === w.port)?.portId === e.port.id.trim());
+export const changePort = (x: InstallDraft, e: NewPort, part: Partial<PortType>): InstallDraft =>
+  ({ ...x, staged: stagedEdits(x).map((y) => (y === e ? { ...e, port: { ...e.port, ...part } } : y)) });
+
+/** Every port that chosen readers lack and that can be added, one for each hardware and bus. */
+export function missingPorts(at: Setup, x: InstallDraft, sent: Sent[] = sentBy(at, x)): (Lacking & { typeId: string })[] {
+  const seen = new Set<string>();
+  return x.lrus.flatMap((l) => (at.own?.outputs ?? []).filter((o) => isSent(l, o)).flatMap((o) => sendOf(l, o.id).readers.flatMap((key) => lacking(at, x, sent, l, o, key)))).flatMap((m) => {
+    const typeId = at.d.devices.find((y) => y.id === m.device)?.typeId;
+    const key = `${typeId} ${m.bus.id}`;
+    if (m.why || typeId === undefined || seen.has(key)) return [];
+    seen.add(key);
+    return [{ ...m, typeId }];
+  });
+}
+/** Gives the readers the ports that they lack, each filled in from its bus. Without `which`, all of them. */
+export function withNewPorts(p: Project, x: InstallDraft, which: (m: Lacking) => boolean = () => true): InstallDraft {
+  let next = x;
+  // Each is judged with the one before in place, so that two of them do not get one name.
+  for (;;) {
+    const at = lookUp(p, next);
+    const m = missingPorts(at, next).find(which);
+    const made = m && newPortOf(at.p, m.name, m.bus, 'Receive');
+    if (!m || !made) return next;
+    const devices = at.d.devices.filter((y) => y.typeId === made.typeId).map((y) => y.id);
+    next = { ...next, staged: [...stagedEdits(next), { kind: 'port', ...made, forBus: { id: m.bus.id, devices } }] };
+  }
+}
+export const withReaders = (x: InstallDraft, lru: string, output: string, readers: string[]): InstallDraft =>
+  ({ ...x, lrus: x.lrus.map((l) => (l.id === lru ? { ...l, sends: { ...l.sends, [output]: { ...sendOf(l, output), readers } } } : l)) });
+/** Chooses more readers like those that are chosen. They get the ports they lack, except for a bus where one that was chosen before lacks one still. */
+export function withAlike(p: Project, x: InstallDraft, lru: string, output: string, keys: string[]): InstallDraft {
+  const open = new Set(missingPorts(lookUp(p, x), x).map((m) => m.bus.id));
+  const more = new Set(keys.map((k) => k.split(' ')[0]));
+  const chosen = sendOf(x.lrus.find((l) => l.id === lru)!, output).readers;
+  return withNewPorts(p, withReaders(x, lru, output, [...chosen, ...keys]), (m) => more.has(m.device) && !open.has(m.bus.id));
+}
+
 export interface Lacking { device: string; name: string; bus: Bus; /** Why no port can be added here, and what to do. Not given: a port added to its type would take it. */ why?: string }
-/** Buses that a chosen reader is not on and has no free port for. */
+/** Buses that a chosen reader is not on and has no free port for, nor a new one. */
 export function lacking(at: Setup, x: InstallDraft, sent: Sent[], lru: LruForm, o: InterfaceOutput, key: string): Lacking[] {
   if (!sendOf(lru, o.id).readers.includes(key)) return [];
   const [device, input] = key.split(' ');
   const { dev, own, ports } = portsToRead(at, device, input);
   if (!dev) return [];
   const also = alsoWired(at, x, sent).filter((w) => w.device === device);
+  const made = newPorts(x).filter((e) => e.typeId === dev.typeId);
   return [...new Set(sent.filter((s) => s.lru === lru && s.output === o).map((s) => s.bus))]
-    .filter((bus) => !ports.some((p) => p.bus === bus.id || also.some((w) => w.bus === bus.id && w.port === p.id) || x.also?.[wireKey({ device, port: p.id })] === `!${bus.id}`))
+    .filter((bus) => !made.some((e) => e.forBus?.id === bus.id) && !ports.some((p) => p.bus === bus.id || also.some((w) => w.bus === bus.id && w.port === p.id) || x.also?.[wireKey({ device, port: p.id })] === `!${bus.id}`))
     .map((bus) => {
       const type = at.d.deviceTypes?.find((t) => t.id === dev.typeId);
       const state = (id: string) => {
@@ -500,6 +578,11 @@ export function readersFor(at: Setup, x: InstallDraft, sent: Sent[], lru: LruFor
   const p = wiredUp(at, x, sent);
   const also = { ...Object.fromEntries(Object.entries(x.also ?? {}).filter(([, bus]) => bus.startsWith('!'))), ...Object.fromEntries(alsoWired(at, x, sent).map((w) => [wireKey(w), w.bus])) };
   return readersIn(at.d, p, o.definition, draftMessage(p, lru.id, o.id), { also, chosen: sendOf(lru, o.id).readers });
+}
+/** The LRUs that are not among these readers: none of their inputs that accept it is free. */
+export function without(at: Setup, choices: Choice[]): string[] {
+  const there = new Set(choices.map((c) => c.key.split(' ')[0]));
+  return at.d.devices.filter((x) => !there.has(x.id)).map((x) => deviceName(at.d, x.id));
 }
 /** LRUs of a design that could read a message with this definition, by the wiring of a project that has the message. */
 export function readersIn(d: InstanceDesign, p: Project, definition: string, messageId: string, wiring?: { also: Record<string, string>; chosen: string[] }): Choice[] {
@@ -579,7 +662,7 @@ const sendProblems = (at: Setup, x: InstallDraft): Problem[] => sentBy(at, x).fl
 
 function stagedProblems(p: Project, x: InstallDraft): Problem[] {
   const edits = stagedEdits(x);
-  return withStaged(p, edits).problems.map(({ index, text }) => { const e = edits[index]; return { ...(e.kind === 'bus' ? { field: busField(e.uid!) } : {}), text }; });
+  return withStaged(p, edits).problems.map(({ index, text }) => { const e = edits[index]; return { ...(e.kind === 'bus' ? { field: busField(e.uid!) } : e.kind === 'port' ? { field: portField(e) } : {}), text }; });
 }
 
 export function installProblems(p: Project, x: InstallDraft): Record<1 | 2 | 3, Problem[]> {
@@ -587,8 +670,10 @@ export function installProblems(p: Project, x: InstallDraft): Record<1 | 2 | 3, 
   const one = headProblems(at, x);
   // A new bus that cannot be made would make every port on it wrong for that reason.
   const made = stagedProblems(p, x);
-  const two = one.length ? [] : made.length ? made : wireProblems(at, x);
-  return { 1: one, 2: two, 3: one.length || two.length ? [] : sendProblems(at, x) };
+  const ofPort = (y: Problem) => !!y.field?.startsWith('port-');
+  const buses = made.filter((y) => !ofPort(y));
+  const two = one.length ? [] : buses.length ? buses : wireProblems(at, x);
+  return { 1: one, 2: two, 3: one.length || two.length ? [] : [...made.filter(ofPort), ...sendProblems(at, x)] };
 }
 
 function inputs(p: Project, x: InstallDraft, step: StepId): Record<string, string> {
@@ -725,7 +810,7 @@ function rebaseStaged(p: Project, x: InstallDraft, notes: string[]): { x: Instal
   }
   const here = (v: string) => ids.get(v) ?? v;
   const also = x.also && Object.fromEntries(Object.entries(x.also).map(([k, v]) => [k, v.startsWith('!') ? `!${here(v.slice(1))}` : here(v)]));
-  const moved: InstallDraft = { ...x, staged: named, ...(also ? { also } : {}), lrus: x.lrus.map((l) => ({ ...l, wires: Object.fromEntries(Object.entries(l.wires).map(([k, v]) => [k, here(v)])) })) };
+  const moved: InstallDraft = { ...x, staged: named.map((e) => (e.kind === 'port' && e.forBus ? { ...e, forBus: { ...e.forBus, id: here(e.forBus.id) } } : e)), ...(also ? { also } : {}), lrus: x.lrus.map((l) => ({ ...l, wires: Object.fromEntries(Object.entries(l.wires).map(([k, v]) => [k, here(v)])) })) };
   const edits = stagedEdits(moved);
   const gone = new Set(withStaged(p, edits).problems.map(({ index, text }) => { notes.push(`${text} It is left out.`); return edits[index]; }));
   const draft = { ...moved, staged: edits.filter((e) => !gone.has(e)) };

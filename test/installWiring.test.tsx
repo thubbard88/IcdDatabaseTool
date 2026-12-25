@@ -8,8 +8,7 @@ import { Readers } from '../src/webview/components/installLru/TrafficStep';
 import { busGuide } from '../src/webview/lib/addBusSession';
 import { connected, newBus } from '../src/webview/lib/addBus';
 import { addBus } from '../src/webview/lib/busEdit';
-import { alike, another, installProblems, lookUp, newInstall, portsUsed, readersFor, rebaseInstall, reviewInstall, ruledOut, sentBy, wiringOf, withNewBus, withPort, type InstallDraft } from '../src/webview/lib/installLru';
-import { typeEvidence } from '../src/webview/lib/guided/hardware';
+import { alike, another, installProblems, lookUp, newInstall, portsUsed, readersFor, rebaseInstall, reviewInstall, ruledOut, sentBy, wiringOf, withNewBus, withNewPorts, withPort, type InstallDraft } from '../src/webview/lib/installLru';
 import { installGuide } from '../src/webview/lib/installLruSession';
 import { removeDevice, wire } from '../src/webview/lib/instances/installations';
 import { navigate } from '../src/webview/lib/router';
@@ -197,7 +196,7 @@ describe('on screen', () => {
     choose('CAN1, CAN', 'New bus for this port');
     press('Continue');
     fireEvent.click(readers().getByRole('checkbox', { name: /^FCC-A, Air data C/ }));
-    expect(screen.queryByRole('button', { name: 'Add a port to FCC-A' })).toBeNull();
+    expect(readers().queryByRole('button', { name: /^Add / })).toBeNull();
     expect(readers().getByText('FCC-A has no free port for CAN-A. Air data C arrives at RX2 only, and RX2 is ARINC 429. To let it arrive elsewhere, change its ports under Needs in the description.')).toBeTruthy();
   });
 
@@ -248,7 +247,7 @@ describe('on screen', () => {
 });
 
 it('offers no more LRUs where one of them is chosen at another input', () => {
-  const c = (device: string, input: string) => ({ key: `${device} ${input}`, label: '', reached: true, place: 'reached' as const, text: '', wires: [], reader: { lru: device, input } });
+  const c = (device: string, input: string) => ({ key: `${device} ${input}`, label: '', reached: true, by: [], place: 'reached' as const, text: '', wires: [], reader: { lru: device, input } });
   const all = ['A', 'B', 'C'].flatMap((x) => [c(x, 'I1'), c(x, 'I2')]);
   expect(alike(all, ['A I1'])).toEqual([{ input: 'I1', keys: ['B I1', 'C I1'], lrus: ['B', 'C'] }]);
   expect(alike(all, ['A I1', 'B I2'])).toEqual([]);
@@ -258,7 +257,6 @@ it('offers no more LRUs where one of them is chosen at another input', () => {
 describe('a port added to a receiver in the draft, when the project changes', () => {
   const FCC = 'ICD-LRU-0002';
   const typeOfFcc = (p: Project) => p.deviceTypes!.find((t) => t.id === FCC)!;
-  const nine: PortType = { id: 'CAN9', protocol: 'CAN', direction: 'Receive' };
   /** The FCC takes air data at any port, and has none for CAN. */
   const noCan = () => {
     const p = alone();
@@ -274,8 +272,7 @@ describe('a port added to a receiver in the draft, when the project changes', ()
     const at = lookUp(p, x);
     const [first] = readersFor(at, x, sentBy(at, x), x.lrus[0], at.own!.outputs[0]);
     x = { ...x, lrus: [{ ...x.lrus[0], sends: { [at.own!.outputs[0].id]: { addresses: {}, readers: [first.key] } } }] };
-    const type = { ...typeOfFcc(p), ports: [...typeOfFcc(p).ports, nine] };
-    return { ...x, staged: [...x.staged!, { kind: 'type', type, accepted: typeEvidence(p, type) }] };
+    return withNewPorts(p, x);
   };
   const ports = (p: Project, id: string) => p.devices.find((d) => d.id === id)!.ports.map((q) => `${q.portId} ${q.bus}`);
 
@@ -283,7 +280,7 @@ describe('a port added to a receiver in the draft, when the project changes', ()
     const p = noCan();
     const r = reviewInstall(p, withPortAdded(p));
     expect(r.blocking).toEqual([]);
-    expect(ports(r.candidate, 'FCC-A')).toContain('CAN9 CAN-A');
+    expect(ports(r.candidate, 'FCC-A')).toContain('CAN1 CAN-A');
     for (const id of ['FCC-B', 'FCC-C', 'FCC-D']) expect(ports(r.candidate, id)).toEqual(ports(p, id));
   });
   it('is kept when something else changed', () => {
@@ -291,11 +288,11 @@ describe('a port added to a receiver in the draft, when the project changes', ()
     const live = addBus(p, 'OTHER', 'CAN');
     const { draft, notes } = rebaseInstall(live, withPortAdded(p));
     expect(notes.join()).not.toMatch(/left out/);
-    expect(ports(reviewInstall(live, draft).candidate, 'FCC-A')).toContain('CAN9 CAN-A');
+    expect(ports(reviewInstall(live, draft).candidate, 'FCC-A')).toContain('CAN1 CAN-A');
   });
   it('does not take away a port that the type got in the meantime', () => {
     const p = noCan();
-    const live = { ...p, deviceTypes: p.deviceTypes!.map((t) => (t.id === FCC ? { ...t, ports: [...t.ports, { ...nine, id: 'CAN8' }] } : t)) };
+    const live = { ...p, deviceTypes: p.deviceTypes!.map((t) => (t.id === FCC ? { ...t, ports: [...t.ports, { id: 'CAN8', protocol: 'CAN', direction: 'Receive' as const }] } : t)) };
     const { draft } = rebaseInstall(live, withPortAdded(p));
     const r = reviewInstall(live, draft);
     expect(r.blocking).toEqual([]);
@@ -305,7 +302,7 @@ describe('a port added to a receiver in the draft, when the project changes', ()
 
 describe('a list of 60 receivers', () => {
   afterEach(cleanup);
-  const choices = Array.from({ length: 60 }, (_, i) => ({ key: `D${i}`, label: `LRU-${i}`, reached: false, why: 'not on CAN-A', place: 'away' as const, text: '', wires: [] }));
+  const choices = Array.from({ length: 60 }, (_, i) => ({ key: `D${i}`, label: `LRU-${i}`, reached: false, by: [], why: 'not on CAN-A', place: 'away' as const, text: '', wires: [] }));
   it('can be searched, and one that is chosen stays in view', () => {
     render(<Readers choices={choices} chosen={['D7']} title="AirData" name="ADAHRS-L" field={(k) => k} onChange={() => {}} />);
     expect(screen.getAllByRole('checkbox')).toHaveLength(60);

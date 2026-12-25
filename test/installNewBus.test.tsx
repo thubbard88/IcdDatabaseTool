@@ -122,32 +122,20 @@ describe('installing on buses that do not exist yet', () => {
     }));
     toSends(open);
     fireEvent.click(readers().getByRole('checkbox', { name: /^FCC-A, Air data L/ }));
-    expect(screen.getByText(/^FCC-A has no free port for CAN/)).toBeTruthy();
-    const addPort = () => {
-      press('Add a port to FCC-A');
-      expect(title()).toBe('Add a port to FCC-A');
-      press('Add port');
-      const form = within(screen.getByRole('form', { name: 'Set up FCC-A' }));
-      const row = form.getAllByRole('row').at(-1)!;
-      const boxes = within(row);
-      fireEvent.change(boxes.getAllByRole('textbox')[0], { target: { value: 'CAN9' } });
-      fireEvent.change(boxes.getByRole('combobox', { name: /direction/i }), { target: { value: 'Receive' } });
-      const agreed = form.queryByRole('checkbox', { name: /^I have reviewed/ });
-      if (agreed) fireEvent.click(agreed);
-      press('Stage and return');
-    };
+    const addPort = () => press('Add a CAN port for CAN-A to FCC-A');
     addPort();
-    expect((readers().getByRole('checkbox', { name: /^Wire CAN9 of FCC-A/ }) as HTMLInputElement).checked).toBe(true);
+    // The other LRUs of the hardware are named in the line of the port.
+    expect(readers().getByRole('group', { name: 'New port of FCC-A for CAN-A' }).textContent).toMatch(/FCC-B, FCC-C and FCC-D are the same hardware and get it too/);
     // It can be taken back where it was added.
-    press(/^Take back: LRU type/);
-    expect(readers().queryByRole('checkbox', { name: /^Wire CAN9 of FCC-A/ })).toBeNull();
+    press(/^Take back CAN\d of FCC-A/);
+    expect(readers().queryByRole('group', { name: /^New port of FCC-A/ })).toBeNull();
     addPort();
     press('Continue to review');
     const accept = screen.queryByRole('checkbox', { name: /^Apply with th/ });
     if (accept) fireEvent.click(accept);
     press('Apply to working copy');
     const fcc = store.project.devices.find((x) => x.id === 'FCC-A')!;
-    expect(fcc.ports.find((x) => x.name === 'CAN9')?.bus).toBeTruthy();
+    expect(fcc.ports.find((x) => /^CAN/.test(x.name))?.bus).toBe('CAN-A');
   });
 });
 
