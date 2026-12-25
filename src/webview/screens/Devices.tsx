@@ -169,7 +169,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
     <Page>
       <div>
         <p className="mono muted" style={{ marginBottom: 6 }}>{device.uid ?? id}</p>
-        <PageHead title={id} memory="One LRU" lede={`${device.title ? `${device.title}. ` : ''}What it is connected to, its ports, what it sends and receives, its power, and the hardware and software it is defined against.`}>
+        <PageHead title={id} whole lede={`${device.title ? `${device.title}. ` : ''}What it is connected to, its ports, what it sends and receives, its power, and the hardware and software it is defined against.`}>
           <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
           <button type="button" className="btn" title="Give it other hardware, and see what that does to every connection first" onClick={() => beginReplace(project, { opening, folder: source.folder }, device)}>Replace {id}</button>
           <button type="button" className="btn" title="Make other LRUs of this kind installations of one interface with it" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices', param: device.uid ?? id }, device.uid)}>Combine {id} with others</button>

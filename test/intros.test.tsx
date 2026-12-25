@@ -58,6 +58,13 @@ describe('the introduction of a screen', () => {
     expect(rest().hidden).toBe(true);
   });
 
+  it('is shown whole on the page of one LRU, where its first sentence is only the title of the device', () => {
+    window.location.hash = '#/devices/FCC-A';
+    render(<App />);
+    expect(screen.getByText(/What it is connected to, its ports/).hidden).toBe(false);
+    expect(screen.queryByRole('button', { name: 'More about this screen' })).toBeNull();
+  });
+
   it('folds when its screen is left', () => {
     window.location.hash = '#/buses';
     render(<App />);

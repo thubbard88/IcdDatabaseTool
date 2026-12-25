@@ -28,14 +28,13 @@ export function Lede({ screen, text }: { screen: string; text: string }) {
   );
 }
 
-/** Page title row: heading and lede on the left, actions on the right. `memory` names the screen where the title does not. */
-export function PageHead({ title, lede, memory, children }: { title: string; lede?: string; memory?: string; children?: ReactNode }) {
-  const screen = memory ?? title;
+/** Page title row: heading and lede on the left, actions on the right. A `whole` lede is never folded. */
+export function PageHead({ title, lede, whole, children }: { title: string; lede?: string; whole?: boolean; children?: ReactNode }) {
   return (
     <div className="page-head">
       <div>
         <h1>{title}</h1>
-        {lede && <Lede key={screen} screen={screen} text={lede} />}
+        {lede && (whole ? <p className="lede">{lede}</p> : <Lede key={title} screen={title} text={lede} />)}
       </div>
       {children && <div className="row">{children}</div>}
     </div>

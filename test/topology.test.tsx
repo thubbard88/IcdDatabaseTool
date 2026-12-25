@@ -127,6 +127,18 @@ describe('choosing which buses to draw', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
+  it('does not fold while one of its checkboxes is changed', () => {
+    render(<ProjectProvider initial={sampleProject()}><Topology /></ProjectProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    for (const name of [/^Hide devices/, /^Show messages that no wiring delivers/]) {
+      fireEvent.click(screen.getByRole('checkbox', { name }));
+      expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+      // Set back, so that it may be folded again.
+      fireEvent.click(screen.getByRole('checkbox', { name }));
+      expect(screen.getByRole('button', { name: 'Change' })).toBeTruthy();
+    }
+  });
+
   it('has a checkbox per bus that removes it from the diagram', () => {
     window.location.hash = '#/topology';
     const { container } = render(<ProjectProvider initial={sampleProject()}><Topology /></ProjectProvider>);

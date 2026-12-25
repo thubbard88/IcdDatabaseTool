@@ -55,15 +55,15 @@ export function Topology({ param, target }: ScreenProps) {
   const { project, opening, source } = useProject();
   const [view, setView] = useView('topology', DEFAULT_VIEW);
   const { hidden, onlyConnected, showFlows } = view;
-  // The choice of buses is one line while all of them are shown. Once it was used it stays open, so that nothing moves away.
+  // The choice of buses is one line while all of them are shown and both checkboxes are as usual. Once it was used it stays open, so that nothing moves away.
   const [choosing, setChoosing] = useState(false);
   const setHidden = (next: ReadonlySet<string>) => { setChoosing(true); setView({ ...view, hidden: next }); };
-  const setShowFlows = (next: boolean) => setView({ ...view, showFlows: next });
+  const setShowFlows = (next: boolean) => { setChoosing(true); setView({ ...view, showFlows: next }); };
   /** The dashed line whose messages are listed. */
   const [pair, setPair] = useState<{ from: string; to: string }>();
   const flowHeading = useRef<HTMLSpanElement>(null);
   const [room, measure] = useRoom();
-  const setOnlyConnected = (next: boolean) => setView({ ...view, onlyConnected: next });
+  const setOnlyConnected = (next: boolean) => { setChoosing(true); setView({ ...view, onlyConnected: next }); };
 
   const all = project.buses.map((x) => x.name);
   const visible = useMemo(() => new Set(project.buses.map((x) => x.name).filter((name) => !hidden.has(name))), [project, hidden]);
@@ -73,7 +73,9 @@ export function Topology({ param, target }: ScreenProps) {
     for (const name of names) show ? next.delete(name) : next.add(name);
     setHidden(next);
   };
-  const choosable = choosing || hidden.size > 0;
+  // A drawing that is filtered says so: the box stays open while any of its choices is not the usual one.
+  const filtered = hidden.size > 0 || onlyConnected !== DEFAULT_VIEW.onlyConnected || showFlows !== DEFAULT_VIEW.showFlows;
+  const choosable = choosing || filtered;
   const { design } = useInstances();
   const members = useMemo(() => membersOf(design), [design]);
   const { project: placed, frames } = useMemo(() => barsApart(sideBySide(project, design)), [project, design]);
@@ -149,7 +151,7 @@ export function Topology({ param, target }: ScreenProps) {
                 <button type="button" className="btn" onClick={() => setHidden(new Set())} disabled={hidden.size === 0}>Show all</button>
                 <button type="button" className="btn" onClick={() => setHidden(new Set(all))} disabled={visible.size === 0}>Hide all</button>
               </>}
-              {hidden.size === 0 && <button type="button" className="btn" aria-expanded={choosable} onClick={() => setChoosing(!choosable)}>Change</button>}
+              {!filtered && <button type="button" className="btn" aria-expanded={choosable} onClick={() => setChoosing(!choosable)}>Change</button>}
             </div>
           </div>
           {choosable && <>
