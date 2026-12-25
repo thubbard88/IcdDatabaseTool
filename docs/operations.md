@@ -56,6 +56,8 @@ Tried with folders that the code of 0.0.10, 0.0.12, 0.0.15, 0.0.16, 0.0.18, 0.0.
 
 Versions from 0.0.15 on also write nothing when someone converts the folder while they have it open with edits. What was not saved then has to be entered again. Versions before that have not been tried in this case: close them first.
 
+Targets, signal bindings and configurations have a format of their own, in `integration/integration.json`. It becomes 2 with the first save of a signal binding that says its physical path. Versions 0.0.25 to 0.0.28 then leave those files as they are, and 0.0.27 and 0.0.28 say that they are from a newer version and show no targets. Tried with 0.0.28.
+
 ### Going back
 
 [Go back to an older version](install.md#go-back-to-an-older-version) has the steps. They need the backup from before the upgrade.
