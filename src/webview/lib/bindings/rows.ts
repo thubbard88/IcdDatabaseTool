@@ -3,7 +3,7 @@ import { deviceMessages } from '../coverage';
 import { list, publishersOf } from '../routing';
 import { isApart } from '../signalCatalogue';
 import { mappingFor, otherSources, subscriptionOf } from '../sources';
-import { FIELDS, withOwnMapping, type MappingField } from './ofSource';
+import { FIELDS, withoutEmpty, withOwnMapping, type MappingField } from './ofSource';
 
 /**
  * The rows of Signal bindings: one for each value of one LRU (docs/design/signal-bindings.md, section 4).
@@ -57,7 +57,7 @@ export function withMapping(p: Project, row: ValueRow, field: MappingField, valu
   if ((cur?.[field] ?? '') === value) return p;
   const subscriptionId = row.role === 'Receives' && isApart(p, device, message.id, signal.id) ? subscriptionOf(p, message.id, device) : undefined;
   const next: SoftwareMapping = { device, signalId: signal.id, variable: '', type: '', requirement: '', ...cur, ...(subscriptionId === undefined ? {} : { subscriptionId }), [field]: value };
-  if (!next.simulation) delete next.simulation;
+  withoutEmpty(next);
   const empty = FIELDS.every((f) => !next[f]);
   const rest = () => p.mappings.filter((m) => m !== cur);
   return { ...p, mappings: empty ? rest() : cur ? p.mappings.map((m) => (m === cur ? next : m)) : [...p.mappings, next] };

@@ -136,8 +136,10 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
     };
     const simulation = given.simulation ?? had?.simulation;
     if (simulation) next.simulation = simulation;
+    // This form of the file has no column for it.
+    if (had?.unit) next.unit = had.unit;
     if (source !== undefined) next.subscriptionId = source;
-    const empty = !next.variable && !next.type && !next.requirement && !next.simulation;
+    const empty = !next.variable && !next.type && !next.requirement && !next.simulation && !next.unit;
     // A row that says what is there writes nothing, so that the list stays as it is.
     const same = had ? !empty && mappings.filter(mine).length === 1 && FIELDS.every((f) => (had[f] ?? '') === (next[f] ?? '')) && had.subscriptionId === next.subscriptionId : empty;
     if (same) continue;

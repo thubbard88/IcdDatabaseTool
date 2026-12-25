@@ -75,7 +75,7 @@ export interface SignalEntry {
   loss: { text?: string; use: OnLoss | null };
 }
 
-export interface Variable { signal: string; variable: string; type: string; /** Name of the signal in the simulation that stands in for it. */ simulation?: string }
+export interface Variable { signal: string; variable: string; type: string; /** Of the variable, where it is stated and is not that of the signal. */ unit?: string; /** Name of the signal in the simulation that stands in for it. */ simulation?: string }
 
 /** A message as one LRU publishes it. Two LRUs that send one definition have a message each. */
 export interface MessageEntry {

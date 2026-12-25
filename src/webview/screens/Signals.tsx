@@ -26,6 +26,7 @@ import {
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
 import { carriedBy } from '../lib/signalPlaces';
+import { ownUnit } from '../lib/softwareUnit';
 import { calledWithSource, messageText, messageTexts } from '../lib/sources';
 import { SignalSources } from '../components/SignalSources';
 import { useView } from '../lib/useView';
@@ -436,7 +437,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
       const v = { variable: d.variable.trim(), type: d.type.trim(), requirement: d.requirement.trim(), simulation: d.simulation.trim() };
       if (!v.variable && !v.type && !v.requirement && !v.simulation) return [];
       const { simulation, ...rest } = v;
-      return [{ device: u.device, signalId: s.id, ...rest, ...(simulation ? { simulation } : {}), ...(u.subscriptionId === undefined ? {} : { subscriptionId: u.subscriptionId }) }];
+      return [{ device: u.device, signalId: s.id, ...rest, ...(u.mapping?.unit ? { unit: u.mapping.unit } : {}), ...(simulation ? { simulation } : {}), ...(u.subscriptionId === undefined ? {} : { subscriptionId: u.subscriptionId }) }];
     });
     return { ...p, mappings: [...others, ...mine] };
   };
@@ -501,7 +502,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
                           {u.mapping?.variable ? <span className="mono">{u.mapping.variable}</span> : 'Not mapped'}
                         </Go>
                       </td>
-                      <td>{cell(u.mapping?.type, <span className="muted">—</span>)}</td>
+                      <td>{cell([u.mapping?.type, ownUnit(s, u.mapping)].filter(Boolean).join(', '), <span className="muted">—</span>)}</td>
                       <td>{cell(u.mapping?.requirement, <span className="muted">—</span>)}</td>
                       <td>{cell(u.mapping?.simulation, <span className="warn">Not set</span>)}</td>
                     </>

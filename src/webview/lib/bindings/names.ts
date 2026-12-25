@@ -4,7 +4,7 @@ import { csvRows } from '../csv';
 import { signalById } from '../lookup';
 import { sha256 } from '../sha256';
 import { separatorOf } from '../sheets/files';
-import { conversion } from '../units';
+import { sameUnit } from '../units';
 import { allTargets } from './data';
 import { renameBindings, type Renames } from './edit';
 import { compare } from './resolve/diagnostics';
@@ -95,12 +95,6 @@ export function readChannels(text: string): Channel[] {
   return rows.map((cells, i) => ({ cells, row: i + 1 })).slice(headed ? 1 : 0)
     .filter(({ cells }) => cells[name]?.trim())
     .map(({ cells, row }) => ({ name: cells[name].trim(), ...(cells[unit]?.trim() ? { unit: cells[unit].trim() } : {}), ...(cells[type]?.trim() ? { type: cells[type].trim() } : {}), row }));
-}
-
-/** The same unit, however it is spelled. One that would need converting is another unit. */
-function sameUnit(a: string, b: string): boolean {
-  const c = conversion(a, b);
-  return 'problem' in c ? a === b : c.scale === 1 && c.offset === 0;
 }
 
 const NUMBER = /^(u?)int(8|16|32|64)$/;

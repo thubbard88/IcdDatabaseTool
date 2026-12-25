@@ -96,6 +96,12 @@ export function conversion(fromUnit: string | undefined, toUnit: string | undefi
   return { scale: from.factor / to.factor, offset: (from.zero - to.zero) / to.factor };
 }
 
+/** The same unit, however it is spelled. One that would need converting is another unit. */
+export function sameUnit(a: string, b: string): boolean {
+  const c = conversion(a, b);
+  return 'problem' in c ? a === b : c.scale === 1 && c.offset === 0;
+}
+
 /** The way back. A scale of 0, which only a person could state, has none. */
 export function inverse({ scale, offset }: Line): Line | undefined {
   return scale === 0 ? undefined : { scale: 1 / scale, offset: offset === 0 ? 0 : -offset / scale };

@@ -42,12 +42,15 @@ export function convert(s: Signal, b: Bound, kind: Kind): Converted {
   const problems: Problem[] = [];
   const add = (code: Code, level: Level, text: string) => problems.push({ code, level, text });
   const type = b.type?.trim();
+  // The design has no place for a stated conversion.
+  const mend = kind === 'flight' ? 'Correct the unit.' : 'Correct the unit, or state a conversion.';
   const made: Converted = { basis: 'none', problems, toIcd: { scale: 1, offset: 0 } };
 
   if (!b.path.trim()) add('path-empty', 'error', 'has a binding without a path. Enter what the target calls it.');
   if (s.type === 'float' || s.type === 'uint') {
-    if (kind !== 'binding') {
-      // The design has no unit for a variable: it is the ICD unit, which is what its data means.
+    const flight = kind === 'flight' ? b.unit?.trim() : undefined;
+    if (kind !== 'binding' && (!flight || flight === s.unit?.trim())) {
+      // A variable of the design that states no unit is in the ICD unit. A simulation signal has none to state.
       Object.assign(made, { basis: 'units', unit: s.unit });
     } else if (b.conversion) {
       Object.assign(made, { basis: 'stated', unit: b.unit, toIcd: { scale: b.conversion.scale, offset: b.conversion.offset } });
@@ -59,8 +62,8 @@ export function convert(s: Signal, b: Bound, kind: Kind): Converted {
       Object.assign(made, { basis: 'units', unit: b.unit, toIcd: 'problem' in c ? undefined : c });
       if ('problem' in c && c.problem === 'unit-unknown') {
         const which = c.sides.map((x) => (x === 'from' ? `the unit ${b.unit} of the variable` : s.unit ? `the unit ${s.unit} of the ICD` : 'a signal without a unit')).join(' and ');
-        add('unit-unknown', 'error', `cannot be converted: the workbench does not know ${which}. Correct the unit, or state a conversion.`);
-      } else if ('problem' in c) add('unit-incompatible', 'error', `is in ${b.unit} and the ICD value in ${s.unit}, which measure different things. Correct the unit, or state a conversion.`);
+        add('unit-unknown', 'error', `cannot be converted: the workbench does not know ${which}. ${mend}`);
+      } else if ('problem' in c) add('unit-incompatible', 'error', `is in ${b.unit} and the ICD value in ${s.unit}, which measure different things. ${mend}`);
     }
   }
   const back = made.toIcd && inverse(made.toIcd);

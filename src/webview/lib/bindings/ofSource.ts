@@ -2,8 +2,14 @@ import type { Project, SoftwareMapping } from '../../../model/types';
 import { messagesAt, roleOf } from '../lookup';
 import { mappingFor, otherSources, subscriptionOf } from '../sources';
 
-export type MappingField = 'variable' | 'type' | 'requirement' | 'simulation';
-export const FIELDS: MappingField[] = ['variable', 'type', 'requirement', 'simulation'];
+export type MappingField = 'variable' | 'type' | 'unit' | 'requirement' | 'simulation';
+export const FIELDS: MappingField[] = ['variable', 'type', 'unit', 'requirement', 'simulation'];
+
+/** What a variable need not have is absent, and never empty: that would be another content, with another checksum. */
+export function withoutEmpty(m: SoftwareMapping): void {
+  if (!m.simulation) delete m.simulation;
+  if (!m.unit) delete m.unit;
+}
 
 /**
  * The project with fields of the software mapping of one value changed, for a signal that the LRU has from different LRUs
@@ -21,7 +27,7 @@ export function withOwnMapping(p: Project, device: string, signalId: string, mes
   });
   const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...cur, ...change, subscriptionId: own };
   if (own === undefined) delete next.subscriptionId;
-  if (!next.simulation) delete next.simulation;
+  withoutEmpty(next);
   // One that names no source stays only for what the LRU sends itself.
   const sends = messagesAt(p, device).some((m) => m.signalIds.includes(signalId) && roleOf(p, m.id, device) === 'P');
   const goes = (m: SoftwareMapping) => m.device === device && m.signalId === signalId && (m.subscriptionId === own || (!m.subscriptionId && !sends));

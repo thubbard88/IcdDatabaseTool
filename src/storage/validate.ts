@@ -149,7 +149,7 @@ const COLLECTIONS: Record<string, Check> = {
     layout, code: obj({ id: str, bytes: num }, { name: str, icdId: str }),
   })),
   roles: record(record(oneOf('P', 'S', ''))),
-  mappings: list(obj({ device: key, signalId: key, variable: str, type: str, requirement: str }, { simulation: str })),
+  mappings: list(obj({ device: key, signalId: key, variable: str, type: str, requirement: str }, { simulation: str, unit: str })),
   discreteLinks: list(obj({ bus: key, from: str, to: str, source: list(tuple(2)), receiver: list(tuple(2)),
     discretes: list(obj({ id: key, name: str, type: str, activeState: oneOf('Ground', 'Open'), unpoweredSource: oneOf('Ground', 'Open'), pins: str, trueLabel: str, falseLabel: str })) })),
   connectors: list(obj({ dev: key, ref: key, type: str, gender: oneOf('pin', 'socket'), pins: record(tuple(5)) })),

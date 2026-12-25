@@ -3,7 +3,7 @@ import { subscriptionId } from '../instances/form';
 import { deviceById } from '../lookup';
 import { subscriptionOf } from '../sources';
 import { inverse } from '../units';
-import { convert } from './resolve/convert';
+import { convert, type Bound, type Kind } from './resolve/convert';
 import type { ValueRow } from './rows';
 
 /** A value of the grid as signal bindings hold it, the binding a target has for it, and its conversion worked out. */
@@ -40,8 +40,8 @@ export function bindingsOf(p: Project, target: string, row: ValueRow): SignalBin
 const figure = (n: number) => String(Number(n.toPrecision(6)));
 
 /** "100 m/s is 194.384 kt" for a value that is sent; the other way for one that is received. */
-export function worked(signal: Signal, b: SignalBinding, role: ValueRow['role']): string | undefined {
-  const { basis, toIcd: line } = convert(signal, b, 'binding');
+export function worked(signal: Signal, b: Bound, role: ValueRow['role'], kind: Kind = 'binding'): string | undefined {
+  const { basis, toIcd: line } = convert(signal, b, kind);
   if (!line || (basis !== 'units' && basis !== 'stated')) return undefined;
   const way = role === 'Sends' ? line : inverse(line);
   if (!way) return undefined;

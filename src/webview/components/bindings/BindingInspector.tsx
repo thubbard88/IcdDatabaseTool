@@ -1,16 +1,18 @@
+import { useId } from 'react';
 import type { Cell } from '../../lib/bindings/cells';
 import { SIMULATION, type Column } from '../../lib/bindings/columns';
 import { placesOf } from '../../lib/bindings/places';
 import { rowText, type ValueRow } from '../../lib/bindings/rows';
 import { Go } from '../../lib/router';
+import { ownUnit } from '../../lib/softwareUnit';
 import { messageText, sourceOf } from '../../lib/sources';
 import type { Message, Project } from '../../model/types';
 import { Id, KeyValue } from '../ui';
 import { useProject } from '../../model/store';
-import { bindingsOf } from '../../lib/bindings/bound';
+import { bindingsOf, worked } from '../../lib/bindings/bound';
 import { changeBinding } from '../../lib/bindings/edit';
 import { DraftInput } from './DraftInput';
-import { TargetBinding } from './TargetBinding';
+import { TargetBinding, UNITS } from './TargetBinding';
 
 interface Props {
   project: Project;
@@ -33,6 +35,9 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
   const places = placesOf(p, row);
   const from = (m: Message) => sourceOf(p, m.id) ?? m.id;
   const { update } = useProject();
+  const units = useId();
+  const own = column.key === 'fsw' && ownUnit(row.signal, row.mapping) ? column.bound(p, row) : undefined;
+  const line = own && worked(row.signal, own.bound, row.role, own.kind);
   /** One click chooses it, never by itself. */
   const readFrom = (via: string) => {
     const b = bindingsOf(p, column.target, row)[0];
@@ -69,9 +74,11 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
       {fields.map((f) => (
         <label key={`${row.key}|${f.of.key}|${f.key}`} className="field">
           <span>{f.label}</span>
-          <DraftInput className="bd-in mono" aria-label={`${f.label} of ${rowText(row)}`} value={f.of.read(p, row, f.key)} onCommit={(v) => onCommit(row, f.of, f.key, v)} onLeave={onLeave} />
+          <DraftInput className="bd-in mono" list={f.key === 'unit' ? units : undefined} placeholder={f.key === 'unit' ? row.signal.unit : undefined} aria-label={`${f.label} of ${rowText(row)}`} value={f.of.read(p, row, f.key)} onCommit={(v) => onCommit(row, f.of, f.key, v)} onLeave={onLeave} />
         </label>
       ))}
+      {!column.apart && <datalist id={units}>{UNITS.map((x) => <option key={x} value={x} />)}</datalist>}
+      {line && <p className="bd-worked"><span className="mono">{line}</span>, from the units</p>}
       <section className="stack" aria-label="Where it is sent">
         <h3>Where it is sent</h3>
         {places.length === 0 && <p className="muted">No frame carries it. <Go to="routing" param={row.messages[0].id}>Routing</Go></p>}

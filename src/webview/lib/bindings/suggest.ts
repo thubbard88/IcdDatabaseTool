@@ -54,12 +54,12 @@ export function suggestions(p: Project, c: Column, device: string): Suggestions 
         const path = pathIn(p, c, v.row);
         if (!path) continue;
         const b = bindingOf(p, c, v.row);
-        candidates.push({ row, path, type: c.fields.some((f) => f.key === 'type') ? c.read(p, v.row, 'type') || undefined : undefined, unit: b?.unit, conversion: b?.conversion, why: `${c.name} calls it this at ${v.device.id}.` });
+        candidates.push({ row, path, type: c.fields.some((f) => f.key === 'type') ? c.read(p, v.row, 'type') || undefined : undefined, unit: c.key === 'fsw' ? v.row.mapping?.unit : b?.unit, conversion: b?.conversion, why: `${c.name} calls it this at ${v.device.id}.` });
       }
     }
     const variable = row.mapping?.variable;
     if (variable && c.fields[0].key !== 'variable') {
-      candidates.push({ row, path: variable, type: c.fields.some((f) => f.key === 'type') ? row.mapping!.type || undefined : undefined, why: 'The flight software variable of this value.' });
+      candidates.push({ row, path: variable, type: c.fields.some((f) => f.key === 'type') ? row.mapping!.type || undefined : undefined, ...(c.key !== 'simulation' && row.mapping!.unit ? { unit: row.mapping!.unit } : {}), why: 'The flight software variable of this value.' });
     }
     const pattern = patternOf(p, c, row, row.signal);
     if (pattern) candidates.push(pattern);

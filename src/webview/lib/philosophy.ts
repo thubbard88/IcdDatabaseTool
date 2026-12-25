@@ -3,6 +3,7 @@ import type { Project, Signal } from '../model/types';
 import { plural } from './routing';
 import { GROUPS } from './screens';
 import { signalTrace } from './signalCatalogue';
+import { ownUnit } from './softwareUnit';
 import { outcomeText, outcomeTone } from './timing';
 
 /** What each layer of the workbench means. The words are the project's own definitions, kept in one place. */
@@ -109,7 +110,7 @@ export function linesFor(p: Project, signalId: string): Record<Layer['id'], Laye
       ? [...required.map((u): LayerLine => ({ text: `${u.device}: ${u.mapping!.requirement}` })), ...(required.length < uses.length ? missing(`${plural(uses.length - required.length, 'LRU')} without a requirement`) : [])]
       : missing('No LRU has entered a requirement for it.'),
     code: named.length
-      ? [...named.map((u): LayerLine => ({ text: `${u.device}: ${u.mapping!.variable}${u.mapping!.type ? `, ${u.mapping!.type}` : ''}` })), ...(named.length < uses.length ? missing(`${plural(uses.length - named.length, 'LRU')} without a variable`) : [])]
+      ? [...named.map((u): LayerLine => ({ text: `${u.device}: ${u.mapping!.variable}${u.mapping!.type ? `, ${u.mapping!.type}` : ''}${ownUnit(s, u.mapping) ? `, in ${ownUnit(s, u.mapping)}` : ''}` })), ...(named.length < uses.length ? missing(`${plural(uses.length - named.length, 'LRU')} without a variable`) : [])]
       : missing('No LRU has a variable for it.'),
   };
 }

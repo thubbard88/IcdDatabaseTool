@@ -5,6 +5,7 @@ import { frameAddress } from '../frames';
 import { messagesAt, rolesOf } from '../lookup';
 import { withBusTypes } from '../protocols';
 import { carrierBuses, plural } from '../routing';
+import { ownUnit } from '../softwareUnit';
 import { messageText } from '../sources';
 import { collect, mappingsIn, type BusObject, type Element, type Part } from './collect';
 import { cells, numeral, quoted, refusedInMatlab, remark, vector } from './matlab';
@@ -52,6 +53,9 @@ function script(p: Project, file: Omit<SimulinkFile, 'make'>, included: Part[], 
   const rawOf = (part: Part) => part.raw.filter((x) => !lru || !x.device || x.device === lru);
   const enums = new Map(included.flatMap((part) => part.enums.map((e) => [e.name, e] as const)));
   const what = `Simulink definitions of ${lru ? 'LRU' : 'bus'} ${file.of}`;
+  const named = included.flatMap((part) => mappingsIn(p, part, lru ? [lru] : part.roles.map((x) => x.device)).map((x) => ({ part, ...x })));
+  // Only where there is one: a file without such a variable stays as it was, to the byte.
+  const inOwnUnit = named.some(({ signal, m }) => ownUnit(signal, m) !== undefined);
   const head = [
     `function icd = ${file.name}(target, kind)`,
     `% ${file.name.toUpperCase()}  ${remark(what)}`,
@@ -105,8 +109,9 @@ function script(p: Project, file: Omit<SimulinkFile, 'make'>, included: Part[], 
     ]))),
     '',
     '% What the software of each LRU calls a signal.',
-    table('mappings', ['device', 'object', 'element', 'signal_id', 'variable', 'type', 'requirement', 'simulation'], included.flatMap((part) => mappingsIn(p, part, lru ? [lru] : part.roles.map((x) => x.device)).map(({ device, element: e, signal, m }) =>
-      [device, part.values!.name, e, signal.id, m.variable, m.type, m.requirement, m.simulation ?? ''].map(quoted)))),
+    ...(inOwnUnit ? ['% A variable with a unit here is in that unit and not in the one of the ICD: convert it. All others are in the unit of icd.signals.'] : []),
+    table('mappings', ['device', 'object', 'element', 'signal_id', 'variable', 'type', ...(inOwnUnit ? ['unit'] : []), 'requirement', 'simulation'], named.map(({ part, device, element: e, signal, m }) =>
+      [device, part.values!.name, e, signal.id, m.variable, m.type, ...(inOwnUnit ? [ownUnit(signal, m) ?? ''] : []), m.requirement, m.simulation ?? ''].map(quoted))),
     '',
     'if nargin > 0',
     '    if nargin < 2',

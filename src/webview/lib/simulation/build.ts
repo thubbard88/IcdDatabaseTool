@@ -12,6 +12,7 @@ import { carriesChannels, carriesFrames, payloadProblem, payloadRule, sendMs, va
 import { busByName, plural, realizationsOn } from '../routing';
 import { methodChoice } from '../sampling';
 import { once } from '../once';
+import { ownUnit } from '../softwareUnit';
 import { mappingFor } from '../sources';
 import { estimateMs, untimedReason } from '../timing';
 import { encodingsOf, type Described } from './encodings';
@@ -159,7 +160,8 @@ function signalOf({ gaps }: Context, s: Signal): SignalEntry {
 function variablesOf({ p }: Context, d: Device, m: Message): Variable[] {
   return m.signalIds.flatMap((signal) => {
     const x = mappingFor(p, d.id, signal, m.id);
-    return x?.variable ? [{ signal, variable: x.variable, type: x.type, ...only('simulation', x.simulation) }] : [];
+    const s = signalById(p, signal);
+    return x?.variable ? [{ signal, variable: x.variable, type: x.type, ...only('unit', s && ownUnit(s, x)), ...only('simulation', x.simulation) }] : [];
   });
 }
 

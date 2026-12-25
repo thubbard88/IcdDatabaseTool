@@ -201,6 +201,7 @@
         "signal": {"type": "string", "minLength": 1},
         "variable": {"type": "string", "minLength": 1},
         "type": {"type": "string"},
+        "unit": {"type": "string", "minLength": 1},
         "simulation": {"type": "string"}
       }
     },

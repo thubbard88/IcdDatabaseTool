@@ -13,7 +13,9 @@ import { position } from './layout';
 import { deviceById, publishersOf, sourcesOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
 import { hasSeveralSources, interfaceOf, namesSource } from './interfaceNames';
+import { ownUnit } from './softwareUnit';
 import { definitionKey, mappingFor } from './sources';
+import { signalById } from './lookup';
 import { scalingOf, signalTrace, type Implementation, type SignalTrace, type SoftwareUse } from './signalCatalogue';
 
 /**
@@ -351,15 +353,17 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const from = apart(all) && definitionsIn(handled(u.device)) > 1 ? ` in logical message ${m.name}` : '';
     const source = one && u.roles.includes('Receives') && (namesSource(p, m.id) || mapping?.subscriptionId !== undefined || u.subscriptionId !== undefined) ? ` received ${fromSource(m)}` : undefined;
     const variable = mapping?.variable ? `${mapping.variable}${mapping.type ? ` of type ${mapping.type}` : ''}` : TBD;
+    const unit = mapping?.variable ? ownUnit(s, mapping) : undefined;
+    const inUnit = unit === undefined ? '' : ` in ${unit}`;
     const parents = u.messages.map((m) => provision(m.id));
     const own = mapping?.requirement ? [mapping.requirement] : [];
     if (u.roles.includes('Publishes')) {
-      llr('010', u.device, `${u.device} software shall source the transmitted value of ${s.name}${from} from software variable ${variable}.`, [...parents, ...own], 'Test');
+      llr('010', u.device, `${u.device} software shall source the transmitted value of ${s.name}${from} from software variable ${variable}${inUnit}.`, [...parents, ...own], 'Test');
     }
     if (u.roles.includes('Receives')) {
       const device = deviceById(p, u.device);
       const method = methodOf(p, device);
-      llr('020', u.device, `${u.device} software shall store ${source ? `the value of ${s.name}${source}` : `the received value of ${s.name}${from}`} in software variable ${variable}.`, [...parents, ...own], 'Test');
+      llr('020', u.device, `${u.device} software shall store ${source ? `the value of ${s.name}${source}` : `the received value of ${s.name}${from}`} in software variable ${variable}${inUnit}.`, [...parents, ...own], 'Test');
       llr('030', u.device,
         `${u.device} software shall sample ${s.name}${source ?? from} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, s.endToEndMs === undefined ? parents : [hlr('065')], 'Analysis, Test');
       llr('040', u.device, `${u.device} software shall apply the stale and invalid handling of ${loss(m.id, '080')} and ${loss(m.id, '090')} to software variable ${variable}.`, [loss(m.id, '080'), loss(m.id, '090')], 'Test');
@@ -421,6 +425,8 @@ export interface RequirementFormula {
   template: string;
   /** Further alternatives, for messages that LRUs publish by an interface or that several publish. */
   bySource?: string;
+  /** It names the unit of the variable, where that is not the one of the ICD. */
+  unit?: true;
   source: string;
   verification: Verification;
 }
@@ -478,10 +484,10 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
   { level: 'LLR', id: 'LLR-nnnn-BUS-LRU-010', kind: 'Reception', per: 'message, bus and receiving LRU', verification: 'Test',
     template: '<receiver> shall receive <signal> from <frame> on <bus> at port <port>, connector <connector>. | <receiver> shall receive <signal> from <analog link> at port <port>, connector <connector>.',
     source: 'LRUs and Connectors: the port attached to the bus and its connector' },
-  { level: 'LLR', id: 'LLR-nnnn-LRU-010', kind: 'Source variable', per: 'publishing LRU', verification: 'Test',
+  { level: 'LLR', id: 'LLR-nnnn-LRU-010', unit: true, kind: 'Source variable', per: 'publishing LRU', verification: 'Test',
     template: '<LRU> software shall source the transmitted value of <signal> from software variable <variable> of type <type>.',
     source: 'Software mapping of that LRU' },
-  { level: 'LLR', id: 'LLR-nnnn-LRU-020', kind: 'Destination variable', per: 'receiving LRU', verification: 'Test',
+  { level: 'LLR', id: 'LLR-nnnn-LRU-020', unit: true, kind: 'Destination variable', per: 'receiving LRU', verification: 'Test',
     template: '<LRU> software shall store the received value of <signal> in software variable <variable> of type <type>.',
     bySource: '<LRU> software shall store the value of <signal> received from <publisher> in software variable <variable> of type <type>.',
     source: 'Software mapping of that LRU' },
@@ -504,7 +510,10 @@ export const patternOf = (f: RequirementFormula, p: Pick<Project, 'requirementId
   : f.id.replace('-01x', '-Mmmmm-010').replace(/^(HLR-nnnn)(-0[89]0)$/, '$1-Mmmmm$2').replace('-BUS-LRU-', '-BUS_Ppppp-Ff_LRU-').replace('-BUS-', '-BUS_Ppppp-Ff-').replace('nnnn-LRU-', 'nnnn-LRU_Mmmmm-'));
 
 /** Every way it is worded in this project. */
-export const templateOf = (f: RequirementFormula, p: Project): string => (f.bySource && (p.messages.some((m) => namesSource(p, m.id)) || p.mappings.some((m) => m.subscriptionId !== undefined)) ? `${f.template} | ${f.bySource}` : f.template);
+const sourced = (f: RequirementFormula, p: Project): string => (f.bySource && (p.messages.some((m) => namesSource(p, m.id)) || p.mappings.some((m) => m.subscriptionId !== undefined)) ? `${f.template} | ${f.bySource}` : f.template);
+/** With the unit of a variable only in a project that has one which is not that of the ICD. */
+export const templateOf = (f: RequirementFormula, p: Project): string => (f.unit && p.mappings.some((m) => { const s = signalById(p, m.signalId); return s && ownUnit(s, m); })
+  ? sourced(f, p).replaceAll('of type <type>.', 'of type <type> in <unit>.') : sourced(f, p));
 
 /** What one requirement of this formula is written for. */
 export const perOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds ? f.per

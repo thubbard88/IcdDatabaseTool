@@ -44,7 +44,7 @@ export function bindingsToCsv(p: Project, device: string): string {
     const source = sourceText(p, rows, row);
     const line = (path: string, type = '', unit = '', requirement = '', alternates = '') =>
       [[device, row.signal.id, row.signal.name, source, t.key!, 'value', path, type, unit, requirement, alternates]];
-    if (t.id === FSW.id) return line(row.mapping?.variable ?? '', row.mapping?.type, '', row.mapping?.requirement);
+    if (t.id === FSW.id) return line(row.mapping?.variable ?? '', row.mapping?.type, row.mapping?.unit, row.mapping?.requirement);
     if (isBuiltIn(t.id)) return row.mapping?.simulation ? line(row.mapping.simulation) : [];
     const b = bindingsOf(p, t.id, row)[0];
     return b ? line(b.path, b.type, b.unit, b.requirement, b.alternates?.join('; ')) : [];
@@ -65,7 +65,7 @@ type Given = Partial<Record<Field, string>>;
 
 /** The cells of the two targets that are in the design, as fields of a software mapping. */
 const DESIGN: Record<'fsw' | 'sim', Partial<Record<Field, MappingField>>> = {
-  fsw: { path: 'variable', type: 'type', requirement: 'requirement' },
+  fsw: { path: 'variable', type: 'type', unit: 'unit', requirement: 'requirement' },
   sim: { path: 'simulation' },
 };
 
@@ -142,13 +142,22 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     if (extra) {
       refused.push({ row: r.row, why: extra === 'unit' ? `The unit ${r.given.unit} is not that of the ICD, ${r.value.signal.unit || 'none'}. ${r.target.name} has no unit of its own.` : `${r.target.name} has no ${extra}.` });
     }
-    return !extra;
+    if (extra) return false;
+    const { signal } = r.value;
+    if (fields.unit && r.given.unit && r.given.unit !== signal.unit) {
+      const wrong = signal.type !== 'float' && signal.type !== 'uint' ? `has no unit, and the row states ${r.given.unit}.`
+        : convert(signal, { path: 'x', unit: r.given.unit }, 'flight').problems.find((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible')?.text;
+      if (wrong) { refused.push({ row: r.row, why: `${signal.name} ${wrong}` }); return false; }
+    }
+    return true;
   });
   /** What a row says otherwise than the design does now. */
   const differs = (project: Project, r: Row) => {
     const now = stored(project, r.value);
     return Object.entries(DESIGN[kind(r)]).flatMap(([cell, field]) => {
       const next = r.given[cell as Field];
+      // The unit of the ICD is what a variable without a unit is in, so to state it changes nothing.
+      if (field === 'unit' && !now?.unit && next === r.value.signal.unit) return [];
       return next === undefined || next === (now?.[field] ?? '') ? [] : [{ cell, field, was: now?.[field] ?? '', now: next }];
     });
   };

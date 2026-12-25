@@ -485,6 +485,8 @@ export interface SoftwareMapping {
   variable: string;
   type: string;
   requirement: string;
+  /** What the variable is in. Without one it is in the unit of the signal. */
+  unit?: string;
   /** Name of the signal in the simulation that stands in for this variable. */
   simulation?: string;
   /** Subscription.id: which source the variable is for. Without one it is for the only one. */

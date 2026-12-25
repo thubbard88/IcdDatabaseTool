@@ -76,6 +76,7 @@ export function written(p: Project, c: Column, made: Made[]): { project: Project
       if (!first) continue;
       project = first;
       if (x.type && c.fields.some((f) => f.key === 'type') && !c.read(project, x.row, 'type')) project = c.write(project, x.row, 'type', x.type).project ?? project;
+      if (x.unit && c.fields.some((f) => f.key === 'unit') && !c.read(project, x.row, 'unit')) project = c.write(project, x.row, 'unit', x.unit).project ?? project;
     } else {
       if (bindingsOf(project, c.target, x.row).length) continue;
       const { type, unit, conversion } = x;

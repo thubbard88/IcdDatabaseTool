@@ -42,18 +42,18 @@ export interface Column {
 
 const ofMapping = {
   read: (_: Project, row: ValueRow, field: string) => row.mapping?.[field as MappingField] ?? '',
-  write: (p: Project, row: ValueRow, field: string, value: string): Written => ({ project: withMapping(p, row, field as MappingField, value) }),
+  write: (p: Project, row: ValueRow, field: string, value: string): Written => ({ project: withMapping(p, row, field as MappingField, field === 'unit' ? value.trim() : value) }),
 };
 
 const [FSW, SIM] = BUILT_IN_TARGETS;
 
 export const FLIGHT_SOFTWARE: Column = {
   key: 'fsw', target: FSW.id, prefix: FSW.key, name: FSW.name, mark: 'in the ICD', needed: true,
-  fields: [{ key: 'variable', label: 'Software variable' }, { key: 'type', label: 'Software type' }, { key: 'requirement', label: 'Software requirement' }],
-  details: ['type', 'requirement'],
+  fields: [{ key: 'variable', label: 'Software variable' }, { key: 'type', label: 'Software type' }, { key: 'unit', label: 'Software unit' }, { key: 'requirement', label: 'Software requirement' }],
+  details: ['type', 'unit', 'requirement'],
   shown: () => true,
   ...ofMapping,
-  bound: (_, { mapping: m }) => (m?.variable ? { bound: { path: m.variable, type: m.type }, kind: 'flight', count: 1 } : undefined),
+  bound: (_, { mapping: m }) => (m?.variable ? { bound: { path: m.variable, type: m.type, unit: m.unit }, kind: 'flight', count: 1 } : undefined),
 };
 
 export const SIMULATION: Column = {

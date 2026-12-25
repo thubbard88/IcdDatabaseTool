@@ -99,7 +99,7 @@ export function copyPlan(p: Project, c: Column, { device, like, find, replace, o
     const b: SignalBinding | undefined = bindingsOf(p, c.target, from)[0];
     // A type that is stated already stays.
     const type = (c.fields.some((f) => f.key === 'type') ? c.read(p, to, 'type') || c.read(p, from, 'type') : '') || undefined;
-    made.push({ row: to, was: path, path: next, type, unit: b?.unit, conversion: b?.conversion });
+    made.push({ row: to, was: path, path: next, type, unit: c.key === 'fsw' ? c.read(p, to, 'unit') || c.read(p, from, 'unit') || undefined : b?.unit, conversion: b?.conversion });
   }
 
   // Those that the design has one name for, with another of the list.

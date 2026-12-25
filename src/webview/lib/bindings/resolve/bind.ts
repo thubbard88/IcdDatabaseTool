@@ -49,7 +49,7 @@ export function findBinding(p: Project, v: Value, t: Target, index: Index, add: 
         add({ code: 'source-not-named', level: 'warning', record: v.signal.id, ...cell, message: `${what}: the ${t.name} variable names no source, and the LRU has several. Say which source it is for.` });
       }
       const id = [t.id, v.lru, v.signal.id, ...(v.subscription ? [v.subscription] : [])].join('/');
-      return { kind, id, mapping, bound: { path, type: kind === 'flight' ? mapping.type : undefined } };
+      return { kind, id, mapping, bound: { path, ...(kind === 'flight' ? { type: mapping.type, unit: mapping.unit } : { type: undefined }) } };
     }
     return undefined;
   }
