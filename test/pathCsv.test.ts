@@ -252,6 +252,14 @@ describe('the CSV of bindings, into a project without the names', () => {
     expect(read.project.signalBindings!.length).toBe(4);
   });
 
+  it('says how many names are set aside for a frame that the LRU does not have, as after a slip in an ID', () => {
+    const p = withCas();
+    const read = readCsv(p, FCC, csv(['signal_id', 'source', 'target', 'frame', 'port', 'path'], [CAS, 'ADC-1', 'fsw', 'ICD-PHY-9999-F1', P1, 'v']));
+    expect(read.refused).toEqual([]);
+    expect(read.project.mappings.find((m) => m.variable === 'v')).toMatchObject({ frameId: 'ICD-PHY-9999-F1' });
+    expect(read.note).toContain('One name is for a frame or port that the LRU does not get the signal by, and is set aside.');
+  });
+
   it('takes a name as not assigned where nothing carries the signal, and says how many and why', () => {
     const p: Project = { ...withCas(), realizations: sample().realizations.filter((r) => !r.frames.some((x) => x.id === CAN.frameId)), records: undefined };
     for (const text of [csv(['signal_id', 'target', 'path'], [CAS, 'fsw', 'v']), csv(['signal_id', 'variable'], [CAS, 'v'])]) {

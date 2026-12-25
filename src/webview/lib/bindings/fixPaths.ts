@@ -57,7 +57,9 @@ function portNow(was: Device, port: string, now: Device): number {
   const same = now.ports.indexOf(was.ports[at]);
   if (same >= 0) return same;
   const called = now.ports.findIndex((x) => x.name === port);
-  return called >= 0 || now.ports.length !== was.ports.length ? called : at;
+  if (called >= 0 || now.ports.length !== was.ports.length) return called;
+  // Another name in its place is a new name for it, unless it is that of another port, which has only moved up.
+  return was.ports.some((x) => x.name === now.ports[at].name) ? -1 : at;
 }
 
 /** Other hardware in the place of an LRU, or another LRU in its place: its ports are other records, and what it is wired to is not. */

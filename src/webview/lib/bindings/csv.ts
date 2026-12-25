@@ -2,7 +2,7 @@ import type { Project, Signal, SignalBinding, SoftwareMapping, Target } from '..
 import { toCsv } from '../csv';
 import { deviceById, signalById } from '../lookup';
 import { mappingFor } from '../sources';
-import { atOdds, NOT_ASSIGNED, notAssignedNote, numbered, onlyPath, pathText, readMappings, withVariables, type Change, type NoPath, type Refused, type VariableWrite } from '../softwareCsv';
+import { atOdds, NOT_ASSIGNED, notAssignedNote, numbered, onlyPath, pathText, readMappings, setAsideNote, withVariables, type Change, type NoPath, type Refused, type VariableWrite } from '../softwareCsv';
 import { bindingsAt, signalBindingsOf, valueOf } from './bound';
 import { allTargets, isBuiltIn, BUILT_IN_TARGETS } from './data';
 import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from './edit';
@@ -292,6 +292,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
   const writes: VariableWrite[] = [];
   const binding: { r: Row; fields: Changed }[] = [];
   let waiting = 0;
+  let aside = 0;
   const changeOf = (r: Row, fields: Changed): Change => ({
     row: r.row, lru: r.lru, signalId: r.signal.id, source: r.source || undefined, target: r.target.name!,
     fields: r.place ? [{ field: 'frame', was: '', now: r.place.frameId ?? NOT_ASSIGNED }, ...fields] : fields,
@@ -325,6 +326,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     const cells = DESIGN[kindOf(r.target)];
     writes.push({ device: r.lru, signalId: signal.id, path: r.path, place: r.place, had: r.variable, change: Object.fromEntries(fields.map((f) => [cells[f.field], f.now])) });
     if (r.place?.unassigned && !had && r.target.id === FSW.id) waiting++;
+    if (r.place?.frameId && !had) aside++;
     changes.push(changeOf(r, fields));
   }
 
@@ -358,10 +360,11 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     if (made.refused !== undefined) { no(made.refused); continue; }
     project = made.project;
     if (r.place?.unassigned && !had) waiting++;
+    if (r.place?.frameId && !had) aside++;
     changes.push(changeOf(r, fields));
   }
 
-  return { project: project === p ? p : givenPortIds(p, project), changes: changes.sort((a, b) => a.row - b.row), refused: refused.sort((a, b) => a.row - b.row), ...(waiting ? { note: notAssignedNote(waiting) } : {}) };
+  return { project: project === p ? p : givenPortIds(p, project), changes: changes.sort((a, b) => a.row - b.row), refused: refused.sort((a, b) => a.row - b.row), ...(waiting || aside ? { note: [waiting && notAssignedNote(waiting), aside && setAsideNote(aside)].filter(Boolean).join(' ') } : {}) };
 }
 
 /** By its ID, or by its name, as a file has it that was written before the port was saved. */

@@ -66,6 +66,10 @@ export type NoPath = Pick<SoftwareMapping, 'subscriptionId' | 'frameId' | 'port'
 export const notAssignedNote = (n: number): string =>
   `${n === 1 ? 'One name is' : `${n} names are`} taken as not assigned: no frame carries the signal there, and the LRU has no name for it. ${n === 1 ? 'It stands' : 'They stand'} under Set aside until there is a path.`;
 
+/** The same of names for a frame or port that the LRU does not have, as after a slip in an ID. They would wait there without a word. */
+export const setAsideNote = (n: number): string =>
+  `${n === 1 ? 'One name is' : `${n} names are`} for a frame or port that the LRU does not get the signal by, and ${n === 1 ? 'is' : 'are'} set aside. If that is not meant, look at the frame and port in ${n === 1 ? 'its row' : 'their rows'}.`;
+
 /** One write of fields of a flight software variable: to the record that is there, or to a new one. */
 export interface VariableWrite {
   /** By name. */
