@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { installType, saveType } from '../src/webview/lib/interfaces';
 import { consequences, setRole, setRoles } from '../src/webview/lib/roleEdit';
@@ -193,6 +193,18 @@ describe('Edit', () => {
   });
 });
 
+describe('a narrow window', () => {
+  afterEach(() => vi.restoreAllMocks());
+  it('leaves the matrix the width: the properties are closed and the filters fold (#370)', () => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1100);
+    open();
+    fireEvent.click(inGrid(/^ADC-1 publishes AirData_Status/));
+    expect(screen.queryByRole('region', { name: 'AirData_Status at ADC-1' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Properties' })).toBeTruthy();
+    expect(screen.getByText('Filters').closest('details')!.open).toBe(false);
+  });
+});
+
 describe('several cells', () => {
   const select = () => {
     open();
@@ -210,6 +222,11 @@ describe('several cells', () => {
     expect(b.getAllByRole('row')).toHaveLength(between + 1);
     expect(b.getByText(/^\d+ cells? changes?.* refused$/)).toBeTruthy();
     expect(store.dirty).toBe(false);
+  });
+
+  it('offer no Publish for cells of one message, which has one publisher', () => {
+    select();
+    expect(bar('Change several roles').queryByRole('button', { name: 'Publish' })).toBeNull();
   });
 
   it('change publishers as one step', () => {

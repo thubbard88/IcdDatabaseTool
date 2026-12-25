@@ -101,7 +101,7 @@ function Frames({ packing, rows, folds, onDuplicate, released }: { packing: Pack
   const title = `${words.isName ? 'Word' : 'Frame'}s of ${packing.encoding.name ?? protocol ?? packing.encoding.id}`;
   return (
     <div className="scroll-x">
-      <table className="t" aria-label={title} style={{ minWidth: 760 }}>
+      <table className="t" aria-label={title}>
         <thead><tr>
           <th scope="col">{words.isName ? words.title : unit}</th>{!words.isName && <th scope="col">{words.title}</th>}
           <th scope="col">Rate</th>{sized && <th scope="col">Payload</th>}<th scope="col">Signals and bits</th><th scope="col">Other bits</th>{onDuplicate && <th scope="col">Copy</th>}
@@ -139,7 +139,7 @@ function Signals({ sent, only }: { sent: Sent; only?: Set<string> }) {
       <h3>Signals of <Go to="messages" target={{ definition: ownerOf(project.records?.definitions, m.id), revision: m.id }}>{m.name} {m.label}</Go></h3>
       {signalIds.length === 0 ? <p className="muted">{m.signalIds.length ? 'None of its signals is in what is shown.' : 'It has no signals.'}</p> : (
         <div className="scroll-x">
-          <table className="t" aria-label={`Signals of ${m.name}`} style={{ minWidth: 900 }}>
+          <table className="t" aria-label={`Signals of ${m.name}`}>
             <thead><tr><th scope="col">Signal</th><th scope="col">Type, unit</th><th scope="col">Range</th><th scope="col">Resolution</th><th scope="col">Rate</th><th scope="col">Source delay</th><th scope="col">On the wire</th></tr></thead>
             <tbody>
               {signalIds.map((id) => {

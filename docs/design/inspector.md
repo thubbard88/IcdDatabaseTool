@@ -41,7 +41,7 @@ None of them is part of the project, so none is saved, undone or marked as a cha
 - Mark what is not entered for this record: `<Mark kind="inherited" from="…">` and `<Mark kind="computed">`.
 - Use the editors the page of the record uses. Do not write a second one. An editor calls `useUnfinished(open)`. While it is open the panel keeps it, with what is typed, whatever is selected, and offers the way back to it.
 - Work out nothing for each row or each selection that is about the whole project. Take it from `lib/shared.ts`, or wrap it in `once`. Findings are shown by `Findings`. It asks `useAnalysis(true)`, which never holds the panel up: in a large project the checks run in a pause, and until then it says "Checking…".
-- The width, and whether it is collapsed, are the reader's and hold for every screen. Below 900 pixels the panel is a drawer over the page.
+- The width, and whether it is collapsed, are the reader's and hold for every screen. Below 900 pixels the panel is a drawer over the page, and on Routing already below 1300, so that the matrix keeps its width.
 
 ## What each screen selects
 

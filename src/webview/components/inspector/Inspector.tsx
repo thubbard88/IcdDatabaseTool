@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent } from 'react';
-import { clampWidth, MIN_WIDTH, setPanel, useNarrow, usePanel, useWidest } from '../../lib/panel';
+import { clampWidth, MIN_WIDTH, setPanel, useNarrow, usePanel, useTight, useWidest } from '../../lib/panel';
 import { select, type Route } from '../../lib/router';
 import { keyOf, nameOf, selectedOn, selectSignal, type Selected } from '../../lib/selection';
 import { useView } from '../../lib/useView';
@@ -34,7 +34,9 @@ export function Inspector({ route }: { route: Route }) {
 function Side({ route }: { route: Route }) {
   const { project } = useProject();
   const selected = useMemo(() => selectedOn(route, project), [route, project]);
-  const narrow = useNarrow();
+  // On Routing the matrix needs the width, so there the panel lies over the page sooner, and is closed until asked for.
+  const small = useNarrow();
+  const narrow = useTight() && route.screen === 'routing' || small;
   const most = useWidest();
   const panel = usePanel();
   const [drawer, setDrawer] = useView(drawerKey(route.screen), false);

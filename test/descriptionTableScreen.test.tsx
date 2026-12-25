@@ -189,3 +189,33 @@ describe('a pasted table', () => {
     expect(design().definitions[0].revisions.at(-1)!.encodings[1].frames).toHaveLength(2);
   }, 60_000);
 });
+
+describe('what must be read is kept and shown (#370)', () => {
+  const paste = (text: string) => fireEvent.change(screen.getByRole('textbox', { name: /Paste rows/ }), { target: { value: text } });
+  const into = () => (screen.getByRole('combobox', { name: 'New signals go into' }) as HTMLSelectElement);
+
+  it('keeps a unit with a slash, and whatever else stands behind a figure', () => {
+    open(tenOnCan());
+    press('Paste rows on CAN1');
+    paste('ID\tName\tStart bit\tLength\tScale\tRate\n0x2A0\tDensity left\t0\t16\t0,001 kg/l\t10\n0x2A0\tFuel flow\t16\t16\t0,5 kg/h\t10\n0x2A0\tMass left\t32\t16\t0.5 kg per count\t10');
+    expect(['Density left', 'Fuel flow', 'Mass left'].map((n) => (screen.getByRole('textbox', { name: `Unit of ${n}` }) as HTMLInputElement).value)).toEqual(['kg/l', 'kg/h', 'kg']);
+  }, 60_000);
+
+  it('begins a new message for an ID that none of the port has, and takes the one that has it', () => {
+    open(tenOnCan());
+    press('Paste rows on CAN1');
+    paste('ID\tName\tStart bit\tLength\tScale\tRate\n0x2A0\tSpare\t0\t16\t1\t10');
+    expect(into().value).toBe('');
+    // The new message is in the subsystem of the others.
+    expect((screen.getByRole('combobox', { name: 'Subsystem' }) as HTMLSelectElement).value).not.toBe('');
+    paste('ID\tName\tStart bit\tLength\tScale\tRate\n0x100\tSpare\t48\t8\t1\t10');
+    expect(into().value).not.toBe('');
+  }, 60_000);
+
+  it('shows how to fill down before rows are selected', () => {
+    open(tenOnCan());
+    press('Edit requirements');
+    expect((screen.getByRole('button', { name: 'Fill down' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Shift\+↓, then Ctrl\+D/)).toBeTruthy();
+  }, 60_000);
+});

@@ -32,6 +32,8 @@ const HEADINGS: [RegExp, Kind][] = [
 ];
 const UNIT = /^(kts?|knots?|ft|feet|ft\/min|fpm|m|m\/s|km|nm|deg|deg\/s|°|°c|degc|c|k|pa|hpa|kpa|mbar|psi|%|v|a|w|s|ms|hz|n|kg|lb|g|rad|rad\/s|mach|bar|l|rpm)$/i;
 const number = (x: string) => /^[+-]?\d+(\.\d+)?$/.test(x.trim().replace(/^−/, '-'));
+/** A unit behind a figure, without what says that the figure is of one count: "ft per count" is ft. */
+const unitAfter = (text: string) => { const u = text.replace(/\s*(\/|\bper )\s*(lsb|bit|count)s?\.?$/i, '').trim(); return /^(lsb|bit|count)s?\.?$/i.test(u) ? '' : u; };
 /** Written where there is nothing to say. */
 const NOTHING = /^([-–—]+|n\/?a|none)$/i;
 
@@ -129,7 +131,7 @@ export function readPaste(text: string, asWords: boolean): Read {
 /** A number with a unit behind it or none. Undefined where it could be read in two ways, such as 60,000, or not at all. */
 export function figure(text: string): { n: string; unit: string } | undefined {
   const x = text.replace(/[\u00a0\u202f]/g, ' ').trim().replace(/^[−–]\s*/, '-').replace(/^\+\s*/, '');
-  const m = /^(-?)(\d[\d.,]*|[.,]\d+)(e[+-]?\d+)?\s*((?!x\d)[a-z°%µ][a-z°%µ/²³. ]*\d?)?$/i.exec(x);
+  const m = /^(-?)(\d[\d.,]*|[.,]\d+)(e[+-]?\d+)?\s*((?!x\d)[a-z°%µ][a-z°%µ/²³·*^.\- ]*\d?)?$/i.exec(x);
   if (!m) return undefined;
   let digits = m[2];
   if (/^\d{1,3}(,\d{3})+\.\d+$/.test(digits) || /^\d{1,3}(,\d{3}){2,}$/.test(digits)) digits = digits.replace(/,/g, '');
@@ -202,10 +204,11 @@ function lineOf(line: string[], read: Read, s: Signal | undefined, from: 0 | 1):
     else if (s) notes.push(`Range in the table: ${at('range')}.`);
     else { put('min', at('range')); doubt('min', 'Enter the minimum and the maximum.'); }
   }
-  if (!unit) unit = units.find(([, u]) => UNIT.test(u))?.[1] ?? '';
+  // Whatever stands behind a figure is its unit, such as kg/l: none is dropped for not being in a list.
+  if (!unit) unit = units.map(([, u]) => unitAfter(u)).find(Boolean) ?? '';
   put('unit', unit);
   const want = s ? s.unit ?? '' : unit;
-  const other = [...units, ...(s && unit && !units.length ? [['unit', unit] as const] : [])].find(([, u]) => want && plainUnit(u) !== plainUnit(want));
+  const other = [...units.map(([k, u]) => [k, unitAfter(u)] as const).filter(([, u]) => u), ...(s && unit && !units.length ? [['unit', unit] as const] : [])].find(([, u]) => want && plainUnit(u) !== plainUnit(want));
   if (other && isNumeric(s?.type ?? 'float')) {
     const text = `The table has ${other[1]}, the signal ${want}.`;
     if (out.scale) doubt('scale', text); else notes.push(text);

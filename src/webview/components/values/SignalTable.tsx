@@ -19,6 +19,8 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
   const [said, setSaid] = useState('');
   const { list, tab } = useRows({ screen: 'messages', selected, places: signals.map((s) => [s.id, s.id] as const), onSelect });
   const line = useRef<HTMLParagraphElement>(null);
+  // What few signals have takes a column only where one of these has it.
+  const has = { endToEnd: signals.some((s) => s.endToEndMs !== undefined), bandwidth: signals.some((s) => s.bandwidthHz !== undefined), fastest: signals.some((s) => s.maxRate !== undefined) };
   const pick = (id?: string) => {
     setSaid('');
     setMany(false);
@@ -42,7 +44,7 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
       </p>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
       <div className="scroll-x" data-scroll="signals">
-        <table className="t" style={{ minWidth: 1100 }} {...list}>
+        <table className="t msg-signals" {...list}>
           <thead>
             <tr>
               <th scope="col" style={{ width: '16%' }}>Signal</th>
@@ -54,13 +56,13 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
               <th scope="col" style={{ width: '6%' }}>Update rate</th>
               <th scope="col" style={{ width: '12%' }}>As sent</th>
               <th scope="col" style={{ width: '7%' }}>Specified delay</th>
-              <th scope="col" style={{ width: '7%' }}>End-to-end limit</th>
-              <th scope="col" style={{ width: '7%' }}>Bandwidth</th>
-              <th scope="col" style={{ width: '7%' }}>Fastest change</th>
+              {has.endToEnd && <th scope="col" style={{ width: '7%' }}>End-to-end limit</th>}
+              {has.bandwidth && <th scope="col" style={{ width: '7%' }}>Bandwidth</th>}
+              {has.fastest && <th scope="col" style={{ width: '7%' }}>Fastest change</th>}
             </tr>
           </thead>
           <tbody>
-            {signals.length === 0 && <tr><td colSpan={11} className="muted">No signals in this message yet.</td></tr>}
+            {signals.length === 0 && <tr><td colSpan={12} className="muted">No signals in this message yet.</td></tr>}
             {signals.map((s) => {
               const sum = summaryOf(deliveriesOf(project, message.id, s));
               return (
@@ -77,9 +79,9 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
                   <td>{s.onChange ? 'On change' : s.rateHz !== undefined ? `${s.rateHz} Hz` : ''}</td>
                   <td className={TONE[sum.verdict]}>{sum.text}</td>
                   <td>{s.latencyMs !== undefined ? `${s.latencyMs} ms` : ''}</td>
-                  <td>{s.endToEndMs !== undefined ? `${s.endToEndMs} ms` : ''}</td>
-                  <td>{s.bandwidthHz !== undefined ? `${s.bandwidthHz} Hz` : ''}</td>
-                  <td>{s.maxRate !== undefined ? `${s.maxRate} ${perSecond(s.unit)}` : ''}</td>
+                  {has.endToEnd && <td>{s.endToEndMs !== undefined ? `${s.endToEndMs} ms` : ''}</td>}
+                  {has.bandwidth && <td>{s.bandwidthHz !== undefined ? `${s.bandwidthHz} Hz` : ''}</td>}
+                  {has.fastest && <td>{s.maxRate !== undefined ? `${s.maxRate} ${perSecond(s.unit)}` : ''}</td>}
                 </tr>
               );
             })}

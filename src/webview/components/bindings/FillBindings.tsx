@@ -265,13 +265,13 @@ function ByPattern({ column, device, listed, onDone }: Of & { listed: Set<string
       <p role="status" style={{ margin: 0 }}>{rows.length ? `${plural(ready.length, 'binding')} to make` : 'Every listed path has a name already'}{refused.size > 0 && `, ${plural(refused.size, 'name')} refused`}{over > 0 && `, ${plural(over, 'pasted line')} without a row`}. Nothing is changed yet.</p>
       {rows.length > 0 && (
         <div className="scroll-x bd-csv-list">
-          <table className="t" aria-label="Names to make">
+          <table className="t bd-names" aria-label="Names to make">
             <thead><tr><th scope="col">Make</th><th scope="col">Signal</th><th scope="col">Name</th>{typed && <th scope="col">Type</th>}{unit && <th scope="col">Unit</th>}</tr></thead>
             <tbody>
               {rows.map(({ row, where, candidates: [x] }, i) => {
                 const called = rowText(row) + (where ? ` by ${where}` : '');
                 const why = refused.get(row.key);
-                const input = (field: Edit, label: string) => <input type="text" className="bd-in mono" aria-label={`${label} for ${called}`} value={x[field] ?? ''} onChange={(e) => set(row.key, field, e.target.value)} onPaste={field === 'path' ? paste(i) : undefined} />;
+                const input = (field: Edit, label: string) => <input type="text" className="bd-in mono" style={{ minWidth: `calc(${(x[field] ?? '').length}ch + 24px)` }} aria-label={`${label} for ${called}`} value={x[field] ?? ''} onChange={(e) => set(row.key, field, e.target.value)} onPaste={field === 'path' ? paste(i) : undefined} />;
                 return (
                   <tr key={row.key}>
                     <td><input type="checkbox" aria-label={`Make ${called}`} checked={!off[row.key]} onChange={(e) => setOff({ ...off, [row.key]: !e.target.checked })} /></td>
