@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import './table.css';
 
 /**
@@ -42,14 +42,18 @@ interface Props<K extends string> {
   cell: (row: GridRow, col: K) => GridCell;
   onChange: (edits: GridEdit<K>[]) => void;
   onTick?: (row: string, on: boolean) => void;
+  /** The cursor is in the first box when the table opens. */
+  begin?: boolean;
   /** Whether what is typed is complete, so that the next row follows. */
   done?: (col: K, value: string, was: string) => boolean;
 }
 
 type At = { r: number; c: number };
 
-export function Grid<K extends string>({ label, first, columns, rows, cell, onChange, onTick, done }: Props<K>) {
+export function Grid<K extends string>({ label, first, columns, rows, cell, onChange, onTick, begin, done }: Props<K>) {
   const body = useRef<HTMLTableSectionElement>(null);
+  const starts = useRef(begin);
+  useEffect(() => { if (starts.current) body.current?.querySelector<HTMLElement>('[data-at]')?.focus(); }, []);
   const [from, setFrom] = useState<At>();
   const [to, setTo] = useState<At>();
   const box = (r: number, c: number) => body.current?.querySelector<HTMLInputElement>(`[data-at="${r} ${c}"]`);

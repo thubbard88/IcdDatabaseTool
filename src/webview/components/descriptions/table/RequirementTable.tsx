@@ -32,7 +32,7 @@ export function RequirementTable({ signalIds, onClose, onDone }: { signalIds: st
       <div className="panel-head"><h2>Requirements of the signals</h2><span className="note">What the aircraft requires, for every LRU that uses them</span></div>
       <Editing>
         <Grid
-          label="Requirements of the signals" first="Signal" columns={columns}
+          label="Requirements of the signals" first="Signal" begin columns={columns}
           rows={signals.map((s) => ({ key: s.id, name: s.name, ...(change.replaced.includes(s.name) ? { note: 'Will be replaced' } : {}) }))}
           cell={(row, col) => {
             const s = signalById(project, row.key)!;

@@ -74,7 +74,7 @@ describe('J4: ten signals on a second port', () => {
     open(tenOnCan());
     press('Add from another port on A1');
     const label = (n: string) => screen.getByRole('textbox', { name: `Label of [${n}]` });
-    label('Left').focus();
+    expect(document.activeElement).toBe(label('Left'));
     type('Label of [Left]', '20');
     type('Label of [Left]', '203');
     expect(document.activeElement).toBe(label('Right'));
@@ -135,16 +135,19 @@ describe('J7: what ten signals require', () => {
     open(tenOnCan());
     press('Edit requirements');
     const box = (column: string, n: string) => screen.getByRole('textbox', { name: `${column} of [${n}]` });
-    box('Required rate (Hz)', 'Left').focus();
+    // The cursor is there already, and Tab goes on to the next box.
+    expect(document.activeElement).toBe(box('Required rate (Hz)', 'Left'));
     fireEvent.change(box('Required rate (Hz)', 'Left'), { target: { value: '5' } });
     fireEvent.change(box('Specified delay (ms)', 'Left'), { target: { value: '200' } });
     fireEvent.change(box('End-to-end limit (ms)', 'Left'), { target: { value: '500' } });
-    fireEvent.focus(box('Required rate (Hz)', 'Left'));
-    clicks += 1;
+    act(() => box('End-to-end limit (ms)', 'Left').focus());
+    // Back to the first box, and with Shift to the last one.
+    clicks += 2;
+    act(() => box('Required rate (Hz)', 'Left').focus());
     fireEvent.mouseDown(box('End-to-end limit (ms)', 'Mass'), { shiftKey: true });
     press('Fill down');
     press('Apply to 10 signals');
-    expect(clicks).toBe(4);
+    expect(clicks).toBe(5);
     for (const s of store.project.signals) expect(s).toMatchObject({ rateHz: 5, latencyMs: 200, endToEndMs: 500 });
     act(() => { store.undo(); });
     expect(store.project.signals.some((s) => s.latencyMs)).toBe(false);

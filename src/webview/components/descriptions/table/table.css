@@ -9,6 +9,7 @@
 .tbl-taken { background: var(--selected); }
 .tbl-off > th, .tbl-off > td { color: var(--muted); }
 .tbl-off input:not([type='checkbox']), .tbl-off select { opacity: 0.6; }
-.tbl-why { max-width: 24ch; font-size: 12px; }
+.tbl-why { min-width: 18ch; max-width: 24ch; font-size: 12px; }
 .tbl-paste textarea { width: 100%; font-family: var(--mono, monospace); }
 .tbl-mapping td { vertical-align: top; }
+.tbl-settings:empty { display: none; }

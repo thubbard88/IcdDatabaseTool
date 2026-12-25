@@ -18,8 +18,8 @@ import { useUnapplied } from '../../Unapplied';
 import { ENTRY_EDIT, firstMessage } from '../EntryForm';
 import { Grid, type GridCell, type GridColumn, type GridRow } from './Grid';
 
-const WORD: [Col, string, number?][] = [['label', 'Label', 6], ['sdi', 'SDI', 14], ['ssm', 'SSM', 20], ['first', 'First bit', 4], ['last', 'Last bit', 4], ['scale', 'Scale', 9], ['rate', 'Rate (Hz)', 5]];
-const FRAME: [Col, string, number?][] = [['address', 'ID', 8], ['start', 'Start bit', 4], ['width', 'Length', 4], ['scale', 'Scale', 9], ['offset', 'Offset', 7], ['rate', 'Rate (Hz)', 5]];
+const WORD: [Col, string, number?][] = [['label', 'Label', 6], ['sdi', 'SDI', 18], ['ssm', 'SSM', 20], ['first', 'First bit', 5], ['last', 'Last bit', 5], ['scale', 'Scale', 9], ['rate', 'Rate (Hz)', 5]];
+const FRAME: [Col, string, number?][] = [['address', 'ID', 8], ['start', 'Start bit', 5], ['width', 'Length', 5], ['scale', 'Scale', 9], ['offset', 'Offset', 7], ['rate', 'Rate (Hz)', 5]];
 const NEW: [Col, string, number?][] = [['name', 'Name', 20], ['type', 'Type'], ['unit', 'Unit', 6], ['min', 'Minimum', 8], ['max', 'Maximum', 8], ['values', 'Values', 16]];
 const TYPES: [string, string][] = [['float', 'Float'], ['uint', 'Unsigned'], ['bool', 'Bool'], ['enum', 'Enum']];
 
@@ -157,21 +157,19 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
             </table>
           </div>
         )}
-        {hasBits(read) && (
-          <div className="row"><label className="field"><span>First bit in the pasted table is</span>
-            <select value={from} onChange={(e) => setCounted(e.target.value === '0' ? 0 : 1)}><option value={0}>Bit 0</option><option value={1}>Bit 1</option></select>
-          </label></div>
-        )}
-        {!words && rows.length > 0 && (
-          <div className="row">
+        <div className="row tbl-settings">
+          {hasBits(read) && (
+            <label className="field"><span>First bit in the pasted table is</span>
+              <select value={from} onChange={(e) => setCounted(e.target.value === '0' ? 0 : 1)}><option value={0}>Bit 0</option><option value={1}>Bit 1</option></select>
+            </label>
+          )}
+          {!words && rows.length > 0 && <>
             <label className="field"><span>Frame length (bytes)</span><input style={{ width: '6ch' }} value={settings.bytes} onChange={(e) => setSettings({ ...settings, bytes: e.target.value })} /></label>
             {asksByteOrder(place.port) && <label className="field"><span>Byte order</span>
               <select value={settings.byteOrder} onChange={(e) => setSettings({ ...settings, byteOrder: e.target.value as TableSettings['byteOrder'] })}><option value="little">Little-endian</option><option value="big">Big-endian</option></select>
             </label>}
-          </div>
-        )}
-        {(fresh || newMessage) && (
-          <div className="row">
+          </>}
+          {(fresh || newMessage) && <>
             <label className="field"><span>New signals go into</span>
               <select value={settings.message.output} onChange={(e) => message({ output: e.target.value })}>
                 <option value="">New message</option>
@@ -189,11 +187,11 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
               </label>}
               {settings.message.subsystem === NEW_SUBSYSTEM && <label className="field"><span>Name of the new subsystem</span><input aria-invalid={tried && !!trial.message.newSubsystem} value={settings.message.newSubsystem} onChange={(e) => message({ newSubsystem: e.target.value })} />{tried && trial.message.newSubsystem && <span className="error" role="alert">{trial.message.newSubsystem}</span>}</label>}
             </>}
-          </div>
-        )}
+          </>}
+        </div>
         {rows.length > 0 && (
           <Grid
-            label={title} first="Signal" columns={columns} rows={gridRows} cell={cell}
+            label={title} first="Signal" begin={!pasting} columns={columns} rows={gridRows} cell={cell}
             onChange={(edits) => setTyped((was) => edits.reduce((next, e) => ({ ...next, [e.row]: { ...next[e.row], [e.col]: e.value } }), was))}
             onTick={(key, keep) => setOff((was) => {
               // What a message sends in words or frames already goes through the port as a whole.
