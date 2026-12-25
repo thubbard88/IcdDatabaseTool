@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- **A very large project no longer stands still after it is opened while its commit history is checked.** The check is done in parts, and shorter. Until it is done the bar, Health and Checks say that they are working, and an LRU's problems are Not known. In a project of 10,000 signals the longest pause of the page went from about 3.9 to 1.6 seconds.
+
 ## 0.0.27
 
 - **Software is now Signal bindings.** One row for each value an LRU sends or receives, with its source, and a column for each place that needs a name for it: flight software, simulation, and targets you add, such as a bench. Type in a cell to bind it; the cell beside the grid holds type, unit, requirement and note, and shows the conversion to the ICD unit and where the value is sent. You can filter by role and see only what is unbound.
