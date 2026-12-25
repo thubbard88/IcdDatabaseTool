@@ -80,7 +80,7 @@ describe('a supplier package', () => {
     open(p, 'descriptions', undefined, { show: 'package' });
     await act(async () => { fireEvent.change(screen.getByLabelText('Library package to import'), { target: { files: [new File([text], 'a.icdlib.json')] } }); await new Promise((r) => setTimeout(r, 30)); });
     const form = screen.getByRole('region', { name: 'Import a library package' });
-    expect(form.textContent).toMatch(/Revision 1\.3 of ADC-500 air data, released 2026-12-24, made from 1\.2\. It sends 1 message and needs \d inputs?\./);
+    expect(form.textContent).toMatch(/Revision 1\.3 of ADC-500 air data, released 2026-12-24, made from 1\.2\. It sends 1 message and needs no input\./);
     const on = within(form).getByRole('group', { name: 'What it depends on' });
     const groups = [...on.querySelectorAll('summary')].map((x) => x.textContent);
     expect(groups).toContain(`${pack!.content.signals.length} signals`);
