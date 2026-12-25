@@ -50,6 +50,8 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['End to end', 'src/webview/lib/screens.ts', 'End to end', SCREEN],
   ['End to end', 'src/webview/screens/EndToEnd.tsx', 'End to end', SCREEN],
   ['End to end', 'src/webview/components/endToEnd/Mend.tsx', 'End to end', SCREEN],
+  ['End to end', 'src/webview/components/endToEnd/Compare.tsx', 'End to end', SCREEN],
+  ['End to end', 'src/webview/components/installed/Receives.tsx', 'End to end', SCREEN],
   ['End to end', 'src/webview/components/endToEnd/Delay.tsx', 'End to end', 'The row that is the whole delay of the path, on that screen.'],
   ['transmission', '', 'transmission time', DELAY],
   ['transmission', '', 'Transmission Time', DELAY],

@@ -18,3 +18,11 @@
   .e2e-path li { flex: none; }
   .e2e-path li + li::before { content: '↓'; left: 50%; top: -12px; }
 }
+.e2e-bench { margin: 8px 0; font-size: 13px; }
+.e2e-part { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
+.e2e-part dt { color: var(--muted); }
+.e2e-part dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .e2e-part { grid-template-columns: 1fr; gap: 2px; }
+  .e2e-part dd { margin-bottom: 8px; }
+}
