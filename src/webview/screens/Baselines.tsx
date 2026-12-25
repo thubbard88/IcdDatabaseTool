@@ -7,7 +7,8 @@ import { PrepareRelease } from '../components/prepareRelease/PrepareRelease';
 import { NameField, useYourName } from '../components/YourName';
 import { Files } from '../components/files/Files';
 import { Hint } from '../components/Hint';
-import { markOf, missingRoles, releaseBlocker } from '../lib/governed';
+import { markOf, missingRoles, PROTECTION, releaseBlocker } from '../lib/governed';
+import { Protection } from '../components/governed/Protection';
 import { ActButton, useActOff, useSaid } from '../components/governed/Act';
 import { Release } from '../components/governed/Release';
 import { useArrival } from '../components/useArrival';
@@ -31,6 +32,8 @@ import { localDay } from '../lib/day';
 import { useNoRelease, useReadOnly } from '../components/readOnly/Editing';
 
 export function Baselines(props: ScreenProps) {
+  const { governed } = useProject().source;
+  if (governed && props.param === PROTECTION) return <Protection g={governed} />;
   if (props.param === FILES) return <Files />;
   if (props.param === IMPORT_SHEETS) return <ImportSheets target={props.target} />;
   return props.param === PREPARE_RELEASE ? <PrepareRelease target={props.target} /> : <BaselinesScreen {...props} />;

@@ -6,6 +6,7 @@ import { clashWords, namesFrom } from '../lib/changeLines';
 import { plural } from '../lib/routing';
 import { WAITS } from '../lib/saveFile';
 import { Go } from '../lib/router';
+import { PROTECTION } from '../lib/governed';
 import { useIntegrationUnsaved } from './IntegrationUnsaved';
 import { NotCommitted, NotCommittedLink } from './NotCommitted';
 import { Stopped } from './Stopped';
@@ -148,7 +149,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
             <dt>Conflicts</dt><dd>{conflicts.length}</dd>
             {project.integrationNewer !== undefined && <><dt>Targets and signal bindings</dt><dd className="warn">Made by a newer version of ICD Workbench. They are not read here, and saving leaves them as they are. Update the extension to see them.</dd></>}
             {!source.preview && <><dt>Your name on changes</dt><dd>{who}. It is recorded as you gave it, and is not a login. <button type="button" className="btn" onClick={() => setName()}>Change it</button></dd></>}
-            {source.governed && <><dt>Signed in as</dt><dd>{source.governed.account}. {SIGNED_IN}</dd></>}
+            {source.governed && <><dt>Signed in as</dt><dd>{source.governed.account}. {SIGNED_IN} <Go to="baselines" param={PROTECTION}>Protection, rights and events</Go></dd></>}
           </dl>
         )}
       </div>

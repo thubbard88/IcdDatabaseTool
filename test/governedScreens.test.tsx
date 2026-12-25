@@ -10,7 +10,7 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { acceptWarning } from '../src/webview/lib/dispositions';
 import { runChecks } from '../src/webview/lib/checks';
-import { ACCOUNT, BEFORE, RECORDED } from '../src/webview/lib/governed';
+import { ACCOUNT, BEFORE, PROTECTED, PROTECTION, RECORDED } from '../src/webview/lib/governed';
 import type { Project } from '../src/webview/model/types';
 import { releasable } from './releaseFixture';
 
@@ -491,5 +491,139 @@ describe('accepted warnings', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /^Accept warning/ })[0]);
     expect(screen.getByLabelText('Accepted by')).toBeTruthy();
     expect(page()).not.toContain('cancels every approval');
+  });
+});
+
+const protection = async (more: Partial<typeof is> = {}) => {
+  Object.assign(is, { rights: [role('manage')] }, more);
+  await open(baselines, { param: PROTECTION });
+  await settled();
+};
+const HELD = [
+  { account: ME, right: 'manage' as const, role: '', holds: true },
+  { account: 'rita', right: 'review' as const, role: 'Systems', holds: true },
+  { account: 'gone', right: 'edit' as const, role: '', holds: false },
+];
+const lines = (from: number) => [0, 1].map((i) => ({ number: from - i, at: THEN, account: 'ann', action: 'commit' as const, revision: `r${from - i}`, ...(i ? {} : { reason: 'because' }) }));
+
+describe('the page Protection', () => {
+  beforeEach(() => {
+    answers = { protection: { problems: [], altered: [] }, rights: HELD, events: { list: lines(9), more: true }, refusals: { list: [{ number: 3, at: THEN, account: 'bo', tried: 'approve', why: 'Not allowed.' }], more: false } };
+  });
+
+  it('says what the protection is, and the state of the records', async () => {
+    await protection({ rights: [] });
+    expect(page()).toContain(PROTECTED);
+    expect(page()).toContain('The protection is in place, and every record is as it was recorded.');
+    expect(page()).not.toMatch(/tamper|signature/i);
+    answers.protection = { problems: ['a trigger is off'], altered: ['commit 4'] };
+    await press('Look again');
+    expect(page()).toContain('The database is not set up safely, so nothing can be approved or released. Tell the administrator of the database:a trigger is off');
+    expect(page()).toContain('Something is not as it was recorded. Tell the project manager and the administrator of the database:commit 4');
+    refusal = 'No connection.';
+    await press('Look again');
+    expect(page()).toContain('The state of the protection could not be found out. No connection.');
+  });
+
+  it('lists who holds what, and is off for who may not manage', async () => {
+    await protection({ rights: [], readOnly: 'You can read this project.' });
+    const accounts = screen.getByRole('list', { name: 'Accounts' }).textContent!;
+    expect(accounts).toContain(`${ME} (you)`);
+    expect(accounts).toContain('Approve: Systems. May give one of the approvals.');
+    expect(accounts).toContain('This account is gone, or another one has its name now. The right does not count.');
+    expect(page()).toContain('The account also needs a role in the database: icd_members to edit');
+    expect(page()).toContain('Nobody has the right to approve Safety.');
+    for (const name of ['Give a right', 'Take away Approve: Systems from rita', 'Change the rules']) expect([off(name), why(name)]).toEqual([true, 'Only a project manager can change this.']);
+    await press('Give a right');
+    expect(screen.queryByRole('form')).toBeNull();
+  });
+
+  it('gives a right', async () => {
+    await protection();
+    await press('Give a right');
+    expect(document.activeElement).toBe(screen.getByLabelText('Account, as it signs in'));
+    expect(why('Give the right')).toBe('Give the account, exactly as it signs in.');
+    type('Account, as it signs in', 'sam');
+    expect(why('Give the right')).toBe('Give a reason. It is recorded with your account.');
+    type('Right', 'review');
+    type('Approval', 'Safety');
+    type('Reason', 'new on the team');
+    refusal = 'no such account';
+    await press('Give the right');
+    expect([screen.getByRole('alert').textContent, (screen.getByLabelText('Account, as it signs in') as HTMLInputElement).value]).toEqual(['no such account', 'sam']);
+    refusal = undefined;
+    const before = asked.filter((q) => q.about === 'rights').length;
+    await press('Give the right');
+    expect(acts[1]).toEqual({ kind: 'right', account: 'sam', right: 'review', role: 'Safety', give: true, reason: 'new on the team' });
+    expect(document.activeElement?.textContent).toBe('Given.');
+    expect(asked.filter((q) => q.about === 'rights').length).toBeGreaterThan(before);
+    await press('Give a right');
+    type('Account, as it signs in', 'sam');
+    type('Reason', 'r');
+    await press('Give the right');
+    expect(acts[2]).toMatchObject({ right: 'read' });
+    expect(acts[2]).not.toHaveProperty('role', 'Safety');
+  });
+
+  it('takes one away, saying before what goes with it', async () => {
+    await protection();
+    await press('Take away Approve: Systems from rita');
+    expect(page()).toContain('Approvals this account gave no longer count.');
+    type('Reason', 'left');
+    await press('Take away');
+    expect(acts).toEqual([{ kind: 'right', account: 'rita', right: 'review', role: 'Systems', give: false, reason: 'left' }]);
+    await press(`Take away Project manager from ${ME}`);
+    expect(page()).toContain('You can then no longer change rights or rules.');
+  });
+
+  it('changes the rules against those that were seen', async () => {
+    await protection();
+    expect(page()).toContain('A release needs these approvals: Systems and Safety.');
+    expect(page()).toContain('People may approve their own work: no.');
+    await press('Change the rules');
+    expect(page()).toContain('Changing the rules cancels every approval that was given for the design as it is now.');
+    expect(why('Confirm')).toBe('Nothing is changed.');
+    await press('Add an approval');
+    expect(why('Confirm')).toBe('Give each approval a name.');
+    type('Approval 3', 'safety');
+    expect(why('Confirm')).toBe('Two approvals have the same name.');
+    type('Approval 3', 'Test');
+    expect(screen.getByRole('form').textContent).toContain('Nobody has the right to approve Safety and Test.');
+    fireEvent.click(screen.getByLabelText('People may approve their own work'));
+    type('Reason', 'agreed');
+    // Somebody else changes the rules meanwhile: what was seen stays what it was.
+    is.rulesNumber = 8;
+    await act(async () => tellChange(stored()));
+    await press('Confirm');
+    expect(acts).toEqual([{ kind: 'rules', seen: 3, required: ['Systems', 'Safety', 'Test'], selfApproval: true, reason: 'agreed' }]);
+  });
+
+  it('lists events newest first, earlier ones on asking, and what was refused', async () => {
+    await protection();
+    const list = () => screen.getByRole('list', { name: 'Events' }).textContent!;
+    expect(list()).toMatch(/^9 · .*ann: Committed r9\.Reason: because8 · /);
+    answers.events = { list: lines(7), more: false };
+    await press('Show earlier');
+    expect(asked.at(-1)).toEqual({ about: 'events', before: 8 });
+    expect(list()).toContain('Committed r6.');
+    expect(screen.queryByRole('button', { name: 'Show earlier' })).toBeNull();
+    const count = asked.length;
+    put(held.project);
+    await act(async () => tellChange(stored()));
+    await settled();
+    expect(asked.slice(count).filter((q) => q.about === 'events')).toEqual([]);
+    await press('Refused');
+    expect(page()).toContain('Attempts that were refused. A refusal can be missing here: somebody with SQL can undo it.');
+    expect(screen.getByRole('list', { name: 'Refused' }).textContent).toContain('Tried to approve. Not allowed.');
+  });
+
+  it('is linked from the bar, and is no page of an ordinary project', async () => {
+    await open(saveBar);
+    await press('Details');
+    expect(screen.getByRole('link', { name: 'Protection, rights and events' }).getAttribute('href')).toContain('#/baselines/protection');
+    cleanup();
+    await protection({ governed: false });
+    expect(page()).not.toContain(PROTECTED);
+    expect(asked).toEqual([]);
   });
 });
