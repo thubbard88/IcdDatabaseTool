@@ -16,5 +16,6 @@ export function WhereChanged({ project: p, design, messageId, device, name }: { 
   if (uid && publishOnPage(design, messageId, uid)) {
     return <p className="callout">{device} publishes {name} on its own page. <Go to="devices" param={device} target={{ show: 'published' }} comeBack={{ label: from }}>Open {device} › Sends</Go></p>;
   }
-  return <p className="callout"><LruLinks project={p} design={design} name={device} from={from} /></p>;
+  // The head of the column leads to the LRU, so a box with that link alone is not drawn.
+  return null;
 }

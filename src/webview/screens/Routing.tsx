@@ -21,7 +21,7 @@ import { inputsOf } from '../lib/instances/values';
 import { publishOwn, setRolesAt, stepFor, type Step } from '../lib/instances/roles';
 import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
 import { cellKey, consequences, roleLabel, type RoleCellId } from '../lib/roleEdit';
-import { enterPanel, NARROW } from '../lib/panel';
+import { enterPanel, NARROW, useTight } from '../lib/panel';
 import { openTarget, type Inspected } from '../lib/routeTarget';
 import { arrivalAt } from '../lib/routeCause';
 import { byLink, cameBack, Go, select as selectRoute } from '../lib/router';
@@ -114,6 +114,8 @@ export function Routing({ param, target }: ScreenProps) {
   const [told, tellEditing] = useView(EDITING, false);
   useEffect(() => { if (told !== editing) tellEditing(editing); }, [told, editing, tellEditing]);
   const large = isLarge(project);
+  const tight = useTight();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [allIssues, setAllIssues] = useState(false);
   const grid = useRef<MatrixHandle>(null);
 
@@ -351,6 +353,26 @@ export function Routing({ param, target }: ScreenProps) {
     </label>
   );
 
+  const filtersSet = [bus, protocol, subsystem, device, openOnly, withRole].filter(Boolean).length;
+  const filters = (
+    <>
+      {choice('Bus', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
+      {choice('Protocol', 'protocol', 'All protocols', protocols.map((value) => ({ value })))}
+      {choice('Subsystem', 'subsystem', 'All subsystems', project.subsystems.map((x) => ({ value: x.id, label: x.name })))}
+      {choice('LRU', 'device', 'All LRUs', project.devices.map((d) => ({ value: d.id })))}
+      <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
+        <input type="checkbox" checked={openOnly} onChange={(e) => set({ openOnly: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
+        Only messages with open checks
+      </label>
+      <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
+        <input type="checkbox" checked={withRole} onChange={(e) => set({ withRole: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
+        Only LRUs with a role in these messages
+      </label>
+      <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>LRUs as rows</button>
+      <button type="button" className="btn" aria-pressed={detailed} title="Buses and delivery in words in each cell" onClick={() => set({ detailed: !detailed })}>Larger cells</button>
+    </>
+  );
+
   return (
     <Page>
       <PageHead title="Routing: who sends and who receives" lede={LEDE}>
@@ -381,20 +403,12 @@ export function Routing({ param, target }: ScreenProps) {
               <span>Search LRUs</span>
               <input type="search" value={view.deviceSearch} placeholder="Name, title, type, bus or message" onChange={(e) => set({ deviceSearch: e.target.value })} />
             </label>
-            {choice('Bus', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
-            {choice('Protocol', 'protocol', 'All protocols', protocols.map((value) => ({ value })))}
-            {choice('Subsystem', 'subsystem', 'All subsystems', project.subsystems.map((x) => ({ value: x.id, label: x.name })))}
-            {choice('LRU', 'device', 'All LRUs', project.devices.map((d) => ({ value: d.id })))}
-            <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
-              <input type="checkbox" checked={openOnly} onChange={(e) => set({ openOnly: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
-              Only messages with open checks
-            </label>
-            <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
-              <input type="checkbox" checked={withRole} onChange={(e) => set({ withRole: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
-              Only LRUs with a role in these messages
-            </label>
-            <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>LRUs as rows</button>
-            <button type="button" className="btn" aria-pressed={detailed} title="Buses and delivery in words in each cell" onClick={() => set({ detailed: !detailed })}>Larger cells</button>
+            {tight ? (
+              <details className="matrix-filters" open={filtersOpen} onToggle={(e) => setFiltersOpen(e.currentTarget.open)}>
+                <summary>Filters{filtersSet > 0 && ` · ${filtersSet} set`}</summary>
+                <div className="sig-toolbar">{filters}</div>
+              </details>
+            ) : filters}
           </CatalogueToolbar>
           <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
             <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'LRU')}.</span>
