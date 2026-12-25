@@ -24,7 +24,7 @@ export type What = { definition: string } | { enter: (d: InstanceDesign, newId: 
 export interface Between {
   /** Permanent ID of the LRU that sends. */
   from: string;
-  /** Permanent IDs of the receivers. */
+  /** Permanent IDs of the receivers. None: it is sent, and who reads it comes later. */
   to: string[];
   /** Bus.id */
   bus: string;
@@ -235,7 +235,7 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
   const bus = p.buses.find((b) => b.id === x.bus)!;
   try {
     if (!deviceOf(d, x.from)) refuse('Choose the LRU that sends it.');
-    if (!x.to.length || x.to.some((id) => !deviceOf(d, id))) refuse('Choose the LRU that receives it.');
+    if (x.to.some((id) => !deviceOf(d, id))) refuse('Choose the LRU that receives it.');
     if (x.to.includes(x.from)) refuse(`${deviceName(d, x.from)} cannot receive what it sends itself.`);
     if (!bus) refuse('Choose the bus.');
     const definition = enter();
@@ -267,7 +267,8 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
     if (!already) run((y, give) => transmit(y, message.id, { bus: bus.id, port: out, encodingId: packing.id }, give));
     said.does.push(already ? `${sender} sends ${title} on ${bus.name} already.` : `${sender} sends ${title} on ${bus.name}, through ${outPort.name}.`);
 
-    // Each receiver.
+    // Each receiver. There can be none yet.
+    if (!x.to.length) said.does.push('Nobody receives it yet.');
     for (const id of x.to) {
       const name = deviceName(d, id);
       if (d.subscriptions.some((s) => s.device === id && s.messageId === message.id)) refuse(`${name} receives ${messageLabel(d, message)} already.`);

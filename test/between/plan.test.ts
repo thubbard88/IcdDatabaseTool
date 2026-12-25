@@ -56,6 +56,12 @@ describe('the job that took 45 clicks', () => {
   });
 });
 
+it('sends a message that nobody receives yet', () => {
+  const { plan, after } = made({}, 'FCC-A', [], 'CAN-B', (t) => t.command);
+  expect(plan.does).toEqual(['FCC-A sends FCC_RA_Cmd 1.0 on CAN-B, through CAN2.', 'Nobody receives it yet.']);
+  expect(after.subscriptions).toEqual([]);
+});
+
 describe('a released specification', () => {
   it('of the receiver stays, and only this LRU moves to a new revision', () => {
     const { plan, after, id, d } = made({ released: true, altimeters: 2 }, 'FCC-A', ['RA-1'], 'CAN-B', (t) => t.command);
@@ -139,10 +145,9 @@ describe('what cannot be done says why, and changes nothing', () => {
     expect(planBetween(p, design(p), x).problems).toEqual(['RA-1 receives FCC-A.FCC_RA_Cmd already.']);
     expect(planBetween(p, design(p), { ...x, from: t.id('FCC-B') }).problems).toEqual(['FCC_RA_Cmd of RA-1 has a source already, FCC-A.FCC_RA_Cmd. Change the source under Receives of RA-1.']);
   });
-  it('for an LRU that is both, or none', () => {
+  it('for an LRU that is both', () => {
     const t = trial();
     expect(refusedFor(t, ask(t, 'RA-1', ['RA-1'], 'CAN-B', t.command))).toEqual(['RA-1 cannot receive what it sends itself.']);
-    expect(refusedFor(t, ask(t, 'RA-1', [], 'CAN-B', t.command))).toEqual(['Choose the LRU that receives it.']);
   });
 });
 
@@ -150,9 +155,9 @@ describe('what the form begins with', () => {
   const at = (t: Trial, from: string, to: string[]) => {
     const d = design(t.p);
     const buses = busesFor(t.p, d, t.id(from), to.map(t.id));
-    const bus = t.p.buses.find((b) => b.id === firstBus(buses))!;
+    const bus = t.p.buses.find((b) => b.id === firstBus(buses, to))!;
     const groups = messagesFor(t.p, d, t.id(from), to.map(t.id), bus);
-    return { bus: bus.name, groups, message: firstMessage(d, groups, to.map(t.id), bus) };
+    return { bus: bus.name, groups, message: firstMessage(d, groups, t.id(from), to.map(t.id), bus) };
   };
   it('is the bus that both are on, and a new message where nothing is waited for', () => {
     expect(at(trial(), 'FCC-A', ['RA-1'])).toMatchObject({ bus: 'CAN-B', message: NEW_MESSAGE });
@@ -162,6 +167,10 @@ describe('what the form begins with', () => {
     const x = at(t, 'RA-1', ['GPWC-1']);
     expect(x).toMatchObject({ bus: 'A429-RA', message: t.expected });
     expect(x.groups).toEqual([{ title: 'GPWC-1 waits for', offers: [{ id: t.expected, label: 'GPWC_RadioHeightIn 1.0, for Radio height' }] }]);
+  });
+  it('is else the message that the sender describes and does not send yet', () => {
+    const t = trial({ fccDescribed: true });
+    expect(at(t, 'FCC-A', ['RA-1'])).toMatchObject({ bus: 'CAN-B', message: t.command });
   });
   it('says beside each LRU what it lacks', () => {
     const t = trial({ altimeters: 2 });

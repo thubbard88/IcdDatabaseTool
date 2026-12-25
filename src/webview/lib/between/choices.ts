@@ -1,10 +1,18 @@
 import type { Bus, Project } from '../../model/types';
 import type { InstanceDesign, InstalledDevice, InterfaceRevision } from '../instances/types';
 import { definitionRevision, deviceName, deviceOf, inputIsTaken, interfaceRevision } from '../instances/values';
+import { keptDesign } from '../../../storage/records';
+import { usesInstances } from '../instances/shown';
 import { carriesFrames, packingStyle } from '../protocols';
 import { describedBy, packingFor, portFor, type Way } from './plan';
 
-/** What the form of one message between LRUs offers, with a default for each question and a reason beside what does not fit. */
+/** The address of the form on a page of its own, below Messages. No message ID has a colon in it. */
+export const SEND_MESSAGE = 'send:definition';
+
+/** Whether a project has definitions to choose from that one of before does not have. */
+export const canSend = (p: Project): boolean => usesInstances(keptDesign(p));
+
+/* What the form of one message between LRUs offers, with a default for each question and a reason beside what does not fit. */
 
 export interface Offer {
   id: string;
@@ -68,8 +76,8 @@ export function busesFor(p: Project, d: InstanceDesign, from: string, to: string
     };
   }).sort((a, b) => a.order.map((n, i) => n - b.order[i]).find((n) => n) ?? 0).map(({ order: _order, ...x }) => x);
 }
-/** The bus to begin with: one that at least two of them are on. */
-export const firstBus = (offers: ReturnType<typeof busesFor>): string => offers.find((x) => !x.why && x.on > 1)?.id ?? '';
+/** The bus to begin with: one that a receiver is on too. Without a receiver, one that the sender is on. */
+export const firstBus = (offers: ReturnType<typeof busesFor>, to: string[]): string => offers.find((x) => !x.why && x.on > (to.length ? 1 : 0))?.id ?? '';
 
 /** What can be sent there: what a receiver waits for, what the sender describes, and any other definition that fits the bus. */
 export function messagesFor(p: Project, d: InstanceDesign, from: string, to: string[], bus: Bus): Group[] {
@@ -93,9 +101,17 @@ export function messagesFor(p: Project, d: InstanceDesign, from: string, to: str
   ].filter((g) => g.offers.length);
 }
 export const NEW_MESSAGE = 'new';
-/** What to begin with: the one message that the receivers wait for, or a new one where they wait for none. Several are for a person. */
-export function firstMessage(d: InstanceDesign, groups: Group[], to: string[], bus: Bus): string {
-  const waits = to.map((id) => `${deviceName(d, id)} waits for`);
-  const all = groups.filter((g) => waits.includes(g.title)).flatMap((g) => g.offers);
-  return all.length === 1 ? all[0].id : all.length || !entersOn(bus) ? '' : NEW_MESSAGE;
+/**
+ * What to begin with: the one message that the receivers wait for, else the one that the sender describes and does not send
+ * yet, else a new one. Several are for a person, and so is all of it without a receiver.
+ */
+export function firstMessage(d: InstanceDesign, groups: Group[], from: string, to: string[], bus: Bus): string {
+  if (!to.length) return '';
+  const offered = new Set(groups.flatMap((g) => g.offers.map((x) => x.id)));
+  const only = (ids: string[]) => [...new Set(ids)].filter((id) => offered.has(id));
+  const expected = only(to.flatMap((id) => waiting(d, id).flatMap((i) => i.accepts)));
+  const sender = deviceOf(d, from);
+  const unsent = only((sender && specOf(d, sender)?.outputs.map((o) => o.definition)) ?? []).filter((id) => !d.messages.some((m) => m.publisher === from && m.definition === id));
+  const all = expected.length ? expected : unsent;
+  return all.length === 1 ? all[0] : all.length || !entersOn(bus) ? '' : NEW_MESSAGE;
 }

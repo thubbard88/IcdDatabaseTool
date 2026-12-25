@@ -30,6 +30,7 @@ import { UpgradeReview } from './UpgradeReview';
 import { SourcedValue } from './SourcedValue';
 import { Owner } from '../installed/Owner';
 import { Unsent } from '../installed/Unsent';
+import { SendButton } from '../between/SendButton';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { newUnavailable } from '../../lib/subscribeGuard';
@@ -130,6 +131,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
   const [setting, setSetting] = useState<string>();
   return (
     <Panel title="Sends">
+      <SendButton view={view} device={device} way="send" />
       <Unsent view={view} device={device} run={run} />
       <div ref={arrival} tabIndex={-1} className="scroll-x bd-holds-names">
         <table className="t" aria-label="Sends" style={{ minWidth: 640 }}>
