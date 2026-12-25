@@ -9,6 +9,7 @@ import { busByName, list, messageById, plural, signalById, subscribersOf } from 
 import { useProject } from '../../model/store';
 import type { Frame, Layout, Realization, Signal } from '../../model/types';
 import { KeyValue } from '../ui';
+import { Editing } from '../readOnly/Editing';
 
 const Unknown = () => <span className="warn">Unknown</span>;
 const known = (rows: [string, ReactNode | undefined][]): [string, ReactNode][] => rows.map(([k, v]) => [k, v ?? <Unknown />]);
@@ -50,7 +51,7 @@ export function FieldInspector({ realization, frame, item, signalId, onSignal, r
             </div>
           )}
           <Facts realization={realization} layout={layout} frame={frame} item={item} signal={s} missing={!!signalId && !s} />
-          {s && onChange && <button type="button" className="btn" onClick={() => onChange(s.id)}>Change rate, resolution or range</button>}
+          <Editing>{s && onChange && <button type="button" className="btn" onClick={() => onChange(s.id)}>Change rate, resolution or range</button>}</Editing>
           {s?.type === 'enum' && <Values signal={s} layout={layout} item={item} />}
           {!proposed && s && <Reach realization={realization} />}
           {!proposed && <CompareTiming {...{ realization, frame, item, signalId, receiver, finding }} onReceiver={onReceiver} />}

@@ -19,6 +19,7 @@ import { Panel } from '../ui';
 import { Ask } from './Ask';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { applied, leaving } from '../../lib/openEdits';
+import { Editing } from '../readOnly/Editing';
 
 type Open = 'new' | 'edit' | 'signals' | 'delete' | 'subsystems';
 
@@ -59,6 +60,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
   const button = (what: Open, label: string, whose = '') => <button type="button" className="btn" data-ask={label} aria-expanded={open === what} onClick={(e) => toggle(what, e.currentTarget)}>{label}{whose}</button>;
 
   return (
+    <Editing>
     <div className="edit-bar">
       <div className="edit-bar-head">
         <div className="row">
@@ -117,6 +119,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
         </Ask>
       )}
     </div>
+    </Editing>
   );
 }
 

@@ -26,6 +26,7 @@ import type { Project } from '../webview/model/types';
 import { nameProblem } from '../webview/lib/people';
 import { sumWith } from '../webview/lib/sha256';
 import { exportFile } from './exportFile';
+import { noLinks } from './notice';
 import { workbenchPage } from './page';
 import { Pictures } from './pictures';
 import { Places } from './places';
@@ -158,7 +159,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const around = surroundings(context.secrets);
   /** Everything the extension reads or writes goes through here, and so through the checks. */
   const openRepository = (at: Location) => inMemory(checked(backend(at, around)));
-  const complain = (e: unknown) => void vscode.window.showErrorMessage(`ICD Workbench: ${(e as Error).message}`);
+  const complain = (e: unknown) => void vscode.window.showErrorMessage(noLinks(`ICD Workbench: ${(e as Error).message}`));
 
   // The host works with projects as they are in memory. Between it and the workbench they go as they are kept.
   const send = (message: ToWebview) => void panel?.webview.postMessage('project' in message && message.project ? { ...message, project: toSend(message.project as Project) } : message);
@@ -194,7 +195,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // With the workspace where there is one. Never in the data folder: it is one person's unfinished work, and Git would see it.
   const keptEdits = new KeptEdits(path.join((context.storageUri ?? context.globalStorageUri).fsPath, 'unsaved'), {
-    onError: (e) => void vscode.window.showWarningMessage(`ICD Workbench: unsaved edits cannot be kept in case the window closes, so save often. ${e.message}`),
+    onError: (e) => void vscode.window.showWarningMessage(noLinks(`ICD Workbench: unsaved edits cannot be kept in case the window closes, so save often. ${e.message}`)),
   });
   // There before any page is made. Without it the workbench works, and only cannot tell when it is cut off.
   let mark: Mark | undefined;
@@ -211,7 +212,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const host = new SessionHost(openRepository, {
     post: send,
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
-    error: (message) => void vscode.window.showErrorMessage(`ICD Workbench: ${message}`),
+    error: (message) => void vscode.window.showErrorMessage(noLinks(`ICD Workbench: ${message}`)),
     saving: (converting) => noticeOf(converting ? 'converting' : 'saving'),
     show: (project) => {
       find.drop();
@@ -348,7 +349,7 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const places = new Places(host, { named: currentLocation, write: writeLocation }, () => !!panel, (named) => {
-    void vscode.window.showWarningMessage(`ICD Workbench: still using ${host.location ? labelOf(host.location) : 'no folder'}, although the setting now names ${named ? labelOf(named) : 'no folder'}.`);
+    void vscode.window.showWarningMessage(noLinks(`ICD Workbench: still using ${host.location ? labelOf(host.location) : 'no folder'}, although the setting now names ${named ? labelOf(named) : 'no folder'}.`));
   });
 
   const moveTo = async (at: Location) => {
@@ -380,7 +381,7 @@ export function activate(context: vscode.ExtensionContext): void {
       return stored;
     },
     pick,
-    say: async (message, ...choices) => vscode.window.showInformationMessage(`ICD Workbench: ${message}`, ...choices),
+    say: async (message, ...choices) => vscode.window.showInformationMessage(noLinks(`ICD Workbench: ${message}`), ...choices),
     open: (to: Place) => open(to.screen, to.param, to.target && { ...to.target }),
     select: (node) => sidebar.select(node),
   });
@@ -389,7 +390,7 @@ export function activate(context: vscode.ExtensionContext): void {
       await run();
     } catch (e) {
       // The data cannot be read. The workbench says more, and does not write over it.
-      if ((await vscode.window.showErrorMessage(`ICD Workbench: ${(e as Error).message}`, 'Open Workbench')) !== undefined) open();
+      if ((await vscode.window.showErrorMessage(noLinks(`ICD Workbench: ${(e as Error).message}`), 'Open Workbench')) !== undefined) open();
     }
   });
 
@@ -483,7 +484,7 @@ export function activate(context: vscode.ExtensionContext): void {
         if (!to) return;
         const { unknown } = await host.copy(from, to);
         const more = unknown.length ? ` It includes values this version does not know, which were copied as they are: ${unknown.join(', ')}.` : '';
-        const choice = await vscode.window.showInformationMessage(`Copied ${labelOf(from)} to ${labelOf(to)}, and compared the two.${more} The workbench still uses the original.`, 'Use the copy');
+        const choice = await vscode.window.showInformationMessage(noLinks(`Copied ${labelOf(from)} to ${labelOf(to)}, and compared the two.${more} The workbench still uses the original.`), 'Use the copy');
         if (choice) await moveTo(to);
       } catch (e) {
         complain(e);

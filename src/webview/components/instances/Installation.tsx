@@ -32,6 +32,7 @@ import { Owner } from '../installed/Owner';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { newUnavailable } from '../../lib/subscribeGuard';
+import { Editing } from '../readOnly/Editing';
 
 export type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
@@ -60,6 +61,7 @@ export function Installation({ view, project, device, target, apart }: { view: I
   };
 
   return (
+    <Editing>
     <>
       <Panel
         title="This installation"
@@ -85,6 +87,7 @@ export function Installation({ view, project, device, target, apart }: { view: I
       <Sends view={view} project={project} device={device} run={run} target={target} />
       <Receives view={view} project={project} device={device} />
     </>
+    </Editing>
   );
 }
 

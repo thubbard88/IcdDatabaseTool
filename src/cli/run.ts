@@ -6,6 +6,7 @@ import { about, timing, TIMING_CLASSES, validate, VALIDATE_CLASSES } from './ass
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
 import { readOptions } from '../webview/lib/provenance';
 import { connections, CONNECTIONS_CLASSES, EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
+import { govern } from './govern';
 import { namesExport, namesResolve, NAMES_CLASSES } from './names';
 import { Output } from './output';
 import { open, versionOf, type Opened } from './project';
@@ -142,6 +143,18 @@ export const COMMANDS: Record<string, Command> = {
       const [catalogue, channels] = [one(v, 'catalogue'), one(v, 'channels')];
       if (catalogue === undefined || channels === undefined) throw new Refusal(EXIT.usage, 'Name the catalogue with --catalogue and the list of channels with --channels.');
       return { result: await namesResolve(catalogue, channels) };
+    },
+  },
+  govern: {
+    usage: 'govern --project <name> --manager <account> --approval <name>... [--self-approval] --reason <text> [--check] --out <file.sql> [--replace]', what: 'The script with which an administrator of a PostgreSQL database makes a project in it governed',
+    options: { project: text, manager: text, approval: many, 'self-approval': flag, reason: text, check: flag, out: text, replace: flag }, classes: {}, failOn: [], noFolder: true,
+    run: async (_, v) => {
+      const needed = (name: string, what: string) => { const got = one(v, name); if (!got?.trim()) throw new Refusal(EXIT.usage, `Name ${what} with --${name}.`); return got; };
+      const asked = { project: needed('project', 'the project, as it is called in the database,'), manager: needed('manager', 'the account of the project manager'), required: (v.approval as string[] | undefined) ?? [], selfApproval: v['self-approval'] === true, reason: needed('reason', 'the reason'), check: v.check === true };
+      const file = needed('out', 'the file to write');
+      const output = new Output(dirname(file), [], v.replace === true);
+      await output.check(basename(file));
+      return { result: await govern(asked, output, file) };
     },
   },
   'release verify': {

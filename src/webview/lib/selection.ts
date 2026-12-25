@@ -1,4 +1,5 @@
 import { FILES } from './files';
+import { PROTECTION } from './governed';
 import type { ScreenId } from './checks';
 import { screenLabel } from './screens';
 import { frameName } from './frames';
@@ -85,6 +86,7 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
   const guide = guideAt(r);
   if (guide) out.push({ label: guide.rules.doing });
   else if (r.param === FILES) out.push({ label: 'Import and export' });
+  else if (r.param === PROTECTION) out.push({ label: 'Protection' });
   else if (r.param !== undefined) {
     const [head, signal] = r.param.split('~');
     out.push({ label: record(head) ?? head });

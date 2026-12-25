@@ -11,6 +11,7 @@ import { QuickBus } from '../components/connections/QuickBus';
 import '../components/connections/connections.css';
 import { ImportDbc } from '../components/dbc/ImportDbc';
 import { Page, PageHead, Panel } from '../components/ui';
+import { Editing } from '../components/readOnly/Editing';
 import { StepOf } from '../components/workflow/StepOf';
 import { ADD_BUS, beginBus } from '../lib/addBusSession';
 import { addBus } from '../lib/busEdit';
@@ -85,12 +86,12 @@ function BusPart({ param, target }: ScreenProps) {
       <Head part="buses">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <button type="button" className="btn" aria-expanded={!!types} onClick={() => leaving(() => setTypes(types ? undefined : {}), 'busType')}>Bus types</button>
-        <button type="button" className="btn" title="Messages and signals of a CAN or CAN FD bus, with a preview. It needs such a bus" onClick={() => beginImport(project, { opening, folder: source.folder }, { screen: 'buses', param }, bus?.name)}>Import DBC</button>
+        <Editing><button type="button" className="btn" title="Messages and signals of a CAN or CAN FD bus, with a preview. It needs such a bus" onClick={() => beginImport(project, { opening, folder: source.folder }, { screen: 'buses', param }, bus?.name)}>Import DBC</button>
         <AddButtons
           what="bus" full="Its settings and the ports on it, step by step" quick="Only its protocol and name, with the usual settings and no ports"
           open={adding} onQuick={() => leaving(() => setAdding(!adding), 'bus')}
           onFull={() => beginBus(project, { opening, folder: source.folder }, { screen: 'buses' })}
-        />
+        /></Editing>
       </Head>
       {!dbcBuses(project).length && <p className="muted" style={{ fontSize: 13 }}>Import DBC needs a CAN or CAN FD bus to compare the file with.</p>}
 

@@ -19,6 +19,7 @@ import { Go, select } from '../lib/router';
 import { busByName, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, roleOf, subscribersOf } from '../lib/routing';
 import { shade, tint } from '../lib/shade';
 import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, lineD, linkLabel, topology, type BusEntry } from '../lib/topology';
+import { Editing } from '../components/readOnly/Editing';
 
 const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links. Choosing a publisher or a receiver wires nothing: until wiring delivers the message, it shows here as a dashed line of its own.';
 const NOTE = 'Select an LRU or bus to see its properties. Its name opens its page. A dashed line lists its messages below.';
@@ -125,7 +126,7 @@ export function Topology({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="LRU connectivity" lede={LEDE}>
-        <button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology', ...(param ? { param } : {}) })}>Add bus</button>
+        <Editing><button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology', ...(param ? { param } : {}) })}>Add bus</button></Editing>
         <Go to="routing" style={{ fontSize: 14 }}>Roles on Routing</Go>
         <Go to="messages" style={{ fontSize: 14 }}>Open message editor</Go>
       </PageHead>

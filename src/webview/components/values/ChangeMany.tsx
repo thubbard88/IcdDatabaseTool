@@ -7,6 +7,7 @@ import { useEdit } from '../instances/SharedGate';
 import type { Message, Signal } from '../../model/types';
 import { calledWithSource } from '../../lib/sources';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** Sets one needed value on several signals of a message, as one edit. */
 export function ChangeMany({ message, signals, onClose, onDone }: { message: Message; signals: Signal[]; onClose: () => void; onDone: (text: string) => void }) {
@@ -26,6 +27,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
   const typed = value.trim() !== '';
   const set = (act: () => void) => { act(); setReviewing(false); };
   return (
+    <Editing>
     <form
       className="values many" aria-label="Change several signals" noValidate onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       onSubmit={(e) => {
@@ -82,5 +84,6 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
         {replaced.length > 0 && <span className="muted">{plural(replaced.length, 'committed signal')} will be retired and replaced. All of it is one undo step.</span>}
       </div>
     </form>
+    </Editing>
   );
 }

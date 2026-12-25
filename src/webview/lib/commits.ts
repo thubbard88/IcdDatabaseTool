@@ -377,7 +377,7 @@ export interface ProjectMerge {
 const withoutCommits = ({ history: _history, committed: _committed, lastChanged: _marks, integrationNewer: _newer, ...rest }: StoredProject) => ({ ...rest, ...listsOf(rest) });
 
 /** The committed design before, between and after the given newest records, oldest first. Undefined when they do not lead there. */
-function statesOf(p: StoredProject, newest: Revision[]): InstanceDesign[] | undefined {
+export function statesOf(p: StoredProject, newest: Revision[]): InstanceDesign[] | undefined {
   const out = [p.committed];
   const d = new Rewind(p.committed, p.oldNames);
   for (const [i, r] of newest.entries()) {

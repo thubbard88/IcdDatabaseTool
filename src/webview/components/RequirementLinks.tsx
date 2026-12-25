@@ -6,6 +6,7 @@ import { leaving } from '../lib/openEdits';
 import { useEdit } from './instances/SharedGate';
 import type { Message } from '../model/types';
 import { useChanged, useUnapplied } from './Unapplied';
+import { Editing } from './readOnly/Editing';
 
 const BLANK: LinkForm = { id: '', title: '', url: '' };
 const FIELDS: [key: keyof LinkForm, label: string, example: string][] = [
@@ -56,6 +57,7 @@ export function RequirementLinks({ message }: { message: Message }) {
   };
 
   return (
+    <Editing>
     <div ref={box} style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, marginBottom: 16 }}>
       {message.requirements.length === 0 && <div className="warn">No system requirement linked</div>}
       {message.requirements.length > 0 && (
@@ -106,5 +108,6 @@ export function RequirementLinks({ message }: { message: Message }) {
         </button>
       </div>
     </div>
+    </Editing>
   );
 }

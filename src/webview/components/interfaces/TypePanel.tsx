@@ -8,6 +8,7 @@ import { Panel } from '../ui';
 import { PortTable, readType, rowOf } from './PortTable';
 import { RouteChanges } from './RouteChanges';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** A type being edited. Kept on screen only, until it is applied. */
 export interface TypeDraft {
@@ -64,6 +65,7 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
   );
 
   return (
+    <Editing>
     <form ref={form} className="callout" aria-label={before ? `Edit ${before.name}` : 'New LRU type'} style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); setTried(true); setReviewing(!problems.length); }}>
       {draft.note && <p className="secondary" style={{ marginBottom: 10 }}>{draft.note}</p>}
       <div className="row" style={{ alignItems: 'flex-end' }}>{field('Name', 'name')}{field('Manufacturer', 'manufacturer')}{field('Part number', 'partNumber')}{field('Revision', 'revision')}</div>
@@ -91,5 +93,6 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
         </div>
       )}
     </form>
+    </Editing>
   );
 }

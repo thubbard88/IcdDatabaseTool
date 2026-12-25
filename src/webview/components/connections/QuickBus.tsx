@@ -3,6 +3,7 @@ import { quickTitle } from '../../lib/addWords';
 import { busNameProblem, suggestBusName } from '../../lib/busEdit';
 import { busProtocols } from '../../lib/protocols';
 import type { Project } from '../../model/types';
+import { Editing } from '../readOnly/Editing';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';
 
@@ -32,7 +33,7 @@ export function QuickBus({ project, first, onNewType, onCreate, onCancel }: { pr
   return (
     <Panel title={quickTitle('a bus')}>
       <form onSubmit={submit} className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }} noValidate>
-        <label className="field">
+        <Editing><label className="field">
           <span>Protocol</span>
           <select
             value={protocol}
@@ -46,7 +47,7 @@ export function QuickBus({ project, first, onNewType, onCreate, onCancel }: { pr
           <input value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} aria-invalid={touched && !!problem} aria-describedby="add-bus-help" autoFocus />
         </label>
         <button type="button" className="btn" onClick={onNewType}>New bus type</button>
-        <button type="submit" className="btn primary">Create bus</button>
+        <button type="submit" className="btn primary">Create bus</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </form>
       <p id="add-bus-help" className={touched && problem ? 'error' : 'muted'} role={touched && problem ? 'alert' : undefined} style={{ marginTop: 10, fontSize: 13 }}>

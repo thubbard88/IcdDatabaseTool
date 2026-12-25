@@ -52,6 +52,7 @@ import type { Message, Project, Realization, Signal } from '../model/types';
 import './messages/messages.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
 import { leaving } from '../lib/openEdits';
+import { Editing } from '../components/readOnly/Editing';
 
 const addressOf = (t?: Target) => href('messages', undefined, t);
 const hz = (n: number) => `${n} Hz`;
@@ -487,18 +488,18 @@ function PhysicalLayer({ message, target, onChange, shown }: {
               {r.example ? ' (example)' : ''}
             </button>
           ))}
-          <button type="button" className="msg-btn dashed" aria-expanded={panel === 'add'} onClick={() => open('add')}>
+          <Editing><button type="button" className="msg-btn dashed" aria-expanded={panel === 'add'} onClick={() => open('add')}>
             Put on a bus
           </button>
           <button type="button" className="msg-btn accent" aria-expanded={panel === 'auto'} onClick={() => open('auto')}>
             Auto-assign from requirements
-          </button>
+          </button></Editing>
         </div>
       </div>
       <p ref={said} tabIndex={-1} role="status" className={status ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>
         {status}
       </p>
-      {panel === 'auto' && (
+      <Editing>{panel === 'auto' && (
         <AutoAssignPanel
           message={message}
           onClose={() => {
@@ -511,8 +512,8 @@ function PhysicalLayer({ message, target, onChange, shown }: {
             setStatus(`Applied: ${list(ids)}.`);
           }}
         />
-      )}
-      {panel === 'add' && (
+      )}</Editing>
+      <Editing>{panel === 'add' && (
         <AddRealizationForm
           message={message}
           onClose={() => setPanel(undefined)}
@@ -522,7 +523,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
             setStatus(`Added ${id}.`);
           }}
         />
-      )}
+      )}</Editing>
       <div ref={box} style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
       {missing && (
         <div className="callout warn frame-missing" role="alert" tabIndex={-1}>
@@ -551,7 +552,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <div className="mono secondary" style={{ flex: '1 1 260px', minWidth: 0, overflowWrap: 'anywhere' }}>{realizationTitle(p, real)}</div>
-              <button type="button" className="msg-btn" onClick={(e) => askRemove({ realization: real.id }, e.currentTarget)}>Take off {real.bus}{(real.frames.length || real.channels?.length || 0) > 1 ? ` (${real.frames.length || real.channels!.length} ${frameWord(bus)}s)` : ''}</button>
+              <Editing><button type="button" className="msg-btn" onClick={(e) => askRemove({ realization: real.id }, e.currentTarget)}>Take off {real.bus}{(real.frames.length || real.channels?.length || 0) > 1 ? ` (${real.frames.length || real.channels!.length} ${frameWord(bus)}s)` : ''}</button></Editing>
             </div>
             {note && <div className={note.ok ? 'ok' : 'error'} style={{ fontSize: 13 }}>{note.text}</div>}
           </div>
@@ -591,7 +592,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
                       <td>{carried.ambiguous ? <span className="warn">Not stated</span> : carried.signalIds.map((id) => signalById(p, id)?.name ?? id).join(', ')}</td>
                       <td>{f.layout ? 'Defined' : <span className="warn">Not defined</span>}</td>
                       {real.frames.length > 1 && (
-                        <td><button type="button" className="msg-btn" aria-label={`Remove ${frameWord(bus)} ${f.label ?? f.id}`} onClick={(e) => askRemove({ realization: real.id, frame: f.id }, e.currentTarget)}>Remove</button></td>
+                        <td><Editing><button type="button" className="msg-btn" aria-label={`Remove ${frameWord(bus)} ${f.label ?? f.id}`} onClick={(e) => askRemove({ realization: real.id, frame: f.id }, e.currentTarget)}>Remove</button></Editing></td>
                       )}
                     </tr>
                   );

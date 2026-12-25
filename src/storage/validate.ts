@@ -17,7 +17,11 @@ export interface ShapeProblem {
 
 /** With `strict`, a field that is not known is a problem too. With `quick`, only whether there is a problem counts, and no path is put together. */
 type Found = ShapeProblem[] & { strict?: true; quick?: true };
-type Check = (value: unknown, path: string, out: Found) => void;
+/** What a check asks for, as data, for the server of a governed project (postgresProtection.ts), which has to refuse what could not be read here. */
+export type Shape = 'text' | 'key' | 'number' | 'bool' | 'any' | 'path' | 'subject' | { oneOf: string[] } | { like: string } | { is: number } | { list: Shape } | { tuple: number } | { map: Shape } | { all: Shape[] }
+  | { must: Record<string, Shape>; may: Record<string, Shape> } | { revised: Shape } | { when: 'list' | { text: string } | { has: string } | { like: Record<string, string> }; then: Shape; else: Shape };
+type Check = ((value: unknown, path: string, out: Found) => void) & { shape: Shape };
+const check = (shape: Shape, of: (value: unknown, path: string, out: Found) => void): Check => Object.assign(of, { shape });
 
 export function describe(v: unknown): string {
   if (v === undefined) return 'nothing';
@@ -30,40 +34,45 @@ export function describe(v: unknown): string {
 
 const fail = (out: ShapeProblem[], path: string, expected: string, v: unknown) => void out.push({ path, expected, actual: describe(v) });
 
-const str: Check = (v, path, out) => { if (typeof v !== 'string') fail(out, path, 'text', v); };
-const key: Check = (v, path, out) => { if (typeof v !== 'string' || v === '') fail(out, path, 'non-empty text', v); };
-const num: Check = (v, path, out) => { if (typeof v !== 'number' || !Number.isFinite(v)) fail(out, path, 'a number', v); };
-const bool: Check = (v, path, out) => { if (typeof v !== 'boolean') fail(out, path, 'true or false', v); };
-const any: Check = () => {};
-const oneOf = (...xs: string[]): Check => (v, path, out) => { if (typeof v !== 'string' || !xs.includes(v)) fail(out, path, `one of ${xs.map((x) => JSON.stringify(x)).join(', ')}`, v); };
-const list = (item: Check): Check => (v, path, out) => {
+const str = check('text', (v, path, out) => { if (typeof v !== 'string') fail(out, path, 'text', v); });
+const key = check('key', (v, path, out) => { if (typeof v !== 'string' || v === '') fail(out, path, 'non-empty text', v); });
+const num = check('number', (v, path, out) => { if (typeof v !== 'number' || !Number.isFinite(v)) fail(out, path, 'a number', v); });
+const bool = check('bool', (v, path, out) => { if (typeof v !== 'boolean') fail(out, path, 'true or false', v); });
+const any = check('any', () => {});
+const oneOf = (...xs: string[]) => check({ oneOf: xs }, (v, path, out) => { if (typeof v !== 'string' || !xs.includes(v)) fail(out, path, `one of ${xs.map((x) => JSON.stringify(x)).join(', ')}`, v); });
+const list = (item: Check) => check({ list: item.shape }, (v, path, out) => {
   if (!Array.isArray(v)) return fail(out, path, 'a list', v);
   v.forEach((x, i) => item(x, out.quick ? path : `${path}[${i}]`, out));
-};
-const tuple = (n: number): Check => (v, path, out) => {
+});
+const tuple = (n: number) => check({ tuple: n }, (v, path, out) => {
   if (!Array.isArray(v) || v.length !== n || v.some((x) => typeof x !== 'string')) fail(out, path, `a list of ${n} texts`, v);
-};
+});
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const shapesOf = (of: Record<string, Check>) => Object.fromEntries(Object.entries(of).map(([k, x]) => [k, x.shape]));
 const obj = (required: Record<string, Check>, optional: Record<string, Check> = {}): Check => {
   const [always, sometimes] = [Object.entries(required), Object.entries(optional)];
-  return (v, path, out) => {
+  return check({ must: shapesOf(required), may: shapesOf(optional) }, (v, path, out) => {
     if (!isObj(v)) return fail(out, path, 'an object', v);
     const at = (k: string) => (out.quick ? path : path ? `${path}.${k}` : k);
     for (const [k, check] of always) check(v[k], at(k), out);
     for (const [k, check] of sometimes) if (v[k] !== undefined) check(v[k], at(k), out);
     if (out.strict) for (const k of Object.keys(v)) if (!Object.hasOwn(required, k) && !Object.hasOwn(optional, k)) fail(out, at(k), 'nothing, as this version does not know it', v[k]);
-  };
+  });
 };
-const record = (item: Check): Check => (v, path, out) => {
+const record = (item: Check) => check({ map: item.shape }, (v, path, out) => {
   if (!isObj(v)) return fail(out, path, 'an object', v);
   for (const [k, x] of Object.entries(v)) item(x, out.quick ? path : path ? `${path}.${k}` : k, out);
-};
-const either = (test: (v: unknown) => boolean, a: Check, b: Check): Check => (v, path, out) => (test(v) ? a : b)(v, path, out);
+});
+/** `list`: it is one. `text`: it is this. `has`: an object with this field. `like`: an object with these fields, each a text of this pattern. */
+const holds = (when: Extract<Shape, { when: unknown }>['when'], v: unknown): boolean =>
+  (when === 'list' ? Array.isArray(v) : 'text' in when ? v === when.text : isObj(v) && ('has' in when ? v[when.has as string] !== undefined : Object.entries(when.like).every(([k, x]) => typeof v[k] === 'string' && new RegExp(x).test(v[k]))));
+const either = (when: Extract<Shape, { when: unknown }>['when'], a: Check, b: Check) => check({ when, then: a.shape, else: b.shape }, (v, path, out) => (holds(when, v) ? a : b)(v, path, out));
+const like = (pattern: string, expected: string) => check({ like: pattern }, (v, path, out) => { if (typeof v !== 'string' || !new RegExp(pattern).test(v)) fail(out, path, expected, v); });
 
 const codeField = obj({ name: str, value: str, raw: str }, { unit: str, scale: num, offset: num, startBit: num, bitLength: num, signalId: str, invalid: list(num), reserved: list(obj({ from: num, to: num })) });
 const layout = obj(
   { unit: oneOf('bit', 'byte'), total: num, perRow: num, major: num, reversed: bool, origin: num, colLeft: str, colRight: str, tickNote: str,
-    fields: list(obj({ tag: str, name: str, start: num, len: num, color: str, detail: str }, { signalId: str, code: either(Array.isArray, list(codeField), codeField) })) },
+    fields: list(obj({ tag: str, name: str, start: num, len: num, color: str, detail: str }, { signalId: str, code: either('list', list(codeField), codeField) })) },
   { frame: str, byteOrder: oneOf('little', 'big'), bitNumbering: oneOf('lsb0', 'msb0') },
 );
 const frame = obj({ rateHz: num }, { id: key, label: str, address: str, payloadBytes: num, signalIds: list(str), layout, code: obj({}, { name: str, bytes: num, icdId: str }), priority: num, jitterMs: num });
@@ -97,24 +106,21 @@ const disposition = obj({ finding: key, item: str, text: str, evidence: str, rea
 const approval = obj({ role: key, name: str, date: str, revision: str, checksum: str });
 
 /** A permanent ID goes with the name beside it. In an older folder a value of that name can be anything. */
-const namedDevice = either((v) => isObj(v) && typeof v.id === 'string' && /^ICD-DEV-\d+$/.test(v.id) && v.name !== undefined, obj({ name: key }, { code: str }), any);
-const both = (...checks: Check[]): Check => (v, path, out) => checks.forEach((c) => c(v, path, out));
+const namedDevice = either({ like: { id: '^ICD-DEV-[0-9]+$' } }, either({ has: 'name' }, obj({ name: key }, { code: str }), any), any);
+const both = (...checks: Check[]) => check({ all: checks.map((c) => c.shape) }, (v, path, out) => checks.forEach((c) => c(v, path, out)));
 
 /** An ID of integration data is a part of a file's path, so it has this shape and no other. */
-const idOf = (kind: 'TGT' | 'BND' | 'CFG' | 'DEV'): Check => (v, path, out) => { if (typeof v !== 'string' || !new RegExp(`^ICD-${kind}-\\d+$`).test(v)) fail(out, path, `an ID such as ICD-${kind}-123456`, v); };
+const idOf = (kind: 'TGT' | 'BND' | 'CFG' | 'DEV') => like(`^ICD-${kind}-[0-9]+$`, `an ID such as ICD-${kind}-123456`);
 /** One that is built in may say no more than what was changed of it. */
-const target: Check = (v, path, out) => {
-  const fields = { key: str, name: str, kind: oneOf('software', 'observer'), names: oneOf('lru', 'target'), place: num };
-  const more = { description: str, adapter: str, retired: bool };
-  const builtIn = isObj(v) && (v.id === 'ICD-TGT-0001' || v.id === 'ICD-TGT-0002');
-  obj({ id: idOf('TGT'), ...(builtIn ? {} : fields) }, builtIn ? { ...fields, ...more } : more)(v, path, out);
-};
+const targetFields = { key: str, name: str, kind: oneOf('software', 'observer'), names: oneOf('lru', 'target'), place: num };
+const targetMore = { description: str, adapter: str, retired: bool };
+const target = either({ like: { id: '^ICD-TGT-000[12]$' } }, obj({ id: idOf('TGT') }, { ...targetFields, ...targetMore }), obj({ id: idOf('TGT'), ...targetFields }, targetMore));
 
 /** An ID that goes into a key, whose parts are set apart by "|". */
-const part: Check = (v, path, out) => { if (typeof v !== 'string' || v === '' || v.includes('|')) fail(out, path, 'an ID: text that is not empty and has no "|" in it', v); };
+const part = like('^[^|]+$', 'an ID: text that is not empty and has no "|" in it');
 /** The physical path of a variable or a signal binding: section 6 of docs/design/signal-bindings.md. Whether there is such a path is not asked here: a name whose path is gone is kept. */
 const PATH = { subscriptionId: key, frameId: part, port: part };
-const pathFits: Check = (v, path, out) => {
+const pathFits = check('path', (v, path, out) => {
   if (!isObj(v)) return;
   const [sub, frame, port] = [v.subscriptionId, v.frameId, v.port].map((x) => x !== undefined);
   const at = (k: string) => (path ? `${path}.${k}` : k);
@@ -123,14 +129,14 @@ const pathFits: Check = (v, path, out) => {
   if (port && !frame) fail(out, at('port'), 'nothing, because a port says a path only together with "frameId"', v.port);
   else if (port && !sub) fail(out, at('port'), 'nothing, because a value without "subscriptionId" is one that the LRU sends, and that has no port', v.port);
   else if (frame && sub && !port) fail(out, at('port'), 'the port at which the LRU receives the frame, such as "P1"', v.port);
-};
+});
 /** What a signal binding is for: a signal, or a discrete, which stands for itself. */
-const subject: Check = (v, path, out) => {
+const subject = check('subject', (v, path, out) => {
   if (!isObj(v)) return;
   const at = (k: string) => (path ? `${path}.${k}` : k);
   if (v.discreteId === undefined) return key(v.signalId, at('signalId'), out);
   for (const k of ['signalId', 'subscriptionId', 'frameId', 'port', 'unassigned']) if (v[k] !== undefined) fail(out, at(k), 'nothing, because "discreteId" says what the binding is for', v[k]);
-};
+});
 
 const COLLECTIONS: Record<string, Check> = {
   baselineLabel: str, baseline: str, nextRelease: str, commitDraft: str, approvals: list(str),
@@ -141,13 +147,13 @@ const COLLECTIONS: Record<string, Check> = {
   busTypes: list(obj({ name: key, base: key, settings: list(obj({ name: key }, { unit: str, value: str, description: str })), color: str, fill: str },
     { description: str, maxPayloadBytes: num, overheadBits: num, bitsPerByte: num, address: obj({ kind: oneOf('number', 'text', 'none') }, { noun: str, max: num }) })),
   // Another scheme would give other IDs. Better not to open than to give out wrong ones.
-  requirementIds: obj({ scheme: (v, path, out) => { if (v !== 2) fail(out, path, '2, the only way of making requirement IDs that this version knows', v); } }, { from: key, codes: record(key) }),
+  requirementIds: obj({ scheme: check({ is: 2 }, (v, path, out) => { if (v !== 2) fail(out, path, '2, the only way of making requirement IDs that this version knows', v); }) }, { from: key, codes: record(key) }),
   dispositions: list(disposition),
   targets: list(target),
   signalBindings: list(both(obj({ id: idOf('BND'), target: idOf('TGT'), device: idOf('DEV'), path: key }, {
     ...PATH, signalId: key, unassigned: any, discreteId: key, field: oneOf('value'), type: str, unit: str, conversion: obj({ scale: num, offset: num }), requirement: str, note: str, optional: bool,
-    point: oneOf('variable', 'wire'), via: str, sample: either((v) => v === 'update', any, obj({ rateHz: num })), alternates: list(str),
-  }), subject, either((v) => isObj(v) && v.discreteId !== undefined, any, pathFits))),
+    point: oneOf('variable', 'wire'), via: str, sample: either({ text: 'update' }, any, obj({ rateHz: num })), alternates: list(str),
+  }), subject, either({ has: 'discreteId' }, any, pathFits))),
   configurations: list(obj({ id: idOf('CFG'), name: str, default: key, lrus: record(key) }, { observers: list(key) })),
   integrationNewer: num,
   approvalRecords: list(approval),
@@ -188,26 +194,30 @@ export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'bus
 /** Those a design has only when the project uses them. */
 const OPTIONAL_KEYS = ['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'] as const;
 const isOptional = (k: string) => (OPTIONAL_KEYS as readonly string[]).includes(k);
-const design: Check = (v, path, out) =>
-  obj(Object.fromEntries(DESIGN_KEYS.filter((k) => !isOptional(k)).map((k) => [k, COLLECTIONS[k]])), Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, COLLECTIONS[k]])))(v, path, out);
+const design = obj(Object.fromEntries(DESIGN_KEYS.filter((k) => !isOptional(k)).map((k) => [k, COLLECTIONS[k]])), Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, COLLECTIONS[k]])));
 COLLECTIONS.committed = design;
+const validation = obj({ errors: num, warnings: num }, { unassessed: num, accepted: num, reopened: num, decisions: list(disposition) });
+/** What the checks found, as a release has it. */
+export const VALIDATION = validation.shape;
 const releaseOf = (snapshot: Check) => obj({ label: key, state: oneOf('Released', 'Superseded') }, {
-  format: num, date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation: obj({ errors: num, warnings: num }, { unassessed: num, accepted: num, reopened: num, decisions: list(disposition) }), approvals: obj({ given: list(approval), missing: list(str) }), snapshot,
+  format: num, date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation, approvals: obj({ given: list(approval), missing: list(str) }), snapshot,
 });
 /** A release keeps the form it was made in. */
-COLLECTIONS.baselines = list(either((v) => isObj(v) && typeof v.format === 'number' && v.format >= 4, releaseOf((v, path, out) => instanceDesign(v, path, out)), releaseOf(design)));
+const [inInstances, before] = [releaseOf(check('any', (v, path, out) => instanceDesign(v, path, out))), releaseOf(design)];
+// Not told by data alone, so the server asks for one of RELEASES.
+COLLECTIONS.baselines = list(check('any', (v, path, out) => (isObj(v) && typeof v.format === 'number' && v.format >= 4 ? inInstances : before)(v, path, out)));
 
 /* ---------- Format 4: shared definitions, and an instance for each LRU that publishes one ---------- */
 
 const head = { id: key, label: str, state: oneOf('working', 'released') };
 const headMore = { released: obj({ by: str, date: str, checksum: str }), basedOn: key, aside: record(any), origin: obj({ id: key, label: str, supplier: str, hash: str }, { source: str }) };
 /** Without anything beside its ID and revisions, as there is no file to keep it in. */
-const revised = (revision: Check): Check => (v, path, out) => {
+const revised = (revision: Check) => check({ revised: revision.shape }, (v, path, out) => {
   obj({ id: key, revisions: list(revision) })(v, path, out);
   if (!isObj(v)) return;
   if (Array.isArray(v.revisions) && !v.revisions.length) fail(out, `${path}.revisions`, 'at least one revision', v.revisions);
   for (const k of Object.keys(v)) if (k !== 'id' && k !== 'revisions') fail(out, `${path}.${k}`, 'nothing, as this belongs to a revision', v[k]);
-};
+});
 const ends = (required: Record<string, Check>, optional: Record<string, Check> = {}) => obj({ id: key, required: bool, ports: list(str), ...required }, optional);
 const frameValues = { label: str, address: str, payloadBytes: num, rateHz: num, signalIds: list(str), layout, priority: num, jitterMs: num, code: obj({}, { name: str, bytes: num, icdId: str }) };
 const RECORD_COLLECTIONS: Record<string, Check> = {
@@ -219,7 +229,7 @@ const RECORD_COLLECTIONS: Record<string, Check> = {
   subscriptions: list(obj({ id: key, messageId: key, device: key }, { input: key, bindings: list(obj({ realizationId: key, port: key })) })),
   devices: both(COLLECTIONS.devices, list(obj({ ports: list(obj({ id: key }, { aside: record(any) })) }, { interfaceRevision: key, redundancy: obj({ group: str, channel: str }), aside: record(any) }))),
   // A frame has every value itself only where it is not one of a shared definition.
-  realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(either((v) => isObj(v) && v.of !== undefined, obj({ id: key, of: key }, frameValues), both(frame, obj({ id: key })))) },
+  realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(either({ has: 'of' }, obj({ id: key, of: key }, frameValues), both(frame, obj({ id: key })))) },
     { port: key, encodingId: key, aside: record(any), example: bool, rateNote: str, note: str, unassignedLayout: layout, channels: list(analogChannel) })),
   mappings: both(COLLECTIONS.mappings, list(both(obj({}, { ...PATH, unassigned: any, aside: record(any) }), pathFits))),
   unplaced: list(obj({ messageId: str }, { device: str, role: str })),
@@ -228,17 +238,17 @@ const RECORD_COLLECTIONS: Record<string, Check> = {
 export const RECORD_KEYS = ['definitions', 'interfaces', 'devices', 'messages', 'realizations', 'subscriptions', 'unplaced'] as const;
 /** The parts of a design in format 4. */
 export const INSTANCE_KEYS: string[] = [...DESIGN_KEYS.filter((k) => k !== 'roles'), 'definitions', 'interfaces', 'subscriptions', 'unplaced'];
-const instanceDesign: Check = (v, path, out) => {
-  const optional = (k: string) => isOptional(k) || k === 'unplaced';
-  const of = (keep: (k: string) => boolean) => Object.fromEntries(INSTANCE_KEYS.filter(keep).map((k) => [k, RECORD_COLLECTIONS[k] ?? COLLECTIONS[k]]));
-  obj(of((k) => !optional(k)), of(optional))(v, path, out);
-};
+const atWill = (k: string) => isOptional(k) || k === 'unplaced';
+const partsWhere = (keep: (k: string) => boolean) => Object.fromEntries(INSTANCE_KEYS.filter(keep).map((k) => [k, RECORD_COLLECTIONS[k] ?? COLLECTIONS[k]]));
+const instanceDesign: Check = obj(partsWhere((k) => !atWill(k)), partsWhere(atWill));
 RECORD_COLLECTIONS.committed = instanceDesign;
+/** What a release has to look like, as data: one made in format 4 or later, and one from before. */
+export const RELEASES: Record<'now' | 'before', Shape> = { now: releaseOf(instanceDesign).shape, before: before.shape };
 
 /* ---------- Library packages: docs/design/supplier-libraries.md ---------- */
 
 const packed = (required: Record<string, Check>, optional: Record<string, Check> = {}) => list(obj({ id: key, revisions: list(obj({ id: key, label: str, name: str, released: obj({ date: str }), ...required }, { basedOn: key, description: str, ...optional })) }));
-const framed: Check = (v, path, out) => { frame(v, path, out); if (isObj(v)) key(v.id, `${path}.id`, out); };
+const framed = check(frame.shape, (v, path, out) => { frame(v, path, out); if (isObj(v)) key(v.id, `${path}.id`, out); });
 const libraryPackage = obj({
   kind: str, format: num, hash: str, package: obj({ interface: key, name: str, version: str, supplier: str }, { source: str }), dependencies: list(obj({ id: key, name: str })),
   content: obj({
@@ -267,6 +277,9 @@ function problemsOf(check: Check | undefined, value: unknown): ShapeProblem[] {
 export function instanceShapeProblems(collection: string, value: unknown): ShapeProblem[] {
   return problemsOf(RECORD_COLLECTIONS[collection] ?? COLLECTIONS[collection], value);
 }
+
+/** What `instanceShapeProblems` asks of a collection, as data. */
+export const shapeOf = (collection: string): Shape => (RECORD_COLLECTIONS[collection] ?? COLLECTIONS[collection]).shape;
 
 /** Problems with the shape of one collection, up to format 3. */
 export function shapeProblems(collection: string, value: unknown): ShapeProblem[] {
