@@ -28,6 +28,8 @@ export function DraftInput({ value, onCommit, onLeave, onBlurred, refusal, seed,
   /** False when what is typed is refused: then it stays in the box. */
   const commit = () => {
     const text = typed.current;
+    // Without the right to edit what was typed stays in the box until it is back.
+    if (readOnly && text !== undefined && text !== value) return false;
     if (text !== undefined && text !== value) {
       const no = refusal?.(text);
       if (no !== undefined) { setRefused(no); return false; }
@@ -53,6 +55,7 @@ export function DraftInput({ value, onCommit, onLeave, onBlurred, refusal, seed,
           e.preventDefault();
           e.stopPropagation();
           if (e.key === 'Escape') drop();
+          else if (readOnly && typed.current !== undefined && typed.current !== value) return;
           else if (typed.current !== undefined && typed.current !== value && refusal?.(typed.current) !== undefined) { commit(); return; }
           onLeave();
           commit();

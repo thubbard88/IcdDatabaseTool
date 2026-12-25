@@ -14,7 +14,7 @@ import { NameField, useYourName } from '../YourName';
 import './instances.css';
 import { useUnapplied } from '../Unapplied';
 import { localDay } from '../../lib/day';
-import { Editing } from '../readOnly/Editing';
+import { Editing, useNoRelease } from '../readOnly/Editing';
 
 /** Working or released, by whom and when. */
 export function RevisionState({ revision: r }: { revision: AnyRevision }) {
@@ -179,6 +179,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
 function ReleaseForm({ revision: r, problems, note, failed, onRelease, onCancel }: { revision: AnyRevision; problems: string[]; note?: ReactNode; failed: string[]; onRelease: (by: string) => void; onCancel: () => void }) {
   const you = useYourName();
   const { saving } = useProject();
+  const held = useNoRelease();
   const [tried, setTried] = useState(false);
   useUnapplied('release', `Release ${r.name} ${r.label}`, !you.known && you.typed !== '');
   const box = useRef<HTMLFormElement>(null);
@@ -197,13 +198,14 @@ function ReleaseForm({ revision: r, problems, note, failed, onRelease, onCancel 
         <>
           <p>Its content is then final. Every LRU that uses it stays on it. Confirming saves the project at once, with every unsaved edit in it. A release cannot be undone.</p>
           {note}
+          {held && <p className="warn">{held}</p>}
           <div className="row"><NameField label="Released by" you={you} /></div>
           {tried && you.problem && <p className="error" role="alert">{you.problem}</p>}
           {failed.map((x) => <p key={x} className="error" role="alert">{x}</p>)}
         </>
       )}
       <div className="row">
-        {!problems.length && <UntilChecked><button type="submit" className="btn primary" disabled={saving}>Release {r.label}</button></UntilChecked>}
+        {!problems.length && <UntilChecked><button type="submit" className="btn primary" disabled={saving || !!held} title={held}>Release {r.label}</button></UntilChecked>}
         <button type="button" className="btn" onClick={onCancel}>{problems.length ? 'Close' : 'Cancel'}</button>
       </div>
     </form>

@@ -11,7 +11,7 @@ import { ReleaseRule } from './ReleaseRule';
 import { Panel } from './ui';
 import { useChanged, useUnapplied } from './Unapplied';
 import { localDay } from '../lib/day';
-import { Editing } from './readOnly/Editing';
+import { Releasing, useNoRelease } from './readOnly/Editing';
 
 const small = { minHeight: 28, padding: '2px 10px' } as const;
 /** Who put the record in, where that was someone else than who approved. */
@@ -24,6 +24,7 @@ const givenBy = (p: Project, saved: Project, r: ApprovalRecord) => <>{r.name ? <
 /** Who has approved the design as it is now, and who approved something it no longer is. */
 export function ApprovalsPanel() {
   const { project, saved, update, source } = useProject();
+  const held = useNoRelease();
   const states = useMemo(() => approvalStates(project), [project]);
   const blocker = useMemo(() => approvalBlocker(project), [project]);
   const doubt = useMemo(() => checkedHistory(project).length > 0, [project]);
@@ -51,12 +52,13 @@ export function ApprovalsPanel() {
   };
 
   return (
-    <Editing>
+    <Releasing>
     <Panel title="Approvals" note={asked.length ? `${given} of ${asked.length} given for the design as it is now` : 'None asked for'}>
       <div className="stack">
         <p className="secondary" style={{ fontSize: 13 }}>
           This is a record in a shared file, not a signature: anyone who can edit the files can add or change one. The name is the one that was typed, and nobody checked who typed it. Each is for one exact content of the design, and stops counting when that changes.
         </p>
+        {held && <p className="warn" style={{ fontSize: 13 }}>{held}</p>}
         <ReleaseRule />
         {blocker && asked.length > 0 && <p id="approval-blocker" className="warn" style={{ fontSize: 13 }}>{blocker}</p>}
         {states.length > 0 && (
@@ -125,6 +127,6 @@ export function ApprovalsPanel() {
         </form>
       </div>
     </Panel>
-    </Editing>
+    </Releasing>
   );
 }

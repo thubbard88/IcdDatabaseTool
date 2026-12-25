@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { noRelease } from '../lib/noRelease';
 import { endApplied, guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } from '../lib/guided';
 import { Analyst } from '../lib/analyst';
 import { fixPaths, openedPaths, pathsWritten } from '../lib/bindings/fixPaths';
@@ -218,6 +219,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const isCut = useRef(false);
   /** `source.readOnly`, for what cannot wait for React to draw it. */
   const locked = useRef<string | undefined>(undefined);
+  /** Why nothing can be released while storage cannot be reached. */
+  const offline = useRef<string | undefined>(undefined);
   const put = useCallback((next: State) => {
     if (next.working !== now.current?.working) NUMBERS.use(() => presentIds(next.working));
     exportsWait(!!next.unchecked);
@@ -278,6 +281,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         // Nothing stored yet: start empty. Files that are damaged or incomplete never get here; the host reports them instead.
         const loaded = m.project ? named(received(m.project)) : emptyProject();
         locked.current = m.readOnly;
+        offline.current = undefined;
         setSource({ folder: m.folder, name: m.name, kind: m.kind, stored: m.project !== undefined, user: m.user, unchecked: m.unchecked, readOnly: m.readOnly });
         if (!s || m.reason === 'load') {
           s?.saving?.settling?.done({ ok: false, why: 'The project was opened again before the answer came. Look at its history to see whether it was stored.' });
@@ -312,13 +316,15 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         return;
       }
       if (m.type === 'access') {
+        const was = locked.current;
         locked.current = m.readOnly;
         setSource((src) => ({ ...src, readOnly: m.readOnly }));
-        // What was said about an edit that was refused no longer holds.
-        if (!m.readOnly) setNotice(undefined);
+        // What was said about an edit that was refused no longer holds. Other notices do.
+        if (!m.readOnly) setNotice((said) => (said === was ? undefined : said));
         return;
       }
       if (m.type === 'storage') {
+        offline.current = m.trouble?.offline ? noRelease(m.trouble.message) : undefined;
         setSource((src) => ({ ...src, trouble: m.trouble }));
         return;
       }
@@ -511,6 +517,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (isCut.current) return stop(CUT_OFF);
     if (!s) return stop('No project is open.');
     if (locked.current) return stop(locked.current);
+    if (act !== 'commit' && offline.current) return stop(offline.current);
     if (s.unchecked) return stop('The folder is still being checked. Try again once that is done.');
     if (s.saving) return stop('A save is under way. Try again once it is done.');
     if (s.conflict) return stop('Settle the conflicts in the bar at the top first.');

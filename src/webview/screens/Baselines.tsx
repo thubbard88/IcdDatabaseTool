@@ -25,7 +25,7 @@ import { useProject } from '../model/store';
 import { useUnapplied } from '../components/Unapplied';
 import { UntilChecked } from '../components/UntilChecked';
 import { localDay } from '../lib/day';
-import { useReadOnly } from '../components/readOnly/Editing';
+import { useNoRelease, useReadOnly } from '../components/readOnly/Editing';
 
 export function Baselines(props: ScreenProps) {
   if (props.param === FILES) return <Files />;
@@ -35,6 +35,7 @@ export function Baselines(props: ScreenProps) {
 
 function BaselinesScreen({ param, target }: ScreenProps) {
   const readOnly = useReadOnly();
+  const held = useNoRelease();
   const compare = useArrival<HTMLDivElement>(target, target?.show === 'compare');
   const { project, saved, settle, saving, dirty, opening, source } = useProject();
   const report = checksOf(project);
@@ -87,7 +88,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
       <PageHead title="Baselines" lede="A baseline is a frozen copy of the whole committed ICD. The files for other teams come from one, so everybody builds from the same revision.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         {!readOnly && <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>}
-        {!readOnly && <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>}
+        {!readOnly && <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate || !!held} title={held} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>}
       </PageHead>
       <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>
 
@@ -108,13 +109,13 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                   <div className="row" style={{ alignItems: 'flex-end', marginTop: 10 }}>
                     <label className="field"><span>Label</span><input value={label} onChange={(e) => { setLabel(e.target.value); setProblem(''); }} /></label>
                     <NameField label="Released by" you={you} onEdit={() => setProblem('')} />
-                    <UntilChecked><button type="submit" className="btn primary" disabled={saving}>Confirm release</button></UntilChecked>
+                    <UntilChecked><button type="submit" className="btn primary" disabled={saving || !!held}>Confirm release</button></UntilChecked>
                     <button type="button" className="btn" onClick={() => setCandidate(undefined)}>Cancel</button>
                   </div>
                   {(problem || labelProblem(project, label)) && <p className="error" role="alert" style={{ marginTop: 8 }}>{problem || labelProblem(project, label)}</p>}
                 </form>
               )}
-              {readOnly && <p className="warn" style={{ marginBottom: 10 }}>Nothing can be released here. {readOnly}</p>}
+              {held && <p className="warn" style={{ marginBottom: 10 }}>{readOnly ? `Nothing can be released here. ${readOnly}` : held}</p>}
               <div style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 560 }}>
                   <thead>

@@ -11,6 +11,8 @@ import { PREPARE_RELEASE, releaseGuide } from '../src/webview/lib/prepareRelease
 import { navigate, parseHash } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
+import { threeAdcs } from './instances/fixtures';
+import { projectOf } from './instances/project';
 import { releasable } from './releaseFixture';
 import { complete } from './simulinkFixture';
 
@@ -97,6 +99,28 @@ describe('a release, step by step', () => {
     expect(now.dirty).toBe(false);
     press('Close');
     expect(title()).toBe('Baselines');
+  });
+
+  // Issue #181.
+  it('is not released at the last step while storage cannot be reached', async () => {
+    const { say } = hosted(releasable());
+    await open();
+    toReview();
+    act(() => say({ type: 'storage', session: 1, trouble: { offline: true, message: 'The server did not answer in time.' } }));
+    const go = button('Release 2.4 and save');
+    expect(go.disabled).toBe(true);
+    expect(go.title).toContain('did not answer in time');
+    expect(page()).toContain('Nothing can be approved or released until');
+  });
+
+  // Issue #181.
+  it('releases no working revision while storage cannot be reached', async () => {
+    const { say } = hosted(projectOf(threeAdcs({ released: false }).d));
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    act(() => say({ type: 'storage', session: 1, trouble: { offline: true, message: 'The server did not answer in time.' } }));
+    expect(button(/^Release \d+ revisions?$/).disabled).toBe(true);
+    expect(page()).toContain('Nothing can be approved or released until');
   });
 
   it('makes MATLAB files for Simulink when that is asked for', async () => {

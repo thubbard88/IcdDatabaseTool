@@ -99,6 +99,9 @@ const breaks = () => { let writes = 0; onWrite = () => { if (++writes > 1) { chm
 const commit = (message = 'why') => { type(/Change message, required/, message); press(/^Commit \d+ changes?$/); };
 const release = () => { press('Release 2.4'); press('Confirm release'); };
 
+const AWAY = 'The server did not answer in time.';
+const away = () => act(() => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'storage', session: now.session, trouble: { offline: true, message: AWAY } } })));
+
 describe('Commit', () => {
   it('stores the edits and the commit in one save, and Undo and Discard do not reach it', async () => {
     await mount('changes');
@@ -359,6 +362,15 @@ describe('Confirm release', () => {
     expect(main()).toMatch(/Blocked by 1 uncommitted change/);
   });
 
+  it('confirms no release while storage cannot be reached, also one whose question was open', async () => {
+    await mount('baselines');
+    await settled();
+    press('Release 2.4');
+    away();
+    expect(button('Confirm release').disabled).toBe(true);
+    expect(main()).toContain(AWAY);
+  });
+
   it('commit, release, close: both are there on opening again', async () => {
     const navigate = await mount('changes');
     act(() => void now.update(describeSignal('mine')));
@@ -397,6 +409,16 @@ describe('Release of a revision', () => {
     rmSync(dir, { recursive: true, force: true });
     dir = mkdtempSync(join(tmpdir(), 'icd-lasting-'));
     writeFolder(dir, toFiles(stored(projectOf(s.d))));
+  });
+
+  it('cannot be confirmed while storage cannot be reached', async () => {
+    await openInterface();
+    await settled();
+    press('Release 1.2');
+    away();
+    const form = screen.getByRole('form', { name: /^Release ADC-500/ });
+    expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    expect(form.textContent).toContain(AWAY);
   });
 
   it('is saved at once with the edits and the definitions it names, and Undo and Discard do not reach it', async () => {

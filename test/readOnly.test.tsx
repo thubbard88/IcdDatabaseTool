@@ -12,7 +12,7 @@ const WHY = 'You can read this project. Editing needs the right to edit.';
 const project = sampleProject();
 
 let posted: ToHost[];
-let now: { project: Project; dirty: boolean; edits: number; update: (change: (p: Project) => Project) => boolean; undo: () => void; save: () => void };
+let now: { project: Project; dirty: boolean; edits: number; notice?: string; update: (change: (p: Project) => Project) => boolean; undo: () => void; save: () => void; settle: (s: { act: 'commit' | 'release' | 'revision'; seen: Project; change: (p: Project) => Project; done: (how: { ok: boolean; why?: string }) => void }) => void };
 let go: (screen: Route['screen'], param?: string, target?: Target) => void;
 let draw: () => void;
 
@@ -113,7 +113,8 @@ describe('an account that may only read', () => {
     post({ type: 'action', action: 'add', kind: 'signal' });
     expect(document.querySelector('form')).toBeNull();
     go('signals', 'add-signal');
-    expect(screen.getByRole('heading', { name: 'This cannot be done here now' }).closest('section')!.textContent).toContain(WHY);
+    expect(document.querySelector('.as')!.textContent).toContain(`${WHY} What you entered stays here.`);
+    expect([...document.querySelectorAll('.as input, .as textarea')].every((e) => e.matches(':disabled'))).toBe(true);
   });
 
   it('can export, and is offered no commit and no release', async () => {
@@ -144,6 +145,81 @@ describe('an account that may edit', () => {
   }, 60_000);
 });
 
+const trouble = (offline?: string) => post({ type: 'storage', session: 1, ...(offline ? { trouble: { offline: true, message: offline } } : {}) });
+const settled = (act: 'commit' | 'release' | 'revision') => {
+  let how: { ok: boolean; why?: string } | undefined;
+  const before = posted.filter((m) => m.type === 'save').length;
+  act_(() => now.settle({ act, seen: now.project, change: (p) => ({ ...p, nextRelease: `${act} 9` }), done: (h) => { how = h; } }));
+  return { how, asked: posted.filter((m) => m.type === 'save').length - before };
+};
+const act_ = (work: () => void) => act(() => void work());
+
+describe('storage that cannot be reached', () => {
+  const AWAY = 'The server did not answer in time.';
+
+  it('turns off approving and releasing, with the reason, and nothing else', async () => {
+    await mount();
+    go('baselines');
+    trouble(AWAY);
+    const release = screen.getByRole<HTMLButtonElement>('button', { name: `Release ${project.nextRelease}` });
+    expect(release.disabled && release.title).toContain(AWAY);
+    expect(screen.getAllByText(/Nothing can be approved or released until/).length).toBeGreaterThan(1);
+    expect(screen.getByRole('textbox', { name: 'Ask for another approval' }).matches(':disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    act_(() => now.update((p) => ({ ...p, nextRelease: 'edited' })));
+    expect(now.project.nextRelease).toBe('edited');
+    trouble();
+    expect(screen.getByRole('textbox', { name: 'Ask for another approval' }).matches(':disabled')).toBe(false);
+  });
+
+  it.each(['release', 'revision'] as const)('lets no %s be asked for', async (what) => {
+    await mount();
+    trouble(AWAY);
+    expect(settled(what)).toMatchObject({ how: { ok: false, why: expect.stringContaining(AWAY) }, asked: 0 });
+  });
+
+  it('leaves a commit to fail or not by itself, and releases again once it is back', async () => {
+    await mount();
+    trouble(AWAY);
+    expect(settled('commit').asked).toBe(1);
+    await mount();
+    trouble(AWAY);
+    trouble();
+    expect(settled('release').asked).toBe(1);
+  });
+});
+
+describe('a release or a commit that is asked for without the right', () => {
+  it('is not sent', async () => {
+    await mount(WHY);
+    for (const what of ['commit', 'release', 'revision'] as const) expect(settled(what)).toMatchObject({ how: { ok: false, why: expect.stringContaining(WHY) }, asked: 0 });
+  });
+});
+
+describe('a project read again after a change by somebody else', () => {
+  it('is read only when it comes with that', async () => {
+    await mount();
+    post({ type: 'project', reason: 'external', session: 1, revision: 'r2', project: { ...project, nextRelease: 'theirs' }, folder: '/work/icd', user: 'Ann', readOnly: WHY } as ToWebview);
+    expect(document.querySelector('.read-only-bar')!.textContent).toContain(WHY);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('keeps what it said when a right comes back, which only takes away why it was refused', async () => {
+    await mount();
+    act_(() => now.update((p) => ({ ...p, baselineLabel: 'mine' })));
+    post({ type: 'project', reason: 'external', session: 1, revision: 'r2', project: { ...project, nextRelease: 'theirs' }, folder: '/work/icd', user: 'Ann' } as ToWebview);
+    const said = now.notice;
+    expect(said).toContain('The stored files changed');
+    rights();
+    expect(now.notice).toBe(said);
+    rights(WHY);
+    act_(() => now.update((p) => ({ ...p, nextRelease: 'mine' })));
+    expect(now.notice).toBe(WHY);
+    rights();
+    expect(now.notice).toBeUndefined();
+  });
+});
+
 describe('a right that is taken away', () => {
   const edit = () => act(() => void now.update((p) => ({ ...p, nextRelease: 'kept' })));
 
@@ -172,6 +248,46 @@ describe('a right that is taken away', () => {
     expect(document.querySelector('.read-only-bar')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(posted.filter((m) => m.type === 'save')).toMatchObject([{ project: { nextRelease: 'kept' } }]);
+  });
+
+  it('keeps what is typed in the form of a guide', async () => {
+    await mount();
+    go('signals', 'add-signal');
+    const name = screen.getAllByRole<HTMLInputElement>('textbox')[0];
+    fireEvent.change(name, { target: { value: 'Typed in a guide' } });
+    rights(WHY);
+    expect(name.isConnected && name.value).toBe('Typed in a guide');
+    expect(name.matches(':disabled')).toBe(true);
+    rights();
+    expect(name.isConnected && !name.matches(':disabled')).toBe(true);
+  });
+
+  it('keeps what is typed in a cell of the bindings, and takes it once it is back', async () => {
+    await mount();
+    go('software', 'ADC-1');
+    fireEvent.doubleClick(document.querySelector('.bd-grid td[aria-label$=": not bound"]')!);
+    const box = document.querySelector<HTMLInputElement>('.bd-grid input.bd-in')!;
+    act_(() => box.focus());
+    fireEvent.change(box, { target: { value: 'kept_name' } });
+    rights(WHY);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    fireEvent.blur(box);
+    expect(box.isConnected && box.value).toBe('kept_name');
+    expect(now.dirty).toBe(false);
+    rights();
+    fireEvent.blur(box);
+    expect(now.dirty).toBe(true);
+  });
+
+  it('keeps what is typed as an ID on a bus', async () => {
+    await mount();
+    go('messages', project.messages[1].id);
+    const box = screen.getAllByRole<HTMLInputElement>('textbox', { name: /^ID on the bus of/ })[0];
+    fireEvent.change(box, { target: { value: '0x1A' } });
+    rights(WHY);
+    fireEvent.blur(box);
+    expect(box.value).toBe('0x1A');
+    expect(refused()).toBe(false);
   });
 
   it('keeps what is typed in an open form, switched off', async () => {
