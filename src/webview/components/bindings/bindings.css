@@ -21,6 +21,19 @@
 .bd-state.unchecked .bd-path { color: var(--text); }
 .bd-detail, .bd-note { display: block; font-size: 12px; color: var(--muted); }
 .bd-note.problem { color: var(--warn); }
+.bd-refused { display: block; font-size: 12px; color: var(--error); }
+.bd-whole { flex-basis: 100%; margin: 0; min-width: 0; }
+.bd-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; align-items: start; }
+.bd-pair .field { min-width: 0; }
+.bd-worked { margin: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 13px; }
+.bd-stated { margin: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 4px; min-width: 0; }
+.bd-targets { list-style: none; margin: 0; padding: 0; }
+.bd-targets li { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.bd-targets li .field, .bd-add .field { min-width: 0; flex: 1 1 140px; max-width: 280px; }
+.bd-targets li.retired .field { opacity: 0.6; }
+.bd-about { font-size: 12px; flex: 1 1 140px; align-self: center; }
+.bd-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+.bd-add select { width: 100%; min-height: 32px; }
 .bd-in { width: 100%; box-sizing: border-box; font-size: 12px; padding: 4px 6px; }
 .bd-drawer { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(420px, calc(100vw - 40px)); overflow-y: auto; padding: 14px; box-sizing: border-box; background: var(--panel); border-left: 1px solid var(--line-strong); box-shadow: -8px 0 24px var(--shadow); }
 @media (max-width: 700px) {

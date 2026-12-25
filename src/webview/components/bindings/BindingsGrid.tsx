@@ -2,7 +2,9 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import type { Cell } from '../../lib/bindings/cells';
 import type { Column } from '../../lib/bindings/columns';
 import { rowText, type ValueRow } from '../../lib/bindings/rows';
+import { HINTS } from '../../lib/hints';
 import { Go } from '../../lib/router';
+import { Hint } from '../Hint';
 import { Id } from '../ui';
 import { BindingCell } from './BindingCell';
 import { DraftInput } from './DraftInput';
@@ -25,12 +27,14 @@ interface Props {
   chosen?: At;
   onChoose: (at: At) => void;
   onCommit: (row: ValueRow, column: Column, value: string) => void;
+  /** Why an entry in a cell would not be taken. */
+  refusalOf: (row: ValueRow, column: Column, value: string) => string | undefined;
 }
 
 /** One row for each value, one column for each target. Arrows move, Enter or F2 edits. */
-export function BindingsGrid({ device, rows, columns, cellOf, openCount, read, chosen, onChoose, onCommit }: Props) {
+export function BindingsGrid({ device, rows, columns, cellOf, openCount, read, chosen, onChoose, onCommit, refusalOf }: Props) {
   const table = useRef<HTMLTableElement>(null);
-  const [editing, setEditing] = useState<At>();
+  const [editing, setEditing] = useState<At & { seed?: string }>();
   const cols = ['signal', 'role', ...columns.map((c) => c.key)];
   const shown = chosen && rows.some((r) => r.key === chosen.row) && cols.includes(chosen.col) ? chosen : undefined;
   // The one cell that Tab arrives at.
@@ -40,7 +44,15 @@ export function BindingsGrid({ device, rows, columns, cellOf, openCount, read, c
 
   const onKeyDown = (e: KeyboardEvent<HTMLTableElement>) => {
     const from = (e.target as HTMLElement).closest<HTMLTableCellElement>('tbody td, tbody th');
-    if (!from || e.altKey || e.shiftKey) return;
+    if (!from || e.altKey) return;
+    // Typing in a cell binds for its column.
+    const typedIn = columns.find((x) => x.key === cols[from.cellIndex]);
+    if (typedIn && e.target === from && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      setEditing({ row: rows[(from.parentElement as HTMLTableRowElement).sectionRowIndex].key, col: typedIn.key, seed: e.key });
+      return;
+    }
+    if (e.shiftKey) return;
     const r = (from.parentElement as HTMLTableRowElement).sectionRowIndex;
     const c = from.cellIndex;
     const whole = e.ctrlKey || e.metaKey;
@@ -79,6 +91,7 @@ export function BindingsGrid({ device, rows, columns, cellOf, openCount, read, c
             {columns.map((c) => (
               <th key={c.key} scope="col" data-head={c.key}>
                 {c.name} {c.mark && <span className="bd-mark">{c.mark}</span>}
+                {c.apart && <Hint of={HINTS.apartColumn} />}
                 {c.needed && <span className="bd-count">{openCount(c)} unbound</span>}
               </th>
             ))}
@@ -107,14 +120,15 @@ export function BindingsGrid({ device, rows, columns, cellOf, openCount, read, c
                       if (edits) return;
                       e.currentTarget.focus();
                       onChoose({ row: row.key, col: c.key });
-                      if (cell.state === 'needed') setEditing({ row: row.key, col: c.key });
+                      if (!cell.path) setEditing({ row: row.key, col: c.key });
                     }}
                     onDoubleClick={() => setEditing({ row: row.key, col: c.key })}
                   >
                     {edits ? (
                       <DraftInput
                         autoFocus className="bd-in mono" aria-label={`${c.fields[0].label} for ${rowText(row)}`}
-                        value={cell.path} onFocus={(e) => e.target.select()}
+                        value={cell.path} seed={editing!.seed} onFocus={editing!.seed === undefined ? (e) => e.target.select() : undefined}
+                        refusal={(v) => refusalOf(row, c, v)}
                         onCommit={(v) => onCommit(row, c, v)}
                         onBlurred={() => setEditing(undefined)}
                         onLeave={() => {
@@ -122,7 +136,7 @@ export function BindingsGrid({ device, rows, columns, cellOf, openCount, read, c
                           cellAt(rows.indexOf(row), cols.indexOf(c.key))?.focus();
                         }}
                       />
-                    ) : <BindingCell cell={cell} details={c.fields.slice(1).map((f) => read(row, c, f.key)).filter(Boolean)} />}
+                    ) : <BindingCell cell={cell} details={c.details.map((f) => read(row, c, f)).filter(Boolean)} />}
                   </td>
                 );
               })}
