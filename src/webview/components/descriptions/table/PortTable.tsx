@@ -1,0 +1,204 @@
+import { useDeferredValue, useMemo, useState } from 'react';
+import { created, takesWords, type Place } from '../../../lib/descriptions/entry';
+import { asksByteOrder } from '../../../lib/descriptions/frameEntry';
+import { kinds, pastedRows, readPaste, type Kind } from '../../../lib/descriptions/table/paste';
+import { enterRows, fill, fromOtherPorts, rowsEdit, typeOfCell, type Cells, type Col, type TableRow, type TableSettings } from '../../../lib/descriptions/table/rows';
+import { NEW_SUBSYSTEM } from '../../../lib/editMessage';
+import { trialIds } from '../../../lib/instances/sharedEdit';
+import type { Edited, InstanceDesign, NewId } from '../../../lib/instances/types';
+import { definitionRevision, interfaceRevision } from '../../../lib/instances/values';
+import type { InstanceView } from '../../../lib/instances/view';
+import { isNumeric } from '../../../lib/newSignal';
+import { applied } from '../../../lib/openEdits';
+import { plural, signalById } from '../../../lib/routing';
+import { Problems } from '../../instances/Revisions';
+import { SharedEdit } from '../../instances/SharedEdit';
+import { Editing } from '../../readOnly/Editing';
+import { useUnapplied } from '../../Unapplied';
+import { ENTRY_EDIT, firstMessage } from '../EntryForm';
+import { Grid, type GridColumn, type GridRow } from './Grid';
+
+const WORD: [Col, string, number?][] = [['label', 'Label', 6], ['sdi', 'SDI', 14], ['ssm', 'SSM', 20], ['first', 'First bit', 4], ['last', 'Last bit', 4], ['scale', 'Scale', 9], ['rate', 'Rate (Hz)', 5]];
+const FRAME: [Col, string, number?][] = [['address', 'ID', 8], ['start', 'Start bit', 4], ['width', 'Length', 4], ['scale', 'Scale', 9], ['offset', 'Offset', 7], ['rate', 'Rate (Hz)', 5]];
+const NEW: [Col, string, number?][] = [['name', 'Name', 20], ['type', 'Type'], ['unit', 'Unit', 6], ['min', 'Minimum', 8], ['max', 'Maximum', 8], ['values', 'Values', 16]];
+const TYPES: [string, string][] = [['float', 'Float'], ['uint', 'Unsigned'], ['bool', 'Bool'], ['enum', 'Enum']];
+
+/** A name that code takes, for a new message. It is in its box, to be changed. */
+const nameFrom = (text: string) => text.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
+/**
+ * The words or frames of many signals on one port, in one table: those that another port sends already, or rows that are
+ * pasted from a supplier's table. Save makes all of them as one edit.
+ */
+export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
+  view: InstanceView; place: Place;
+  /** Opened to paste into: only what is pasted makes rows. */
+  paste: boolean;
+  onClose: () => void; onDone: (said: string) => void;
+}) {
+  const { design: d, project } = view;
+  const words = takesWords(place.port);
+  const revision = place.revisionId ? interfaceRevision(d, place.revisionId) : undefined;
+  const [typed, setTyped] = useState<Record<string, Cells>>({});
+  const [off, setOff] = useState<string[]>([]);
+  const [text, setText] = useState('');
+  const [mapped, setMapped] = useState<Record<number, Kind>>({});
+  const [box, setBox] = useState(pasting);
+  const [tried, setTried] = useState(false);
+  const [preview, setPreview] = useState<{ of: string; at: typeof project; edit: (d: InstanceDesign, newId: NewId) => Edited }>();
+  const [failed, setFailed] = useState<string[]>([]);
+  const outputs = revision?.outputs ?? [];
+  const [settings, setSettings] = useState<TableSettings>(() => {
+    const first = firstMessage({ view, place });
+    const output = first.output || outputs.find((o) => o.ports.includes(place.port.id))?.id || outputs[0]?.id || '';
+    return { bytes: '8', byteOrder: 'little', message: { ...first, output, name: nameFrom(place.type.name) } };
+  });
+  const elsewhere = useMemo(() => (revision ? fromOtherPorts(project, d, revision, place.port) : []), [project, d, revision, place.port]);
+  const read = useMemo(() => {
+    const got = readPaste(text, words);
+    return { ...got, columns: got.columns.map((k, i) => mapped[i] ?? k) };
+  }, [text, words, mapped]);
+  const rows = useMemo<TableRow[]>(() => {
+    const all = text ? pastedRows(project, read, elsewhere, '') : elsewhere;
+    // A new signal goes into the chosen message, and so does one that the description does not send yet.
+    const sentBy = (id: string) => outputs.find((o) => definitionRevision(d, o.definition)?.signalIds.includes(id))?.id;
+    return (pasting ? all.filter((x) => x.given) : all).map((x) => (x.key.startsWith('paste') ? { ...x, output: (x.signalId && sentBy(x.signalId)) || settings.message.output } : x));
+  }, [project, d, read, text, elsewhere, pasting, outputs, settings.message.output]);
+  const on = (key: string) => !off.includes(key);
+  const filled = useMemo(() => fill(project, d, place, rows, typed, on), [project, d, place, rows, typed, off]);
+  // Judged behind the typing, which a long table would otherwise hold up.
+  const input = useMemo(() => ({ rows, filled, settings, off }), [rows, filled, settings, off]);
+  const judged = useDeferredValue(input);
+  const trial = useMemo(() => enterRows(project, d, place, judged.rows, judged.filled, judged.settings, (key) => !judged.off.includes(key), trialIds()), [project, d, place, judged]);
+  const changed = !!Object.keys(typed).length || !!text;
+  useUnapplied(ENTRY_EDIT, `${words ? 'Words' : 'Frames'} on ${place.port.id}`, changed, onClose);
+
+  const ticked = rows.filter((x) => on(x.key));
+  const fresh = rows.some((x) => !x.signalId);
+  const newMessage = ticked.some((x) => !x.output);
+  const installed = d.devices.filter((y) => y.interfaceRevision !== undefined && y.interfaceRevision === place.revisionId).length;
+  const at = new Map(rows.map((x, i) => [x.key, i]));
+  const columns: GridColumn<Col>[] = [...(fresh ? NEW : []), ...(words ? WORD : FRAME)].map(([key, label, width]) => ({ key, label, width, ...(key === 'type' ? { options: TYPES } : {}) }));
+  const shownProblem = (row: TableRow, col: Col, value: string) => (tried || value !== '' ? trial.problems[row.key]?.[col] : undefined);
+  const gridRows: GridRow[] = rows.map((row, i) => {
+    const signal = row.signalId ? signalById(project, row.signalId) : undefined;
+    const problems = trial.problems[row.key];
+    const unplaced = problems && Object.entries(problems).filter(([k]) => k === 'row' || !columns.some((c) => c.key === k)).map(([, v]) => v).join(' ');
+    return {
+      key: row.key, name: signal?.name ?? filled[i].cells.name ?? 'the new signal', on: on(row.key),
+      head: signal ? signal.name : <span className="muted">New signal</span>,
+      ...(tried && unplaced ? { problem: unplaced } : {}),
+    };
+  });
+  const cell = (g: GridRow, col: Col) => {
+    const i = at.get(g.key)!;
+    const row = rows[i];
+    const { cells, joins } = filled[i];
+    const s = row.signalId ? signalById(project, row.signalId) : undefined;
+    const type = s?.type ?? typeOfCell(cells.type);
+    const value = cells[col] ?? (col === 'type' ? type : '');
+    const none = (why: string) => ({ value: '', text: why });
+    if (row.kind === 'send') return none(col === (words ? 'label' : 'address') ? 'Sent in a word already' : '');
+    if (s && NEW.some(([k]) => k === col)) return none('');
+    if (!isNumeric(type) && ['unit', 'min', 'max', 'scale', 'offset'].includes(col)) return none('');
+    if (type !== 'enum' && col === 'values') return none('');
+    if (joins && !value && ['sdi', 'ssm', 'rate'].includes(col)) return none('As the word');
+    if (words && col === 'last' && isNumeric(type)) return none('28');
+    return { value, problem: on(row.key) ? shownProblem(row, col, value) : undefined };
+  };
+
+  const save = () => {
+    setTried(true);
+    if (enterRows(project, d, place, rows, filled, settings, on, trialIds()).result.problems.length) return;
+    const edit = rowsEdit(project, place, rows, typed, settings, on);
+    if (installed) return setPreview({ of: now, at: project, edit });
+    const result = view.run(edit);
+    setFailed(result.problems);
+    if (!result.problems.length) done();
+  };
+  const done = () => { applied(ENTRY_EDIT); onDone(`Added ${plural(ticked.length, 'signal')} on ${place.port.id}. Undo takes it back.`); };
+  const now = JSON.stringify([typed, off, text, mapped, settings]);
+  const will = trial.result.problems.length ? [] : created(d, trial.result.design);
+  const bad = Object.keys(trial.problems);
+  const message = (change: Partial<TableSettings['message']>) => setSettings({ ...settings, message: { ...settings.message, ...change } });
+  const title = `${words ? 'Words' : 'Frames'} on ${place.port.id}`;
+  return (
+    <section className="panel stack" aria-label={title} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onClose(); }}>
+      <div className="panel-head"><h2>{title}</h2><span className="note">{pasting ? 'From a pasted table' : 'For the signals that another port sends'}</span></div>
+      <Editing><div className="stack">
+        {box ? (
+          <label className="field tbl-paste"><span>Paste rows from a spreadsheet or a PDF</span>
+            <textarea rows={text ? 2 : 6} autoFocus value={text} onChange={(e) => { setText(e.target.value); setMapped({}); }} />
+          </label>
+        ) : <div className="row"><button type="button" className="btn" onClick={() => setBox(true)}>Paste rows</button></div>}
+        {read.rows.length > 0 && (
+          <div className="scroll-x">
+            <table className="t tbl tbl-mapping" aria-label="Pasted columns">
+              <tbody><tr>
+                {read.columns.map((k, i) => (
+                  <td key={i}>
+                    <select aria-label={`Column ${i + 1}${read.heading?.[i] ? `, ${read.heading[i]}` : ''}`} value={k} onChange={(e) => setMapped({ ...mapped, [i]: e.target.value as Kind })}>
+                      {kinds(words).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+                    </select>
+                    <div className="muted">{read.rows[0][i]}</div>
+                  </td>
+                ))}
+              </tr></tbody>
+            </table>
+          </div>
+        )}
+        {!words && rows.length > 0 && (
+          <div className="row">
+            <label className="field"><span>Frame length (bytes)</span><input style={{ width: '6ch' }} value={settings.bytes} onChange={(e) => setSettings({ ...settings, bytes: e.target.value })} /></label>
+            {asksByteOrder(place.port) && <label className="field"><span>Byte order</span>
+              <select value={settings.byteOrder} onChange={(e) => setSettings({ ...settings, byteOrder: e.target.value as TableSettings['byteOrder'] })}><option value="little">Little-endian</option><option value="big">Big-endian</option></select>
+            </label>}
+          </div>
+        )}
+        {(fresh || newMessage) && (
+          <div className="row">
+            <label className="field"><span>New signals go into</span>
+              <select value={settings.message.output} onChange={(e) => message({ output: e.target.value })}>
+                <option value="">New message</option>
+                {outputs.map((o) => <option key={o.id} value={o.id}>{definitionRevision(d, o.definition)?.name ?? o.definition}</option>)}
+              </select>
+            </label>
+            {newMessage && <>
+              <label className="field"><span>Name of the new message</span><input aria-invalid={!!trial.message.messageName} value={settings.message.name} onChange={(e) => message({ name: e.target.value })} />{trial.message.messageName && <span className="error" role="alert">{trial.message.messageName}</span>}</label>
+              {project.subsystems.length > 0 && <label className="field"><span>Subsystem</span>
+                <select aria-invalid={tried && !!trial.message.subsystem} value={settings.message.subsystem} onChange={(e) => message({ subsystem: e.target.value })}>
+                  <option value="">Choose a subsystem</option>
+                  {project.subsystems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  <option value={NEW_SUBSYSTEM}>New subsystem</option>
+                </select>
+              </label>}
+              {settings.message.subsystem === NEW_SUBSYSTEM && <label className="field"><span>Name of the new subsystem</span><input aria-invalid={tried && !!trial.message.newSubsystem} value={settings.message.newSubsystem} onChange={(e) => message({ newSubsystem: e.target.value })} />{tried && trial.message.newSubsystem && <span className="error" role="alert">{trial.message.newSubsystem}</span>}</label>}
+            </>}
+          </div>
+        )}
+        {rows.length > 0 && (
+          <Grid
+            label={title} first="Signal" columns={columns} rows={gridRows} cell={cell}
+            onChange={(edits) => setTyped((was) => edits.reduce((next, e) => ({ ...next, [e.row]: { ...next[e.row], [e.col]: e.value } }), was))}
+            onTick={(key, keep) => setOff((was) => (keep ? was.filter((x) => x !== key) : [...new Set([...was, key])]))}
+            // A label of three digits is complete, so the next row follows.
+            done={(col, value, was) => col === 'label' && value.length === 3 && was.length === 2}
+          />
+        )}
+        {will.length > 0 && <details><summary>Will be created: {plural(will.length, 'item')}</summary><ul className="edit-list">{will.map((y) => <li key={y}>{y}</li>)}</ul></details>}
+      </div></Editing>
+      {preview?.of === now && preview.at === project && place.revisionId && <SharedEdit view={view} revisionId={place.revisionId} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={done} />}
+      <Problems title="Nothing was changed" problems={failed} />
+      {tried && bad.length > 0 && (
+        <div className="row">
+          <p className="error" role="status">Not saved. {plural(bad.length, 'row has', 'rows have')} a problem.</p>
+          <button type="button" className="btn" onClick={() => setOff((was) => [...was, ...bad])}>Leave these rows out</button>
+        </div>
+      )}
+      <div className="row">
+        <Editing><button type="button" className="btn primary" disabled={!ticked.length} onClick={save}>Save {plural(ticked.length, 'signal')}</button></Editing>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+      </div>
+    </section>
+  );
+}

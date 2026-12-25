@@ -1,0 +1,8 @@
+.tbl th, .tbl td { padding: 4px 6px; }
+.tbl input:not([type='checkbox']) { max-width: 100%; }
+.tbl select { min-width: 0; }
+.tbl-taken { background: var(--selected); }
+.tbl-off > th, .tbl-off > td { opacity: 0.6; }
+.tbl-why { max-width: 24ch; font-size: 12px; }
+.tbl-paste textarea { width: 100%; font-family: var(--mono, monospace); }
+.tbl-mapping td { vertical-align: top; }
