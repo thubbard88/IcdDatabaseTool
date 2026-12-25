@@ -23,6 +23,7 @@
 - Reports count the changed items as Changes does.
 - **An interface can go to another project as a library package**, with its messages, signals and LRU types. **Export** on a released revision on Devices writes the file, and **Import package** reads it, after showing what it would do. A new version is added beside the old one, and no LRU moves to it by itself. See [docs/design/supplier-libraries.md](docs/design/supplier-libraries.md).
 - **A frame names only the LRUs that send it on its bus.** Buses, Topology, Timing and the frame on Messages also named an LRU that publishes the same message on another bus only. The load was not affected: it counted only those that can send.
+- **A generated requirement to transmit on a bus goes to the LRUs that can send there.** This changes the text and the allocation of the low-level requirements to transmit, place and encode a signal on a bus, and only where a message has several publishers and some of them cannot send on that bus. They were named too, which was wrong. While nobody can send there, the requirement stays with whoever publishes the message, and Checks says that they cannot transmit. IDs and links stay. A release has no such message, as several publishers are an error, so its texts stay too.
 
 **LRUs that are there more than once**
 
