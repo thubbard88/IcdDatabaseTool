@@ -23,17 +23,18 @@ function Action({ name, why, tip, onDo, primary, children }: { name: string; why
   );
 }
 
-/** The whole of it, never cut short: two folders can end in the same name. */
+/** The whole of it. Where there is no room the bar cuts the part around the name, as two folders can end in the same one: Details and the tip have it all. */
 function Place({ source: { folder, name, preview } }: { source: Source }) {
   if (preview) return <>Sample data, not saved</>;
   if (!folder) return <strong>No folder selected</strong>;
   // A path ends in the name, a database label starts with it.
   const at = name ? (folder.startsWith(name) ? 0 : folder.lastIndexOf(name)) : -1;
-  return at < 0 ? <>{folder}</> : <>{folder.slice(0, at)}<strong>{name}</strong>{folder.slice(at + name!.length)}</>;
+  const rest = (text: string) => text && <span className="savebar-rest">{text}</span>;
+  return at < 0 ? <>{rest(folder)}</> : <>{rest(folder.slice(0, at))}<strong>{name}</strong>{rest(folder.slice(at + name!.length))}</>;
 }
 
-/** Which project this is, where Save writes, what is unsaved, and Undo, Discard changes and Save for all of it. Shown on every screen. */
-export function SaveBar() {
+/** After where the open page is, which `children` say: which project this is, where Save writes, what is unsaved, and Undo, Discard changes and Save for all of it. Shown on every screen. */
+export function SaveBar({ children }: { children?: ReactNode }) {
   const { project, dirty, edits, undo, discard, save, chooseFolder, setName, notice, source, saving, failed, blocked, conflicts, opening } = useProject();
   const [open, setOpen] = useState(false);
   /** The opening of the project that the question is about. */
@@ -97,14 +98,15 @@ export function SaveBar() {
     <>
     <div ref={bar} className={'savebar' + (dirty ? ' dirty' : '')} role="region" aria-label="Project and unsaved changes">
       <div className="savebar-row">
+        {children}
         <div className="savebar-info">
           <span role="status" className={dirty ? 'warn' : 'muted'}>
             {saving ? 'Saving…' : dirty ? `Unsaved changes${edits ? ` · ${plural(edits, 'edit')}` : ''}` : 'No unsaved changes'}
           </span>
           {blocked && <button type="button" className="btn savebar-conflicts" onClick={toConflicts}>{plural(conflicts.length, 'conflict')} to settle</button>}
           {trouble && <span className="error" role="status">{trouble}</span>}
-          {source.unchecked && !trouble && <span role="status" className="warn">Checking the folder. This is how it was last time</span>}
-          <span className="savebar-place" aria-live="polite"><span className="sr-only">Project: </span><Place source={source} />{!source.preview && source.folder && !source.stored && <span className="muted"> (nothing stored yet)</span>}</span>
+          {source.unchecked && !trouble && <span role="status" className="warn">Checking the folder<span className="long">. This is how it was last time</span></span>}
+          <span className="savebar-place" aria-live="polite" title={source.folder}><span className="sr-only">Project: </span><Place source={source} />{!source.preview && source.folder && !source.stored && <span className="muted"> (nothing stored yet)</span>}</span>
           <Stopped what="The number of changes" of={[project]} instead={<Go to="changes">Review changes</Go>}><NotCommittedLink /></Stopped>
           <span className="savebar-more muted">{revision} · {project.baselineLabel}</span>
         </div>

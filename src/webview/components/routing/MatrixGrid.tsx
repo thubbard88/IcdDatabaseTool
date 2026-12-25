@@ -296,7 +296,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, detailed, selec
     // Drawn within the same frame, or a fast scroll shows empty space.
     <div className="matrix-box" data-scroll="matrix" ref={box} onScroll={() => flushSync(look)} style={{ scrollPadding: `${HEAD}px 0 16px ${names}px` }}>
       <table
-        className="t matrix" role="grid" aria-label="Publish / subscribe matrix" aria-describedby={describedBy} data-compact={whole ? undefined : ''} data-dense={detailed ? undefined : ''}
+        className="t matrix" role="grid" aria-label="Who sends and who receives" aria-describedby={describedBy} data-compact={whole ? undefined : ''} data-dense={detailed ? undefined : ''}
         aria-readonly={!editing} aria-multiselectable={editing}
         aria-rowcount={(items.length || 1) + 1} aria-colcount={across.length + 1} style={{ width: names + across.length * COL + rest, minWidth: '100%' }} onKeyDown={onKeyDown} onFocus={onFocus}
       >
@@ -308,7 +308,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, detailed, selec
         </colgroup>
         <thead>
           <tr aria-rowindex={1} style={{ height: HEAD }}>
-            <th scope="col" {...place(-1, -1)} tabIndex={stop(-1, -1)}>{transposed ? 'Device' : 'Logical message'}</th>
+            <th scope="col" {...place(-1, -1)} tabIndex={stop(-1, -1)}>{transposed ? 'LRU' : 'Logical message'}</th>
             {draw((x, c) => (
               <th key={x.id} scope="col" title={x.title} className={isLit(x) ? 'lit' : undefined} {...place(-1, c)}>
                 {link(x, stop(-1, c))}

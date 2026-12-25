@@ -105,7 +105,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
             });
           }}
         >
-          {messageReferences(p, m.id).length > 0 && sender && <p>To take {sender} out of the project as well, <Go to="devices" param={p.devices.find((d) => d.id === sender)?.uid ?? sender} target={{ show: 'delete' }}>delete {sender}</Go>. Its messages, their transmissions and routes go with it in one step, after a review.</p>}
+          {messageReferences(p, m.id).length > 0 && sender && <p>To take {sender} out of the project as well, <Go to="devices" param={p.devices.find((d) => d.id === sender)?.uid ?? sender} target={{ show: 'delete' }}>delete {sender}</Go>. Its messages, their frames and routes go with it in one step, after a review.</p>}
           {messageReferences(p, m.id).length === 0 && (
             <ul className="edit-list">
               <li>{m.signalIds.length ? `Its ${plural(m.signalIds.length, 'signal')} ${m.signalIds.length === 1 ? 'stays' : 'stay'} in the catalogue.` : 'It holds no signals.'}</li>
@@ -299,14 +299,14 @@ function Subsystems({ onClose }: { onClose: () => void }) {
                           </>
                         ) : s.name}
                       </th>
-                      <td>{plural(messages, 'message')}{devices > 0 && `, ${plural(devices, 'device')}`}</td>
+                      <td>{plural(messages, 'message')}{devices > 0 && `, ${plural(devices, 'LRU')}`}</td>
                       <td>
                         <div className="row">
                           {mine ? <><button type="button" className="btn" onClick={rename}>Apply name</button><button type="button" className="btn" onClick={() => back(s.id)}>Cancel</button></> : (
                             <>
                               <button type="button" className="btn" data-rename={s.id} aria-label={`Rename ${s.name}`} onClick={() => { setProblem(undefined); setEditing({ id: s.id, name: s.name }); }}>Rename</button>
                               <button
-                                type="button" className="btn" aria-label={`Delete ${s.name}`} disabled={messages + devices > 0} title={messages ? 'Move its messages to another subsystem first' : devices ? 'Give its devices another subsystem on Devices first' : undefined}
+                                type="button" className="btn" aria-label={`Delete ${s.name}`} disabled={messages + devices > 0} title={messages ? 'Move its messages to another subsystem first' : devices ? 'Give its LRUs another subsystem on the LRUs screen first' : undefined}
                                 onClick={() => { update((q) => deleteSubsystem(q, s.id)); box.current?.querySelector<HTMLElement>('form input')?.focus(); }}
                               >
                                 Delete

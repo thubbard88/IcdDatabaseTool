@@ -19,7 +19,7 @@ import { askForDatabase, connectTo, databaseLocation, type Questions, type Surro
 import { dataFolder } from './dataFolder';
 import { Find, type Shown } from './find';
 import { pick } from './picker';
-import type { Place } from './objectIndex';
+import type { Place } from '../webview/lib/objectIndex';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import { nameProblem } from '../webview/lib/people';

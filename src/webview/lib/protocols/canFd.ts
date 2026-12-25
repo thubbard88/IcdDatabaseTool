@@ -61,7 +61,7 @@ export const canFd: CompleteEntry = {
     settings: [
       { label: 'Bit rate', initial: '500 kbit/s', reader: speed('Enter a speed, for example 500 kbit/s.'),
         help: {
-          text: 'The speed of the start and end of every frame, where the devices decide who sends next.',
+          text: 'The speed of the start and end of every frame, where the LRUs decide who sends next.',
           affects: LOAD,
           changes: 'Load and transmission time, together with the data bit rate. Checks compare it with the rates each connected port supports.',
         },
@@ -111,6 +111,7 @@ export const canFd: CompleteEntry = {
   delay: can.delay,
   assumption: (bus) => `Assumes ISO CAN FD frames with ${idText(bus)}, the most stuff bits a frame can need, and every frame switching to the data bit rate.`,
   singleTransmitter: false,
+  schedule: undefined,
   packing: { style: 'bits', note: 'Intel byte order; bit 0 is the least significant bit of byte 0. CAN FD has only some payload lengths, so the end of a frame can be spare.' },
   drawing: { layout: bitLayout },
   ports: { accepts: (protocol, variant) => protocol === 'CAN' && namesFd(variant) },

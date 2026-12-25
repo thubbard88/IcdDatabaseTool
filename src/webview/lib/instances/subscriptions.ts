@@ -22,7 +22,7 @@ export function subscriptionProblems(d: InstanceDesign, x: NewSubscription, inst
   const name = deviceName(d, x.device);
   if (m.publisher === x.device || m.publishersToSettle?.includes(x.device)) return [`${name} publishes ${messageLabel(d, m)} itself.`];
   const others = d.subscriptions.filter((s) => s.device === x.device && s.id !== instead);
-  if (others.some((s) => s.messageId === x.messageId)) return [`${name} subscribes to ${messageLabel(d, m)} already.`];
+  if (others.some((s) => s.messageId === x.messageId)) return [`${name} is a receiver of ${messageLabel(d, m)} already.`];
   if (!interfaceRevision(d, device.interfaceRevision)) return x.input === undefined ? [] : [`${name} has no interface, so it has no inputs.`];
   const input = inputsOf(d, x.device).find((i) => i.id === x.input);
   if (!input) return [`Choose the input of ${name} that reads it.`];

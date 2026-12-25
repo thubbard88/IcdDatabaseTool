@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { actionFor } from '../src/extension/explorerActions';
 import { recordsOf as recordsIn } from '../src/extension/explorerFindings';
 import { EMPTY, pin, readMemory } from '../src/extension/explorerMemory';
-import { objectIndex, type Entry } from '../src/extension/objectIndex';
+import { objectIndex, type Entry } from '../src/webview/lib/objectIndex';
 import { sidebarTree, type Node } from '../src/extension/sidebarTree';
 import type { Finding, ScreenId } from '../src/webview/lib/checks';
 import { toInstances } from '../src/webview/lib/instances/form';
@@ -115,7 +115,7 @@ describe('links to shared records', () => {
   it('are made from an ID, and say where they lead', () => {
     expect(addressOf(p, 'messages', 'ICD-DEF-0001-R1')).toEqual({ target: { definition: 'ICD-DEF-0001', revision: 'ICD-DEF-0001-R1' } });
     expect(addressOf(p, 'devices', 'ICD-IFC-0002')).toEqual({ target: { interface: 'ICD-IFC-0002' } });
-    expect(placeText(p, { screen: 'devices', target: { interface: 'ICD-IFC-0001' } })).toBe('Device catalogue › ADC-500 air data 1.2');
+    expect(placeText(p, { screen: 'devices', target: { interface: 'ICD-IFC-0001' } })).toBe('LRU catalogue › ADC-500 air data 1.2');
     expect(placeText(p, { screen: 'messages', param: 'ICD-MSG-0203' })).toBe('Messages › ADC-R.AirData_Status');
   });
   it('name a message that nobody publishes by its ID', () => {

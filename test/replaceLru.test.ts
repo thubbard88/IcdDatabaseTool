@@ -83,7 +83,7 @@ describe('which port a connection gets', () => {
     expect(texts(p, twice).filter((x) => /A port can be used once/.test(x))).toHaveLength(2);
     expect(applyReplacement(true, p, twice)).toMatchObject({ ok: false, why: 'blocked' });
   });
-  it('reads what an untyped device needs from its messages', () => {
+  it('reads what an untyped LRU needs from its messages', () => {
     const typed = base(typeWith(can('OUT', { direction: 'Transmit' }), tx));
     const p = { ...typed, devices: typed.devices.map((d) => (d.id === 'ADC-1' ? { ...d, typeId: undefined, ports: d.ports.map(({ portId: _p, ...x }) => x) } : d)) };
     expect(state(p, start(p), 'CAN1').options[0].why).toBeUndefined();
@@ -91,7 +91,7 @@ describe('which port a connection gets', () => {
 });
 
 describe('a drop-in replacement', () => {
-  it('keeps the device, its references and its requirement IDs, and is the same after saving and opening', () => {
+  it('keeps the LRU, its references and its requirement IDs, and is the same after saving and opening', () => {
     const p = base();
     const uid = adc(p).uid!;
     const q = apply(p, placed(p, start(p), BOTH));
@@ -110,7 +110,7 @@ describe('a drop-in replacement', () => {
     apply(p, placed(p, start(p), BOTH));
     expect(p).toEqual(before);
   });
-  it('does not touch another device of the old type', () => {
+  it('does not touch another LRU of the old type', () => {
     const p = saveType(hardware(), { ...FULL, ports: [can('X1'), can('X2')] });
     const fcc = p.devices.find((d) => d.id === 'FCC-B')!;
     const d: ReplaceDraft = { ...withType(newReplacement(p, { device: fcc.uid }), 'ICD-LRU-0090'), identity: 'keep' };
@@ -213,7 +213,7 @@ describe('sampling and what was recorded', () => {
   });
 });
 
-describe('a new device in the same place', () => {
+describe('a new LRU in the same place', () => {
   const p = base();
   const old = adc(p);
   const d = placed(p, start(p, { identity: 'new', device: { name: 'ADC-9', title: 'Mark two' } }), BOTH);
@@ -232,7 +232,7 @@ describe('a new device in the same place', () => {
     expect(again.roles).toEqual(q.roles);
     expect(referenceProblems(again)).toEqual(referenceProblems(reopened(p)));
   });
-  it('has requirement IDs of its own, and those of other devices stay', () => {
+  it('has requirement IDs of its own, and those of other LRUs stay', () => {
     const [was, now] = [p, apply(p, d)].map((x) => projectRequirements(x).map((r) => r.id));
     expect(now.some((id) => id.includes('ADC-1'))).toBe(false);
     expect(was.filter((id) => !id.includes('ADC-1')).every((id) => now.includes(id))).toBe(true);
@@ -260,17 +260,17 @@ describe('when the project changes', () => {
     const q = setDeviceSampling(p, 'ADC-1', { rateHz: 40 });
     expect(texts(q, rebaseReplacement(q, d).draft)).toEqual(['Look over the values and records for the new hardware, then confirm it.']);
   });
-  it('does not fall over when the device is gone', () => {
+  it('does not fall over when the LRU is gone', () => {
     const d = placed(p, start(p), BOTH);
     const q = { ...p, devices: p.devices.filter((x) => x.id !== 'ADC-1') };
-    expect(texts(q, rebaseReplacement(q, d).draft)).toEqual(['The device to replace is no longer in the project. Choose another.']);
+    expect(texts(q, rebaseReplacement(q, d).draft)).toEqual(['The LRU to replace is no longer in the project. Choose another.']);
     expect(applyReplacement(true, q, d)).toMatchObject({ ok: false });
   });
 });
 
-it('refuses the type the device has already, unless a new device comes', () => {
+it('refuses the type the LRU has already, unless a new LRU comes', () => {
   const p = hardware();
   const d = { ...withType(newReplacement(p, { device: adc(p).uid }), ADC.id), identity: 'keep' as const };
-  expect(texts(p, d)[0]).toMatch(/is an installation of that type already/);
+  expect(texts(p, d)[0]).toMatch(/is of that type already/);
   expect(texts(p, { ...d, identity: 'new', device: { name: 'ADC-9', title: '' } }).join()).not.toMatch(/already/);
 });

@@ -20,7 +20,7 @@ export function HardwareStep({ base, draft, edit, problems, go }: StepProps & { 
         : (
           <Panel title={`Ports of ${type.name}`} note="The replacement">
             <PortList ports={type.ports} />
-            <p className="as-hint as-gap">Does this hardware differ? The type is used as it is, because other devices can share it.</p>
+            <p className="as-hint as-gap">Does this hardware differ? The type is used as it is, because other LRUs can share it.</p>
             <button type="button" className="btn" style={{ marginTop: 6 }} onClick={() => { edit((d) => withTypeCopy(d, type)); go(1); }}>Define a new type from this one</button>
           </Panel>
         )}

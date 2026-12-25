@@ -44,7 +44,7 @@ describe('removing the realization of an analog link', () => {
 
   it('is asked in words that fit, and done', () => {
     open(`#/messages/${M}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove realization' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Take off / }));
     const dialog = screen.getByRole('alertdialog');
     expect(dialog.textContent).toContain(`1 analog channel, with every figure stated for it: ${surfaceSignal.name} (${A})`);
     expect(dialog.textContent).toContain(`${R} and its channel ID are never used again.`);

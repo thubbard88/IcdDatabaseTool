@@ -16,6 +16,7 @@ import type { Project } from '../src/webview/model/types';
 import { beforeAnalog } from './analogFixture';
 import { named } from '../src/storage/names';
 import { jsonRepository } from './present';
+import { openScreen } from './bar';
 
 /** The sample without its analog links, which use the last pins of J4 on FCC-A. */
 const p = beforeAnalog();
@@ -256,7 +257,7 @@ describe('deleting', () => {
       devices: p.devices.map((d) => (d.id === 'DCU' ? { ...d, ports: [...d.ports, { name: 'DI1', bus: 'DISC-J4' }] } : d)),
       connectors: [...p.connectors, { dev: 'DCU', ref: 'J1', type: 'DE-9', gender: 'pin', pins: { '1': ['X', 'DISC-J4', 'In', '', ''] } }],
     };
-    expect(removal(q, 'DISC-J4')!.inUse).toEqual(['1 realization on it: ICD-PHY-0900', 'a port on DCU', '1 pin on other LRUs: DCU J1-1']);
+    expect(removal(q, 'DISC-J4')!.inUse).toEqual(['1 message on it: ICD-PHY-0900', 'a port on DCU', '1 pin on other LRUs: DCU J1-1']);
     expect(removeDiscrete(q, 'DISC-J4')).toBe(q);
   });
 });
@@ -324,7 +325,7 @@ describe('the form on Discretes', () => {
       rmSync(dir, { recursive: true });
     }
 
-    fireEvent.click(screen.getByRole('link', { name: 'Changes' }));
+    openScreen('Changes');
     expect(screen.getAllByText('DISC-A').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
     expect(now.project).toBe(p);

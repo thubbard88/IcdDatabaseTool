@@ -1,13 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App, Shell } from '../src/webview/App';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import { NAV, SCREENS } from '../src/webview/lib/router';
+import { SCREENS } from '../src/webview/lib/screens';
+import { openScreen } from './bar';
 
 describe('App', () => {
-  it.each(SCREENS)('renders the $label screen without errors', ({ id }) => {
-    const label = NAV.find((n) => n.id === id || n.also?.includes(id))!.label;
+  it.each(SCREENS)('renders the $label screen without errors', ({ id, label }) => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     window.location.hash = `#/${id}`;
     const { container } = render(<App />);
@@ -30,7 +30,7 @@ describe('App', () => {
   it('switches screens when a nav link is clicked', () => {
     window.location.hash = '#/messages';
     render(<App />);
-    fireEvent.click(screen.getAllByRole('link', { name: 'Timing' })[0]);
+    openScreen('Timing');
     expect(screen.getAllByRole('link', { name: 'Timing', current: 'page' })[0]).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).not.toBe('AirData_Status');
   });
@@ -39,10 +39,10 @@ describe('App', () => {
     vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: () => {} }));
     window.location.hash = '#/messages';
     render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>);
-    fireEvent.click(screen.getByRole('link', { name: 'Buses' }));
+    openScreen('Buses');
     expect(window.location.hash).toBe('#/messages');
     expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Signals' }));
+    openScreen('Signals');
     expect(screen.getByRole('link', { name: 'Signals', current: 'page' })).toBeTruthy();
     vi.unstubAllGlobals();
   });

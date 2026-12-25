@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Disposition, Project } from '../../model/types';
 import type { Finding, FindingTarget } from '../../lib/checks';
-import { screenLabel, signedBy } from '../../lib/dispositions';
+import { signedBy } from '../../lib/dispositions';
+import { screenLabel } from '../../lib/screens';
 import { beginFix } from '../../lib/fixLatencySession';
 import { Go } from '../../lib/router';
 import { missingParts } from '../../lib/targets';
@@ -47,21 +48,21 @@ export function Inspector({ project, finding: f, earlier, reviewed, onLeave, onD
   if (!f) {
     return (
       <section aria-label="Finding details">
-        <Panel title="Finding details"><p className="muted" style={{ fontSize: 13 }}>Select a finding to see its values, the devices it affects and where to fix it.</p></Panel>
+        <Panel title="Finding details"><p className="muted" style={{ fontSize: 13 }}>Select a finding to see its values, the LRUs it affects and where to fix it.</p></Panel>
       </section>
     );
   }
   const several = f.targets.length > 1;
   return (
     <section aria-label="Finding details">
-      <Panel title="Finding details" note={reviewed ? 'Reviewed, still open' : 'Open'}>
+      <Panel title="Finding details" note={reviewed ? 'Looked at, still open' : 'Open'}>
         <div className="stack" style={{ fontSize: 13 }}>
           <div className="row"><Level level={f.level} /><strong style={{ overflowWrap: 'anywhere' }}>{f.item}</strong>{f.record && <span className="mono muted">{f.record}</span>}</div>
           <p>{f.text}</p>
           <dl className="kv">
             {f.actual !== undefined && <div><dt>Found</dt><dd className={f.level === 'Error' ? 'error' : undefined}>{f.actual}</dd></div>}
             {f.expected !== undefined && <div><dt>Expected</dt><dd>{f.expected}</dd></div>}
-            <div><dt>Affected devices</dt><dd>{f.devices.length ? f.devices.join(', ') : 'None named by this rule'}</dd></div>
+            <div><dt>Affected LRUs</dt><dd>{f.devices.length ? f.devices.join(', ') : 'None named by this rule'}</dd></div>
           </dl>
           {earlier && (
             <div className="callout warn">

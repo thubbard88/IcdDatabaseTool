@@ -10,6 +10,7 @@ import type { Project } from '../src/webview/model/types';
 import { designOf } from '../src/storage/migrate';
 import { Changes } from '../src/webview/screens/Changes';
 import { fromFiles, toFiles, byHand } from './present';
+import { openScreen } from './bar';
 
 /** The sample with nothing pending. */
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };
@@ -178,7 +179,7 @@ describe('Changes screen', () => {
     fireEvent.click(within(list()).getByRole('button', { name: /FCC_ModeCmd/ }));
     fireEvent.click(screen.getAllByRole('link', { name: 'EICAS' })[0]);
     expect(screen.queryByRole('group', { name: 'Changed items' })).toBeNull();
-    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Changes' }));
+    openScreen('Changes');
     expect(within(list()).getByRole('button', { name: /FCC_ModeCmd/ }).getAttribute('aria-pressed')).toBe('true');
     expect((screen.getByRole('checkbox', { name: 'Include Routing Crew_Alerts' }) as HTMLInputElement).checked).toBe(false);
   });

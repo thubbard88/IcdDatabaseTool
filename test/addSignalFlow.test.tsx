@@ -163,7 +163,7 @@ describe('hardware that is missing', () => {
     press('Stage and return');
     // The port says nothing about what it can do, so the route is still not known.
     expect(badge('HMU-1')).toBe('Definition missing');
-    fireEvent.click(route('HMU-1').getByRole('button', { name: 'Define HMU-1' }));
+    fireEvent.click(route('HMU-1').getByRole('button', { name: 'Open the ports of HMU-1' }));
     type('Variant of CAN X', 'CAN 2.0B');
     type('Direction of CAN X', 'Bidirectional');
     type('Supported rates of CAN X', '500 kbit/s');
@@ -198,11 +198,11 @@ describe('hardware that is missing', () => {
   });
 });
 
-describe('the port table on Devices, which the setup shares', () => {
+describe('the port table on LRUs, which the setup shares', () => {
   it('takes a new port with no ID yet and says it needs one', () => {
     open(hardware(), ['devices']);
     press('LRU types');
-    press('New type');
+    press('New LRU type');
     type('Name', 'Box');
     press('Add port');
     press('Preview changes');

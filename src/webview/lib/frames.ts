@@ -2,7 +2,7 @@ import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, 
 import { channelsOf } from './analogPolicy';
 import { setFrame } from './designEdits';
 import { rateEnough } from './endToEndDelay';
-import { addressChange, addressesClash, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, valueOf } from './protocols';
+import { addressChange, addressesClash, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, scheduleRule, valueOf } from './protocols';
 import { extendedBus } from './protocols/can';
 import { numberAddress } from './protocols/read';
 import { busByName, list, messageById, signalById } from './routing';
@@ -45,6 +45,9 @@ export function placeOf(l: Layout | undefined, signalId: string): { field: Layou
 
 /** What to call a frame: its ARINC 429 label, or its short name. Undefined when it has none, or the label is in doubt. */
 export const frameLabel = (bus: Bus | undefined, f: Frame): string | undefined => frameId(bus, f).name;
+
+/** What one frame is called on a bus: a word on ARINC 429, a channel on an analog link. */
+export const frameWord = (bus: Pick<Bus, 'protocol'> | undefined): string => (!bus ? 'frame' : carriesChannels(bus) ? 'channel' : valueOf(scheduleRule(bus.protocol))?.unit ?? 'frame');
 
 /** "label 206", "Frame 2", or "" for an only frame with no name. */
 export function frameName(bus: Bus | undefined, f: Frame): string {

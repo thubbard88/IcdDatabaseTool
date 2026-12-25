@@ -5,7 +5,9 @@ import { release, releaseProblems, removeRevision, reviseFrom, revisionUses } fr
 import type { Edited, InstanceDesign, InterfaceDefinition, MessageDefinition } from '../../lib/instances/types';
 import type { InstanceView } from '../../lib/instances/view';
 import { cleanName } from '../../lib/people';
-import { plural } from '../../lib/routing';
+import { list, plural } from '../../lib/routing';
+import { useProject } from '../../model/store';
+import { UntilChecked } from '../UntilChecked';
 import { leaving } from '../../lib/openEdits';
 import { Ask } from '../logical/Ask';
 import { NameField, useYourName } from '../YourName';
@@ -53,6 +55,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
   const [open, setOpen] = useState<Open>();
   const [failed, setFailed] = useState<string[]>([]);
   const [said, setSaid] = useState('');
+  const [notReleased, setNotReleased] = useState<string[]>([]);
   const asker = useRef<HTMLElement | null>(null);
   const line = useRef<HTMLParagraphElement>(null);
   const revisions: AnyRevision[] = owner.revisions;
@@ -62,10 +65,22 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
       asker.current = from;
       setSaid('');
       setFailed([]);
+      setNotReleased([]);
       setOpen(open?.what === what && open.id === id ? undefined : { what, id });
     }, 'release', 'revision');
   };
-  const close = () => { setOpen(undefined); setFailed([]); asker.current?.focus(); };
+  const close = () => { setOpen(undefined); setFailed([]); setNotReleased([]); asker.current?.focus(); };
+  const releaseNow = (id: string, by: string) => {
+    setSaid('');
+    setFailed([]);
+    setNotReleased([]);
+    view.release((d) => releaseWith(d, id, by, new Date().toISOString()), (how) => {
+      if (!how.ok) return setNotReleased(how.problems);
+      setOpen((x) => (x?.what === 'release' && x.id === id ? undefined : x));
+      setSaid(`Released ${list(how.names)}, and saved.`);
+      line.current?.focus();
+    });
+  };
   /** Carries out an edit. What stands in the way is shown, and the form stays. */
   const run = (edit: Parameters<InstanceView['run']>[0], text: string): Edited | undefined => {
     const done = view.run(edit);
@@ -122,8 +137,8 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
       <p className="muted rev-note">A working revision can be edited, and is removed only when nothing uses it. A released one is never changed or removed. To change something, make a new revision from it.</p>
       {at && open?.what === 'release' && (
         <ReleaseForm
-          key={at.id} revision={at} problems={problemsOf(view.design, at.id)} note={releaseNote?.(at)} onCancel={close}
-          onRelease={(by) => run((d) => releaseWith(d, at.id, by, new Date().toISOString()), `Released ${at.name} ${at.label}.`)}
+          key={at.id} revision={at} problems={problemsOf(view.design, at.id)} note={releaseNote?.(at)} failed={notReleased} onCancel={close}
+          onRelease={(by) => releaseNow(at.id, by)}
         />
       )}
       {at && open?.what === 'revise' && (
@@ -159,8 +174,9 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
   );
 }
 
-function ReleaseForm({ revision: r, problems, note, onRelease, onCancel }: { revision: AnyRevision; problems: string[]; note?: ReactNode; onRelease: (by: string) => void; onCancel: () => void }) {
+function ReleaseForm({ revision: r, problems, note, failed, onRelease, onCancel }: { revision: AnyRevision; problems: string[]; note?: ReactNode; failed: string[]; onRelease: (by: string) => void; onCancel: () => void }) {
   const you = useYourName();
+  const { saving } = useProject();
   const [tried, setTried] = useState(false);
   useUnapplied('release', `Release ${r.name} ${r.label}`, !you.known && you.typed !== '');
   const box = useRef<HTMLFormElement>(null);
@@ -177,14 +193,15 @@ function ReleaseForm({ revision: r, problems, note, onRelease, onCancel }: { rev
       <h3>Release {r.name} {r.label}</h3>
       {problems.length ? <Problems title="It cannot be released yet" problems={problems} /> : (
         <>
-          <p>Its content is then final. Every LRU that uses it stays on it.</p>
+          <p>Its content is then final. Every LRU that uses it stays on it. Confirming saves the project at once, with every unsaved edit in it. A release cannot be undone.</p>
           {note}
           <div className="row"><NameField label="Released by" you={you} /></div>
           {tried && you.problem && <p className="error" role="alert">{you.problem}</p>}
+          {failed.map((x) => <p key={x} className="error" role="alert">{x}</p>)}
         </>
       )}
       <div className="row">
-        {!problems.length && <button type="submit" className="btn primary">Release {r.label}</button>}
+        {!problems.length && <UntilChecked><button type="submit" className="btn primary" disabled={saving}>Release {r.label}</button></UntilChecked>}
         <button type="button" className="btn" onClick={onCancel}>{problems.length ? 'Close' : 'Cancel'}</button>
       </div>
     </form>

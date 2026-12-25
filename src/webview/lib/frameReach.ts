@@ -58,7 +58,7 @@ export function reachProblem(x: FrameReach | undefined, only: boolean, setting: 
   return `${x.definition} is released and cannot be changed. ${x.permitted ? `Change it for ${x.lru} only, or make` : 'Make'} a new revision of the message.`;
 }
 /** "3 installations, 3 transmissions and 6 subscriptions" */
-export const reachText = ({ installations, transmissions, subscriptions }: Reached) => list([plural(installations.length, 'installation'), plural(transmissions.length, 'transmission'), plural(subscriptions.length, 'subscription')]);
+export const reachText = ({ installations, transmissions, subscriptions }: Reached) => list([plural(installations.length, 'installation'), plural(transmissions.length, 'message on a bus', 'messages on a bus'), plural(subscriptions.length, 'subscription')]);
 export const usersOf = (p: Project, uses: Reached): string[] => { const d: InstanceDesign = keptDesign(p); return uses.installations.map((id) => deviceName(d, id)); };
 
 /** Changes a value of a frame for whom it is meant. The same project when that is not possible: see `reachProblem`. */

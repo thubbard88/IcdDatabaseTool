@@ -2,7 +2,7 @@ import type { StoredProject } from './storedProject';
 import { checkFormat } from './jsonFiles';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
-import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored as StoredAs } from './repository';
+import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -81,7 +81,7 @@ async function transaction<T>(c: Connection, mode: string, work: () => Promise<T
     await c.query('commit');
   } catch (e) {
     if (!(e instanceof UnreachableError)) throw e;
-    throw new UnreachableError('The connection was lost while the save was being confirmed, so it is not known whether it was stored. Save again: if it was, nothing is written twice.');
+    throw unsure(new UnreachableError('The connection was lost while the save was being confirmed, so it is not known whether it was stored. Save again: if it was, nothing is written twice.'), 'The connection was lost while it was being confirmed.');
   }
   return result;
 }

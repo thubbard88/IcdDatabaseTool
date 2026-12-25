@@ -221,7 +221,7 @@ describe('shared records', () => {
     render(<ProjectProvider initial={r}><Changes /></ProjectProvider>);
     expect(screen.getByRole('checkbox', { name: 'Include 1.3 · Rate, for ADC-L, ADC-C, ADC-R' })).toBeTruthy();
     expect(screen.getByRole('button', { name: `Commit ${countRows(pendingItems(r))} changes` })).toBeTruthy();
-    expect(within(screen.getByRole('group', { name: 'Changed items' })).getByRole('checkbox', { name: 'Include Device ADC-C' })).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: 'Changed items' })).getByRole('checkbox', { name: 'Include LRU ADC-C' })).toBeTruthy();
   });
 });
 
@@ -250,9 +250,9 @@ describe('a new revision of an interface, with one LRU upgraded to it', () => {
   const untick = (name: string) => fireEvent.click(screen.getByRole('checkbox', { name }));
   it('is discarded only with the LRU, which is said first', () => {
     show(up(made));
-    untick('Include Device ADC-C');
+    untick('Include LRU ADC-C');
     fireEvent.click(screen.getByRole('button', { name: /^Discard selected/ }));
-    expect(screen.getByText(/These have to be discarded as well/).parentElement!.textContent).toMatch(/Device ADC-C/);
+    expect(screen.getByText(/These have to be discarded as well/).parentElement!.textContent).toMatch(/LRU ADC-C/);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm discard' }));
     expect(pin()).toBe('ICD-IFC-0001-R1');
     expect(pendingItems(store.project)).toEqual([]);

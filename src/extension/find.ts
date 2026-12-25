@@ -9,7 +9,7 @@ import { refKey } from '../webview/lib/timingSelection';
 import { unresolvedOf } from '../webview/lib/unresolved';
 import type { Project } from '../webview/model/types';
 import { named } from '../storage/names';
-import { FIRST, objectIndex, type Entry, type Kind, type ObjectIndex, type Place } from './objectIndex';
+import { FIRST, objectIndex, type Entry, type Kind, type ObjectIndex, type Place } from '../webview/lib/objectIndex';
 
 /** What the commands in the Command Palette do. Knows nothing of the editor, so it can be tested on its own. */
 
@@ -50,7 +50,7 @@ export interface Desk {
 }
 
 const ICONS: Record<Kind, string> = {
-  Device: 'server', Bus: 'git-commit', Message: 'mail', Signal: 'symbol-variable', Port: 'plug', Frame: 'symbol-array', Discrete: 'symbol-boolean', Requirement: 'list-ordered',
+  LRU: 'server', Bus: 'git-commit', Message: 'mail', Signal: 'symbol-variable', Port: 'plug', Frame: 'symbol-array', Discrete: 'symbol-boolean', Requirement: 'list-ordered',
   Definition: 'symbol-structure', Interface: 'symbol-interface',
   Variable: 'symbol-field', 'Simulation signal': 'pulse',
 };
@@ -96,7 +96,7 @@ export class Find {
       const picked = await this.desk.pick(FIND, 'Name, ID, or where it is: "mach", "ICD-MSG-0142", "CAN-A frame", "HLR-0611", or a software variable', (text) => {
         const { shown, total, partial } = index.search(text);
         const more = partial ? 'Add the number or name of a signal to find its generated requirements' : total > shown.length ? `${shown.length} of ${total} shown, type to narrow` : undefined;
-        return { rows: shown.map(rowOf), ...(more ? { note: more } : {}), none: 'Try part of a name, an ID, or the device, bus or message it belongs to.' };
+        return { rows: shown.map(rowOf), ...(more ? { note: more } : {}), none: 'Try part of a name, an ID, or the LRU, bus or message it belongs to.' };
       });
       if (!picked) return;
       const problem = await this.openEntry(picked, asked);
@@ -206,7 +206,7 @@ export class Find {
   }
 
   async publishedBy(): Promise<void> {
-    await this.device('Show Messages Published by Device', (p) => {
+    await this.device('Show Messages Published by LRU', (p) => {
       const count = new Map<string, number>();
       for (const m of p.messages) for (const d of publishersOf(p, m)) count.set(d, (count.get(d) ?? 0) + 1);
       return (d) => `publishes ${plural(count.get(d.id) ?? 0, 'message')}`;
@@ -214,7 +214,7 @@ export class Find {
   }
 
   async defineInterface(): Promise<void> {
-    await this.device('Define Physical Interface', (p) => (d) => {
+    await this.device('Open Ports of LRU', (p) => (d) => {
       const type = typeOf(p, d);
       return `${plural(d.ports.length, 'port')} · ${type ? `LRU type ${type.name}` : 'no LRU type'}`;
     }, (e) => ({ ...e.place, target: { show: 'ports' } }));
@@ -236,9 +236,9 @@ export class Find {
   private async device(title: string, about: (p: Project) => (d: Project['devices'][number]) => string, place: (e: Entry) => Place): Promise<void> {
     const asked = await this.desk.shown();
     const p = named(asked.project);
-    if (!p.devices.length) return this.offer('There are no devices in this project yet.', 'Open Devices', { screen: 'devices' });
+    if (!p.devices.length) return this.offer('There are no LRUs in this project yet.', 'Open LRUs', { screen: 'devices' });
     const say = about(p);
-    await this.choose(title, 'Device', asked, p.devices.map((d) => ({ label: d.id, description: say(d), detail: d.title, icon: 'server', value: `device:${d.uid ?? d.id}` })), place);
+    await this.choose(title, 'LRU', asked, p.devices.map((d) => ({ label: d.id, description: say(d), detail: d.title, icon: 'server', value: `device:${d.uid ?? d.id}` })), place);
   }
 
   async compareBaseline(): Promise<void> {

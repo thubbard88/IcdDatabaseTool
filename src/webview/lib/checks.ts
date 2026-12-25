@@ -136,8 +136,8 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   const readersOf = (item: string) => { const id = item.slice(ROUTING_OF.length); return item.startsWith(ROUTING_OF) && !messageById(p, id) ? Object.entries(p.roles[id] ?? {}).flatMap(([d, role]) => (role === 'S' && deviceById(p, d) ? [d] : [])) : []; };
   rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => {
     const readers = x.where === 'routing' ? readersOf(x.item) : [];
-    return finding('reference', `${x.item}/${x.text}`, {
-      item: x.item, level: 'Error', text: x.text + (readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'subscribes' : 'subscribe'} to it.` : ''), where: x.where, devices: readers,
+    return finding('reference', `${x.item}/${x.key ?? x.text}`, {
+      item: x.item, level: 'Error', ...(x.key === undefined ? {} : { evidence: x.key }), text: x.text + (readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'is a receiver' : 'are receivers'} of it.` : ''), where: x.where, devices: readers,
       targets: [{ label: x.item, action: 'Open', screen: x.where, ...addressOf(p, x.where, x.item) }, ...readers.map((d) => ({ label: d, action: 'Open' as const, screen: 'devices' as const, param: d }))],
     });
   }));
@@ -168,7 +168,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     const about = messageById(p, i.messageId);
     const name = about ? messageText(p, about) : i.name;
     return finding(`routing-${i.kind}`, [i.messageId, i.about].filter(Boolean).join('/'), {
-      item: name, level: i.level, text: i.detail, where: 'routing', devices: i.devices,
+      item: name, level: i.level, text: i.detail, evidence: i.evidence, where: 'routing', devices: i.devices,
       targets: [{
         label: byDevice ? `${name} at ${i.about}` : name, action: 'Inspect route', screen: 'routing', param: i.messageId,
         target: i.kind === 'undelivered' ? { receiver: i.about } : i.kind === 'publisher-off-bus' ? { publisher: i.about } : i.kind === 'no-sender' || i.kind === 'no-reach' ? { realization: i.about } : undefined,
@@ -411,7 +411,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   rule('Every bus is under its load limit', over.length || !unjudged ? over : false);
   for (const b of loaded) {
     const attached = devicesOn(p, b.name);
-    if (attached.length < 2) findings.push(finding('lone-device', b.name, { item: b.name, level: 'Warning', text: 'Only one device is attached. A link needs at least two.', evidence: attached.map((d) => d.id).sort().join(', '), actual: plural(attached.length, 'device'), expected: '2 or more', where: 'buses', devices: attached.map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] }));
+    if (attached.length < 2) findings.push(finding('lone-device', b.name, { item: b.name, level: 'Warning', text: 'Only one LRU is attached. A link needs at least two.', evidence: attached.map((d) => d.id).sort().join(', '), actual: plural(attached.length, 'LRU'), expected: '2 or more', where: 'buses', devices: attached.map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] }));
   }
 
   // Connectors

@@ -41,8 +41,8 @@ const endAll = () => { endDraft(); lruGuide.end(); replaceGuide.end(); };
 beforeEach(() => { endAll(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); endAll(); vi.restoreAllMocks(); });
 
-describe('replacing the hardware of a device', () => {
-  it('goes from the device to one edit, and Undo restores all of it', () => {
+describe('replacing the hardware of an LRU', () => {
+  it('goes from the LRU to one edit, and Undo restores all of it', () => {
     const p = project();
     open(p);
     choose();
@@ -87,10 +87,10 @@ describe('replacing the hardware of a device', () => {
     acceptErrors();
     expect(applyButton().disabled).toBe(false);
   });
-  it('puts a new device in its place, and closes to that one', () => {
+  it('puts a new LRU in its place, and closes to that one', () => {
     open(project());
     press('Replace ADC-1');
-    type('Replacement hardware', NEXT.id); tick('radio', /a new device takes its place/); type('Name of the new device', 'ADC-9');
+    type('Replacement hardware', NEXT.id); tick('radio', /a new LRU takes its place/); type('Name of the new LRU', 'ADC-9');
     next(); next(); place(); next(); look();
     expect(screen.getByRole('heading', { name: 'ADC-1 becomes ADC-9' })).toBeTruthy();
     acceptErrors();
@@ -99,7 +99,7 @@ describe('replacing the hardware of a device', () => {
     press('Close');
     expect(title()).toBe('ADC-9');
   });
-  it('leaves the project alone when it is cancelled, and goes back to the device', () => {
+  it('leaves the project alone when it is cancelled, and goes back to the LRU', () => {
     const p = project();
     open(p);
     choose(); place();
@@ -149,7 +149,7 @@ describe('replacing the hardware of a device', () => {
     act(() => expect(restoreDrafts(kept, p, { opening: now.opening, folder: now.source.folder })).toEqual([]));
     expect(replaceGuide.current()!.draft.map).toEqual(map);
   });
-  it('starts on the device a command names, and never replaces a draft unasked', () => {
+  it('starts on the LRU a command names, and never replaces a draft unasked', () => {
     const p = project();
     open(p, ['signals']);
     const ask = (id: string) => act(() => navigate('devices', REPLACE_LRU, { show: 'new', device: p.devices.find((d) => d.id === id)!.uid }));
@@ -162,7 +162,7 @@ describe('replacing the hardware of a device', () => {
     expect(screen.getByRole('heading', { name: 'What FCC-A has now' })).toBeTruthy();
     expect([now.project === p, now.edits]).toEqual([true, 0]);
   });
-  it('finds the device of a link after it was renamed, by its permanent ID and by its old name', () => {
+  it('finds the LRU of a link after it was renamed, by its permanent ID and by its old name', () => {
     const uid = project().devices.find((d) => d.id === 'ADC-1')!.uid!;
     for (const device of [uid, 'ADC-1']) {
       open(project(), ['signals']);
@@ -173,12 +173,12 @@ describe('replacing the hardware of a device', () => {
       cleanup();
     }
   });
-  it('opens by its address and asks for the device', () => {
+  it('opens by its address and asks for the LRU', () => {
     open(project(), ['devices', REPLACE_LRU]);
     expect(title()).toBe('Choose the replacement');
     next();
-    expect(screen.getAllByText('Choose the device to replace.').length).toBeGreaterThan(0);
-    type('Device to replace', now.project.devices[0].uid!);
+    expect(screen.getAllByText('Choose the LRU to replace.').length).toBeGreaterThan(0);
+    type('LRU to replace', now.project.devices[0].uid!);
     expect(screen.getByRole('heading', { name: 'What ADC-1 has now' })).toBeTruthy();
     expect(parseHash(window.location.hash)).toMatchObject({ screen: 'devices', param: REPLACE_LRU });
   });

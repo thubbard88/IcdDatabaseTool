@@ -32,7 +32,7 @@ export function Files() {
             <button type="button" className="btn primary" onClick={() => beginImport(project, at, here)}>Import DBC</button>
           </Way>
           <Way title="Interface package" detail="JSON file with one interface and all it needs, from another project or a supplier. You see every change before it is applied.">
-            <Go to="devices" target={{ show: 'interfaces' }} className="btn">Import it on Devices</Go>
+            <Go to="devices" target={{ show: 'interfaces' }} className="btn">Import it on LRUs</Go>
           </Way>
           <Way title="Software variables of one LRU" detail="CSV file. It is read into the list on Software at once, without a preview. Undo takes it back.">
             <Go to="software" target={{ show: 'files' }} className="btn">Choose the LRU on Software</Go>
@@ -63,7 +63,7 @@ export function Files() {
             <Go to="code" target={{ show: 'simulation' }} className="btn">Choose what it holds on Code</Go>
           </Way>
           <Way title="Interface package" detail="JSON file with one interface and all it needs, for another project.">
-            <Go to="devices" target={{ show: 'interfaces' }} className="btn">Choose the interface on Devices</Go>
+            <Go to="devices" target={{ show: 'interfaces' }} className="btn">Choose the interface on LRUs</Go>
           </Way>
           <Way title="Software variables of one LRU" detail="CSV file, which can be filled in and imported again.">
             <Go to="software" target={{ show: 'files' }} className="btn">Choose the LRU on Software</Go>

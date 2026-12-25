@@ -24,7 +24,7 @@ let shown: InstanceView;
 let runs = 0;
 function useCounted(d: InstanceDesign): InstanceView {
   const local = useLocalView(d);
-  shown = { ...local, run: (edit) => { runs++; return local.run(edit); } };
+  shown = { ...local, run: (edit) => { runs++; return local.run(edit); }, release: (edit, done) => { runs++; local.release(edit, done); } };
   return shown;
 }
 function OneLru({ d, device }: { d: InstanceDesign; device: string }) {
@@ -402,7 +402,7 @@ describe('interfaces', () => {
     press('Edit 1.2');
     tick('Rate and jitter');
     press('Preview changes');
-    expect(screen.getByText('This changes 3 installations, 3 transmissions and 6 subscriptions.')).toBeTruthy();
+    expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
     expect(runs).toBe(0);
     press('Change all 3');
     expect(runs).toBe(1);

@@ -111,7 +111,7 @@ export const choosePublisher = (d: InstanceDesign, messageId: string, id: string
   if (!device) return noDevice(id);
   if (m.publisher !== undefined) return [`${messageLabel(next, m)} has a publisher already, and takes one. Another LRU publishes a message of its own.`];
   if (device.interfaceRevision !== undefined) return [`${deviceName(next, id)} publishes what its interface says.`];
-  if (next.subscriptions.some((s) => s.messageId === messageId && s.device === id)) return [`${deviceName(next, id)} subscribes to it. End that first.`];
+  if (next.subscriptions.some((s) => s.messageId === messageId && s.device === id)) return [`${deviceName(next, id)} is a receiver of it. End that first.`];
   m.publisher = id;
   delete m.publishersToSettle;
 });

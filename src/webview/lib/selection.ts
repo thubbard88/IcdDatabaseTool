@@ -1,6 +1,6 @@
 import { FILES } from './files';
 import type { ScreenId } from './checks';
-import { screenLabel } from './dispositions';
+import { screenLabel } from './screens';
 import { frameName } from './frames';
 import { guideAt } from './guided';
 import { navigate, currentRoute, select, type Route, type Target } from './router';
@@ -67,7 +67,7 @@ export function selectSignal(t: Target | undefined): void {
 }
 
 /** Screens that are a list while their address names no record, and what the list is called. */
-export const LISTS: Partial<Record<ScreenId, string>> = { signals: 'Signal catalogue', devices: 'Device catalogue' };
+export const LISTS: Partial<Record<ScreenId, string>> = { signals: 'Signal catalogue', devices: 'LRU catalogue' };
 
 export interface Crumb {
   label: string;

@@ -49,7 +49,7 @@ export function WiringStep({ base, draft, edit, problems }: StepProps) {
           </div>
         </Panel>
         <Panel title="Wiring, optional" note={`${wired} of ${plural(choices.length, 'port')} wired`}>
-          <p style={{ fontSize: 13 }}>Only this device is wired. Ports that are left free can be wired at any time.</p>
+          <p style={{ fontSize: 13 }}>Only this LRU is wired. Ports that are left free can be wired at any time.</p>
           {choices.map((x) => <PortWire key={x.key} choice={x} problems={problems} onWire={(bus) => wire(x.key, bus)} onAddBus={nested ? undefined : () => addBus(x)} />)}
         </Panel>
       </div>

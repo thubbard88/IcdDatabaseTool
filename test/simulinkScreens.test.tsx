@@ -29,7 +29,7 @@ it('says what is left out, and saves it as a draft only', async () => {
   const made = vi.fn(() => 'blob:x');
   Object.assign(URL, { createObjectURL: made, revokeObjectURL: vi.fn() });
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-  fireEvent.click(screen.getByRole('button', { name: 'Save incomplete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save incomplete copy' }));
   expect(await screen.findByText('icd_bus_CAN_A.m handed to the browser.')).toBeTruthy();
   expect(made).toHaveBeenCalledOnce();
   click.mockRestore();

@@ -19,6 +19,8 @@ import type { Project } from '../src/webview/model/types';
 import { threeAdcs, withConfiguration } from './instances/fixtures';
 import { analogProject } from './analogFixture';
 import { releasable } from './releaseFixture';
+import { groupOf } from '../src/webview/lib/screens';
+import { openScreen } from './bar';
 
 /* Leaving a form with values that are not applied asks first, whichever form and whichever way out (#262). */
 
@@ -31,7 +33,7 @@ const press = (name: string | RegExp) => { opener = main().getAllByRole('button'
 const question = () => screen.queryByRole('alertdialog', { name: 'Discard the edits?' });
 const answer = (name: string) => fireEvent.click(within(question()!).getByRole('button', { name }));
 const step = (name: 'Back' | 'Forward') => fireEvent.click(document.querySelector(`.place-bar [aria-label="Go ${name.toLowerCase()}"]`)!);
-const menu = (name: string) => fireEvent.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name }));
+const menu = openScreen;
 const boxes = () => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('main input, main textarea, main select')];
 
 type At = [ScreenId, string?, Target?];
@@ -61,11 +63,11 @@ const FORMS: Form[] = [
   { name: 'Subsystems', at: ['messages'], open: () => press('Subsystems'), box: /New subsystem|Name of the new|Add a subsystem/i },
   { name: 'Link a requirement', at: ['messages'], open: () => press(/^Link a requirement|^Add link|^Add a link/), box: 'Requirement ID' },
   { name: 'Frame settings', at: ['messages'], open: () => undefined, box: /^Short name/ },
-  { name: 'Add realization', at: ['messages'], of: unsent, open: () => press(/^Add realization|^Add by hand/), box: /^Transmit rate/ , value: '7' },
+  { name: 'Put on a bus', at: ['messages'], of: unsent, open: () => press(/^Put on a bus|^Add by hand/), box: /^Transmit rate/ , value: '7' },
   { name: 'Change what is sent', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press(/^Change what is sent|^Change (on|here)/); }, box: /^Send rate/, value: '7' },
   { name: 'Change what is needed', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press('Change what is needed'); }, box: /^Unit/ },
   { name: 'Change several signals', at: ['messages'], open: () => press(/^Change several/), box: /^(New value|Value)/, value: '7' },
-  { name: 'New device', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
+  { name: 'New LRU', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'New LRU type', at: ['devices'], open: () => { press('LRU types'); press(/^(New|Define|Add).*type/); }, box: /^Name|^Type name/, around: 'LRU types' },
   { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name', around: 'Interfaces' },
   { name: 'New revision', at: INTERFACE, of: finished, open: () => press(/^New revision from/), box: /^Label of the new revision/ },
@@ -79,10 +81,10 @@ const FORMS: Form[] = [
   { name: 'Accept a finding', at: ['checks'], open: () => press(/^Accept warning/), box: /reason/i },
   { name: 'Release', at: ['baselines'], of: releasable, open: () => press(/^Release /), box: 'Label' },
   { name: 'New interface', at: ['devices'], of: shared, open: () => press('New interface'), box: 'Name' },
-  { name: 'Rename a device', at: ['devices', 'FCC-A'], open: () => press('Rename FCC-A'), box: /^New name for/ },
+  { name: 'Rename an LRU', at: ['devices', 'FCC-A'], open: () => press('Rename FCC-A'), box: /^New name for/ },
   { name: 'Bus type', at: ['buses'], open: () => { press('Bus types'); press('Define a bus type'); }, box: 'Bus type name', around: 'Bus types' },
   { name: 'Add a bus', at: ['buses'], open: () => press(QUICK_ADD), box: 'Name' },
-  { name: 'Attach device', at: ['buses'], open: () => press('Attach device'), box: /^Port/ },
+  { name: 'Attach LRU', at: ['buses'], open: () => press('Attach LRU'), box: /^Port/ },
   { name: 'Rename a bus', at: ['buses'], open: () => press(/^Rename/), box: /^New name for/ },
   { name: 'Add discrete', at: ['discretes'], open: () => press('Add discrete'), box: /^Name/ },
   { name: 'Edit a discrete', at: ['discretes'], open: () => press('Edit discrete'), box: /^Name/ },
@@ -144,8 +146,9 @@ describe('a form with values that are not applied', () => {
       expect(find(f).value, way).toBe(typed);
     }
     menu('Code');
+    // Asked at the group already, which then opens.
     answer('Discard the edits');
-    expect(currentRoute().screen).toBe('code');
+    expect(groupOf(currentRoute().screen)?.label).toBe('Software');
     expect(question()).toBeNull();
   });
   it.each(FORMS)('$name asks before the button that opened it closes it', (f) => {
@@ -206,7 +209,7 @@ describe('the rule', () => {
     show(sampleProject(), 'devices');
     press(QUICK_ADD);
     type(/^Name/, 'NEW-1');
-    press('Create device');
+    press('Create LRU');
     expect(question()).toBeNull();
     expect(currentRoute().screen).toBe('devices');
     expect(store.project.devices.some((d) => d.id === 'NEW-1')).toBe(true);
@@ -242,7 +245,7 @@ describe('the rule', () => {
     type('Name', 'Half done');
     press(QUICK_ADD);
     type(/^Name/, 'NEW-1');
-    press('Create device');
+    press('Create LRU');
     expect(store.project.devices.some((d) => d.id === 'NEW-1')).toBe(true);
     expect(question()!.textContent).toContain('New interface');
     expect(question()!.textContent).not.toContain('basics only');
@@ -377,7 +380,7 @@ describe('the rule', () => {
   it('asks before another type, method or bus type takes the place of the open one', () => {
     show({ ...shared(), samplingMethods: [{ id: 'mine', label: 'Mine', summary: '', delay: { nominal: 1, worst: 1 }, error: { order: 1, nominal: 1, worst: 1 } }] }, 'devices');
     press('LRU types');
-    press('New type');
+    press('New LRU type');
     type(/^Name|^Type name/, 'Typed by hand');
     asksFor(() => press('Edit ADC-500'), /^Name|^Type name/, 'Typed by hand');
     act(() => navigate('timing'));
@@ -390,7 +393,7 @@ describe('the rule', () => {
     press('Define a bus type');
     type('Bus type name', 'Typed by hand');
     press(QUICK_ADD);
-    asksFor(() => press('New bus type'), 'Bus type name', 'Typed by hand');
+    asksFor(() => press('Define a bus type'), 'Bus type name', 'Typed by hand');
     type('Bus type name', 'Typed by hand');
     asksFor(() => press('Define a bus type'), 'Bus type name', 'Typed by hand');
   });
@@ -460,14 +463,14 @@ describe('the rule', () => {
     show(sampleProject(), 'messages');
     press('Edit message');
     type(/^Name/, 'Typed by hand');
-    menu('Devices');
+    menu('LRUs');
     act(() => navigate('buses'));
     answer('Discard the edits');
     expect(currentRoute().screen).toBe('buses');
     act(() => navigate('messages'));
     press('Edit message');
     type(/^Name/, 'Typed by hand');
-    menu('Devices');
+    menu('LRUs');
     fireEvent.click(main().getAllByRole('button', { name: 'Cancel' })[0]);
     expect(question()).toBeNull();
     expect(currentRoute().screen).toBe('messages');

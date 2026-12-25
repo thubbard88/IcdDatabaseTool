@@ -15,6 +15,8 @@ const post = (m: ToWebview) => act(() => { window.dispatchEvent(new MessageEvent
 const load = (project: Project, user?: string) => post({ type: 'project', reason: 'load', session: 1, revision: 'r1', project, folder: '/data', user });
 const saves = () => posted.filter((m): m is Extract<ToHost, { type: 'save' }> => m.type === 'save');
 const button = (name: string | RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
+/** The host says that the last save worked. */
+const confirm = (revision = 'r2') => { const { version } = saves().at(-1)!; post({ type: 'saved', session: 1, version, revision }); };
 const click = (name: string | RegExp) => fireEvent.click(button(name));
 const first = sampleProject().signals[0];
 const edited = (p: Project, description: string): Project => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, description })) });
@@ -49,9 +51,11 @@ describe('the name on screen', () => {
     post({ type: 'user', user: 'Bob' });
     expect(button('Your name on changes: Bob')).toBeTruthy();
     click(/^Commit \d+ change/);
+    // Knowing or changing the name is not an edit, and nor is the commit: only the message is.
+    expect(now.edits).toBe(1);
+    confirm();
     expect(now.project.history[0].author).toBe('Bob');
-    // Knowing or changing the name is not an edit.
-    expect(now.edits).toBe(2);
+    expect([now.edits, now.dirty]).toEqual([0, false]);
   });
   it('typed for the first commit is remembered, and an email address is refused', async () => {
     await mount('Changes');
@@ -65,8 +69,11 @@ describe('the name on screen', () => {
     expect(posted.some((m) => m.type === 'name')).toBe(false);
     type('Ann');
     click(/^Commit \d+ change/);
+    // The name first, or the editor would ask for it before it saves.
+    expect(posted.filter((m) => m.type === 'name' || m.type === 'save').map((m) => m.type)).toEqual(['name', 'save']);
+    expect(posted).toContainEqual({ type: 'name', name: 'Ann' });
+    confirm();
     expect(now.project.history[0].author).toBe('Ann');
-    expect(posted.filter((m) => m.type === 'name')).toEqual([{ type: 'name', name: 'Ann' }]);
   });
 });
 
@@ -137,10 +144,11 @@ describe('blocking a release while an approval is missing', () => {
     act(() => now.update((x) => approve(x, candidateOf(x), 'Systems approval', 'R. Viewer', NOW).project));
     click('Release 2.4');
     click('Confirm release');
-    expect(now.project.baselines[0]).toMatchObject({ label: '2.4', actor: 'Bob' });
-    click('Withdraw release 2.4');
     expect(now.project.baselines).toEqual(p.baselines);
-    expect(now.project.nextRelease).toBe('2.4');
+    confirm();
+    expect(now.project.baselines[0]).toMatchObject({ label: '2.4', actor: 'Bob' });
+    expect(screen.queryByRole('button', { name: /Withdraw release/ })).toBeNull();
+    expect([now.edits, now.dirty]).toEqual([0, false]);
   });
   it('proposes your name for an approval, but lets another be given, and says who recorded it', async () => {
     const p = releasable();

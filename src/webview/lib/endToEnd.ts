@@ -66,7 +66,7 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
       const pubs = publishersOf(p, m).length;
       return [
         [pubs === 1, pubs === 0 ? `${messageText(p, m)} has no publishing LRU.` : `${messageText(p, m)} has ${pubs} publishing LRUs; it needs exactly one.`],
-        [subscribersOf(p, m).length > 0, `${messageText(p, m)} has no subscribing LRU.`],
+        [subscribersOf(p, m).length > 0, `${messageText(p, m)} has no receiver.`],
       ];
     }), { screen: 'routing', label: 'Open Routing' });
 

@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { AddBus as AddBusGuided } from '../components/addBus/AddBus';
 import { BusTypes, newType, type TypeForm } from '../components/buses/BusTypes';
+import { AddWord } from '../components/buses/AddWord';
+import { ScheduleHead, WordSchedule } from '../components/buses/WordSchedule';
 import { SharedAddresses } from '../components/buses/SharedAddresses';
 import { ExportDbc } from '../components/dbc/ExportDbc';
 import { ImportDbc } from '../components/dbc/ImportDbc';
@@ -19,7 +21,7 @@ import {
   addBus, attachDevice, busInUse, busNameProblem, detachDevice, portProblem, removeBus, setBusDraft, setBusSetting,
   settingProblem, suggestBusName,
 } from '../lib/busEdit';
-import { LoadFigure, loadTone } from '../components/LoadFigure';
+import { doubted, LoadFigure, loadTone } from '../components/LoadFigure';
 import { busLoad } from '../lib/busLoad';
 import { busTypeOf, draftForUnknown, draftOfType } from '../lib/busTypes';
 import { currentName } from '../lib/currentName';
@@ -29,7 +31,8 @@ import { HINTS, settingHint } from '../lib/hints';
 import { membersOf } from '../lib/instances/families';
 import { busProtocols, carriesChannels, carriesFrames, isKnownProtocol, singleTransmitter } from '../lib/protocols';
 import { rename } from '../lib/rename';
-import { cameBack, Go, showRecord, type Target } from '../lib/router';
+import { cameBack, Go, select, showRecord, type Target } from '../lib/router';
+import { scheduleOf, senderProblems } from '../lib/schedule';
 import { busScreen, devicesOn, plural, trafficOn } from '../lib/routing';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
@@ -39,8 +42,8 @@ import { useChanged, useUnapplied } from '../components/Unapplied';
 import { leaving } from '../lib/openEdits';
 
 const LEDE =
-  'Define each bus, its electrical and protocol settings, and which device ports attach to it. Loading is computed from the messages assigned in Routing.';
-const ONE_DEVICE = 'Only one device is attached. A link needs at least two.';
+  'Define each bus, its electrical and protocol settings, and which LRU ports attach to it. Loading is computed from the messages assigned in Routing.';
+const ONE_DEVICE = 'Only one LRU is attached. A link needs at least two.';
 
 /** Buses that carry framed traffic, with or without a bit rate. Discrete and analog links have their own screens. */
 export const loadableBuses = (p: Project) => p.buses.filter(carriesFrames);
@@ -54,9 +57,9 @@ export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
   const { published, subscribed } = trafficOn(p, d.id, bus);
   const pub = published.length;
   const sub = subscribed.length;
-  if (pub && sub) return `Publishes ${pub}, subscribes to ${sub}`;
+  if (pub && sub) return `Publishes ${pub}, receiver of ${sub}`;
   if (pub) return `Publishes ${plural(pub, 'message')}`;
-  if (sub) return `Subscribes to ${sub}`;
+  if (sub) return `Receiver of ${sub}`;
   return 'No messages yet';
 }
 
@@ -89,7 +92,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Physical layer · buses and links" lede={LEDE}>
+      <PageHead title="Physical layer · buses" lede={LEDE}>
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <button type="button" className="btn" aria-expanded={!!types} onClick={() => leaving(() => setTypes(types ? undefined : {}), 'busType')}>Bus types</button>
         <button type="button" className="btn" title="Messages and signals of a CAN bus, with a preview" onClick={() => beginImport(project, { opening, folder: source.folder }, { screen: 'buses', param }, bus?.name)}>Import DBC</button>
@@ -112,7 +115,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
 
       {adding && (
         <AddBus
-          key={made} first={made} onNewType={() => leaving(() => setTypes({ form: newType() }), 'busType')}
+          first={made} onNewType={() => leaving(() => setTypes({ form: newType() }), 'busType')}
           project={project}
           onCancel={() => setAdding(false)}
           onCreate={(name, protocol) => {
@@ -149,11 +152,11 @@ function BusCatalogue({ param, target }: ScreenProps) {
               >
                 <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: '100%' }}>
                   <span style={{ fontWeight: 600 }}>{b.name}</span>
-                  <span className={'mono ' + loadTone(b, load)}>{load.text}</span>
+                  <span className={'mono ' + doubted(loadTone(b, load), senderProblems(project, b).length > 0)}>{load.text}</span>
                 </span>
                 <span className="secondary" style={{ fontSize: 13 }}>
                   {b.kind}
-                  {b.draft ? ' · draft' : ''}
+                  {b.draft ? ' · provisional' : ''}
                   {isKnownProtocol(b.protocol) ? '' : ' · unknown type'}
                 </span>
               </button>
@@ -174,7 +177,18 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
   const [protocol, setProtocol] = useState(first !== undefined && busProtocols().includes(first) ? first : busProtocols()[0]);
   const [name, setName] = useState(() => suggestBusName(project, protocol));
   const [touched, setTouched] = useState(false);
-  useUnapplied('bus', quickTitle('a bus or link'), useChanged([protocol, name]));
+  const choose = (next: string) => {
+    // Follow the protocol with the suggested name unless the user has typed their own.
+    if (!touched || name === suggestBusName(project, protocol)) setName(suggestBusName(project, next));
+    setProtocol(next);
+  };
+  // A type made while the form is open is chosen in it, and what was typed stays.
+  const [seen, setSeen] = useState(first);
+  if (first !== seen) {
+    setSeen(first);
+    if (first !== undefined && busProtocols().includes(first)) choose(first);
+  }
+  useUnapplied('bus', quickTitle('a bus'), useChanged([protocol, name]));
   const problem = busNameProblem(project, name);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -182,18 +196,13 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
     if (!problem) onCreate(name, protocol);
   };
   return (
-    <Panel title={quickTitle('a bus or link')}>
+    <Panel title={quickTitle('a bus')}>
       <form onSubmit={submit} className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }} noValidate>
         <label className="field">
           <span>Protocol</span>
           <select
             value={protocol}
-            onChange={(e) => {
-              const next = e.target.value;
-              // Follow the protocol with the suggested name unless the user has typed their own.
-              if (!touched || name === suggestBusName(project, protocol)) setName(suggestBusName(project, next));
-              setProtocol(next);
-            }}
+            onChange={(e) => choose(e.target.value)}
           >
             {busProtocols().map((x) => <option key={x}>{x}</option>)}
           </select>
@@ -207,7 +216,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </form>
       <p id="add-bus-help" className={touched && problem ? 'error' : 'muted'} role={touched && problem ? 'alert' : undefined} style={{ marginTop: 10, fontSize: 13 }}>
-        {touched && problem ? problem : 'It starts as a draft with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen, and analog links on Analog I/O.'}
+        {touched && problem ? problem : 'It starts as provisional, with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen, and analog links on Analog I/O.'}
       </p>
     </Panel>
   );
@@ -221,6 +230,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
   const [renaming, setRenaming] = useState(false);
   const [exporting, setExporting] = useState(false);
   const renameButton = useRef<HTMLButtonElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState<{ was: string; name: string }>();
   const known = isKnownProtocol(bus.protocol);
   const own = busTypeOf(project, bus.protocol);
@@ -246,7 +256,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
     attachTo.current?.scrollIntoView?.({ block: 'center' });
     return focusHere(attachTo.current);
   }, [attaching, target]);
-  useUnapplied('attach', `Attach device to ${bus.name}`, useChanged(attaching ? [device, port, role] : undefined));
+  useUnapplied('attach', `Attach LRU to ${bus.name}`, useChanged(attaching ? [device, port, role] : undefined));
   const chosen = free.some((d) => d.id === device) ? device : free[0]?.id ?? '';
   const single = singleTransmitter(bus.protocol);
   const portIssue = portProblem(project, chosen, port, bus.name, single ? role : undefined);
@@ -260,9 +270,38 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
     setAttaching(false);
   };
   const load = busLoad(project, bus);
+  const schedule = scheduleOf(project, bus);
+  const [adding, setAdding] = useState(false);
+  const newMessage = () => beginMessage(project, { opening, folder: source.folder }, { screen: 'buses', param: bus.name }, { bus: bus.name });
   const instances = useInstances();
   const members = membersOf(instances.design);
   const devices = devicesOn(project, bus.name);
+  const byMessage = (
+    <div className="scroll-x">
+      <table className="t" style={{ minWidth: 560 }}>
+        <thead>
+          <tr>
+            <th scope="col" style={{ width: '30%' }}>Message</th>
+            <th scope="col" style={{ width: '20%' }}>Publisher</th>
+            <th scope="col" style={{ width: '15%' }}>Rate</th>
+            <th scope="col" style={{ width: '20%' }}>On the wire</th>
+            <th scope="col" style={{ width: '15%' }}>Load</th>
+          </tr>
+        </thead>
+        <tbody>
+          {load.rows.map((r) => (
+            <tr key={r.message.id}>
+              <th scope="row"><Go to="messages" param={r.message.id}>{calledWithSource(project, r.message)}</Go>{members.has(r.message.id) && <div className="mono muted" style={{ fontWeight: 400 }}>{r.message.id}</div>}</th>
+              <td>{r.publisher}</td>
+              <td>{r.rate}</td>
+              <td className="mono">{r.wire}</td>
+              <td className="mono">{load.unassessed ? 'Unassessed' : `${r.pct.toFixed(2)}%`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   return (
     <>
@@ -274,11 +313,13 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
             <span className="with-hint">
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                 <input type="checkbox" checked={!!bus.draft} onChange={(e) => update((p) => setBusDraft(p, bus.name, e.target.checked))} />
-                Draft
+                <span>Provisional</span>
               </label>
               <Hint of={HINTS.draft} />
             </span>
-            {!carriesChannels(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'buses', param: bus.name }, { bus: bus.name })}>Add message on this bus</button>}
+            {!carriesChannels(bus) && (schedule
+              ? <button ref={addButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={adding} onClick={() => setAdding(!adding)}>{schedule.rule.add}</button>
+              : <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={newMessage}>Add message on this bus</button>)}
             {isDbcBus(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={exporting} onClick={() => setExporting(!exporting)}>Export DBC</button>}
             <button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => leaving(() => { setSaid(undefined); setRenaming(!renaming); }, 'rename')}>Rename bus</button>
             <button
@@ -291,6 +332,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
           </span>
         }
       >
+        {adding && schedule && <AddWord bus={bus} rule={schedule.rule} onNew={newMessage} onClose={() => { setAdding(false); addButton.current?.focus(); }} onAdded={(at) => { setAdding(false); addButton.current?.focus(); showRecord(bus.name); select(at); }} />}
         <p role="status" className={said?.name === bus.name ? 'ok' : 'sr-only'}>{said?.name === bus.name ? `Renamed ${said.was} to ${said.name}.` : ''}</p>
         {renaming && <Rename kind="buses" name={bus.name} onCancel={() => { setRenaming(false); renameButton.current?.focus(); }} onRename={(name) => { update((p) => rename(p, 'buses', bus.name, name)); setRenaming(false); renameButton.current?.focus(); setSaid({ was: bus.name, name }); onRenamed(); }} />}
         {bus.code && (project.requirementIds ? calledInIds(project, bus) !== tag(bus.name) : bus.code !== bus.name) && <p className="muted" style={{ fontSize: 13 }}>IDs of requirements call it {project.requirementIds ? `${calledInIds(project, bus)}. That stays, whatever its name is.` : `${bus.code}, its first name.`}</p>}
@@ -324,31 +366,9 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
       {exporting && isDbcBus(bus) && <ExportDbc bus={bus} onClose={() => setExporting(false)} />}
 
       <Panel title="Bus loading" hint={HINTS.load} actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
-        <LoadFigure bus={bus} load={load} />
-        <div className="scroll-x">
-          <table className="t" style={{ minWidth: 560 }}>
-            <thead>
-              <tr>
-                <th scope="col" style={{ width: '30%' }}>Message</th>
-                <th scope="col" style={{ width: '20%' }}>Publisher</th>
-                <th scope="col" style={{ width: '15%' }}>Rate</th>
-                <th scope="col" style={{ width: '20%' }}>On the wire</th>
-                <th scope="col" style={{ width: '15%' }}>Load</th>
-              </tr>
-            </thead>
-            <tbody>
-              {load.rows.map((r) => (
-                <tr key={r.message.id}>
-                  <th scope="row"><Go to="messages" param={r.message.id}>{calledWithSource(project, r.message)}</Go>{members.has(r.message.id) && <div className="mono muted" style={{ fontWeight: 400 }}>{r.message.id}</div>}</th>
-                  <td>{r.publisher}</td>
-                  <td>{r.rate}</td>
-                  <td className="mono">{r.wire}</td>
-                  <td className="mono">{load.unassessed ? 'Unassessed' : `${r.pct.toFixed(2)}%`}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <LoadFigure bus={bus} load={load} unverified={!!schedule?.problems.length} />
+        {schedule && <ScheduleHead bus={bus} schedule={schedule} />}
+        {schedule ? <WordSchedule bus={bus} load={load} schedule={schedule} target={target} byMessage={byMessage} /> : byMessage}
         {load.rows.length === 0 && (
           <div className="secondary" style={{ fontSize: 13, padding: '8px 10px' }}><p>No messages are assigned to this bus yet.</p><p>Whether its capacity is enough is not known until there are.</p></div>
         )}
@@ -357,14 +377,14 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
       <SharedAddresses key={bus.id} bus={bus} instances={instances} />
 
       <Panel
-        title="Attached devices"
+        title="Attached LRUs"
         actions={
           <button
             type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={attaching}
-            disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no devices yet' : free.length === 0 ? 'Every device is already attached' : undefined}
+            disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no LRUs yet' : free.length === 0 ? 'Every LRU is already attached' : undefined}
             onClick={() => leaving(() => setAttaching(!attaching), 'attach')}
           >
-            Attach device
+            Attach LRU
           </button>
         }
       >
@@ -372,13 +392,13 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
           <form onSubmit={attach} noValidate style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
             <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
               <label className="field">
-                <span>Device</span>
+                <span>LRU</span>
                 <select value={chosen} onChange={(e) => setDevice(e.target.value)}>
                   {free.map((d) => <option key={d.id} value={d.id}>{d.id}</option>)}
                 </select>
               </label>
               <label className="field" style={{ flex: '0 1 180px' }}>
-                <span>Port on the device</span>
+                <span>Port on the LRU</span>
                 <input ref={attachTo} value={port} placeholder="e.g. CAN2" onChange={(e) => setPort(e.target.value)} aria-invalid={tried && !!portIssue} autoFocus />
               </label>
               {single && (
@@ -412,7 +432,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
         </ul>
         {devices.length < 2 && (
           <p className="warn" style={{ marginTop: 12, fontSize: 13 }}>
-            {devices.length === 0 ? 'No devices are attached. A link needs at least two.' : ONE_DEVICE}
+            {devices.length === 0 ? 'No LRUs are attached. A link needs at least two.' : ONE_DEVICE}
           </p>
         )}
         <p style={{ marginTop: 14, fontSize: 13 }}>

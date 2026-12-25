@@ -44,7 +44,7 @@ describe('Add signal to a message whose definition others send', () => {
     open(p);
     toMessage();
     pick(s.messages[0]);
-    expect(screen.getByText(/The signal is added to the definition, so it reaches 3 installations, 3 transmissions and 6 subscriptions/)).toBeTruthy();
+    expect(screen.getByText(/The signal is added to the definition, so it reaches 3 installations, 3 messages on a bus and 6 subscriptions/)).toBeTruthy();
     // Chosen as they are listed, so that only the shared definition is left to confirm.
     fireEvent.click(screen.getByRole('checkbox', { name: /^FCC-1/ })); fireEvent.click(screen.getByRole('checkbox', { name: /^FCC-2/ }));
     expect(screen.getByText(/The signal is added to the definition/)).toBeTruthy();
@@ -56,7 +56,7 @@ describe('Add signal to a message whose definition others send', () => {
     press('Set 255 as invalid and 251 to 254 as reserved');
     press('Continue to review');
     expect(screen.getByRole('heading', { name: 'Changes AirData_Status 1.2 for everyone who sends it' })).toBeTruthy();
-    expect(screen.getByText('This changes 3 installations, 3 transmissions and 6 subscriptions.')).toBeTruthy();
+    expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
     expect(within(screen.getByRole('table', { name: 'What changes' })).getAllByRole('row')).toHaveLength(4);
     const box = screen.queryByRole('checkbox', { name: /^Apply with th/ }); if (box) fireEvent.click(box);
     press('Apply to working copy');

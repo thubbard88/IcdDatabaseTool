@@ -261,7 +261,7 @@ describe('a real Git merge of branches in format 1 and 2', () => {
     expect(runChecks(p).findings.map((f) => f.id)).toEqual(runChecks(editSignal(editSignal(named(fromFiles(readAll(source('worked')))), 'one', 1), 'two', 5)).findings.map((f) => f.id));
   });
 
-  it('of a rename and an edit of the same device has no conflict', async () => {
+  it('of a rename and an edit of the same LRU has no conflict', async () => {
     start();
     await save2((p) => p.devices.length ? editSignal(p) : p);
     git('checkout', '-qb', 'renamed');
@@ -274,7 +274,7 @@ describe('a real Git merge of branches in format 1 and 2', () => {
     expect(p.roles['ICD-MSG-0170']['FLIGHT-1']).toBe('S');
   });
 
-  it('of two branches that each added a device with the same ID is refused, with the reason', async () => {
+  it('of two branches that each added an LRU with the same ID is refused, with the reason', async () => {
     start();
     await save2((p) => editSignal(p));
     const add = (name: string) => (p: Project): Project => ({ ...p, devices: [...p.devices, { id: name, title: name, ports: [], diagram: { x: 0, y: 0 } }] });

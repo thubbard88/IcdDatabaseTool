@@ -3,6 +3,31 @@
 ## Not released yet
 
 - **A tab that stays open after VS Code restarts its extensions says that it is cut off**, takes no more edits, and opens the project again with every unsaved edit. Before, it looked alive, Save stayed at Saving… and what was edited in it was lost. A save that has no answer after 20 seconds now says so.
+- **A new bus type made while a bus is added keeps what you typed for the bus**, and is chosen in that form. Before, the form started afresh and the name was lost.
+- **One word, LRU, for a box**, where the program said both LRU and device: the screen is now **LRUs** with its **LRU catalogue**, and the command is **Show Messages Published by LRU**. File names, spreadsheet headings, the latency report and generated files stay as they are, and a warning accepted before stays accepted.
+- **The 17 tabs are now five groups**: Define, Hardware, Analyse, Software and Release. The side bar has the same groups.
+- **The bar shows on every screen how much fails on Health and is open on Checks**, and has a search box that finds any record.
+- **Skip to content** is the first stop of the Tab key.
+- **Buses lists the words of an ARINC 429 bus by octal label**, with signal, SDI, rate, period and load, and says who sends them to whom. A word opens with its bits, encoding, receivers and requirements, and says what is not defined. A label that is not one, two transmitters on one bus, and settings and ports that name different transmitters are shown, and the load is then marked as not verified. **By message** gives the list from before, with the same total. **Add ARINC 429 word** adds one to a message. Words are no longer called labels where they are counted. Other buses look as before.
+- **The introduction of a screen is whole on the first visit, and one sentence after that.** **More about this screen** shows the rest.
+- On Topology, the choice of buses is one line while all of them are shown. **Change** opens it.
+- On Timing, the sentence that explains the margin stands under the list of receivers, so that the list begins higher.
+- **Commit and Release save the project at once**, and neither can be undone. When one cannot be stored, nothing is committed or released, your edits are still there, and the page says why.
+- **If somebody else saved in the meantime, Commit and Release stop** and show you their changes first.
+- Baselines no longer offers the next release when nothing has changed since the last one.
+- A name typed for the first commit is not asked for a second time.
+- A save is no longer reported as failed when only its lock file could not be removed.
+- Releasing a revision of a shared message or an interface saves the project at once and cannot be undone, as releasing a baseline.
+- "Installation" is said only of an LRU that uses an interface. An LRU of a type is "of this type".
+- **Receiver**, not subscriber: an LRU is a receiver of a message. A **subscription** is one LRU reading one message from one source. The latency report keeps its words.
+- **Frames, not realizations**: Messages says **Put on a bus** and **Take off CAN-A**, and calls a frame a word on ARINC 429 and a channel on an analog link.
+- A route that arrives is **Delivered**, not Realized, and one that does not yet is **Not delivered yet**.
+- On Timing, the tab is **End-to-end delay**. On Signals, the column and panel of the five stages are **Completeness**, not End to end.
+- The two modes of Routing are **View** and **Edit**. A finding that was opened and not settled says **Looked at, still open**.
+- A bus that is not settled is marked **Provisional**, not Draft.
+- A message with no frame says **Without a frame yet**, a copy of generated code that is not complete is an **incomplete copy**, and the texts on Requirements are **proposed texts**.
+- A button that opens the ports of an LRU says **Open the ports of**, and the command **Define Physical Interface** is now **Open Ports of LRU**.
+- The screens say **bus** and **buses**, not "bus or link"; "link" is kept for discretes and analog.
 
 ## 0.0.25
 

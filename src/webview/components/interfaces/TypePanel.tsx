@@ -27,11 +27,11 @@ export function TypePanel({ draft, onDraft: put }: { draft: TypeDraft | undefine
   const types = project.deviceTypes ?? [];
   /** Another draft takes the place of the one that is open. */
   const onDraft = (d: TypeDraft) => { if (d.type.id !== draft?.type.id) leaving(() => put(d), 'type'); };
-  const copy = (t: DeviceType) => onDraft({ type: { ...t, id: nextTypeId(project), revision: '' }, note: `A copy of ${t.name}. Give it its own revision. No device uses it until you choose it for one.` });
+  const copy = (t: DeviceType) => onDraft({ type: { ...t, id: nextTypeId(project), revision: '' }, note: `A copy of ${t.name}. Give it its own revision. No LRU uses it until you choose it for one.` });
   return (
-    <Panel title="LRU types" note="Hardware, defined once and installed as often as needed" actions={<button type="button" className="btn" onClick={() => onDraft({ type: { id: nextTypeId(project), name: '', ports: [] } })}>New type</button>}>
+    <Panel title="LRU types" note="Hardware, defined once and installed as often as needed" actions={<button type="button" className="btn" onClick={() => onDraft({ type: { id: nextTypeId(project), name: '', ports: [] } })}>New LRU type</button>}>
       <p className="secondary" style={{ fontSize: 13, marginBottom: 12, maxWidth: 760 }}>An LRU type describes a kind of hardware and what its ports can do, once for every LRU of that type: it is not a connection between LRUs.</p>
-      {types.length === 0 && !draft && <p className="muted" style={{ fontSize: 13 }}>No types yet. Define one from a device’s ports, or start a new one.</p>}
+      {types.length === 0 && !draft && <p className="muted" style={{ fontSize: 13 }}>No types yet. Define one from an LRU’s ports, or start a new one.</p>}
       {types.length > 0 && (
         <div className="scroll-x">
           <table className="t" aria-label="LRU types" style={{ minWidth: 640 }}>
@@ -120,14 +120,14 @@ function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void 
         <div role="group" aria-label="Effect of the change" style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
           {impact.removed.length > 0 && <p className="warn">Removes {list(impact.removed)}.</p>}
           {impact.changed.length > 0 && <p>Changes {list(impact.changed)}.</p>}
-          {forDevice && <p>{forDevice.id} becomes an installation of this type.</p>}
-          {before && <p>{impact.installations.length ? `${plural(impact.installations.length, 'installation')} affected:` : 'No device uses this type.'}</p>}
+          {forDevice && <p>{forDevice.id} will be of this type.</p>}
+          {before && <p>{impact.installations.length ? `${plural(impact.installations.length, 'LRU')} affected:` : 'No LRU uses this type.'}</p>}
           <ul style={{ margin: '4px 0 8px', paddingLeft: 18 }}>
             {impact.installations.map((x) => <li key={x.device}><strong style={{ fontWeight: 600 }}>{x.device}</strong>: {x.notes.length ? x.notes.join(' ') : 'its wiring still fits.'}</li>)}
           </ul>
           <RouteChanges changes={forDevice ? routeChanges(project, result(project)) : impact.routes} />
           <button type="button" className="btn primary" style={{ marginTop: 10 }} onClick={() => { update(result); onClose(); }}>
-            {impact.installations.length ? `Apply to ${plural(impact.installations.length, 'installation')}` : 'Apply'}
+            {impact.installations.length ? `Apply to ${plural(impact.installations.length, 'LRU')}` : 'Apply'}
           </button>
         </div>
       )}

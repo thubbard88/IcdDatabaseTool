@@ -31,7 +31,7 @@ function damaged(): Project {
   };
 }
 
-describe.each([['the sample', sampleProject], ['a damaged project', damaged], ['copies', () => largeProject(4)], ['many devices', () => manyDevices(60, 12, 200)]])('looking up by key in %s', (_, make) => {
+describe.each([['the sample', sampleProject], ['a damaged project', damaged], ['copies', () => largeProject(4)], ['many LRUs', () => manyDevices(60, 12, 200)]])('looking up by key in %s', (_, make) => {
   const p = make();
   it('finds what a search of the lists finds, in the same order', () => {
     for (const id of [...p.signals.map((s) => s.id), 'NONE', 'NOT THERE']) expect(messagesWith(p, id)).toEqual(p.messages.filter((m) => m.signalIds.includes(id)));
@@ -54,7 +54,7 @@ describe.each([['the sample', sampleProject], ['a damaged project', damaged], ['
   });
 });
 
-it('gives a device only the messages the routing gives it, whatever its name is', () => {
+it('gives an LRU only the messages the routing gives it, whatever its name is', () => {
   const p = sampleProject();
   const [first] = p.devices;
   const q: Project = { ...p, devices: [...p.devices, { ...first, id: 'constructor', uid: 'ICD-DEV-9999' }] };

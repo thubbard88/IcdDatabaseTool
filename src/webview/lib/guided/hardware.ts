@@ -82,7 +82,7 @@ export function pinFaults(p: Project, e: Endpoint): string[] {
 
 /** Why a port cannot be wired to a bus, whether or not it is wired already. */
 export function wireProblem(p: Project, e: Endpoint, bus: string): string | undefined {
-  if (e.missing) return `${portLabel(e)} refers to a port its LRU type does not have. Repair that in Devices first.`;
+  if (e.missing) return `${portLabel(e)} refers to a port its LRU type does not have. Repair that on the LRUs screen first.`;
   if (e.bus && e.bus !== bus) return `${portLabel(e)} is already wired to ${e.bus}. This workflow does not rewire a port that is in use.`;
   return [...wiringFaults(p, e, bus), ...pinFaults(p, e)][0];
 }
@@ -114,7 +114,7 @@ export function editProblem(p: Project, e: StagedEdit): string | undefined {
       if (twin) return `${twin.id} is already installed.`;
       if (!e.title.trim()) return 'Say what the LRU is.';
       if (e.subsystemId && !p.subsystems.some((s) => s.id === e.subsystemId)) return 'Its subsystem is not in this project.';
-      return (p.deviceTypes ?? []).some((t) => t.id === e.typeId) ? undefined : 'Choose the LRU type it is an installation of.';
+      return (p.deviceTypes ?? []).some((t) => t.id === e.typeId) ? undefined : 'Choose its LRU type.';
     }
     case 'install':
       if (!deviceById(p, e.device)) return `${e.device} is not in this project.`;
@@ -249,7 +249,7 @@ export function editText(p: Project, e: StagedEdit): string {
     case 'subsystem': return `Subsystem ${e.name}`;
     case 'signal': return `Signal ${e.signal.name}`;
     case 'device': return `Install ${e.id} as ${typeName(e.typeId)}`;
-    case 'install': return `${e.device} is an installation of ${typeName(e.typeId)}`;
+    case 'install': return `${e.device} is of the type ${typeName(e.typeId)}`;
     case 'sampling': return `${e.device} reads ${e.rateHz ? `at ${e.rateHz} Hz` : 'at a rate not set'}`;
     case 'bus': {
       const rate = e.settings[valueOf(defaultsOf(e.protocol))?.rateLabel ?? ''];

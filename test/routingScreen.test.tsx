@@ -37,12 +37,12 @@ const cell = (re: RegExp) => screen.getByRole('button', { name: re });
 describe('Routing screen', () => {
   it('has the name of its tab first', () => {
     renderScreen();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Routing: publish / subscribe matrix');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Routing: who sends and who receives');
   });
 
   it('announces and shows which of the two layouts are on', () => {
     renderScreen();
-    for (const name of [/^Devices as rows$/, /^Larger cells$/]) {
+    for (const name of [/^LRUs as rows$/, /^Larger cells$/]) {
       expect(cell(name).getAttribute('aria-pressed')).toBe('false');
       fireEvent.click(cell(name));
       expect(cell(name).getAttribute('aria-pressed')).toBe('true');
@@ -61,15 +61,15 @@ describe('Routing screen', () => {
   it('shows a letter and a mark, the rest in the tooltip, and says in the legend what each stands for', () => {
     renderScreen();
     expect(cell(/^ADC-1 publishes AirData_Status on /).textContent).toBe('P');
-    const s = cell(/^FCC-A subscribes AirData_Status on /);
-    expect([s.textContent, s.title]).toEqual(['S ~', 'FCC-A subscribes AirData_Status on CAN-A. Realized, capabilities not confirmed']);
-    expect(cell(/^EICAS subscribes FCC_ModeCmd, pending/).textContent).toBe('S ?');
+    const s = cell(/^FCC-A is a receiver of AirData_Status on /);
+    expect([s.textContent, s.title]).toEqual(['S ~', 'FCC-A is a receiver of AirData_Status on CAN-A. Delivered, capabilities not confirmed']);
+    expect(cell(/^EICAS is a receiver of FCC_ModeCmd, pending/).textContent).toBe('S ?');
     expect(cell(/^DCU no role Crew_Alerts$/).textContent).toBe('–');
     const legend = () => screen.getByRole('note', { name: 'Legend' }).textContent;
-    for (const x of ['P publishes', 'S subscribes', 'S pending', '✓ delivered', '~ delivered, capabilities not confirmed', '○ still to be wired', '✕ cannot be delivered', '? cannot be told']) expect(legend()).toContain(x);
+    for (const x of ['P publishes', 'S receiver', 'S pending', '✓ delivered', '~ delivered, capabilities not confirmed', '○ still to be wired', '✕ cannot be delivered', '? cannot be told']) expect(legend()).toContain(x);
     fireEvent.click(cell(/^Larger cells$/));
-    expect(cell(/^FCC-A subscribes AirData_Status on /).textContent).toBe('SUBCAN-ARealizednot confirmed');
-    expect(legend()).toMatch(/Realized: .*Not confirmed: /);
+    expect(cell(/^FCC-A is a receiver of AirData_Status on /).textContent).toBe('SUBCAN-ADeliverednot confirmed');
+    expect(legend()).toMatch(/Delivered: .*Not confirmed: /);
   });
   it('has a mark of its own for each way a subscription can fare', () => {
     const at = (status: RouteEvaluation['status'], confirmed = false) => MARKS.find((x) => x.of({ status, confirmed } as RouteEvaluation))!.mark;
@@ -80,19 +80,19 @@ describe('Routing screen', () => {
     renderScreen();
     const choose = (at: RegExp, role: string) => { fireEvent.click(cell(at)); fireEvent.click(cell(new RegExp(`^${role}$`))); };
     fireEvent.click(cell(/^Edit$/));
-    expect(checks().getByText('Published but no device subscribes.')).toBeTruthy();
+    expect(checks().getByText('Published but no LRU is a receiver of it.')).toBeTruthy();
 
     choose(/^DCU no role Crew_Alerts$/, 'Publish');
     expect(screen.getByRole('group', { name: 'Publish a message of its own' }).textContent).toContain('A published message has one publisher, so DCU is not added to it.');
     fireEvent.click(cell(/^Cancel$/));
 
-    choose(/^DCU no role Crew_Alerts$/, 'Subscribe');
-    expect(cell(/^DCU subscribes Crew_Alerts on /).textContent).toMatch(/^S /);
+    choose(/^DCU no role Crew_Alerts$/, 'Receive');
+    expect(cell(/^DCU is a receiver of Crew_Alerts on /).textContent).toMatch(/^S /);
     // It says what that did, where it can be seen. With nothing to say it takes no room.
-    expect(screen.getByText(/^DCU now subscribes to Crew_Alerts/).closest('[role=status]')!.className).toBe('');
-    expect(checks().queryByText('Published but no device subscribes.')).toBeNull();
+    expect(screen.getByText(/^DCU is now a receiver of Crew_Alerts/).closest('[role=status]')!.className).toBe('');
+    expect(checks().queryByText('Published but no LRU is a receiver of it.')).toBeNull();
 
-    choose(/^DCU subscribes Crew_Alerts on /, 'None');
+    choose(/^DCU is a receiver of Crew_Alerts on /, 'None');
     fireEvent.click(cell(/^Remove the role$/));
     expect(cell(/^DCU no role Crew_Alerts$/).textContent).toContain('–');
   });
@@ -101,8 +101,8 @@ describe('Routing screen', () => {
     renderScreen();
     fireEvent.click(cell(/^Edit$/));
     fireEvent.click(cell(/^ADC-1 no role Crew_Alerts$/));
-    fireEvent.click(cell(/^Subscribe$/));
-    const c = cell(/^ADC-1 subscribes Crew_Alerts, pending: no wiring carries it/);
+    fireEvent.click(cell(/^Receive$/));
+    const c = cell(/^ADC-1 is a receiver of Crew_Alerts, pending: no wiring carries it/);
     expect([c.textContent, c.className]).toEqual([expect.stringMatching(/^S [^✓~]$/), expect.stringContaining('pending')]);
     expect(checks().getByText('ADC-1 is on no bus that carries this message.')).toBeTruthy();
   });
@@ -126,16 +126,16 @@ describe('several LRUs that publish one definition', () => {
   it('keep the row of ADC-C when it is disconnected, and that of ADC-L as it was', () => {
     open(cut().d);
     const c = within(row('ADC-C.AirData_Status'));
-    for (const fcc of ['FCC-2', 'FCC-3']) expect(c.getByRole('button', { name: new RegExp(`^${fcc} subscribes ADC-C\\.AirData_Status, pending: no wiring carries it`) }).className).toContain('pending');
+    for (const fcc of ['FCC-2', 'FCC-3']) expect(c.getByRole('button', { name: new RegExp(`^${fcc} is a receiver of ADC-C\\.AirData_Status, pending: no wiring carries it`) }).className).toContain('pending');
     const l = within(row('ADC-L.AirData_Status'));
-    for (const fcc of ['FCC-1', 'FCC-2']) expect(l.getByRole('button', { name: new RegExp(`^${fcc} subscribes ADC-L\\.AirData_Status on CAN-A`) })).toBeTruthy();
+    for (const fcc of ['FCC-1', 'FCC-2']) expect(l.getByRole('button', { name: new RegExp(`^${fcc} is a receiver of ADC-L\\.AirData_Status on CAN-A`) })).toBeTruthy();
     expect(row('ADC-C.AirData_Status').textContent).toContain('CAN-B');
   });
 
   it('mark a receiver in the row of each source it reads', () => {
     open(threeAdcs().d);
-    for (const x of ['L', 'C']) expect(cell(new RegExp(`^FCC-2 subscribes ADC-${x}\\.`)).getAttribute('aria-label')).toContain('One of its 2 sources');
-    expect(cell(/^FCC-1 subscribes ADC-L\./).getAttribute('aria-label')).not.toContain('sources');
+    for (const x of ['L', 'C']) expect(cell(new RegExp(`^FCC-2 is a receiver of ADC-${x}\\.`)).getAttribute('aria-label')).toContain('One of its 2 sources');
+    expect(cell(/^FCC-1 is a receiver of ADC-L\./).getAttribute('aria-label')).not.toContain('sources');
   });
 
   it('fold, and still show what is not delivered', () => {
@@ -162,17 +162,17 @@ describe('several LRUs that publish one definition', () => {
     expect(document.activeElement!.tagName).toBe('TD');
   });
 
-  it('are searched, and stand as columns when devices are the rows', () => {
+  it('are searched, and stand as columns when LRUs are the rows', () => {
     open(threeAdcs().d);
     fireEvent.change(screen.getByLabelText('Search messages'), { target: { value: 'adc-r' } });
     expect(head().closest('tr')!.textContent).toContain('1 of 3 sources');
     fireEvent.change(screen.getByLabelText('Search messages'), { target: { value: '' } });
-    fireEvent.click(cell(/^Devices as rows$/));
+    fireEvent.click(cell(/^LRUs as rows$/));
     expect(head().closest('th')!.getAttribute('scope')).toBe('col');
     fireEvent.click(head());
     expect(screen.queryByRole('link', { name: 'ADC-L.AirData_Status' })).toBeNull();
     fireEvent.click(head());
-    fireEvent.click(cell(/^Devices as rows$/));
+    fireEvent.click(cell(/^LRUs as rows$/));
   });
 
   it('unfold for a link to a cell', () => {
@@ -189,15 +189,15 @@ describe('several LRUs that publish one definition', () => {
     const s = withInputs();
     open(s.d);
     fireEvent.click(cell(/^Edit$/));
-    set(/^FCC-1 no role ADC-R\./, 'Subscribe');
+    set(/^FCC-1 no role ADC-R\./, 'Receive');
     expect(now.subscriptions.at(-1)).toMatchObject({ messageId: s.messages[2], device: s.fccs[0], input: 'ICD-IFC-0600-I2' });
-    set(/^FCC-1 no role ADC-C\./, 'Subscribe');
+    set(/^FCC-1 no role ADC-C\./, 'Receive');
     expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain('Every input of FCC-1 for it has a source');
     cleanup();
     const three = withInputs(3);
     open(three.d);
     fireEvent.click(cell(/^Edit$/));
-    set(/^FCC-1 no role ADC-R\./, 'Subscribe');
+    set(/^FCC-1 no role ADC-R\./, 'Receive');
     fireEvent.click(screen.getByRole('radio', { name: /^Air data 3/ }));
     fireEvent.click(cell(/^Assign$/));
     expect(now.subscriptions.at(-1)).toMatchObject({ device: three.fccs[0], input: 'ICD-IFC-0600-I3' });
@@ -221,11 +221,11 @@ describe('several LRUs that publish one definition', () => {
     fireEvent.click(cell(/^FCC-1 no role ADC-C\./), { ctrlKey: true });
     fireEvent.click(cell(/^FCC-1 no role ADC-R\./), { ctrlKey: true });
     const bar = within(screen.getByRole('group', { name: 'Change several roles' }));
-    fireEvent.click(bar.getByRole('button', { name: 'Subscribe' }));
+    fireEvent.click(bar.getByRole('button', { name: 'Receive' }));
     expect(bar.getByText(/1 cell changes.*1 refused/)).toBeTruthy();
-    fireEvent.click(bar.getByRole('button', { name: 'Set 1 cell to Subscribe' }));
+    fireEvent.click(bar.getByRole('button', { name: 'Set 1 cell to Receive' }));
     expect(now.subscriptions).toHaveLength(7);
-    expect(screen.getByText(/^Set 1 cell to Subscribe\./)).toBeTruthy();
+    expect(screen.getByText(/^Set 1 cell to Receive\./)).toBeTruthy();
   });
 
   it('are named with their source in the properties of a cell and of a bus', () => {
@@ -254,7 +254,7 @@ describe('a message that has to leave by a named port', () => {
       act(() => navigate('routing', undefined, { message: s.messages[0], device: 'FCC-1' }));
       render(<ProjectProvider initial={inStore(now)}><Shell /></ProjectProvider>);
       const panel = within(screen.getByRole('region', { name: 'ADC-L.AirData_Status at FCC-1' }));
-      return [cell(/^FCC-1 subscribes ADC-L\./).getAttribute('aria-label')!.includes('pending'), !!panel.queryByText('Realized')];
+      return [cell(/^FCC-1 is a receiver of ADC-L\./).getAttribute('aria-label')!.includes('pending'), !!panel.queryByText('Delivered')];
     };
     expect(status(d)).toEqual([false, true]);
     expect(status(done(wire(d, s.adcs[0], 'P1', s.buses[2])))).toEqual([true, false]);
@@ -280,13 +280,13 @@ describe('a proposed connection that gives a shared definition another way of se
   it('closes its preview once it is made', () => {
     const panel = apply(false);
     expect(panel.queryByRole('group', { name: 'Preview of the connection' })).toBeNull();
-    expect(panel.getByText('Realized')).toBeTruthy();
+    expect(panel.getByText('Delivered')).toBeTruthy();
   });
   it('keeps its preview when a released revision stands in the way', () => {
     const panel = apply(true);
     fireEvent.click(within(screen.getByRole('dialog', { name: /is released and cannot be changed$/ })).getByRole('button', { name: 'Close' }));
     expect(panel.getByRole('group', { name: 'Preview of the connection' })).toBeTruthy();
-    expect(panel.queryByText('Realized')).toBeNull();
+    expect(panel.queryByText('Delivered')).toBeNull();
   });
 });
 
@@ -326,10 +326,10 @@ describe('what is set on Routing and Buses', () => {
   it('is stored with the input it goes to', async () => {
     const s = withInputs(3);
     open(inStore(s.d), 'routing');
-    const next = await proves(() => { role(/^FCC-1 no role ADC-R\./, 'Subscribe'); fireEvent.click(screen.getByRole('radio', { name: /^Air data 3/ })); fireEvent.click(cell(/^Assign$/)); });
+    const next = await proves(() => { role(/^FCC-1 no role ADC-R\./, 'Receive'); fireEvent.click(screen.getByRole('radio', { name: /^Air data 3/ })); fireEvent.click(cell(/^Assign$/)); });
     expect(records(next).subscriptions.find((x) => x.device === s.fccs[0] && x.messageId === s.messages[2])!.input).toBe('ICD-IFC-0600-I3');
     open(next, 'routing');
-    expect(cell(/^FCC-1 subscribes ADC-R\./)).toBeTruthy();
+    expect(cell(/^FCC-1 is a receiver of ADC-R\./)).toBeTruthy();
   });
   it('is stored as a message of its own for another publisher', async () => {
     open(inStore(threeAdcs().d), 'routing');
@@ -338,8 +338,8 @@ describe('what is set on Routing and Buses', () => {
   });
   it('is stored in the sample project as well', async () => {
     open(exampleProject(), 'routing');
-    open(await proves(() => role(/^DCU no role AirData_Status$/, 'Subscribe')), 'routing');
-    expect(cell(/^DCU subscribes AirData_Status/)).toBeTruthy();
+    open(await proves(() => role(/^DCU no role AirData_Status$/, 'Receive')), 'routing');
+    expect(cell(/^DCU is a receiver of AirData_Status/)).toBeTruthy();
   });
   it('is stored as addresses of their own', async () => {
     open(inStore(threeAdcs({ shared: true }).d), 'buses', 'CAN-A');

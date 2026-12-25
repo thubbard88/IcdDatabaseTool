@@ -54,7 +54,7 @@ describe('120 random edits, ten times over', () => {
           const own = (x: InstanceDesign) => x.realizations.map((t) => [{ ...t, frames: 0 }, t.frames.filter((f) => Object.keys(f).some((k) => k !== 'id' && k !== 'of'))]);
           expect(checksum(own(now)), `${at}: touches what an LRU has set`).toBe(checksum(own(d)));
         }
-        if (['upgrade', 'pin', 'wire', 'rename', 'remove device', 'make interface', 'drop interface', 'make hardware', 'set hardware'].includes(kind)) {
+        if (['upgrade', 'pin', 'wire', 'rename', 'remove LRU', 'make interface', 'drop interface', 'make hardware', 'set hardware'].includes(kind)) {
           for (const x of d.devices) if (x.id !== target) {
             expect(about(now, x.id), `${at}: touches ${x.id}`).toBe(about(d, x.id));
             expect(reads(now, x.id, target), `${at}: what ${x.id} reads`).toBe(reads(d, x.id, target));

@@ -27,7 +27,7 @@ export function BusInspector({ id }: InspectorProps) {
     <>
       <div>
         <h2 tabIndex={-1}>{b.name}</h2>
-        <p>{b.kind}{b.draft && <span className="warn"> · Draft</span>}</p>
+        <p>{b.kind}{b.draft && <span className="warn"> · Provisional</span>}</p>
         <p><Go to={busScreen(p, b.name)} param={b.name}>Open the page of {b.name}</Go></p>
       </div>
       <Section title="Bus">
@@ -38,9 +38,9 @@ export function BusInspector({ id }: InspectorProps) {
           ...(messages.length && load ? [{ label: 'Load', value: load.unassessed ? undefined : <span className={load.over ? 'error' : undefined}>{load.text} of {load.ceilingPct}%</span>, absent: load.unassessed, mark: <Mark kind="computed" title="Worked out from the frames on the bus" />, below: load.understated && <span className="warn">Only part of it: {load.understated}.</span> }] : []),
         ]} />
       </Section>
-      <Section title="Devices" note={plural(devices.length, 'device')}>
-        {!devices.length && <p className="warn">No device is attached.</p>}
-        <More label={`Devices on ${b.name}`} of={devices.map((d) => <li key={d.id}><Go to="devices" param={d.id}>{d.id}</Go> <span className="muted">{endpointsOf(p, d).filter((e) => e.bus === b.name).map((e) => e.name).join(', ')}</span></li>)} />
+      <Section title="LRUs" note={plural(devices.length, 'LRU')}>
+        {!devices.length && <p className="warn">No LRU is attached.</p>}
+        <More label={`LRUs on ${b.name}`} of={devices.map((d) => <li key={d.id}><Go to="devices" param={d.id}>{d.id}</Go> <span className="muted">{endpointsOf(p, d).filter((e) => e.bus === b.name).map((e) => e.name).join(', ')}</span></li>)} />
       </Section>
       {discretes.length > 0
         ? <Section title="Discretes" note={plural(discretes.length, 'discrete')}><More label={`Discretes on ${b.name}`} of={discretes.map((d) => <li key={d.id}><Go to="discretes" param={d.id}>{d.name}</Go></li>)} /></Section>

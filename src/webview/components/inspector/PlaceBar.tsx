@@ -27,28 +27,22 @@ export function PlaceBar({ route }: { route: Route }) {
       {step(forward, 'Go forward', '→')}
       <ol>
         {crumbs.map((c, i) => (
-          <li key={i} aria-current={i === crumbs.length - 1 ? 'location' : undefined}>{c.up ? <Go up to={c.up}>{c.label}</Go> : c.label}</li>
+          <li key={i} title={c.label} aria-current={i === crumbs.length - 1 ? 'location' : undefined}>{c.up ? <Go up to={c.up}>{c.label}</Go> : c.label}</li>
         ))}
       </ol>
     </div>
   );
 }
 
-/** Says how much the save bar and this one take at the top, for what stands below them and stays in sight. Both wrap in a narrow editor. */
+/** Says how much this line takes at the top, for what stands below it and stays in sight. It wraps in a narrow editor. */
 function useKeptHeights(box: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
-    const bar = box.current;
-    const save = bar?.parentElement?.querySelector<HTMLElement>('.savebar');
-    if (!bar || !save) return;
-    const tell = () => {
-      const root = document.documentElement.style;
-      root.setProperty('--savebar', `${save.offsetHeight}px`);
-      root.setProperty('--bars', `${save.offsetHeight + bar.offsetHeight}px`);
-    };
+    const bar = box.current?.closest<HTMLElement>('.savebar');
+    if (!bar) return;
+    const tell = () => document.documentElement.style.setProperty('--bars', `${bar.offsetHeight}px`);
     tell();
     if (typeof ResizeObserver === 'undefined') return;
     const watch = new ResizeObserver(tell);
-    watch.observe(save);
     watch.observe(bar);
     return () => watch.disconnect();
   }, [box]);

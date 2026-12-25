@@ -9,6 +9,7 @@ import { timingPaths } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { fromFiles, toFiles } from './present';
+import { openScreen } from './bar';
 
 const p = sampleProject();
 const fcc = (q: Project) => q.devices.find((d) => d.id === 'FCC-A');
@@ -126,7 +127,7 @@ describe('sampling methods', () => {
 });
 
 describe('sampling on screen', () => {
-  it('sets an LRU\'s method and rate on Devices, and Timing shows nominal, worst case and the equations', () => {
+  it('sets an LRU\'s method and rate on LRUs, and Timing shows nominal, worst case and the equations', () => {
     window.location.hash = '#/devices/FCC-B';
     render(<App />);
     expect(screen.getByText(/Sample rate not configured\. Until it is set, delay to this LRU is incomplete/)).toBeTruthy();
@@ -134,7 +135,7 @@ describe('sampling on screen', () => {
     fireEvent.change(screen.getByLabelText('Sample rate, Hz'), { target: { value: '100' } });
     expect(screen.getByText(/waits 5\.0 ms nominally and 10\.0 ms at slowest/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('link', { name: 'Timing' }));
+    openScreen('Timing');
     const panel = screen.getByRole('heading', { name: 'End-to-end delay by receiver' }).closest('section')!;
     // The figures are in the row's detail since #22.
     fireEvent.click(within(panel).getByRole('button', { name: /^Details of \[Calibrated Airspeed\] to FCC-A on CAN-A/ }));
@@ -150,7 +151,7 @@ describe('sampling on screen', () => {
     expect(how.querySelectorAll('.katex').length).toBeGreaterThan(5);
   });
 
-  it('adds a project method from the Timing screen and offers it on Devices', () => {
+  it('adds a project method from the Timing screen and offers it on LRUs', () => {
     window.location.hash = '#/timing';
     render(<App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Sampling error' }));
@@ -160,7 +161,7 @@ describe('sampling on screen', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Boxcar average' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByText('Added by this project')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('link', { name: 'Devices' })[0]);
+    fireEvent.click(screen.getAllByRole('link', { name: 'LRUs' })[0]);
     fireEvent.click(screen.getByRole('link', { name: 'FCC-A' }));
     expect(within(screen.getByLabelText('Sampling method')).getByRole('option', { name: 'Boxcar average' })).toBeTruthy();
   });

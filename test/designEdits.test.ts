@@ -57,7 +57,7 @@ describe('who publishes and who receives', () => {
     expect(Object.keys(unsubscribe(s, [at(AIR, 'FCC-A'), at(AIR, 'ADC-1')]).roles[AIR])).toEqual(['FCC-B', 'EICAS']);
     for (const f of [publish, subscribe, unsubscribe]) expect(f(s, [])).toBe(s);
   });
-  it('takes one device out of every message', () => {
+  it('takes one LRU out of every message', () => {
     const q = unsubscribeAll(s, 'FCC-A');
     expect(Object.values(q.roles).some((row) => 'FCC-A' in row)).toBe(false);
     expect(q.roles['ICD-MSG-0170']).toBe(s.roles['ICD-MSG-0170']);

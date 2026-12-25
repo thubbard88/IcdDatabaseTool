@@ -53,7 +53,7 @@ export function FindingList({ project, shown, selected, earlier, isReviewed, onS
                   {f.record && <div className="mono muted" style={{ fontWeight: 400, fontSize: 12 }}>{f.record}</div>}
                   {f.id === selected && <div className="muted" style={{ fontWeight: 400 }}>Selected</div>}
                 </th>
-                <td><Level level={f.level} />{isReviewed(f) && <div className="muted">Reviewed, still open</div>}</td>
+                <td><Level level={f.level} />{isReviewed(f) && <div className="muted">Looked at, still open</div>}</td>
                 <td>
                   {f.text}
                   {was && <div className="warn">Reopened: this has changed since it was accepted. Earlier reason: {was.reason} ({signedBy(was)})</div>}

@@ -64,7 +64,7 @@ describe('many roles', () => {
     const free = { ...p, roles: { ...p.roles, [AIR]: {} } };
     const two = setRoles(free, cells(['DCU', 'ADC-1']), 'P');
     expect(two.project).toBe(free);
-    expect(two.rows.map((r) => r.why)).toEqual(Array(2).fill('2 devices would publish this message. Select one.'));
+    expect(two.rows.map((r) => r.why)).toEqual(Array(2).fill('2 LRUs would publish this message. Select one.'));
   });
   it('reduce several publishers, but not to none', () => {
     const two = setRole(p, { messageId: AIR, device: 'DCU' }, 'P');
@@ -77,10 +77,10 @@ describe('many roles', () => {
   });
 });
 
-describe('Review', () => {
+describe('View', () => {
   it('only selects, with a click, Enter and the arrow keys', () => {
     open();
-    expect(screen.getByRole('button', { name: 'Review' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'View' }).getAttribute('aria-pressed')).toBe('true');
     expect(grid().getAttribute('aria-readonly')).toBe('true');
     const cell = inGrid(/^ADC-1 publishes AirData_Status/);
     act(() => cell.focus());
@@ -88,7 +88,7 @@ describe('Review', () => {
     expect(inspected()).toBe('AirData_Status at ADC-1');
     key('ArrowRight');
     expect(inspected()).toBe('AirData_Status at FCC-A');
-    expect(focused()).toMatch(/^FCC-A subscribes AirData_Status/);
+    expect(focused()).toMatch(/^FCC-A is a receiver of AirData_Status/);
     fireEvent.click(document.activeElement!, { shiftKey: true });
     key('ArrowDown', { shiftKey: true });
     key(' ', { ctrlKey: true });
@@ -108,14 +108,14 @@ describe('Edit', () => {
     fireEvent.click(inGrid('DCU no role AirData_Status'));
     expect(focused()).toBe('None');
     key('ArrowDown'); key('ArrowDown');
-    expect(focused()).toBe('Subscribe');
+    expect(focused()).toBe('Receive');
     key('Escape');
     expect(focused()).toBe('DCU no role AirData_Status');
     expect(store.dirty).toBe(false);
     fireEvent.click(inGrid('DCU no role AirData_Status'));
-    press('Subscribe');
+    press('Receive');
     expect(role('DCU')).toBe('S');
-    expect(focused()).toMatch(/^DCU subscribes AirData_Status/);
+    expect(focused()).toMatch(/^DCU is a receiver of AirData_Status/);
     expect(store.edits).toBe(1);
   });
 
@@ -150,7 +150,7 @@ describe('Edit', () => {
   it('shows the publishers of an old message that has several, and leads to each of them', () => {
     open({ ...p, roles: { ...p.roles, [AIR]: { ...p.roles[AIR], DCU: 'P' } } });
     press('Edit');
-    fireEvent.click(inGrid(/^FCC-A subscribes AirData_Status/));
+    fireEvent.click(inGrid(/^FCC-A is a receiver of AirData_Status/));
     press('Publish');
     const b = bar('Several publishers');
     expect(b.getByText(/^ADC-1 and DCU publish it/)).toBeTruthy();
@@ -172,12 +172,12 @@ describe('Edit', () => {
     open();
     press('Edit');
     fireEvent.click(inGrid('DCU no role AirData_Status'));
-    press('Review');
+    press('View');
     expect(screen.queryByRole('group', { name: /^Role of/ })).toBeNull();
     press('Edit');
     act(() => navigate('topology'));
     act(() => navigate('routing'));
-    expect(screen.getByRole('button', { name: 'Review' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'View' }).getAttribute('aria-pressed')).toBe('true');
   });
 });
 
@@ -194,25 +194,25 @@ describe('several cells', () => {
     const b = bar('Change several roles');
     expect(b.getByText(`${between} cells selected`)).toBeTruthy();
     expect(b.queryByRole('table')).toBeNull();
-    fireEvent.click(b.getByRole('button', { name: 'Subscribe' }));
+    fireEvent.click(b.getByRole('button', { name: 'Receive' }));
     expect(b.getAllByRole('row')).toHaveLength(between + 1);
     // What changes is listed first, and then what is refused.
-    expect(b.getAllByRole('row')[1].textContent).toMatch(/^AirData_StatusDCUNoneSubscribe/);
+    expect(b.getAllByRole('row')[1].textContent).toMatch(/^AirData_StatusDCUNoneReceive/);
     expect(b.getAllByRole('row')[2].textContent).toMatch(/Refused. It is the only publisher/);
     expect(b.getByText('1 cell changes · 3 already have this role · 1 refused')).toBeTruthy();
     expect(store.dirty).toBe(false);
-    fireEvent.click(b.getByRole('button', { name: 'Set 1 cell to Subscribe' }));
+    fireEvent.click(b.getByRole('button', { name: 'Set 1 cell to Receive' }));
     expect([role('ADC-1'), role('DCU')]).toEqual(['P', 'S']);
     expect(store.edits).toBe(1);
-    expect(screen.getByText(/^Set 1 cell to Subscribe\./)).toBeTruthy();
+    expect(screen.getByText(/^Set 1 cell to Receive\./)).toBeTruthy();
     act(() => store.undo());
     expect(store.dirty).toBe(false);
-    expect(screen.queryByText(/^Set 1 cell to Subscribe\./)).toBeNull();
+    expect(screen.queryByText(/^Set 1 cell to Receive\./)).toBeNull();
   });
 
   it('that a filter hides stay selected, are said to be hidden, and are left out unless asked for', () => {
     select();
-    choose('Device', 'DCU');
+    choose('LRU', 'DCU');
     const b = bar('Change several roles');
     fireEvent.click(b.getByRole('button', { name: 'None' }));
     expect(b.getAllByRole('row')).toHaveLength(2);
@@ -222,7 +222,7 @@ describe('several cells', () => {
     expect(b.getAllByRole('row')).toHaveLength(6);
     expect(b.getAllByText('(hidden)')).toHaveLength(4);
     // Another filter starts without them again.
-    choose('Device', 'FCC-A');
+    choose('LRU', 'FCC-A');
     expect(b.getAllByRole('row')).toHaveLength(2);
     expect((b.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
   });
@@ -230,7 +230,7 @@ describe('several cells', () => {
   it('can be picked one at a time and with the keyboard', () => {
     open();
     press('Edit');
-    const cell = inGrid(/^FCC-A subscribes AirData_Status/);
+    const cell = inGrid(/^FCC-A is a receiver of AirData_Status/);
     act(() => cell.focus());
     key('ArrowRight', { shiftKey: true });
     expect(screen.getByText('2 cells selected')).toBeTruthy();
@@ -238,7 +238,7 @@ describe('several cells', () => {
     expect(screen.getByText('3 cells selected')).toBeTruthy();
     fireEvent.click(inGrid('DCU no role AirData_Status'), { metaKey: true });
     expect(screen.getByText('2 cells selected')).toBeTruthy();
-    act(() => inGrid(/^FCC-A subscribes AirData_Status/).focus());
+    act(() => inGrid(/^FCC-A is a receiver of AirData_Status/).focus());
     key('Escape');
     expect(screen.queryByText(/cells selected/)).toBeNull();
   });
@@ -257,8 +257,8 @@ describe('the selected cell', () => {
   it.each<[string, Project]>([['a small', p], ['a large', big]])('stays selected in %s project when the matrix is turned', (_, q) => {
     const [m, d] = [q.messages[2], q.devices[4]];
     open(q);
-    press(new RegExp(`^${d.id} (no role|publishes|subscribes) ${m.name}\\b`));
-    press('Devices as rows');
+    press(new RegExp(`^${d.id} (no role|publishes|is a receiver of) ${m.name}\\b`));
+    press('LRUs as rows');
     expect(inspected()).toBe(`${m.name} at ${d.id}`);
     expect([grid().getAttribute('aria-rowcount'), grid().getAttribute('aria-colcount')]).toEqual([String(q.devices.length + 1), String(q.messages.length + 1)]);
     const td = grid().querySelector('td.here')!;
@@ -270,28 +270,28 @@ describe('the selected cell', () => {
 
   it('stays selected behind a filter, and can be shown again', () => {
     open();
-    press(/^FCC-A subscribes AirData_Status/);
-    choose('Device', 'DCU');
+    press(/^FCC-A is a receiver of AirData_Status/);
+    choose('LRU', 'DCU');
     expect(inspected()).toBe('AirData_Status at FCC-A');
     expect(screen.getByText(/The filters hide the selected cell/)).toBeTruthy();
     press('Show it');
-    expect(focused()).toMatch(/^FCC-A subscribes AirData_Status/);
+    expect(focused()).toMatch(/^FCC-A is a receiver of AirData_Status/);
   });
 
   it('is there with the filters after a visit to Topology', () => {
     open();
-    press(/^FCC-A subscribes AirData_Status/);
+    press(/^FCC-A is a receiver of AirData_Status/);
     choose('Protocol', 'CAN');
     fireEvent.click(within(screen.getByRole('region', { name: 'AirData_Status at FCC-A' })).getByRole('link', { name: 'Show on Topology' }));
     fireEvent.click(screen.getByRole('link', { name: 'Set roles on Routing' }));
     expect(inspected()).toBe('AirData_Status at FCC-A');
     expect((screen.getByLabelText('Protocol') as HTMLSelectElement).value).toBe('CAN');
-    expect(focused()).toMatch(/^FCC-A subscribes AirData_Status/);
+    expect(focused()).toMatch(/^FCC-A is a receiver of AirData_Status/);
   });
 
   it('is not carried over to another project', () => {
     const { unmount } = open();
-    press(/^FCC-A subscribes AirData_Status/);
+    press(/^FCC-A is a receiver of AirData_Status/);
     unmount();
     open();
     expect(inspected()).toBeUndefined();
@@ -317,7 +317,7 @@ describe('filters and ports', () => {
     let q = saveType(saveType(p, only('A', 'CAN1', 'Transmit')), only('B', 'CAN1', 'Transmit'));
     q = installType(installType(q, 'ADC-1', 'A'), 'FCC-A', 'B');
     open(q);
-    press(/^FCC-A subscribes AirData_Status, pending/);
+    press(/^FCC-A is a receiver of AirData_Status, pending/);
     const panel = within(screen.getByRole('region', { name: 'AirData_Status at FCC-A' }));
     expect(panel.getByText(/FCC-A CAN1 can only transmit/)).toBeTruthy();
     fireEvent.click(panel.getAllByRole('link', { name: 'Port FCC-A CAN1' })[0]);

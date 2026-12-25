@@ -51,12 +51,12 @@ function Choice() {
         </select>
         <select aria-label="Bus or LRU" value={file?.key ?? ''} disabled={!file} onChange={(e) => { setPick(e.target.value); setSaid(undefined); }} style={{ minHeight: 36 }}>
           {(['bus', 'lru'] as const).map((kind) => (
-            <optgroup key={kind} label={kind === 'bus' ? 'Buses and links' : 'LRUs'}>
+            <optgroup key={kind} label={kind === 'bus' ? 'Buses' : 'LRUs'}>
               {files.filter((f) => f.kind === kind).map((f) => <option key={f.key} value={f.key}>{f.of}{f.ready ? '' : ' (not ready)'}</option>)}
             </optgroup>
           ))}
         </select>
-        <UntilChecked><button type="button" className={file?.ready ? 'btn primary' : 'btn'} disabled={text === undefined} onClick={() => void save()}>{file?.ready ? 'Save MATLAB file' : 'Save incomplete draft'}</button></UntilChecked>
+        <UntilChecked><button type="button" className={file?.ready ? 'btn primary' : 'btn'} disabled={text === undefined} onClick={() => void save()}>{file?.ready ? 'Save MATLAB file' : 'Save incomplete copy'}</button></UntilChecked>
         <span role="status" className={said?.bad ? 'error' : 'secondary'} style={{ fontSize: 13 }}>{said?.text}</span>
       </div>
       {altered && <p className="callout error">{altered}</p>}

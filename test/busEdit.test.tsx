@@ -63,12 +63,12 @@ describe('bus editing', () => {
     expect(setBusSetting(p, 'CAN-A', 'Load limit', '10%').buses.find((b) => b.name === 'CAN-A')!.loadLimitPct).toBe(10);
   });
 
-  it('attaches a device through a new port, and deletes only a bus nothing depends on', () => {
+  it('attaches an LRU through a new port, and deletes only a bus nothing depends on', () => {
     let q = addBus(p, 'CAN-B', 'CAN');
     q = attachDevice(q, 'CAN-B', 'FCC-A', 'CAN2');
     expect(q.devices.find((d) => d.id === 'FCC-A')!.ports.at(-1)).toEqual({ name: 'CAN2', bus: 'CAN-B' });
     expect(attachDevice(q, 'CAN-B', 'FCC-B', '')).toBe(q);
-    expect(busInUse(q, 'CAN-B')).toEqual(['1 device is attached']);
+    expect(busInUse(q, 'CAN-B')).toEqual(['1 LRU is attached']);
     expect(removeBus(q, 'CAN-B')).toBe(q);
     expect(busInUse(p, 'CAN-A').length).toBeGreaterThan(0);
     expect(removeBus(addBus(p, 'CAN-B', 'CAN'), 'CAN-B').buses.map((b) => b.name)).toEqual(p.buses.map((b) => b.name));
@@ -85,7 +85,7 @@ describe('Buses screen editing', () => {
     render(<ProjectProvider><Spy /><Buses /></ProjectProvider>);
   });
 
-  it('adds a bus, edits its speed, attaches and detaches a device, and deletes it', () => {
+  it('adds a bus, edits its speed, attaches and detaches an LRU, and deletes it', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Quick add: basics only' }));
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('CAN-B');
     fireEvent.change(screen.getByLabelText('Protocol'), { target: { value: 'ARINC 429' } });
@@ -99,7 +99,7 @@ describe('Buses screen editing', () => {
     // The new bus is selected and listed.
     expect(screen.getByRole('heading', { name: 'A429-TX9 · settings' })).toBeTruthy();
     expect(within(screen.getByRole('group', { name: 'Buses' })).getByRole('button', { name: /A429-TX9/ }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('No devices are attached. A link needs at least two.')).toBeTruthy();
+    expect(screen.getByText('No LRUs are attached. A link needs at least two.')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Speed'), { target: { value: 'Low, 12.5 kbit/s' } });
     expect(current.buses.find((b) => b.name === 'A429-TX9')).toMatchObject({ bitRate: 12_500, kind: 'ARINC 429, low speed' });
@@ -107,15 +107,15 @@ describe('Buses screen editing', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/Enter a speed/);
     fireEvent.change(screen.getByLabelText('Speed'), { target: { value: 'Low, 12.5 kbit/s' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Attach device' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach LRU' }));
     fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
     expect(screen.getByRole('alert').textContent).toMatch(/Name the port/);
-    fireEvent.change(screen.getByLabelText('Device'), { target: { value: 'DCU' } });
-    fireEvent.change(screen.getByLabelText('Port on the device'), { target: { value: 'A429-TX1' } });
+    fireEvent.change(screen.getByLabelText('LRU'), { target: { value: 'DCU' } });
+    fireEvent.change(screen.getByLabelText('Port on the LRU'), { target: { value: 'A429-TX1' } });
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Transmitter' } });
     fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
     expect(current.devices.find((d) => d.id === 'DCU')!.ports.at(-1)).toEqual({ name: 'A429-TX1', bus: 'A429-TX9', role: 'Transmitter' });
-    expect(screen.getByText(/Only one device is attached/)).toBeTruthy();
+    expect(screen.getByText(/Only one LRU is attached/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Delete bus' }) as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Detach DCU from A429-TX9' }));

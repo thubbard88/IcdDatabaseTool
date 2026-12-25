@@ -32,7 +32,7 @@ export interface Shown {
 }
 
 export const TIMING_TABS = [
-  { id: 'latency', label: 'End-to-end latency' },
+  { id: 'latency', label: 'End-to-end delay' },
   { id: 'bus', label: 'Bus utilization' },
   { id: 'sampling', label: 'Sampling error' },
   { id: 'quantization', label: 'Quantization error' },
