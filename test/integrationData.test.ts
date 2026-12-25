@@ -24,7 +24,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { readFolder, writeFolder } from './folder';
 import { lru, made, seeded, withIntegration } from './integrationFixture';
-import { jsonRepository, postgresRepository, toFiles } from './present';
+import { jsonRepository, toFiles } from './present';
 import { releasable } from './releaseFixture';
 
 let dir: string;
@@ -156,13 +156,6 @@ describe('in a folder', () => {
     expect((await load(to)).project).toEqual((await load()).project);
     const files = (d: string) => Object.fromEntries(Object.entries(readFolder(d)).filter(([n]) => n.startsWith('integration/')));
     expect(files(to)).toEqual(files(dir));
-  });
-
-  it('is refused by a database with a sentence, and nothing is written', async () => {
-    const database = postgresRepository('p', { connect: () => { throw new Error('asked the database'); } } as never);
-    await expect(database.save(full, EMPTY)).rejects.toThrow('cannot hold targets, signal bindings or configurations yet');
-    await save(full);
-    await expect(copyProject(repo(), { load: async () => undefined, save: database.save.bind(database) })).rejects.toThrow('cannot hold targets');
   });
 
   it('writes the journal of a save with such files so that an older version leaves it, and finishing it leaves the folder in format 4', async () => {

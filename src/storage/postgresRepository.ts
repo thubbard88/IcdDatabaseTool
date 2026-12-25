@@ -1,8 +1,9 @@
 import type { StoredProject } from './storedProject';
-import { hasIntegration } from '../model/integration';
+import { tidied } from '../model/integration';
 import { checkFormat } from './jsonFiles';
+import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
-import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
+import { SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
 type Stored = StoredAs<StoredProject>;
@@ -18,8 +19,10 @@ type Stored = StoredAs<StoredProject>;
  * other and is never written over unseen.
  */
 
-/** Said of a save that would drop integration data, which there is no table for. */
-export const NO_INTEGRATION = 'Nothing was written. A project that is kept in a database cannot hold targets, signal bindings or configurations yet. Keep the project in a folder, or take those edits back.';
+/** Asked before the save that makes the table for integration data. */
+export const NEW_TABLE = 'Targets, signal bindings and configurations need a new table in the database. This save makes it, which needs the account that created the tables. Everyone who uses this database has to update ICD Workbench, as older versions do not open any project in it afterwards. Back it up first.';
+/** A save that needs a table which the database does not have yet. */
+class NoTable extends Error {}
 
 /** The part of a database driver that is used here. */
 export interface Connection {
@@ -63,7 +66,7 @@ export async function tablesFormat(c: Connection): Promise<number> {
 
 async function needTables(c: Connection): Promise<void> {
   const format = await tablesFormat(c);
-  if (format < TABLES_FORMAT) {
+  if (format < TABLES_NEEDED) {
     throw new NotSetUpError(`${format ? `The tables are in format ${format}, from an older version of ICD Workbench, and have to be brought up to date.` : 'The database has no tables for ICD Workbench yet.'} Run "ICD Workbench: Connect to Database".`);
   }
 }
@@ -93,13 +96,16 @@ async function transaction<T>(c: Connection, mode: string, work: () => Promise<T
 const READ = 'isolation level repeatable read read only';
 const WRITE = 'isolation level repeatable read';
 
+/** The steps that are missing, within a transaction. */
+async function addSteps(c: Connection): Promise<void> {
+  // Two people at once: the second finds the work done.
+  await c.query(`select pg_advisory_xact_lock(hashtext('${SCHEMA}'))`);
+  for (const step of STEPS.slice(await tablesFormat(c))) await c.query(step);
+}
+
 /** Makes the tables, or brings them up to date. Does nothing when they are. */
 export async function setUpTables(c: Connection): Promise<void> {
-  await transaction(c, '', async () => {
-    // Two people pressing the button at once: the second finds the work done.
-    await c.query(`select pg_advisory_xact_lock(hashtext('${SCHEMA}'))`);
-    for (const step of STEPS.slice(await tablesFormat(c))) await c.query(step);
-  });
+  await transaction(c, '', () => addSteps(c));
 }
 
 export async function tablesReady(c: Connection): Promise<boolean> {
@@ -113,16 +119,22 @@ export async function projectNames(c: Connection): Promise<string[]> {
 
 const READ_ROWS = TABLE_NAMES.map((t) => `select '${t}' as in_table, record, copy, position, data::text as data from ${SCHEMA}.${t} where project_id = $1`).join(' union all ');
 
+/** The table of integration data came with form 4, which a database has only once something needed it. */
+const hasRecords = async (c: Connection) => (await c.query('select to_regclass($1) is not null as there', [`${SCHEMA}.integration_records`])).rows[0].there as boolean;
+
 /**
  * Differs whenever a row of the project has been written or removed, by
  * whatever means. xmin is the transaction that wrote a row, so any update
  * raises the sum, and only a removal lowers the count. Reads no content.
  */
-const READ_STAMP = `select count(*) || ':' || coalesce(sum(x::text::bigint), 0) as stamp from (
-  select xmin as x from ${SCHEMA}.projects where name = $1 ${['project_parts', ...TABLE_NAMES]
+const stampOf = (tables: string[]) => `select count(*) || ':' || coalesce(sum(x::text::bigint), 0) as stamp from (
+  select xmin as x from ${SCHEMA}.projects where name = $1 ${tables
     .map((t) => `union all select t.xmin from ${SCHEMA}.${t} t join ${SCHEMA}.projects p on p.id = t.project_id where p.name = $1`).join(' ')}) as rows`;
+const READ_STAMP = stampOf(['project_parts', ...TABLE_NAMES]);
+const READ_STAMP_WITH_RECORDS = stampOf(['project_parts', ...TABLE_NAMES, 'integration_records']);
 
-interface Held { id: string; format: number; content: Content; parts: Part[]; rows: Rows }
+/** `marks` are those of integration records that are not read here, which a save puts back. */
+interface Held { id: string; format: number; content: Content; parts: Part[]; rows: Rows; records: IntegrationRow[]; newer?: number; marks: Content }
 
 async function read(c: Connection, name: string, lock = ''): Promise<Held | undefined> {
   const project = (await c.query(`select id, format from ${SCHEMA}.projects where name = $1 ${lock}`, [name])).rows[0] as { id: string; format: number } | undefined;
@@ -134,13 +146,22 @@ async function read(c: Connection, name: string, lock = ''): Promise<Held | unde
   for (const r of (await c.query(READ_ROWS, [project.id])).rows as unknown as (Row & { in_table: string })[]) {
     rows[r.in_table].push({ record: r.record, copy: r.copy, position: Number(r.position), data: r.data });
   }
-  return { ...project, content: fromRows(parts, rows), parts, rows };
+  const records = (await hasRecords(c))
+    ? (await c.query(`select kind, id, data::text as data from ${SCHEMA}.integration_records where project_id = $1`, [project.id])).rows as unknown as IntegrationRow[] : [];
+  const { lists, newer } = fromIntegrationRows(records);
+  const design = fromRows(parts, rows);
+  const { content, marks } = newer === undefined ? { content: design, marks: {} } : apartMarks(design);
+  return { ...project, content: { ...content, ...lists, ...(newer === undefined ? {} : { integrationNewer: newer }) }, parts, rows, records, newer, marks };
 }
 
-async function write(c: Connection, id: string, held: Pick<Held, 'parts' | 'rows'>, content: Content): Promise<void> {
-  const parts = toParts(content);
-  const rows = toRows(content, held.rows);
-  const bad = unstorable(parts, rows);
+async function write(c: Connection, id: string, held: Pick<Held, 'parts' | 'rows' | 'records' | 'newer' | 'marks'>, content: Content): Promise<void> {
+  let design = designPart(content);
+  if (Object.keys(held.marks).length) design = { ...design, lastChanged: { ...(design.lastChanged as Content | undefined), ...held.marks } };
+  const parts = toParts(design);
+  const rows = toRows(design, held.rows);
+  // Rows in a newer format stay as they are.
+  const records = held.newer === undefined ? toIntegrationRows(content, held.records) : held.records;
+  const bad = unstorable([...parts, ...records.map((r): Part => ({ name: `${r.kind} ${r.id}`, kind: 'value', value: r.data }))], rows);
   if (bad) throw new Error(`Nothing was written. ${bad} holds a character that a PostgreSQL database cannot store (NUL, or half of a two-part character). Remove it and save again.`);
   const p = partChanges(held.parts, parts);
   if (p.gone.length) await c.query(`delete from ${SCHEMA}.project_parts where project_id = $1 and name = any ($2::text[])`, [id, p.gone.map((x) => x.name)]);
@@ -158,6 +179,14 @@ async function write(c: Connection, id: string, held: Pick<Held, 'parts' | 'rows
         on conflict (project_id, record, copy) do update set position = excluded.position, data = excluded.data`,
       [id, put.map((r) => r.record), put.map((r) => r.copy), put.map((r) => r.position), put.map((r) => r.data)]);
     }
+  }
+  const { gone, put } = integrationChanges(held.records, records);
+  if (gone.length) {
+    await c.query(`delete from ${SCHEMA}.integration_records where project_id = $1 and (kind, id) in (select * from unnest($2::text[], $3::text[]))`, [id, gone.map((r) => r.kind), gone.map((r) => r.id)]);
+  }
+  if (put.length) {
+    await c.query(`insert into ${SCHEMA}.integration_records (project_id, kind, id, data) select $1, * from unnest($2::text[], $3::text[], $4::json[])
+      on conflict (project_id, kind, id) do update set data = excluded.data`, [id, put.map((r) => r.kind), put.map((r) => r.id), put.map((r) => r.data)]);
   }
 }
 
@@ -208,7 +237,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
   }
 
   private async readStamp(c: Connection) {
-    return (await c.query(READ_STAMP, [this.name])).rows[0].stamp as string;
+    return (await c.query((await hasRecords(c)) ? READ_STAMP_WITH_RECORDS : READ_STAMP, [this.name])).rows[0].stamp as string;
   }
 
   private give(held: Held): Stored {
@@ -243,37 +272,53 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     }).catch((e) => { throw this.explain(e, 'read'); });
   }
 
-  save(project: StoredProject, base: string, unknown?: Record<string, unknown>): Promise<string> {
-    // PostgreSQL has no table for it yet: docs/design/signal-bindings.md, step 5.
-    if (hasIntegration(project)) return Promise.reject(new Error(NO_INTEGRATION));
-    // Taken now: what the caller does with the project later is not part of this save.
-    const own = plain(project);
+  /** Says so before the save that changes the tables, which shuts older versions out. */
+  conversion(project?: StoredProject): Promise<string | undefined> {
+    if (!project || !holdsIntegration(tidied(project))) return Promise.resolve(undefined);
     return this.run(async (c) => {
+      const format = await tablesFormat(c);
+      return format >= TABLES_NEEDED && format < TABLES_FORMAT ? NEW_TABLE : undefined;
+    }).catch((e) => { throw this.explain(e, 'save'); });
+  }
+
+  save(project: StoredProject, base: string, unknown?: Record<string, unknown>): Promise<string> {
+    // Taken now: what the caller does with the project later is not part of this save.
+    const own = plain(tidied(project));
+    return this.run(async (c) => {
+      let upgrade = false;
       for (let attempt = 1; ; attempt++) {
         try {
-          const saved = await transaction(c, WRITE, () => this.publish(c, own, base, unknown));
+          // The table is made in the transaction of the save, so that a save that is refused changes nothing.
+          const saved = await transaction(c, upgrade ? '' : WRITE, () => this.publish(c, own, base, unknown, upgrade));
           this.stamp = saved.stamp;
           this.extras = saved.extras;
           return (this.known = saved.revision);
         } catch (e) {
-          if (attempt === ATTEMPTS || !OVERTAKEN.has(sqlState(e))) throw e;
+          if (e instanceof NoTable) upgrade = true;
+          else if (upgrade && sqlState(e) === '42501') throw new Error(`Nothing was written. Targets, signal bindings and configurations need a new table in the database, and the account "${this.options.user}" may not make it. Ask whoever has the account that created the tables to run "ICD Workbench: Connect to Database" and choose Update the tables.`);
+          else if (attempt >= ATTEMPTS || !OVERTAKEN.has(sqlState(e))) throw e;
         }
       }
     }).catch((e) => { throw this.explain(e, 'save'); });
   }
 
-  private async publish(c: Connection, own: Content, base: string, unknown?: Content): Promise<{ revision: string; stamp: string; extras: Content }> {
+  private async publish(c: Connection, own: Content, base: string, unknown: Content | undefined, upgrade: boolean): Promise<{ revision: string; stamp: string; extras: Content }> {
     await needTables(c);
+    if (upgrade) await addSteps(c);
     // Locks the project, so that of two saves at once the second waits, and then finds itself overtaken.
     const held = await read(c, this.name, 'for update');
     const extras = unknown ?? (held ? unknownIn(held.content) : this.extras);
-    const target: Content = { ...plain(extras), ...own };
+    let target: Content = { ...plain(extras), ...own };
+    // What is stored in a newer format is not part of what was read, and is not written.
+    if (held?.newer !== undefined) target = { ...apartMarks(target).content, integrationNewer: held.newer };
     const revision = revisionOf(target);
     const current = held ? revisionOf(held.content) : EMPTY;
     if (revision !== current) {
       if (current !== base) throw new ConflictError(held && this.give(held));
+      if (held?.newer !== undefined ? holdsIntegration(target) : target.integrationNewer !== undefined) throw new Error('Nothing was written. This project has integration data made by a newer version of ICD Workbench, which was never read here, so it cannot be written again.');
+      if (holdsIntegration(target) && !(await hasRecords(c))) throw new NoTable();
       const id = held?.id ?? ((await c.query(`insert into ${SCHEMA}.projects (name, format) values ($1, $2) returning id`, [this.name, FORMAT])).rows[0].id as string);
-      await write(c, id, held ?? { parts: [], rows: {} }, target);
+      await write(c, id, held ?? { parts: [], rows: {}, records: [], marks: {} }, target);
       await c.query(`update ${SCHEMA}.projects set format = $2, saved_at = now(), saved_by = current_user where id = $1`, [id, FORMAT]);
     }
     return { revision, stamp: await this.readStamp(c), extras: unknownIn(target) };

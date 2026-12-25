@@ -1,7 +1,7 @@
 import { accountOf, serverOf, type DatabaseLocation } from '../storage/location';
 import type { Security } from '../storage/postgresDriver';
 import { projectNames, RefusedError, setUpTables, tablesFormat, type Connection } from '../storage/postgresRepository';
-import { setUpScript, TABLES_FORMAT } from '../storage/postgresTables';
+import { setUpScript, TABLES_FORMAT, TABLES_NEEDED } from '../storage/postgresTables';
 
 /**
  * Finding the way to a database: settings, password and the questions asked.
@@ -93,11 +93,17 @@ export async function askForDatabase(ui: Questions, around: Surroundings, before
     const format = await tablesFormat(c);
     if (format < TABLES_FORMAT) {
       const go = format ? 'Update the tables' : 'Create the tables';
-      const choice = await ui.ask('This database is not ready for ICD Workbench.', format ? `The tables in ${serverOf(at)} are from an older version. Bring them up to date now, or see the SQL to have someone else run it. Your account needs to own the tables. Everybody who uses this database has to update ICD Workbench, as older versions do not open it afterwards.`
-        : `${serverOf(at)} has no tables for it. Create them now, or see the SQL to have someone else run it. Your account needs the right to create a schema in the database.`, go, 'Show the SQL');
+      // Tables that are new enough to work with can be left as they are.
+      const usable = format >= TABLES_NEEDED;
+      const choice = usable
+        ? await ui.ask('The tables of this database can be brought up to date.', `${serverOf(at)} has no table for targets, signal bindings and configurations yet. Nothing else needs it. Add it now, or see the SQL to have someone else run it. Your account needs to own the tables. Everybody who uses this database then has to update ICD Workbench, as older versions do not open it afterwards.`, go, 'Show the SQL', 'Not now')
+        : await ui.ask('This database is not ready for ICD Workbench.', format ? `The tables in ${serverOf(at)} are from an older version. Bring them up to date now, or see the SQL to have someone else run it. Your account needs to own the tables. Everybody who uses this database has to update ICD Workbench, as older versions do not open it afterwards.`
+          : `${serverOf(at)} has no tables for it. Create them now, or see the SQL to have someone else run it. Your account needs the right to create a schema in the database.`, go, 'Show the SQL');
       if (choice === 'Show the SQL') await ui.showSql(setUpScript(format));
-      if (choice !== go) return undefined;
-      await setUpTables(c);
+      if (!(usable && choice === 'Not now')) {
+        if (choice !== go) return undefined;
+        await setUpTables(c);
+      }
     }
     const names = await projectNames(c);
     let project: string | undefined = NEW;

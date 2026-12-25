@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- **A database holds targets, signal bindings and configurations.** The first save that has some asks first, and adds a table: the account that created the tables has to make that save, or choose **Update the tables** in **Connect to Database**. After it, older versions do not open the database, so everyone has to update. Until then nothing changes.
+
 ## 0.0.27
 
 - **Software is now Signal bindings.** One row for each value an LRU sends or receives, with its source, and a column for each place that needs a name for it: flight software, simulation, and targets you add, such as a bench. Type in a cell to bind it; the cell beside the grid holds type, unit, requirement and note, and shows the conversion to the ICD unit and where the value is sent. You can filter by role and see only what is unbound.
