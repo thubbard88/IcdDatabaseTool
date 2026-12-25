@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { busesFor, entersOn, firstBus, firstMessage, lrusFor, messagesFor, moreBuses, NEW_MESSAGE, noShared, type Group } from '../../lib/between/choices';
 import { betweenEdit, planBetween, portFor, type Between as Wanted, type Plan, type What } from '../../lib/between/plan';
 import type { Place } from '../../lib/descriptions/entry';
@@ -21,6 +21,7 @@ import '../descriptions/descriptions.css';
 
 /** The key of this form. That of the frame or word in it is its own. */
 const BETWEEN_EDIT = 'between';
+const PAUSE_MS = 250;
 type Edit = (d: InstanceDesign, newId: NewId) => Edited;
 
 const Options = ({ groups }: { groups: Group[] }) => groups.map((g) => (
@@ -42,7 +43,16 @@ export function Between({ view, from: sender = '', to: receiver, onDone, onCance
   /** What a person chose. Until then the form proposes. */
   const [chosen, setChosen] = useState<{ bus?: string; message?: string; more?: string[] }>({});
   const [entered, setEntered] = useState<{ edit: Edit }>();
-  const onTyped = useCallback((edit: Edit | undefined) => setEntered(edit && { edit }), []);
+  /** What follows takes a third of a second to work out on a whole aircraft, so while somebody types it waits for a pause. */
+  const pause = useRef<{ waiting?: ReturnType<typeof setTimeout>; there?: boolean }>({});
+  const onTyped = useCallback((edit: Edit | undefined) => {
+    const x = pause.current;
+    clearTimeout(x.waiting);
+    if (edit && x.there) x.waiting = setTimeout(() => setEntered({ edit }), PAUSE_MS);
+    else setEntered(edit && { edit });
+    x.there = !!edit;
+  }, []);
+  useEffect(() => () => clearTimeout(pause.current.waiting), []);
   const [failed, setFailed] = useState<string[]>([]);
   useUnapplied(BETWEEN_EDIT, 'Message between LRUs', useChanged([from, to, chosen]));
 

@@ -88,6 +88,19 @@ describe('J1: an LRU receives a new message on a port that only sends', () => {
     act(() => now.undo());
     expect(now.project).toBe(t.p);
   });
+  it('waits for a pause in typing to say what follows, and applies what is typed', async () => {
+    const t = trial();
+    open(t.p, 'devices', 'RA-1');
+    click('Receive a new message');
+    choose('From LRU', 'FCC-A');
+    type('Frame ID', '0x331'); type('Rate (Hz)', '5'); type('Name of the new signal', 'Test'); choose('Type', 'On or off'); type('Start bit, from 0', '0'); type('Name of the new message', 'RA_T');
+    type('Name of the new message', 'RA_Test');
+    expect(follows()[0]).toContain('RA_T 1.0');
+    await waitFor(() => expect(follows()[0]).toContain('RA_Test 1.0'));
+    type('Name of the new message', 'RA_Test_2');
+    click('Apply', form());
+    expect(screen.getByText(/^FCC-A sends RA_Test_2 1\.0 to RA-1/)).toBeTruthy();
+  });
   it('says before Apply that the ID is used on the bus', () => {
     const t = trial();
     open(t.p, 'devices', 'RA-1');
