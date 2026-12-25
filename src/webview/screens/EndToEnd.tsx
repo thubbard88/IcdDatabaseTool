@@ -85,7 +85,7 @@ export function EndToEnd({ param, target }: ScreenProps) {
       )}
       {param !== undefined && !named && <Panel title="No such LRU"><p role="status">{param} is not an installed LRU of this project. <Go to="endtoend">Choose another</Go></p></Panel>}
       {!lru && param === undefined && <Panel title="No installed LRU yet"><p>Install an LRU first, in Step 2. <Go to="devices">Open Installed LRUs</Go></p></Panel>}
-      {lru && !signals.length && <Panel title={`${lru.id} sends and receives no signal`}><p>Say what it sends in Step 1 and subscribe to messages in Step 3. <Go to="devices" param={lru.uid ?? lru.id}>Open {lru.id}</Go></p></Panel>}
+      {lru && !signals.length && <Panel title={`${lru.id} sends and receives no signal`}><p>Say what it sends in Step 1 and what it receives in Step 3. <Go to="devices" param={lru.uid ?? lru.id}>Open {lru.id}</Go></p></Panel>}
       {lru && signals.length > 0 && !chosen && <p role="status">{lru.id} neither sends nor receives {target?.signal}. Choose one of its signals.</p>}
       {choice && verdict && (
         <div className="e2e">

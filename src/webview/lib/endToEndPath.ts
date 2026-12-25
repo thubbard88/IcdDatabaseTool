@@ -148,7 +148,7 @@ export function missingOf(p: Project, c: Choice): Missing[] {
   const packing: Link = { screen: 'messages', param: message.id, text: 'Open the message' };
   const out = new Map<string, Link>();
   if (!sender) out.set('No LRU sends this message', routing);
-  if (!receiver) out.set('No LRU subscribes to this message, so there is no end-to-end delay', routing);
+  if (!receiver) out.set('No LRU receives this message, so there is no end-to-end delay', routing);
   if (state === 'disconnected') out.set(`No bus brings it from ${sender ?? 'a sender'} to ${receiver}`, routing);
   if (state === 'not carried' || (!route && !c.tx && state !== 'disconnected')) out.set('No frame or channel carries the signal there', packing);
   if (signal.latencyMs === undefined) out.set('Specified delay not set', onSignal(c, 'latencyMs'));
