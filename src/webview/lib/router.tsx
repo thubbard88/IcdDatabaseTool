@@ -2,7 +2,7 @@ import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode, type R
 import type { ScreenId } from './checks';
 import { hasOpenEdits, leaving } from './openEdits';
 import { capture, type Spot } from './returnSpot';
-import { groupOf, SCREENS, type ScreenGroup } from './screens';
+import { groupOf, partOf, SCREENS, type Place, type ScreenGroup } from './screens';
 
 /** Hash routing: #/screen, #/screen/param or #/screen/param?frame=...&signal=.... Works in a webview and in a browser. */
 
@@ -57,9 +57,10 @@ export interface Route {
 
 export { SCREENS };
 
-/** The screen last open in each group, which the group then leads to. */
-const lastIn = new Map<string, ScreenId>();
-export const screenIn = (group: ScreenGroup): ScreenId => lastIn.get(group.id) ?? group.screens[0].id;
+/** The screen or part last open in each group, which the group then leads to. */
+const lastIn = new Map<string, Place>();
+const placeOfPart = (x: { screen: ScreenId; show: Show }): Place => ({ screen: x.screen, target: { show: x.show } });
+export const placeIn = (group: ScreenGroup): Place => lastIn.get(group.id) ?? (group.screens[0] ? { screen: group.screens[0].id } : placeOfPart(group.parts![0]));
 
 const query = (t: Target | undefined) => TARGET_KEYS.flatMap((k) => (t?.[k] ? [`${k}=${encodeURIComponent(t[k])}`] : [])).join('&');
 
@@ -121,6 +122,8 @@ let arriving: Spot | undefined;
 let returned: Route | undefined;
 /** The route that select() made, likewise. */
 let selected: Route | undefined;
+/** The route that a link on screen led to, likewise. */
+let followed: Route | undefined;
 /** Search, grouping and the like of each screen, as last left. */
 const views = new Map<string, unknown>();
 /** useProject().opening that the entries and views belong to. */
@@ -196,15 +199,16 @@ export const currentRoute = (): Route => snapshot();
 
 export function useRoute(): Route {
   const route = useSyncExternalStore(subscribe, snapshot);
-  const group = groupOf(route.screen);
-  if (group) lastIn.set(group.id, route.screen);
+  const group = groupOf(route);
+  const part = partOf(route);
+  if (group) lastIn.set(group.id, part ? placeOfPart(part) : { screen: route.screen });
   return route;
 }
 
 const routeOf = (screen: ScreenId, param?: string, target?: Target): Route => ({ screen, param, ...(query(target) ? { target } : {}) });
 
-/** Opens a page. Where that would lose what is typed in a form, it asks first. */
-export function navigate(screen: ScreenId, param?: string, target?: Target): void {
+/** Opens a page. Where that would lose what is typed in a form, it asks first. `link` says that a link on screen was followed. */
+export function navigate(screen: ScreenId, param?: string, target?: Target, link = false): void {
   // First takes in a hash that was changed by hand and not drawn yet.
   snapshot();
   const next = routeOf(screen, param, target);
@@ -219,6 +223,7 @@ export function navigate(screen: ScreenId, param?: string, target?: Target): voi
   leaving(() => {
     leave();
     add(next);
+    if (link) followed = next;
     writeHash('pushState');
     tell();
     window.scrollTo?.(0, 0);
@@ -244,19 +249,22 @@ export const INTERFACE_EDIT = 'interface';
 /** The same for a screen that shows one record at a time: names the one that was chosen there, so that Back and reopening find it. */
 export function showRecord(param: string): void {
   const { finding } = snapshot().target ?? {};
+  const linked = followed === current;
   current = selected = routeOf(current.screen, param, finding ? { finding } : undefined);
+  if (linked) followed = current;
   entries[at] = { ...entries[at], route: current };
   writeHash('replaceState');
   tell();
 }
 
 /** Goes to a place in the history by its number, which useHistory gives. */
-export function travel(to: number): void {
+export function travel(to: number, link = false): void {
   snapshot();
   if (to === at || !entries[to]) return;
   leaving(() => {
     leave();
     arrive(to);
+    if (link) followed = current;
     writeHash('replaceState');
     tell();
     if (!arriving) window.scrollTo?.(0, 0);
@@ -265,8 +273,8 @@ export function travel(to: number): void {
 
 /** The way up from a record to the list it is in: back to the list as it was left, or a fresh look at it. */
 export function goUp(screen: ScreenId): void {
-  for (let i = at - 1; i >= 0; i--) if (entries[i].route.screen === screen && entries[i].route.param === undefined) return travel(i);
-  navigate(screen);
+  for (let i = at - 1; i >= 0; i--) if (entries[i].route.screen === screen && entries[i].route.param === undefined) return travel(i, true);
+  navigate(screen, undefined, undefined, true);
 }
 
 const positions = () => `${at}/${entries.length}`;
@@ -278,6 +286,8 @@ export function useHistory(): { back?: number; forward?: number; routeAt: (i: nu
 
 /** Whether the open page was come back to. It is then shown as it was left, and not as if a link had just been followed. */
 export const cameBack = () => returned === current;
+/** Whether a link on screen led to what is shown, and not Back, the Command Palette, the last session or a typed address. */
+export const fromLink = () => followed === current;
 /** Whether a link led to what is open now. A choice on the page or beside it leaves the focus and the filters alone. */
 export const byLink = () => returned !== current && selected !== current;
 
@@ -348,7 +358,7 @@ export function Go({ to, param, target, up, children, onClick, ...rest }: { to: 
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         if (up) goUp(to);
-        else navigate(to, param, target);
+        else navigate(to, param, target, true);
       }}
     >
       {children}

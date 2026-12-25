@@ -66,12 +66,12 @@ export function DeleteDevice({ view, device, onDeleted, onCancel }: { view: Inst
 
 /** Lines shown of one kind. The rest are counted. */
 const MOST = 50;
-const WHERE: Partial<Record<ScreenId, string>> = { devices: 'Open on LRUs', software: 'Open on Signal bindings', messages: 'Open on Messages', buses: 'Open on Buses', signals: 'Open on Signals' };
+const WHERE: Partial<Record<ScreenId, string>> = { devices: 'Open on Installed LRUs', software: 'Open on Signal bindings', messages: 'Open on Messages', buses: 'Open on Buses', signals: 'Open on Signals' };
 export const Lines = ({ title, lines }: { title: string; lines: Line[] }) => lines.length > 0 && (
   <div className="inst-open">
     <h4>{title}</h4>
     <ul className="edit-list">
-      {lines.slice(0, MOST).map((x) => <li key={x.text}>{x.text}{x.screen && <> <Go to={x.screen} param={x.param} target={x.target}>{WHERE[x.screen]}</Go></>}</li>)}
+      {lines.slice(0, MOST).map((x) => <li key={x.text}>{x.text}{x.screen && <> <Go to={x.screen} param={x.param} target={x.target}>{x.target?.interface ? 'Open on Interfaces' : WHERE[x.screen]}</Go></>}</li>)}
       {lines.length > MOST && <li className="muted">And {lines.length - MOST} more.</li>}
     </ul>
   </div>

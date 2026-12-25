@@ -55,6 +55,7 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['realized', 'src/webview/lib/interfaces.ts', 'ealized', STATUS],
   ['realized', 'src/webview/components/routing/RoleCell.tsx', 'ealized', STATUS],
   ['realized', 'src/webview/components/interfaces/RouteInspector.tsx', 'Realized', STATUS],
+  ['subscriber', 'src/webview/components/workflow/StepOf.tsx', 'Subscribe', 'The name of step 3 of the four steps (issue 307). What an LRU does there is called subscribing; the one that does it stays a receiver.'],
   ['subscriber', 'src/webview/lib/impact.ts', 'Subscriber', ROLE],
   ['subscriber', 'src/webview/components/ImpactPanel.tsx', 'Subscriber', ROLE],
   ['transmission', 'src/webview/lib/sheets/planInstalled.ts', 'Transmissions without frames', SHEET],

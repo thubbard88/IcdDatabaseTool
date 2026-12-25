@@ -19,7 +19,7 @@ interface Need {
 
 const signals = <Go to="signals">Signals</Go>;
 const buses = <Go to="buses">Buses</Go>;
-const devices = <Go to="devices">LRUs</Go>;
+const devices = <Go to="devices">Installed LRUs</Go>;
 const messages = <Go to="messages">Messages</Go>;
 
 /** Said wherever devices are missing, or more than one kind of record: this makes them all in one go. */

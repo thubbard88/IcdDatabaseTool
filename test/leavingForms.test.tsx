@@ -148,7 +148,7 @@ describe('a form with values that are not applied', () => {
     menu('Code');
     // Asked at the group already, which then opens.
     answer('Discard the edits');
-    expect(groupOf(currentRoute().screen)?.label).toBe('Software');
+    expect(groupOf(currentRoute())?.label).toBe('Software');
     expect(question()).toBeNull();
   });
   it.each(FORMS)('$name asks before the button that opened it closes it', (f) => {
@@ -463,14 +463,14 @@ describe('the rule', () => {
     show(sampleProject(), 'messages');
     press('Edit message');
     type(/^Name/, 'Typed by hand');
-    menu('LRUs');
+    menu('Installed LRUs');
     act(() => navigate('buses'));
     answer('Discard the edits');
     expect(currentRoute().screen).toBe('buses');
     act(() => navigate('messages'));
     press('Edit message');
     type(/^Name/, 'Typed by hand');
-    menu('LRUs');
+    menu('Installed LRUs');
     fireEvent.click(main().getAllByRole('button', { name: 'Cancel' })[0]);
     expect(question()).toBeNull();
     expect(currentRoute().screen).toBe('messages');
