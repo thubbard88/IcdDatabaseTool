@@ -76,6 +76,8 @@ export interface SignalEntry {
 }
 
 export interface Variable { signal: string; variable: string; type: string; /** Of the variable, where it is stated and is not that of the signal. */ unit?: string; /** Name of the signal in the simulation that stands in for it. */ simulation?: string }
+/** A variable for one path of its value, where the paths have variables of their own. */
+export interface PathVariable extends Variable { /** FrameEntry.id, or the ID of an analog channel, which this file does not describe. */ frame: string; channel?: true; /** Of the receiver. Absent for a value that is sent. */ port?: string }
 
 /** A message as one LRU publishes it. Two LRUs that send one definition have a message each. */
 export interface MessageEntry {
@@ -84,7 +86,10 @@ export interface MessageEntry {
   definition: { id: string; revision: string; revisionId: string } | null;
   publisher: string | null;
   signals: string[];
+  /** One for each signal, whatever it is sent in. */
   variables: Variable[];
+  /** Only for signals that are not in `variables`: those whose paths have variables of their own. */
+  variablesByPath?: PathVariable[];
 }
 
 export interface Encoding {
@@ -144,6 +149,8 @@ export interface SubscriptionEntry {
   /** Each transmission that reaches it, by which ports. Empty: nothing does. */
   paths: { transmission: string; from: PortRef[]; to: PortRef[] }[];
   variables: Variable[];
+  /** As in MessageEntry. */
+  variablesByPath?: PathVariable[];
 }
 
 export interface SimulationFile {

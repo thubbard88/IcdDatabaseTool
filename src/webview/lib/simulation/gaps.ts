@@ -29,6 +29,8 @@ const TEXT = {
   'on-change': ['not-stated', 'The signal is needed on change. Whether the frame is also sent at other times than its rate says is not stated.'],
   'sampling-rate': ['not-stated', 'How often the LRU reads what it receives is not stated, or cannot be right.'],
   'sampling-method': ['not-stated', 'How the LRU turns samples into a value is not known.'],
+  'variable-path': ['not-stated', 'The software variable is not assigned to a path of its signal, or the path it had is gone. It is in no entry of this file.'],
+  'path-variable': ['not-stated', 'The path has no software variable, and another path of the same signal at this LRU has one of its own.'],
   'analog': ['not-in-file', 'Analog channels are in the ICD and not in this file.'],
   'discrete': ['not-in-file', 'Discrete links are in the ICD and not in this file.'],
   'other-frames': ['not-in-file', 'Other frames on the bus are left out of a file for one LRU. The times in this file count them.'],

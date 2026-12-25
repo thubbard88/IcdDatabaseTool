@@ -1,8 +1,10 @@
-import type { AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus, CodeRange, Frame, Message, Project, Realization, Signal } from '../../model/types';
+import type { AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus, CodeRange, Frame, Message, Project, Realization, Signal, SoftwareMapping } from '../../model/types';
 import { conversionOf } from '../analog';
 import { codeName } from '../analogCode';
 import { instanceCodes } from '../codeInstances';
 import { channelsOf } from '../analogPolicy';
+import { leftOutOf, variablesAt, type LeftOut } from '../bindings/pathVariables';
+import type { SignalPath } from '../bindings/paths';
 import { byteOrderOf } from '../byteOrder';
 import { enumClash, enumEntries, namedEnum, sameEnum } from '../codeEnums';
 import { busIdent, frameCodeName, generateHeader, type Definition } from '../codegen';
@@ -11,7 +13,7 @@ import { codeEntries } from '../frames';
 import { messageById, rolesOf, signalById } from '../lookup';
 import { carriesChannels } from '../protocols';
 import { carrierBuses, list } from '../routing';
-import { mappingFor, messageText } from '../sources';
+import { messageText } from '../sources';
 import { refusedInMatlab, simulinkUnit } from './matlab';
 
 /**
@@ -226,8 +228,19 @@ export function collect(p: Project, source: string): Part[] {
   return parts;
 }
 
-/** What the software of these LRUs calls the signals of a part. One that reads a message definition from several LRUs has a variable for each. */
-export const mappingsIn = (p: Project, part: Part, devices: string[]) => devices.flatMap((device) => part.uses.flatMap(({ element, signal }) => {
-  const m = mappingFor(p, device, signal.id, part.messageId);
-  return m ? [{ device, element, signal, m }] : [];
+/** Whether a path goes by this part. */
+const isIn = (part: Part, path: SignalPath) => path.transmission === part.realization?.id && (!part.frame || path.frameId === part.frame.id);
+export interface Mapped { device: string; element: string; signal: Signal; m: SoftwareMapping; /** Where the variable is for this path alone. */ path?: SignalPath }
+/**
+ * What the software of these LRUs calls the signals of a part. One that reads a message definition from several LRUs has a
+ * variable for each, and so has one whose paths have variables of their own.
+ */
+export const mappingsIn = (p: Project, part: Part, devices: string[]): Mapped[] => devices.flatMap((device) => part.uses.flatMap(({ element, signal }): Mapped[] => {
+  const { one, each } = variablesAt(p, device, signal.id, [part.messageId]);
+  if (one) return [{ device, element, signal, m: one }];
+  return (each ?? []).flatMap(({ path, mapping }) => (mapping && isIn(part, path) ? [{ device, element, signal, m: mapping, path }] : []));
 }));
+
+/** What the file of a bus with these parts, or that of this LRU, leaves out of it: names on no path, and paths without a name beside one that has its own. */
+export const notMapped = (p: Project, parts: Part[], lru?: string): LeftOut[] => leftOutOf(p).filter((x) => (lru === undefined || x.device === lru)
+  && (x.why === 'none' ? parts.some((part) => isIn(part, x.path)) : lru !== undefined || parts.some((part) => part.uses.some((u) => u.signal.id === x.signalId) && part.roles.some((r) => r.device === x.device))));

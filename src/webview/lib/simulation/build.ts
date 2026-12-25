@@ -1,6 +1,7 @@
 import { recordsBehind } from '../../../storage/records';
-import type { Bus, Device, Frame, Message, Project, Realization, Signal } from '../../model/types';
+import type { Bus, Device, Frame, Message, Project, Realization, Signal, SoftwareMapping } from '../../model/types';
 import { GENERATOR } from '../baselines';
+import { leftOutOf, leftOutText, variablesAt } from '../bindings/pathVariables';
 import { busBounds, type BusBound } from '../busBound';
 import { connectionsOf } from '../connections';
 import { frameAddress, frameName, frameProblem, frameSignals, parseAddress } from '../frames';
@@ -13,10 +14,9 @@ import { busByName, plural, realizationsOn } from '../routing';
 import { methodChoice } from '../sampling';
 import { once } from '../once';
 import { ownUnit } from '../softwareUnit';
-import { mappingFor } from '../sources';
 import { estimateMs, untimedReason } from '../timing';
 import { encodingsOf, type Described } from './encodings';
-import { FORMAT, FORMAT_VERSION, type FrameEntry, type Lru, type MessageEntry, type PortRef, type SignalEntry, type SimulationFile, type Source, type SubscriptionEntry, type TransmissionEntry, type Variable } from './file';
+import { FORMAT, FORMAT_VERSION, type FrameEntry, type Lru, type MessageEntry, type PathVariable, type PortRef, type SignalEntry, type SimulationFile, type Source, type SubscriptionEntry, type TransmissionEntry, type Variable } from './file';
 import { Gaps } from './gaps';
 import { readOnLoss, readTime } from './words';
 
@@ -157,12 +157,18 @@ function signalOf({ gaps }: Context, s: Signal): SignalEntry {
   };
 }
 
-function variablesOf({ p }: Context, d: Device, m: Message): Variable[] {
-  return m.signalIds.flatMap((signal) => {
-    const x = mappingFor(p, d.id, signal, m.id);
+/** An older reader finds no variable for a signal whose paths have their own, and not a wrong one. */
+function variablesOf({ p }: Context, d: Device, m: Message): { variables: Variable[]; variablesByPath?: PathVariable[] } {
+  const variables: Variable[] = [];
+  const byPath: PathVariable[] = [];
+  for (const signal of m.signalIds) {
     const s = signalById(p, signal);
-    return x?.variable ? [{ signal, variable: x.variable, type: x.type, ...only('unit', s && ownUnit(s, x)), ...only('simulation', x.simulation) }] : [];
-  });
+    const entry = (x: SoftwareMapping): Variable => ({ signal, variable: x.variable, type: x.type, ...only('unit', s && ownUnit(s, x)), ...only('simulation', x.simulation) });
+    const { one, each } = variablesAt(p, d.id, signal, [m.id]);
+    if (one?.variable) variables.push(entry(one));
+    for (const { path, mapping } of each ?? []) if (mapping?.variable) byPath.push({ ...entry(mapping), frame: path.frameId, ...(path.channel ? { channel: true as const } : {}), ...only('port', path.port) });
+  }
+  return { variables, ...(byPath.length ? { variablesByPath: byPath } : {}) };
 }
 
 const publisherOf = (p: Project, m: Message): Device | undefined => { const all = devicesWith(p, m.id, 'P'); return all.length === 1 ? all[0] : undefined; };
@@ -180,7 +186,7 @@ function messageOf(c: Context, m: Message): MessageEntry {
   return {
     id: m.id, name: m.name, definition: def ? { id: def.of, revision: def.label, revisionId: def.id } : gaps.open('missing-record', 'message', m.id, 'Its definition.'),
     publisher: publisher ? idOf(publisher) : openPublisher(c, m),
-    signals: [...new Set(here)], variables: publisher ? variablesOf(c, publisher, m) : [],
+    signals: [...new Set(here)], ...(publisher ? variablesOf(c, publisher, m) : { variables: [] }),
   };
 }
 
@@ -240,7 +246,7 @@ function subscriptionsTo(c: Context, s: Scope, m: Message): SubscriptionEntry[] 
     return {
       id, lru, message: m.id, source: publisher ? idOf(publisher) : openPublisher(c, m),
       ...(input ? { input: { id: input.id, name: input.name, required: input.required } } : {}),
-      paths: byId(paths).map(({ id: transmission, from, to }) => ({ transmission, from, to })), variables: variablesOf(c, d, m),
+      paths: byId(paths).map(({ id: transmission, from, to }) => ({ transmission, from, to })), ...variablesOf(c, d, m),
     };
   });
 }
@@ -249,6 +255,11 @@ function subscriptionsTo(c: Context, s: Scope, m: Message): SubscriptionEntry[] 
 function leftOut({ p, gaps }: Context, s: Scope): void {
   const ends = (l: Project['discreteLinks'][number]) => !s.lru || l.from === s.lru.id || l.to === s.lru.id;
   for (const l of p.discreteLinks.filter(ends)) for (const x of l.discretes) gaps.open('discrete', 'discrete', x.id, `${x.name}, ${l.from} to ${l.to}.`);
+  for (const x of leftOutOf(p)) {
+    const d = s.devices.find((y) => y.id === x.device);
+    // Of the other end in a file for one LRU, only what is about the messages in it.
+    if (d && (!s.lru || d === s.lru || s.messages.some((m) => (x.why === 'none' ? m.id === x.path.messageId : m.signalIds.includes(x.signalId))))) gaps.open(x.why === 'none' ? 'path-variable' : 'variable-path', 'lru', idOf(d), leftOutText(p, x));
+  }
   if (!s.lru) return;
   const messages = new Set(s.messages.map((m) => m.id));
   for (const b of s.buses) {
