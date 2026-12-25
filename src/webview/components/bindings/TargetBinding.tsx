@@ -9,6 +9,7 @@ import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { DraftInput } from './DraftInput';
 import { ObserverFields } from './ObserverFields';
+import { ObserverNames } from './ObserverNames';
 
 const TYPES = ['boolean', 'int8', 'uint8', 'int16', 'uint16', 'int32', 'uint32', 'int64', 'uint64', 'float32', 'float64'];
 const UNITS = ['m/s', 'kt', 'km/h', 'ft/s', 'ft/min', 'm/s^2', 'ft/s^2', 'kt/s', 'g', 'm', 'km', 'ft', 'NM', 'rad', 'deg', 'rad/s', 'deg/s', 'rad/s^2', 'deg/s^2', 'K', 'degC', 'degF', 'Pa', 'hPa', 'kPa', 'psi', 'inHg', 's', 'ms', 'Hz', 'kg', 'lbm', 'N', 'lbf', 'V', 'A', '%'];
@@ -47,7 +48,8 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
 
   return (
     <div className="stack">
-      {box('path', 'Path')}
+      {box('path', records ? 'Primary name' : 'Path')}
+      {records && b && <ObserverNames key={b.id} project={p} row={row} binding={b} />}
       <div className="bd-pair">
         {box('type', 'Type', `${list}t`)}
         {box('unit', 'Unit', `${list}u`)}

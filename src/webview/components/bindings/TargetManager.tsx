@@ -7,6 +7,7 @@ import { useProject } from '../../model/store';
 import type { Project, Target } from '../../model/types';
 import { useUnapplied } from '../Unapplied';
 import { DraftInput } from './DraftInput';
+import { RecorderNames } from './RecorderNames';
 
 const NEW = { name: '', key: '', kind: 'software' as 'software' | 'observer', names: 'lru' as 'lru' | 'target' };
 const KINDS = { software: 'Software, which can run an LRU', observer: 'Recorder, which only records' };
@@ -75,6 +76,7 @@ export function TargetManager({ adding, onClose }: { adding: boolean; onClose: (
                   </button>
                 ))}
             </div>
+            {t.kind === 'observer' && !t.retired && p.integrationNewer === undefined && <RecorderNames target={t} />}
           </li>
         ))}
       </ul>

@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Names in flight-test files.** A recorder keeps earlier names of each value, and the search finds them. Under **Manage targets** you export the catalogue of names, import it back, and test it against the channel list of a recording; `icd-workbench names export` and `names resolve` do the same (#292).
 - **Recorders.** A target that only records has its own column, is switched on in a configuration, and says for each value whether it reads the software variable or the wire, and how often. The page and the connection plan say what it records and what it cannot; that never changes whether the connections are ready (#291).
 - **The connection plan has the scaling of analog channels**, with the channel and its quantity, and names the discretes, which it does not hold. The warning for an analog channel is now only for one whose scaling is not stated (#295).
 - **The example harness runs a connection plan** with the file for simulation: values go from the senders' variables to the receivers', converted and encoded, in simulated time. See [docs/simulation.md](docs/simulation.md#running-a-connection-plan) (#289).

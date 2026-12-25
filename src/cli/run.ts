@@ -6,6 +6,7 @@ import { about, timing, TIMING_CLASSES, validate, VALIDATE_CLASSES } from './ass
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
 import { readOptions } from '../webview/lib/provenance';
 import { connections, CONNECTIONS_CLASSES, EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
+import { namesExport, namesResolve, NAMES_CLASSES } from './names';
 import { Output } from './output';
 import { open, versionOf, type Opened } from './project';
 import { EXIT, exitCode, OUTCOME, Refusal, type Classes, type ExitCode, type Result } from './result';
@@ -23,7 +24,9 @@ interface Command {
   classes: Classes;
   /** What fails when --fail-on is not given. */
   failOn: string[];
-  run: (folder: string, v: Values) => Promise<{ result: Result; opened: Opened; version?: string }>;
+  /** The command reads files that it is given, and takes no data folder. */
+  noFolder?: boolean;
+  run: (folder: string, v: Values) => Promise<{ result: Result; opened?: Opened; version?: string }>;
 }
 
 const text = { type: 'string' } as const;
@@ -121,6 +124,26 @@ export const COMMANDS: Record<string, Command> = {
       return { result: await connections(opened, one(v, 'baseline'), asked, output, file), opened, version: madeOf(v, opened) };
     },
   },
+  'names export': {
+    usage: 'names export <folder> --target <key or ID> --out <file> [--replace]', what: 'The catalogue of names of one recorder', options: { target: text, out: text, replace: flag }, classes: {}, failOn: [],
+    run: async (folder, v) => {
+      const [asked, file] = [one(v, 'target'), one(v, 'out')];
+      if (asked === undefined) throw new Refusal(EXIT.usage, 'Name the recorder with --target.');
+      if (file === undefined) throw new Refusal(EXIT.usage, 'Name the file to write with --out.');
+      const output = new Output(dirname(file), [folder], v.replace === true);
+      await output.check(basename(file));
+      const opened = await open(folder);
+      return { result: await namesExport(opened, asked, output, file), opened };
+    },
+  },
+  'names resolve': {
+    usage: 'names resolve --catalogue <file> --channels <file>', what: 'Which channel of a recording each name of a catalogue stands for', options: { catalogue: text, channels: text }, classes: NAMES_CLASSES, failOn: ['unresolved'], noFolder: true,
+    run: async (_, v) => {
+      const [catalogue, channels] = [one(v, 'catalogue'), one(v, 'channels')];
+      if (catalogue === undefined || channels === undefined) throw new Refusal(EXIT.usage, 'Name the catalogue with --catalogue and the list of channels with --channels.');
+      return { result: await namesResolve(catalogue, channels) };
+    },
+  },
   'release verify': {
     usage: 'release verify <release folder> --project <folder> [--baseline <label>]', what: 'Holds exported release files against their manifest and the baseline', options: { project: text, baseline: text }, classes: VERIFY_CLASSES, failOn: ['error'],
     run: async (folder, v) => {
@@ -166,7 +189,7 @@ export async function run(argv: string[]): Promise<Ran> {
   try {
     if (argv.includes('--version')) return { code: EXIT.ok, stdout: `${version}\n`, stderr: '' };
     if (!argv.length || argv.includes('--help')) return { code: argv.length ? EXIT.ok : EXIT.usage, stdout: HELP, stderr: '' };
-    const words = argv[0] === 'release' ? 2 : 1;
+    const words = argv[0] === 'release' || argv[0] === 'names' ? 2 : 1;
     const asked = argv.slice(0, words).join(' ');
     const command = Object.hasOwn(COMMANDS, asked) ? COMMANDS[asked] : undefined;
     if (!command) return stop(EXIT.usage, `There is no command "${asked}". There is ${Object.keys(COMMANDS).join(', ')}. See --help.`);
@@ -178,15 +201,16 @@ export async function run(argv: string[]): Promise<Ran> {
     } catch (e) {
       return stop(EXIT.usage, `${(e as Error).message}\nicd-workbench ${command.usage}`);
     }
-    if (positionals.length !== 1) return stop(EXIT.usage, `Name one folder.\nicd-workbench ${command.usage}`);
+    if (positionals.length !== (command.noFolder ? 0 : 1)) return stop(EXIT.usage, `${command.noFolder ? 'Name the files with their options' : 'Name one folder'}.\nicd-workbench ${command.usage}`);
     const failOn = failOnOf(command, values);
     const [folder] = positionals;
     const { result, opened, version: of } = await command.run(folder, values);
     const code = exitCode(result, failOn, command.classes);
-    if (json) return { code, stdout: envelope(code, { project: { folder: opened.folder, revision: opened.revision, ...(of ? { version: of } : {}) }, failOn, notes: opened.notes, ...result.data }), stderr: '' };
+    const project = opened && { project: { folder: opened.folder, revision: opened.revision, ...(of ? { version: of } : {}) } };
+    if (json) return { code, stdout: envelope(code, { ...project, failOn, notes: opened?.notes ?? [], ...result.data }), stderr: '' };
     return {
-      code, stderr: opened.notes.map((n) => `Note: ${n}\n`).join(''),
-      stdout: [`icd-workbench ${version}, ${name}: ${folder}${of ? `, ${of}` : ''}`, ...('from' in result.data ? [`From ${String(result.data.from)} to ${String(result.data.to)}`] : []), ...result.text, `Result: ${OUTCOME[code]} (exit code ${code}).`, ''].join('\n'),
+      code, stderr: (opened?.notes ?? []).map((n) => `Note: ${n}\n`).join(''),
+      stdout: [`icd-workbench ${version}, ${name}${folder ? `: ${folder}` : ''}${of ? `, ${of}` : ''}`, ...('from' in result.data ? [`From ${String(result.data.from)} to ${String(result.data.to)}`] : []), ...result.text, `Result: ${OUTCOME[code]} (exit code ${code}).`, ''].join('\n'),
     };
   } catch (e) {
     if (e instanceof Refusal) return stop(e.code, e.message);

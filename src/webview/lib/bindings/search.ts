@@ -83,7 +83,7 @@ export function searchAll(p: Project, search: string): Found[] {
     for (const row of rows) {
       for (const t of targets) {
         for (const b of bindingsOf(p, t.id, row)) {
-          for (const [text, what] of [[b.path, `${t.name} path`], [b.requirement, `${t.name} requirement`]] as const) {
+          for (const [text, what] of [[b.path, `${t.name} path`], ...(b.alternates ?? []).map((x) => [x, `${t.name} earlier name`] as const), [b.requirement, `${t.name} requirement`]] as const) {
             if (!text || !hasWords(`${text}\n${row.device}\n${row.from ?? ''}\n${row.signal.name}\n${row.signal.id}`.toLowerCase(), words)) continue;
             // Words that are all in the signal's name are for its own hit, not for each of its bindings.
             if (hasWords(`${row.signal.name}\n${row.signal.id}\n${row.device}\n${row.from ?? ''}`.toLowerCase(), words)) continue;
