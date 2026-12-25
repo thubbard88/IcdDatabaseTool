@@ -30,14 +30,14 @@ A plan is written also when something is wrong. Then `ready` is `false` and `dia
 | `simulationFile`, `integration` | The SHA-256 of the file for simulation, and of the targets, signal bindings and configurations |
 | `configuration` | Its ID and name |
 | `ready` | No connection has an error |
-| `observersReady` | The same for what observers record |
+| `observersReady` | The same for what observers record. It never changes `ready` |
 | `lrus` | Each LRU with what it runs as: `software` with its `target`, `hardware` or `off` |
 | `targets` | The targets that the plan refers to, with `names`: paths are unique in each `lru`, or in the whole `target` |
 | `variables` | What the adapter reads from the software (`access` is `read`) and writes into it (`write`) |
 | `frames` | A frame, or analog channel, that software sends: once, however many receive it, with the variable that fills each field |
 | `deliveries` | One subscription by one path, with its `publisher` and the variables to write from the decoded fields |
 | `external` | A port at which real hardware sends or receives. The bench has to connect it |
-| `observations` | Empty: what observers record is not worked out yet |
+| `observations` | What the recorders that the configuration has on take, see [Observations](#observations) |
 | `diagnostics` | What is wrong or unsure, each with `code`, `level` (`error`, `warning`, `note`, `not-checked`), the `record` it is about and a `message` for a person |
 | `notInPlan` | The discretes of the design, which the plan does not hold |
 
@@ -65,6 +65,17 @@ A value carried by an analog channel is in `frames` and `deliveries` like any ot
 | `scaling` | `engLow`, `engHigh`, `elecLow`, `elecHigh`: two points of a straight line. `engLow` in the unit of the signal is `elecLow` on the wire |
 
 On the wire a value is `elecLow + (value − engLow) × (elecHigh − elecLow) / (engHigh − engLow)`. These are the two points of the channel under Analog I/O, from which the generated code takes its conversions too. The plan says nothing of the converters: their bits, ranges and thresholds are in the design. A channel without two such points has no `scaling`, and the warning `analog-not-encoded` says so.
+
+### Observations
+
+A recorder only reads. It adds nothing to `variables`, `frames` or `deliveries`, and its diagnostics have `"observer": true` and leave `ready` alone. Each entry of `observations` is one value of one recorder: `id` is its signal binding, `path` what the recorder calls it, `sample` is `"update"` or `{ "rateHz": n }`, and `fromIcd` takes the ICD value to what is recorded: recorded = ICD value × `scale` + `offset`.
+
+| `point` | Taken from |
+|---|---|
+| `variable` | `reads`: the variable that the software which runs the LRU has for the value, with its `toIcd`. The LRU has to run as software |
+| `wire` | `transmission`, `frame` and `bus`, or the analog channel with `"channel": true`. The ICD does not show that a recorder is wired there |
+
+An observer takes the latest value at its own rate, or at each update, with the time and validity of that value. A repeated sample has the time of the first. A source that is stale gives a stale record, never an old value marked fresh. The workbench only writes this down; the [example harness](simulation.md#running-a-connection-plan) shows it.
 
 ### What is not in the plan
 

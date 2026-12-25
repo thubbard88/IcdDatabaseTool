@@ -76,6 +76,13 @@ function report(result, plan, out) {
     const cell = (x) => (/[",\n]/.test(x) ? `"${x.replaceAll('"', '""')}"` : x);
     writeFileSync(out, `time_ms,lru,variable,value,unit,state\n${result.writes.map((w) => [w.tMs, w.lru, w.variable, w.value ?? '', w.unit ?? '', w.state].map((x) => cell(String(x))).join(',')).join('\n')}\n`);
   }
+  const recorded = new Map();
+  for (const s of result.records) {
+    const key = `${s.target} ${s.variable} of ${s.lru}`;
+    recorded.set(key, [...(recorded.get(key) ?? []), s]);
+  }
+  if (recorded.size) console.log('\nRecorded:');
+  for (const [key, all] of recorded) console.log(`- ${key}: ${all.length} samples, ${['ok', 'unjudged', 'invalid', 'stale'].flatMap((state) => { const n = all.filter((x) => x.state === state).length; return n ? [`${n} ${state}`] : []; }).join(', ')}`);
   const list = (title, lines) => { if (lines.length) console.log(`\n${title}:\n${lines.map((x) => `- ${x}`).join('\n')}`); };
   list('Not sent', result.problems.map((x) => `${x.tMs} ms: ${x.message}`));
   list('Left out', result.leftOut);

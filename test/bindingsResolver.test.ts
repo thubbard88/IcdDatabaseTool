@@ -305,11 +305,6 @@ describe('each diagnostic', () => {
     const gone = run(q, data({}, [sat(), bind(HIL, FCCA, SAT, 'e', { subscriptionId: sub(q) })]));
     expect(of(gone, 'set-aside').map((d) => d.reason)).toEqual(['not-sent', 'not-received']);
   });
-  it('observers are not worked out, which is not fine', () => {
-    const r = run(p, data({}, [], { observers: [FTI] }));
-    one(r, 'observers-not-worked-out', 'not-checked');
-    expect([r.observations, r.observersReady, r.ready]).toEqual([[], false, true]);
-  });
 });
 
 describe('three sources to one FCC', () => {

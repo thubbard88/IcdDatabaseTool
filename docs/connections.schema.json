@@ -40,7 +40,7 @@
     "frames": {"type": "array", "items": {"$ref": "#/$defs/frame"}},
     "deliveries": {"type": "array", "items": {"$ref": "#/$defs/delivery"}},
     "external": {"type": "array", "items": {"$ref": "#/$defs/external"}},
-    "observations": {"type": "array", "description": "Empty: what observers record is not worked out yet.", "items": {"type": "object", "properties": {}}},
+    "observations": {"type": "array", "description": "What the observers that the configuration has on record.", "items": {"$ref": "#/$defs/observation"}},
     "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},
     "notInPlan": {"type": "object", "description": "What the design has that a plan never holds, by ID. Absent where there is none.", "required": ["discretes"], "properties": {"discretes": {"$ref": "#/$defs/ports"}}}
   },
@@ -127,6 +127,38 @@
       "required": ["lru", "port", "bus", "direction", "frames"],
       "properties": {"lru": {"$ref": "#/$defs/id"}, "port": {"$ref": "#/$defs/id"}, "bus": {"$ref": "#/$defs/id"}, "direction": {"enum": ["sends", "receives"]}, "frames": {"type": "array", "items": {"$ref": "#/$defs/id"}}}
     },
+    "read": {
+      "type": "object",
+      "description": "The variable of the software that runs the LRU, which the observer reads.",
+      "required": ["id", "target", "path", "toIcd"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "target": {"$ref": "#/$defs/id"}, "path": {"type": "string"}, "type": {"type": "string"}, "unit": {"type": "string"}, "toIcd": {"$ref": "#/$defs/line"}}
+    },
+    "observation": {
+      "type": "object",
+      "required": ["id", "target", "lru", "signal", "point", "path", "sample"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "target": {"$ref": "#/$defs/id"},
+        "lru": {"$ref": "#/$defs/id"},
+        "signal": {"$ref": "#/$defs/id"},
+        "subscription": {"$ref": "#/$defs/id"},
+        "point": {"enum": ["variable", "wire"]},
+        "path": {"type": "string"},
+        "type": {"type": "string"},
+        "unit": {"type": "string"},
+        "icdUnit": {"type": "string"},
+        "fromIcd": {"$ref": "#/$defs/line"},
+        "sample": {"anyOf": [{"enum": ["update"]}, {"type": "object", "required": ["rateHz"], "properties": {"rateHz": {"type": "number"}}}]},
+        "optional": {"const": true},
+        "reads": {"$ref": "#/$defs/read"},
+        "transmission": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/id"},
+        "bus": {"$ref": "#/$defs/id"},
+        "channel": {"const": true},
+        "quantity": {"$ref": "#/$defs/quantity"},
+        "scaling": {"$ref": "#/$defs/scaling"}
+      }
+    },
     "diagnostic": {
       "type": "object",
       "required": ["code", "level", "record", "message"],
@@ -138,6 +170,7 @@
         "signal": {"$ref": "#/$defs/id"},
         "subscription": {"$ref": "#/$defs/id"},
         "target": {"$ref": "#/$defs/id"},
+        "observer": {"const": true, "description": "It is about what an observer records, and does not change ready."},
         "reason": {"enum": ["lru-gone", "signal-gone", "subscription-gone", "not-sent", "not-received"]},
         "message": {"type": "string"}
       }

@@ -38,7 +38,13 @@ export const LEADS: Record<Code, Where> = {
   'frame-not-encoded': 'routing',
   'analog-not-encoded': 'routing',
   'set-aside': 'aside', // of a retired target, whose bindings are not listed: target
-  'observers-not-worked-out': 'configuration',
+  'observer-no-source': 'cell',
+  'no-read-path': 'cell',
+  'path-not-chosen': 'cell',
+  'via-gone': 'cell',
+  'tap-not-shown': 'routing',
+  'channel-twice': 'cell',
+  'faster-than-source': 'cell',
 };
 
 export function leadOf(p: Project, d: Diagnostic): Where {
@@ -67,6 +73,12 @@ export function noteOf(code: Code, typed: boolean): string {
     'unit-incompatible': 'units do not match',
     'written-twice': 'written twice',
     'read-and-written': 'read and written',
+    'observer-no-source': 'nothing to record',
+    'no-read-path': 'cannot read inside hardware',
+    'path-not-chosen': 'choose a path',
+    'via-gone': 'its path is gone',
+    'tap-not-shown': 'wiring not checked',
+    'channel-twice': 'name used twice',
   };
   return words[code] ?? '';
 }
@@ -74,8 +86,8 @@ export function noteOf(code: Code, typed: boolean): string {
 export const LEVEL_WORD: Record<Level, string> = { error: 'Error', warning: 'Warning', note: 'Note', 'not-checked': 'Not checked' };
 export const RANK: Record<Level, number> = { error: 0, warning: 1, 'not-checked': 2, note: 3 };
 
-/** Those the result line steps through: the errors first, then the warnings. */
-export const openOf = (all: Diagnostic[]): Diagnostic[] => all.filter((d) => d.level === 'error' || d.level === 'warning').sort((a, b) => RANK[a.level] - RANK[b.level]);
+/** Those the result line steps through: the errors first, those of connections before those of recorders, then the warnings. */
+export const openOf = (all: Diagnostic[]): Diagnostic[] => all.filter((d) => d.level === 'error' || d.level === 'warning').sort((a, b) => RANK[a.level] - RANK[b.level] || Number(!!a.observer) - Number(!!b.observer));
 
 /** "2 notes and 1 not checked", or nothing. */
 export function otherWords(all: Diagnostic[]): string {

@@ -6,7 +6,9 @@ import type { Options, Outcome, Read } from './harness.mjs';
 
 export interface Row { tMs: number; lru: string; variable: string; value: number | boolean | null; unit?: string }
 export interface Write { tMs: number; lru: string; variable: string; value: number | boolean | null; unit?: string; state: Exclude<Read['state'], 'none'>; ageMs?: number }
+export interface Sample { tMs: number; sampleMs: number; observation: string; target: string; lru: string; variable: string; value: number | boolean | null; unit?: string; state: Exclude<Read['state'], 'none'> }
 export interface PlanOutcome {
+  records: Sample[];
   writes: Write[];
   problems: { tMs: number; lru: string; variable: string; message: string }[];
   sent: Outcome['sent'];

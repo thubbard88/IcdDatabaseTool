@@ -47,7 +47,7 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
   const configuration = configurations.find((c) => c.id === configurationId);
   if (!configuration) {
     add({ code: 'configuration-gone', level: 'error', record: configurationId, message: 'That configuration is not there. Choose another, or make one.' });
-    return { lrus: [], variables: [], frames: [], deliveries: [], external: [], observations: [], diagnostics: list(), ready: false, observersReady: false };
+    return { lrus: [], variables: [], frames: [], deliveries: [], external: [], observations: [], recording: [], diagnostics: list(), ready: false, observersReady: false };
   }
   const { lrus, software } = readConfiguration(p, configuration, targets, add);
   const index = indexBindings(signalBindings);
@@ -75,16 +75,19 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
   }
   collisions(uses, add);
   const plan = buildPlan(p, values, lrus, byValue, add);
-  const observed = observe(configuration, targets, add);
+  const observations = observe({ p, configuration, targets, values, index, lrus, software, add });
   const diagnostics = list();
+  const failed = (observer: boolean) => diagnostics.some((d) => d.level === 'error' && !!d.observer === observer);
   return {
     configuration: configuration.id,
     lrus: sortedBy(lrus.values(), (x) => x.id),
     variables: sortedBy(variables, (x) => x.lru, (x) => x.signal, (x) => x.subscription),
     ...plan,
-    ...observed,
+    observations,
+    recording: [...(configuration.observers ?? [])].sort(),
     diagnostics,
-    ready: !diagnostics.some((d) => d.level === 'error'),
+    ready: !failed(false),
+    observersReady: !failed(true),
   };
 }
 

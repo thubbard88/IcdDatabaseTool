@@ -133,4 +133,6 @@ time_ms,lru,variable,value,unit
 
 It refuses a plan that is not ready, and one that was made for another file: the plan names the checksum of the file for simulation of the whole system. A value that is out of range, in another unit, or missing is reported, and its frame is not sent, so the receivers see it become stale. The program then ends with 1. What a receiver gets for a stale or invalid sample is what this file says. An LRU with no sampling rate reads 100 times a second.
 
+**What observers record** is taken too, each observation at its rate or at each update: from the wire the frames that were not lost, inside a sender its variable, inside a receiver what is written into its variable. A sample has the time and state of the value it took, and a value older than the signal may be is `stale`.
+
 **What it leaves out**, and lists: analog channels, frames without an encoding, whatever real hardware sends or receives, fields that no variable fills, and discretes. It does not check the targets and bindings behind the plan, the variables' types, or whether the software has the variables.

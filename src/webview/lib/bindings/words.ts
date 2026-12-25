@@ -29,7 +29,7 @@ export function recordName(projects: Project[], key: IntegrationKey, id: string)
   return id;
 }
 
-const FIELD: Record<string, string> = { device: 'LRU', signalId: 'signal', subscriptionId: 'source', rateHz: 'rate', lrus: 'LRUs', target: 'target', default: 'all other LRUs' };
+const FIELD: Record<string, string> = { device: 'LRU', signalId: 'signal', subscriptionId: 'source', rateHz: 'rate', point: 'recorded from', via: 'path on the bus', lrus: 'LRUs', target: 'target', default: 'all other LRUs' };
 
 function value(p: Project, field: string, v: unknown): string {
   if (v === undefined) return 'none';
@@ -37,6 +37,8 @@ function value(p: Project, field: string, v: unknown): string {
   if (field === 'signalId') return p.signals.find((s) => s.id === v)?.name ?? String(v);
   if (field === 'target' || field === 'default') return runs(p, v as string);
   if (field === 'lrus') return Object.entries(v as Record<string, string>).map(([d, x]) => `${lruName(p, d)}: ${runs(p, x)}`).join(', ') || 'none';
+  if (field === 'point') return v === 'variable' ? 'the variable inside the software' : 'the wire';
+  if (field === 'via') return p.realizations.find((r) => r.id === v)?.bus ?? String(v);
   if (field === 'observers') return (v as string[]).map((x) => targetName(p, x)).join(', ');
   if (field === 'conversion') { const c = v as { scale: number; offset: number }; return `× ${c.scale} + ${c.offset}`; }
   if (field === 'sample') return typeof v === 'string' ? 'at each update' : `${(v as { rateHz: number }).rateHz} Hz`;

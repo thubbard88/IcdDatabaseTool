@@ -100,6 +100,43 @@ describe('the example reader with a connection plan', () => {
     expect(cannot.problems.map((x) => [x.tMs, x.message])).toEqual([[500, 'ADAHRS-L out.cas_mps is invalid, and its field cannot say so.']]);
   });
 
+  it('takes what recorders see of a 50 Hz source at 10 Hz, with the time and validity of each sample, and changes nothing', () => {
+    const RECORDER = 'ICD-TGT-100003';
+    const INSIDE = 'ICD-TGT-100006';
+    const watch = (target: string, lru: string, path: string, more: Partial<SignalBinding>) => bind(target, lru, CAS, path, { sample: { rateHz: 10 }, unit: 'm/s', ...more });
+    const observed = connected({ onLoss: 'mark invalid' });
+    const project = {
+      ...observed.project,
+      targets: [...observed.project.targets!, { id: INSIDE, key: 'log', name: 'Logger', kind: 'observer' as const, names: 'target' as const }],
+      signalBindings: [...observed.project.signalBindings, watch(RECORDER, ADL, 'REC_WIRE', { point: 'wire' }), watch(INSIDE, ADL, 'REC_SENDER', { point: 'variable' }), watch(RECORDER, FCCA, 'REC_RECEIVER', { point: 'variable', subscriptionId: sub(observed.project) })],
+      configurations: [{ ...observed.project.configurations![0], observers: [RECORDER, INSIDE] }],
+    };
+    const { text, plan } = connectionPlan(project, 'ICD-CFG-9');
+    expect(plan.diagnostics.filter((x) => x.observer && x.level === 'error')).toEqual([]);
+    expect([plan.observersReady, plan.observations.map((o) => o.path).sort()]).toEqual([true, ['REC_RECEIVER', 'REC_SENDER', 'REC_WIRE']]);
+    const d = { ...observed, ...readPlan(text, observed.simulation) };
+    // The sender's value steps at 250 ms, and nothing that it sends from 300 to 600 ms arrives.
+    const rows = table([...AIR, '250,ADAHRS-L,out.cas_mps,50,m/s']);
+    const options = { untilMs: 800, drop: (e: { tMs: number }) => e.tMs >= 300 && e.tMs < 600 };
+    const r = run(d, rows, options);
+    const plain = run(observed, rows, options);
+    expect([r.writes, r.sent]).toEqual([plain.writes, plain.sent]);
+    expect(plain.records).toEqual([]);
+    const of = (name: string) => r.records.filter((x) => x.variable === name).map((x) => [x.tMs, x.sampleMs, x.state, Math.round(x.value as number)]);
+
+    // From the wire: the frame of 280 ms is the last before the gap, and is stale from 100 ms after it on.
+    expect(of('REC_WIRE')).toEqual([
+      [0, 0, 'ok', 100], [100, 100, 'ok', 100], [200, 200, 'ok', 100], [300, 280, 'ok', 50], [400, 280, 'stale', 50], [500, 280, 'stale', 50], [600, 600, 'ok', 50], [700, 700, 'ok', 50], [800, 800, 'ok', 50],
+    ]);
+    // Inside the sender its variable is there all the time: a drop on the bus is not its concern.
+    expect(of('REC_SENDER').map((x) => [x[0], x[1], x[2]])).toEqual([0, 100, 200, 300, 400, 500, 600, 700, 800].map((t) => [t, t, 'ok']));
+    // Inside the receiver it has the time of what was received, and is stale when the receiver says so.
+    const received = of('REC_RECEIVER');
+    expect(received.filter((x) => x[0] === 400 || x[0] === 500).map((x) => [x[2], x[1]])).toEqual([['stale', 280], ['stale', 280]]);
+    expect(received.filter((x) => x[2] === 'ok').every((x) => (x[0] as number) - (x[1] as number) <= 100)).toBe(true);
+    expect(r.records[0]).toMatchObject({ lru: 'ADAHRS-L', target: 'fti', unit: 'm/s' });
+  });
+
   it('brings three sources to three variables, and with one cut its variable alone is stale', () => {
     const d = connected({ sources: 3, onLoss: 'mark invalid' });
     const rows = table([...AIR, '0,ADAHRS-C,out.cas_mps,110,m/s', '0,ADAHRS-R,out.cas_mps,120,m/s']);

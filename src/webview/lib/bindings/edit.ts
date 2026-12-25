@@ -29,6 +29,13 @@ const take = (prefix: string, have: Rec[], numbers: Numbers) => numbers.take(pre
 
 /* ---------- Signal bindings ---------- */
 
+/**
+ * How a recorder's binding begins where nothing says more, as one typed in a cell or read from a CSV. From the wire it
+ * works whether the LRU is software or real hardware.
+ */
+export const OBSERVED = { point: 'wire', sample: 'update' } satisfies Partial<SignalBinding>;
+export const isObserver = (p: Project, target: string): boolean => allTargets(p).find((t) => t.id === target)?.kind === 'observer';
+
 function bindingProblem(p: Project, b: SignalBinding): string | undefined {
   const target = allTargets(p).find((t) => t.id === b.target);
   if (!target) return gone('target');
@@ -36,14 +43,30 @@ function bindingProblem(p: Project, b: SignalBinding): string | undefined {
   if (!b.path) return 'Give a path: what the target calls this value.';
   if (!/^ICD-DEV-\d+$/.test(b.device) || !b.signalId) return 'A binding is for one signal at one LRU.';
   if (target.kind === 'observer' && (!b.point || b.sample === undefined)) return `${target.name} records, so a binding needs to say where it records and how often.`;
+  if (typeof b.sample === 'object' && !(Number.isFinite(b.sample.rateHz) && b.sample.rateHz > 0)) return 'A rate is a number above 0, in Hz.';
   if (b.conversion && !(Number.isFinite(b.conversion.scale) && Number.isFinite(b.conversion.offset))) return 'A conversion needs a number for the scale and for the offset.';
   return undefined;
 }
 
+/** The rules of the names of a recorder: a name is one channel of its recordings, so it stands for one value. */
+function namesProblem(all: readonly SignalBinding[], b: SignalBinding): string | undefined {
+  if (!b.path.trim()) return 'The primary name cannot be empty.';
+  const own = b.alternates ?? [];
+  if (own.some((x) => !x.trim())) return 'An alternate name cannot be empty.';
+  const names = [b.path, ...own];
+  const twice = names.find((x, i) => names.indexOf(x) !== i);
+  if (twice !== undefined) return `${twice} is there already. An alternate name differs from the primary one and from the other alternates.`;
+  const taken = all.find((x) => x.id !== b.id && x.target === b.target && [x.path, ...(x.alternates ?? [])].some((n) => names.includes(n)));
+  if (!taken) return undefined;
+  const name = names.find((n) => n === taken.path || taken.alternates?.includes(n));
+  return `Another binding of this recorder uses the name ${name}.`;
+}
+const namesOfBinding = (b: SignalBinding) => JSON.stringify([b.path, b.alternates ?? []]);
+
 export function addBinding(p: Project, fields: Omit<SignalBinding, 'id'>, numbers: Numbers = NUMBERS): Edited {
   if (p.integrationNewer !== undefined) return { refused: NEWER };
   const next: SignalBinding = without({ ...fields, id: take('ICD-BND-', p.signalBindings ?? [], numbers) });
-  const refused = bindingProblem(p, next);
+  const refused = bindingProblem(p, next) ?? (isObserver(p, next.target) ? namesProblem(p.signalBindings ?? [], next) : undefined);
   return refused ? { refused } : put(p, 'signalBindings', next.id, next);
 }
 
@@ -52,14 +75,51 @@ export function changeBinding(p: Project, id: string, patch: Partial<Omit<Signal
   if (p.integrationNewer !== undefined) return { refused: NEWER };
   const had = p.signalBindings?.find((x) => x.id === id);
   if (!had) return { refused: gone('signal binding') };
-  const next = without({ ...had, ...patch, id });
-  const refused = bindingProblem(p, next);
+  // One that a file holds without them is completed, so that it can be changed.
+  const next = without({ ...(isObserver(p, had.target) ? OBSERVED : {}), ...had, ...patch, id });
+  // Only what is read from the wire has a path.
+  if (next.point === 'variable') delete next.via;
+  // Names are looked at where they change, so that what a merge has left can still be mended piece by piece.
+  const refused = bindingProblem(p, next) ?? (isObserver(p, next.target) && namesOfBinding(next) !== namesOfBinding(had) ? namesProblem(p.signalBindings!, next) : undefined);
   return refused ? { refused } : put(p, 'signalBindings', id, next);
 }
 
 export function removeBinding(p: Project, id: string): Edited {
   if (p.integrationNewer !== undefined) return { refused: NEWER };
   return p.signalBindings?.some((x) => x.id === id) ? put(p, 'signalBindings', id, undefined) : { refused: gone('signal binding') };
+}
+
+export type Renames = { id: string; path: string; alternates: string[] }[];
+
+/**
+ * The names of several bindings in one edit, as an import of names does. They are held against the names as they all are
+ * afterwards, so that two can exchange theirs. One that breaks a rule keeps the names it has.
+ */
+export function renameBindings(p: Project, renames: Renames) {
+  const had = new Map((p.signalBindings ?? []).map((b) => [b.id, b]));
+  const next = new Map(renames.flatMap((r): [string, SignalBinding][] => {
+    const b = had.get(r.id);
+    if (!b) return [];
+    const made = without({ ...b, path: r.path, alternates: r.alternates });
+    return namesOfBinding(made) === namesOfBinding(b) ? [] : [[r.id, made]];
+  }));
+  const refused: { id: string; why: string }[] = [];
+  if (p.integrationNewer !== undefined) return { project: p, changes: [], refused: [{ id: '', why: NEWER }] };
+  for (let again = true; again;) {
+    again = false;
+    const all = [...had.values()].map((b) => next.get(b.id) ?? b);
+    for (const [id, b] of next) {
+      const why = namesProblem(all, b);
+      if (!why) continue;
+      refused.push({ id, why: `${had.get(id)!.path}: ${why}` });
+      next.delete(id);
+      again = true;
+      break;
+    }
+  }
+  const changes = [...next.values()].map((b) => ({ id: b.id, was: had.get(b.id)!, now: b }));
+  const project = next.size ? tidied({ ...p, signalBindings: byId(p.signalBindings!.map((b) => next.get(b.id) ?? b)) }) : p;
+  return { project, changes, refused };
 }
 
 /* ---------- Many at once, for what is set aside (lib/bindings/follow.ts) ---------- */

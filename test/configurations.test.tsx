@@ -87,8 +87,8 @@ describe('Configurations', () => {
     setup(q);
     expect(marks()).toEqual([]);
     fireEvent.change(box('Configuration'), { target: { value: q.configurations![0].id } });
-    expect(marks()).toEqual(['fsw: Runs here']);
-    expect(status()).toBe('FCC-A runs as Flight software. FTI: Recorders come in a later version.');
+    expect(marks()).toEqual(['fsw: Runs here', `${fti}: Records`]);
+    expect(status()).toBe('FCC-A runs as Flight software. FTI records.');
     expect(columnMarks(q.configurations![0], uid(q, 'ADC-1'))).toEqual({ [hil]: 'Runs here', [fti]: 'Records' });
     expect(columnMarks(q.configurations![0], uid(q, 'FCC-A')).fsw).toBe('Runs here');
   });
@@ -144,6 +144,7 @@ describe('Configurations', () => {
     expect(adc.selectedOptions[0].text).toBe('Bench HIL (retired)');
     // Nor a recorder that is retired and off.
     expect(dialog().queryByRole('region', { name: 'Recorders' })).toBeNull();
+    expect(dialog().queryByRole('checkbox', { name: /FTI/ })).toBeNull();
   });
 
   it('sets several LRUs at once, only those that the search shows, as one step of Undo', () => {
@@ -179,9 +180,13 @@ describe('Configurations', () => {
     fireEvent.click(dialog().getByRole('button', { name: 'Remove the entry of ADC-1' }));
     fireEvent.click(dialog().getByRole('button', { name: 'Remove ICD-TGT-888888' }));
     expect(byName(now, 'One')).toMatchObject({ lrus: {}, observers: [fti] });
-    // A recorder cannot be switched in this version: what the files have on is kept, and said.
-    expect(dialog().getByText('FTI: Recorders come in a later version.')).toBeTruthy();
-    expect(dialog().queryByRole('checkbox', { name: /FTI/ })).toBeNull();
+    // A recorder is switched off and on where it is.
+    const recorder = () => dialog().getByRole('checkbox', { name: 'FTI' }) as HTMLInputElement;
+    expect(recorder().checked).toBe(true);
+    fireEvent.click(recorder());
+    expect(byName(now, 'One')).not.toHaveProperty('observers');
+    fireEvent.click(recorder());
+    expect(byName(now, 'One').observers).toEqual([fti]);
   });
 
   it('renames and removes one, says why a name is refused, and takes a removal back', () => {
