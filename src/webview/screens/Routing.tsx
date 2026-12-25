@@ -29,6 +29,7 @@ import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../model/types';
 import { refusal, whyNot } from '../lib/subscribeGuard';
+import { UnresolvedNeeds } from '../components/installed/Unresolved';
 
 const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route.';
 
@@ -421,6 +422,8 @@ export function Routing({ param, target }: ScreenProps) {
       </section>
 
       {at?.device && roleOf(project, at.messageId, at.device) === 'S' && <ChosenPaths key={cellKey({ messageId: at.messageId, device: at.device })} messageId={at.messageId} name={nameOf(at.messageId)} receiver={at.device} editing={editing} />}
+
+      <UnresolvedNeeds />
 
       <section className="panel" aria-labelledby="routing-checks">
         <h2 id="routing-checks" style={{ marginBottom: 4 }}>Consistency checks</h2>
