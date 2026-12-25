@@ -46,6 +46,7 @@ import { useProject } from '../model/store';
 import type { Device } from '../model/types';
 import { leaving } from '../lib/openEdits';
 import type { Line } from '../lib/deleteLru';
+import { Editing } from '../components/readOnly/Editing';
 
 /** What was just done to a device, said until it is undone or another page is opened. */
 interface Done { id: string; made: boolean; was?: string; /** What a deletion leaves to be done, with the way there. */ left?: Line[] }
@@ -87,16 +88,16 @@ export function Devices({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="Installed LRUs" lede="Every installed LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open an LRU by its name to edit its ports, identity, sampling and power.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-        <AddButtons
+        <Editing><AddButtons
           what="LRU" full="Its hardware, ports, wiring and sampling, step by step" quick="Only its name, title and LRU type, without wiring"
           open={adding} onQuick={() => leaving(() => { setLast(undefined); setAdding(!adding); }, 'device')}
           onFull={() => leaving(() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); })}
-        />
+        /></Editing>
       </PageHead>
       <div className="row" role="group" aria-labelledby="one-kind">
         <span id="one-kind" className="secondary">LRUs of one kind</span>
         <Go to="descriptions" className="btn" title="What LRUs of one kind are and send and need, described once">LRU descriptions</Go>
-        <button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button>
+        <Editing><button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button></Editing>
       </div>
       {said}
       {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setAdding(false); setLast({ id, made: true }); navigate('devices', id); }} />}
@@ -170,10 +171,10 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
         <PageHead title={id} whole lede={`${device.title ? `${device.title}. ` : ''}${pinned
           ? 'One unit in this aircraft. Each part says what it inherits from the description, what may be set here and what exists only here.'
           : 'What it is connected to, its ports, what it sends and receives, its power, and the hardware and software it is defined against.'}`}>
-          <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
+          <Editing><button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
           <button type="button" className="btn" title="Give it other hardware, and see what that does to every connection first" onClick={() => beginReplace(project, { opening, folder: source.folder }, device)}>Replace {id}</button>
           <button type="button" className="btn" title="Make other LRUs of this kind installations of one interface with it" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices', param: device.uid ?? id }, device.uid)}>Combine {id} with others</button>
-          <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button>
+          <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button></Editing>
         </PageHead>
       </div>
       {pinned && <Pinned design={instances.design} device={device.uid!} />}
@@ -235,7 +236,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
           <>
             <IdentityPanel key={`identity-${id}`} device={device} owned={pinned} />
             <Panel title="Sampling" note={pinned && <Owner by="installation" />}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <Editing><div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <label className="field">
                   <span>Sampling method</span>
                   <select value={choice.id} aria-invalid={choice.source === 'missing'} onChange={(e) => update((p) => setDeviceSampling(p, id, { method: e.target.value }))}>
@@ -251,7 +252,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                     onChange={(e) => update((p) => setDeviceSampling(p, id, { rateHz: Number(e.target.value) > 0 ? Number(e.target.value) : null }))}
                   />
                 </label>
-              </div>
+              </div></Editing>
               {badDelay && <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{faultSentence(badDelay)} Until it is corrected on <Go to="timing" target={{ tab: 'sampling' }}>Timing</Go>, delay to this LRU is incomplete.</p>}
               {choice.method
                 ? <p className="secondary" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{choice.source === 'default' ? 'No method is chosen, so the default is used. ' : ''}{choice.method.summary}</p>

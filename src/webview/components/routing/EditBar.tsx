@@ -4,6 +4,7 @@ import { cellKey, consequences, roleLabel, ROLES, setRoles, type BulkChange, typ
 import { list, messageById, plural } from '../../lib/routing';
 import type { Project, Role } from '../../model/types';
 import { ChipGroup } from '../ui';
+import { Editing } from '../readOnly/Editing';
 
 /** Stays at the lower edge of the window while the matrix is in view. */
 export function Bar({ label, onEscape, children }: { label: string; onEscape: () => void; children: ReactNode }) {
@@ -21,7 +22,7 @@ export function ConfirmRole({ project, cell, role, name = messageById(project, c
       <h3 ref={heading} tabIndex={-1} aria-describedby="role-consequences">{role ? `Set ${cell.device} to ${roleLabel(role)}` : `Remove the role of ${cell.device}`} in {name}?</h3>
       <ul id="role-consequences">{lines.map((x) => <li key={x}>{x}</li>)}</ul>
       <div className="row">
-        <button type="button" className="btn primary" onClick={onApply}>{role ? `Set to ${roleLabel(role)}` : 'Remove the role'}</button>
+        <Editing><button type="button" className="btn primary" onClick={onApply}>{role ? `Set to ${roleLabel(role)}` : 'Remove the role'}</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
     </Bar>

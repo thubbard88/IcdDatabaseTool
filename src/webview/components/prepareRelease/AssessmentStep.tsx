@@ -13,7 +13,7 @@ import { Level, Panel } from '../ui';
 const FIRST = 10;
 
 /** Health and Checks for the candidate. Both are worked out where they always are; this only brings them together. */
-export function AssessmentStep({ base }: { base: Project }) {
+export function AssessmentStep({ base, unsaved }: { base: Project; unsaved?: ReactNode }) {
   const report = checksOf(base);
   const health = useMemo(() => withBusTypes(base.busTypes, () => healthOf(base, report, deliveriesOf(base))), [base, report]);
   const sorted = useMemo(() => sortFindings(report, base.dispositions), [report, base.dispositions]);
@@ -31,6 +31,7 @@ export function AssessmentStep({ base }: { base: Project }) {
           <Lines none="Nothing is open." items={sorted.open.filter((f) => f.level !== 'Info')} keyOf={(f) => f.id} line={(f) => <><Level level={f.level} /> <strong>{f.item}</strong>: {f.text}{earlier.has(f.id) && ' It was accepted before, on other evidence.'} {link(f)}</>} />
         </Panel>
         <Panel title="Accepted warnings" note={`${sorted.accepted.length}`}>
+          {unsaved}
           <Lines none="None." items={sorted.accepted} keyOf={(a) => a.finding.id} line={({ finding: f, decision: d }) => <><strong>{f.item}</strong>: {f.text}<div className="muted">Accepted by {signedBy(d)}: {d.reason}</div></>} />
         </Panel>
         <Panel title="Not assessed" note={`${report.unassessed.length}`}>

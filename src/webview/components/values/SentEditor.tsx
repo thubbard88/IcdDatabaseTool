@@ -13,6 +13,7 @@ import { Effect } from '../frame/FrameSettings';
 import { useUnfinished } from '../inspector/unfinished';
 import { VerdictText } from './ValueRows';
 import { differs, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /**
  * Changes how one signal is sent in one frame. What is typed stays here, with
@@ -89,7 +90,7 @@ export function SentEditor({ signal: s, realization: r, frame: f, at, onClose, o
       }}
     >
       <p className="secondary">This changes the physical layer, on {at} only. What {s.name} needs stays as it is. Finer or coarser than needed is allowed, and is said below.</p>
-      <div className="values-fields">
+      <Editing><div className="values-fields">
         {text('rateHz', 'Send rate (Hz)', rateOf ? <>{rateOf} has its own rate, so it is changed <Go to="devices" param={rateOf} target={{ show: 'published' }} comeBack={{ label: 'the signal' }}>on {rateOf}</Go>.</> : 'How often the whole frame is sent', !!rateOf)}
         {encoding && number && !float && text('step', `Resolution, one count${unit}`, 'The smallest change that can be sent')}
         {encoding && shape.kind === 'number' && !shape.locked && (
@@ -131,7 +132,7 @@ export function SentEditor({ signal: s, realization: r, frame: f, at, onClose, o
           {[...edit.offers, ...useNeed].map((o) => <button key={o.label} type="button" className="btn" onClick={() => set(o.patch)}>{o.label}</button>)}
         </div>
       )}
-      {changed && (
+      </Editing>{changed && (
         <div className="stack" role="group" aria-label="Result of the change">
           {moved.length > 0 && (
             <div className="scroll-x">
@@ -158,12 +159,12 @@ export function SentEditor({ signal: s, realization: r, frame: f, at, onClose, o
       )}
       {Object.keys(carried).length > 0 && (
         <div className="row">
-          <button type="button" className="btn" onClick={() => onNeed(carried)}>Change the need to this instead</button>
+          <Editing><button type="button" className="btn" onClick={() => onNeed(carried)}>Change the need to this instead</button></Editing>
           <span className="muted">Carries {[carried.rateHz && `${carried.rateHz} Hz`, carried.resolution && `${carried.resolution}${s.unit ? ` ${s.unit}` : ''}`].filter(Boolean).join(' and ')} over to what is needed. Nothing here is applied.</span>
         </div>
       )}
       <div className="row">
-        <button type="submit" className="btn primary" disabled={!changed}>Apply to {at}</button>
+        <Editing><button type="submit" className="btn primary" disabled={!changed}>Apply to {at}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         <span role="status" className="muted">{changed ? 'Not applied yet.' : Object.keys(problems).length ? 'Fix the marked fields first.' : ''}</span>
       </div>

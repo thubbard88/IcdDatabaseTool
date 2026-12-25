@@ -9,6 +9,7 @@ import type { Signal } from '../../model/types';
 import { useUnfinished } from '../inspector/unfinished';
 import './logical.css';
 import { useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /**
  * The fastest change of a signal, with a way to fill it in where the signal
@@ -45,7 +46,7 @@ export function FastestChange({ signal: s }: { signal: Signal }) {
     return (
       <span className="edit-inline">
         {s.maxRate === undefined ? <span className="muted">Not set</span> : `${s.maxRate} ${perSecond(s.unit)}`}
-        {can && <button ref={button} type="button" className="btn" aria-label={`${s.maxRate === undefined ? 'Set' : 'Change'} the fastest change`} onClick={() => setText(now)}>{s.maxRate === undefined ? 'Set' : 'Change'}</button>}
+        <Editing>{can && <button ref={button} type="button" className="btn" aria-label={`${s.maxRate === undefined ? 'Set' : 'Change'} the fastest change`} onClick={() => setText(now)}>{s.maxRate === undefined ? 'Set' : 'Change'}</button>}</Editing>
       </span>
     );
   }
@@ -61,14 +62,14 @@ export function FastestChange({ signal: s }: { signal: Signal }) {
       }}
     >
       <div className="field">
-        <label className="field">
+        <Editing><label className="field">
           <span>Most it can change, {perSecond(s.unit)}</span>
           <input ref={input} type="text" inputMode="decimal" autoComplete="off" value={text} aria-invalid={!!problem} aria-describedby={id} onChange={(e) => { setText(e.target.value); setProblem(''); }} />
-        </label>
+        </label></Editing>
         <span id={id} className={problem ? 'error' : 'muted'}>{problem || `${MAX_RATE_HELP} Filling it in does not make a new signal.`}</span>
       </div>
       <div className="row">
-        <button type="submit" className="btn primary">Apply</button>
+        <Editing><button type="submit" className="btn primary">Apply</button></Editing>
         <button type="button" className="btn" onClick={close}>Cancel</button>
       </div>
     </form>

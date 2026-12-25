@@ -9,6 +9,7 @@ import { busScreen } from '../../lib/routing';
 import { senderProblems } from '../../lib/schedule';
 import { useProject } from '../../model/store';
 import { doubted, loadTone } from '../LoadFigure';
+import { Editing } from '../readOnly/Editing';
 import { Panel } from '../ui';
 import './connections.css';
 
@@ -24,7 +25,7 @@ export function AllConnections({ selected, onPick, adding, onAdd }: { selected?:
   return (
     <Panel
       title="All connections" note="one row for each bus"
-      actions={<button type="button" className="btn" title="Join two ports, or a port and a bus, and see first whether they agree" aria-expanded={adding} onClick={onAdd}>Add connection</button>}
+      actions={<Editing><button type="button" className="btn" title="Join two ports, or a port and a bus, and see first whether they agree" aria-expanded={adding} onClick={onAdd}>Add connection</button></Editing>}
     >
       <div className="scroll-x" role="group" aria-label="Buses">
         <table className="t" style={{ minWidth: 640 }}>

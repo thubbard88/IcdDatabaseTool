@@ -9,6 +9,7 @@ import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** A type being made or changed. Kept on screen only, until it is saved. */
 export interface TypeForm {
@@ -28,7 +29,7 @@ export function BusTypes({ form, onForm: put, onSaved }: { form: TypeForm | unde
   const types = project.busTypes ?? [];
   const unknown = unknownTypes(project);
   return (
-    <Panel title="Bus types" note="Kinds of bus this project defines itself" actions={<button type="button" className="btn" onClick={() => onForm(newType())}>Define a bus type</button>}>
+    <Panel title="Bus types" note="Kinds of bus this project defines itself" actions={<Editing><button type="button" className="btn" onClick={() => onForm(newType())}>Define a bus type</button></Editing>}>
       {!types.length && !form && <p className="muted" style={{ fontSize: 13 }}>None yet. Define one for a bus that is not in the protocol list, such as an in-house or time-triggered bus.</p>}
       {types.length > 0 && (
         <div className="scroll-x">
@@ -44,7 +45,7 @@ export function BusTypes({ form, onForm: put, onSaved }: { form: TypeForm | unde
                     <td>{used.length ? `${used.join('. ')}.` : 'Nothing'}</td>
                     <td>{openOf(t).join(' ') || 'Nothing'}</td>
                     <td>
-                      <div className="row">
+                      <Editing><div className="row">
                         <button type="button" className="btn" aria-label={`Edit ${t.name}`} onClick={() => onForm({ draft: draftOfType(t), was: t.name })}>Edit</button>
                         <button type="button" className="btn" aria-label={`Copy ${t.name}`} onClick={() => onForm({ draft: { ...draftOfType(t), name: '' } })}>Copy</button>
                         <button
@@ -53,7 +54,7 @@ export function BusTypes({ form, onForm: put, onSaved }: { form: TypeForm | unde
                         >
                           Delete
                         </button>
-                      </div>
+                      </div></Editing>
                     </td>
                   </tr>
                 );
@@ -65,7 +66,7 @@ export function BusTypes({ form, onForm: put, onSaved }: { form: TypeForm | unde
       {unknown.map((name) => (
         <div key={name} className="callout warn row" style={{ marginTop: 12 }}>
           <span style={{ flex: '1 1 240px' }}>{name} is used here and is an unknown bus type. Nothing about it is worked out.</span>
-          <button type="button" className="btn" onClick={() => onForm({ draft: draftForUnknown(project, name) })}>Define {name}</button>
+          <Editing><button type="button" className="btn" onClick={() => onForm({ draft: draftForUnknown(project, name) })}>Define {name}</button></Editing>
         </div>
       ))}
       {form && <Editor key={keyOf(form)} form={form} onClose={() => put(undefined)} onSaved={onSaved} />}
@@ -107,7 +108,7 @@ function Editor({ form, onClose, onSaved }: { form: TypeForm; onClose: () => voi
         onSaved(type.name, was === undefined);
       }}
     >
-      <div className="row" style={{ alignItems: 'flex-start' }}>
+      <Editing><div className="row" style={{ alignItems: 'flex-start' }}>
         {field('Bus type name', 'name', undefined, 'For example TTP')}
         {field('Description', 'description')}
         <label className="field" style={{ flex: '1 1 200px' }}>
@@ -165,13 +166,13 @@ function Editor({ form, onClose, onSaved }: { form: TypeForm; onClose: () => voi
             {d.address === 'number' && field('Largest ID', 'max', 'Blank if any 32-bit number will do.', '0x7FF')}
           </div>
         </div>
-      )}
+      )}</Editing>
 
       {open.length > 0 && <div><strong style={{ fontWeight: 600 }}>Left open</strong><ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{open.map((x) => <li key={x}>{x}</li>)}</ul></div>}
       {buses.length > 0 && <p className="secondary">{list(buses)} {buses.length === 1 ? 'has' : 'have'} this type. New rules count there at once. New settings are added there, and values that are filled in stay.</p>}
       {tried && problems.length > 0 && <div className="error" role="alert">{problems.map((x) => <p key={x}>{x}</p>)}</div>}
       <div className="row">
-        <button type="submit" className="btn primary">{was ? 'Save bus type' : 'Create bus type'}</button>
+        <Editing><button type="submit" className="btn primary">{was ? 'Save bus type' : 'Create bus type'}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
     </form>

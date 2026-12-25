@@ -12,6 +12,7 @@ import { Findings } from './Findings';
 import { Touched } from './Touched';
 import { Problems } from './Revisions';
 import './instances.css';
+import { Editing } from '../readOnly/Editing';
 
 /** How much a change of shared revisions reaches: each transmission with the load of its bus, and what comes or goes with it, where the screen does not say that itself. */
 export function SharedReach({ before, after, revisionIds, notes = [], outcome, projects }: { before: InstanceDesign; after: InstanceDesign; revisionIds: string[]; notes?: Note[]; outcome?: ReturnType<typeof useOutcome>; /** The project before and after the edit, for the list of what it touches. */ projects: { from: Project; to: Project } }) {
@@ -81,7 +82,7 @@ export function SharedEdit({ view, revisionId, edit, onApplied, onCancel }: {
       {can && <SharedReach before={d} after={tried.design} revisionIds={ids} notes={tried.notes} outcome={outcome} projects={{ from: view.project, to: next }} />}
       <Problems title="Nothing was changed" problems={failed} />
       <div className="row">
-        {can && <button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={() => { const done = view.run(edit); setFailed(done.problems); if (!done.problems.length) onApplied(done); }}>{changeAll(tried.design, ids)}</button>}
+        {can && <Editing><button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={() => { const done = view.run(edit); setFailed(done.problems); if (!done.problems.length) onApplied(done); }}>{changeAll(tried.design, ids)}</button></Editing>}
         <button type="button" className="btn" onClick={onCancel}>{can ? 'Back' : 'Close'}</button>
       </div>
     </section>

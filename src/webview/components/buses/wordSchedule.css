@@ -23,5 +23,5 @@
 .ws-detail { margin-top: 12px; padding: 4px 14px 14px; border: 1px solid var(--accent); border-radius: 6px; }
 .ws-links { margin: 12px 0 0; padding-left: 18px; font-size: 13px; }
 .ws-add { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
-.ws-add fieldset { border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin: 0; }
-.ws-add fieldset label { display: flex; gap: 6px; align-items: baseline; font-size: 13px; padding: 2px 0; }
+.ws-add .ws-signals { border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin: 0; }
+.ws-add .ws-signals label { display: flex; gap: 6px; align-items: baseline; font-size: 13px; padding: 2px 0; }

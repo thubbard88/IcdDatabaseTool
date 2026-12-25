@@ -14,6 +14,7 @@ import { useArrival } from '../useArrival';
 import { AddPort, RemovePort, RenamePort } from './PortEdits';
 import { RouteChanges } from './RouteChanges';
 import { Owner } from '../installed/Owner';
+import { Editing } from '../readOnly/Editing';
 
 function carries(p: Project, id: string, bus: string): string {
   const link = p.discreteLinks.find((l) => l.bus === bus && (l.from === id || l.to === id));
@@ -64,7 +65,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
 
   return (
     <Panel title={`${device.id} · ports`} note={type ? [type.name, type.partNumber, type.revision && `revision ${type.revision}`].filter(Boolean).join(', ') : 'Capabilities not defined'}>
-      <div className="row" style={{ alignItems: 'flex-end', marginBottom: 6 }}>
+      <Editing><div className="row" style={{ alignItems: 'flex-end', marginBottom: 6 }}>
         <label className="field">
           <span>LRU type</span>
           <select aria-describedby={help} value={choosing ?? type?.id ?? (device.typeId === undefined ? '' : device.typeId)} onChange={(e) => setChoosing(e.target.value === (type?.id ?? '') ? undefined : e.target.value)}>
@@ -74,7 +75,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
           </select>
         </label>
         {type ? <button ref={define} type="button" className="btn" onClick={() => onEdit(type.id)}>Edit this type</button> : <button ref={define} type="button" className="btn" onClick={onDefine}>Define a type from these ports</button>}
-      </div>
+      </div></Editing>
       <p id={help} className="muted" style={{ fontSize: 13, marginBottom: 12 }}>The kind of hardware {device.id} is, which says what its ports can do. <Go to="descriptions">All LRU descriptions</Go></p>
       {!type && (
         <p className="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
@@ -86,13 +87,13 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
           <p style={{ marginBottom: 6 }}>{choosing ? `Make ${device.id} of the type ${project.deviceTypes?.find((t) => t.id === choosing)?.name}. Its wiring stays, and ports with the same name are matched.` : `Remove the LRU type from ${device.id}. Its wiring stays.`}</p>
           <RouteChanges changes={changes} />
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn primary" onClick={() => { watchNames(); update((p) => installType(p, device.id, choosing || undefined)); setChoosing(undefined); }}>Apply</button>
+            <Editing><button type="button" className="btn primary" onClick={() => { watchNames(); update((p) => installType(p, device.id, choosing || undefined)); setChoosing(undefined); }}>Apply</button></Editing>
             <button type="button" className="btn" onClick={() => setChoosing(undefined)}>Cancel</button>
           </div>
         </div>
       )}
       {target?.port !== undefined && !ends.some((e) => e.name === target.port) && <p className="callout warn" role="status">{device.id} has no port {target.port}.</p>}
-      <div className="scroll-x">
+      <Editing><div className="scroll-x">
         <table className="t ports" aria-label={`Interfaces of ${device.id}`} style={{ minWidth: 500 }}>
           <thead>
             <tr>
@@ -155,7 +156,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
         </table>
       </div>
       {type ? <p className="secondary" style={{ fontSize: 13, marginTop: 10 }}>These are the ports of LRU type {type.name}. To add, rename or remove one: <button type="button" className="sig-link" onClick={() => onEdit(type.id)}>Edit the ports in type {type.name}</button>.</p>
-        : <div className="row" style={{ marginTop: 10 }}><button ref={add} type="button" className="btn" aria-expanded={asking?.what === 'add'} onClick={() => (asking?.what === 'add' ? leaving(done, 'port') : ask({ what: 'add' }))}>Add port</button></div>}
+        : <div className="row" style={{ marginTop: 10 }}><button ref={add} type="button" className="btn" aria-expanded={asking?.what === 'add'} onClick={() => (asking?.what === 'add' ? leaving(done, 'port') : ask({ what: 'add' }))}>Add port</button></div>}</Editing>
       {asking?.what === 'add' && !type && <AddPort device={device} onDone={done} />}
       {asked && asking?.what === 'rename' && <RenamePort key={asked.index} end={asked} onDone={done} />}
       {asked && asking?.what === 'remove' && <RemovePort key={asked.index} end={asked} onDone={done} />}

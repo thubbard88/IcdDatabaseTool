@@ -14,6 +14,7 @@ import { Problems } from './Revisions';
 import { changeAll, SharedReach } from './SharedEdit';
 import './instances.css';
 import { appliedAlone } from '../../lib/openEdits';
+import { Editing } from '../readOnly/Editing';
 
 /** Between the project that the screens read and the records behind it. */
 export interface RecordsOf {
@@ -168,13 +169,13 @@ function Asking({ gated, held, records, update, onRevised, onClose }: { gated: E
         {refused && held.own && <p>The interface of {held.own.lru} lets it have its own {held.own.what}. The other LRUs then stay as they are.</p>}
         <Problems title="Nothing was changed" problems={failed} />
         <div className="row">
-          {ready && <button type="button" className="btn primary" onClick={changeWorking}>{has ? `Open ${inThere}` : `Change ${inThere}, which ${working.length === 1 ? 'is' : 'are'} in work`}</button>}
+          <Editing>{ready && <button type="button" className="btn primary" onClick={changeWorking}>{has ? `Open ${inThere}` : `Change ${inThere}, which ${working.length === 1 ? 'is' : 'are'} in work`}</button>}
           {refused
             ? <button type="button" className={ready ? 'btn' : 'btn primary'} onClick={revise}>{changes.length === 1 ? `Make revision ${labelFor(changes[0])} with this change` : 'Make new revisions with this change'}</button>
-            : <button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={apply}>{changeAll(held.after, ids)}</button>}
+            : <button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={apply}>{changeAll(held.after, ids)}</button>}</Editing>
           {refused && held.own && (held.own.onPage
             ? <Go className="btn" to="devices" param={held.own.lru} target={{ show: 'published' }} comeBack={{ label: 'the message' }} onClick={onClose}>Set it on {held.own.lru}</Go>
-            : <button type="button" className="btn" onClick={() => setOwn(held.own!)}>Set for {held.own.lru}</button>)}
+            : <Editing><button type="button" className="btn" onClick={() => setOwn(held.own!)}>Set for {held.own.lru}</button></Editing>)}
           <button type="button" className="btn" onClick={onClose}>{refused ? 'Close' : 'Do not change'}</button>
         </div>
       </div>

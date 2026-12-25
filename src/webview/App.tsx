@@ -7,6 +7,7 @@ import { Header } from './components/Header';
 import { ReturnBar } from './components/ReturnBar';
 import { Inspector } from './components/inspector/Inspector';
 import { PlaceBar } from './components/inspector/PlaceBar';
+import { ReadOnlyBar } from './components/readOnly/ReadOnlyBar';
 import { SaveBar } from './components/SaveBar';
 import { StartHere } from './components/StartHere';
 import { Stopped } from './components/Stopped';
@@ -102,6 +103,7 @@ function Workbench() {
     <div className="app">
       <Header route={route} />
       <SaveBar><PlaceBar route={route} /></SaveBar>
+      <ReadOnlyBar />
       <DraftBar />
       <StartHere route={route} />
       {review ? <BackToReview route={route} finding={finding} /> : back && <ReturnBar {...back} />}

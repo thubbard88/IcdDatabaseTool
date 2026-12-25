@@ -24,6 +24,7 @@ import { Sends } from './Sends';
 import { ENTRY_EDIT, type EntryProps } from './EntryForm';
 import { FrameForm } from './FrameForm';
 import { WordForm } from './WordForm';
+import { Editing as MayEdit } from '../readOnly/Editing';
 
 export type Section = 'overview' | 'ports' | 'sends' | 'needs' | 'revisions';
 export const SECTIONS: Section[] = ['overview', 'ports', 'sends', 'needs', 'revisions'];
@@ -93,7 +94,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
     needs: `Needs · ${r?.inputs.length ?? 0}`, revisions: `Revisions · ${x.owner?.revisions.length ?? 0}`,
   };
   const drawn = (s: Section) => seen.current.has(s);
-  const none = (title: string) => <Panel title={title}><p>So far only the part and its ports are described. <button type="button" className="sig-link" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></p></Panel>;
+  const none = (title: string) => <Panel title={title}><p>So far only the part and its ports are described. <MayEdit><button type="button" className="sig-link" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></MayEdit></p></Panel>;
   return (
     <div className="stack">
       <div className="page-head">
@@ -102,7 +103,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
           <h1>{titleOf(x)} <span className="desc-kind">LRU description</span></h1>
           <p className="lede">What the specification of this unit says. No bus, installed LRU or receiver is needed. Every LRU installed from it sends and needs exactly this.</p>
         </div>
-        <div className="row"><button type="button" className="btn primary" onClick={install}>Install it</button></div>
+        <div className="row"><MayEdit><button type="button" className="btn primary" onClick={install}>Install it</button></MayEdit></div>
       </div>
       <div className="desc-tiles">
         <Stat label="Part number" value={x.type?.partNumber || 'Not stated'} />
@@ -129,18 +130,18 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       )}
       <div hidden={section !== 'overview'}>{drawn('overview') && <div className="stack">
         <div className="row">
-          {x.type && <button type="button" className="btn" onClick={() => { to('ports'); edit({ what: 'type', draft: { type: x.type! } }); }}>Edit the part and its ports</button>}
+          {x.type && <MayEdit><button type="button" className="btn" onClick={() => { to('ports'); edit({ what: 'type', draft: { type: x.type! } }); }}>Edit the part and its ports</button></MayEdit>}
           {r ? <button type="button" className="btn" onClick={() => to('revisions')}>Change the specification, under Revisions</button>
-            : <button type="button" className="btn primary" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button>}
-          {x.type && <button type="button" className="btn" onClick={copy}>Copy the part and ports</button>}
-          {x.type && <button type="button" className="btn danger" disabled={used > 0} aria-describedby={used ? 'desc-delete-why' : undefined} onClick={() => leaving(() => { update((p) => deleteType(p, x.type!.id)); onOpen(x.owner ? { interface: x.owner.id } : undefined, `Deleted the part ${x.type!.name}. Undo brings it back.`); }, 'type')}>Delete the part and ports</button>}
+            : <MayEdit><button type="button" className="btn primary" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></MayEdit>}
+          {x.type && <MayEdit><button type="button" className="btn" onClick={copy}>Copy the part and ports</button></MayEdit>}
+          {x.type && <MayEdit><button type="button" className="btn danger" disabled={used > 0} aria-describedby={used ? 'desc-delete-why' : undefined} onClick={() => leaving(() => { update((p) => deleteType(p, x.type!.id)); onOpen(x.owner ? { interface: x.owner.id } : undefined, `Deleted the part ${x.type!.name}. Undo brings it back.`); }, 'type')}>Delete the part and ports</button></MayEdit>}
         </div>
         {used > 0 && <p id="desc-delete-why" className="muted">The part cannot be deleted while {plural(used, 'LRU')} {used === 1 ? 'is' : 'are'} of it.</p>}
         <Overview description={x} revision={r} sent={sent} onRevision={(id) => to('overview', id)} />
       </div>}</div>
       <div hidden={section !== 'ports'}>{drawn('ports') && <div className="stack">
         {x.type ? <>
-          <div className="row"><button type="button" className="btn" onClick={() => edit({ what: 'type', draft: { type: x.type! } })}>Edit ports</button></div>
+          <div className="row"><MayEdit><button type="button" className="btn" onClick={() => edit({ what: 'type', draft: { type: x.type! } })}>Edit ports</button></MayEdit></div>
           <Ports type={x.type} />
         </> : <Panel title="Physical ports"><p>No part is named. Make an LRU type with its ports, then choose it under what it sends and needs.</p></Panel>}
       </div>}</div>
@@ -168,7 +169,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       {sends > 0 && complete === sends && (
         <div className="desc-next">
           <p><strong>Next: install and connect.</strong> {sends === 1 ? 'Its message is' : sends === 2 ? 'Both messages are' : `All ${sends} messages are`} completely defined. Whether a receiver gets them depends on the aircraft, and shows on the receiver in step 3.</p>
-          <button type="button" className="btn primary" onClick={install}>Install it and connect its ports</button>
+          <MayEdit><button type="button" className="btn primary" onClick={install}>Install it and connect its ports</button></MayEdit>
         </div>
       )}
     </div>

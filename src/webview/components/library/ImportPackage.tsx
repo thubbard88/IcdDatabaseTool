@@ -16,6 +16,7 @@ import { PackageScope } from './PackageScope';
 import '../guided/guided.css';
 import '../instances/installation.css';
 import '../narrowRows.css';
+import { Editing } from '../readOnly/Editing';
 
 const WORD: Record<RowState, string> = { new: 'New', same: 'No change', used: 'Already here', conflict: 'In conflict', missing: 'Missing', incompatible: 'Does not fit' };
 const TONE: Record<RowState, string> = { new: 'ok', same: 'muted', used: 'secondary', conflict: 'error', missing: 'error', incompatible: 'error' };
@@ -83,7 +84,7 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
       )}
       <Problems title="Nothing was imported" problems={failed} />
       <div className="as-bar">
-        <button type="button" className="btn primary" disabled={!trial || trial.problems.length > 0 || !added || outcome.state === 'pending'} onClick={apply}>Import</button>
+        <Editing><button type="button" className="btn primary" disabled={!trial || trial.problems.length > 0 || !added || outcome.state === 'pending'} onClick={apply}>Import</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         {trial && trial.problems.length > 0 && <span className="error">{plural(trial.rows.filter((r) => STOPS.includes(r.state)).length, 'point')} to settle first</span>}
         {trial && !trial.problems.length && !added && <span className="muted">The project has all of it already.</span>}

@@ -6,6 +6,7 @@ import { useProject } from '../../model/store';
 import type { Device } from '../../model/types';
 import { Panel } from '../ui';
 import { Owner } from '../installed/Owner';
+import { Editing } from '../readOnly/Editing';
 
 function Text({ label, value, hint, onChange, mark }: { label: string; value?: string; hint?: string; onChange: (text: string) => void; /** Who owns it, shown under the box. */ mark?: ReactNode }) {
   return (
@@ -28,6 +29,7 @@ export function IdentityPanel({ device, owned = false }: { device: Device; /** I
   const fromType: Partial<Record<DeviceText, string>> = { supplier: type?.manufacturer?.trim() || undefined, hardwarePart: type?.partNumber?.trim() || undefined };
   const here = owned && <Owner by="installation" />;
   return (
+    <Editing>
     <Panel title="Identity">
       <div className="stack">
         <div>
@@ -62,12 +64,14 @@ export function IdentityPanel({ device, owned = false }: { device: Device; /** I
         })}
       </div>
     </Panel>
+    </Editing>
   );
 }
 
 export function PowerPanel({ device, note }: { device: Device; note?: ReactNode }) {
   const { update } = useProject();
   return (
+    <Editing>
     <Panel title="Power" note={note}>
       <div className="stack">
         {POWER_FIELDS.map(([field, label, hint]) => (
@@ -75,5 +79,6 @@ export function PowerPanel({ device, note }: { device: Device; note?: ReactNode 
         ))}
       </div>
     </Panel>
+    </Editing>
   );
 }

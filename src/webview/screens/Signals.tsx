@@ -48,6 +48,7 @@ import type { InstanceDesign } from '../lib/instances/types';
 import { useInstances } from '../model/instances';
 import './signals/signals.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
+import { Editing } from '../components/readOnly/Editing';
 
 const num = (v: number | undefined, unit: string) => (v === undefined ? undefined : `${v} ${unit}`);
 const rate = (s: Signal) => (s.onChange ? 'On change' : num(s.rateHz, 'Hz'));
@@ -130,20 +131,20 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
           <Lede screen="Signal catalogue" text="Every signal, defined once and shared by every message, bus and LRU that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name." />
         </div>
         <div className="row">
-          <button
+<Editing>          <button
             type="button" className="btn" disabled={unnamed === 0}
             title={unnamed === 0 ? 'Every LRU has a software variable and a simulation signal for every signal it handles' : 'Proposes a name wherever one is missing. Existing names are kept. Review, then Save.'}
             onClick={() => update((p) => fillMappings(p))}
           >
             {unnamed === 0 ? 'Software names complete' : `Fill ${unnamed} missing software names`}
-          </button>
+          </button></Editing>
           <Go to="requirements" className="btn">Generated requirements</Go>
           <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-          <AddButtons
+          <Editing><AddButtons
             what="signal" full="Its definition, message, route and place in a frame, step by step" quick="Only its definition, without a message or a bus"
             open={adding} quickRef={addButton} onQuick={() => leaving(() => setAdding(!adding), 'signal')}
             onFull={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'signals' }, { view })}
-          />
+          /></Editing>
         </div>
       </div>
       {held && <p className="callout warn">{held}</p>}
@@ -303,7 +304,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
           </div>
         </div>
         <div className="row" style={{ marginTop: 10, fontSize: 13 }}>
-          {!s.retiredBy && <button type="button" className="btn" onClick={() => beginRate(project, { opening, folder: source.folder }, { screen: 'signals', param: s.id }, { signal: s.id })}>Change rate step by step</button>}
+          <Editing>{!s.retiredBy && <button type="button" className="btn" onClick={() => beginRate(project, { opening, folder: source.folder }, { screen: 'signals', param: s.id }, { signal: s.id })}>Change rate step by step</button>}</Editing>
           {reqs.length > 0 && <Go to="requirements" param={s.id}>{reqs.length} generated requirements{reqs.some((r) => r.tbd) ? `, ${reqs.filter((r) => r.tbd).length} incomplete` : ''}</Go>}
         </div>
       </div>
@@ -435,15 +436,15 @@ function Description({ signal }: { signal: Signal }) {
     <Panel
       title="Description"
       note={editing ? undefined : 'What the signal is'}
-      actions={editing ? undefined : <button type="button" className="btn" onClick={() => setDraft(signal.description ?? '')}>{signal.description ? 'Edit' : 'Add a description'}</button>}
+      actions={editing ? undefined : <Editing><button type="button" className="btn" onClick={() => setDraft(signal.description ?? '')}>{signal.description ? 'Edit' : 'Add a description'}</button></Editing>}
     >
       {!editing && (signal.description ? <RichText source={signal.description} /> : <p className="warn">Not set</p>)}
       {editing && (
         <div className="stack">
-          <label className="field">
+          <Editing><label className="field">
             <span>Description of {signal.name}</span>
             <textarea className="mono" rows={8} value={draft} autoFocus spellCheck onChange={(e) => setDraft(e.target.value)} aria-describedby="sig-desc-help" />
-          </label>
+          </label></Editing>
           <p id="sig-desc-help" className="muted" style={{ fontSize: 13 }}>
             Plain text with LaTeX. Use <span className="mono">$q_c$</span> for maths in a sentence and <span className="mono">$$V = \sqrt{'{x}'}$$</span> for an equation on its own line. Leave a blank line between paragraphs. Editing the description does not create a new signal.
           </p>
@@ -454,7 +455,7 @@ function Description({ signal }: { signal: Signal }) {
             </div>
           </div>
           <div className="row">
-            <button type="button" className="btn primary" onClick={save}>Apply</button>
+            <Editing><button type="button" className="btn primary" onClick={save}>Apply</button></Editing>
             <button type="button" className="btn" onClick={() => setDraft(undefined)}>Cancel</button>
           </div>
         </div>

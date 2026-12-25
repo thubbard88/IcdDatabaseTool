@@ -7,6 +7,7 @@ import { useEdit } from '../instances/SharedGate';
 import type { Message, Signal } from '../../model/types';
 import { calledWithSource } from '../../lib/sources';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** Sets one needed value on several signals of a message, as one edit. */
 export function ChangeMany({ message, signals, onClose, onDone }: { message: Message; signals: Signal[]; onClose: () => void; onDone: (text: string) => void }) {
@@ -37,7 +38,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
     >
       <h3>Change several signals in {calledWithSource(p, message)}</h3>
       <p className="secondary">This changes the logical layer: what the signals need, in every message that holds them. The rate each bus sends at is set apart, under Edit on a signal.</p>
-      <div className="values-fields">
+      <Editing><div className="values-fields">
         <label className="field">
           <span>What to change</span>
           <select value={key} onChange={(e) => set(() => setKey(e.target.value as SharedKey))}>{SHARED.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>
@@ -66,7 +67,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
             })}
           </tbody>
         </table>
-      </div>
+      </div></Editing>
       {reviewing && (
         <div className="stack" role="group" aria-label="Review">
           <BindingEffect before={p} after={change.project} />
@@ -77,7 +78,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
         </div>
       )}
       <div className="row">
-        <button type="submit" className="btn primary" disabled={!!change.problem || !doing.length}>{reviewing ? `Change ${plural(doing.length, 'signal')}` : 'Review the change'}</button>
+        <Editing><button type="submit" className="btn primary" disabled={!!change.problem || !doing.length}>{reviewing ? `Change ${plural(doing.length, 'signal')}` : 'Review the change'}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         {replaced.length > 0 && <span className="muted">{plural(replaced.length, 'committed signal')} will be retired and replaced. All of it is one undo step.</span>}
       </div>

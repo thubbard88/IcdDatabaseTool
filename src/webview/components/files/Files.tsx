@@ -14,6 +14,7 @@ import { Page, PageHead, Panel } from '../ui';
 import './files.css';
 import { Way } from './Way';
 import { UntilChecked } from '../UntilChecked';
+import { Editing } from '../readOnly/Editing';
 
 /** Every way into the project and out of it, at baselines/import:export. What needs a choice first is a link to where that is made. */
 export function Files() {
@@ -26,10 +27,10 @@ export function Files() {
       <Panel title="Import">
         <ul className="ways">
           <Way title="Spreadsheet" detail="Excel workbook or CSV files, for the whole ICD or a part of it. It can be a workbook of your own. You see every change before it is applied.">
-            <button type="button" className="btn primary" onClick={() => beginSheets(project, at, here)}>Import spreadsheet</button>
+            <Editing><button type="button" className="btn primary" onClick={() => beginSheets(project, at, here)}>Import spreadsheet</button></Editing>
           </Way>
           <Way title="CAN database" detail="DBC file. Messages and signals of one CAN bus. You see every change before it is applied.">
-            <button type="button" className="btn primary" onClick={() => beginImport(project, at, here)}>Import DBC</button>
+            <Editing><button type="button" className="btn primary" onClick={() => beginImport(project, at, here)}>Import DBC</button></Editing>
           </Way>
           <Way title="Interface package" detail="JSON file with one interface and all it needs, from another project or a supplier. You see every change before it is applied.">
             <Go to="descriptions" target={{ show: 'new' }} className="btn">Import it under Descriptions</Go>
@@ -75,7 +76,7 @@ export function Files() {
             <Go to="software" className="btn">Open Manage targets on Signal bindings</Go>
           </Way>
           <Way title="All files of a release" detail="A new baseline, with pin lists, requirements, the latency report, and the C and C++ headers that are ready, in one folder. It adds the baseline to the project.">
-            <button type="button" className="btn" onClick={() => beginRelease(project, at, here)}>Prepare a release</button>
+            <button type="button" className="btn" disabled={!!source.readOnly && !source.governed} title={source.governed ? undefined : source.readOnly} onClick={() => beginRelease(project, at, here)}>Prepare a release</button>
           </Way>
         </ul>
       </Panel>

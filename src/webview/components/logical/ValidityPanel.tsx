@@ -6,6 +6,7 @@ import { useUnfinished } from '../inspector/unfinished';
 import { KeyValue, Panel } from '../ui';
 import './logical.css';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 const FIELDS: { key: keyof Validity; label: string; hint: string }[] = [
   { key: 'validWhen', label: 'Valid when', hint: 'A condition, for example [Air Data Valid] is true' },
@@ -30,7 +31,7 @@ export function ValidityPanel({ signal: s }: { signal: Signal }) {
   return (
     <Panel
       title="Validity, loss and owner"
-      actions={draft ? undefined : <button ref={button} type="button" className="btn" aria-label="Edit validity, loss and owner" onClick={() => setDraft(Object.fromEntries(FIELDS.map((f) => [f.key, s[f.key] ?? ''])))}>Edit</button>}
+      actions={draft ? undefined : <Editing><button ref={button} type="button" className="btn" aria-label="Edit validity, loss and owner" onClick={() => setDraft(Object.fromEntries(FIELDS.map((f) => [f.key, s[f.key] ?? ''])))}>Edit</button></Editing>}
     >
       {!draft ? <KeyValue rows={FIELDS.map((f) => [f.label, s[f.key]])} /> : (
         <form
@@ -43,15 +44,15 @@ export function ValidityPanel({ signal: s }: { signal: Signal }) {
         >
           {FIELDS.map((f, i) => (
             <div key={f.key} className="field">
-              <label className="field">
+              <Editing><label className="field">
                 <span>{f.label}</span>
                 <input type="text" value={draft[f.key] ?? ''} autoFocus={i === 0} autoComplete="off" aria-describedby={`validity-${f.key}`} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
-              </label>
+              </label></Editing>
               <span id={`validity-${f.key}`} className="muted">{f.hint}</span>
             </div>
           ))}
           <div className="row">
-            <button type="submit" className="btn primary">Apply</button>
+            <Editing><button type="submit" className="btn primary">Apply</button></Editing>
             <button type="button" className="btn" onClick={close}>Cancel</button>
           </div>
         </form>

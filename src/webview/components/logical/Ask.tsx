@@ -3,6 +3,7 @@ import type { Reference } from '../../lib/editSignal';
 import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import './logical.css';
+import { Editing } from '../readOnly/Editing';
 
 /** Asks before something is deleted. While anything still refers to it, says what does and offers no way through. */
 export function Ask({ title, refused, references = [], children, action, onDo, onCancel }: {
@@ -42,7 +43,7 @@ export function Ask({ title, refused, references = [], children, action, onDo, o
         {children}
       </div>
       <div className="row">
-        {!no && <button type="button" className="btn danger" onClick={onDo}>{action}</button>}
+        {!no && <Editing><button type="button" className="btn danger" onClick={onDo}>{action}</button></Editing>}
         <button ref={keep} type="button" className="btn" onClick={onCancel}>{no ? 'Close' : 'Keep it'}</button>
       </div>
     </div>

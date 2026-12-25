@@ -11,6 +11,7 @@ import '../frame/frame.css';
 import { EntryForm, firstMessage, type EntryProps } from './EntryForm';
 import { Field } from './Field';
 import { SignalChoice } from './SignalChoice';
+import { Editing } from '../readOnly/Editing';
 
 type Keyed = FrameRow & { key: number };
 type Typed = Omit<FrameDraft, 'rows'> & { rows: Keyed[] };
@@ -39,7 +40,7 @@ export function FrameForm(props: EntryProps) {
       footnote={x.rows.some((r) => !r.signal.id) ? ' A new signal takes its rate and resolution from the frame.' : ''}
     >
       {(problems) => <>
-        <div className="entry-fields">
+        <Editing><div className="entry-fields">
           <Field label="Frame ID" problem={problems.address}>{(about) => <input {...about} autoFocus className="mono" placeholder="0x18F" value={x.address} onChange={(e) => set({ address: e.target.value })} />}</Field>
           <Field label="Length (bytes)" problem={problems.bytes}>{(about) => <input {...about} inputMode="numeric" value={x.bytes} onChange={(e) => set({ bytes: e.target.value })} />}</Field>
           <Field label="Rate (Hz)" problem={problems.rate}>{(about) => <input {...about} inputMode="decimal" value={x.rate} onChange={(e) => set({ rate: e.target.value })} />}</Field>
@@ -48,7 +49,7 @@ export function FrameForm(props: EntryProps) {
               {(about) => <select {...about} value={x.byteOrder} onChange={(e) => set({ byteOrder: e.target.value as FrameDraft['byteOrder'] })}><option value="">Not chosen</option><option value="little">Little-endian</option><option value="big">Big-endian</option></select>}
             </Field>
           )}
-        </div>
+        </div></Editing>
         {layout && layout.total > 0 && layout.total <= 4096 && <div className="frame"><PayloadMap layout={layout} items={frameItems(layout)} reversed={layout.reversed}
           label={`Payload of the frame: ${layout.fields.map((f) => `${f.name} ${position(layout, f)}`).join(', ')}`} /></div>}
         {x.rows.map((row, i) => {
@@ -62,7 +63,7 @@ export function FrameForm(props: EntryProps) {
                 scale: isNumeric(type) ? row.scale.trim() || signal?.resolution || '' : '', offset: isNumeric(type) ? row.offset.trim() : '', rate: x.rate.trim(),
                 other: [row.raw && RAW_LABEL[row.raw], x.byteOrder && `${x.byteOrder}-endian`].filter(Boolean).join(', '),
               }} value={row.signal} problems={own} onChange={(signal) => setRow(i, { signal })} />
-              <div className="entry-fields">
+              <Editing><div className="entry-fields">
                 <Field label="Start bit, from 0" problem={own.start}>{(about) => <input {...about} inputMode="numeric" value={row.start} onChange={(e) => setRow(i, { start: e.target.value })} />}</Field>
                 <Field label="Length in bits" problem={own.width}>{(about) => <input {...about} inputMode="numeric" placeholder={type === 'bool' ? '1' : ''} value={row.width} onChange={(e) => setRow(i, { width: e.target.value })} />}</Field>
                 <Field label="Raw value" problem={own.raw}>
@@ -73,11 +74,11 @@ export function FrameForm(props: EntryProps) {
                   <Field label="Offset" problem={own.offset}>{(about) => <input {...about} inputMode="decimal" placeholder="0" value={row.offset} onChange={(e) => setRow(i, { offset: e.target.value })} />}</Field>
                 </>}
               </div>
-              {x.rows.length > 1 && <div><button type="button" className="btn" onClick={() => set({ rows: x.rows.filter((r) => r !== row) })}>Remove signal {i + 1}</button></div>}
+              {x.rows.length > 1 && <div><button type="button" className="btn" onClick={() => set({ rows: x.rows.filter((r) => r !== row) })}>Remove signal {i + 1}</button></div>}</Editing>
             </div>
           );
         })}
-        <div><button type="button" className="btn" onClick={() => set({ rows: [...x.rows, emptyRow()] })}>Add another signal to this frame</button></div>
+        <Editing><div><button type="button" className="btn" onClick={() => set({ rows: [...x.rows, emptyRow()] })}>Add another signal to this frame</button></div></Editing>
       </>}
     </EntryForm>
   );

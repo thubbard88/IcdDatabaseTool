@@ -6,6 +6,7 @@ import { clashWords, namesFrom } from '../lib/changeLines';
 import { plural } from '../lib/routing';
 import { WAITS } from '../lib/saveFile';
 import { Go } from '../lib/router';
+import { PROTECTION } from '../lib/governed';
 import { useIntegrationUnsaved } from './IntegrationUnsaved';
 import { NotCommitted, NotCommittedLink } from './NotCommitted';
 import { Stopped } from './Stopped';
@@ -13,6 +14,7 @@ import { useProject, type Source } from '../model/store';
 import './saveBar.css';
 
 const SLOW_SAVE = 20_000;
+const SIGNED_IN = 'Commits, approvals, releases and accepted warnings are recorded with this account. Other changes get the name you gave, which nobody checks.';
 /** As after opening wrote paths into names: that is worked out again each time, so there is nothing to take back. */
 const NOTHING_OF_YOURS = 'You have made no edit that could be discarded. Save keeps what is unsaved.';
 
@@ -58,7 +60,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
   const asks = asking === opening && dirty && !saving && (edits > 0 || blocked);
   useEffect(() => { if (asking && !asks) setAsking(undefined); }, [asking, asks]);
 
-  const unsavable = !dirty ? 'There are no unsaved edits.' : source.unchecked ? WAITS : saving ? 'The save is under way.' : blocked ? 'Settle the conflicts first.' : undefined;
+  const unsavable = source.readOnly ? source.readOnly : !dirty ? 'There are no unsaved edits.' : source.unchecked ? WAITS : saving ? 'The save is under way.' : blocked ? 'Settle the conflicts first.' : undefined;
   const store = homeless ? chooseFolder : save;
 
   // Ctrl/Cmd+S saves. Ctrl/Cmd+Z undoes, except inside a text box, where it undoes typing.
@@ -118,12 +120,13 @@ export function SaveBar({ children }: { children?: ReactNode }) {
         </div>
         <div className="savebar-do">
           {name}
+          {source.governed && <span className="muted savebar-name" style={{ alignSelf: 'center' }} title={SIGNED_IN}>Signed in as {source.governed.account}</span>}
           <button type="button" className="btn" aria-expanded={open} aria-controls={`${id}i`} onClick={() => setOpen(!open)}>Details</button>
-          <Action name="Undo" why={edits === 0 ? 'There is nothing to undo.' : undefined} tip="Takes back the last edit (Ctrl/Cmd+Z)" onDo={undo} />
+          <Action name="Undo" why={source.readOnly ?? (edits === 0 ? 'There is nothing to undo.' : undefined)} tip="Takes back the last edit (Ctrl/Cmd+Z)" onDo={undo} />
           <span className="savebar-discard">
             <Action name="Discard changes" why={!dirty ? 'There are no unsaved edits.' : saving ? 'The save is under way.' : !edits && !blocked ? NOTHING_OF_YOURS : undefined} tip="Gives up every unsaved edit. Asks first" onDo={() => setAsking(opening)} />
           </span>
-          {homeless
+          {source.readOnly ? null : homeless
             ? <Action name="Save to a folder…" primary why={unsavable} tip="Asks for the folder to save this project in (Ctrl/Cmd+S)" onDo={store} />
             : <Action name="Save" primary why={unsavable} tip={source.preview ? 'Keeps the edits in this page only (Ctrl/Cmd+S)' : `Saves to ${source.folder} (Ctrl/Cmd+S)`} onDo={store} />}
         </div>
@@ -143,10 +146,12 @@ export function SaveBar({ children }: { children?: ReactNode }) {
             {source.trouble && <><dt>Problem</dt><dd className="error">{trouble}. {source.trouble.message} The last version read is shown.</dd></>}
             <dt>Last commit</dt><dd>{revision}. <Stopped what="The number of changes" of={[project]} instead="What is not committed could not be counted"><NotCommitted /></Stopped></dd>
             <dt>Baseline</dt><dd>{project.baselineLabel}</dd>
+            {source.readOnly && <><dt>Rights</dt><dd className="warn">Read only. {source.readOnly}</dd></>}
             <dt>Unsaved edits</dt><dd>{edits}</dd>
             <dt>Conflicts</dt><dd>{conflicts.length}</dd>
             {project.integrationNewer !== undefined && <><dt>Targets and signal bindings</dt><dd className="warn">Made by a newer version of ICD Workbench. They are not read here, and saving leaves them as they are. Update the extension to see them.</dd></>}
             {!source.preview && <><dt>Your name on changes</dt><dd>{who}. It is recorded as you gave it, and is not a login. <button type="button" className="btn" onClick={() => setName()}>Change it</button></dd></>}
+            {source.governed && <><dt>Signed in as</dt><dd>{source.governed.account}. {SIGNED_IN} <Go to="baselines" param={PROTECTION}>Protection, rights and events</Go></dd></>}
           </dl>
         )}
       </div>

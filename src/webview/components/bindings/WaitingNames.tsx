@@ -10,6 +10,7 @@ import { isBinding, nameText, targetOf, type Name, type Waiting } from '../../li
 import { plural } from '../../lib/routing';
 import type { Project } from '../../model/types';
 import { ChipGroup } from '../ui';
+import { Editing } from '../readOnly/Editing';
 
 /** One edit of names, what it did in words, and the names it was about. `to` is where to go from there. */
 export type ActOnNames = (make: (p: Project) => Many, done: string, of: Name[], to?: { path: SignalPath; target: string }) => void;
@@ -28,7 +29,7 @@ function choiceText(p: Project, path: SignalPath, all: SignalPath[]): string {
  * passes over them, and again in the inspector, where it does not.
  */
 export function WaitingNames({ project: p, waiting, onAct, passed }: { project: Project; waiting: Waiting[]; onAct: ActOnNames; passed?: boolean }) {
-  return <ul className="bd-waiting">{waiting.map((x, i) => <One key={isBinding(x.record) ? x.record.id : `v${i}`} project={p} waiting={x} onAct={onAct} tabIndex={passed ? -1 : undefined} />)}</ul>;
+  return <Editing><ul className="bd-waiting">{waiting.map((x, i) => <One key={isBinding(x.record) ? x.record.id : `v${i}`} project={p} waiting={x} onAct={onAct} tabIndex={passed ? -1 : undefined} />)}</ul></Editing>;
 }
 
 function One({ project: p, waiting: x, onAct, tabIndex }: { project: Project; waiting: Waiting; onAct: ActOnNames; tabIndex?: number }) {
@@ -109,7 +110,7 @@ export function AssignAll({ project: p, device, waiting, shown, onShow, onAct }:
             const where = by === 'bus' ? `on ${name}` : `from ${name}`;
             return (
               <div key={`${by} ${name}`} className="row">
-                <button type="button" className="btn" onClick={() => onAct((q) => moveNames(q, moves), `Assigned ${plural(moves.length, 'name')} to the path ${where}`, moves.map((m) => m.name))}>Assign {moves.length} to the path {where}</button>
+                <Editing><button type="button" className="btn" onClick={() => onAct((q) => moveNames(q, moves), `Assigned ${plural(moves.length, 'name')} to the path ${where}`, moves.map((m) => m.name))}>Assign {moves.length} to the path {where}</button></Editing>
                 <span>{left === 0 ? 'None is left over.' : `${left} ${left === 1 ? 'stays' : 'stay'} open: ${left === 1 ? 'it has' : 'they have'} no free path ${where}, or several.`}</span>
               </div>
             );

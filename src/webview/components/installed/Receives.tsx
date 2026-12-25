@@ -24,6 +24,7 @@ import { StepOf } from '../workflow/StepOf';
 import { BroughtSignals } from './BroughtSignals';
 import { Why } from './Why';
 import './receives.css';
+import { Editing } from '../readOnly/Editing';
 
 interface Props { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string }
 
@@ -176,7 +177,7 @@ function Stored({ view, project, device }: Props) {
                     return (
                       <Fragment key={row.key}>
                         <tr role="row" data-place={row.key} className={blocked ? 'rcv-blocked' : undefined}>
-                          <td role="cell" data-label="Use"><input type="checkbox" checked={row.subscribed} disabled={blocked} aria-label={`Subscribe to ${label}`} aria-describedby={why} onChange={(e) => toggle(row, e.target.checked)} /></td>
+                          <td role="cell" data-label="Use"><Editing><input type="checkbox" checked={row.subscribed} disabled={blocked} aria-label={`Subscribe to ${label}`} aria-describedby={why} onChange={(e) => toggle(row, e.target.checked)} /></Editing></td>
                           <th role="rowheader" scope="row">
                             <Go to="messages" param={row.message.id}>{row.name}</Go>
                             <div><button type="button" className="btn fold inst-small" aria-expanded={unfolded} aria-label={`Signals of ${label}`} onClick={() => setOpen(unfolded ? open.filter((k) => k !== row.key) : [...open, row.key])}>{plural(row.message.signalIds.length, 'signal')}</button></div>

@@ -6,6 +6,7 @@ import { leaving } from '../lib/openEdits';
 import { useEdit } from './instances/SharedGate';
 import type { Message } from '../model/types';
 import { useChanged, useUnapplied } from './Unapplied';
+import { Editing } from './readOnly/Editing';
 
 const BLANK: LinkForm = { id: '', title: '', url: '' };
 const FIELDS: [key: keyof LinkForm, label: string, example: string][] = [
@@ -69,7 +70,7 @@ export function RequirementLinks({ message }: { message: Message }) {
                   {url ? <a className="mono" href={url} target="_blank" rel="noopener noreferrer" title={url}>{r.id}</a> : <span className="mono">{r.id}</span>} {r.title}
                   {r.url && !url && <span className="warn"> Its address is not a web address, so it cannot be opened.</span>}
                 </span>
-                <button type="button" className="msg-btn" aria-label={`Remove the link to ${r.id}`} onClick={() => remove(r.id)}>Remove</button>
+                <Editing><button type="button" className="msg-btn" aria-label={`Remove the link to ${r.id}`} onClick={() => remove(r.id)}>Remove</button></Editing>
               </li>
             );
           })}
@@ -82,7 +83,7 @@ export function RequirementLinks({ message }: { message: Message }) {
           onSubmit={(e) => { e.preventDefault(); add(); }}
           onKeyDown={(e) => { if (e.key === 'Escape') close(); }}
         >
-          {FIELDS.map(([k, label, example]) => (
+          <Editing>{FIELDS.map(([k, label, example]) => (
             <div key={k} className="field">
               <span><label htmlFor={`${uid}-${k}`}>{label}</label></span>
               <input
@@ -92,18 +93,18 @@ export function RequirementLinks({ message }: { message: Message }) {
               />
               {problems[k] && <em id={`${uid}-${k}-problem`} className="error" style={{ fontStyle: 'normal' }}>{problems[k]}</em>}
             </div>
-          ))}
+          ))}</Editing>
           <div className="row">
-            <button type="submit" className="btn primary">Add link</button>
+            <Editing><button type="submit" className="btn primary">Add link</button></Editing>
             <button type="button" className="btn" onClick={close}>Cancel</button>
           </div>
         </form>
       )}
       <div>
         {/* Stays while the form is open, so that the focus has somewhere to return to. */}
-        <button ref={opener} type="button" className="msg-btn dashed" aria-expanded={open} onClick={() => { if (open) leaving(close, 'requirement'); else { setDone(undefined); setForm(BLANK); } }}>
+        <Editing><button ref={opener} type="button" className="msg-btn dashed" aria-expanded={open} onClick={() => { if (open) leaving(close, 'requirement'); else { setDone(undefined); setForm(BLANK); } }}>
           Link a requirement
-        </button>
+        </button></Editing>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { suggestBusName } from '../../lib/busEdit';
 import { connect, endpointFor, portsAgree, unconnected, type PortChoice, type To } from '../../lib/connect';
 import { busProtocols, singleTransmitter } from '../../lib/protocols';
 import { useProject } from '../../model/store';
+import { Editing } from '../readOnly/Editing';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { AgreeList } from './AgreeList';
@@ -68,7 +69,7 @@ export function AddConnection({ onDone, onCancel }: { onDone: (bus: string) => v
   return (
     <Panel title="Add connection" note="two ports, or a port and a bus">
       <form onSubmit={submit} noValidate>
-        <div className="connect-grid">
+        <div className="connect-grid"><Editing>
           {side('From', from, setFrom)}
           <label className="field">
             <span>Connect to</span>
@@ -101,12 +102,12 @@ export function AddConnection({ onDone, onCancel }: { onDone: (bus: string) => v
               </select>
             </label>
           )}
-        </div>
+        </Editing></div>
         {agreement && <AgreeList agreement={agreement} />}
         {tried && !agreement && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>Choose an LRU and a port at both ends.</p>}
         {tried && agreement?.reason && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>Not added. {agreement.reason}</p>}
         <div className="row" style={{ marginTop: 12 }}>
-          <button type="submit" className="btn primary">Add connection</button>
+          <Editing><button type="submit" className="btn primary">Add connection</button></Editing>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         </div>
         <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>Its settings are entered below, and its pins under Connectors and pins.</p>

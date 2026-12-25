@@ -21,6 +21,7 @@ import { DelayOutcome, Status } from './Status';
 import { TimingLab, type Trial } from './TimingLab';
 import '../studioTabs.css';
 import './timing.css';
+import { Editing } from '../readOnly/Editing';
 
 export interface PathDetailProps {
   result: ReceiverDelay;
@@ -73,7 +74,7 @@ export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab,
 
   return (
     <>
-      <Panel title={`${signalText(path)} to ${receiver}`} actions={<span className="row">{isUnresolved(r) && <button type="button" className="btn" onClick={resolve}>Resolve step by step</button>}<button type="button" className="btn" onClick={changeRate}>Change rate step by step</button><button type="button" className="btn tl-jump" onClick={toCatalogue}>Choose another path</button></span>}>
+      <Panel title={`${signalText(path)} to ${receiver}`} actions={<span className="row">{isUnresolved(r) && <Editing><button type="button" className="btn" onClick={resolve}>Resolve step by step</button></Editing>}<Editing><button type="button" className="btn" onClick={changeRate}>Change rate step by step</button></Editing><button type="button" className="btn tl-jump" onClick={toCatalogue}>Choose another path</button></span>}>
         <div className="tl-lab">
           <div className="tl-verdict"><Status outcome={r} /> <DelayOutcome outcome={r} />{r.limitMs === undefined && <span className="muted">No end-to-end limit, so there is no verdict</span>}</div>
           <dl className="tl-facts">

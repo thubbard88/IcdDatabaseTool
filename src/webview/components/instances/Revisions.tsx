@@ -14,6 +14,7 @@ import { NameField, useYourName } from '../YourName';
 import './instances.css';
 import { useUnapplied } from '../Unapplied';
 import { localDay } from '../../lib/day';
+import { Editing, useNoRelease } from '../readOnly/Editing';
 
 /** Working or released, by whom and when. */
 export function RevisionState({ revision: r }: { revision: AnyRevision }) {
@@ -115,18 +116,18 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
                   <td>
                     <RevisionState revision={r} />
                     {/* Final, so it stands with the state it ends and not among the edits. */}
-                    {r.state === 'working' && <div>{button('release', 'Release', 'Release', 'sig-link')}</div>}
+                    <Editing>{r.state === 'working' && <div>{button('release', 'Release', 'Release', 'sig-link')}</div>}</Editing>
                   </td>
                   <td>{uses ? uses(r) : count ? plural(count, 'record') : <span className="muted">Not used</span>}</td>
                   <td>
                     <div className="row">
                       {r.state === 'working' ? (
                         <>
-                          {onEdit && <button type="button" className="btn" aria-label={`Edit ${r.label}`} onClick={() => onEdit(r.id)}>Edit</button>}
+                          <Editing>{onEdit && <button type="button" className="btn" aria-label={`Edit ${r.label}`} onClick={() => onEdit(r.id)}>Edit</button>}</Editing>
                           {actions?.(r)}
-                          {button('remove', 'Remove')}
+                          <Editing>{button('remove', 'Remove')}</Editing>
                         </>
-                      ) : <>{button('revise', 'New revision', 'New revision from')}{actions?.(r)}</>}
+                      ) : <><Editing>{button('revise', 'New revision', 'New revision from')}</Editing>{actions?.(r)}</>}
                     </div>
                   </td>
                 </tr>
@@ -178,6 +179,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
 function ReleaseForm({ revision: r, problems, note, failed, onRelease, onCancel }: { revision: AnyRevision; problems: string[]; note?: ReactNode; failed: string[]; onRelease: (by: string) => void; onCancel: () => void }) {
   const you = useYourName();
   const { saving } = useProject();
+  const held = useNoRelease();
   const [tried, setTried] = useState(false);
   useUnapplied('release', `Release ${r.name} ${r.label}`, !you.known && you.typed !== '');
   const box = useRef<HTMLFormElement>(null);
@@ -196,13 +198,14 @@ function ReleaseForm({ revision: r, problems, note, failed, onRelease, onCancel 
         <>
           <p>Its content is then final. Every LRU that uses it stays on it. Confirming saves the project at once, with every unsaved edit in it. A release cannot be undone.</p>
           {note}
-          <div className="row"><NameField label="Released by" you={you} /></div>
+          {held && <p className="warn">{held}</p>}
+          <Editing><div className="row"><NameField label="Released by" you={you} /></div></Editing>
           {tried && you.problem && <p className="error" role="alert">{you.problem}</p>}
           {failed.map((x) => <p key={x} className="error" role="alert">{x}</p>)}
         </>
       )}
       <div className="row">
-        {!problems.length && <UntilChecked><button type="submit" className="btn primary" disabled={saving}>Release {r.label}</button></UntilChecked>}
+        {!problems.length && <UntilChecked><button type="submit" className="btn primary" disabled={saving || !!held} title={held}>Release {r.label}</button></UntilChecked>}
         <button type="button" className="btn" onClick={onCancel}>{problems.length ? 'Close' : 'Cancel'}</button>
       </div>
     </form>
@@ -219,9 +222,9 @@ function ReviseForm({ from, first, onMake, onCancel }: { from: AnyRevision; firs
     >
       <h3>New revision from {from.name} {from.label}</h3>
       <p>It starts as a copy that can be edited. No LRU moves to it by itself.</p>
-      <label className="field"><span>Label of the new revision</span><input type="text" autoFocus autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
+      <Editing><label className="field"><span>Label of the new revision</span><input type="text" autoFocus autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} /></label></Editing>
       <div className="row">
-        <button type="submit" className="btn primary" disabled={!label.trim()}>Make revision</button>
+        <Editing><button type="submit" className="btn primary" disabled={!label.trim()}>Make revision</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
     </form>

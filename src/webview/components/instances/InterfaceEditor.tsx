@@ -12,6 +12,7 @@ import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { applied } from '../../lib/openEdits';
 import { INTERFACE_EDIT } from '../../lib/router';
+import { Editing } from '../readOnly/Editing';
 
 /** The key of the form for a new interface. */
 export const NEW_INTERFACE = 'interface/new';
@@ -84,7 +85,7 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
     <div className="stack">
       <form ref={form} className="callout stack" aria-label={title} noValidate onSubmit={submit}>
         <h3>{title}</h3>
-        <div className="row" style={{ alignItems: 'flex-end' }}>
+        <Editing><div className="row" style={{ alignItems: 'flex-end' }}>
           <label className="field" style={{ flex: '1 1 220px' }}><span>Name</span><input type="text" autoComplete="off" placeholder="ADC-500 air data" value={x.name} onChange={(e) => change({ ...x, name: e.target.value })} /></label>
           {revisionId === undefined && <label className="field"><span>First revision</span><input type="text" autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} /></label>}
         </div>
@@ -102,11 +103,11 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
         <h4>Inputs</h4>
         {x.inputs.length === 0 && <p className="muted">It needs nothing yet.</p>}
         {x.inputs.map((y, i) => <InputForm key={keys.inputs[i]} design={design} at={i + 1} value={y} ports={receive} onChange={(to) => set('inputs', i, to)} onRemove={() => remove('inputs', i)} />)}
-        <div><button type="button" className="btn" onClick={() => add('inputs')}>Add input</button></div>
+        <div><button type="button" className="btn" onClick={() => add('inputs')}>Add input</button></div></Editing>
 
         <Problems title="Nothing was changed" problems={tried && problems.length ? problems : failed} />
         <div className="row">
-          <button type="submit" className="btn primary">{revisionId === undefined ? 'Make interface' : 'Preview changes'}</button>
+          <Editing><button type="submit" className="btn primary">{revisionId === undefined ? 'Make interface' : 'Preview changes'}</button></Editing>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         </div>
       </form>

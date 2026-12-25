@@ -11,6 +11,7 @@ import type { Device, Port } from '../../model/types';
 import { Findings } from '../instances/Findings';
 import { RouteChanges } from './RouteChanges';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** Says what was done, and closes the form. */
 type Done = (said?: string) => void;
@@ -21,8 +22,8 @@ function Form({ label, wrong, onDone, onSubmit, submit, children }: { label: str
   return (
     <form className="callout" aria-label={label} onSubmit={send} noValidate style={{ marginTop: 12 }} onKeyDown={(e) => { if (e.key === 'Escape') onDone(); }}>
       <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
-        {children}
-        <button type="submit" className="btn primary">{submit}</button>
+        <Editing>{children}
+        <button type="submit" className="btn primary">{submit}</button></Editing>
         <button type="button" className="btn" onClick={() => onDone()}>Cancel</button>
       </div>
       {tried && wrong && <p className="error" role="alert" style={{ marginTop: 8 }}>{wrong}</p>}
@@ -83,7 +84,7 @@ export function RemovePort({ end, onDone }: { end: Endpoint; onDone: Done }) {
       <RouteChanges changes={changes} />
       <Findings of={outcome} />
       <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn primary" onClick={() => { update((p) => removePort(p, end)); onDone(`${end.name} was removed.`); }}>Remove</button>
+        <Editing><button type="button" className="btn primary" onClick={() => { update((p) => removePort(p, end)); onDone(`${end.name} was removed.`); }}>Remove</button></Editing>
         <button type="button" className="btn" onClick={() => onDone()}>Cancel</button>
       </div>
     </div>

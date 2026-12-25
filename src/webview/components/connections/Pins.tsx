@@ -11,6 +11,7 @@ import { showRecord } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Connector, ConnectorType, PinDef, Project } from '../../model/types';
 import { differs, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** Interfaces that are not buses, with their face colours. */
 const EXTRA_IFACES: Record<string, string> = { Power: '#f28b8b', Shield: 'var(--nav)' };
@@ -161,14 +162,14 @@ export function Pins({ param }: { param?: string }) {
                     {c.ref} · {findType(lib, c.type)?.label ?? c.type}
                   </Chip>
                 ))}
-                <button type="button" className="btn" style={{ borderStyle: 'dashed' }} onClick={addConnector}>
+                <Editing><button type="button" className="btn" style={{ borderStyle: 'dashed' }} onClick={addConnector}>
                   Add connector
-                </button>
+                </button></Editing>
               </div>
               {!conn && <div className="secondary" style={{ marginTop: 12, fontSize: 13 }}>No connectors defined for this LRU yet.</div>}
               {conn && (
                 <>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 16px', marginTop: 14, alignItems: 'flex-end' }}>
+                  <Editing><div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 16px', marginTop: 14, alignItems: 'flex-end' }}>
                     <label className="field" style={{ flex: '2 1 260px', minWidth: 0 }}>
                       <span>Type</span>
                       <select value={conn.type} onChange={(e) => { const v = e.target.value; changeConn(() => ({ type: v })); }} style={fieldStyle}>
@@ -194,7 +195,7 @@ export function Pins({ param }: { param?: string }) {
                       <span>Import pins from CSV</span>
                       <input type="file" accept=".csv,.txt" onChange={importCsv} style={{ maxWidth: '100%', minHeight: 36, paddingTop: 6, color: 'var(--text)', fontSize: 12 }} />
                     </label>
-                  </div>
+                  </div></Editing>
                   {lostPins(conn, ids).length > 0 && (
                     <div role="status" className="warn" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>
                       {lostPins(conn, ids).length} defined pins do not exist on this type: {lostPins(conn, ids).join(', ')}. They are kept in case you switch back.
@@ -277,7 +278,7 @@ export function Pins({ param }: { param?: string }) {
           </Panel>
         }
         aside={
-          <Panel title="Add a connector type">
+          <Editing><Panel title="Add a connector type">
             <div className="stack" style={{ gap: 10 }}>
               <label className="field">
                 <span>Name</span>
@@ -316,7 +317,7 @@ export function Pins({ param }: { param?: string }) {
               <button type="button" className="btn primary" onClick={saveType}>Add type</button>
               <div role="status" className={formMsg?.bad ? 'error' : 'ok'} style={{ fontSize: 13, lineHeight: 1.5, minHeight: 20 }}>{formMsg?.text}</div>
             </div>
-          </Panel>
+          </Panel></Editing>
         }
       />
     </>
@@ -404,8 +405,9 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
         <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontWeight: 600 }}>Pin {pin}</span>
-            <button type="button" className="btn" onClick={() => change((c) => ({ pins: clearPin(c.pins, pin) }))}>Clear pin</button>
+            <Editing><button type="button" className="btn" onClick={() => change((c) => ({ pins: clearPin(c.pins, pin) }))}>Clear pin</button></Editing>
           </div>
+          <Editing>
           <label className="field">
             <span>Signal name</span>
             <input value={cur[0]} onChange={set(0)} placeholder="CAN1_H" style={fieldStyle} />
@@ -433,6 +435,7 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
             <span>Goes to</span>
             <input value={cur[4]} onChange={set(4)} placeholder="LRU, connector and pin" style={fieldStyle} />
           </label>
+          </Editing>
         </div>
       </div>
 

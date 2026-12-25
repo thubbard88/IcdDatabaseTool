@@ -29,6 +29,7 @@ import { VerdictText } from '../values/ValueRows';
 import { Findings } from './Findings';
 import type { InspectorProps } from './Inspector';
 import { Facts, Gone, Mark, Section, type Fact } from './parts';
+import { Editing } from '../readOnly/Editing';
 
 const ms = (n: number) => `${Number(n.toFixed(3))} ms`;
 const COMPUTED = <Mark kind="computed" title="Worked out by the workbench from the values it rests on" />;
@@ -203,7 +204,7 @@ function Place({ signal: s, chosen, shown, receiver, onHold }: { signal: Signal;
           mark: row.key === 'rate' ? (channel ? undefined : <Mark kind="inherited" from="the frame" title="Set for the frame, and so for every signal in it" />) : COMPUTED,
         }))} />
         <div className="row">
-          {f && item && <button type="button" className="btn" aria-expanded={!!changing} onClick={() => leaving(() => setChanging(changing ? undefined : {}), inPanel('sent'), inPanel('signal'))}>Change what is sent</button>}
+          <Editing>{f && item && <button type="button" className="btn" aria-expanded={!!changing} onClick={() => leaving(() => setChanging(changing ? undefined : {}), inPanel('sent'), inPanel('signal'))}>Change what is sent</button>}</Editing>
           {f ? <Go to="messages" param={carried.message.id} target={{ realization: r.id, frame: f.id, ...(field ? { field } : {}), signal: s.id }}>Open the frame in Messages</Go>
             : <Go to="analog" param={r.bus} target={{ realization: r.id, channel: channel!.id }}>Open the analog channel</Go>}
           <Go to={busScreen(p, r.bus)} param={r.bus}>Open {r.bus}</Go>

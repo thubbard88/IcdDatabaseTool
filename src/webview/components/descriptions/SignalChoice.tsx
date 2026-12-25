@@ -6,6 +6,7 @@ import type { SignalPick } from '../../lib/descriptions/entry';
 import { isNumeric, type Problems, type SignalForm } from '../../lib/newSignal';
 import { Field } from './Field';
 import { Resembles } from './Resembles';
+import { Editing } from '../readOnly/Editing';
 
 /**
  * The signal in the bits that are being entered: one that exists, or a new one. This is the one place where the signal of
@@ -24,7 +25,7 @@ export function SignalChoice({ legend = 'Signal in these bits', view, wire, valu
   return (
     <fieldset className="entry-signal">
       <legend>{legend}</legend>
-      <div className="entry-fields">
+      <Editing><div className="entry-fields">
         <Field label="Choose one, or make a new one" problem={problems.signal}>
           {(about) => (
             <select {...about} ref={chooser} value={value.id} onChange={(e) => onChange({ ...value, id: e.target.value })}>
@@ -49,7 +50,7 @@ export function SignalChoice({ legend = 'Signal in these bits', view, wire, valu
           </>}
           {form.type === 'enum' && <Field label="Values" problem={problems.values}>{(about) => <input {...about} value={value.values} placeholder="ADC1, ADC2, STBY or 0 OFF, 1 ON" onChange={(e) => onChange({ ...value, values: e.target.value })} />}</Field>}
         </>}
-      </div>
+      </div></Editing>
       <Resembles view={view} wire={wire} value={value} onReuse={pick} onNew={() => pick('')} onName={() => name.current?.focus()} />
     </fieldset>
   );

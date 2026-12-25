@@ -4,6 +4,7 @@ import type { Finding } from '../../lib/checks';
 import { signedBy } from '../../lib/dispositions';
 import { Level } from '../ui';
 import { actionText, TargetLink, type Leave } from './Inspector';
+import { Editing } from '../readOnly/Editing';
 
 /** The open findings. One can be selected, with the mouse, Tab and Enter, or the arrow keys. */
 export function FindingList({ project, shown, selected, earlier, isReviewed, onSelect, onChoose, onLeave, accepting, onAccept, acceptForm }: {
@@ -65,7 +66,7 @@ export function FindingList({ project, shown, selected, earlier, isReviewed, onS
                     : only && <TargetLink project={project} finding={f} target={only} name={`go:${f.id}`} comeBack="Checks" onLeave={onLeave}>{actionText(only)}</TargetLink>}
                   {f.level === 'Warning' && accepting !== f.id && (
                     <div>
-                      <button type="button" className="btn" style={{ marginTop: 6 }} data-review={`accept:${f.id}`} aria-label={`Accept warning for ${f.item}`} onClick={() => onAccept(f.id)}>Accept with a reason</button>
+                      <Editing><button type="button" className="btn" style={{ marginTop: 6 }} data-review={`accept:${f.id}`} aria-label={`Accept warning for ${f.item}`} onClick={() => onAccept(f.id)}>Accept with a reason</button></Editing>
                     </div>
                   )}
                 </td>

@@ -8,6 +8,7 @@ import { Panel } from '../ui';
 import { PortTable, readType, rowOf } from './PortTable';
 import { RouteChanges } from './RouteChanges';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** A type being edited. Kept on screen only, until it is applied. */
 export interface TypeDraft {
@@ -66,13 +67,13 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
   return (
     <form ref={form} className="callout" aria-label={before ? `Edit ${before.name}` : 'New LRU type'} style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); setTried(true); setReviewing(!problems.length); }}>
       {draft.note && <p className="secondary" style={{ marginBottom: 10 }}>{draft.note}</p>}
-      <div className="row" style={{ alignItems: 'flex-end' }}>{field('Name', 'name')}{field('Manufacturer', 'manufacturer')}{field('Part number', 'partNumber')}{field('Revision', 'revision')}</div>
-      <PortTable rows={rows} onRows={(next) => { setReviewing(false); setRows(next); }} />
+      <Editing><div className="row" style={{ alignItems: 'flex-end' }}>{field('Name', 'name')}{field('Manufacturer', 'manufacturer')}{field('Part number', 'partNumber')}{field('Revision', 'revision')}</div>
+      <PortTable rows={rows} onRows={(next) => { setReviewing(false); setRows(next); }} /></Editing>
       {tried && problems.length > 0 && <div className="error" role="alert" style={{ marginTop: 8 }}>{problems.map((x) => <p key={x}>{x}</p>)}</div>}
       <div className="row" style={{ marginTop: 10 }}>
-        <button type="button" className="btn" onClick={() => { setReviewing(false); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); }}>Add port</button>
+        <Editing><button type="button" className="btn" onClick={() => { setReviewing(false); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); }}>Add port</button>
         <button type="button" className="btn" onClick={fill}>Fill blanks from current wiring</button>
-        <button type="submit" className="btn primary">Preview changes</button>
+        <button type="submit" className="btn primary">Preview changes</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
       {impact && (
@@ -85,9 +86,9 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
             {impact.installations.map((x) => <li key={x.device}><strong style={{ fontWeight: 600 }}>{x.device}</strong>: {x.notes.length ? x.notes.join(' ') : 'its wiring still fits.'}</li>)}
           </ul>
           <RouteChanges changes={forDevice ? routeChanges(project, result(project)) : impact.routes} />
-          <button type="button" className="btn primary" style={{ marginTop: 10 }} onClick={() => { update(result); onApplied?.(type.id); onClose(); }}>
+          <Editing><button type="button" className="btn primary" style={{ marginTop: 10 }} onClick={() => { update(result); onApplied?.(type.id); onClose(); }}>
             {impact.installations.length ? `Apply to ${plural(impact.installations.length, 'LRU')}` : 'Apply'}
-          </button>
+          </button></Editing>
         </div>
       )}
     </form>

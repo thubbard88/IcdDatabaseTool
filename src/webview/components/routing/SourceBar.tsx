@@ -4,6 +4,7 @@ import type { InterfaceInput } from '../../lib/instances/types';
 import { Go } from '../../lib/router';
 import { list } from '../../lib/routing';
 import { Bar } from './EditBar';
+import { Editing } from '../readOnly/Editing';
 
 /** What has to be answered before a role can be set, or why it cannot: an input takes one source, and a message has one publisher. */
 export function SourceBar({ step, device, messageId, message, label, whyNot, onInput, onOwn, onCancel }: {
@@ -29,15 +30,15 @@ export function SourceBar({ step, device, messageId, message, label, whyNot, onI
     return (
       <Bar label="Choose the input" onEscape={onCancel}>
         {head(`Which input of ${device} reads ${label}?`)}
-        <div id="source-why" role="radiogroup" aria-label={`Inputs of ${device}`} className="row">
+        <Editing><div id="source-why" role="radiogroup" aria-label={`Inputs of ${device}`} className="row">
           {step.inputs.map((i) => (
             <label key={i.id} className="row" style={{ minHeight: 32 }}>
               <input type="radio" name="source-input" value={i.id} checked={input === i.id} onChange={() => setInput(i.id)} /> {i.name}{i.required ? '' : ' (optional)'}{whyNot(i) && <span className="warn"> {whyNot(i)}</span>}
             </label>
           ))}
-        </div>
+        </div></Editing>
         <div className="row">
-          <button type="button" className="btn primary" disabled={!input} title={input ? undefined : 'Choose an input first'} onClick={() => onInput(input)}>Assign</button>
+          <Editing><button type="button" className="btn primary" disabled={!input} title={input ? undefined : 'Choose an input first'} onClick={() => onInput(input)}>Assign</button></Editing>
           {cancel()}
         </div>
       </Bar>
@@ -53,7 +54,7 @@ export function SourceBar({ step, device, messageId, message, label, whyNot, onI
           <li>Nobody receives it, and it is on no bus, until you set that.</li>
         </ul>
         <div className="row">
-          <button type="button" className="btn primary" onClick={onOwn}>Add {message} from {device}</button>
+          <Editing><button type="button" className="btn primary" onClick={onOwn}>Add {message} from {device}</button></Editing>
           {cancel()}
         </div>
       </Bar>

@@ -23,6 +23,7 @@ import { useEdit } from '../instances/SharedGate';
 import { ConfirmRole } from '../routing/EditBar';
 import { KeyValue } from '../ui';
 import { RouteChanges, StatusBadge } from './RouteChanges';
+import { useReadOnly } from '../readOnly/Editing';
 
 const FIRST = 5;
 const small = { fontSize: 13, lineHeight: 1.5 } as const;
@@ -220,6 +221,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
 
 /** Why it is not delivered, as Checks says it, and what mends that. */
 function Cause({ cause, messageId, receiver, editable, locked }: { cause: RouteCause; messageId: string; receiver: string; editable: boolean; locked: string }) {
+  const readOnly = useReadOnly();
   const { project } = useProject();
   const { design, run } = useInstances();
   const onPage = receiverOnPage(project, design, messageId, receiver);
@@ -239,7 +241,7 @@ function Cause({ cause, messageId, receiver, editable, locked }: { cause: RouteC
         {cause.attach.map(({ bus, port }) => <Go key={bus} className="btn" to="buses" param={bus} target={{ device: receiver, port }}>Attach {receiver} to {bus}</Go>)}
         {onPage ? <Go className="btn" to="devices" param={receiver} target={{ show: 'receives' }} comeBack={{ label: `the route to ${receiver}` }}>Remove it on {receiver} › Receives</Go> : (
           <>
-            <button ref={button} type="button" className="btn" disabled={!editable} aria-expanded={asking} onClick={() => { setWhy(undefined); setAsking(!asking); }}>Remove this subscription</button>
+            <button ref={button} type="button" className="btn" disabled={!editable || !!readOnly} title={readOnly} aria-expanded={asking} onClick={() => { setWhy(undefined); setAsking(!asking); }}>Remove this subscription</button>
             {!editable && <span className="muted">{locked}</span>}
           </>
         )}

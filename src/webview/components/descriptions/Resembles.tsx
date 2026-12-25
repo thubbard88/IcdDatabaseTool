@@ -6,6 +6,7 @@ import { bracketed } from '../../lib/newSignal';
 import { list, plural } from '../../lib/routing';
 import type { Signal } from '../../model/types';
 import './resembles.css';
+import { Editing } from '../readOnly/Editing';
 
 /** How many are listed. The rest are counted, and can be chosen in the box above. */
 const MOST = 4;
@@ -52,7 +53,7 @@ export function Resembles({ view: { design: d, project }, value, wire, onReuse, 
         <div className="row">
           <p>Reusing {chosen.name} <span className="mono muted">{chosen.id}</span>. The {wire.at.split(/[ ,]/)[0]} typed here is a packing of its own. {usedText(d, chosen.id)}</p>
           {comparer(chosen)}
-          <button type="button" className="btn" onClick={() => { setOpen(undefined); onNew(); }}>Define a new signal instead</button>
+          <Editing><button type="button" className="btn" onClick={() => { setOpen(undefined); onNew(); }}>Define a new signal instead</button></Editing>
         </div>
       )}
       {all.length > 0 && <>
@@ -68,7 +69,7 @@ export function Resembles({ view: { design: d, project }, value, wire, onReuse, 
                   <div className="muted">{usedText(d, x.signal.id)}</div>
                   <div className="row">
                     {comparer(x.signal)}
-                    <button type="button" className="btn" aria-label={`Reuse existing definition ${x.signal.name}`} onClick={() => { setOpen(undefined); onReuse(x.signal.id); }}>Reuse existing definition</button>
+                    <Editing><button type="button" className="btn" aria-label={`Reuse existing definition ${x.signal.name}`} onClick={() => { setOpen(undefined); onReuse(x.signal.id); }}>Reuse existing definition</button></Editing>
                   </div>
                 </>}
             </li>
@@ -76,7 +77,7 @@ export function Resembles({ view: { design: d, project }, value, wire, onReuse, 
         </ul>
         {all.length > MOST && <p className="muted">{plural(all.length - MOST, 'more signal resembles', 'more signals resemble')} it. Type more of the name, or choose from the box above.</p>}
         <div className="row">
-          <button type="button" className="btn" onClick={() => { setOpen(undefined); setAlone(form.name); if (same) onName(); }}>Create independent definition</button>
+          <Editing><button type="button" className="btn" onClick={() => { setOpen(undefined); setAlone(form.name); if (same) onName(); }}>Create independent definition</button></Editing>
         </div>
         <p role="status" className={alone === form.name ? (same ? 'warn' : 'ok') : 'sr-only'}>
           {alone !== form.name ? '' : same ? `${same.signal.name} is taken. An independent definition needs a name of its own: type one in “Name of the new signal”.` : `${name} will be a new signal of its own. It shares nothing with those listed.`}

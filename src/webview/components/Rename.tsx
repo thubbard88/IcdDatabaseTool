@@ -3,6 +3,7 @@ import { renameProblem, type Renamable } from '../lib/rename';
 import { useProject } from '../model/store';
 import { useUnapplied } from './Unapplied';
 import { applied } from '../lib/openEdits';
+import { Editing } from './readOnly/Editing';
 
 /** Asks for another name for a device or a bus, and says what the rename does not reach. Whoever shows it makes the change. */
 export function Rename({ kind, name, onRename, onCancel }: { kind: Renamable; name: string; onRename: (to: string) => void; onCancel: () => void }) {
@@ -32,15 +33,15 @@ export function Rename({ kind, name, onRename, onCancel }: { kind: Renamable; na
       }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}
     >
-      <label className="field" style={{ maxWidth: 320 }}>
+      <Editing><label className="field" style={{ maxWidth: 320 }}>
         <span>New name for {name}</span>
         <input ref={box} type="text" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} aria-invalid={!!shown} aria-describedby={uid} />
-      </label>
+      </label></Editing>
       <p id={uid} className={shown ? 'error' : 'secondary'} role={shown ? 'alert' : undefined} style={{ fontSize: 13, lineHeight: 1.5 }}>
         {shown ?? `Every screen, report and export shows the new name, and names in generated code change with it. IDs of requirements stay the same. Descriptions and notes that mention ${name} are not changed.`}
       </p>
       <div className="row">
-        <button type="submit" className="btn primary">Rename</button>
+        <Editing><button type="submit" className="btn primary">Rename</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
     </form>

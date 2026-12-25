@@ -52,6 +52,7 @@ import type { Message, Project, Realization, Signal } from '../model/types';
 import './messages/messages.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
 import { leaving } from '../lib/openEdits';
+import { Editing } from '../components/readOnly/Editing';
 
 const addressOf = (t?: Target) => href('messages', undefined, t);
 const hz = (n: number) => `${n} Hz`;
@@ -250,10 +251,10 @@ function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; on
     <section className="msg-auto" aria-labelledby="msg-auto-title">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h3 id="msg-auto-title">Auto-assign preview · {calledWithSource(p, message)}</h3>
-        <label className="msg-check">
+        <Editing><label className="msg-check">
           <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
           Replace the frames already on these buses
-        </label>
+        </label></Editing>
       </div>
       <p className="secondary" style={{ fontSize: 13 }}>
         Nothing changes until you apply. Buses are chosen so every receiver is reached with as few as possible; fields are sized from each signal’s range and
@@ -288,9 +289,9 @@ function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; on
         <ProposedCard key={pr.realization.id + pr.realization.bus} pr={pr} />
       ))}
       <div className="row">
-        <button type="button" className="btn primary" disabled={proposal.realizations.length === 0} onClick={apply}>
+        <Editing><button type="button" className="btn primary" disabled={proposal.realizations.length === 0} onClick={apply}>
           Apply
-        </button>
+        </button></Editing>
         <button type="button" className="btn" onClick={onClose}>
           Discard
         </button>
@@ -350,7 +351,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
             : `${calledWithSource(p, message)} is already on every bus ${pubs[0]} transmits on.`}
         </p>
       ) : (
-        <div className="row" style={{ alignItems: 'flex-end' }}>
+        <Editing><div className="row" style={{ alignItems: 'flex-end' }}>
           <label className="field">
             <span>Bus</span>
             <select value={bus} onChange={(e) => setBus(e.target.value)}>
@@ -383,7 +384,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
           <button type="submit" className="btn primary" disabled={!valid}>
             Create
           </button>
-        </div>
+        </div></Editing>
       )}
       {encodingId && problem && <p className="warn" role="status">{problem}</p>}
       <Problems title="Nothing was changed" problems={failed} />
@@ -487,12 +488,12 @@ function PhysicalLayer({ message, target, onChange, shown }: {
               {r.example ? ' (example)' : ''}
             </button>
           ))}
-          <button type="button" className="msg-btn dashed" aria-expanded={panel === 'add'} onClick={() => open('add')}>
+          <Editing><button type="button" className="msg-btn dashed" aria-expanded={panel === 'add'} onClick={() => open('add')}>
             Put on a bus
           </button>
           <button type="button" className="msg-btn accent" aria-expanded={panel === 'auto'} onClick={() => open('auto')}>
             Auto-assign from requirements
-          </button>
+          </button></Editing>
         </div>
       </div>
       <p ref={said} tabIndex={-1} role="status" className={status ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>
@@ -551,7 +552,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <div className="mono secondary" style={{ flex: '1 1 260px', minWidth: 0, overflowWrap: 'anywhere' }}>{realizationTitle(p, real)}</div>
-              <button type="button" className="msg-btn" onClick={(e) => askRemove({ realization: real.id }, e.currentTarget)}>Take off {real.bus}{(real.frames.length || real.channels?.length || 0) > 1 ? ` (${real.frames.length || real.channels!.length} ${frameWord(bus)}s)` : ''}</button>
+              <Editing><button type="button" className="msg-btn" onClick={(e) => askRemove({ realization: real.id }, e.currentTarget)}>Take off {real.bus}{(real.frames.length || real.channels?.length || 0) > 1 ? ` (${real.frames.length || real.channels!.length} ${frameWord(bus)}s)` : ''}</button></Editing>
             </div>
             {note && <div className={note.ok ? 'ok' : 'error'} style={{ fontSize: 13 }}>{note.text}</div>}
           </div>
@@ -591,7 +592,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
                       <td>{carried.ambiguous ? <span className="warn">Not stated</span> : carried.signalIds.map((id) => signalById(p, id)?.name ?? id).join(', ')}</td>
                       <td>{f.layout ? 'Defined' : <span className="warn">Not defined</span>}</td>
                       {real.frames.length > 1 && (
-                        <td><button type="button" className="msg-btn" aria-label={`Remove ${frameWord(bus)} ${f.label ?? f.id}`} onClick={(e) => askRemove({ realization: real.id, frame: f.id }, e.currentTarget)}>Remove</button></td>
+                        <td><Editing><button type="button" className="msg-btn" aria-label={`Remove ${frameWord(bus)} ${f.label ?? f.id}`} onClick={(e) => askRemove({ realization: real.id, frame: f.id }, e.currentTarget)}>Remove</button></Editing></td>
                       )}
                     </tr>
                   );

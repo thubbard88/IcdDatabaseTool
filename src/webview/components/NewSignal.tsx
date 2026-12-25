@@ -8,6 +8,7 @@ import { Panel } from './ui';
 import './newSignal.css';
 import { useChanged, useUnapplied } from './Unapplied';
 import { applied } from '../lib/openEdits';
+import { Editing } from './readOnly/Editing';
 
 const TYPES: { value: Signal['type']; label: string }[] = [
   { value: 'float', label: 'Float' }, { value: 'uint', label: 'Unsigned integer' }, { value: 'bool', label: 'Boolean' }, { value: 'enum', label: 'Enumeration' },
@@ -91,7 +92,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
         onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}
       >
         <p className="muted new-signal-note">{intro}</p>
-        <div className="new-signal-grid">
+        <Editing><div className="new-signal-grid">
           {fixedName === undefined ? text('name', 'Name', 'For example [Calibrated Airspeed]. Brackets are added for you.') : (
             <div className="field"><span>Name</span><div className="readonly">{fixedName}</div><span className="new-signal-note muted">A replacement keeps the name.</span></div>
           )}
@@ -167,9 +168,9 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
         <label className="field">
           <span>Description</span>
           <textarea rows={3} value={form.description} onChange={(e) => set({ description: e.target.value })} />
-        </label>
+        </label></Editing>
         <div className="row">
-          <button type="submit" className="btn primary">{action}</button>
+          <Editing><button type="submit" className="btn primary">{action}</button></Editing>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
           <span role="status" className="error new-signal-note">{Object.keys(problems).length > 0 ? notYet : refused}</span>
         </div>

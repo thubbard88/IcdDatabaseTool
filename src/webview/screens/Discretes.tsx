@@ -13,6 +13,7 @@ import { list } from '../lib/routing';
 import { leaving } from '../lib/openEdits';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
+import { Editing } from '../components/readOnly/Editing';
 
 export function Discretes({ param }: ScreenProps) {
   const { project, update } = useProject();
@@ -61,7 +62,7 @@ export function Discretes({ param }: ScreenProps) {
   return (
     <>
       <div className="io-bar">
-        <button ref={addButton} type="button" className="btn primary" aria-expanded={about?.kind === 'add'} onClick={(e) => show(e, { kind: 'add', bus: '' })}>Add discrete</button>
+        <Editing><button ref={addButton} type="button" className="btn primary" aria-expanded={about?.kind === 'add'} onClick={(e) => show(e, { kind: 'add', bus: '' })}>Add discrete</button></Editing>
       </div>
       {lost && <p role="alert" className="callout warn">{param} is not a discrete or a discrete link in this project. {links.length ? 'Choose one below.' : ''}</p>}
       {about && about.kind !== 'delete' && about.kind !== 'rename' && <DiscreteEditor key={about.id ?? 'new'} project={project} id={about.id} onCancel={close} onSave={save} />}
@@ -96,7 +97,7 @@ export function Discretes({ param }: ScreenProps) {
           <>
             {links.map((l) => (
               <Panel key={l.bus} title={`${l.bus} · ${l.from} to ${l.to}`} note={<span className="mono muted">{project.buses.find((b) => b.name === l.bus)?.id}</span>}
-                actions={<span className="row"><Go to="topology" param={l.bus} aria-label={`Show ${l.bus} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><button type="button" className="btn" aria-expanded={about?.kind === 'rename' && about.bus === l.bus} aria-label={`Rename link ${l.bus}`} onClick={(e) => show(e, { kind: 'rename', bus: l.bus })}>Rename link</button><button type="button" className="btn danger" aria-expanded={about?.kind === 'delete' && about.bus === l.bus && !about.id} aria-label={`Delete link ${l.bus}`} onClick={(e) => show(e, { kind: 'delete', bus: l.bus })}>Delete link</button></span>}
+                actions={<span className="row"><Go to="topology" param={l.bus} aria-label={`Show ${l.bus} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><Editing><button type="button" className="btn" aria-expanded={about?.kind === 'rename' && about.bus === l.bus} aria-label={`Rename link ${l.bus}`} onClick={(e) => show(e, { kind: 'rename', bus: l.bus })}>Rename link</button><button type="button" className="btn danger" aria-expanded={about?.kind === 'delete' && about.bus === l.bus && !about.id} aria-label={`Delete link ${l.bus}`} onClick={(e) => show(e, { kind: 'delete', bus: l.bus })}>Delete link</button></Editing></span>}
               >
                 <div className="scroll-x">
                   <table className="t" style={{ minWidth: 640 }}>
@@ -143,8 +144,8 @@ export function Discretes({ param }: ScreenProps) {
                 title={`${sel.name} · what the receiver reads`} hint={HINTS.discreteReads}
                 actions={
                   <span className="row">
-                    <button type="button" className="btn" aria-expanded={about?.kind === 'edit' && about.id === sel.id} onClick={(e) => show(e, { kind: 'edit', bus: link.bus, id: sel.id })}>Edit discrete</button>
-                    <button type="button" className="btn danger" aria-expanded={about?.kind === 'delete' && about.id === sel.id} onClick={(e) => show(e, { kind: 'delete', bus: link.bus, id: sel.id })}>Delete discrete</button>
+                    <Editing><button type="button" className="btn" aria-expanded={about?.kind === 'edit' && about.id === sel.id} onClick={(e) => show(e, { kind: 'edit', bus: link.bus, id: sel.id })}>Edit discrete</button>
+                    <button type="button" className="btn danger" aria-expanded={about?.kind === 'delete' && about.id === sel.id} onClick={(e) => show(e, { kind: 'delete', bus: link.bus, id: sel.id })}>Delete discrete</button></Editing>
                   </span>
                 }
               >

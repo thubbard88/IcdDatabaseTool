@@ -31,6 +31,7 @@ import { useChanged, useUnapplied } from '../Unapplied';
 import { leaving } from '../../lib/openEdits';
 import { AgreeList } from './AgreeList';
 import type { TypeForm } from '../buses/BusTypes';
+import { Editing } from '../readOnly/Editing';
 
 const ONE_DEVICE = 'Only one LRU is attached. A link needs at least two.';
 
@@ -138,24 +139,24 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
           <span className="row">
             <span className="mono muted">{bus.id} · {bus.protocol}</span>
             <span className="with-hint">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+              <Editing><label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                 <input type="checkbox" checked={!!bus.draft} onChange={(e) => update((p) => setBusDraft(p, bus.name, e.target.checked))} />
                 <span>Provisional</span>
-              </label>
+              </label></Editing>
               <Hint of={HINTS.draft} />
             </span>
-            {!carriesChannels(bus) && (schedule
+            <Editing>{!carriesChannels(bus) && (schedule
               ? <button ref={addButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={adding} onClick={() => setAdding(!adding)}>{schedule.rule.add}</button>
-              : <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={newMessage}>Add message on this bus</button>)}
+              : <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={newMessage}>Add message on this bus</button>)}</Editing>
             {isDbcBus(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={exporting} onClick={() => setExporting(!exporting)}>Export DBC</button>}
-            <button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => leaving(() => { setSaid(undefined); setRenaming(!renaming); }, 'rename')}>Rename bus</button>
+            <Editing><button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => leaving(() => { setSaid(undefined); setRenaming(!renaming); }, 'rename')}>Rename bus</button>
             <button
               type="button" className="btn danger" style={{ minHeight: 32, padding: '6px 12px' }}
               disabled={inUse.length > 0} title={inUse.length ? `Cannot delete: ${inUse.join(', ')}.` : 'Delete this bus'}
               onClick={() => { update((p) => removeBus(p, bus.name)); onDeleted(); }}
             >
               Delete bus
-            </button>
+            </button></Editing>
           </span>
         }
       >
@@ -166,10 +167,10 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
         {!known && (
           <div className="callout warn row" style={{ marginBottom: 12 }}>
             <span style={{ flex: '1 1 260px' }}>{bus.protocol} is an unknown bus type. It may come from a newer version. Everything about this bus is kept, and its settings can be changed once the type is defined.</span>
-            <button type="button" className="btn" onClick={() => onType({ draft: draftForUnknown(project, bus.protocol) })}>Define {bus.protocol}</button>
+            <Editing><button type="button" className="btn" onClick={() => onType({ draft: draftForUnknown(project, bus.protocol) })}>Define {bus.protocol}</button></Editing>
           </div>
         )}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 16px', marginTop: 2 }}>
+        <Editing><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 16px', marginTop: 2 }}>
           {bus.settings.map(([label, value], i) => {
             const problem = settingProblem(bus, label, value);
             return (
@@ -183,8 +184,8 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
               </div>
             );
           })}
-        </div>
-        {own && <p style={{ marginTop: 12, fontSize: 13 }}>{own.description ? `${own.description.replace(/\.$/, '')}. ` : ''}These fields come from the bus type {own.name}. <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onType({ draft: draftOfType(own), was: own.name })}>Edit bus type</button></p>}
+        </div></Editing>
+        {own && <p style={{ marginTop: 12, fontSize: 13 }}>{own.description ? `${own.description.replace(/\.$/, '')}. ` : ''}These fields come from the bus type {own.name}. <Editing><button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onType({ draft: draftOfType(own), was: own.name })}>Edit bus type</button></Editing></p>}
         {known && !own && <p className="muted" style={{ marginTop: 12, fontSize: 12 }}>
           These fields come from the {bus.protocol} protocol plugin. Other interface types show their own.
         </p>}
@@ -206,19 +207,19 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
       <Panel
         title="Attached LRUs"
         actions={
-          <button
+          <Editing><button
             type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={attaching}
             disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no LRUs yet' : free.length === 0 ? 'Every LRU is already attached' : undefined}
             onClick={() => leaving(() => (attaching ? closeAttach() : setAttaching(true)), 'attach')}
           >
             Attach LRU
-          </button>
+          </button></Editing>
         }
       >
         {attaching && (
           <form onSubmit={attach} noValidate style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
             <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
-              <label className="field">
+              <Editing><label className="field">
                 <span>LRU</span>
                 <select value={chosen} onChange={(e) => setDevice(e.target.value)}>
                   {free.map((d) => <option key={d.id} value={d.id}>{d.id}</option>)}
@@ -237,7 +238,7 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
                   </select>
                 </label>
               )}
-              <button type="submit" className="btn primary">Attach</button>
+              <button type="submit" className="btn primary">Attach</button></Editing>
               <button type="button" className="btn" onClick={closeAttach}>Cancel</button>
             </div>
             {port.trim() && <AgreeList agreement={agreement} />}
@@ -252,9 +253,9 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
                 {d.ports.filter((x) => x.bus === bus.name).map((x) => x.name).join(', ')}
               </span>
               <span className="secondary" style={{ flex: '1 1 160px' }}>{deviceRoleText(project, d, bus)}</span>
-              <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Detach ${d.id} from ${bus.name}`} onClick={() => { watchNames(); update((p) => detachDevice(p, bus.name, d.id)); }}>
+              <Editing><button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Detach ${d.id} from ${bus.name}`} onClick={() => { watchNames(); update((p) => detachDevice(p, bus.name, d.id)); }}>
                 Detach
-              </button>
+              </button></Editing>
             </li>
           ))}
         </ul>

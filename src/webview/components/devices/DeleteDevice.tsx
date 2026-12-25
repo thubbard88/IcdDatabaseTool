@@ -12,6 +12,7 @@ import { Problems } from '../instances/Revisions';
 import '../guided/guided.css';
 import '../instances/installation.css';
 import '../logical/logical.css';
+import { Editing } from '../readOnly/Editing';
 
 /** Asks before an LRU is deleted with all that only it has: what goes, who loses a source, and what is open afterwards. Or says what something else still needs. */
 export function DeleteDevice({ view, device, onDeleted, onCancel }: { view: InstanceView; device: Device; onDeleted: (left: Line[]) => void; onCancel: () => void }) {
@@ -56,7 +57,7 @@ export function DeleteDevice({ view, device, onDeleted, onCancel }: { view: Inst
       {after && <Findings of={outcome} />}
       <Problems title="Nothing was deleted" problems={failed} />
       <div className="as-bar">
-        {after && <button type="button" className="btn danger" disabled={outcome.state === 'pending'} onClick={remove}>Confirm delete</button>}
+        {after && <Editing><button type="button" className="btn danger" disabled={outcome.state === 'pending'} onClick={remove}>Confirm delete</button></Editing>}
         <button ref={keep} type="button" className="btn" onClick={onCancel}>{after ? 'Keep it' : 'Close'}</button>
         {errors > 0 && <span className="error">{plural(errors, 'error')} open after this</span>}
       </div>

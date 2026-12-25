@@ -17,6 +17,7 @@ import { Ask } from '../logical/Ask';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import { namesChanged, useSaid } from './useSaid';
+import { Editing } from '../readOnly/Editing';
 
 /**
  * The names whose path is not in the design now, below the grid, for all LRUs: signal bindings and the variables of
@@ -107,6 +108,7 @@ export function SetAside({ target }: { target?: Target }) {
   };
 
   return (
+    <Editing>
     <div ref={at} tabIndex={-1} role="region" aria-label="Set aside">
       <Panel title={`Set aside (${all.length})`} note={all.length ? 'Names of every LRU whose path is not in the design now. They are kept until you move or remove them here.' : undefined}>
         <p role="status" className="muted">{status}</p>
@@ -118,6 +120,7 @@ export function SetAside({ target }: { target?: Target }) {
         {groupsOf(project, all).map((g) => <GroupOf key={g.key} project={project} group={g} act={act} ask={setAsking} remove={remove} />)}
       </Panel>
     </div>
+    </Editing>
   );
 }
 
