@@ -1,5 +1,6 @@
 import { DESIGN_KEYS, RECORD_KEYS } from './validate';
 import { RECORDS } from './instanceFiles';
+import { INTEGRATION } from './integrationFiles';
 import { PEOPLE_FILE } from './peopleFile';
 import { BASELINES, HISTORY } from './recordFiles';
 import { REMOVED } from './removedFiles';
@@ -54,6 +55,10 @@ export interface RecordsPlace {
   same(name: string, stored: string, next: string): boolean;
   /** The values that a file can have, to tell others from them. */
   known(name: string): string[];
+  /** Of files that are in a newer form of this place than is known: the names that are read all the same. The others are kept as they are. */
+  frozen?(stored: Record<string, string>): string[] | undefined;
+  /** The text of a file, where it is not laid out as the others are. */
+  format?(name: string, value: unknown): string;
   /** Throws with the file named. `where` says which file and field a place in a collection is. */
   read(held: Held[]): { design: Obj; marks: Obj; warnings: string[]; where(key: string, path: string): string };
 }
@@ -93,7 +98,7 @@ const PEOPLE: FilePlace = { file: PEOPLE_FILE, keys: ['lastChanged'] };
 
 /** Commits, releases and the committed design in one file, up to form 2. */
 export const CHANGES_FILE = 'changes.json';
-const TOGETHER: Layout = { format: 2, places: [...WORKING, { file: CHANGES_FILE, keys: ['history', 'baselines', 'committed'] }, PEOPLE] };
+const TOGETHER: Layout = { format: 2, places: [...WORKING, { file: CHANGES_FILE, keys: ['history', 'baselines', 'committed'] }, INTEGRATION, PEOPLE] };
 
 const design = new Set<string>([...DESIGN_KEYS, ...RECORD_KEYS]);
 /** The committed design, split like the working files, so that two people's work on different records merges here where it does there. */
@@ -104,11 +109,11 @@ export const committedPlaces = (working: readonly Place[]): Place[] => working.f
   return keys.length ? [{ file: `committed/${p.file}`, keys, committed: true }] : [];
 });
 
-const SPLIT: Layout = { format: 3, places: [...WORKING, ...committedPlaces(WORKING), HISTORY, BASELINES, PEOPLE] };
+const SPLIT: Layout = { format: 3, places: [...WORKING, ...committedPlaces(WORKING), HISTORY, BASELINES, INTEGRATION, PEOPLE] };
 
 const GONE = ['messages.json', 'devices.json', 'realizations.json', 'routing.json'];
 const SHARED: Place[] = [...WORKING.filter((p) => !GONE.includes(p.file)).map((p) => (p.file === PROJECT_FILE ? { ...p, keys: p.keys.filter((k) => !REMOVED.keys.includes(k)) } : p)), { file: 'subsystems.json', keys: ['subsystems'] }, RECORDS];
-const INSTANCES: Layout = { format: 4, places: [...SHARED, ...committedPlaces(SHARED), REMOVED, HISTORY, BASELINES, PEOPLE] };
+const INSTANCES: Layout = { format: 4, places: [...SHARED, ...committedPlaces(SHARED), REMOVED, HISTORY, BASELINES, INTEGRATION, PEOPLE] };
 
 /** The form that is written. */
 export const LAYOUT = INSTANCES;

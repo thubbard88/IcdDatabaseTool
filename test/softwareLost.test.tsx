@@ -38,8 +38,9 @@ describe('variables whose source is gone', () => {
     const before = of('FCC-3', 'air_2.valid')[0];
 
     act(() => navigate('checks', undefined, { finding: finding.id }));
-    fireEvent.click(screen.getAllByRole('link', { name: 'Open in Software: FCC-3' })[0]);
+    fireEvent.click(screen.getAllByRole('link', { name: 'Open in Signal bindings: FCC-3' })[0]);
     expect(document.activeElement).toBe(section());
+    expect(screen.getByRole('grid').compareDocumentPosition(section()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(section()).getAllByRole('button', { name: /^Clear: / })).toHaveLength(3);
     // ADC-C brings all three, and each has a variable from it.
     expect(within(section()).queryByRole('button', { name: /^Give to/ })).toBeNull();
@@ -55,13 +56,13 @@ describe('variables whose source is gone', () => {
 
     // Without the variable from ADC-C, the signal can take the one that lost its source.
     const signal = now.project.signals.find((s) => s.id === before.signalId)!.name;
-    fireEvent.change(screen.getByRole('textbox', { name: `Software variable for ${signal} in AirData_Status from ADC-C` }), { target: { value: '' } });
-    for (const field of ['type', 'requirement']) fireEvent.change(screen.getByRole('textbox', { name: `Software ${field} for ${signal} in AirData_Status from ADC-C` }), { target: { value: '' } });
-    fireEvent.change(screen.getByRole('textbox', { name: `Simulation signal for ${signal} in AirData_Status from ADC-C` }), { target: { value: '' } });
+    act(() => void now.update((p) => ({ ...p, mappings: p.mappings.filter((m) => !(m.device === 'FCC-3' && m.signalId === before.signalId && m.variable !== 'air_2.valid')) })));
+    const cell = () => screen.getByRole('cell', { name: (n) => n.startsWith(`Flight software for ${signal}`) });
+    expect(cell().getAttribute('aria-label')).toMatch(/: not bound$/);
     press('Give to ADC-C: air_2.valid');
     const after = of('FCC-3', 'air_2.valid')[0];
     expect(after).toEqual({ ...before, subscriptionId: expect.not.stringMatching(before.subscriptionId!) });
-    expect((screen.getByRole('textbox', { name: `Software variable for ${signal} in AirData_Status from ADC-C` }) as HTMLInputElement).value).toBe('air_2.valid');
+    expect(cell().getAttribute('aria-label')).toContain('air_2.valid');
     expect(gone()).toHaveLength(4);
     press('Undo');
     expect(of('FCC-3', 'air_2.valid')[0]).toEqual(before);
@@ -77,11 +78,11 @@ describe('variables whose source is gone', () => {
 
   it('are still led to once the LRU is deleted', () => {
     without();
-    const links = screen.getAllByRole('link', { name: 'Open on Software' });
+    const links = screen.getAllByRole('link', { name: 'Open on Signal bindings' });
     expect(links).toHaveLength(2);
     fireEvent.click(links[0]);
     expect(document.activeElement).toBe(section());
-    expect(screen.queryByRole('link', { name: 'Open on Software' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open on Signal bindings' })).toBeNull();
   });
 
   it('are what the preview of the delete leads to', () => {

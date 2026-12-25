@@ -1,4 +1,5 @@
 /** What MATLAB and Simulink take as a name, a text, a number and a unit. */
+import { SPELT } from '../units';
 
 /** What iskeyword lists. */
 const KEYWORDS = new Set('break case catch classdef continue else elseif end for function global if otherwise parfor persistent return spmd switch try while'.split(' '));
@@ -38,7 +39,6 @@ export const cells = (values: string[]) => `{${values.map(quoted).join(', ')}}`;
 
 /** Symbols in the list of supported Simulink units, and other ways to write them. "g" and "M" are left out: here they can mean other things. */
 const UNITS = new Set('deg rad kn ft in m s min h degC K V A Hz N Pa psi bar L rpm lbm lbf'.split(' '));
-const SPELT: Record<string, string> = { '°': 'deg', kt: 'kn', kts: 'kn', knot: 'kn', knots: 'kn', '°C': 'degC', '℃': 'degC', sec: 's' };
 
 /** A unit as Simulink writes it, or undefined for one that this cannot tell. Such a unit is still in the description and the data. */
 export function simulinkUnit(text: string | undefined): string | undefined {

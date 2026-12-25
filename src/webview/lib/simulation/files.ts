@@ -16,7 +16,7 @@ export interface SimulationExport {
   make: () => string;
 }
 
-const sourceOf = (p: Project, b: Baseline | undefined): Source => (b ? { kind: 'baseline', label: b.label, id: b.id ?? b.label, revision: b.revision ?? '', checksum: b.checksum ?? '' }
+export const sourceOf = (p: Project, b: Baseline | undefined): Source => (b ? { kind: 'baseline', label: b.label, id: b.id ?? b.label, revision: b.revision ?? '', checksum: b.checksum ?? '' }
   : { kind: 'working copy', ...(p.baseline ? { baseline: p.baseline } : {}), checksum: checksum(keptDesign(p)) });
 
 /** From the working copy, or from a baseline of it given as `baselineProject` makes it. */

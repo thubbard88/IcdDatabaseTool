@@ -1,6 +1,7 @@
 import { oneByOne, refTo } from '../../storage/names';
 import { carriedOver, namesFor, recordsBehind, referring } from '../../storage/records';
 import type { Frame, Message, Project, Realization, Role } from '../model/types';
+import { carried } from './bindings/follow';
 import { addMessage, addTransmission, messagesRead, realizationsRead, removeMessage as withoutMessage, removeTransmissions, setMessage, setRows, setTransmission } from './instances/present';
 import type { Records } from './instances/types';
 
@@ -115,7 +116,8 @@ export function handOver(p: Project, from: string, to: string): Project {
   const records = referring(old, { device, realization: (r) => (r.channels ? { ...r, channels: r.channels.map((c) => ({ ...c, source: { ...c.source, device: device(c.source.device) }, receivers: c.receivers.map((e) => ({ ...e, device: device(e.device) })) })) } : r) });
   const next = new Map(old.subscriptions.map((s, i) => [s.id, records.subscriptions[i].id]));
   const mappings = p.mappings.some((m) => m.subscriptionId !== undefined) ? p.mappings.map((m) => (m.subscriptionId === undefined ? m : { ...m, subscriptionId: next.get(m.subscriptionId) ?? m.subscriptionId })) : p.mappings;
-  return { ...p, mappings, records };
+  const subscriptions = new Map([...next].filter(([a, b]) => a !== b));
+  return carried({ ...p, mappings, records }, { devices: new Map([[from, to]]), subscriptions });
 }
 
 // ---------------------------------------------------------------------------

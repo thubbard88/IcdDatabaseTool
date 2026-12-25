@@ -57,6 +57,27 @@ export function severalSources(p: Project, device: string): ReadonlySet<string> 
   return (several?.size ? several.get(idOf(p, device)) : undefined) ?? NONE;
 }
 
+/**
+ * The messages by which a device receives a signal, where it gets it from different LRUs in messages that are not all of
+ * one definition. Each of them is a value of its own, and can have a variable of its own. None where there is one source,
+ * or where the several are instances of one definition, which `severalSources` tells.
+ */
+export function otherSources(p: Project, device: string, signalId: string): Message[] {
+  if (!p.records) return [];
+  const all = messagesAt(p, device).filter((m) => m.signalIds.includes(signalId) && roleOf(p, m.id, device) === 'S');
+  if (all.length < 2 || new Set(all.map((m) => definitionKey(p, m.id))).size < 2) return [];
+  return new Set(all.map((m) => list(publishersOf(p, m))).filter(Boolean)).size < 2 ? [] : all;
+}
+
+/**
+ * Whether one of those has been given a variable by name. Until then the sources share the one variable they always had,
+ * and everything reads as it did.
+ */
+export function namedApart(p: Project, device: string, signalId: string): boolean {
+  const named = new Set(p.mappings.flatMap((m) => (m.device === device && m.signalId === signalId && m.subscriptionId !== undefined ? [m.subscriptionId] : [])));
+  return named.size > 0 && otherSources(p, device, signalId).some((m) => !isShared(p, m.id) && named.has(subscriptionOf(p, m.id, device)!));
+}
+
 /** Who publishes a message, where that has to be said to tell it from others of its definition. */
 export function sourceOf(p: Project, messageId: string): string | undefined {
   const m = isShared(p, messageId) ? messageById(p, messageId) : undefined;

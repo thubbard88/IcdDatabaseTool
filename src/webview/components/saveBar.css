@@ -2,7 +2,7 @@
 .savebar { position: sticky; top: 0; z-index: 5; container-type: inline-size; padding: 4px 20px; background: var(--sidebar); border-bottom: 1px solid var(--line); font-size: 13px; }
 .savebar.dirty { border-bottom-color: var(--warn); }
 .savebar-row { display: flex; align-items: center; gap: 4px 14px; }
-.savebar-info { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px 12px; white-space: nowrap; }
+.savebar-info { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; white-space: nowrap; }
 .savebar .btn { min-height: 28px; padding: 3px 10px; white-space: nowrap; }
 .savebar-place { flex: 0 1 auto; min-width: 110px; display: flex; overflow: hidden; }
 .savebar-place strong { overflow: hidden; text-overflow: ellipsis; }
@@ -10,6 +10,8 @@
 .savebar-do { flex: none; display: flex; justify-content: flex-end; gap: 6px; margin-left: auto; }
 .savebar-name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .savebar .savebar-conflicts { border-color: var(--warn); color: var(--warn); }
+.savebar-unsaved { max-height: 40vh; overflow: auto; margin: 8px 0 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.savebar-unsaved td, .savebar-unsaved th { vertical-align: top; overflow-wrap: anywhere; }
 .savebar-row + p, .savebar p + p { margin-top: 6px; }
 .savebar-ask { margin: 8px 0 4px; display: flex; flex-direction: column; gap: 8px; }
 .savebar-ask p { color: var(--text); }

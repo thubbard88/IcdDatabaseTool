@@ -25,7 +25,7 @@ export const GROUPS: ScreenGroup[] = [
     parts: [{ label: 'Interfaces', screen: 'devices', show: 'interfaces' }, { label: 'LRU types', screen: 'devices', show: 'types' }],
   },
   { id: 'analyse', label: 'Analyse', screens: [{ id: 'health', label: 'Health' }, { id: 'checks', label: 'Checks' }, { id: 'timing', label: 'Timing' }] },
-  { id: 'software', label: 'Software', screens: [{ id: 'software', label: 'Software' }, { id: 'requirements', label: 'Requirements' }, { id: 'code', label: 'Code' }] },
+  { id: 'software', label: 'Software', screens: [{ id: 'software', label: 'Signal bindings' }, { id: 'requirements', label: 'Requirements' }, { id: 'code', label: 'Code' }] },
   { id: 'release', label: 'Release', screens: [{ id: 'changes', label: 'Changes' }, { id: 'baselines', label: 'Baselines' }] },
 ];
 

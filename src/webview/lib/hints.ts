@@ -28,6 +28,7 @@ export function settingHint(protocol: string, label: string): Hint {
 export const MAX_RATE_HELP = 'The most it can change in one second. An airspeed may reach 10 kt/s. Used to work out how far the value moves between two samples.';
 
 export const HINTS = {
+  apartColumn: { title: 'this column', text: 'What this target calls each value is kept beside the design, in the folder integration.', changes: 'Saving it changes no design: no checksum, commit, approval or baseline.' },
   draft: {
     title: 'Provisional',
     text: 'A reminder that this bus is not settled yet. New buses start as provisional. Clear the box when the bus is agreed.',

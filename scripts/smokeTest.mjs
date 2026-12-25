@@ -126,7 +126,7 @@ try {
   const view = await connect(await until('webview', async () => (await targets()).find((t) => t.type === 'iframe' && t.url.startsWith('vscode-webview:'))));
   const GROUPS = {
     Define: ['Signals', 'Messages', 'Routing'], Hardware: ['LRUs', 'Buses', 'Discretes', 'Analog I/O', 'Connectors', 'Topology'],
-    Analyse: ['Health', 'Checks', 'Timing'], Software: ['Software', 'Requirements', 'Code'], Release: ['Changes', 'Baselines'],
+    Analyse: ['Health', 'Checks', 'Timing'], Software: ['Signal bindings', 'Requirements', 'Code'], Release: ['Changes', 'Baselines'],
   };
   const D = `const d = document.getElementById('active-frame').contentDocument, w = d.defaultView;
     const by = (css, t) => [...d.querySelectorAll(css)].find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim() === t);

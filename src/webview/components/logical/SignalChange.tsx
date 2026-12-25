@@ -1,3 +1,4 @@
+import { BindingEffect } from '../bindings/BindingEffect';
 import { useEffect, useRef, useState } from 'react';
 import { changeProblems, editSignal, fixedFor, fixedIn, formOf, nameIsFixed, openFields, replaceProblem, replaceSignal, replacementOf } from '../../lib/editSignal';
 import { same } from '../../lib/diff';
@@ -114,6 +115,7 @@ function Review({ project, signal: s, form, onBack, onCancel, onReplace }: { pro
           <h3 className={x.attention.length ? 'warn' : undefined}>Needs attention afterwards</h3>
           {x.attention.length ? lines(x.attention) : <p className="muted">Nothing found.</p>}
         </div>
+        <BindingEffect before={project} after={replaceSignal(project, s.id, form)} />
         <div className="row">
           <button type="button" className="btn primary" onClick={() => onReplace(x.id)}>Create {x.id} and retire {s.id}</button>
           <button type="button" className="btn" onClick={onBack}>Back</button>

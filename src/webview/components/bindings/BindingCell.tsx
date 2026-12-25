@@ -1,0 +1,16 @@
+import { ICONS, type Cell } from '../../lib/bindings/cells';
+
+/** What a cell of a target shows: an icon and words for its state, and below, what else the target says of the value. */
+export function BindingCell({ cell, details }: { cell: Cell; details: string[] }) {
+  if (cell.state === 'needed') return <span className="bd-state needed"><span aria-hidden="true">{ICONS.needed}</span> Bind</span>;
+  if (cell.state === 'unneeded') return <span className="bd-state unneeded" title="Not bound"><span aria-hidden="true">{ICONS.unneeded}</span><span className="sr-only">Not bound</span></span>;
+  return (
+    <>
+      <span className={'bd-state ' + cell.state}>
+        <span aria-hidden="true">{ICONS[cell.state]}</span> <span className="mono bd-path">{cell.path}</span>
+      </span>
+      {details.length > 0 && <span className="bd-detail mono">{details.join(' · ')}</span>}
+      {cell.note && <span className={'bd-note ' + cell.state}>{cell.note}</span>}
+    </>
+  );
+}

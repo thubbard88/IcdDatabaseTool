@@ -1,3 +1,4 @@
+import { bindingEffect } from './bindings/follow';
 import { freeCode } from '../../storage/requirementCodes';
 import type { Device, DeviceType, Port, PortType, Project } from '../model/types';
 import { copyOf, hasRates, keyed, NEW_TYPE, portProblems, typeOfDraft, typeProblemsOf, type LruDraft } from './addLru';
@@ -574,7 +575,8 @@ export function reviewReplacement(p: Project, d: ReplaceDraft): ReplaceReview {
   const effect = effectOf(same, candidate, (f: Finding) => (mine(f) ? (f.rule.startsWith('routing-') ? 3 : STEP_OF[f.rule]) : undefined));
   const buses = unique(mappings.map((m) => m.connection.bus));
   return {
-    ...effect, items: compareDesigns(p, candidate),
+    // Against the project as it is: a new LRU is what bindings go along to.
+    ...effect, items: compareDesigns(p, candidate), bindings: bindingEffect(p, candidate),
     // What was measured against may hold a device that is not in the project yet, and cannot be opened.
     added: effect.added.map((x) => (x.target && missingParts(p, x.target).length ? { ...x, target: undefined } : x)),
     candidate, old, device, type, fit: old && interfaceFit(p, d.old, type), oldType: old && typeOf(p, old), mappings, inventory,

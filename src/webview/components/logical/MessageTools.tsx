@@ -1,3 +1,4 @@
+import { bindingEffect } from '../../lib/bindings/follow';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   NEW_SUBSYSTEM, addMessage, addSubsystem, addToMessage, addable, deleteMessage, deleteSubsystem, editMessage, messageForm, messageProblems, messageReferences, soleSender,
@@ -233,6 +234,7 @@ function MessageSignals({ message: m, called, onClose }: { message: Message; cal
               ))}
               {out.channels.map((at) => <li key={at}>Removes the analog channel on {at}, with every figure stated for it.</li>)}
               {out.mappings.map((x) => <li key={x.device}>{x.device} no longer handles it, so its software mapping{x.variable ? ` ${x.variable}` : ''} goes too.</li>)}
+              {bindingEffect(p, out.project).map((t) => <li key={t}>{t}</li>)}
               {!out.lose.length && !out.frames.length && !out.channels.length && !out.mappings.length && <li>No frame, channel, LRU or software mapping is affected.</li>}
             </ul>
           </Ask>

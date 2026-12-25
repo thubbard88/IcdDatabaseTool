@@ -21,6 +21,8 @@ const SAID: [RegExp, string][] = [
   [/\bOnly one device is attached\b/g, 'Only one LRU is attached'],
   [/\bno device subscribes\b/g, 'no LRU is a receiver of it'],
   [/\bjoins this device to\b/g, 'joins this LRU to'],
+  // The screen that a finding leads to, in the CSV of Checks (#278).
+  [/"Software"(?=,"[^"]*","[^"]*","[^"]*","(?:unmapped:|reference:Mapping ))/g, '"Signal bindings"'],
 ];
 /** Recorded answers in the words of today (#261). What a warning was accepted on keeps its words, so `evidence` is left as it is. An error cannot be accepted. */
 export const inWordsOfToday = <T>(v: T, key = ''): T => (typeof v === 'string' ? (key === 'evidence' ? v : SAID.reduce((t, [was, now]) => t.replace(was, now), v as string))

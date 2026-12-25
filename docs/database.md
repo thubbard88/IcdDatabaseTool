@@ -77,6 +77,8 @@ No connection is made from a workspace you have not marked as trusted.
 
 ## Copy a project in and out
 
+Targets and signal bindings ([integration data](data-format.md#integration)) cannot be kept in a database yet. A project that has any is not copied to one, and a save of one there is refused.
+
 Run **ICD Workbench: Copy Project** from the command palette, or from the **...** menu of the side bar. It copies the project that is open to a folder or to a database, with all commits, baselines, decisions and approvals.
 
 - Every record keeps the name of who last changed it. Copying changes none of them, so your name is not put on any. Like every save it needs a name all the same, and asks for one if you have not given it. In a database, `saved_by` in `projects` shows the account that made the copy.

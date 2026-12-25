@@ -1,3 +1,4 @@
+import { BindingEffect } from '../components/bindings/BindingEffect';
 import { useDeferredValue, useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { keptToShow } from '../../storage/records';
@@ -220,6 +221,7 @@ export function Changes({ param }: ScreenProps) {
                         </>
                       )}
                       <p>{asking.how === 'commit' ? `Commit ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')}?` : `Put ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')} back to what was last committed? Undo brings them back until you save.`}</p>
+                      {asking.how === 'discard' && <BindingEffect before={project} after={discardChanges(project, [...selected, ...asking.coupling.extra])} />}
                       <div className="row" style={{ marginTop: 8 }}>
                         <UntilChecked><button type="button" className={asking.how === 'commit' ? 'btn primary' : 'btn danger'} disabled={saving} onClick={() => (asking.how === 'commit' ? commit : discard)([...selected, ...asking.coupling.extra])}>
                           {asking.how === 'commit' ? 'Commit together' : 'Confirm discard'}

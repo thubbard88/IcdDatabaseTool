@@ -7,6 +7,7 @@ import * as path from 'node:path';
 import type { StoredProject } from './storedProject';
 import { checkFileFormat, checkFormat, conversionOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
+import { isIntegrationFile } from './integrationFiles';
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
@@ -32,6 +33,14 @@ type Stored = StoredAs<StoredProject>;
 
 const LOCK = '.icd-lock';
 export const JOURNAL = '.icd-journal.json';
+/**
+ * The format a journal is given when it holds files of integration data. It is a number of the journal's own and says
+ * nothing about the folder, which stays in its format: finishing such a save converts nothing. It is 5 because version
+ * 0.0.25 sets aside a journal that names files it does not know, which would leave the save half done, but refuses one
+ * with a format above 4 and leaves it for a version that can finish it. When the folder gets a format 5 of its own
+ * (step 16 of docs/design/signal-bindings.md), this stays what it is.
+ */
+export const JOURNAL_OF_INTEGRATION = 5;
 /** Saves take milliseconds; a lock this old was left by a program that stopped. */
 const STALE_MS = 30_000;
 /** How soon a folder that another program held is tried again. */
@@ -297,7 +306,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     } catch {
       return; // Not a record of anything; `recover` sets it aside.
     }
-    if (held?.format !== undefined) checkFormat(held.format, `${JOURNAL} at format`, newest);
+    const ofIntegration = held?.format === JOURNAL_OF_INTEGRATION && Object.keys(held.files ?? {}).some(isIntegrationFile);
+    if (held?.format !== undefined && !ofIntegration) checkFormat(held.format, `${JOURNAL} at format`, newest);
     const project = held?.files?.[PROJECT_FILE];
     for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
   }
@@ -543,6 +553,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       await this.recover();
       const { files: disk } = await this.read();
       const current = revisionOf(disk);
+      // It was never read, so there is nothing to write it from.
+      if (project.integrationNewer !== undefined && !disk?.['integration/integration.json']) throw new Error('Nothing was written. This project has integration data made by a newer version of ICD Workbench, which is not in the folder any more and was never read here, so it cannot be written again. Take the folder "integration" back, for example from Git.');
       let target: FileSet;
       try {
         // Which file a value not known here belongs in is not known either. project.json holds what belongs to the whole project.
@@ -565,7 +577,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       const lost = disk && fixedProblem(disk, target, this.layout);
       if (lost) throw new Error(lost);
       const changed = [...new Set([...Object.keys(target), ...Object.keys(disk ?? {})])].filter((name) => disk?.[name] !== target[name]);
-      const journal: Journal = { format: this.layout.format, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] ?? null }])) };
+      const format = changed.some(isIntegrationFile) ? Math.max(this.layout.format, JOURNAL_OF_INTEGRATION) : this.layout.format;
+      const journal: Journal = { format, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] ?? null }])) };
       await replaceFile(this.at(JOURNAL), JSON.stringify(journal));
       let writing = 'The folder';
       try {
