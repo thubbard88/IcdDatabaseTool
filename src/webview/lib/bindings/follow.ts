@@ -1,30 +1,37 @@
 import { devicePairs, flipped } from '../../../storage/names';
 import { recordsBehind } from '../../../storage/records';
-import type { Project, SignalBinding } from '../../model/types';
-import type { Subscription } from '../instances/types';
+import type { Project, Realization, SignalBinding, SoftwareMapping } from '../../model/types';
+import { deviceById, signalById } from '../lookup';
 import { once } from '../once';
-import { plural } from '../routing';
-import { allTargets, ofSignals, tidied } from './data';
-import { viaGone } from './observed';
+import { list, plural } from '../routing';
+import { signalBindingsOf } from './bound';
+import { allTargets, tidied } from './data';
+import { pathByKey, pathKey, pathsOfLru, placeOf, placeRecords, type NameRecord, type Place, type SignalPath } from './paths';
+import { carriersOf } from './resolve/routes';
 import { keyOf as valueKey, valuesOfDevice } from './resolve/values';
 import type { ValueRow } from './rows';
 
 /**
- * Signal bindings beside edits of the design (docs/design/signal-bindings.md, sections 4 and 11). An edit that replaces
- * a thing carries the bindings along, here. One that removes a thing changes none of them: a binding whose value is not
- * in the design is set aside. That is worked out each time and never stored, so Undo or a merge attaches it again.
+ * Names beside edits of the design (docs/design/signal-bindings.md, sections 4 and 11): signal bindings, and the variables
+ * of flight software. Only an LRU that is replaced carries its bindings along, here. Any other edit changes none of them: a
+ * name whose path is not in the design is set aside. That is worked out each time and never stored, so Undo or a merge
+ * attaches it again.
  */
 
-/** What a binding is attached to, its field apart. `device` is the permanent ID. */
+/** Where a name belongs: a value, and its path where it is said. `device` is the permanent ID. */
 export interface ValueKey {
   device: string;
   signalId: string;
   subscriptionId?: string;
+  frameId?: string;
+  port?: string;
 }
-export interface Value extends ValueKey { row: ValueRow }
+export interface Value extends ValueKey { row: ValueRow; unassigned?: true }
+/** A path that a name can go to. */
+export interface Free extends Value { frameId: string; path: SignalPath }
 
-export const keyOf = (x: ValueKey): string => valueKey(x.device, x.signalId, x.subscriptionId);
-const placeOf = (target: string, x: ValueKey) => `${target} ${keyOf(x)}`;
+const ofValue = (x: ValueKey): string => valueKey(x.device, x.signalId, x.subscriptionId);
+export const keyOf = (x: ValueKey): string => (x.frameId === undefined ? ofValue(x) : pathKey({ ...x, frameId: x.frameId }));
 
 /** What an LRU that is gone was last called: by the last commit, what was removed since, or the old names. */
 export function lastName(p: Project, id: string): string | undefined {
@@ -33,7 +40,7 @@ export function lastName(p: Project, id: string): string | undefined {
 }
 
 const known = once((_: Project) => new Map<string, Map<string, Value>>());
-/** The values of one LRU, by key. */
+/** The values of one LRU, by key, whether or not anything carries them. */
 export function valuesOf(p: Project, device: string): Map<string, Value> {
   const all = known(p);
   let mine = all.get(device);
@@ -48,75 +55,155 @@ export function valuesOf(p: Project, device: string): Map<string, Value> {
   return mine;
 }
 
-/** Those of a target that is there and not retired. A retired target is kept and hidden. */
-export function bindingsInUse(p: Project): SignalBinding[] {
-  if (!p.signalBindings?.length) return [];
-  const shown = new Set(allTargets(p).filter((t) => !t.retired).map((t) => t.id));
-  return ofSignals(p).filter((b) => shown.has(b.target));
+const freeAt = once((_: Project) => new Map<string, Map<string, Free>>());
+/** The paths of one LRU, by key. */
+export function placesOf(p: Project, device: string): Map<string, Free> {
+  const all = freeAt(p);
+  let mine = all.get(device);
+  if (!mine) {
+    mine = new Map(pathsOfLru(p, device).flatMap(({ value, paths }) => paths.map((path): [string, Free] => [path.key, {
+      device: path.device, signalId: path.signalId, ...(path.subscriptionId === undefined ? {} : { subscriptionId: path.subscriptionId }),
+      frameId: path.frameId, ...(path.port === undefined ? {} : { port: path.port }), row: value.row, path,
+    }])));
+    all.set(device, mine);
+  }
+  return mine;
 }
 
-const atPlace = once((p: Project) => new Map(bindingsInUse(p).map((b) => [placeOf(b.target, b), b])));
-/** Another binding of the same target that is attached where this one would be. */
-export const occupantOf = (p: Project, b: SignalBinding, at: ValueKey): SignalBinding | undefined => {
-  const x = atPlace(p).get(placeOf(b.target, at));
-  return x && x.id !== b.id ? x : undefined;
-};
+/** Those of a target that is there and not retired. A retired target is kept and hidden. */
+export const bindingsInUse = once((p: Project): SignalBinding[] => {
+  const all = signalBindingsOf(p);
+  if (!all.length) return [];
+  const shown = new Set(allTargets(p).filter((t) => !t.retired).map((t) => t.id));
+  return all.every((b) => shown.has(b.target)) ? all : all.filter((b) => shown.has(b.target));
+});
 
-export type Reason = 'replaced' | 'taken' | 'source-gone' | 'signal-gone' | 'not-handled' | 'lru-gone' | 'target-gone';
-export interface Aside {
-  binding: SignalBinding;
+/** Another name of the same target that is where this one would be. */
+export function occupantOf<R extends NameRecord = SignalBinding>(p: Project, b: R, at: ValueKey): R | undefined {
+  if (at.frameId === undefined) return undefined;
+  const all = (b.target === undefined ? p.mappings : signalBindingsOf(p)) as readonly NameRecord[];
+  return placeRecords(p, all).on.get(keyOf(at))?.find((x) => x !== b && x.target === b.target && !sameId(x, b)) as R | undefined;
+}
+const sameId = (a: NameRecord, b: NameRecord) => 'id' in a && 'id' in b && a.id === b.id;
+
+export type Reason = 'replaced' | 'taken' | 'source-gone' | 'frame-gone' | 'port-gone' | 'not-chosen' | 'unassigned' | 'signal-gone' | 'not-handled' | 'lru-gone' | 'target-gone';
+export interface Aside<R extends NameRecord = SignalBinding> {
+  binding: R;
   reason: Reason;
   /** The signal that took the place of its own. */
   successor?: string;
-  /** Values that it can go to at one press, and that no other binding of its target has. */
-  to: Value[];
+  /**
+   * The paths that it can go to at one press, and that no other name of its target has: the likeliest first. Its own old
+   * path is in the record. It never goes to one by itself, however few there are.
+   */
+  to: Free[];
   /** Where those are taken, by whom. */
-  occupied: { value: Value; by: SignalBinding }[];
+  occupied: { value: Free; by: R }[];
 }
 
-/** Why a binding is set aside, or undefined while its value is in the design. */
-export function asideOf(p: Project, b: SignalBinding): Aside | undefined {
-  const values = valuesOf(p, b.device);
-  if (values.has(keyOf(b))) return undefined;
-  const made = (reason: Reason, more: Partial<Aside> = {}): Aside => ({ binding: b, reason, to: [], occupied: [], ...more });
-  if (!p.devices.some((d) => (d.uid ?? d.id) === b.device)) return made('lru-gone');
-  const signal = p.signals.find((s) => s.id === b.signalId);
+/** Every frame and analog channel by ID, with the transmission that has it. */
+const carriers = once((p: Project) => new Map(p.realizations.flatMap((r) => carriersOf(p, r).map((c): [string, { r: Realization; signals: string[] }] => [c.id, { r, signals: c.signals }]))));
+
+/** Why a path is not there, although the LRU has the value. */
+function whyGone(p: Project, b: NameRecord & { signalId: string }): Reason {
+  const c = carriers(p).get(b.frameId!);
+  if (!c?.signals.includes(b.signalId)) return 'frame-gone';
+  const chosen = b.subscriptionId === undefined ? undefined : recordsBehind(p).subscriptions.find((s) => s.id === b.subscriptionId)?.bindings;
+  if (chosen?.length && !chosen.some((x) => x.realizationId === c.r.id && x.port === b.port)) {
+    const port = p.devices.find((d) => (d.uid ?? d.id) === b.device || d.id === b.device)?.ports.find((x) => x.id === b.port);
+    if (port?.bus === c.r.bus) return 'not-chosen';
+  }
+  return 'port-gone';
+}
+
+/** Those that are likest to the old path first: the same frame, then the same transmission, then as the design has them. */
+const nearest = (b: NameRecord, places: Free[]): Free[] => {
+  const of = (x: Free) => (x.frameId === b.frameId ? (x.port === b.port ? 0 : 1) : b.frameId?.startsWith(`${x.path.transmission}-`) ? 2 : 3);
+  return b.frameId === undefined ? places : [...places].sort((x, y) => of(x) - of(y));
+};
+
+/**
+ * Why a name is set aside, or undefined while it has a place in the design. One from before that says no path has its
+ * place at its value: where that has several paths, the page asks which one it is for (`placeOf` in paths.ts).
+ */
+export function asideOf<R extends NameRecord = SignalBinding>(p: Project, b: R): Aside<R> | undefined {
+  const place = placeOf(p, b);
+  if (place.at === 'path') return undefined;
+  const lru = p.devices.find((d) => (d.uid ?? d.id) === b.device) ?? deviceById(p, b.device);
+  const made = (reason: Reason, more: Partial<Aside<R>> = {}): Aside<R> => ({ binding: b, reason, to: [], occupied: [], ...more });
+  if (!lru) return made('lru-gone');
+  const { signalId } = b;
+  if (signalId === undefined) return undefined;
+  const at = { device: lru.uid ?? lru.id, signalId, ...(b.subscriptionId === undefined ? {} : { subscriptionId: b.subscriptionId }) };
+  const there = valuesOf(p, at.device).has(ofValue(at));
+  // A variable that names no source has its place wherever placeOf finds it one.
+  if (b.frameId === undefined && !b.unassigned && (there || place.at === 'several' || (place.at === 'none' && place.missing))) return undefined;
+  const all = [...placesOf(p, at.device).values()];
+  const offered = (reason: Reason, places: Free[], more: Partial<Aside<R>> = {}): Aside<R> => {
+    const occupied = places.flatMap((value) => { const by = occupantOf(p, b, value); return by ? [{ value, by }] : []; });
+    return made(reason, { to: nearest(b, places.filter((v) => !occupied.some((o) => o.value === v))), occupied, ...more });
+  };
+  if (b.unassigned && place.at === 'unassigned' && (there || place.choices.length)) {
+    const keys = new Set(place.choices.map((x) => x.key));
+    return offered('unassigned', all.filter((v) => keys.has(v.path.key)));
+  }
+  if (there) return offered(whyGone(p, { ...b, signalId }), all.filter((v) => ofValue(v) === ofValue(at)));
+  const signal = signalById(p, signalId);
   if (!signal) return made('signal-gone');
   let successor = signal.retiredBy;
   const seen = new Set([signal.id]);
-  for (let next = successor; next && !seen.has(next); next = p.signals.find((s) => s.id === next)?.retiredBy) { seen.add(next); successor = next; }
+  for (let next = successor; next && !seen.has(next); next = signalById(p, next)?.retiredBy) { seen.add(next); successor = next; }
   const sent = b.subscriptionId === undefined;
-  const places = [...values.values()].filter((v) => (successor
+  const instead = (v: ValueKey) => (successor
     ? v.signalId === successor && v.subscriptionId === b.subscriptionId
-    : !sent && v.signalId === b.signalId && v.subscriptionId !== undefined));
-  const occupied = places.flatMap((value) => { const by = occupantOf(p, b, value); return by ? [{ value, by }] : []; });
-  const to = places.filter((v) => !occupantOf(p, b, v));
-  const reason: Reason = places.length && !to.length ? 'taken' : successor ? 'replaced' : places.length ? 'source-gone' : 'not-handled';
+    : !sent && v.signalId === signalId && v.subscriptionId !== undefined);
+  let places = all.filter(instead);
+  // The successor in the same frame, at the same port, is the one.
+  const same = successor ? places.filter((v) => v.frameId === b.frameId && v.port === b.port) : [];
+  if (same.length) places = same;
+  const { to, occupied } = offered('taken', places);
+  const reason: Reason = places.length && !to.length ? 'taken' : successor ? 'replaced' : [...valuesOf(p, at.device).values()].some(instead) ? 'source-gone' : 'not-handled';
   return made(reason, { to, occupied, ...(successor ? { successor } : {}) });
 }
 
-export const setAside = once((p: Project): Aside[] => bindingsInUse(p).flatMap((b) => asideOf(p, b) ?? []));
+/** The value of a path, for a name that nobody has assigned to one: it goes there as it is, and is still to be assigned. */
+const unpathed = ({ device, signalId, subscriptionId, row }: Free, b: SignalBinding): Value => ({ device, signalId, ...(subscriptionId === undefined ? {} : { subscriptionId }), row, ...(b.unassigned ? { unassigned: true } : {}) });
+/**
+ * Where a binding of a replaced signal goes at one press, alone or with all others: to the same path, or to the only one of
+ * the successor. One that has no path yet goes to the value where that has several, and is assigned there.
+ */
+export function toSuccessor({ binding: b, reason, to }: Aside): Value | undefined {
+  if (reason !== 'replaced' || !to.length) return undefined;
+  if (to.length === 1 && !b.unassigned) return to[0];
+  return b.frameId === undefined && to.every((v) => ofValue(v) === ofValue(to[0])) ? unpathed(to[0], b) : undefined;
+}
+
+const asideAmong = <R extends NameRecord>(p: Project, all: readonly R[]): Aside<R>[] => placeRecords(p, all).off.flatMap(({ record }) => asideOf(p, record) ?? []);
+export const setAside = once((p: Project): Aside[] => asideAmong(p, bindingsInUse(p)));
+/** The same for the variables of flight software. */
+export const variablesAside = once((p: Project): Aside<SoftwareMapping>[] => asideAmong(p, p.mappings));
 
 /** Those for a target that is not there, which only a merge leaves behind. They can only be removed. */
 export const untargeted = once((p: Project): Aside[] => {
   const known = new Set(allTargets(p).map((t) => t.id));
-  return ofSignals(p).filter((b) => !known.has(b.target)).map((binding) => ({ binding, reason: 'target-gone', to: [], occupied: [] }));
+  return signalBindingsOf(p).filter((b) => !known.has(b.target)).map((binding) => ({ binding, reason: 'target-gone', to: [], occupied: [] }));
 });
 
 // ---------------------------------------------------------------------------
-// Replacing
+// Replacing an LRU
 
 export interface Moves {
   /** Permanent IDs of LRUs, from the old one to the one that takes its place. */
   devices?: ReadonlyMap<string, string>;
-  /** Subscription IDs likewise. */
+  /** Subscription IDs likewise. They hold the ID of the LRU. */
   subscriptions?: ReadonlyMap<string, string>;
 }
 
 /**
- * The bindings and configurations of what was replaced, as those of what took its place. Every edit that replaces an LRU
- * or the source of an input goes through here. A binding does not move to where one of its target already is: it stays,
- * and is set aside. The same project where nothing changes.
+ * The bindings and configurations of an LRU that was replaced, as those of the one that took its place. Nothing else
+ * carries a binding along. Its path stays: a transmission keeps its ID, and a port that a name is for keeps its own. A
+ * binding does not move to where one of its target already is: it stays, and is set aside. The same project where nothing
+ * changes.
  */
 export function carried(p: Project, { devices = new Map(), subscriptions = new Map() }: Moves): Project {
   const turned = (b: SignalBinding): SignalBinding => {
@@ -126,8 +213,12 @@ export function carried(p: Project, { devices = new Map(), subscriptions = new M
   };
   const all = p.signalBindings ?? [];
   const next = all.map(turned);
-  const taken = new Set(all.filter((b, i) => next[i] === b).map((b) => placeOf(b.target, b)));
-  const signalBindings = next.map((b, i) => (b !== all[i] && taken.has(placeOf(b.target, b)) ? all[i] : b));
+  const at = (b: SignalBinding) => `${b.target} ${b.discreteId ?? ''} ${ofValue(b)}`;
+  const staying = new Map<string, SignalBinding[]>();
+  all.forEach((b, i) => { if (next[i] !== b) return; const own = staying.get(at(b)); if (own) own.push(b); else staying.set(at(b), [b]); });
+  // One that says no path can be on any of them.
+  const taken = (b: SignalBinding) => staying.get(at(b))?.some((x) => x.frameId === undefined || b.frameId === undefined || (x.frameId === b.frameId && x.port === b.port));
+  const signalBindings = next.map((b, i) => (b !== all[i] && taken(b) ? all[i] : b));
   const configurations = (p.configurations ?? []).map((c) => {
     const moving = Object.keys(c.lrus).filter((d) => devices.has(d) && devices.get(d) !== d && !(devices.get(d)! in c.lrus));
     return moving.length ? { ...c, lrus: Object.fromEntries(Object.entries(c.lrus).map(([d, x]) => [moving.includes(d) ? devices.get(d)! : d, x])) } : c;
@@ -135,28 +226,6 @@ export function carried(p: Project, { devices = new Map(), subscriptions = new M
   const bound = signalBindings.some((b, i) => b !== all[i]);
   const configured = configurations.some((c, i) => c !== p.configurations![i]);
   return bound || configured ? tidied({ ...p, ...(bound ? { signalBindings } : {}), ...(configured ? { configurations } : {}) }) : p;
-}
-
-/**
- * For an edit of the records of the design: where an input of an LRU lost one source and got another in the same edit,
- * that is another source for it, and its bindings go along.
- */
-export function sourcesFollowed(before: Project, after: Project): Project {
-  if (!after.signalBindings?.length) return after;
-  const [was, is] = [recordsBehind(before).subscriptions, recordsBehind(after).subscriptions];
-  if (was === is) return after;
-  const only = (xs: Subscription[], others: Subscription[]) => {
-    const ids = new Set(others.map((s) => s.id));
-    const out = new Map<string, string[]>();
-    for (const s of xs) if (s.input !== undefined && !ids.has(s.id)) out.set(`${s.device} ${s.input}`, [...(out.get(`${s.device} ${s.input}`) ?? []), s.id]);
-    return out;
-  };
-  const came = only(is, was);
-  const subscriptions = new Map([...only(was, is)].flatMap(([input, [old, ...more]]) => {
-    const now = came.get(input);
-    return !more.length && now?.length === 1 ? [[old, now[0]] as const] : [];
-  }));
-  return subscriptions.size ? carried(after, { subscriptions }) : after;
 }
 
 // ---------------------------------------------------------------------------
@@ -168,33 +237,87 @@ function byTarget(p: Project, bindings: SignalBinding[]) {
   return { many: `${plural(bindings.length, 'signal binding')} in ${plural(counts.length, 'target')}`, each: counts.map(([name, n]) => `${name} ${n}`).join(', ') };
 }
 
-/** What would be set aside and what goes along, from one version of the project to the next. */
-export function changedBindings(before: Project, after: Project): { aside: SignalBinding[]; along: SignalBinding[] } {
-  if (before === after || !after.signalBindings?.length) return { aside: [], along: [] };
-  const was = new Map(bindingsInUse(before).map((b) => [b.id, b]));
-  const gone = new Set(setAside(before).map((x) => x.binding.id));
-  const isGone = new Set(setAside(after).map((x) => x.binding.id));
-  return {
-    aside: setAside(after).map((x) => x.binding).filter((b) => was.has(b.id) && !gone.has(b.id)),
-    along: bindingsInUse(after).filter((b) => !isGone.has(b.id) && was.has(b.id) && keyOf(was.get(b.id)!) !== keyOf(b)),
-  };
+/** Names that an edit takes the path from: each with the one it had, and those it can be moved to. */
+export interface Lost<R extends NameRecord = SignalBinding> { record: R; from?: SignalPath; to: Free[] }
+
+/** Where each name belongs, for whoever asks for all of them in two versions. */
+const placesAmong = (p: Project, all: readonly NameRecord[]) => {
+  const { on, off } = placeRecords(p, all);
+  return new Map<NameRecord, Place>([
+    ...[...on].flatMap(([key, records]) => records.map((r): [NameRecord, Place] => [r, { at: 'path', path: pathByKey(p, key)! }])),
+    ...off.map(({ record, place }): [NameRecord, Place] => [record, place]),
+  ]);
+};
+const placesOfBindings = once((p: Project) => placesAmong(p, bindingsInUse(p)));
+const placesOfVariables = once((p: Project) => placesAmong(p, p.mappings));
+const placeIn = (p: Project, r: NameRecord): Place => (r.target === undefined ? placesOfVariables : placesOfBindings)(p).get(r) ?? placeOf(p, r);
+
+/** Whether a name has its path no longer. `now` is the same record after the edit. */
+function lostBy<R extends NameRecord>(before: Project, after: Project, record: R, now: R): Lost<R> | undefined {
+  const was = placeIn(before, record);
+  if (was.at !== 'path') {
+    const aside = asideOf(after, now);
+    return aside && aside.reason !== 'unassigned' && !asideOf(before, record) ? { record: now, to: aside.to } : undefined;
+  }
+  // One that says no path is given the one it had, before the edit counts.
+  const { device, signalId, subscriptionId, frameId, port } = was.path;
+  const same = now.device === record.device && now.signalId === record.signalId && (now.subscriptionId === record.subscriptionId || now.subscriptionId === subscriptionId);
+  const fixed: R = now.frameId === undefined && !now.unassigned && same ? { ...now, device, signalId, ...(subscriptionId === undefined ? {} : { subscriptionId }), frameId, ...(port === undefined ? {} : { port }) } : now;
+  if (fixed.frameId === undefined ? !asideOf(after, fixed) : placeIn(after, fixed).at === 'path') return undefined;
+  return { record: now, from: was.path, to: asideOf(after, fixed)?.to ?? [] };
 }
 
-/** Those of a recorder whose path on the bus no longer carries the value. They stay attached, and ask for another path. */
-const offPath = once((p: Project): SignalBinding[] => bindingsInUse(p).filter((b) => {
-  const value = b.via === undefined ? undefined : valuesOf(p, b.device).get(keyOf(b));
-  return !!value && viaGone(p, b, value.row);
-}));
+export interface ChangedNames { aside: Lost[]; along: SignalBinding[]; variables: Lost<SoftwareMapping>[] }
+/** What an edit sets aside, with old and new paths side by side, and what goes along, from one version of the project to the next. */
+export function changedNames(before: Project, after: Project): ChangedNames {
+  return { ...changedOfTargets(before, after), variables: changedVariables(before, after) };
+}
+function changedOfTargets(before: Project, after: Project): Omit<ChangedNames, 'variables'> {
+  const out: Omit<ChangedNames, 'variables'> = { aside: [], along: [] };
+  if (before === after) return out;
+  const was = new Map(bindingsInUse(before).map((b) => [b.id, b]));
+  for (const b of bindingsInUse(after)) {
+    const old = was.get(b.id);
+    if (!old) continue;
+    const lost = lostBy(before, after, old, b);
+    if (lost) { out.aside.push(lost); continue; }
+    if (old === b) continue;
+    const [x, y] = [placeIn(before, old), placeIn(after, b)];
+    if (x.at === 'path' && y.at === 'path' ? x.path.key !== y.path.key : ofValue(old) !== ofValue(b)) out.along.push(b);
+  }
+  return out;
+}
+function changedVariables(before: Project, after: Project): Lost<SoftwareMapping>[] {
+  if (before === after) return [];
+  // A variable has no ID. One that the edit gave a source or a path has it beside what it said before.
+  const uid = (p: Project, m: SoftwareMapping) => deviceById(p, m.device)?.uid ?? m.device;
+  const at = (p: Project, m: SoftwareMapping, all = true) => JSON.stringify([uid(p, m), m.signalId, m.variable, ...(all ? [m.subscriptionId, m.frameId, m.port] : [])]);
+  const [exact, loose] = [new Map(after.mappings.map((m) => [at(after, m), m])), new Map(after.mappings.map((m) => [at(after, m, false), m]))];
+  return before.mappings.flatMap((m) => {
+    const now = exact.get(at(before, m)) ?? (m.frameId === undefined ? loose.get(at(before, m, false)) : undefined);
+    return (now && lostBy(before, after, m, now)) ?? [];
+  });
+}
+/** The signal bindings alone. */
+export function changedBindings(before: Project, after: Project): { aside: SignalBinding[]; along: SignalBinding[] } {
+  const { aside, along } = changedOfTargets(before, after);
+  return { aside: aside.map((x) => x.record), along };
+}
 
-/** The sentences for the preview of an edit. None where it touches no binding. */
+/** At most this many variables are named in a sentence. */
+const NAMED = 6;
+/** The sentences for the preview of an edit. None where it touches no name. */
 export function bindingEffect(before: Project, after: Project): string[] {
-  const { aside, along } = changedBindings(before, after);
+  const { aside: lost, along, variables } = changedNames(before, after);
+  const aside = lost.map((x) => x.record);
   const out: string[] = [];
   if (aside.length) { const x = byTarget(after, aside); out.push(`${x.many} will be set aside: ${x.each}. ${aside.length === 1 ? 'It is' : 'They are'} kept.`); }
   if (along.length) { const x = byTarget(after, along); out.push(`${x.many} ${along.length === 1 ? 'goes' : 'go'} along to the new place: ${x.each}.`); }
-  const had = new Set(before === after ? [] : offPath(before).map((b) => b.id));
-  const lost = before === after ? [] : offPath(after).filter((b) => !had.has(b.id));
-  if (lost.length) { const x = byTarget(after, lost); out.push(`${x.many} will lose the path ${lost.length === 1 ? 'it is' : 'they are'} recorded from: ${x.each}. ${lost.length === 1 ? 'It is' : 'They are'} kept, and ${lost.length === 1 ? 'asks' : 'ask'} for another path.`); }
+  if (variables.length) {
+    const names = variables.map(({ record: m }) => `${m.variable || m.simulation || 'one without a name'} of ${m.device}`);
+    const more = names.length - NAMED;
+    out.push(`${plural(names.length, 'software variable')} will be set aside: ${more > 1 ? `${names.slice(0, NAMED).join(', ')} and ${more} more` : list(names)}. ${names.length === 1 ? 'It is' : 'They are'} kept.`);
+  }
   return out;
 }
 
@@ -213,18 +336,35 @@ export function bindingsOfSignal(p: Project, id: string): string | undefined {
 const sourceIn = (subscriptionId: string) => subscriptionId.slice(0, subscriptionId.lastIndexOf('-'));
 
 /**
- * Where each of these finds its value at another LRU, by signal and by source. One whose value is not there, or has a
- * binding of its target already, is left out and stays set aside.
+ * Where each of these finds its path at another LRU, by signal, frame and port, and by source. A port has an ID of its LRU
+ * alone, so where that is another the frame has to come in at one port only. What another LRU sends is in other frames, so
+ * there it has to be the only one. One whose path is not there, or has a binding of its target already, is left out and
+ * stays set aside. One that nobody has assigned to a path finds its value, and is assigned there.
  */
-export function matchAt(p: Project, bindings: SignalBinding[], device: string): { id: string; to: ValueKey }[] {
-  const values = [...valuesOf(p, device).values()];
+export function matchAt(p: Project, bindings: SignalBinding[], device: string): { id: string; to: Value }[] {
+  const bySignal = new Map<string, Free[]>();
+  for (const v of placesOf(p, device).values()) { const own = bySignal.get(v.signalId); if (own) own.push(v); else bySignal.set(v.signalId, [v]); }
   const taken = new Set<string>();
   return bindings.flatMap((b) => {
-    const to = values.find((v) => v.signalId === b.signalId && (b.subscriptionId === undefined
+    let fit = (bySignal.get(b.signalId) ?? []).filter((v) => (b.subscriptionId === undefined
       ? v.subscriptionId === undefined
       : v.subscriptionId !== undefined && sourceIn(v.subscriptionId) === sourceIn(b.subscriptionId)));
-    if (!to || occupantOf(p, b, to) || taken.has(placeOf(b.target, to))) return [];
-    taken.add(placeOf(b.target, to));
+    if (b.frameId !== undefined) {
+      const frame = fit.filter((v) => v.frameId === b.frameId);
+      if (frame.length || b.subscriptionId !== undefined) fit = frame;
+      const port = fit.filter((v) => v.port === b.port);
+      if (port.length && b.subscriptionId !== undefined) fit = port;
+    }
+    const [to] = fit;
+    if (to && b.frameId === undefined && (b.unassigned || fit.length > 1)) {
+      const value = unpathed(to, b);
+      const key = `${b.target} ${keyOf(value)}`;
+      if (taken.has(key)) return [];
+      taken.add(key);
+      return [{ id: b.id, to: value }];
+    }
+    if (fit.length !== 1 || occupantOf(p, b, to) || taken.has(`${b.target} ${to.path.key}`)) return [];
+    taken.add(`${b.target} ${to.path.key}`);
     return [{ id: b.id, to }];
   });
 }

@@ -379,12 +379,11 @@ describe('the source of an input', () => {
     expect((await planCsv(example, file, { answers: { [key]: 'keep' } })).project).toBe(example);
     const taken = await planCsv(example, file, { answers: { [key]: 'take' } });
     expect(sources(taken.project, 'FCC-1')).toEqual([[right.id, fcc.inputs[0].id]]);
-    // The variables go along.
-    const { id } = keptDesign(taken.project).subscriptions.find((s) => s.messageId === right.id && s.device === example.devices.find((x) => x.id === 'FCC-1')!.uid)!;
-    expect(taken.project.mappings.filter((m) => m.device === 'FCC-1').map((m) => m.subscriptionId)).toEqual([id, id, id]);
+    // The variables stay with the source they were for.
+    expect(taken.project.mappings).toEqual(example.mappings);
     expect(taken.faults).toEqual([]);
   });
-  it('takes the variables along, also when the file has them for the source before', async () => {
+  it('leaves the variables with the source before, also when the file has them for it', async () => {
     const sheets = structuredClone(sheetsOf(example));
     const s = sheets.find((x) => x.name === 'Routing')!;
     const [lru, input, message] = ['LRU', 'Interface input', 'Message ID'].map((h) => s.columns.findIndex((c) => c.heading === h));
@@ -392,10 +391,10 @@ describe('the source of an input', () => {
     const files = await book(sheets);
     const got = plan(example, files, { answers: { [plan(example, files).conflicts[0].key]: 'take' } });
     expect(got.rows.filter((r) => r.state === 'out')).toEqual([]);
-    expect(texts(got).filter((x) => x === 'same: FCC-1 takes it from ADC-R now, and the variable goes along.')).toHaveLength(3);
+    expect(texts(got).filter((x) => x === 'same: FCC-1 takes it from ADC-R now. The variable stays with the source it was for, and is set aside.')).toHaveLength(3);
     const mine = (p: Project) => p.mappings.filter((m) => m.device === 'FCC-1').map((m) => m.variable);
     expect(mine(got.project)).toEqual(mine(example));
-    expect(got.project.mappings).toHaveLength(example.mappings.length);
+    expect(got.project.mappings).toEqual(example.mappings);
   });
   it('can change places with another without a question', async () => {
     const got = await back(example, (() => {

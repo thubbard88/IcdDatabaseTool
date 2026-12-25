@@ -302,8 +302,8 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
   );
 }
 
-/** What another source does to signal bindings, worked out by trying it. */
+/** What another source does to names, worked out by trying it. */
 function ChangedSource({ project, id, messageId }: { project: Project; id: string; messageId: string }) {
-  const after = useMemo(() => (project.signalBindings?.length ? editRecords(project, (d) => changeSource(d, id, messageId)).project : project), [project, id, messageId]);
+  const after = useMemo(() => editRecords(project, (d) => changeSource(d, id, messageId)).project, [project, id, messageId]);
   return <BindingEffect before={project} after={after} />;
 }

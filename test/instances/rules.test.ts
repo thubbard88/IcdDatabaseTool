@@ -4,7 +4,7 @@ import { instanceFindings } from '../../src/webview/lib/instances/findings';
 import { toInstances } from '../../src/webview/lib/instances/form';
 import { choosePublisher, pinInterface, publishDefinition, publishOutput, setValue, transmit, upgrade } from '../../src/webview/lib/instances/installations';
 import { addInterface, editDefinition, editInterface, release, removeRevision, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import { bindPaths, changeSource, subscribe, unsubscribe } from '../../src/webview/lib/instances/subscriptions';
+import { bindPaths, changeSource, subscribe } from '../../src/webview/lib/instances/subscriptions';
 import { effective, effectiveFrame } from '../../src/webview/lib/instances/values';
 import { done, giver, sampleDesign, threeAdcs, withConfiguration, withHardware } from './fixtures';
 
@@ -180,14 +180,14 @@ describe('inputs', () => {
     expect(subscribe(s.d, { messageId: s.messages[1], device: s.adcs[2], input: s.inputs[0] }).problems).toHaveLength(1);
     expect(subscribe(s.d, { messageId: s.sources[1], device: s.adcs[2] }).problems).toHaveLength(1);
   });
-  it('change their source, and the variable goes along', () => {
+  it('change their source, and the variable stays with the old one', () => {
     const d = structuredClone(s.d);
     const old = d.subscriptions.at(-2)!;
     d.mappings.push({ device: old.device, signalId: d.signals[0].id, variable: 'cfg', type: 'float32', requirement: '', subscriptionId: old.id });
     const now = done(changeSource(d, old.id, s.sources[1]));
-    expect(now.subscriptions.filter((x) => x.device === old.device)).toEqual([{ ...old, id: now.mappings[0].subscriptionId, messageId: s.sources[1] }]);
-    expect(now.mappings[0].subscriptionId).not.toBe(old.id);
-    expect(instanceFindings(done(unsubscribe(now, now.mappings[0].subscriptionId!))).filter((f) => f.rule === 'reference')).toHaveLength(1);
+    expect(now.subscriptions.filter((x) => x.device === old.device)).toEqual([{ ...old, id: expect.not.stringMatching(old.id), messageId: s.sources[1] }]);
+    expect(now.mappings).toEqual(d.mappings);
+    expect(instanceFindings(now).filter((f) => f.rule === 'reference')).toHaveLength(1);
   });
   it('can name their paths, and only ones that are wired', () => {
     const sub = s.d.subscriptions[0];

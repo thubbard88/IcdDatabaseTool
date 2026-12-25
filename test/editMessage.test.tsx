@@ -9,6 +9,7 @@ import { referenceProblems } from '../src/storage/validate';
 import { Shell } from '../src/webview/App';
 import { pendingItems } from '../src/webview/lib/changes';
 import { runChecks } from '../src/webview/lib/checks';
+import { variablesAside } from '../src/webview/lib/bindings/follow';
 import { NEW_SUBSYSTEM, addMessage, addSubsystem, addToMessage, deleteMessage, deleteSubsystem, messageForm, messageProblems, messageReferences, takeOut } from '../src/webview/lib/editMessage';
 import { remove } from '../src/webview/lib/removeRealization';
 import { nextId } from '../src/webview/lib/usedIds';
@@ -109,7 +110,7 @@ describe('the signals in a message', () => {
     expect(addToMessage(p, AIR, 'ICD-SIG-0614')).toBe(p);
   });
 
-  it('taking one out asks first, then takes it out of the frames and mappings too', () => {
+  it('taking one out asks first, then takes it out of the frames and sets its variables aside', () => {
     open(clean(), AIR);
     press('Change signals');
     press('Take [Calibrated Airspeed] out');
@@ -117,13 +118,17 @@ describe('the signals in a message', () => {
     expect(box.textContent).toContain('FCC-A, FCC-B and EICAS will no longer receive it');
     expect(box.textContent).toContain('CAN-A (ICD-PHY-0301-F1)');
     expect(box.textContent).toMatch(/A429-TX3, label 206 \(ICD-PHY-0302-F1\).*leaves the frame with no signals/);
-    expect(box.textContent).toContain('adc_in.cas_kt goes too');
+    expect(box.textContent).toContain('1 software variable will be set aside: adc_in.cas_kt of FCC-A. It is kept.');
     expect(store.dirty).toBe(false);
     press('Confirm');
     expect(store.edits).toBe(1);
     const p = store.project;
-    expect(JSON.stringify([p.messages, p.realizations, p.mappings])).not.toContain(CAS);
+    expect(JSON.stringify([p.messages, p.realizations])).not.toContain(CAS);
     expect(p.signals.some((s) => s.id === CAS)).toBe(true);
+    // No name is lost, and none is attached.
+    const names = (q: Project) => q.mappings.filter((m) => m.signalId === CAS).map((m) => m.variable);
+    expect(names(p)).toEqual(names(clean()));
+    expect(variablesAside(p).filter((x) => x.binding.signalId === CAS)).toHaveLength(names(p).length);
     // Nothing else moved.
     const fields = (q: Project) => q.realizations[0].frames[0].layout!.fields.filter((f) => f.signalId !== CAS);
     expect(fields(p)).toEqual(fields(clean()));

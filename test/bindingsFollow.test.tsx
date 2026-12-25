@@ -184,7 +184,7 @@ describe('replacing an LRU', () => {
 });
 
 describe('giving an input another source', () => {
-  it('carries the bindings, and says so before it is done', () => {
+  it('sets the names aside, says so before it is done, and moves none by itself', () => {
     const p = bound(redundantExample(), ['FCC-1', 'FCC-2']);
     const mine = () => bindings().filter((b) => b.device === uid(now.project, 'FCC-1')).map((b) => `${b.path} ${b.subscriptionId}`);
     open(p, 'devices', 'FCC-1');
@@ -193,10 +193,14 @@ describe('giving an input another source', () => {
     press(/^Change source of Air data 1/);
     const select = screen.getByLabelText(/^Source for /) as HTMLSelectElement;
     fireEvent.change(select, { target: { value: [...select.options].find((o) => o.value)!.value } });
-    expect(text()).toContain('6 signal bindings in 2 targets go along to the new place: Bench HIL 3, Desktop SIL 3.');
+    expect(text()).toContain(COUNTS(3));
+    expect(text()).toMatch(/3 software variables will be set aside: air_1\.\S+ of FCC-1, .* and air_1\.\S+ of FCC-1\. They are kept\./);
     press('Use this source');
-    expect(mine()).not.toEqual(before);
-    expect(mine().map((x) => x.split(' ')[0])).toEqual(before.map((x) => x.split(' ')[0]));
+    expect(mine()).toEqual(before);
+    const aside = setAside(now.project);
+    // The first source on offer has no bus to this LRU, so there is no path to move to yet.
+    expect(aside.map((x) => [x.reason, x.to.length])).toEqual(before.map(() => ['source-gone', 0]));
+    act(() => now.undo());
     expect(setAside(now.project)).toEqual([]);
   });
 });

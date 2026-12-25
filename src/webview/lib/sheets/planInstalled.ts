@@ -1,4 +1,3 @@
-import { carried } from '../bindings/follow';
 import { recordsBehind } from '../../../storage/records';
 import type { Bus, Frame, Message, Realization } from '../../model/types';
 import { same } from '../diff';
@@ -129,7 +128,6 @@ export class Inputs {
   private readonly pins: Map<string, { id: string; name: string }[]>;
   /** What the file says of the input of every other receiver. */
   private readonly said = new Set<string>();
-  private readonly ended: { from: string; to: Taken }[] = [];
   constructor(private readonly pl: Planner) {
     const d = recordsBehind(pl.q);
     this.subscriptions = new Map(d.subscriptions.map((s) => [`${s.messageId}|${s.device}`, s]));
@@ -164,20 +162,17 @@ export class Inputs {
   holder({ messageId, device, input }: Taken) {
     return input === undefined ? undefined : [...this.subscriptions.values()].find((s) => s.device === device && s.input === input && s.messageId !== messageId && !this.said.has(`${s.messageId}|${device}`));
   }
-  end(from: { id: string; messageId: string }, to: Taken) { this.ended.push({ from: from.id, to }); this.pl.instead.set(`${from.messageId}|${to.device}`, to.messageId); }
+  end(from: { messageId: string }, to: Taken) { this.pl.instead.set(`${from.messageId}|${to.device}`, to.messageId); }
   take(xs: Taken[]) { for (const x of xs) this.pl.later.inputs.set(`${x.messageId}|${x.device}`, x); }
 
-  /** Once the roles are in. The variables of a source that another one takes the place of go along, as on the screens. */
+  /** Once the roles are in. The names of a source that another one takes the place of stay with it, as on the screens. */
   apply() {
     const { inputs, outputs } = this.pl.later;
     if (!inputs.size && !outputs.size) return;
-    const moved = new Map<string, string>();
     this.pl.change((next) => {
       for (const m of next.messages) if (outputs.has(m.id)) { const x = outputs.get(m.id); if (x === undefined) delete m.output; else m.output = x; }
       for (const s of next.subscriptions) { const x = inputs.get(`${s.messageId}|${s.device}`); if (!x) continue; if (x.input === undefined) delete s.input; else s.input = x.input; }
-      for (const { from, to } of this.ended) { const s = next.subscriptions.find((x) => x.messageId === to.messageId && x.device === to.device); if (!s) continue; moved.set(from, s.id); for (const m of next.mappings) if (m.subscriptionId === from) m.subscriptionId = s.id; }
     });
-    this.pl.q = carried(this.pl.q, { subscriptions: moved });
   }
 }
 

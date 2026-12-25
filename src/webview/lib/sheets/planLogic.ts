@@ -5,6 +5,7 @@ import { diagramFor } from '../busEdit';
 import { addDefinition, editDefinition, publish, subscribe, unsubscribe, type RoleCellId } from '../designEdits';
 import { same } from '../diff';
 import { explicitMembership, subsystemId } from '../editMessage';
+import { subscriptionId } from '../instances/form';
 import { changeProblems, fixedFor, fixedIn, formOf, replaceSignal, SPEC } from '../editSignal';
 import { bracketed, isNumeric, plainName } from '../newSignal';
 import { busByName, messageById, signalById } from '../lookup';
@@ -580,12 +581,12 @@ export function software(pl: Planner) {
       if ('problem' in m) { pl.out(r, shown, m.problem); continue; }
       source = gone ? from : subscription.get(`${m.is}|${uid.get(l.is)}`);
       const instead = source === undefined && !gone ? pl.instead.get(`${m.is}|${uid.get(l.is)}`) : undefined;
-      // The row is of the time before the other source, and its variable went along. The file can have a row for the other source as well, which then says it.
+      // The row is of the time before the other source, and its variable stays with that. The file can have a row for the other source as well, which then says it.
       if (instead !== undefined) {
-        source = subscription.get(`${instead}|${uid.get(l.is)}`);
+        source = subscriptionId(m.is, uid.get(l.is)!);
         const now = pl.sender(instead).replace(', from ', '') || instead;
         if (pl.all('software').some((x) => x !== r && pl.text(x, 'sourceId') === instead && plainName(pl.text(x, 'lru') ?? '') === plainName(l.is) && (pl.text(x, 'signalId') === s.is || plainName(pl.text(x, 'signal') ?? '') === plainName(pl.text(r, 'signal') ?? '')))) { pl.out(r, shown, `${l.is} takes it from ${now} now, and the file has a row for that.`); continue; }
-        r.details.push({ text: `${l.is} takes it from ${now} now, and the variable goes along.` });
+        r.details.push({ text: `${l.is} takes it from ${now} now. The variable stays with the source it was for, and is set aside.` });
       }
       if (source === undefined) { pl.out(r, shown, `${l.is} does not receive ${from}, so it cannot be the source of a variable.`); continue; }
       old = mine.find((x) => x.m.subscriptionId === source) ?? mine.find((x) => x.m.subscriptionId === undefined && x.m.frameId === undefined && x.m.variable === pl.text(r, 'variable'));

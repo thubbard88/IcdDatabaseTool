@@ -1,5 +1,6 @@
 import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
 import { NUMBERS, type Numbers } from '../newNumbers';
+import { placeOf } from './paths';
 import { allTargets, byId, isBuiltIn, BUILT_IN_TARGETS, tidied, type IntegrationKey } from './data';
 
 /**
@@ -126,32 +127,43 @@ export function renameBindings(p: Project, renames: Renames) {
 
 export type Many = { project: Project; done: number; refused?: string };
 
-/** Each to another value, keeping its ID. One whose new value has a binding of its target is left as it is. */
-export function moveBindings(p: Project, moves: { id: string; to: { device: string; signalId: string; subscriptionId?: string } }[]): Many {
+/** What says where a binding belongs. */
+type At = Pick<SignalBinding, 'device' | 'signalId' | 'subscriptionId' | 'frameId' | 'port' | 'unassigned' | 'via'>;
+const atOf = ({ device, signalId, subscriptionId, frameId, port, unassigned, via }: At) => ({ device, signalId, subscriptionId, frameId, port, unassigned, via });
+/** Whether a binding is where another is to go. One that says no path is where the design says it belongs. */
+function isAt(p: Project, x: SignalBinding, to: At): boolean {
+  if (x.device !== to.device || x.signalId !== to.signalId || x.subscriptionId !== to.subscriptionId) return false;
+  if (to.frameId === undefined) return x.frameId === undefined && !x.unassigned;
+  const place = x.frameId === undefined ? placeOf(p, x) : undefined;
+  const at = place?.at === 'path' ? place.path : x;
+  return at.frameId === to.frameId && at.port === to.port;
+}
+
+/** Each to another path, keeping its ID. One whose new path has a binding of its target is left as it is. */
+export function moveBindings(p: Project, moves: { id: string; to: Omit<At, 'via'> }[]): Many {
   let project = p;
   let done = 0;
   let refused: string | undefined;
-  for (const { id, to: { device, signalId, subscriptionId } } of moves) {
+  for (const { id, to } of moves) {
     const b = project.signalBindings?.find((x) => x.id === id);
-    if (b && project.signalBindings!.some((x) => x.id !== id && x.target === b.target && x.device === device && x.signalId === signalId && x.subscriptionId === subscriptionId)) {
+    if (b && project.signalBindings!.some((x) => x.id !== id && x.target === b.target && isAt(p, x, to))) {
       refused = 'Another binding of this target is there already.';
       continue;
     }
-    const made = changeBinding(project, id, { device, signalId, subscriptionId });
+    const made = changeBinding(project, id, atOf(to));
     if (made.refused !== undefined) refused = made.refused;
     else { project = made.project; done += 1; }
   }
   return { project, done, ...(refused ? { refused } : {}) };
 }
 
-/** The one takes the place of the other: each gets the value of the other. */
+/** The one takes the place of the other: each gets the path of the other. */
 export function swapBindings(p: Project, id: string, other: string): Many {
   const [a, b] = [id, other].map((x) => p.signalBindings?.find((y) => y.id === x));
   if (!a || !b) return { project: p, done: 0, refused: gone('signal binding') };
-  const place = ({ device, signalId, subscriptionId }: SignalBinding) => ({ device, signalId, subscriptionId });
-  const first = changeBinding(p, a.id, place(b));
+  const first = changeBinding(p, a.id, atOf(b));
   if (first.refused !== undefined) return { project: p, done: 0, refused: first.refused };
-  const second = changeBinding(first.project, b.id, place(a));
+  const second = changeBinding(first.project, b.id, atOf(a));
   return second.refused !== undefined ? { project: p, done: 0, refused: second.refused } : { project: second.project, done: 2 };
 }
 

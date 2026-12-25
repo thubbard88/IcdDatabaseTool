@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { stored } from '../src/storage/names';
+import { named, stored } from '../src/storage/names';
 import { keptToShow } from '../src/storage/records';
 import { markChanges } from '../src/webview/lib/people';
 import { endVisit } from '../src/webview/lib/intros';
@@ -15,7 +15,7 @@ import { withIntegration } from './integrationFixture';
 const was = process.env.TZ;
 beforeEach(() => { localStorage.clear(); endVisit(); });
 afterEach(() => { cleanup(); process.env.TZ = was; });
-const page = () => render(<ProjectProvider initial={withIntegration(stored(sampleProject()))}><Software /></ProjectProvider>);
+const page = () => render(<ProjectProvider initial={named(withIntegration(stored(sampleProject())))}><Software /></ProjectProvider>);
 
 describe('the page of signal bindings', () => {
   it('has a short introduction, whole on the first visit and folded to one sentence after that', () => {
@@ -33,7 +33,7 @@ describe('the page of signal bindings', () => {
     process.env.TZ = 'America/Los_Angeles';
     const bound = withIntegration(stored(sampleProject()));
     const marked = markChanges(keptToShow({ ...bound, signalBindings: [] }), keptToShow(bound), 'Ann', '2026-12-25T03:30:00.000Z');
-    render(<ProjectProvider initial={{ ...bound, lastChanged: marked.lastChanged }}><Software /></ProjectProvider>);
+    render(<ProjectProvider initial={{ ...named(bound), lastChanged: marked.lastChanged }}><Software /></ProjectProvider>);
     fireEvent.click(screen.getAllByText('ADAHRS_L_CAS')[0]);
     expect(screen.getByText(/^Last saved by Ann/).textContent).toContain('2026-12-24 19:30');
   });

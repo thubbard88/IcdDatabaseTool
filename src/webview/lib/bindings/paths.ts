@@ -1,10 +1,11 @@
 import { recordsBehind } from '../../../storage/records';
-import type { Device, Project } from '../../model/types';
+import type { Device, Message, Project } from '../../model/types';
 import { pathsTo, sendsBy, sentBy, takesBy } from '../connections';
-import { devicesWith, realizationsOf } from '../lookup';
+import { devicesWith, messagesAt, realizationsOf, roleOf } from '../lookup';
 import { once } from '../once';
 import { endpointsOf, portLabel, receives, sends, wiringFaults, type Endpoint } from '../ports';
 import { withBusTypes } from '../protocols';
+import { subscriptionOf, takesOpen } from '../sources';
 import { carriersOf, portId } from './resolve/routes';
 import { idOf, keyOf, valuesOfDevice, type Value } from './resolve/values';
 
@@ -50,9 +51,9 @@ export interface ValuePaths { value: Value; paths: SignalPath[] }
 export const pathKey = (at: PathAt): string =>
   JSON.stringify([at.device, at.signalId, at.subscriptionId ?? '', at.frameId, (at.subscriptionId && at.port) || '']);
 
-function pathsOf(p: Project, v: Value): SignalPath[] {
+function pathsOf(p: Project, v: { lru: string; device: Device; signalId: string; subscription?: string; messages: Pick<Message, 'id'>[] }): SignalPath[] {
   const out = new Map<string, SignalPath>();
-  const signalId = v.signal.id;
+  const { signalId } = v;
   const at = { device: v.lru, signalId, ...(v.subscription === undefined ? {} : { subscriptionId: v.subscription }) };
   const add = (path: Omit<SignalPath, 'key' | 'device' | 'signalId' | 'subscriptionId'>) => {
     const made = { ...at, ...path };
@@ -101,7 +102,7 @@ function ofLru(project: Project, lru: string): OfLru | undefined {
   const all = known(p);
   let own = all.get(device);
   if (!own) {
-    const values = withBusTypes(p.busTypes, () => valuesOfDevice(p, device).map((value) => ({ value, paths: pathsOf(p, value) })));
+    const values = withBusTypes(p.busTypes, () => valuesOfDevice(p, device).map((value) => ({ value, paths: pathsOf(p, { ...value, signalId: value.signal.id }) })));
     own = { values, bySignal: new Map(), byValue: new Map(), byKey: new Map() };
     for (const x of values) {
       const same = own.bySignal.get(x.value.signal.id);
@@ -123,6 +124,28 @@ export function pathsOfValue(p: Project, value: { device: string; signalId: stri
   const device = devices(p).get(value.device);
   return (device && own?.byValue.get(keyOf(idOf(device), value.signalId, value.subscriptionId))?.paths) || [];
 }
+
+/**
+ * The paths of the value that a message brings an LRU, or takes from it, looked for by themselves: mappingFor asks for
+ * them, and the values are worked out with it. For a signal that is sent they are those of all its messages.
+ */
+export function pathsByMessage(project: Project, lru: string, signalId: string, messageId: string): SignalPath[] {
+  const { p } = read(project);
+  const device = devices(p).get(lru);
+  if (!device) return [];
+  const sent = roleOf(p, messageId, device.id) === 'P';
+  const subscription = sent ? undefined : subscriptionOf(p, messageId, device.id);
+  if (!sent && subscription === undefined) return [];
+  const all = byMessage(p);
+  const key = keyOf(idOf(device), signalId, subscription);
+  let own = all.get(key);
+  if (!own) {
+    const messages = sent ? messagesAt(p, device.id).filter((m) => m.signalIds.includes(signalId) && roleOf(p, m.id, device.id) === 'P') : [{ id: messageId }];
+    all.set(key, own = withBusTypes(p.busTypes, () => pathsOf(p, { lru: idOf(device), device, signalId, subscription, messages })));
+  }
+  return own;
+}
+const byMessage = once((_p: Project) => new Map<string, SignalPath[]>());
 
 /** Every value of every LRU with its paths, in the order of the project. */
 export const pathsOfProject = (p: Project): ValuePaths[] => (devices(p), whole(p).values);
@@ -202,13 +225,12 @@ function missingOf(p: Project, v: Value, paths: SignalPath[]): (Missing & { tran
 
 /**
  * The paths that a record without one could belong to: those of its LRU, signal and source, and those that are missing
- * there. A variable that names no source is for whoever shows it today (mappingFor in sources.ts), which can be a value
- * that is received. For such a variable the record has to be one of the project.
+ * there. A variable that names no source can be for a value that is received as well (takesOpen in sources.ts).
  */
 function choicesFor(project: Project, record: NameRecord, signalId: string): { choices: SignalPath[]; missing: (Missing & { transmission: string })[] } {
   const values = ofLru(project, record.device)?.bySignal.get(signalId) ?? [];
   const mine = record.target === undefined && record.subscriptionId === undefined
-    ? values.filter((x) => x.value.row.mapping && !x.value.row.mapping.subscriptionId)
+    ? values.filter((x) => x.value.messages.some((m) => takesOpen(project, x.value.device.id, signalId, m.id)))
     : values.filter((x) => x.value.subscription === record.subscriptionId);
   const { p } = read(project);
   return { choices: mine.flatMap((x) => x.paths), missing: withBusTypes(p.busTypes, () => mine.flatMap((x) => missingOf(p, x.value, x.paths))) };

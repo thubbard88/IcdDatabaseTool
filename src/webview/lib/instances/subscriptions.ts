@@ -40,16 +40,17 @@ const sourceName = (d: InstanceDesign, messageId: string) => { const m = message
  * Before a device gets another source of a signal, a variable that names none is written down as that of the source it
  * was for. Otherwise it would go to the new one when the old one ends. One that several messages share is kept for each.
  * What the device publishes itself keeps its variable, which is for no source. Gives those that were written down.
+ * `also` are signals of a source that ends in the same edit.
  */
-export function nameSources(next: InstanceDesign, device: string, messageId: string): SourceMapping[] {
+export function nameSources(next: InstanceDesign, device: string, messageId: string, also: string[] = []): SourceMapping[] {
   const written: SourceMapping[] = [];
   const definitionOf = (id: string) => { const m = messageOf(next, id)!; return next.definitions.find((x) => x.revisions.some((r) => r.id === m.definition))!.id; };
-  const coming = signalsOf(next, messageId);
+  const coming = [...signalsOf(next, messageId), ...also];
   const own = next.messages.filter((m) => m.publisher === device || m.publishersToSettle?.includes(device)).flatMap((m) => signalsOf(next, m.id));
   const mine = next.subscriptions.filter((s) => s.device === device);
   next.mappings = next.mappings.flatMap((x) => {
-    // One with a path and no source is for what the device sends, and stays so.
-    if (x.device !== device || x.subscriptionId !== undefined || x.frameId !== undefined || !coming.includes(x.signalId) || own.includes(x.signalId)) return [x];
+    // One with a path and no source is for what the device sends, and stays so. One that nobody has assigned is for no source.
+    if (x.device !== device || x.subscriptionId !== undefined || x.frameId !== undefined || x.unassigned || !coming.includes(x.signalId) || own.includes(x.signalId)) return [x];
     const named = new Set(next.mappings.flatMap((y) => (y.device === device && y.signalId === x.signalId && y.subscriptionId !== undefined ? [y.subscriptionId] : [])));
     const was = mine.filter((s) => signalsOf(next, s.messageId).includes(x.signalId) && !named.has(s.id));
     const definitions = was.map((s) => definitionOf(s.messageId));
@@ -93,7 +94,11 @@ function leftOver(d: InstanceDesign, old: Subscription): Note[] {
   return left.length ? [{ kind: 'choose', device: old.device, record: old.id, text: `${deviceName(d, old.device)} no longer reads ${sourceName(d, old.messageId)}. These variables stay without a source: ${listed(d, left)}.` }] : [];
 }
 
-/** Takes the same input from another source. That is another subscription, and the variables of the old one go along. Its paths do not: they are of the old source. */
+/**
+ * Takes the same input from another source. That is another subscription. The variables of the old one stay with it, path
+ * and all, and are set aside: a person gives them to the new source. One that names no source is written down as that of
+ * the old one, or it would be shown for the new one by itself.
+ */
 export const changeSource = (d: InstanceDesign, id: string, messageId: string): Edited => edit(d, (next, notes) => {
   const at = next.subscriptions.findIndex((s) => s.id === id);
   if (at < 0) return [`There is no subscription ${id}.`];
@@ -103,14 +108,10 @@ export const changeSource = (d: InstanceDesign, id: string, messageId: string): 
   const problems = subscriptionProblems(next, x, id);
   if (problems.length) return problems;
   const now = made(x);
-  const brings = signalsOf(next, messageId);
-  const others = next.subscriptions.filter((s) => s.device === old.device && s.id !== id).flatMap((s) => signalsOf(next, s.messageId));
-  // With no other source of a signal, a variable that names none goes along by itself.
-  if (brings.some((signal) => others.includes(signal))) nameSources(next, old.device, messageId);
+  nameSources(next, old.device, messageId, signalsOf(next, old.messageId));
   next.subscriptions[at] = now;
-  for (const m of next.mappings) if (m.subscriptionId === id) m.subscriptionId = now.id;
-  const lost = next.mappings.filter((m) => m.device === old.device && (m.subscriptionId === now.id || (m.subscriptionId === undefined && signalsOf(next, old.messageId).includes(m.signalId) && !others.includes(m.signalId))) && !brings.includes(m.signalId));
-  if (lost.length) notes.push({ kind: 'choose', device: old.device, record: now.id, text: `${sourceName(next, messageId)} does not bring what these variables of ${deviceName(next, old.device)} hold: ${listed(next, lost)}. They stay.` });
+  const left = variablesOf(next, id);
+  if (left.length) notes.push({ kind: 'choose', device: old.device, record: now.id, text: `${deviceName(next, old.device)} takes ${sourceName(next, messageId)} in place of ${sourceName(next, old.messageId)}. These variables stay with the old source and are set aside: ${listed(next, left)}. Give them to the new one where they are for it.` });
 });
 
 /** Names the paths that count for a receiver. Without any, the wiring decides again. */
