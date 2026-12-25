@@ -309,7 +309,7 @@ try {
   await click('button', 'AirData_Status on CAN-A');
   await shot('1-review');
   await click('a', 'Compare rates: [Calibrated Airspeed] to FCC-A');
-  await has('Opened from review');
+  await has('Opened from Checks');
   done('finding opens the timing of that signal and receiver');
   await until('rate box', () => ui(`return type('Frame rate', '100')`));
   // Sending more often does not shorten the delay by itself: the receiver has to look more often too.
@@ -318,7 +318,7 @@ try {
   await shot('2-timing');
   await click('button', 'Apply');
   await has('Resolved:');
-  await click('nav a', 'Frame layout');
+  await click('.studio-tabs nav a', 'Messages');
   await has('Payload map');
   await shot('3-frame');
   const file = path.join(ws, 'icd/definitions/ICD-DEF-0142/R1.json');
@@ -332,9 +332,9 @@ try {
   const mark = JSON.parse(fs.readFileSync(path.join(ws, 'icd/definitions/ICD-DEF-0142/R1.json'), 'utf8')).changed;
   if (mark?.by !== 'Smoke Test') throw new Error('Save did not record who made the change');
   done('Save records the name from the setting');
-  await click('button', 'Back to review');
+  await click('button', 'Back to Checks');
   await has('Resolved: the checks no longer find a problem with AirData_Status on CAN-A');
-  done('Back to review shows the finding resolved');
+  done('Back to Checks shows the finding resolved');
   await shot('4-back');
   await win.run('window.beforeReload = true'); await win.send('Page.reload');
   const w2 = await until('window after reload', async () => { const t = (await targets()).find((x) => x.type === 'page' && x.url.includes('workbench')); return t && connect(t); });
