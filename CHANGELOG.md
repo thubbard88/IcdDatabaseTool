@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- **A tab that stays open after VS Code restarts its extensions says that it is cut off**, takes no more edits, and opens the project again with every unsaved edit. Before, it looked alive, Save stayed at Saving… and what was edited in it was lost. A save that has no answer after 20 seconds now says so.
+
 ## 0.0.25
 
 - **Import and export has a page of its own**, one button away from Baselines, Signals, Messages, Devices and Buses. It lists every file that can go in or out, and starts it or leads to where it is made. The exports that were on Baselines and export are there now, and that screen is called Baselines.
