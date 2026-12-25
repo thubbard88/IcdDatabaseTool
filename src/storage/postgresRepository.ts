@@ -1,7 +1,7 @@
 import type { StoredProject } from './storedProject';
 import { saysPath, tidied } from '../model/integration';
 import { checkFormat } from './jsonFiles';
-import { RECORD_PARTS, tell, workingCopy } from './acts';
+import { RECORD_PARTS, tell, tooLong, workingCopy } from './acts';
 import { ActRefused, asGoverned, editsIn, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
@@ -426,6 +426,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     if (edits && !standing.mayEdit) throw new Error(`Nothing was written. This project is governed, and the account "${this.options.user}" has no right to edit it. Your edits are still in the workbench.`);
     const bad = unstorable(acts.map((a): Part => ({ name: a.kind === 'commit' ? `The commit ${a.record.rev}` : a.kind === 'decide' ? 'The accepted warning' : a.kind === 'release' ? 'The release' : 'The approval', kind: 'value', value: JSON.stringify(a) })), {});
     if (bad) throw new Error(`Nothing was written. ${bad} holds a character that a PostgreSQL database cannot store (NUL, or half of a two-part character). Remove it and save again.`);
+    for (const a of acts) { const long = tooLong(a, held.content.committed); if (long) throw new Error(`Nothing was written. ${long}`); }
     await c.query('savepoint before');
     try {
       // Before the acts: whoever wrote the edits of a commit is an author of it, and not of the next one.

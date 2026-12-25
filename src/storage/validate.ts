@@ -204,7 +204,7 @@ const releaseOf = (snapshot: Check) => obj({ label: key, state: oneOf('Released'
 });
 /** A release keeps the form it was made in. */
 const [inInstances, before] = [releaseOf(check('any', (v, path, out) => instanceDesign(v, path, out))), releaseOf(design)];
-// The server makes releases itself, so what it asks for does not matter.
+// Not told by data alone, so the server asks for one of RELEASES.
 COLLECTIONS.baselines = list(check('any', (v, path, out) => (isObj(v) && typeof v.format === 'number' && v.format >= 4 ? inInstances : before)(v, path, out)));
 
 /* ---------- Format 4: shared definitions, and an instance for each LRU that publishes one ---------- */
@@ -242,6 +242,8 @@ const atWill = (k: string) => isOptional(k) || k === 'unplaced';
 const partsWhere = (keep: (k: string) => boolean) => Object.fromEntries(INSTANCE_KEYS.filter(keep).map((k) => [k, RECORD_COLLECTIONS[k] ?? COLLECTIONS[k]]));
 const instanceDesign: Check = obj(partsWhere((k) => !atWill(k)), partsWhere(atWill));
 RECORD_COLLECTIONS.committed = instanceDesign;
+/** What a release has to look like, as data: one made in format 4 or later, and one from before. */
+export const RELEASES: Record<'now' | 'before', Shape> = { now: releaseOf(instanceDesign).shape, before: before.shape };
 
 /* ---------- Library packages: docs/design/supplier-libraries.md ---------- */
 

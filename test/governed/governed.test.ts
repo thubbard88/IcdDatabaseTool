@@ -134,7 +134,7 @@ describe.skipIf(!hasReal)('a governed project', () => {
   it('refuses a commit that is not on the newest, or whose checksum is not that of the design', async () => {
     const empty = Object.fromEntries(['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'subscriptions', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes'].map((k) => [k, []]));
     const design = JSON.stringify(empty);
-    const good = { id: 'x', rev: 'x', message: 'x', format: FORM, design: checksum(empty) };
+    const good = { id: 'x', rev: 'x', message: 'x', format: FORM, changes: [], design: checksum(empty) };
     expect(await call('ann', 'commit', p, 7, JSON.stringify(good), design)).toMatchObject({ ok: false, why: 'Someone else committed first.' });
     expect(await call('ann', 'commit', p, 1, JSON.stringify({ ...good, design: checksum({}) }), design)).toMatchObject({ ok: false, why: expect.stringContaining('another checksum') });
     expect(await call('ann', 'commit', p, 1, null, null)).toMatchObject({ ok: false });
@@ -176,7 +176,7 @@ describe.skipIf(!hasReal)('a governed project', () => {
       const [{ value }] = await s.server.sql(`select value from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [p]);
       const was = (await state()).checksum;
       await commit('ann', 'c2');
-      expect(await call('ann', 'commit', p, (await state()).commit_no, JSON.stringify({ id: 'back', rev: 'back', format: FORM, message: 'back', design: was }), JSON.stringify(value))).toMatchObject({ ok: true });
+      expect(await call('ann', 'commit', p, (await state()).commit_no, JSON.stringify({ id: 'back', rev: 'back', format: FORM, message: 'back', changes: [{ path: ['signals'] }], design: was }), JSON.stringify(value))).toMatchObject({ ok: true });
       expect((await state()).checksum).toBe(was);
       expect(await release('max', '2.4')).toMatchObject({ ok: false, why: 'These approvals are missing: Systems, Safety.' });
     });

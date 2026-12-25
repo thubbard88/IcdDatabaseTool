@@ -22,7 +22,7 @@ describe.skipIf(!hasReal)('a governed project', () => {
   let name: string;
   const as = (x: string) => s.as(x);
   const designNow = async () => (await s.server.sql(`select value from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [p]))[0].value as { signals: object[] };
-  const recordOf = (design: unknown, more: object = {}) => ({ id: 'x1', rev: 'x1', format: FORM, message: 'm', design: checksum(design), ...more });
+  const recordOf = (design: unknown, more: object = {}) => ({ id: 'x1', rev: 'x1', format: FORM, message: 'm', changes: [], design: checksum(design), ...more });
   const touch = (who: Who, project = p) => s.attempt(who, `update icd_workbench.signals set data = data where project_id = $1 and position = (select min(position) from icd_workbench.signals where project_id = $1)`, [project]);
   const verify = async () => (await s.rows('manager', 'select icd_governed.verify($1) as x', [p])).map((r) => r.x as string);
   const verifyAll = async (project: number) => (await s.rows('manager', 'select icd_governed.verify($1) as x', [project])).map((r) => r.x as string);
@@ -184,7 +184,8 @@ describe.skipIf(!hasReal)('a governed project', () => {
   it('takes nothing that would keep everybody from opening it', async () => {
     const design = await designNow();
     const send = (record: string, content = JSON.stringify(design)) => s.call('ann', 'commit', p, 1, record, content);
-    const text = JSON.stringify(recordOf(design));
+    const { changes: _none, ...record } = recordOf(design);
+    const text = JSON.stringify(record);
     for (const more of ['"format":1e400', '"format":99', '"changes":[{"path":["a"],"before":1e400}]', '"id":"x2"', '"changes":[null]', '"parents":[null]']) expect([more, (await send(text.replace(/}$/, `,${more}}`))).ok]).toEqual([more, false]);
     for (const signals of [[null], [{}], [{ ...design.signals[0], type: 'text' }], [{ ...design.signals[0], id: '' }]]) {
       const odd = { ...design, signals };

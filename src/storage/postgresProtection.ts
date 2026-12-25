@@ -1,9 +1,9 @@
-import { RECORD_PARTS } from './acts';
+import { LIMITS, RECORD_PARTS, said } from './acts';
 import { isOptional, STORED_KEYS } from './checked';
 import { INTEGRATION_FORMAT } from './integrationFiles';
 import { FORM } from './names';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
-import { INSTANCE_KEYS, shapeOf, VALIDATION } from './validate';
+import { INSTANCE_KEYS, RELEASES, shapeOf, VALIDATION } from './validate';
 
 /**
  * The protection of governed projects (docs/design/governed-projects.md), as
@@ -45,10 +45,20 @@ const SHAPES = once({
   tables: Object.fromEntries(Object.entries(TABLES).map(([k, { table, form }]) => [k, { table, form }])),
   parts: Object.fromEntries([...new Set([...STORED_KEYS, ...Object.keys(TABLES)])].filter((k) => k !== 'baselines').map((k) => [k, shapeOf(k)])),
   integration: { target: listed('targets'), signalBinding: listed('signalBindings'), configuration: listed('configurations') },
-  validation: VALIDATION,
+  validation: VALIDATION, releases: RELEASES,
 });
 /** The tables of today, made beside those that are there. */
 const REFERENCE = STEPS.join('\n').replaceAll(SCHEMA, 'icd_expected');
+
+/** Whether the part `x` of a project can be read, and whether the row `x` of a table can, which holds the collection `t.key` in the form `t.form`. */
+const PART_READS = `case x.kind when 'value' then known -> 'parts' -> x.name is null and x.value::text is json with unique keys or icd_governed.readable(x.value, known -> 'parts' -> x.name)
+          else x.kind is not distinct from known -> 'tables' -> x.name ->> 'form' end`;
+const ROW_READS = `icd_governed.readable(case t.form when 'map' then json_build_object(x.record, x.data) when 'revised' then json_build_array(json_build_object('id', x.data -> 'of', 'revisions', json_build_array(x.data -> 'revision'))) else json_build_array(x.data) end, known -> 'parts' -> t.key)`;
+const INTEGRATION_READS = `case x.kind
+        when 'format' then coalesce(x.data ->> 'format' ~ '^[1-9][0-9]{0,8}$' and json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::integer <= ${INTEGRATION_FORMAT}, false)
+        else known -> 'integration' -> x.kind is null or x.data ->> 'id' is not distinct from x.id and icd_governed.readable(x.data, known -> 'integration' -> x.kind) end`;
+/** What a refusal is called within the functions. */
+const REFUSED = 'ICD01';
 
 /** Form 1. As with the tables (postgresTables.ts), a form that a database holds already is never edited: the next one is one more entry below. */
 const FORM_1 = String.raw`-- Before anything is changed: whether this can be done here.
@@ -132,6 +142,21 @@ create table icd_governed.events (
   primary key (project_id, number)
 );
 create unique index on icd_governed.events (project_id, lower(data ->> 'label')) where data ->> 'action' = 'release';
+
+-- What was refused to somebody with a right in the project. Beside the events and not among them: an event needs the project to itself until
+-- the transaction ends, and whoever may do nothing could so keep everybody waiting. So nothing here refers to another table either. Rows
+-- are only ever added. As they are in no sum, a change by an administrator does not show.
+create table icd_governed.refused (
+  project_id bigint not null,
+  number bigint generated always as identity primary key,
+  at text not null,
+  login text not null,
+  login_id bigint not null,
+  signed_in text,
+  tried text not null,
+  why text not null
+);
+create index on icd_governed.refused (project_id, number);
 
 -- Who wrote to the working copy, until a commit holds all that is in it. One that leaves edits out leaves their authors here.
 create table icd_governed.contributors (
@@ -273,7 +298,7 @@ create function icd_governed.look(t text) returns text language sql immutable se
   select lower(normalize(regexp_replace(btrim(t), ' +', ' ', 'g'), NFKC))
 $$;
 create function icd_governed.are_roles(roles text[]) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
-  select coalesce(cardinality(roles), 0) > 0 and not exists (select from unnest(roles) r where not icd_governed.visible(r)) and (select count(distinct icd_governed.look(r)) from unnest(roles) r) = cardinality(roles)
+  select coalesce(cardinality(roles), 0) > 0 and cardinality(roles) <= ${LIMITS.roles} and not exists (select from unnest(roles) r where not icd_governed.visible(r) or length(r) > ${LIMITS.name}) and (select count(distinct icd_governed.look(r)) from unnest(roles) r) = cardinality(roles)
 $$;
 
 -- A record with the account that is signed in and the time of the server, whatever it said itself.
@@ -305,6 +330,35 @@ begin
     whole := whole || ',' || to_json(t.name)::text || ':' || part::text;
   end loop;
   return ('{' || substr(whole, 2) || '}')::json;
+end $$;
+
+-- An LRU that is in the working copy twice. The workbench cannot tell which of the two is meant, and opens nothing.
+create function icd_governed.twice(p bigint) returns text language sql stable set search_path = pg_catalog, pg_temp as $$
+  select data ->> 'id' from icd_workbench.devices where project_id = p group by data ->> 'id' having count(*) > 1 limit 1
+$$;
+
+-- The first thing in a project that the workbench could not read, in words, or null. A record of an ordinary project can have been written
+-- by anybody, and once the project is governed nobody could take it out again.
+create function icd_governed.unreadable(p bigint) returns text language plpgsql stable set search_path = pg_catalog, pg_temp as $$
+declare
+  known jsonb := icd_governed.shapes();
+  t record;
+  bad text;
+begin
+  select format('the part "%s" of the project', x.name) into bad from icd_workbench.project_parts x where x.project_id = p and not ${PART_READS} limit 1;
+  if bad is not null then return bad; end if;
+  for t in select k.key, k.value ->> 'table' as held, k.value ->> 'form' as form from jsonb_each(known -> 'tables') k order by k.key loop
+    -- The name of a release is in its row twice. A place far out would leave no room before it for the next one.
+    execute format($q$select x.record from icd_workbench.%I x cross join (select $2 as key, $3 as form) t cross join (select $4 as known) k where x.project_id = $1
+      and not (abs(x.position) < 1e15 and case when t.key = 'baselines' then x.record is not distinct from x.data ->> 'label'
+        and icd_governed.readable(x.data, known -> 'releases' -> case when json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::numeric >= 4 then 'now' else 'before' end) else ${ROW_READS} end) order by x.record limit 1$q$, t.held)
+      into bad using p, t.key, t.form, known;
+    if bad is not null then return format('the row "%s" of the table %s', bad, t.held); end if;
+  end loop;
+  select format('the row "%s" of the table integration_records', x.id) into bad from icd_workbench.integration_records x where x.project_id = p and not ${INTEGRATION_READS} limit 1;
+  if bad is not null then return bad; end if;
+  bad := icd_governed.twice(p);
+  return case when bad is not null then format('the LRU "%s", which is there twice, in the table devices', bad) end;
 end $$;
 
 -- What the functions below share. Nobody but they may use these ---------------------------------
@@ -340,11 +394,17 @@ begin
   return s.events;
 end $$;
 
--- An error would undo the record of the attempt, so a refusal is an answer.
-create function icd_governed.refuse(p bigint, tried text, why text) returns json language plpgsql set search_path = pg_catalog, pg_temp as $$
+-- Ends an act. What it did is undone, and with it the lock on the project, so that a refusal holds nobody up. See refused_act().
+create function icd_governed.refuse(why text) returns void language plpgsql set search_path = pg_catalog, pg_temp as $$
 begin
-  perform icd_governed.record(p, 'refused', json_build_object('tried', tried, 'why', why));
-  return json_build_object('ok', false, 'why', case when icd_governed.may(p, 'read') then why else 'There is no such project for this account.' end);
+  raise exception using errcode = '${REFUSED}', message = why;
+end $$;
+-- An error would undo the record of the attempt, so a refusal is an answer.
+create function icd_governed.refused_act(p bigint, what text, reason text) returns json language plpgsql set search_path = pg_catalog, pg_temp as $$
+begin
+  insert into icd_governed.refused (project_id, at, login, login_id, signed_in, tried, why)
+    select p, to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), rolname, oid::bigint, system_user, what, reason from pg_catalog.pg_roles where rolname = session_user;
+  return json_build_object('ok', false, 'why', case when icd_governed.may(p, 'read') then reason else 'There is no such project for this account.' end);
 end $$;
 
 create function icd_governed.put_part(p bigint, part text, v json) returns void language sql set search_path = pg_catalog, pg_temp as $$
@@ -445,187 +505,253 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
 $$;
 
 -- What people do ---------------------------------------------------------------------------------
+-- Each looks at the right first, before it locks the project, and once more when it has it: the right can have gone while it waited.
+-- What it takes is limited in size, as it stays for good. The limits are far from what people write (src/storage/acts.ts).
 
 create function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
-  s icd_governed.projects := icd_governed.enter(p);
+  s icd_governed.projects;
   why text;
   now_sum text;
+  was json;
   who json;
   shape jsonb := icd_governed.shapes() -> 'parts' -> 'history' -> 'list';
 begin
-  if s.project_id is null then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
-  if not icd_governed.may(p, 'edit') then return icd_governed.refuse(p, 'commit', 'This account may not edit.'); end if;
-  now_sum := icd_governed.checksum(content);
-  why := case
-    when made_on is distinct from s.commit_no then 'Someone else committed first.'
-    when not icd_governed.is_design(content) then 'There is no design to commit.'
-    when not icd_governed.readable(history_record, shape) or coalesce(history_record ->> 'id', '') = '' or json_typeof(history_record -> 'format') is distinct from 'number' or (history_record ->> 'format')::numeric <> ${FORM} then 'The commit is not one that ICD Workbench can read. It needs an ID, a label, a message and the form ${FORM}.'
-    when history_record ->> 'design' is distinct from now_sum then 'The commit names another checksum than the design has.'
-    when exists (select from icd_workbench.history h where h.project_id = p and h.record = history_record ->> 'id') then 'There is a commit with this ID.'
+  if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
+  if not icd_governed.may(p, 'edit') then return icd_governed.refused_act(p, 'commit', 'This account may not edit.'); end if;
+  begin
+    s := icd_governed.enter(p);
+    select value into was from icd_workbench.project_parts where project_id = p and name = 'committed';
+    why := case
+      when s.project_id is null or not icd_governed.may(p, 'edit') then 'This account may not edit.'
+      when made_on is distinct from s.commit_no then 'Someone else committed first.'
+      when length(content::text) > ${LIMITS.design} then 'The design is larger than a governed project takes.'
+      when length(history_record ->> 'message') > ${LIMITS.message} then 'The message of a commit can have ${said(LIMITS.message)} characters.'
+      when greatest(length(history_record ->> 'id'), length(history_record ->> 'rev')) > ${LIMITS.name} then 'The ID and the label of a commit can have ${said(LIMITS.name)} characters.'
+      when length(history_record::text) > ${LIMITS.changes} + ${LIMITS.changesTimes} * (length(content::text) + length(was::text)) then 'The commit says far more about its changes than the design holds.'
+      when not icd_governed.is_design(content) then 'There is no design to commit.'
+      when not icd_governed.readable(history_record, shape) or coalesce(history_record ->> 'id', '') = '' or json_typeof(history_record -> 'format') is distinct from 'number' or (history_record ->> 'format')::numeric <> ${FORM} then 'The commit is not one that ICD Workbench can read. It needs an ID, a label, a message and the form ${FORM}.'
+    end;
+    if why is not null then perform icd_governed.refuse(why); end if;
+    now_sum := icd_governed.checksum(content);
+    why := case
+      when history_record ->> 'design' is distinct from now_sum then 'The commit names another checksum than the design has.'
+      -- Whether the list is right is not worked out here. The workbench does that, and warns.
+      when history_record -> 'changes' is null or json_array_length(history_record -> 'changes') = 0 and now_sum <> s.checksum then 'The commit does not say what it changed.'
+      when exists (select from icd_workbench.history h where h.project_id = p and h.record = history_record ->> 'id') then 'There is a commit with this ID.'
+    end;
+    if why is not null then perform icd_governed.refuse(why); end if;
+    history_record := icd_governed.signed(history_record, 'author', 'date');
+    insert into icd_workbench.history (project_id, record, position, data)
+      select p, history_record ->> 'id', coalesce(min(position), 0) - 1, history_record from icd_workbench.history where project_id = p;
+    perform icd_governed.put_part(p, 'committed', content);
+    select json_agg(json_build_object('login', login, 'loginId', id) order by id) into who from (select login::text, login_id::bigint as id from icd_governed.contributors where project_id = p
+      union select rolname::text, oid::bigint from pg_catalog.pg_roles where rolname = session_user) c;
+    -- Whoever wrote something that this commit leaves out is an author of a later one. Nobody can add to them meanwhile: see wrote().
+    if exists (select from icd_governed.contributors where project_id = p) and icd_governed.checksum(icd_governed.working(p)) = now_sum then
+      delete from icd_governed.contributors where project_id = p;
+    end if;
+    update icd_governed.projects set commit_no = commit_no + 1, revision = history_record ->> 'rev', checksum = now_sum where project_id = p;
+    return json_build_object('ok', true, 'event', icd_governed.record(p, 'commit', json_build_object('commit', s.commit_no + 1, 'id', history_record ->> 'id',
+      'revision', history_record ->> 'rev', 'before', s.checksum, 'after', now_sum, 'authors', who, 'seal', icd_governed.sum_of(history_record::text))));
+  exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'commit', sqlerrm);
   end;
-  if why is not null then return icd_governed.refuse(p, 'commit', why); end if;
-  history_record := icd_governed.signed(history_record, 'author', 'date');
-  insert into icd_workbench.history (project_id, record, position, data)
-    select p, history_record ->> 'id', coalesce(min(position), 0) - 1, history_record from icd_workbench.history where project_id = p;
-  perform icd_governed.put_part(p, 'committed', content);
-  select json_agg(json_build_object('login', login, 'loginId', id) order by id) into who from (select login::text, login_id::bigint as id from icd_governed.contributors where project_id = p
-    union select rolname::text, oid::bigint from pg_catalog.pg_roles where rolname = session_user) c;
-  -- Whoever wrote something that this commit leaves out is an author of a later one. Nobody can add to them meanwhile: see wrote().
-  if exists (select from icd_governed.contributors where project_id = p) and icd_governed.checksum(icd_governed.working(p)) = now_sum then
-    delete from icd_governed.contributors where project_id = p;
-  end if;
-  update icd_governed.projects set commit_no = commit_no + 1, revision = history_record ->> 'rev', checksum = now_sum where project_id = p;
-  return json_build_object('ok', true, 'event', icd_governed.record(p, 'commit', json_build_object('commit', s.commit_no + 1, 'id', history_record ->> 'id',
-    'revision', history_record ->> 'rev', 'before', s.checksum, 'after', now_sum, 'authors', who, 'seal', icd_governed.sum_of(history_record::text))));
 end $$;
 
 create function icd_governed.approve(p bigint, seen_commit integer, seen_checksum text, seen_policy integer, seen_decisions integer, as_role text) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
-  s icd_governed.projects := icd_governed.enter(p);
-  wrong text := (select string_agg(x, ' ') from icd_governed.problems(p) x);
+  s icd_governed.projects;
+  wrong text;
   why text;
 begin
-  if s.project_id is null then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
-  why := case
-    when not icd_governed.may(p, 'review', as_role) then 'This account may not give this approval.'
-    when wrong is not null then 'The database is not set up safely: ' || wrong
-    when as_role is null or as_role <> all (s.required) then 'This approval is not asked for.'
-    when seen_commit is distinct from s.commit_no or seen_checksum is distinct from s.checksum then 'The committed design is not the one that was reviewed.'
-    when seen_policy is distinct from s.policy_no then 'The rules for approvals changed.'
-    when seen_decisions is distinct from s.decisions_no then 'The accepted warnings changed.'
-    when not s.self_approval and icd_governed.is_author(p, (select oid from pg_catalog.pg_roles where rolname = session_user)) then 'Nobody approves their own work in this project.'
-    when exists (select from icd_governed.counting(p) c where c.role = as_role) then 'This approval was given already.'
+  if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
+  if not icd_governed.may(p, 'review', as_role) then return icd_governed.refused_act(p, 'approve', 'This account may not give this approval.'); end if;
+  begin
+    s := icd_governed.enter(p);
+    wrong := (select string_agg(x, ' ') from icd_governed.problems(p) x);
+    why := case
+      when s.project_id is null or not icd_governed.may(p, 'review', as_role) then 'This account may not give this approval.'
+      when wrong is not null then 'The database is not set up safely: ' || wrong
+      when as_role is null or as_role <> all (s.required) then 'This approval is not asked for.'
+      when seen_commit is distinct from s.commit_no or seen_checksum is distinct from s.checksum then 'The committed design is not the one that was reviewed.'
+      when seen_policy is distinct from s.policy_no then 'The rules for approvals changed.'
+      when seen_decisions is distinct from s.decisions_no then 'The accepted warnings changed.'
+      when not s.self_approval and icd_governed.is_author(p, (select oid from pg_catalog.pg_roles where rolname = session_user)) then 'Nobody approves their own work in this project.'
+      when exists (select from icd_governed.counting(p) c where c.role = as_role) then 'This approval was given already.'
+    end;
+    if why is not null then perform icd_governed.refuse(why); end if;
+    return json_build_object('ok', true, 'event', icd_governed.record(p, 'approve', json_build_object('role', as_role, 'commit', s.commit_no, 'revision', s.revision,
+      'checksum', s.checksum, 'policy', s.policy_no, 'decisions', s.decisions_no)));
+  exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'approve', sqlerrm);
   end;
-  if why is not null then return icd_governed.refuse(p, 'approve', why); end if;
-  return json_build_object('ok', true, 'event', icd_governed.record(p, 'approve', json_build_object('role', as_role, 'commit', s.commit_no, 'revision', s.revision,
-    'checksum', s.checksum, 'policy', s.policy_no, 'decisions', s.decisions_no)));
 end $$;
 
 -- By whoever gave it, or by a manager.
 create function icd_governed.revoke_approval(p bigint, approval bigint, reason text) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
-  s icd_governed.projects := icd_governed.enter(p);
+  s icd_governed.projects;
   given icd_governed.events;
   why text;
 begin
-  if s.project_id is null then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
+  if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
+  -- An event never changes, so it is the same after the lock.
   select * into given from icd_governed.events e where e.project_id = p and e.number = approval and e.action = 'approve';
-  why := case
-    when not (icd_governed.may(p, 'manage') or coalesce(given.login = session_user and icd_governed.may(p, 'review', given.data ->> 'role'), false)) then 'This account may not revoke this approval.'
-    when given.number is null then 'There is no such approval.'
-    when coalesce(btrim(reason), '') = '' then 'Give a reason.'
-    when exists (select from icd_governed.events r where r.project_id = p and r.action = 'revoke' and (r.data ->> 'approval')::bigint = approval) then 'It is revoked already.'
+  if not (icd_governed.may(p, 'manage') or coalesce(given.login = session_user and icd_governed.may(p, 'review', given.data ->> 'role'), false)) then
+    return icd_governed.refused_act(p, 'revoke', 'This account may not revoke this approval.');
+  end if;
+  begin
+    s := icd_governed.enter(p);
+    why := case
+      when s.project_id is null or not (icd_governed.may(p, 'manage') or coalesce(given.login = session_user and icd_governed.may(p, 'review', given.data ->> 'role'), false)) then 'This account may not revoke this approval.'
+      when given.number is null then 'There is no such approval.'
+      when coalesce(btrim(reason), '') = '' then 'Give a reason.'
+      when length(reason) > ${LIMITS.reason} then 'A reason can have ${said(LIMITS.reason)} characters.'
+      when exists (select from icd_governed.events r where r.project_id = p and r.action = 'revoke' and (r.data ->> 'approval')::bigint = approval) then 'It is revoked already.'
+    end;
+    if why is not null then perform icd_governed.refuse(why); end if;
+    return json_build_object('ok', true, 'event', icd_governed.record(p, 'revoke', json_build_object('approval', approval, 'reason', reason)));
+  exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'revoke', sqlerrm);
   end;
-  if why is not null then return icd_governed.refuse(p, 'revoke', why); end if;
-  return json_build_object('ok', true, 'event', icd_governed.record(p, 'revoke', json_build_object('approval', approval, 'reason', reason)));
 end $$;
 
 -- The content comes from the database and not from the caller. What the checks found is what the caller says: the server cannot run them.
 create function icd_governed.release(p bigint, seen_commit integer, seen_checksum text, seen_policy integer, release_label text, validation json, generator text, next_label text default null) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
-  s icd_governed.projects := icd_governed.enter(p);
-  wrong text := (select string_agg(x, ' ') from icd_governed.problems(p) x);
+  s icd_governed.projects;
+  wrong text;
   why text;
   missing text;
   content json;
   body json;
 begin
-  if s.project_id is null then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
-  if not icd_governed.may(p, 'release') then return icd_governed.refuse(p, 'release', 'This account may not release.'); end if;
-  release_label := btrim(release_label);
-  select value into content from icd_workbench.project_parts where project_id = p and name = 'committed';
-  select string_agg(r, ', ') into missing from unnest(s.required) r where r not in (select c.role from icd_governed.counting(p) c);
-  why := case
-    when wrong is not null then 'The database is not set up safely: ' || wrong
-    when seen_commit is distinct from s.commit_no or seen_checksum is distinct from s.checksum then 'The committed design is not the one that was looked at.'
-    when seen_policy is distinct from s.policy_no then 'The rules for approvals changed.'
-    when missing is not null then 'These approvals are missing: ' || missing || '.'
-    when not icd_governed.visible(release_label) then 'Give the release a label, without characters that cannot be seen.'
-    when not icd_governed.readable(validation, icd_governed.shapes() -> 'validation') or generator is null then 'Say what the checks found, and which program made the release.'
-    when exists (select from json_array_elements(coalesce(validation -> 'decisions', '[]')) x where not exists (select from icd_workbench.dispositions d where d.project_id = p and d.record = x ->> 'finding')) then 'What the checks found names a warning that nobody accepted.'
-    when exists (select from icd_workbench.baselines b where b.project_id = p and icd_governed.look(b.record) = icd_governed.look(release_label)) then 'This label was used before.'
-    when icd_governed.checksum(content) is distinct from s.checksum then 'The committed design was changed without a commit.'
+  if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
+  if not icd_governed.may(p, 'release') then return icd_governed.refused_act(p, 'release', 'This account may not release.'); end if;
+  begin
+    s := icd_governed.enter(p);
+    wrong := (select string_agg(x, ' ') from icd_governed.problems(p) x);
+    release_label := btrim(release_label);
+    select value into content from icd_workbench.project_parts where project_id = p and name = 'committed';
+    select string_agg(r, ', ') into missing from unnest(s.required) r where r not in (select c.role from icd_governed.counting(p) c);
+    why := case
+      when s.project_id is null or not icd_governed.may(p, 'release') then 'This account may not release.'
+      when wrong is not null then 'The database is not set up safely: ' || wrong
+      when seen_commit is distinct from s.commit_no or seen_checksum is distinct from s.checksum then 'The committed design is not the one that was looked at.'
+      when seen_policy is distinct from s.policy_no then 'The rules for approvals changed.'
+      when missing is not null then 'These approvals are missing: ' || missing || '.'
+      when greatest(length(release_label), length(next_label)) > ${LIMITS.name} then 'The label of a release can have ${said(LIMITS.name)} characters.'
+      when not icd_governed.visible(release_label) then 'Give the release a label, without characters that cannot be seen.'
+      when not icd_governed.readable(validation, icd_governed.shapes() -> 'validation') or generator is null then 'Say what the checks found, and which program made the release.'
+      when length(generator) > ${LIMITS.name} or length((validation::jsonb - 'decisions')::text) > ${LIMITS.record}
+        or (select count(*) > count(distinct x ->> 'finding') from json_array_elements(coalesce(validation -> 'decisions', '[]')) x) then 'What the checks found is longer than a release takes.'
+      when exists (select from json_array_elements(coalesce(validation -> 'decisions', '[]')) x where not exists (select from icd_workbench.dispositions d where d.project_id = p and d.record = x ->> 'finding')) then 'What the checks found names a warning that nobody accepted.'
+      when exists (select from icd_workbench.baselines b where b.project_id = p and icd_governed.look(b.record) = icd_governed.look(release_label)) then 'This label was used before.'
+      when icd_governed.checksum(content) is distinct from s.checksum then 'The committed design was changed without a commit.'
+    end;
+    if why is not null then perform icd_governed.refuse(why); end if;
+    -- The accepted warnings as they are recorded, with who accepted them, and not as the caller has them.
+    select json_object_agg(key, case when key = 'decisions' then (select coalesce(json_agg(d.data order by x.n), '[]') from json_array_elements(validation -> 'decisions') with ordinality x (value, n)
+        join icd_workbench.dispositions d on d.project_id = p and d.record = x.value ->> 'finding' and d.copy = 0) else value end order by place) into validation from json_each(validation) with ordinality v (key, value, place);
+    select row_to_json(x) into body from (select release_label as label, ${FORM} as format, 'Released' as state, to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as date,
+      release_label || '-' || s.revision || '-' || left(s.checksum, 12) as id, s.revision as revision, session_user as actor, s.checksum as checksum, release.generator as generator, release.validation as validation,
+      json_build_object('given', (select json_agg(json_build_object('role', c.role, 'name', c.data ->> 'login', 'date', c.data ->> 'at', 'revision', s.revision, 'checksum', s.checksum, 'event', c.number)) from icd_governed.counting(p) c), 'missing', '[]'::json) as approvals,
+      content as snapshot) x;
+    insert into icd_workbench.baselines (project_id, record, position, data) select p, release_label, coalesce(min(position), 0) - 1, body from icd_workbench.baselines where project_id = p;
+    perform icd_governed.put_part(p, 'baseline', to_json(release_label));
+    perform icd_governed.put_part(p, 'baselineLabel', to_json('Baseline ' || release_label || ' + working copy'));
+    if next_label <> '' then perform icd_governed.put_part(p, 'nextRelease', to_json(next_label)); end if;
+    return json_build_object('ok', true, 'event', icd_governed.record(p, 'release', json_build_object('label', release_label, 'commit', s.commit_no, 'revision', s.revision, 'checksum', s.checksum,
+      'policy', s.policy_no, 'decisions', s.decisions_no, 'approvals', (select json_agg(c.number) from icd_governed.counting(p) c), 'seal', icd_governed.sum_of(body::text))));
+  exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'release', sqlerrm);
   end;
-  if why is not null then return icd_governed.refuse(p, 'release', why); end if;
-  -- The accepted warnings as they are recorded, with who accepted them, and not as the caller has them.
-  select json_object_agg(key, case when key = 'decisions' then (select coalesce(json_agg(d.data order by x.n), '[]') from json_array_elements(validation -> 'decisions') with ordinality x (value, n)
-      join icd_workbench.dispositions d on d.project_id = p and d.record = x.value ->> 'finding' and d.copy = 0) else value end order by place) into validation from json_each(validation) with ordinality v (key, value, place);
-  select row_to_json(x) into body from (select release_label as label, ${FORM} as format, 'Released' as state, to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as date,
-    release_label || '-' || s.revision || '-' || left(s.checksum, 12) as id, s.revision as revision, session_user as actor, s.checksum as checksum, release.generator as generator, release.validation as validation,
-    json_build_object('given', (select json_agg(json_build_object('role', c.role, 'name', c.data ->> 'login', 'date', c.data ->> 'at', 'revision', s.revision, 'checksum', s.checksum, 'event', c.number)) from icd_governed.counting(p) c), 'missing', '[]'::json) as approvals,
-    content as snapshot) x;
-  insert into icd_workbench.baselines (project_id, record, position, data) select p, release_label, coalesce(min(position), 0) - 1, body from icd_workbench.baselines where project_id = p;
-  perform icd_governed.put_part(p, 'baseline', to_json(release_label));
-  perform icd_governed.put_part(p, 'baselineLabel', to_json('Baseline ' || release_label || ' + working copy'));
-  if next_label <> '' then perform icd_governed.put_part(p, 'nextRelease', to_json(next_label)); end if;
-  return json_build_object('ok', true, 'event', icd_governed.record(p, 'release', json_build_object('label', release_label, 'commit', s.commit_no, 'revision', s.revision, 'checksum', s.checksum,
-    'policy', s.policy_no, 'decisions', s.decisions_no, 'approvals', (select json_agg(c.number) from icd_governed.counting(p) c), 'seal', icd_governed.sum_of(body::text))));
 end $$;
 
 -- Accepts a warning, or takes that back when "decision" is null.
 create function icd_governed.decide(p bigint, about text, decision json, reason text) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
-  s icd_governed.projects := icd_governed.enter(p);
+  s icd_governed.projects;
   was json;
+  why text;
 begin
   if json_typeof(decision) = 'null' then decision := null; end if;
-  if s.project_id is null then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
-  if not icd_governed.may(p, 'edit') then return icd_governed.refuse(p, 'decide', 'This account may not edit.'); end if;
-  if coalesce(about, '') = '' or coalesce(btrim(reason), '') = '' or decision is not null and (not icd_governed.readable(decision, icd_governed.shapes() -> 'parts' -> 'dispositions' -> 'list') or (decision ->> 'finding') is distinct from about) then return icd_governed.refuse(p, 'decide', 'Say what is decided, and why.'); end if;
-  if decision is not null then decision := icd_governed.signed(decision, 'reviewer', 'date'); end if;
-  delete from icd_workbench.dispositions d where d.project_id = p and d.record = about returning d.data into was;
-  if decision is not null then
-    insert into icd_workbench.dispositions (project_id, record, position, data) select p, about, coalesce(max(position), 0) + 1, decision from icd_workbench.dispositions where project_id = p;
-  end if;
-  update icd_governed.projects set decisions_no = decisions_no + 1 where project_id = p;
-  return json_build_object('ok', true, 'event', icd_governed.record(p, 'decide', json_build_object('decisions', s.decisions_no + 1, 'about', about, 'before', was, 'after', decision, 'reason', reason)));
+  if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
+  if not icd_governed.may(p, 'edit') then return icd_governed.refused_act(p, 'decide', 'This account may not edit.'); end if;
+  begin
+    s := icd_governed.enter(p);
+    why := case
+      when s.project_id is null or not icd_governed.may(p, 'edit') then 'This account may not edit.'
+      when length(reason) > ${LIMITS.reason} then 'A reason can have ${said(LIMITS.reason)} characters.'
+      when length(decision::text) > ${LIMITS.record} then 'What is said about the warning is longer than a governed project takes.'
+      when coalesce(about, '') = '' or coalesce(btrim(reason), '') = '' or decision is not null and (not icd_governed.readable(decision, icd_governed.shapes() -> 'parts' -> 'dispositions' -> 'list') or (decision ->> 'finding') is distinct from about) then 'Say what is decided, and why.'
+    end;
+    if why is not null then perform icd_governed.refuse(why); end if;
+    if decision is not null then decision := icd_governed.signed(decision, 'reviewer', 'date'); end if;
+    delete from icd_workbench.dispositions d where d.project_id = p and d.record = about returning d.data into was;
+    if was is null and decision is null then perform icd_governed.refuse('This warning is not accepted.'); end if;
+    if decision is not null then
+      insert into icd_workbench.dispositions (project_id, record, position, data) select p, about, coalesce(max(position), 0) + 1, decision from icd_workbench.dispositions where project_id = p;
+    end if;
+    update icd_governed.projects set decisions_no = decisions_no + 1 where project_id = p;
+    return json_build_object('ok', true, 'event', icd_governed.record(p, 'decide', json_build_object('decisions', s.decisions_no + 1, 'about', about, 'before', was, 'after', decision, 'reason', reason)));
+  exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'decide', sqlerrm);
+  end;
 end $$;
 
 create function icd_governed.set_policy(p bigint, roles text[], allow_self boolean, reason text) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
-  s icd_governed.projects := icd_governed.enter(p);
+  s icd_governed.projects;
+  why text;
 begin
-  if s.project_id is null then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
-  if not icd_governed.may(p, 'manage') then return icd_governed.refuse(p, 'policy', 'This account may not change the rules.'); end if;
-  if not icd_governed.are_roles(roles) or allow_self is null or coalesce(btrim(reason), '') = '' then
-    return icd_governed.refuse(p, 'policy', 'Name at least one approval, each by another name and without characters that cannot be seen, and give a reason.');
-  end if;
-  update icd_governed.projects set policy_no = policy_no + 1, required = roles, self_approval = allow_self where project_id = p;
-  perform icd_governed.put_part(p, 'approvals', to_json(roles));
-  return json_build_object('ok', true, 'event', icd_governed.record(p, 'policy', json_build_object('policy', s.policy_no + 1, 'required', roles, 'selfApproval', allow_self,
-    'before', json_build_object('required', s.required, 'selfApproval', s.self_approval), 'reason', reason)));
+  if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
+  if not icd_governed.may(p, 'manage') then return icd_governed.refused_act(p, 'policy', 'This account may not change the rules.'); end if;
+  begin
+    s := icd_governed.enter(p);
+    why := case
+      when s.project_id is null or not icd_governed.may(p, 'manage') then 'This account may not change the rules.'
+      when length(reason) > ${LIMITS.reason} then 'A reason can have ${said(LIMITS.reason)} characters.'
+      when not icd_governed.are_roles(roles) or allow_self is null or coalesce(btrim(reason), '') = '' then 'Name at least one approval and at most ${LIMITS.roles}, each by another name of at most ${said(LIMITS.name)} characters and without characters that cannot be seen, and give a reason.'
+    end;
+    if why is not null then perform icd_governed.refuse(why); end if;
+    update icd_governed.projects set policy_no = policy_no + 1, required = roles, self_approval = allow_self where project_id = p;
+    perform icd_governed.put_part(p, 'approvals', to_json(roles));
+    return json_build_object('ok', true, 'event', icd_governed.record(p, 'policy', json_build_object('policy', s.policy_no + 1, 'required', roles, 'selfApproval', allow_self,
+      'before', json_build_object('required', s.required, 'selfApproval', s.self_approval), 'reason', reason)));
+  exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'policy', sqlerrm);
+  end;
 end $$;
 
 create function icd_governed.set_right(p bigint, who name, wanted text, as_role text, give boolean, reason text) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
-  s icd_governed.projects := icd_governed.enter(p);
+  s icd_governed.projects;
   a pg_catalog.pg_roles;
+  why text;
 begin
-  if s.project_id is null then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
-  if not icd_governed.may(p, 'manage') then return icd_governed.refuse(p, 'right', 'This account may not give or take rights.'); end if;
-  as_role := coalesce(as_role, '');
-  select * into a from pg_catalog.pg_roles r where r.rolname = who;
-  if give is null or coalesce(btrim(reason), '') = '' or wanted is null or wanted not in ('read', 'edit', 'review', 'release', 'manage') or (wanted = 'review') <> (as_role <> '') then
-    return icd_governed.refuse(p, 'right', 'Say which right, and why.');
-  end if;
-  if give and (a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid)) then
-    return icd_governed.refuse(p, 'right', 'This account cannot have rights here.');
-  end if;
-  if not give and wanted = 'manage' and not exists (select from icd_governed.rights r join pg_catalog.pg_roles x on x.oid = r.login_id and x.rolname = r.login
-    where r.project_id = p and r.what = 'manage' and r.login <> who and x.rolcanlogin and coalesce(x.rolvaliduntil > now(), true) and not icd_governed.above(x.oid)) then
-    return icd_governed.refuse(p, 'right', 'A governed project needs a project manager. Give someone else that right first.');
-  end if;
-  delete from icd_governed.rights r where r.project_id = p and r.login = who and r.what = wanted and r.role = as_role;
-  if give then insert into icd_governed.rights values (p, who, a.oid, wanted, as_role); end if;
-  return json_build_object('ok', true, 'event', icd_governed.record(p, 'right', json_build_object('to', who, 'toId', a.oid::bigint, 'right', wanted, 'role', as_role, 'given', give, 'reason', reason)));
+  if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
+  if not icd_governed.may(p, 'manage') then return icd_governed.refused_act(p, 'right', 'This account may not give or take rights.'); end if;
+  begin
+    s := icd_governed.enter(p);
+    as_role := coalesce(as_role, '');
+    select * into a from pg_catalog.pg_roles r where r.rolname = who;
+    why := case
+      when s.project_id is null or not icd_governed.may(p, 'manage') then 'This account may not give or take rights.'
+      when length(reason) > ${LIMITS.reason} then 'A reason can have ${said(LIMITS.reason)} characters.'
+      when who is null or give is null or coalesce(btrim(reason), '') = '' or wanted is null or wanted not in ('read', 'edit', 'review', 'release', 'manage') or (wanted = 'review') <> (as_role <> '') or length(as_role) > ${LIMITS.name} then 'Say which right, and why.'
+      when give and (a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid)) then 'This account cannot have rights here.'
+      when not give and wanted = 'manage' and not exists (select from icd_governed.rights r join pg_catalog.pg_roles x on x.oid = r.login_id and x.rolname = r.login
+        where r.project_id = p and r.what = 'manage' and r.login <> who and x.rolcanlogin and coalesce(x.rolvaliduntil > now(), true) and not icd_governed.above(x.oid)) then 'A governed project needs a project manager. Give someone else that right first.'
+    end;
+    if why is not null then perform icd_governed.refuse(why); end if;
+    delete from icd_governed.rights r where r.project_id = p and r.login = who and r.what = wanted and r.role = as_role;
+    if give then insert into icd_governed.rights values (p, who, a.oid, wanted, as_role); end if;
+    return json_build_object('ok', true, 'event', icd_governed.record(p, 'right', json_build_object('to', who, 'toId', a.oid::bigint, 'right', wanted, 'role', as_role, 'given', give, 'reason', reason)));
+  exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'right', sqlerrm);
+  end;
 end $$;
 
 -- For the administrator: moves a project over. What was recorded before is sealed as it is, and marked as not verified.
@@ -634,6 +760,7 @@ language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   content json;
   a pg_catalog.pg_roles;
+  bad text;
 begin
   -- With an older view of the data than the lock gives, somebody's last change would be missing in what is sealed.
   if current_setting('transaction_isolation') <> 'read committed' then raise exception 'Run this in a transaction with the isolation level "read committed".'; end if;
@@ -645,6 +772,9 @@ begin
     or exists (select from jsonb_array_elements_text(icd_governed.shapes() -> 'needed') k where not exists (select from icd_workbench.project_parts where project_id = p and name = k)) then
     raise exception 'This project is of an older form, or was not stored by this version. Open it in ICD Workbench and save it first.';
   end if;
+  -- Of a record that cannot be read nobody could open the project, and nobody could take it out any more.
+  bad := icd_governed.unreadable(p);
+  if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
   if not icd_governed.are_roles(roles) or allow_self is null or coalesce(btrim(reason), '') = '' then raise exception 'Name at least one approval, say whether people may approve their own work, and give a reason.'; end if;
   select * into a from pg_catalog.pg_roles r where r.rolname = manager;
   if a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid) then raise exception 'The account % cannot be the project manager: it does not exist, cannot sign in, or is above the rules.', manager; end if;
@@ -672,7 +802,11 @@ end $$;
 create function icd_governed.standing(project_name text) returns json
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select json_build_object('format', (select format from icd_governed.meta), 'project', s.project_id, 'events', s.events, 'commit', s.commit_no, 'policy', s.policy_no, 'decisions', s.decisions_no,
-    'mayEdit', icd_governed.may(s.project_id, 'edit'),
+    'mayEdit', icd_governed.may(s.project_id, 'edit'), 'account', session_user, 'required', s.required, 'selfApproval', s.self_approval,
+    'rights', (select coalesce(json_agg(json_build_object('right', r.what, 'role', r.role) order by r.what, r.role), '[]') from icd_governed.rights r where r.project_id = s.project_id and r.login = session_user and icd_governed.may(s.project_id, r.what, r.role)),
+    'releases', (select count(*) from icd_governed.events e where e.project_id = s.project_id and e.action = 'release'),
+    -- Those from before the project was governed. They never count.
+    'earlier', (select coalesce(json_agg(a.data order by a.position, a.record, a.copy), '[]') from icd_workbench.approval_records a where a.project_id = s.project_id),
     'approvals', (select coalesce(json_agg(json_build_object('event', e.number, 'role', e.data ->> 'role', 'name', e.login, 'date', e.at, 'revision', e.data ->> 'revision', 'checksum', e.data ->> 'checksum',
         'counts', e.number in (select c.number from icd_governed.counting(s.project_id) c)) order by e.number desc), '[]')
       from icd_governed.events e where e.project_id = s.project_id and e.action = 'approve'
@@ -758,17 +892,18 @@ begin
       select k into bad from jsonb_array_elements_text(known -> 'needed') k where not exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = k) limit 1;
       if bad is not null then raise exception 'ICD Workbench could not open the project without its part %.', bad using errcode = '22023'; end if;
       if tg_op <> 'DELETE' then
-        select x.name into bad from arrived x where x.project_id = p and not case x.kind when 'value' then known -> 'parts' -> x.name is null and x.value::text is json with unique keys or icd_governed.readable(x.value, known -> 'parts' -> x.name)
-          else x.kind is not distinct from known -> 'tables' -> x.name ->> 'form' end limit 1;
+        select x.name into bad from arrived x where x.project_id = p and not ${PART_READS} limit 1;
       end if;
     elsif tg_op = 'DELETE' then null;
     elsif tg_table_name = 'integration_records' then
-      select x.id into bad from arrived x where x.project_id = p and not case x.kind
-        when 'format' then coalesce(x.data ->> 'format' ~ '^[1-9][0-9]{0,8}$' and json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::integer <= ${INTEGRATION_FORMAT}, false)
-        else known -> 'integration' -> x.kind is null or x.data ->> 'id' is not distinct from x.id and icd_governed.readable(x.data, known -> 'integration' -> x.kind) end limit 1;
+      select x.id into bad from arrived x where x.project_id = p and not ${INTEGRATION_READS} limit 1;
     else
       select x.record into bad from arrived x cross join (select k.key, k.value ->> 'form' as form from jsonb_each(known -> 'tables') k where k.value ->> 'table' = tg_table_name) t where x.project_id = p
-        and not icd_governed.readable(case t.form when 'map' then json_build_object(x.record, x.data) when 'revised' then json_build_array(json_build_object('id', x.data -> 'of', 'revisions', json_build_array(x.data -> 'revision'))) else json_build_array(x.data) end, known -> 'parts' -> t.key) limit 1;
+        and not ${ROW_READS} limit 1;
+      if bad is null and tg_table_name = 'devices' then
+        bad := icd_governed.twice(p);
+        if bad is not null then raise exception 'ICD Workbench could not open the project with the LRU % in it twice.', bad using errcode = '22023'; end if;
+      end if;
     end if;
     if bad is not null then raise exception 'ICD Workbench could not read % in % as it is written here.', bad, tg_table_name using errcode = '22023'; end if;
     -- Renewed also when it is there, so that a commit with an older view does not take it away.
@@ -854,6 +989,8 @@ begin
   end loop;
   create or replace trigger keep before update or delete on icd_governed.events for each row execute function icd_governed.keep();
   create or replace trigger keep_all before truncate on icd_governed.events for each statement execute function icd_governed.keep();
+  create or replace trigger keep before update or delete on icd_governed.refused for each row execute function icd_governed.keep();
+  create or replace trigger keep_all before truncate on icd_governed.refused for each statement execute function icd_governed.keep();
   -- Without this a view reads as its owner, whom row security does not hold.
   for t in select c.relname as name from pg_catalog.pg_class c where c.relkind = 'v' and c.relnamespace = 'icd_workbench'::regnamespace loop
     execute format('alter view icd_workbench.%I set (security_invoker = true)', t.name);

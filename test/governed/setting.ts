@@ -52,11 +52,14 @@ export async function setting({ before = async (_c: Connection, _as: (name: stri
     try { return (await at[who].query(`with x as (${sql} returning 1) select count(*)::int as n from x`, values)).rows[0].n as number; } catch (e) { return (e as { code: string }).code === '42501' ? 'denied' : Promise.reject(e); }
   };
   const state = async (p: number) => (await server.sql('select * from icd_governed.projects where project_id = $1', [p]))[0] as { commit_no: number; checksum: string; policy_no: number; decisions_no: number };
-  const events = async (p: number, action: string) => (await server.sql('select data from icd_governed.events where project_id = $1 and action = $2 order by number', [p, action])).map((r) => r.data as Record<string, any>);
+  /** What was refused is beside the events. */
+  const events = async (p: number, action: string) => (action === 'refused' ? await server.sql('select row_to_json(x) as data from icd_governed.refused x where project_id = $1 order by number', [p]) : await server.sql('select data from icd_governed.events where project_id = $1 and action = $2 order by number', [p, action])).map((r) => r.data as Record<string, any>);
   const commit = async (p: number, who: Who, name: string) => {
     const now = (await server.sql(`select value from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [p]))[0].value as { signals: object[] };
     const next = { ...now, signals: now.signals.map((s, i) => (i ? s : { ...s, description: name })) };
-    return call(who, 'commit', p, (await state(p)).commit_no, JSON.stringify({ id: name, rev: name, format: FORM, message: name, design: checksum(next) }), JSON.stringify(next));
+    const [was] = now.signals as { id: string; description?: string }[];
+    const changes = [{ path: ['signals', was.id, 'description'], before: was.description, after: name }];
+    return call(who, 'commit', p, (await state(p)).commit_no, JSON.stringify({ id: name, rev: name, format: FORM, message: name, design: checksum(next), changes }), JSON.stringify(next));
   };
   const approve = async (p: number, who: Who, role: string) => { const s = await state(p); return call(who, 'approve', p, s.commit_no, s.checksum, s.policy_no, s.decisions_no, role); };
   const release = async (p: number, who: Who, label: string) => { const s = await state(p); return call(who, 'release', p, s.commit_no, s.checksum, s.policy_no, label, '{"errors":0,"warnings":0}', 'test'); };
