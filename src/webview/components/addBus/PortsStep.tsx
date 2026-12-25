@@ -24,9 +24,12 @@ interface Props extends StepProps {
   seen: Project;
   ready: boolean;
   onSetup: (device: string) => void;
+  /** Whether the list of LRUs without a port was opened or closed. Not said: open when there is nothing else. */
+  restOpen?: boolean;
+  onRest: (open: boolean) => void;
 }
 
-export function PortsStep({ base, seen, draft, edit, problems, ready, onSetup }: Props) {
+export function PortsStep({ base, seen, draft, edit, problems, ready, onSetup, restOpen, onRest }: Props) {
   const { project, opening, source } = useProject();
   const [text, setText] = useState('');
   const search = useDeferredValue(text).trim().toLowerCase();
@@ -69,7 +72,7 @@ export function PortsStep({ base, seen, draft, edit, problems, ready, onSetup }:
           {!fit.length && <p className="muted">{search ? 'No LRU with a port that fits matches the search.' : `No LRU has a free port that fits ${bus}.`}</p>}
           {fit.length > drawn.length && <p className="as-hint as-gap">{fit.length - drawn.length} more LRUs have a port that fits. Search for one by name.</p>}
           {rest.length > 0 && (
-            <details className="as-gap" open={!fit.length && !search ? true : undefined}>
+            <details className="as-gap" open={restOpen ?? (!fit.length && !search)} onToggle={(e) => { const open = e.currentTarget.open; if (open !== (restOpen ?? (!fit.length && !search))) onRest(open); }}>
               <summary>{plural(rest.length, 'LRU')} without a free port that fits</summary>
               {rest.slice(0, SHOWN).map((x) => (
                 <section key={x.device.id} className="as-route as-gap" aria-label={`Ports of ${x.device.id}`}>

@@ -49,8 +49,11 @@ export function addressIn(d: InstanceDesign, revisionId: string, messageId?: str
   const encodings = definitionRevision(d, revisionId)?.encodings ?? [];
   const firstOf = (frames: (Pick<Frame, 'address'> | undefined)[]) => frames.map((f) => f?.address?.trim()).find(Boolean);
   const sent = d.realizations.filter((r) => r.messageId === messageId && !r.example).flatMap((r) => {
-    const address = firstOf(own ? r.frames.map((f) => effectiveFrame(d, r, f)) : encodings.find((e) => e.id === r.encodingId)?.frames ?? []);
-    return address ? [wordFor(address, d.buses.find((b) => b.id === r.bus || b.name === r.bus))] : [];
+    const bus = d.buses.find((b) => b.id === r.bus || b.name === r.bus);
+    // Another definition has packings of its own: of those, one with labels for a bus that has labels, and one with IDs for any other.
+    const alike = () => encodings.find((e) => bus && e.frames.some((f) => (f.label !== undefined) === addressWords(bus).isName));
+    const address = firstOf(own ? r.frames.map((f) => effectiveFrame(d, r, f)) : (encodings.find((e) => e.id === r.encodingId) ?? alike())?.frames ?? []);
+    return address ? [wordFor(address, bus)] : [];
   });
   if (sent.length) return [...new Set(sent)].join(' and ');
   const address = firstOf(encodings.flatMap((e) => e.frames));

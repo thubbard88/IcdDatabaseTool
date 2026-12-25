@@ -3,6 +3,7 @@ import { connected, freePorts, looseEnds, unavailable, type BusDraft, type Conne
 import { busVariant, directionOf, gaps } from '../../lib/ports';
 import { list, plural } from '../../lib/routing';
 import type { Project } from '../../model/types';
+import { SendWith } from '../connections/SendWith';
 import { Panel } from '../ui';
 import { Preview } from './Preview';
 
@@ -35,8 +36,8 @@ export function Unavailable({ of }: { of: Connected }) {
   );
 }
 
-export function ConnectivityStep({ base, draft }: { base: Project; draft: BusDraft }) {
-  const got = useMemo(() => connected(base, draft), [base, draft]);
+export function ConnectivityStep({ base, draft, send, edit }: { base: Project; draft: BusDraft; send: boolean; edit: (change: (d: BusDraft) => BusDraft) => void }) {
+  const got = useMemo(() => connected(base, draft, send), [base, draft, send]);
   const free = useMemo(() => freePorts(base, draft), [base, draft]);
   const loose = looseEnds(got);
   if (!got.bus) return <p className="callout warn">Mend the settings in step 1 first.</p>;
@@ -47,6 +48,11 @@ export function ConnectivityStep({ base, draft }: { base: Project; draft: BusDra
           {got.ends.length > 0 && <Preview project={got.project} bus={got.bus.name} />}
           <div className={got.ends.length ? 'as-gap' : undefined}><Connections of={got} /></div>
         </Panel>
+        {got.offers.length > 0 && (
+          <Panel title={`Messages on ${got.bus.name}`}>
+            <SendWith offers={got.offers} leftOff={draft.leftOff ?? []} onChange={(leftOff) => edit((d) => ({ ...d, leftOff }))} />
+          </Panel>
+        )}
         <Panel title="Unconnected">
           {loose.length > 0 && <ul className="as-list" style={{ marginBottom: 10 }}>{loose.map((x) => <li key={x} className="warn">{x}</li>)}</ul>}
           <p style={{ fontSize: 13 }}>{free.length ? `${plural(free.length, 'port')} for ${draft.protocol} ${free.length === 1 ? 'stays' : 'stay'} free: ${free.length > NAMED ? `${free.slice(0, NAMED).join(', ')} and ${free.length - NAMED} more` : list(free)}.` : `No ${got.ends.length ? 'other ' : ''}port for ${draft.protocol} is free.`}</p>

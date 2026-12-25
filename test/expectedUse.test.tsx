@@ -13,6 +13,7 @@ import { receiveRows } from '../src/webview/lib/receives';
 import { deliveriesOf, requirementsOf } from '../src/webview/lib/shared';
 import { availability } from '../src/webview/lib/eligibility';
 import { forSenderOnly, alsoExpected } from '../src/webview/lib/expected/ownCopy';
+import { addressKey, lookUp, newInstall, readersFor, reviewInstall, sentBy, sourcesFor } from '../src/webview/lib/installLru';
 import { edit } from '../src/webview/lib/instances/edit';
 import { addDefinition, editDefinition, editInterface } from '../src/webview/lib/instances/revisions';
 import { subscribe } from '../src/webview/lib/instances/subscriptions';
@@ -106,6 +107,39 @@ describe('a message that is the same on the wire', () => {
     expect(within(table).getAllByRole('row').slice(1).map((r) => [...r.children].map((c) => c.textContent))).toEqual([['[Calibrated Airspeed] · Scale', '0.0625 kt per count', '0.125 kt per count']]);
     expect(screen.getAllByRole('link', { name: /^Open the sender/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /^Open what is expected/ }).length).toBeGreaterThan(0);
+  });
+});
+
+describe('installing an LRU', () => {
+  const start = (p: Project, revision: string, name: string, wires: Record<string, string>) => {
+    const x = newInstall(p, { revision, name, title: 'One more' });
+    const buses = Object.fromEntries(p.buses.map((b) => [b.name, b.id!]));
+    return { ...x, lrus: x.lrus.map((l) => ({ ...l, wires: Object.fromEntries(Object.entries(wires).map(([port, bus]) => [port, buses[bus]])) })) };
+  };
+  it('offers a source that is the same on the wire, and none that differs', () => {
+    const offered = (p: Project) => {
+      const x = start(p, fccOf(design(p)).id, 'FCC-E', { CAN1: 'CAN-A' });
+      const at = lookUp(p, x);
+      return { x, at, all: sourcesFor(at, x, sentBy(at, x), x.lrus[0], at.own!.inputs[0]) };
+    };
+    const p = expecting(twoPaths());
+    const { x, at, all } = offered(p);
+    expect(all.map((c) => c.key)).toContain(message(p));
+    const r = reviewInstall(p, { ...x, lrus: [{ ...x.lrus[0], sources: { [at.own!.inputs[0].id]: message(p) } }] });
+    expect(r.blocking).toEqual([]);
+    expect(design(r.candidate).subscriptions).toHaveLength(design(p).subscriptions.length + 1);
+    expect(offered(expecting(twoPaths(), (c) => { for (const e of c.encodings) for (const f of e.frames) f.address = '0x7'; })).all.map((c) => c.key)).not.toContain(message(p));
+  });
+  it('offers a receiver that expects the same on the wire, and Review says why where the LRU sends it with another ID', () => {
+    const p = change(without(expecting(twoPaths()), 'FCC-A'), (d, newId) => editInterface(d, d.interfaces[0].revisions[0].id, (c) => ({ ...c, outputs: c.outputs.map((o) => ({ ...o, configurable: ['address'] })) }), newId));
+    const x = start(p, design(p).interfaces[0].revisions[0].id, 'ADAHRS-Z', { CAN1: 'CAN-A' });
+    const at = lookUp(p, x);
+    const output = at.own!.outputs[0];
+    const reader = readersFor(at, x, sentBy(at, x), x.lrus[0], output).find((c) => c.label === `FCC-A, ${fccOf(design(p)).inputs[0].name}`)!;
+    const [sent] = sentBy(at, x);
+    const as = (addresses: Record<string, string>) => reviewInstall(p, { ...x, lrus: [{ ...x.lrus[0], sends: { [output.id]: { readers: [reader.key], addresses } } }] }).blocking.map((b) => b.problem.text).join(' ');
+    expect(as({})).not.toContain('accept');
+    expect(as({ [addressKey(sent.port, sent.encoding.frames[0].id)]: '0x2A8' })).toContain('Air data L of FCC-A does not accept ADAHRS-Z.AirData revision 1.0 (frame ID 0x2A8); it accepts AirData revision 1.0 (frame ID 0x18F).');
   });
 });
 
