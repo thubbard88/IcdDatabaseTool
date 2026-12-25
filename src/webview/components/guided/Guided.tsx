@@ -101,7 +101,7 @@ interface FrameProps<D, S extends number, H, X extends object> {
 }
 
 export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, promise, besides, children }: FrameProps<D, S, H, X>) {
-  const { project, take, settle, saving, opening, source } = useProject();
+  const { project, take, settle, current, saving, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
   const s = guide.use() as Session<D, S, H>;
@@ -165,7 +165,8 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     let done = false;
     // The review showed what a shared definition does to others, so nobody is asked again.
     const taken = take((live) => { done = live === s.seen; return done ? got.project : live; });
-    if (done && taken) guide.markApplied(got.project);
+    // As it is in the project now: the edit can have written paths into names, or IDs into records.
+    if (done && taken) guide.markApplied(current());
     else if (done) { applying.current = false; setRefused('Nothing was applied. It would change a definition that is released. Make a new revision first.'); }
     else { applying.current = false; setRefused('The project changed just now. Nothing was applied. Check the draft against the project as it is.'); }
   };
