@@ -128,7 +128,7 @@ function checkRoute(p: Project, v: Value, on: (name: string) => boolean, add: Ad
     add({ code: 'source-off', level, ...cell, message: `${what} from ${from}, which is off. Turn it on in the configuration, or turn ${v.device.id} off.` });
     return;
   }
-  if (!route.paths.some((x) => carries(p, x.realization, v.signal.id))) add({ code: 'no-path', level, ...cell, message: `${what} from ${from}, and no frame carries it there. Put it in a frame on a bus of both, in Routing.` });
+  if (!route.paths.some((x) => carries(p, x.realization, v.signal.id))) add({ code: 'no-path', level, ...cell, message: `${what} from ${from}, and no frame carries it there. Put it in a frame on a bus of both, in Messages.` });
 }
 
 /** A path that needs a name and has none. The name of another path is not taken for it, and one that nobody has assigned is said. */

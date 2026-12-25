@@ -201,7 +201,7 @@ export function Software({ param, target }: ScreenProps) {
   const head = (
     <PageHead
       title="Signal bindings"
-      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths come from Routing and the layouts, and are changed there; the names are entered here. Discretes have names for targets and recorders only."
+      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths follow from the subscriptions, the wiring and the layouts, and are changed where those are set, such as on Receives of the LRU; the names are entered here. Discretes have names for targets and recorders only."
     >
       <ConfigurationPicker device={device} editing={editing} onEditing={setEditing} />
       {device && (
@@ -245,7 +245,7 @@ export function Software({ param, target }: ScreenProps) {
       {picker}
       <Panel title={device} note={<span>{countOf(rows)}</span>}>
         {rows.length === 0 ? (
-          <p>Nothing is routed to or from {device}. <Go to="routing">Open Routing</Go></p>
+          <p>Nothing is routed to or from {device}. What it receives is chosen on its Receives page. <Go to="devices" param={device}>Open {device}</Go> · <Go to="routing">Open Routing</Go></p>
         ) : listed.length === 0 ? (
           <div className="stack">
             <p>No path of {device} matches: {[filter.role === 'All' ? '' : filter.role, filter.bus, filter.unbound ? 'unbound only' : '', filter.open ? 'not assigned only' : ''].filter(Boolean).join(', ')}.</p>

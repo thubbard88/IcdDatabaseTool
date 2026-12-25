@@ -25,7 +25,7 @@ import { busScreen } from '../lib/routing';
 import { useProject } from '../model/store';
 
 const LEDE = {
-  buses: 'Join the ports of the installed LRUs by a bus and set it up. Loading is computed from the messages assigned in Routing.',
+  buses: 'Join the ports of the installed LRUs by a bus and set it up. Loading is computed from the frames on each bus.',
   connectors: 'Give each LRU its connectors, choose a type from the library, then select a pin on the face to define it.',
 };
 const PARTS = [['buses', 'Buses'], ['connectors', 'Connectors and pins']] as const;

@@ -230,7 +230,7 @@ function arrange(m: DbcMessage, was: Layout | undefined, matches: (Match & { fin
   const total = m.bytes * 8 / (was?.unit === 'byte' ? 8 : 1);
   if (was && !changed.length && !gone.length && was.total === total) return { layout: was };
   const packed = changed.find((x) => Array.isArray(x.entry?.field.code)) ?? gone.find((e) => Array.isArray(e.field.code));
-  if (packed) return { why: `${'field' in packed ? packed.field.name : packed.entry!.field.name} is packed with others into one field. Change it in Messages.` };
+  if (packed) return { why: `${'field' in packed ? packed.field.name : packed.entry!.field.name} is packed with others into one field, which is not moved or resized on screen. Change it with a spreadsheet, under Baselines.` };
 
   let layout: Layout = was ? { ...was, total } : emptyLayout(m.bytes, true);
   if (!was || changed.some(({ sg }) => !placeIn(layout, dbcBits(sg)))) {
@@ -619,7 +619,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       if (mine.has(e)) continue;
       const bits = bitsOf(frame!.layout, e);
       const hit = bits?.some((b) => wanted.has(b));
-      if (bits === undefined) out ??= `The byte order of its layout in the project is not recorded, so where the bits of ${e.field.name} are is not known. Set it in Messages first.`;
+      if (bits === undefined) out ??= `The byte order of its layout in the project is not recorded, so where the bits of ${e.field.name} are is not known. Set the byte order with a spreadsheet first, under Baselines.`;
       else if (hit) {
         const other = m.signals.find((sg) => dbcBits(sg).some((b) => bits.includes(b)))!;
         if (decide('overlap', e.name, other.line, other.name, `${other.name}, ${place(other)}, needs the place of ${e.field.name}, which is in the project and not in the file.`, [{ value: 'take', label: `Take ${e.field.name} out of the frame` }]) === 'take') { gone.push(e); say(other.line, `${e.field.name} loses its place in the frame. ${e.signal ? 'It stays in the message.' : ''}`.trim()); }

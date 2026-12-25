@@ -101,7 +101,7 @@ describe('the LRUs screen', () => {
     fireEvent.click(screen.getByRole('link', { name: 'FCC-B' }));
     expect(heading()).toBe('FCC-B');
     expect(screen.queryByRole('button', { name: 'ADC-1' })).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Place in the workbench' })).getByRole('link', { name: 'Installed LRUs' }));
     expect(listed()).toEqual(['FCC-B', 'FCC-A']);
     expect(screen.getByText('2 of ' + p.devices.length + ' LRUs')).toBeTruthy();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'zzz' } });
@@ -118,8 +118,8 @@ describe('the LRUs screen', () => {
     }
     open('#/devices/NOBODY');
     expect(screen.getByText(/NOBODY is not an LRU/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
-    expect(heading()).toBe('LRU catalogue');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Place in the workbench' })).getByRole('link', { name: 'Installed LRUs' }));
+    expect(heading()).toBe('Installed LRUs');
   });
 
   it('puts the focus on the sample rate for a link about a receiver', () => {
@@ -136,7 +136,7 @@ describe('the LRUs screen', () => {
     expect(screen.getByText('Created NEW-1.')).toBeTruthy();
     press('Delete NEW-1');
     press('Confirm delete');
-    expect(heading()).toBe('LRU catalogue');
+    expect(heading()).toBe('Installed LRUs');
     expect(screen.getByText(/Deleted NEW-1\. Undo brings it back/)).toBeTruthy();
     expect(listed()).not.toContain('NEW-1');
     act(() => store.undo());

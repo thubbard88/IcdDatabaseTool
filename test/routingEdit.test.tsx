@@ -303,7 +303,7 @@ describe('the selected cell', () => {
     press(/^FCC-A receives AirData_Status/);
     choose('Protocol', 'CAN');
     fireEvent.click(within(screen.getByRole('region', { name: 'AirData_Status at FCC-A' })).getByRole('link', { name: 'Show on Topology' }));
-    fireEvent.click(screen.getByRole('link', { name: 'Set roles on Routing' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Roles on Routing' }));
     expect(inspected()).toBe('AirData_Status at FCC-A');
     expect((screen.getByLabelText('Protocol') as HTMLSelectElement).value).toBe('CAN');
     expect(focused()).toMatch(/^FCC-A receives AirData_Status/);

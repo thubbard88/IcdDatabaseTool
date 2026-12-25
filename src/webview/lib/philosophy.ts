@@ -2,7 +2,7 @@ import type { ScreenId } from './checks';
 import type { Project, Signal } from '../model/types';
 import { plural } from './routing';
 import { GROUPS } from './screens';
-import { signalTrace, byWords } from './signalCatalogue';
+import { signalTrace, onWords } from './signalCatalogue';
 import { ownUnit } from './softwareUnit';
 import { outcomeText, outcomeTone } from './timing';
 
@@ -98,7 +98,7 @@ export function linesFor(p: Project, signalId: string): Record<Layer['id'], Laye
   ].filter((x): x is string => !!x);
   const real = trace.implementations.filter((i) => !i.realization.example);
   const uses = trace.byPath;
-  const at = (u: (typeof uses)[number]) => `${u.device}${u.path ? ` by ${byWords(u.path)}` : ''}`;
+  const at = (u: (typeof uses)[number]) => `${u.device}${u.path ? ` ${onWords(u.path)}` : ''}`;
   const required = uses.filter((u) => u.mapping?.requirement);
   const named = uses.filter((u) => u.mapping?.variable);
   return {

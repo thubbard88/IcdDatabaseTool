@@ -66,8 +66,8 @@ it('says of LRUs that they can be upgraded only while a revision of their interf
   expect(others).toHaveLength(2);
   expect(said(start, 0)).toBeUndefined();
   expect(said(made, 0)).toBeUndefined();
-  expect(said(received, 0)).toBe('ADC-L, ADC-C and ADC-R can send a newer revision, by a revision of their interfaces. Upgrade them on LRUs.');
-  expect(said(one, 0)).toBe('ADC-C and ADC-R can send a newer revision, by a revision of their interfaces. Upgrade them on LRUs.');
+  expect(said(received, 0)).toBe('ADC-L, ADC-C and ADC-R can send a newer revision, by a revision of their interfaces. Upgrade them on Installed LRUs.');
+  expect(said(one, 0)).toBe('ADC-C and ADC-R can send a newer revision, by a revision of their interfaces. Upgrade them on Installed LRUs.');
   expect(said(one, 1)).toBeUndefined();
   expect(said(all, 1)).toBeUndefined();
 });

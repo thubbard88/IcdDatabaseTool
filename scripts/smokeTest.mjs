@@ -212,7 +212,7 @@ try {
   await until('the question about what was typed', () => ui(`return d.activeElement.textContent === 'Keep editing'`));
   await click('button', 'Discard the edits');
   await goTo('devices');
-  await has('LRU catalogue');
+  await has('Installed LRUs');
   done('Leaving a form with something typed in it asks first');
   await click('button', 'Quick add: basics only');
   await until('the LRU form', () => ui(`return type('Name', 'SMOKE-1')`));
@@ -246,7 +246,7 @@ try {
   await shot('0-add-lru');
   await click('button', 'Cancel draft');
   await click('button', 'Discard the draft');
-  await has('LRU catalogue');
+  await has('Installed LRUs');
   await has('No unsaved changes');
   done('Add LRU opens its workflow, and cancelling leaves the project as it was');
   await goTo('buses');
@@ -464,7 +464,7 @@ try {
   await now.reopen();
   page = await now.page();
   await page.has('No unsaved changes');
-  await until('the catalogue, as the device is gone', () => page.on(`return d.querySelector('h1')?.textContent.includes('LRU catalogue')`));
+  await until('the catalogue, as the device is gone', () => page.on(`return d.querySelector('h1')?.textContent.includes('Installed LRUs')`));
   if (data() !== stored) throw new Error('The data folder was changed without a save');
   done('Discard gives them up, and nothing is offered after it');
 

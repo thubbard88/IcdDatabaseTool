@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Messages that say where to make a change name a page that can make it.** Several sent you to Routing, or to the LRU catalogue, for what is now changed on Messages, on the LRU or on Analog I/O. **Installed LRUs** has one name everywhere, a place is written “on CAN-A at CAN1” everywhere, and **Connect ports** of an analog link opens Analog I/O.
 - **Describe an LRU first.** An interface is now built in four steps: describe the LRU, install and connect it, subscribe, analyse. The first needs only the specification: no bus, no installed LRU and no receiver. Begin with **Describe an LRU** on the first page. **Use an existing description** and **Start with a signal** are beside it, and **Philosophy** shows the four steps with the screen of each (#307).
 - **The screens follow the steps**, in six workspaces: **Descriptions**, **Aircraft**, **Catalogue**, **Analysis**, **Software** and **Release**. "LRU types" and "Interfaces" are now one LRU description, and buses and connectors are one screen, **Connections**. Old addresses of screens still open the right place (#307).
 - **A supplier specification is entered word by word or frame by frame.** On a description, **Sends › Add word** (ARINC 429) or **Add frame** (CAN and CAN FD) enters the label or ID, the rate, the bits, the signals and the message in one form. It lists what will be created first, one Undo takes it back, and no bus is needed (#307).

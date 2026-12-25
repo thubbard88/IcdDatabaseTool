@@ -168,7 +168,7 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
   if (message) {
     const [pubs, subs] = [publishersOf(p, message), subscribersOf(p, message)];
     if (!pubs.includes(c.source.device)) wrong.push(`${c.source.device} is the source but does not publish ${message.name}.`);
-    for (const r of c.receivers) if (!subs.includes(r.device)) wrong.push(`${r.device} has a receiver end here, but Routing does not make it a receiver of ${message.name}.`);
+    for (const r of c.receivers) if (!subs.includes(r.device)) wrong.push(`${r.device} has a receiver end here, but is not a receiver of ${message.name}.`);
     const left = subs.filter((d) => !c.receivers.some((r) => r.device === d) && p.devices.find((y) => y.id === d)!.ports.some((y) => y.bus === bus.name));
     if (left.length) skip(`${list(left)} ${left.length === 1 ? 'is' : 'are'} on the link and ${left.length === 1 ? 'is a receiver' : 'are receivers'} of ${message.name}, but the channel has no receiver end there.`);
   }

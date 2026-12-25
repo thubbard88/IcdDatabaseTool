@@ -20,7 +20,7 @@ import { busByName, busScreen, deviceById, devicesOn, list, messageById, plural,
 import { shade, tint } from '../lib/shade';
 import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, lineD, linkLabel, topology, type BusEntry } from '../lib/topology';
 
-const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links. A role set on Routing wires nothing: until wiring delivers it, it shows here as a dashed line of its own.';
+const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links. Choosing a publisher or a receiver wires nothing: until wiring delivers the message, it shows here as a dashed line of its own.';
 const NOTE = 'Select an LRU or bus to see its properties. Its name opens its page. A dashed line lists its messages below.';
 /** The drawing shrinks to fit the panel down to this, where its text is still readable. Below it, it scrolls. */
 const SMALLEST = 0.75;
@@ -126,7 +126,7 @@ export function Topology({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="LRU connectivity" lede={LEDE}>
         <button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology', ...(param ? { param } : {}) })}>Add bus</button>
-        <Go to="routing" style={{ fontSize: 14 }}>Set roles on Routing</Go>
+        <Go to="routing" style={{ fontSize: 14 }}>Roles on Routing</Go>
         <Go to="messages" style={{ fontSize: 14 }}>Open message editor</Go>
       </PageHead>
 
@@ -198,7 +198,7 @@ export function Topology({ param, target }: ScreenProps) {
       {project.devices.length + all.length > 0 && <>
       <div className="topo-key secondary">
         <span><svg aria-hidden="true" width="36" height="8"><path d="M0 4H36" stroke="var(--text-2)" strokeWidth="2" /></svg>Wiring, in the colour of its bus</span>
-        <span><svg aria-hidden="true" width="36" height="8"><path d="M0 4H36" stroke="var(--error)" strokeWidth="2" strokeDasharray="10 4 2 4" /></svg>Set on Routing, not delivered by any wiring</span>
+        <span><svg aria-hidden="true" width="36" height="8"><path d="M0 4H36" stroke="var(--error)" strokeWidth="2" strokeDasharray="10 4 2 4" /></svg>Has its roles, not delivered by any wiring</span>
         {wider && <span className="warn">The drawing is wider than this panel. Scroll it sideways to see the rest.</span>}
       </div>
       <div ref={measure} data-scroll="topology" className={`topo-scroll${wider ? ' wider' : ''}`} role="region" aria-label="Connectivity diagram, scrolls horizontally" tabIndex={0}>
@@ -324,9 +324,9 @@ export function Topology({ param, target }: ScreenProps) {
         <>
           <FlowPanel
             project={project} all={flows} headingRef={flowHeading} marked={marked}
-            title={picked ? `Not delivered from ${picked.from} to ${picked.to}` : message ? `Routes of ${calledWithSource(project, message)}` : 'On Routing, not delivered yet'}
+            title={picked ? `Not delivered from ${picked.from} to ${picked.to}` : message ? `Routes of ${calledWithSource(project, message)}` : 'Not delivered yet'}
             flows={picked ? picked.flows : about ?? open}
-            empty={message ? 'It needs a publisher and a receiver on Routing before there is a route.' : flows.length ? 'Wiring delivers every message to all its receivers.' : 'No message has both a publisher and a receiver on Routing yet.'}
+            empty={message ? 'It needs a publisher and a receiver before there is a route.' : flows.length ? 'Wiring delivers every message to all its receivers.' : 'No message has both a publisher and a receiver yet.'}
             onSelect={(f) => select({ message: f.message.id, publisher: f.publisher, receiver: f.receiver })}
             onAll={picked ? () => setPair(undefined) : undefined}
           />
