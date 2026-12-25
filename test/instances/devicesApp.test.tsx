@@ -107,7 +107,7 @@ describe('an interface has an address', () => {
     const s = threeAdcs();
     const { d } = withNext(s);
     open(project(d), 'ADC-C');
-    fireEvent.click(screen.getByRole('link', { name: 'Interface ADC-500 air data 1.2' }));
+    fireEvent.click(screen.getByRole('link', { name: 'View description' }));
     expect(currentRoute()).toMatchObject({ screen: 'devices', target: { interface: d.interfaces[0].id, revision: s.interface } });
     expect(currentRoute().param).toBeUndefined();
     expect(table('Outputs of 1.2')).toBeTruthy();

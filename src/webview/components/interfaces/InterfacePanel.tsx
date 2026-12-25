@@ -13,6 +13,7 @@ import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import { AddPort, RemovePort, RenamePort } from './PortEdits';
 import { RouteChanges } from './RouteChanges';
+import { Owner } from '../installed/Owner';
 
 function carries(p: Project, id: string, bus: string): string {
   const link = p.discreteLinks.find((l) => l.bus === bus && (l.from === id || l.to === id));
@@ -22,7 +23,7 @@ function carries(p: Project, id: string, bus: string): string {
 }
 
 /** The ports of one installation: what its type says they can do, and what this one is wired to. */
-export function InterfacePanel({ device, port, target, onDefine, onEdit }: { device: Device; /** Name of the port a link was about. */ port?: string; target?: Target; onDefine: () => void; onEdit: (typeId: string) => void }) {
+export function InterfacePanel({ device, port, target, owned = false, onDefine, onEdit }: { device: Device; /** Name of the port a link was about. */ port?: string; /** It is installed from a description, so each column says who owns it. */ owned?: boolean; target?: Target; onDefine: () => void; onEdit: (typeId: string) => void }) {
   const { project, update } = useProject();
   const help = useId();
   const [refused, setRefused] = useState('');
@@ -95,8 +96,8 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
         <table className="t ports" aria-label={`Interfaces of ${device.id}`} style={{ minWidth: 500 }}>
           <thead>
             <tr>
-              <th scope="col">Port</th><th scope="col">Protocol, direction, rates</th>
-              <th scope="col">Wired to</th><th scope="col">Connector</th><th scope="col">Carries</th><th scope="col" style={{ width: '26%' }}>Definition</th>
+              <th scope="col">Port{owned && <Owner by="inherited" />}</th><th scope="col">Protocol, direction, rates{owned && <Owner by="inherited" />}</th>
+              <th scope="col">Wired to{owned && <Owner by="installation" />}</th><th scope="col">Connector{owned && <Owner by="installation" />}</th><th scope="col">Carries</th><th scope="col" style={{ width: '26%' }}>{owned ? 'State' : 'Definition'}</th>
             </tr>
           </thead>
           <tbody>
@@ -111,14 +112,14 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
               const buses = project.buses.filter((b) => !protocol || portFits(b.protocol, e.type ?? { protocol }) || b.name === e.bus);
               return (
                 <tr key={e.index ?? `type-${e.portId}`} {...(e.name === linked ? { ref: portRow, className: 'selected', tabIndex: -1 } : {})}>
-                  <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
+                  <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}{owned && !e.type && <div><Owner by="installation" /></div>}</th>
                   <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}
                     <div>{direction ?? <span className="muted">Direction not defined</span>}</div>
                     {e.type?.rates?.length ? <div>{ratesText(e.type.rates)}</div> : !(protocol && !carriesFrames({ protocol })) && <div className="muted">Rates not defined</div>}
                   </td>
                   <td>
                     <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} style={{ maxWidth: 130 }} onChange={(ev) => wire(e, ev.target.value)}>
-                      <option value="">Not wired</option>
+                      <option value="">Unconnected</option>
                       {e.bus && !buses.some((b) => b.name === e.bus) && <option value={e.bus}>{e.bus} (does not exist)</option>}
                       {buses.map((b) => <option key={b.name} value={b.name} disabled={e.missing && b.name !== e.bus}>{b.name}{b.name !== e.bus && wiringFaults(project, e, b.name).length ? ' (not possible)' : ''}</option>)}
                     </select>
@@ -127,10 +128,12 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
                   <td>{conn ? <Go to="connectors" param={device.id}>{conn}</Go> : e.bus ? <span className="warn">Not set</span> : <span className="muted">None</span>}</td>
                   <td>{e.bus ? carries(project, device.id, e.bus) : <span className="muted">Nothing</span>}</td>
                   <td style={{ overflowWrap: 'break-word' }}>
+                    {owned && !e.bus && <div className="warn">Unconnected</div>}
+                    {owned && e.bus && !faults.length && <div className="ok">Connected</div>}
                     {faults.length > 0 && <div className="error">{faults.join(' ')}</div>}
                     {e.missing ? <div className="error">Not in the LRU type. Match it to another port or remove it.</div>
                       : !e.type && type ? <div className="warn">Not matched to a port of the LRU type.</div>
-                        : open.length ? <div className="warn">Not defined: {list(open)}</div> : !faults.length && <span className="ok">Confirmed</span>}
+                        : open.length ? <div className="warn">Not defined: {list(open)}</div> : !owned && !faults.length && <span className="ok">Confirmed</span>}
                     {!e.type && (
                       <div className="row" style={{ marginTop: 4 }}>
                         {type && free.length > 0 && (
