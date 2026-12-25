@@ -7,6 +7,10 @@ import type { Problem } from '../../lib/guided/steps';
 import { moment } from '../../lib/people';
 import { movedText, unsavedEdits, type ReleaseDraft } from '../../lib/prepareRelease';
 import { Go } from '../../lib/router';
+import { markOf } from '../../lib/governed';
+import { RecordedWith } from '../governed/RecordedWith';
+import { Editing } from '../readOnly/Editing';
+import { useProject } from '../../model/store';
 import { list, plural } from '../../lib/routing';
 import type { Project } from '../../model/types';
 import { ComparedItems } from '../ComparedItems';
@@ -38,7 +42,9 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
   const moved = movedText(base, draft);
   const now = useMemo(() => candidateOf(base), [base]);
   const latest = base.history[0];
-  const by = latest && [latest.author, latest.date && moment(latest.date)].filter(Boolean).join(', ');
+  const { governed } = useProject().source;
+  const author = latest?.author && (governed ? `${latest.author} ${markOf(governed, 'commits', 0)}` : latest.author);
+  const by = latest && [author, latest.date && moment(latest.date)].filter(Boolean).join(', ');
   const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
   const pending = useMemo(() => pendingCount(base), [base]);
   const before = useMemo(() => (draft.against ? baselineDesign(base, draft.against) : undefined), [base, draft.against]);
@@ -65,7 +71,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
           <div className="as-form">
             <Text field="label" label="Label of the release" problems={problems} value={draft.label} onChange={(label) => edit((d) => ({ ...d, label }))} hint="It cannot be changed or used again afterwards." />
             <div className="field">
-              <div className="row" id={controlId('by')} tabIndex={-1} style={{ alignItems: 'flex-end' }}><NameField label="Released by" you={you} style={{ flex: '1 1 140px' }} /></div>
+              <div className="row" id={controlId('by')} tabIndex={-1} style={{ alignItems: 'flex-end' }}>{governed ? <RecordedWith account={governed.account} /> : <NameField label="Released by" you={you} style={{ flex: '1 1 140px' }} />}</div>
               {nameErrors.length > 0 && <span className="as-error">{nameErrors.join(' ')}</span>}
             </div>
           </div>
@@ -82,6 +88,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
           ) : <p style={{ fontSize: 13 }}>Nothing to settle.</p>}
           <h3 style={{ marginTop: 14 }}>Not committed</h3>
           {pending ? <p className="error" style={{ fontSize: 13 }}>{plural(pending, 'change')}. <Go to="changes">Commit or discard on Changes</Go></p> : <p style={{ fontSize: 13 }}>Nothing. The working copy is what is committed.</p>}
+          {!governed && <>
           <h3 style={{ marginTop: 14 }}>Not saved</h3>
           {trouble && <p className="error" style={{ fontSize: 13 }}>Nothing can be saved at the moment, so nothing can be released for good. {trouble}</p>}
           {!dirty ? <p style={{ fontSize: 13 }}>Nothing. Everything is stored.</p> : (
@@ -94,9 +101,11 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
               <p className="as-hint">Releasing saves these too. To store them by themselves, press Save above first.</p>
             </>
           )}
+          </>}
         </Panel>
 
-        <WorkingRevisions base={base} you={you} />
+        {/* A governed release is not off without the right to edit, but releasing a revision changes the design. */}
+        {governed ? <Editing><WorkingRevisions base={base} you={you} /></Editing> : <WorkingRevisions base={base} you={you} />}
 
         <Panel title="Changes since a baseline" note={compared && plural(compared.length, 'item')}>
           <div className="as-form" style={{ marginBottom: 12 }}>

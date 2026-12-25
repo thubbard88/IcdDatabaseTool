@@ -44,6 +44,7 @@ import type { Device } from '../model/types';
 import { leaving } from '../lib/openEdits';
 import { NEW_INTERFACE } from '../components/instances/InterfaceEditor';
 import type { Line } from '../lib/deleteLru';
+import { Editing } from '../components/readOnly/Editing';
 
 /** What was just done to a device, said until it is undone or another page is opened. */
 interface Done { id: string; made: boolean; was?: string; /** What a deletion leaves to be done, with the way there. */ left?: Line[] }
@@ -91,20 +92,20 @@ export function Devices({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="LRU catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open an LRU by its name to edit its ports, identity, sampling and power.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-        <AddButtons
+        <Editing><AddButtons
           what="LRU" full="Its hardware, ports, wiring and sampling, step by step" quick="Only its name, title and LRU type, without wiring"
           open={adding} onQuick={() => leaving(() => { setLast(undefined); setAdding(!adding); }, 'device')}
           onFull={() => leaving(() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); })}
-        />
+        /></Editing>
       </PageHead>
       <div className="row" role="group" aria-labelledby="one-kind">
         <span id="one-kind" className="secondary">LRUs of one kind</span>
         <button type="button" className="btn fold" aria-expanded={interfacesOpen} title="What LRUs of one kind send and need, defined once" onClick={() => leaving(() => { setShowInterfaces(!interfacesOpen); if (target?.interface || target?.show === 'interfaces') select(undefined); }, NEW_INTERFACE, INTERFACE_EDIT)}>Interfaces</button>
         <button type="button" className="btn fold" aria-expanded={typesOpen} title="Hardware, defined once and installed as often as needed" onClick={() => leaving(() => { setShowTypes(!typesOpen); if (target?.type || target?.show === 'types') navigate('devices'); }, 'type')}>LRU types</button>
-        <button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button>
+        <Editing><button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button></Editing>
       </div>
       {said}
-      {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setAdding(false); setLast({ id, made: true }); navigate('devices', id); }} />}
+      <Editing>{adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setAdding(false); setLast({ id, made: true }); navigate('devices', id); }} />}</Editing>
       {interfacesOpen && <div ref={interfaces} tabIndex={-1}><Interfaces view={instances} selected={target?.interface} revision={target?.revision} onSelect={(id, revision) => { setShowInterfaces(true); select(id === undefined ? undefined : { interface: id, revision }); }} /></div>}
       <DeviceCatalogue key={target?.type} view={view} onView={setView} showTypes={typesOpen} typeId={target?.type} arrived={target?.show === 'types' ? target : undefined} selected={target?.device} />
     </Page>
@@ -171,15 +172,15 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
       <div>
         <p className="mono muted" style={{ marginBottom: 6 }}>{device.uid ?? id}</p>
         <PageHead title={id} whole lede={`${device.title ? `${device.title}. ` : ''}What it is connected to, its ports, what it sends and receives, its power, and the hardware and software it is defined against.`}>
-          <button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
+          <Editing><button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
           <button type="button" className="btn" title="Give it other hardware, and see what that does to every connection first" onClick={() => beginReplace(project, { opening, folder: source.folder }, device)}>Replace {id}</button>
           <button type="button" className="btn" title="Make other LRUs of this kind installations of one interface with it" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices', param: device.uid ?? id }, device.uid)}>Combine {id} with others</button>
-          <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button>
+          <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button></Editing>
         </PageHead>
       </div>
       {said}
-      {asking === 'rename' && <Rename kind="devices" name={id} onCancel={() => { setAsking(undefined); renameButton.current?.focus(); }} onRename={renamed} />}
-      {asking === 'delete' && <DeleteDevice view={instances} device={device} onCancel={() => setAsking(undefined)} onDeleted={(left) => { onDone({ id, made: false, left }); navigate('devices'); }} />}
+      <Editing>{asking === 'rename' && <Rename kind="devices" name={id} onCancel={() => { setAsking(undefined); renameButton.current?.focus(); }} onRename={renamed} />}
+      {asking === 'delete' && <DeleteDevice view={instances} device={device} onCancel={() => setAsking(undefined)} onDeleted={(left) => { onDone({ id, made: false, left }); navigate('devices'); }} />}</Editing>
       <Columns
         main={
           <>
@@ -234,7 +235,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
           <>
             <IdentityPanel key={`identity-${id}`} device={device} />
             <Panel title="Sampling">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <Editing><div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <label className="field">
                   <span>Sampling method</span>
                   <select value={choice.id} aria-invalid={choice.source === 'missing'} onChange={(e) => update((p) => setDeviceSampling(p, id, { method: e.target.value }))}>
@@ -250,7 +251,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                     onChange={(e) => update((p) => setDeviceSampling(p, id, { rateHz: Number(e.target.value) > 0 ? Number(e.target.value) : null }))}
                   />
                 </label>
-              </div>
+              </div></Editing>
               {badDelay && <p className="error" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{faultSentence(badDelay)} Until it is corrected on <Go to="timing" target={{ tab: 'sampling' }}>Timing</Go>, delay to this LRU is incomplete.</p>}
               {choice.method
                 ? <p className="secondary" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>{choice.source === 'default' ? 'No method is chosen, so the default is used. ' : ''}{choice.method.summary}</p>

@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { takeBack } from '../lib/bindings/edit';
 import { unsavedIntegration, unsavedWords, type Unsaved } from '../lib/bindings/words';
 import { useProject } from '../model/store';
+import { useReadOnly } from './readOnly/Editing';
 
 /**
  * What of the integration data is not saved, in the save bar: a sentence, and behind it each record with what it was and
@@ -21,6 +22,7 @@ export function useIntegrationUnsaved() {
 }
 
 function List({ unsaved }: { unsaved: Unsaved[] }) {
+  const readOnly = useReadOnly();
   const { saved, take, saving } = useProject();
   const [refused, setRefused] = useState<string>();
   const back = ({ key, id }: Unsaved) => {
@@ -44,7 +46,7 @@ function List({ unsaved }: { unsaved: Unsaved[] }) {
               <th scope="row">{x.kind} · {x.name}</th>
               <td>{cell(x.before)}</td>
               <td>{cell(x.after)}</td>
-              <td><button type="button" className="btn" disabled={saving} aria-label={`Take back: ${x.kind} ${x.name}`} onClick={() => back(x)}>Take back</button></td>
+              <td><button type="button" className="btn" disabled={saving || !!readOnly} title={readOnly} aria-label={`Take back: ${x.kind} ${x.name}`} onClick={() => back(x)}>Take back</button></td>
             </tr>
           ))}
         </tbody>

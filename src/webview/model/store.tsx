@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { noRelease } from '../lib/noRelease';
 import { endApplied, guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } from '../lib/guided';
 import { Analyst } from '../lib/analyst';
 import { fixPaths, openedPaths, pathsWritten } from '../lib/bindings/fixPaths';
@@ -8,7 +9,8 @@ import { releasedChange, releasingChange } from '../lib/instances/edit';
 import { withWords, type ShownConflict } from '../lib/changes';
 import { conflictId, diff } from '../lib/diff';
 import { NUMBERS } from '../lib/newNumbers';
-import { LOOK_IN, NOT_DONE, onTopOf, UNSURE, withoutUsed } from '../lib/lasting';
+import { LOOK_IN, NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withoutUsed, withWrittenDown } from '../lib/lasting';
+import { changedText, holdsAllText, lostHistoryText } from '../lib/storedWords';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { ask } from '../lib/askedActions';
@@ -17,11 +19,13 @@ import { exportsWait } from '../lib/saveFile';
 import { beginAt, currentRoute, forgetRecord, href, navigate, parseHash, type Route } from '../lib/router';
 import { named, settled } from '../../storage/names';
 import { ChangedDirectlyError, keptToShow, received, toSend } from '../../storage/records';
-import type { Act, Kept, PageAddress } from '../../storage/messages';
+import type { Answers, Governed, GovernedAct, Question } from '../../model/governed';
+import type { Act, Kept, PageAddress, ToWebview } from '../../storage/messages';
 import { numberProblems, refusal } from '../../storage/storable';
 import { CutOff } from '../components/CutOff';
 import { handoverLink, pageRun, watchHost } from './cutOff';
 import { host, onHostMessage } from './host';
+import { afterPress } from './press';
 import { emptyProject, isEmptyProject } from './empty';
 import { exampleProject } from './sample';
 import type { Project } from './types';
@@ -53,6 +57,10 @@ export interface Source extends Kept {
   trouble?: { offline: boolean; message: string };
   /** It is how the folder was when it was last open here, and the folder is still being read. */
   unchecked?: boolean;
+  /** The project cannot be edited, and why. See `Access` in storage/repository.ts. */
+  readOnly?: string;
+  /** How the project stands, when it is governed. */
+  governed?: Governed;
 }
 
 interface Store {
@@ -69,6 +77,10 @@ interface Store {
   take: (change: (p: Project) => Project, refused?: (why: string) => void) => boolean;
   /** Commits or releases: stores the edits and what `change` makes of them in one save. Until that is confirmed, nothing on screen has changed. */
   settle: (s: Settling) => void;
+  /** Has the server of a governed project do something at once. No edit and no save: unsaved edits stay as they are. `done` is told once, with a whole answer when it was not done. It gives false when there is no place left to show that, and then the bar says it. */
+  govern: (act: GovernedAct, done: GovernDone) => void;
+  /** Asks the server of a governed project. Rejects with the reason. */
+  inquire: <K extends keyof Answers>(question: Extract<Question, { about: K }>) => Promise<Answers[K]>;
   /** The working copy at this moment, also between an edit and the next drawing. */
   current: () => Project;
   /** True when the working copy differs from what is saved. */
@@ -87,7 +99,7 @@ interface Store {
   chooseFolder: () => void;
   /** Something that happened to the stored files. */
   notice?: string;
-  /** True from pressing Save until the host says how it went. */
+  /** True from pressing Save until the host says how it went, and while the server carries out what `govern` asked for. */
   saving: boolean;
   /** Why the last save did not succeed. The edits are still here and still unsaved. */
   failed?: string;
@@ -106,6 +118,7 @@ interface Store {
   analyst: Analyst;
 }
 
+type GovernDone = (how: { ok: true } | { ok: false; why: string }) => boolean | void;
 export type Settled = { ok: true; project: Project } | { ok: false; why: string };
 export interface Settling {
   act: Act;
@@ -145,6 +158,8 @@ interface State {
   version: number;
   /** The save under way, and exactly what it holds. */
   saving?: { version: number; project: Project; settling?: Pick<Settling, 'act' | 'done'> & { from: Project } };
+  /** What the server is carrying out. */
+  governing?: { id: number; done: GovernDone };
   /** A stored version that arrived during a save, looked at once the save is settled. */
   waiting?: { disk: Project; revision: string };
   failed?: string;
@@ -214,6 +229,19 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const [run] = useState(() => (link ? pageRun() : undefined));
   const [cut, setCut] = useState<{ saving: boolean; act?: Act }>();
   const isCut = useRef(false);
+  /** `source.readOnly`, for what cannot wait for React to draw it. */
+  const locked = useRef<string | undefined>(undefined);
+  /** `source.governed`, the same. */
+  const governed = useRef<Governed | undefined>(undefined);
+  /** `source.kind`, the same. */
+  const kind = useRef<string | undefined>(undefined);
+  /** What was last said about a commit, a release or a save that was not made. */
+  const notDone = useRef<string | undefined>(undefined);
+  /** Questions to the server that wait for an answer. */
+  const asked = useRef(new Map<number, { took: (answer: never) => void; failed: (why: Error) => void }>());
+  const nextAsk = useRef(1);
+  /** Why nothing can be released while storage cannot be reached. */
+  const offline = useRef<string | undefined>(undefined);
   const put = useCallback((next: State) => {
     if (next.working !== now.current?.working) NUMBERS.use(() => presentIds(next.working));
     exportsWait(!!next.unchecked);
@@ -221,16 +249,30 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     draw(next);
   }, []);
 
+  /** Says what became of the stored version. That something was not made stays in front of it until the next try. */
+  const tellChanged = useCallback((text: string) => setNotice((said) => (notDone.current && said?.startsWith(notDone.current) ? `${notDone.current} ${text}` : text)), []);
+  const tellNotDone = useCallback((text: string) => {
+    notDone.current = text;
+    setNotice((said) => [text, said].filter(Boolean).join(' '));
+  }, []);
+
   /** Takes in a newer stored version without losing, or silently overwriting, anything edited here. */
   const takeIn = useCallback((as: State, disk: Project, revision: string) => {
+    if (governed.current && !as.conflict && onlyWrittenDown(as.saved, disk)) {
+      // Somebody approved or released, which changes nothing that is edited here: no word, and every step of Undo stays.
+      const seen = new Map<Project, Project>([[as.saved, disk]]);
+      const over = (p: Project) => { const next = seen.get(p) ?? withWrittenDown(disk, as.saved, p); seen.set(p, next); return next; };
+      put({ ...as, unchecked: undefined, base: revision, saved: disk, opened: as.opened && over(as.opened), working: over(as.working), past: as.past.map(over), version: as.version + 1 });
+      return;
+    }
     const s = as.working === startOf(as) ? as : { ...as, working: withoutUsed(disk, as.working) };
     if (s.working === startOf(s)) {
       // What was on screen knows more of the paths than the last commit, which can have come in together with the change.
       const opened = openedPaths(disk, startOf(s));
       // What was shown before the folder was read was never said to be stored.
       const gone = s.unchecked ? [] : missingFrom(s.saved.history, disk.history);
-      const said = [gone.length ? `The stored files changed, and their history no longer holds ${gone.join(', ')}.` : undefined, pathsWritten(disk, opened)].filter(Boolean).join(' ');
-      if (said) setNotice(said);
+      const said = [gone.length ? lostHistoryText(kind.current, gone) : undefined, pathsWritten(disk, opened)].filter(Boolean).join(' ');
+      if (said) tellChanged(said);
       put({ ...fresh(disk, { session: s.session, base: revision }, opened), version: s.version + 1 });
       return;
     }
@@ -250,12 +292,12 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     // One step back leads to the stored version: older steps would undo the other person's work too.
     const { same, ...next } = together(s, disk, merged);
     put({ ...s, ...next, unchecked: undefined, saving: undefined, base: revision });
-    setNotice([same ? 'The stored files changed, and they hold every edit that you had here. Nothing is unsaved.' : 'The stored files changed. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.', ...notes].join(' '));
-  }, [put]);
+    tellChanged([same ? holdsAllText(kind.current) : `${changedText(kind.current)}. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.`, ...notes].join(' '));
+  }, [put, tellChanged]);
 
   useEffect(() => {
     if (!link) return;
-    const stop = onHostMessage((m) => {
+    const { give, stop: letGo } = afterPress<ToWebview>((m) => {
       const s = now.current;
       if (m.type === 'error') setError(m.message);
       if (m.type === 'user') setSource((src) => ({ ...src, user: m.user }));
@@ -263,16 +305,26 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const to = routeOf(m);
         navigate(to.screen, to.param, to.target);
       }
-      if (m.type === 'action' && s) ask(m, s.working, setNotice);
+      if (m.type === 'action' && s) {
+        if (locked.current) setNotice(locked.current);
+        else ask(m, s.working, setNotice);
+      }
       if (m.type === 'project') {
         if (s && m.session < s.session) return;
         if (s && m.reason === 'external' && m.session !== s.session) return;
         setError(undefined);
         // Nothing stored yet: start empty. Files that are damaged or incomplete never get here; the host reports them instead.
         const loaded = m.project ? named(received(m.project)) : emptyProject();
-        setSource({ folder: m.folder, name: m.name, kind: m.kind, stored: m.project !== undefined, user: m.user, unchecked: m.unchecked });
+        locked.current = m.readOnly;
+        governed.current = m.governed;
+        kind.current = m.kind;
+        offline.current = undefined;
+        setSource({ folder: m.folder, name: m.name, kind: m.kind, stored: m.project !== undefined, user: m.user, unchecked: m.unchecked, readOnly: m.readOnly, ...(m.governed ? { governed: m.governed } : {}) });
         if (!s || m.reason === 'load') {
           s?.saving?.settling?.done({ ok: false, why: 'The project was opened again before the answer came. Look at its history to see whether it was stored.' });
+          s?.governing?.done({ ok: false, why: 'The project was opened again before the answer came. Look at its events to see whether this was done.' });
+          for (const q of asked.current.values()) q.failed(new Error('The project was opened again before the answer came.'));
+          asked.current.clear();
           const opened = openedPaths(loaded);
           setNotice(pathsWritten(loaded, opened));
           setReview({ unchecked: [] });
@@ -289,7 +341,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
           place.current = { opening: {}, folder: m.folder };
           setOpening(place.current.opening);
           put({ ...fresh(loaded, { session: m.session, base: m.revision }, opened), unchecked: m.unchecked });
-        } else if (s.saving) put({ ...s, waiting: { disk: loaded, revision: m.revision } });
+        } else if (s.saving || s.governing) put({ ...s, waiting: { disk: loaded, revision: m.revision } });
         else {
           // The page that was left, which what was shown before the check did not have. Not when somebody has moved since.
           if (m.place && s.unchecked && began.current === addressOf(currentRoute())) beginAt(routeOf(m.place));
@@ -303,7 +355,17 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         put({ ...s, unchecked: undefined });
         return;
       }
+      if (m.type === 'access') {
+        const was = locked.current;
+        locked.current = m.readOnly;
+        governed.current = m.governed;
+        setSource(({ governed: _was, ...src }) => ({ ...src, readOnly: m.readOnly, ...(m.governed ? { governed: m.governed } : {}) }));
+        // What was said about an edit that was refused no longer holds. Other notices do.
+        if (!m.readOnly) setNotice((said) => (said === was ? undefined : said));
+        return;
+      }
       if (m.type === 'storage') {
+        offline.current = m.trouble?.offline ? noRelease(m.trouble.message) : undefined;
         setSource((src) => ({ ...src, trouble: m.trouble }));
         return;
       }
@@ -317,6 +379,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const same = s.version === m.version || s.working === s.saved;
         setError(undefined);
         setSource((src) => ({ ...src, folder: m.folder, name: m.name, kind: m.kind, stored: true }));
+        kind.current = m.kind;
         place.current = { ...place.current, folder: m.folder };
         placeDrafts(place.current);
         put({ ...s, failed: undefined, base: m.revision, saved: stored, opened: undefined, ...(same ? { working: stored, past: [] } : { working: withMarks(s.working, stored.lastChanged), past: [stored] }) });
@@ -329,6 +392,34 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         link.postMessage({ type: 'signalDraft' });
         return;
       }
+      if (m.type === 'answer') {
+        const q = asked.current.get(m.id);
+        asked.current.delete(m.id);
+        if (m.answer) q?.took(m.answer.answer as never);
+        else q?.failed(new Error(m.why));
+        return;
+      }
+      if (m.type === 'governed') {
+        if (s.governing?.id !== m.id) return;
+        const { done } = s.governing;
+        const { waiting } = s;
+        const at: State = { ...s, governing: undefined, waiting: undefined };
+        const got = m.stored && { disk: named(received(m.stored.project)), revision: m.stored.revision };
+        if (got && m.why === undefined) {
+          // Only the server's part is another one. The edits, and the steps of Undo, stay on top of it.
+          const seen = new Map<Project, Project>([[s.saved, got.disk]]);
+          const over = (p: Project) => { const next = seen.get(p) ?? overServer(got.disk, s.saved, p); seen.set(p, next); return next; };
+          put({ ...at, base: got.revision, saved: got.disk, opened: s.opened && over(s.opened), working: over(s.working), past: s.past.map(over), version: s.version + 1 });
+        } else {
+          put(at);
+          if (got) takeIn(at, got.disk, got.revision);
+        }
+        if (waiting && waiting.revision !== got?.revision) takeIn(now.current!, waiting.disk, waiting.revision);
+        const shown = done(m.why === undefined ? { ok: true } : { ok: false, why: m.why });
+        // Also in the bar when something came in with it, as that can take away the form that asked.
+        if (m.why !== undefined && (got || shown === false)) tellNotDone(m.why);
+        return;
+      }
       if (!s.saving || s.saving.version !== m.version) return;
       const { project: sent, settling } = s.saving;
       /** Whatever has become of the edits, the commit or the release is not there. */
@@ -336,7 +427,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         if (!settling) return;
         const text = unsure ? `${UNSURE[settling.act]} ${why} Look for it in the ${LOOK_IN[settling.act]} before you try again.` : `${NOT_DONE[settling.act]} ${why}`;
         // Also in the bar, as the screen that asked may be gone. After what was said about the stored files.
-        setNotice((said) => [text, said].filter(Boolean).join(' '));
+        tellNotDone(text);
         settling.done({ ok: false, why: text });
       };
       const waiting = s.waiting;
@@ -345,8 +436,9 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const at = s.past.indexOf(from);
         // Later edits stay, and stay unsaved. Undo reaches back as far as what was stored.
         // The host marked who changed what. Every version held here gets those marks, so that they are never taken for an edit.
-        const stored = withMarks(sent, m.lastChanged);
-        const rebased = (p: Project) => (settling ? onTopOf(stored, p) : withMarks(p, m.lastChanged));
+        const stored = m.stored ? named(received(m.stored)) : withMarks(sent, m.lastChanged);
+        const onServer = (p: Project) => (m.stored ? overServer(stored, from, p) : p);
+        const rebased = (p: Project) => (settling ? onTopOf(stored, onServer(p)) : withMarks(onServer(p), m.lastChanged));
         const later = at >= 0 ? s.past.slice(at + 1).map(rebased) : [];
         const next: State = {
           ...s, saving: undefined, waiting: undefined, failed: undefined, base: m.revision, saved: stored, opened: undefined,
@@ -355,7 +447,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         setSource((src) => ({ ...src, stored: true }));
         put(next);
         settling?.done({ ok: true, project: next.working });
-        if (waiting && waiting.revision !== m.revision) takeIn(next, waiting.disk, waiting.revision);
+        if (waiting && waiting.revision !== m.revision && !m.over?.includes(waiting.revision)) takeIn(next, waiting.disk, waiting.revision);
       } else if (m.type === 'saveFailed') {
         const next: State = { ...s, saving: undefined, waiting: undefined, ...(settling ? {} : { failed: m.message }) };
         put(next);
@@ -364,7 +456,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       } else if (m.project) {
         takeIn({ ...s, saving: undefined, waiting: undefined }, named(received(m.project)), m.revision);
         const again = settling?.act === 'commit' ? 'commit again' : 'release again';
-        if (settling) stopped(now.current?.conflict ? `Someone else changed the same values meanwhile. Settle that in the bar at the top, save, and then ${again}.` : `The stored files changed meanwhile. Look at what came in, and then ${again}.`);
+        if (settling) stopped(now.current?.conflict ? `Someone else changed the same values meanwhile. Settle that in the bar at the top, save, and then ${again}.` : `${changedText(kind.current)} meanwhile. Look at what came in, and then ${again}.`);
+        else if (now.current!.working !== now.current!.saved) tellNotDone(now.current!.conflict ? 'Nothing was saved. Settle the conflicts below, and then save again.' : 'Nothing was saved yet. Save again to store your edits.');
       } else {
         // Without an edit there would be nothing to save.
         const working = s.working === s.saved ? { ...s.working } : s.working;
@@ -372,15 +465,20 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         stopped('The stored data is gone.');
       }
     });
+    const stop = onHostMessage(give);
     link.postMessage({ type: 'ready' });
-    return stop;
-  }, [link, put, takeIn]);
+    return () => { stop(); letGo(); };
+  }, [link, put, takeIn, tellNotDone]);
 
   useEffect(() => run && watchHost(run, () => {
     isCut.current = true;
     const s = now.current;
     const settling = s?.saving?.settling;
+    s?.governing?.done({ ok: false, why: 'It is not known whether this was done. This tab was cut off before the answer came. Look at the events once the project is open again.' });
+    for (const q of asked.current.values()) q.failed(new Error(CUT_OFF));
+    asked.current.clear();
     setCut({ saving: !!s?.saving, act: settling?.act });
+    if (s?.governing) put({ ...s, governing: undefined, waiting: undefined });
     if (!s?.saving) return;
     // No answer is coming. The working copy does not hold the commit or the release, so what is handed over holds none.
     put({ ...s, saving: undefined, waiting: undefined });
@@ -426,6 +524,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (!s) { refused?.('No project is open, so nothing was changed.'); return false; }
     const working = edited(s.working, change);
     if (working === s.working) return true;
+    if (locked.current) { setNotice(locked.current); refused?.(locked.current); return false; }
     const settles = s.unchecked && (working.history !== s.working.history || working.baselines !== s.working.baselines);
     const why = settles ? 'The folder is still being checked. Commit or release once that is done.' : releasedChange(s.saved.records, s.working.records, working.records) ?? whileReleasing(s, working);
     if (why) { setNotice(why); refused?.(why); return false; }
@@ -441,7 +540,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const undo = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
-    if (!s?.past.length || isCut.current) return;
+    // A step that is taken back cannot be made again while nothing can be edited.
+    if (!s?.past.length || isCut.current || locked.current) return;
     const working = s.past[s.past.length - 1];
     const why = whileReleasing(s, working);
     if (why) setNotice(why);
@@ -451,7 +551,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const discard = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
-    if (!s || s.saving || isCut.current) return;
+    if (!s || s.saving || s.governing || isCut.current) return;
     // With a conflict open, giving up the edits means taking what is stored.
     const to = s.conflict ? { project: s.conflict.disk, base: s.conflict.revision, opened: openedPaths(s.conflict.disk, startOf(s)) } : { project: s.saved, base: s.base, opened: startOf(s) };
     setNotice(pathsWritten(to.project, to.opened));
@@ -470,7 +570,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const save = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
-    if (!s || s.working === s.saved || s.saving || s.conflict || s.unchecked || isCut.current) return;
+    if (!s || s.working === s.saved || s.saving || s.governing || s.conflict || s.unchecked || isCut.current || locked.current) return;
     setNotice(undefined);
     // Checked here as well as in storage: on the way to the host NaN would turn into null.
     const problems = numberProblems(s.working);
@@ -493,8 +593,10 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const stop = (why: string) => done({ ok: false, why: `${NOT_DONE[act]} ${why}` });
     if (isCut.current) return stop(CUT_OFF);
     if (!s) return stop('No project is open.');
+    if (locked.current) return stop(locked.current);
+    if (act !== 'commit' && offline.current) return stop(offline.current);
     if (s.unchecked) return stop('The folder is still being checked. Try again once that is done.');
-    if (s.saving) return stop('A save is under way. Try again once it is done.');
+    if (s.saving || s.governing) return stop('A save is under way. Try again once it is done.');
     if (s.conflict) return stop('Settle the conflicts in the bar at the top first.');
     if (s.working !== seen) return stop('The project changed just now. Look at it as it is, and try again.');
     const made = edited(s.working, change);
@@ -511,6 +613,28 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     link.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: toSend(made), act });
   }, [link, put, user]);
 
+  const govern = useCallback<Store['govern']>((act, done) => {
+    const s = now.current;
+    const stop = (why: string) => done({ ok: false, why });
+    if (isCut.current) return stop(CUT_OFF);
+    if (!s || !link || !governed.current) return stop('This project is not governed.');
+    if (s.unchecked) return stop('The project is still being read. Try again once that is done.');
+    if (s.saving || s.governing) return stop('A save is under way. Try again once it is done.');
+    if (s.conflict) return stop('Settle the conflicts in the bar at the top first.');
+    const id = nextAsk.current++;
+    setNotice(undefined);
+    put({ ...s, governing: { id, done } });
+    link.postMessage({ type: 'govern', session: s.session, id, base: s.base, act });
+  }, [link, put]);
+
+  const inquire = useCallback<Store['inquire']>((question) => new Promise((took, failed) => {
+    const s = now.current;
+    if (isCut.current || !s || !link || !governed.current) return failed(new Error(isCut.current ? CUT_OFF : 'This project is not governed.'));
+    const id = nextAsk.current++;
+    asked.current.set(id, { took: took as (answer: never) => void, failed });
+    link.postMessage({ type: 'question', session: s.session, id, question });
+  }), [link]);
+
   const resolve = useCallback((choices: Record<string, 'local' | 'disk'>) => {
     const s = now.current;
     if (!s?.conflict || isCut.current) return;
@@ -525,11 +649,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, take, settle, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, setReview, opening, analyst,
-      dirty: state.working !== state.saved, edits: state.past.length, saving: !!state.saving, failed: state.failed,
+      project: state.working, saved: state.saved, source, session: state.session, update, take, settle, govern, inquire, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, setReview, opening, analyst,
+      dirty: state.working !== state.saved, edits: state.past.length, saving: !!(state.saving || state.governing), failed: state.failed,
       conflicts: state.conflict ? clashes(state.saved, state.working, state.conflict.disk) : [], blocked: !!state.conflict,
     } : null),
-    [state, source, update, take, settle, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, opening, analyst],
+    [state, source, update, take, settle, govern, inquire, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, opening, analyst],
   );
 
   // Not before it is needed: it holds the whole of what is not saved.

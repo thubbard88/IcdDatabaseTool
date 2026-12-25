@@ -11,12 +11,14 @@ import { Unfinished } from './inspector/unfinished';
  * asked, and the properties panel keeps its forms over a visit to another page,
  * so there only a button that closes the form asks.
  */
-export function useUnapplied(key: string, name: string, changed: boolean): void {
+export function useUnapplied(key: string, name: string, changed: boolean, drop?: () => void): void {
+  const dropped = useRef(drop);
+  dropped.current = drop;
   const kept = useContext(Unfinished) !== undefined;
   const guided = guideAt(useRoute()) !== undefined;
   const on = changed && !guided;
   const at = kept ? inPanel(key) : key;
-  useLayoutEffect(() => (on ? opened({ key: at, name }) : undefined), [on, at, name]);
+  useLayoutEffect(() => (on ? opened({ key: at, name, drop: () => dropped.current?.() }) : undefined), [on, at, name]);
 }
 
 /** Whether what is typed differs from what the form opened with. Undefined while it is closed; `about` tells which record it is open for. */

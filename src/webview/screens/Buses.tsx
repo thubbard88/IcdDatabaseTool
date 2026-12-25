@@ -41,6 +41,7 @@ import type { Bus, Device, Project } from '../model/types';
 import { calledWithSource } from '../lib/sources';
 import { useChanged, useUnapplied } from '../components/Unapplied';
 import { leaving } from '../lib/openEdits';
+import { Editing } from '../components/readOnly/Editing';
 
 const LEDE =
   'Define each bus, its electrical and protocol settings, and which LRU ports attach to it. Loading is computed from the messages assigned in Routing.';
@@ -96,12 +97,12 @@ function BusCatalogue({ param, target }: ScreenProps) {
       <PageHead title="Physical layer · buses" lede={LEDE}>
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <button type="button" className="btn" aria-expanded={!!types} onClick={() => leaving(() => setTypes(types ? undefined : {}), 'busType')}>Bus types</button>
-        <button type="button" className="btn" title="Messages and signals of a CAN bus, with a preview" onClick={() => beginImport(project, { opening, folder: source.folder }, { screen: 'buses', param }, bus?.name)}>Import DBC</button>
-        <AddButtons
+        <Editing><button type="button" className="btn" title="Messages and signals of a CAN bus, with a preview" onClick={() => beginImport(project, { opening, folder: source.folder }, { screen: 'buses', param }, bus?.name)}>Import DBC</button></Editing>
+        <Editing><AddButtons
           what="bus" full="Its settings and the ports on it, step by step" quick="Only its protocol and name, with the usual settings and no ports"
           open={adding} onQuick={() => leaving(() => setAdding(!adding), 'bus')}
           onFull={() => beginBus(project, { opening, folder: source.folder }, { screen: 'buses' })}
-        />
+        /></Editing>
       </PageHead>
 
       {types && (
@@ -114,7 +115,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
         />
       )}
 
-      {adding && (
+      <Editing>{adding && (
         <AddBus
           first={made} onNewType={() => leaving(() => setTypes({ form: newType() }), 'busType')}
           project={project}
@@ -126,7 +127,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
             setAdding(false);
           }}
         />
-      )}
+      )}</Editing>
 
       <div className="cols">
         <div className="fills" style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'max(640px, 80vh)', overflowY: 'auto' }} role="group" aria-label="Buses">
@@ -313,38 +314,38 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
           <span className="row">
             <span className="mono muted">{bus.id} · {bus.protocol}</span>
             <span className="with-hint">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+              <Editing><label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                 <input type="checkbox" checked={!!bus.draft} onChange={(e) => update((p) => setBusDraft(p, bus.name, e.target.checked))} />
                 <span>Provisional</span>
-              </label>
+              </label></Editing>
               <Hint of={HINTS.draft} />
             </span>
-            {!carriesChannels(bus) && (schedule
+            <Editing>{!carriesChannels(bus) && (schedule
               ? <button ref={addButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={adding} onClick={() => setAdding(!adding)}>{schedule.rule.add}</button>
-              : <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={newMessage}>Add message on this bus</button>)}
+              : <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={newMessage}>Add message on this bus</button>)}</Editing>
             {isDbcBus(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={exporting} onClick={() => setExporting(!exporting)}>Export DBC</button>}
-            <button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => leaving(() => { setSaid(undefined); setRenaming(!renaming); }, 'rename')}>Rename bus</button>
+            <Editing><button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => leaving(() => { setSaid(undefined); setRenaming(!renaming); }, 'rename')}>Rename bus</button>
             <button
               type="button" className="btn danger" style={{ minHeight: 32, padding: '6px 12px' }}
               disabled={inUse.length > 0} title={inUse.length ? `Cannot delete: ${inUse.join(', ')}.` : 'Delete this bus'}
               onClick={() => { update((p) => removeBus(p, bus.name)); onDeleted(); }}
             >
               Delete bus
-            </button>
+            </button></Editing>
           </span>
         }
       >
-        {adding && schedule && <AddWord bus={bus} rule={schedule.rule} onNew={newMessage} onClose={() => { setAdding(false); addButton.current?.focus(); }} onAdded={(at) => { setAdding(false); addButton.current?.focus(); showRecord(bus.name); select(at); }} />}
+        <Editing>{adding && schedule && <AddWord bus={bus} rule={schedule.rule} onNew={newMessage} onClose={() => { setAdding(false); addButton.current?.focus(); }} onAdded={(at) => { setAdding(false); addButton.current?.focus(); showRecord(bus.name); select(at); }} />}</Editing>
         <p role="status" className={said?.name === bus.name ? 'ok' : 'sr-only'}>{said?.name === bus.name ? `Renamed ${said.was} to ${said.name}.` : ''}</p>
-        {renaming && <Rename kind="buses" name={bus.name} onCancel={() => { setRenaming(false); renameButton.current?.focus(); }} onRename={(name) => { update((p) => rename(p, 'buses', bus.name, name)); setRenaming(false); renameButton.current?.focus(); setSaid({ was: bus.name, name }); onRenamed(); }} />}
+        <Editing>{renaming && <Rename kind="buses" name={bus.name} onCancel={() => { setRenaming(false); renameButton.current?.focus(); }} onRename={(name) => { update((p) => rename(p, 'buses', bus.name, name)); setRenaming(false); renameButton.current?.focus(); setSaid({ was: bus.name, name }); onRenamed(); }} />}</Editing>
         {bus.code && (project.requirementIds ? calledInIds(project, bus) !== tag(bus.name) : bus.code !== bus.name) && <p className="muted" style={{ fontSize: 13 }}>IDs of requirements call it {project.requirementIds ? `${calledInIds(project, bus)}. That stays, whatever its name is.` : `${bus.code}, its first name.`}</p>}
         {!known && (
           <div className="callout warn row" style={{ marginBottom: 12 }}>
             <span style={{ flex: '1 1 260px' }}>{bus.protocol} is an unknown bus type. It may come from a newer version. Everything about this bus is kept, and its settings can be changed once the type is defined.</span>
-            <button type="button" className="btn" onClick={() => onType({ draft: draftForUnknown(project, bus.protocol) })}>Define {bus.protocol}</button>
+            <Editing><button type="button" className="btn" onClick={() => onType({ draft: draftForUnknown(project, bus.protocol) })}>Define {bus.protocol}</button></Editing>
           </div>
         )}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 16px', marginTop: 2 }}>
+        <Editing><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 16px', marginTop: 2 }}>
           {bus.settings.map(([label, value], i) => {
             const problem = settingProblem(bus, label, value);
             return (
@@ -358,8 +359,8 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
               </div>
             );
           })}
-        </div>
-        {own && <p style={{ marginTop: 12, fontSize: 13 }}>{own.description ? `${own.description.replace(/\.$/, '')}. ` : ''}These fields come from the bus type {own.name}. <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onType({ draft: draftOfType(own), was: own.name })}>Edit bus type</button></p>}
+        </div></Editing>
+        {own && <p style={{ marginTop: 12, fontSize: 13 }}>{own.description ? `${own.description.replace(/\.$/, '')}. ` : ''}These fields come from the bus type {own.name}. <Editing><button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onType({ draft: draftOfType(own), was: own.name })}>Edit bus type</button></Editing></p>}
         {known && !own && <p className="muted" style={{ marginTop: 12, fontSize: 12 }}>
           These fields come from the {bus.protocol} protocol plugin. Other interface types show their own.
         </p>}
@@ -381,16 +382,16 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
       <Panel
         title="Attached LRUs"
         actions={
-          <button
+          <Editing><button
             type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={attaching}
             disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no LRUs yet' : free.length === 0 ? 'Every LRU is already attached' : undefined}
             onClick={() => leaving(() => (attaching ? closeAttach() : setAttaching(true)), 'attach')}
           >
             Attach LRU
-          </button>
+          </button></Editing>
         }
       >
-        {attaching && (
+        <Editing>{attaching && (
           <form onSubmit={attach} noValidate style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
             <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
               <label className="field">
@@ -417,7 +418,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
             </div>
             {tried && portIssue && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>{portIssue}</p>}
           </form>
-        )}
+        )}</Editing>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
           {devices.map((d) => (
             <li key={d.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', alignItems: 'baseline' }}>
@@ -426,9 +427,9 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
                 {d.ports.filter((x) => x.bus === bus.name).map((x) => x.name).join(', ')}
               </span>
               <span className="secondary" style={{ flex: '1 1 160px' }}>{deviceRoleText(project, d, bus)}</span>
-              <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Detach ${d.id} from ${bus.name}`} onClick={() => { watchNames(); update((p) => detachDevice(p, bus.name, d.id)); }}>
+              <Editing><button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Detach ${d.id} from ${bus.name}`} onClick={() => { watchNames(); update((p) => detachDevice(p, bus.name, d.id)); }}>
                 Detach
-              </button>
+              </button></Editing>
             </li>
           ))}
         </ul>

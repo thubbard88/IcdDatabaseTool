@@ -3,6 +3,7 @@ import type { Preview } from '../../lib/timingCandidate';
 import { Go } from '../../lib/router';
 import { Panel } from '../ui';
 import { AffectedTable } from './CompareTable';
+import { Editing } from '../readOnly/Editing';
 
 /** What Apply would change, before it changes anything. */
 export function PreviewPanel({ preview, stale, onApply, onRecalculate, onCancel }: { preview: Preview; stale: boolean; onApply: () => void; onRecalculate: () => void; onCancel: () => void }) {
@@ -48,7 +49,7 @@ export function PreviewPanel({ preview, stale, onApply, onRecalculate, onCancel 
         )}
         {affected.length > 0 && <div><h3>Paths affected</h3><AffectedTable rows={affected} caption="Paths affected by the preview" /></div>}
         <div className="row">
-          <button type="button" className="btn primary" disabled={stale || blocking.length > 0} onClick={onApply}>Apply</button>
+          <Editing><button type="button" className="btn primary" disabled={stale || blocking.length > 0} onClick={onApply}>Apply</button></Editing>
           {stale && <button type="button" className="btn" onClick={onRecalculate}>Recalculate</button>}
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
           <span className="muted" style={{ fontSize: 13 }}>Applies as one edit. One Undo takes it back, and nothing is saved until you press Save.</span>

@@ -22,6 +22,7 @@ import { useEdit } from '../instances/SharedGate';
 import { ConfirmRole } from '../routing/EditBar';
 import { KeyValue } from '../ui';
 import { RouteChanges, StatusBadge } from './RouteChanges';
+import { useReadOnly } from '../readOnly/Editing';
 
 const FIRST = 5;
 const small = { fontSize: 13, lineHeight: 1.5 } as const;
@@ -218,6 +219,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
 
 /** Why it is not delivered, as Checks says it, and what mends that. */
 function Cause({ cause, messageId, receiver, editable, locked }: { cause: RouteCause; messageId: string; receiver: string; editable: boolean; locked: string }) {
+  const readOnly = useReadOnly();
   const { project } = useProject();
   const { run } = useInstances();
   const [asking, setAsking] = useState(false);
@@ -234,7 +236,7 @@ function Cause({ cause, messageId, receiver, editable, locked }: { cause: RouteC
       {cause.full && <p style={{ marginTop: 6 }}>{cause.full.type.name}, its LRU type, has no free port for {list(cause.full.buses)}. <Go to="devices" param={receiver} target={{ type: cause.full.type.id }}>Edit the ports in type {cause.full.type.name}</Go></p>}
       <div className="row" style={{ marginTop: 8 }}>
         {cause.attach.map(({ bus, port }) => <Go key={bus} className="btn" to="buses" param={bus} target={{ device: receiver, port }}>Attach {receiver} to {bus}</Go>)}
-        <button ref={button} type="button" className="btn" disabled={!editable} aria-expanded={asking} onClick={() => { setWhy(undefined); setAsking(!asking); }}>Remove this subscription</button>
+        <button ref={button} type="button" className="btn" disabled={!editable || !!readOnly} title={readOnly} aria-expanded={asking} onClick={() => { setWhy(undefined); setAsking(!asking); }}>Remove this subscription</button>
         {!editable && <span className="muted">{locked}</span>}
       </div>
       {why && <p className="error" role="alert" style={{ marginTop: 6 }}>{why}</p>}

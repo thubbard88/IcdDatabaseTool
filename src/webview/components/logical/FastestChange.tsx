@@ -9,6 +9,7 @@ import type { Signal } from '../../model/types';
 import { useUnfinished } from '../inspector/unfinished';
 import './logical.css';
 import { useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /**
  * The fastest change of a signal, with a way to fill it in where the signal
@@ -45,11 +46,12 @@ export function FastestChange({ signal: s }: { signal: Signal }) {
     return (
       <span className="edit-inline">
         {s.maxRate === undefined ? <span className="muted">Not set</span> : `${s.maxRate} ${perSecond(s.unit)}`}
-        {can && <button ref={button} type="button" className="btn" aria-label={`${s.maxRate === undefined ? 'Set' : 'Change'} the fastest change`} onClick={() => setText(now)}>{s.maxRate === undefined ? 'Set' : 'Change'}</button>}
+        <Editing>{can && <button ref={button} type="button" className="btn" aria-label={`${s.maxRate === undefined ? 'Set' : 'Change'} the fastest change`} onClick={() => setText(now)}>{s.maxRate === undefined ? 'Set' : 'Change'}</button>}</Editing>
       </span>
     );
   }
   return (
+    <Editing>
     <form
       className="edit-fields" aria-label="Fastest change" noValidate onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) close(); }}
       onSubmit={(e) => {
@@ -72,5 +74,6 @@ export function FastestChange({ signal: s }: { signal: Signal }) {
         <button type="button" className="btn" onClick={close}>Cancel</button>
       </div>
     </form>
+    </Editing>
   );
 }

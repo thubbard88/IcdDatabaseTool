@@ -12,11 +12,13 @@ import { Problems } from './Revisions';
 import { ValueFrom } from './ValueFrom';
 import './instances.css';
 import { useUnapplied } from '../Unapplied';
+import { useReadOnly } from '../readOnly/Editing';
 
 const WORD: Record<Setting, string> = { address: 'ID on the bus', rate: 'rate', layout: 'layout' };
 
 /** The values that one LRU sends a message with, where it differs from the others: "Set for ADC-L". */
 export function InstallationValues({ view, messageId, onClose }: { view: InstanceView; messageId: string; onClose: () => void }) {
+  const readOnly = useReadOnly();
   const d = view.design;
   const uid = useId();
   const [typed, setTyped] = useState<OwnText>({});
@@ -78,7 +80,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
                       <label className="field">
                         <span>{text}</span>
                         <input
-                          type="text" autoComplete="off" className="mono" value={typed[f.id]?.[setting] ?? v.text} aria-invalid={!!problem} aria-describedby={`${uid}${f.id}${setting}`}
+                          disabled={!!readOnly} title={readOnly} type="text" autoComplete="off" className="mono" value={typed[f.id]?.[setting] ?? v.text} aria-invalid={!!problem} aria-describedby={`${uid}${f.id}${setting}`}
                           onChange={(e) => { setSaid(''); setTyped((t) => ({ ...t, [f.id]: { ...t[f.id], [setting]: e.target.value } })); }}
                         />
                       </label>
@@ -91,7 +93,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
                         </>
                       )}
                     </span>
-                    {v.here && <button type="button" className="btn" onClick={() => back(f.id, setting, `the ${WORD[setting]}`)}>{v.shared ? `Use ${v.shared}${unit}` : 'Take it back'}</button>}
+                    {v.here && <button type="button" className="btn" disabled={!!readOnly} title={readOnly} onClick={() => back(f.id, setting, `the ${WORD[setting]}`)}>{v.shared ? `Use ${v.shared}${unit}` : 'Take it back'}</button>}
                   </div>
                 );
               };
@@ -103,7 +105,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
                     <div className="field frame-setting">
                       <span>Layout{name && `, ${name}`}</span>
                       <span><ValueFrom here from={revision.label} refused={!may.includes('layout')}>Its own</ValueFrom></span>
-                      <button type="button" className="btn" onClick={() => back(f.id, 'layout', 'the layout')}>Use the shared layout</button>
+                      <button type="button" className="btn" disabled={!!readOnly} title={readOnly} onClick={() => back(f.id, 'layout', 'the layout')}>Use the shared layout</button>
                     </div>
                   )}
                 </div>
@@ -121,7 +123,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
       <Problems title="Nothing was changed" problems={failed} />
       <p aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <div className="row">
-        {may.some((s) => s !== 'layout') && sent.length > 0 && <button type="submit" className="btn primary" disabled={!ready}>Set for {who}</button>}
+        {may.some((s) => s !== 'layout') && sent.length > 0 && <button type="submit" className="btn primary" disabled={!ready || !!readOnly} title={readOnly}>Set for {who}</button>}
         <button type="button" className="btn" onClick={onClose}>Close</button>
       </div>
     </form>

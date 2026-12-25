@@ -19,6 +19,7 @@ import { RevisionState, Revisions } from './Revisions';
 import { UpgradeReview } from './UpgradeReview';
 import './installation.css';
 import { leaving } from '../../lib/openEdits';
+import { Editing } from '../readOnly/Editing';
 
 /** LRUs named in a row. The rest are counted. */
 const NAMED = 8;
@@ -50,8 +51,8 @@ export function Interfaces({ view, selected, revision, onSelect }: {
     <Panel
       title="Interfaces" note="What an LRU sends and needs, defined once for all LRUs of a kind"
       actions={<div className="row">
-        <button type="button" className="btn" aria-expanded={making === 'import'} title="From another project or a supplier" onClick={() => start('import')}>Import package</button>
-        <button type="button" className="btn" aria-expanded={making === 'new'} onClick={() => start('new')}>New interface</button>
+        <Editing><button type="button" className="btn" aria-expanded={making === 'import'} title="From another project or a supplier" onClick={() => start('import')}>Import package</button>
+        <button type="button" className="btn" aria-expanded={making === 'new'} onClick={() => start('new')}>New interface</button></Editing>
       </div>}
     >
       <div className="stack">
@@ -113,14 +114,14 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: {
     <section className="stack" aria-label={r.name}>
       <div className="row">
         <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
-        {guided && <button type="button" className="btn" title="A new revision of a message, the interfaces and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'devices', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Upgrade step by step</button>}
+        <Editing>{guided && <button type="button" className="btn" title="A new revision of a message, the interfaces and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'devices', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Upgrade step by step</button>}</Editing>
       </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <Revisions
         view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { if (doing?.what !== 'edit' || doing.id !== id) leave(() => { go(id); setDoing({ what: 'edit', id }); }); }} onGone={onGone}
         uses={(x) => <Lrus design={design} revisions={[x.id]} />}
         actions={(x) => <>
-          {others(x.id) > 0 && <button type="button" className="btn" aria-label={`Upgrade LRUs to ${x.label}`} onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>Upgrade LRUs</button>}
+          {others(x.id) > 0 && <Editing><button type="button" className="btn" aria-label={`Upgrade LRUs to ${x.label}`} onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>Upgrade LRUs</button></Editing>}
           {x.state === 'released' && <button type="button" className="btn" aria-label={`Export ${x.label}`} title="As a file for other projects" onClick={() => leave(() => { go(x.id); setDoing({ what: 'export', id: x.id }); })}>Export</button>}
         </>}
         releaseWith={releaseTogether} problemsOf={releaseTogetherProblems}
@@ -131,9 +132,9 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: {
       />
       {!doing && r.state === 'working' && r === owner.revisions.at(-1) && installed(design, [r.id]).length === 0 && others(r.id) > 0 && <p>No LRU has {r.label} yet. Edit it until it says what is new, and then press <strong>Upgrade LRUs</strong>.</p>}
       {!doing && waiting.length > 0 && <p>Next steps for {waiting.map((x, i) => <span key={x.id}>{i > 0 && ', '}<Go to="messages" target={{ definition: design.definitions.find((y) => y.revisions.includes(x))!.id, revision: x.id }}>{x.name} {x.label}</Go></span>)}, which nobody sends yet.</p>}
-      {doing?.what === 'upgrade' && <UpgradeReview key={doing.id} view={view} interfaceId={owner.id} to={doing.id} onCancel={() => setDoing(undefined)} onDone={done} />}
+      <Editing>{doing?.what === 'upgrade' && <UpgradeReview key={doing.id} view={view} interfaceId={owner.id} to={doing.id} onCancel={() => setDoing(undefined)} onDone={done} />}</Editing>
       {doing?.what === 'export' && <ExportPackage key={doing.id} design={design} revision={interfaceRevision(design, doing.id)!} onCancel={() => setDoing(undefined)} onDone={done} />}
-      {doing?.what === 'edit' ? <InterfaceEditor key={doing.id} view={view} revisionId={doing.id} onCancel={() => setDoing(undefined)} onDone={(_, text) => done(text)} />
+      {doing?.what === 'edit' ? <Editing><InterfaceEditor key={doing.id} view={view} revisionId={doing.id} onCancel={() => setDoing(undefined)} onDone={(_, text) => done(text)} /></Editing>
         : <Content design={design} revision={interfaceRevision(design, r.id)!} />}
     </section>
   );

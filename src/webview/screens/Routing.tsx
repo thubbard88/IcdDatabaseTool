@@ -28,6 +28,7 @@ import { useView } from '../lib/useView';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../model/types';
+import { Editing, useReadOnly } from '../components/readOnly/Editing';
 
 const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route.';
 
@@ -92,7 +93,8 @@ export function Routing({ param, target }: ScreenProps) {
   const set = (change: Partial<MatrixView>) => setView({ ...view, ...change });
   // Always opens in View: only the switch leads to Edit.
   const [mode, setMode] = useState<Mode>('review');
-  const editing = mode === 'edit';
+  const readOnly = useReadOnly();
+  const editing = mode === 'edit' && !readOnly;
   const members = useMemo(() => membersOf(design), [design]);
   const called = useCallback((m: Message) => calledWithSource(project, m), [project]);
   const recordAt = (c: RoleCellId) => ({ messageId: c.messageId, device: deviceById(project, c.device)?.uid ?? c.device });
@@ -339,7 +341,7 @@ export function Routing({ param, target }: ScreenProps) {
   return (
     <Page>
       <PageHead title="Routing: who sends and who receives" lede={LEDE}>
-        <button type="button" className="btn primary" title="Its signals, its route and its frames, step by step" onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'routing' }, at?.device ? { publisher: at.device } : undefined)}>{at?.device ? `Add message from ${at.device}` : 'Add message'}</button>
+        <Editing><button type="button" className="btn primary" title="Its signals, its route and its frames, step by step" onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'routing' }, at?.device ? { publisher: at.device } : undefined)}>{at?.device ? `Add message from ${at.device}` : 'Add message'}</button></Editing>
         <Go to="topology" style={{ fontSize: 14 }}>See it on Topology</Go>
       </PageHead>
 
@@ -351,7 +353,7 @@ export function Routing({ param, target }: ScreenProps) {
       <section className="panel" style={{ padding: '12px 18px 14px' }}>
         <div>
           <div className="row" style={{ marginBottom: 12, fontSize: 13 }}>
-            <ChipGroup label="Mode" options={MODES} value={mode} onChange={(m) => { dropEdit(); setMode(m); }} />
+            <Editing><ChipGroup label="Mode" options={MODES} value={mode} onChange={(m) => { dropEdit(); setMode(m); }} /></Editing>
             <span id="matrix-keys" className={editing ? 'warn' : 'muted'}>
               {editing
                 ? 'Press a cell to choose its role, Escape to leave it. Shift with a click or the arrow keys, and Ctrl or Cmd with a click or Space, select several cells.'

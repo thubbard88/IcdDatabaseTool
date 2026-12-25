@@ -68,8 +68,10 @@ export interface Around {
   saved: Project;
   /** Values that someone else saved differently, not settled yet. */
   conflicts: number;
-  /** The name the editor knows. */
+  /** The name the editor knows. In a governed project the account. */
   user?: string;
+  /** The server says which approvals are missing, not the records in the file. */
+  governed?: boolean;
 }
 export const releasedBy = (d: ReleaseDraft, at: Pick<Around, 'user'>) => at.user ?? d.by;
 
@@ -164,7 +166,7 @@ export interface ReleaseReview extends Verdict<StepId> {
 export function reviewRelease(p: Project, d: ReleaseDraft, at: Around, now: string): ReleaseReview {
   const blocking: ReleaseReview['blocking'] = [
     ...(problemsByStep(p, d, at)[1] ?? []).map((problem) => ({ step: 1 as const, problem })),
-    ...blockersOf(p, at.saved).filter((b) => STEP_OF[b.kind] !== 1).map((b) => ({ step: STEP_OF[b.kind], problem: { text: capital(SAY[b.kind](b.text)) } })),
+    ...blockersOf(p, at.saved).filter((b) => STEP_OF[b.kind] !== 1 && !(at.governed && b.kind === 'approvals')).map((b) => ({ step: STEP_OF[b.kind], problem: { text: capital(SAY[b.kind](b.text)) } })),
   ];
   if (blocking.length) return { candidate: p, blocking };
   const made = release(p, d.candidate, d.label, releasedBy(d, at), now, at.saved);

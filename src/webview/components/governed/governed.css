@@ -1,0 +1,11 @@
+.governed-act { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-width: 100%; }
+.governed-act > .muted { font-size: 13px; font-weight: 400; }
+.governed-form { overflow-wrap: anywhere; font-weight: 400; text-align: left; }
+.governed-form textarea { width: 100%; max-width: 520px; }
+.governed-lines { list-style: none; margin: 0; padding: 0; }
+.governed-lines > li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.governed-lines > li > * + * { margin-top: 6px; }
+.governed-withdraw { flex: 0 1 auto; min-width: 0; }
+.governed-withdraw > .governed-form { margin-top: 8px; }
+.vscode-high-contrast .governed-act > .btn[aria-disabled='true'], .vscode-high-contrast-light .governed-act > .btn[aria-disabled='true'] { opacity: 1; border-style: dashed; color: var(--muted); background: transparent; }
+.governed-withdraw:has(> form) { flex-basis: 100%; }

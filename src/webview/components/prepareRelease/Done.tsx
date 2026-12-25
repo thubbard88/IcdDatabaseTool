@@ -13,7 +13,7 @@ const SAID: Record<FileResult['state'], [text: string, tone: string]> = { writte
 
 /** After confirming. The release is stored, and the files are made from what was stored. */
 export function Done() {
-  const { saved } = useProject();
+  const { saved, source } = useProject();
   const s = releaseGuide.use()!;
   const { draft, results, filesTo: folder, writing } = s;
   const b = releaseIn(saved, draft)!;
@@ -37,7 +37,7 @@ export function Done() {
     <>
       <div className="page-head"><div>
         <h1 ref={head} tabIndex={-1}>{b.label} is released</h1>
-        <p className="lede">It is saved and cannot be changed any more.</p>
+        <p className="lede">{source.governed ? 'A release cannot be withdrawn. A later release takes its place.' : 'It is saved and cannot be changed any more.'}</p>
       </div></div>
       <Panel title={`Baseline ${b.label}`}>
         <KeyValue rows={[['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>]]} />

@@ -67,6 +67,9 @@ export async function connect(at: DatabaseLocation, password: string, security: 
   const close = () => void client.end().catch(() => {});
   try {
     await client.connect();
+    // Names of the server are looked for in the server alone. Otherwise a function that somebody else put into the schema "public", or into
+    // one named like this account, could be called in place of one of the server, with the rights of whoever is signed in here.
+    await client.query('set search_path = pg_catalog, pg_temp');
   } catch (e) {
     close();
     throw reason(e, at, password);

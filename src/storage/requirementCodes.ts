@@ -33,7 +33,7 @@ function usedCodes(p: Coded, kind: Kind): Set<string> {
     ...Object.entries(d.requirementIds?.codes ?? {}).filter(([id]) => id.startsWith(PREFIX[kind])).map(([, code]) => code),
   ]);
   for (const h of p.history) for (const { path, before, after } of h.changes ?? []) {
-    if (path[0] === 'requirementIds') codes.push(...[before, after].flatMap((v) => Object.values((v as Design['requirementIds'])?.codes ?? {})));
+    if (path[0] === 'requirementIds') for (const v of [before, after]) for (const code of Object.values((v as Design['requirementIds'])?.codes ?? {})) codes.push(code);
     if (path[0] !== kind) continue;
     // A whole record that came or went, the whole list, or the code by itself.
     for (const v of [before, after]) {

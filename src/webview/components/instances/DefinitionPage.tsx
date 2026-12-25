@@ -23,6 +23,7 @@ import { NextSteps } from './NextSteps';
 import { Revisions, RevisionState } from './Revisions';
 import { ValueFrom } from './ValueFrom';
 import './instances.css';
+import { Editing } from '../readOnly/Editing';
 
 const nameOf = (d: InstanceDesign, m: PublishedMessage) => (m.publisher ? deviceName(d, m.publisher) : m.id);
 
@@ -72,23 +73,23 @@ export function DefinitionPage({ view, definition, messageId, revisionId, onRevi
         {r.description && <p className="lede">{r.description}</p>}
       </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
-      <Panel title="Revisions" note={plural(revisions.length, 'revision')} actions={!adoptionOf(d, r.id) && upgradable(d).includes(definition) && <button type="button" className="btn" title="A new revision, the interfaces and the LRUs, as one edit" onClick={guide}>Upgrade step by step</button>}>
+      <Panel title="Revisions" note={plural(revisions.length, 'revision')} actions={!adoptionOf(d, r.id) && upgradable(d).includes(definition) && <Editing><button type="button" className="btn" title="A new revision, the interfaces and the LRUs, as one edit" onClick={guide}>Upgrade step by step</button></Editing>}>
         <Revisions view={view} owner={definition} selected={r.id} onSelect={(id) => leave(() => select(id))} onEdit={(id) => { if (!editing || id !== r.id) leave(() => { select(id); setOpen({ what: 'all', id }); }); }} onGone={onGone} uses={uses} />
       </Panel>
       <NextSteps design={d} revision={r} onGuide={guide} />
       <Panel
         title={`What ${r.name} ${r.label} is`} note={<RevisionState revision={r} />}
-        actions={r.state === 'working' && !editing && <button type="button" className="btn" onClick={() => leave(() => { setSaid(''); setOpen({ what: 'all', id: r.id }); })}>{installed.length > 1 ? `Edit for all ${installed.length}` : 'Edit'}</button>}
+        actions={r.state === 'working' && !editing && <Editing><button type="button" className="btn" onClick={() => leave(() => { setSaid(''); setOpen({ what: 'all', id: r.id }); })}>{installed.length > 1 ? `Edit for all ${installed.length}` : 'Edit'}</button></Editing>}
       >
         {editing
-          ? <DefinitionForm key={r.id} view={view} revision={r} installations={installed.length} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} />
+          ? <Editing><DefinitionForm key={r.id} view={view} revision={r} installations={installed.length} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} /></Editing>
           : <Content d={d} revision={r} />}
       </Panel>
       <Panel
         title="Sent by" note={plural(installed.length, 'installation')}
-        actions={revisions.length > 1 && all.some((m) => !byInterface(d, m)) && <button type="button" className="btn" aria-expanded={open?.what === 'move'} onClick={() => leave(() => { setSaid(''); setOpen(open?.what === 'move' ? undefined : { what: 'move', id: r.id }); })}>Move to another revision</button>}
+        actions={revisions.length > 1 && all.some((m) => !byInterface(d, m)) && <Editing><button type="button" className="btn" aria-expanded={open?.what === 'move'} onClick={() => leave(() => { setSaid(''); setOpen(open?.what === 'move' ? undefined : { what: 'move', id: r.id }); })}>Move to another revision</button></Editing>}
       >
-        {open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}
+        <Editing>{open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}</Editing>
         {behind.length > 0 && <p className="muted">{list(behind.map((m) => nameOf(d, m)))} can send a newer revision, by a revision of {behind.length === 1 ? 'its interface. Upgrade it' : 'their interfaces. Upgrade them'} on <Go to="devices">LRUs</Go>.</p>}
         {!installed.length ? <p className="muted">No LRU sends this revision.</p> : (
           <Installations project={view.project} d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => leave(() => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); })} />
@@ -185,7 +186,7 @@ function Installations({ project, d, revision, installed, selected, open, onInst
                     <>
                       <td rowSpan={rows}>{routes.length ? routes.map((x) => <div key={x.receiver}>{x.receiver}{!x.paths.length && <> <span className="error">not delivered</span></>}</div>) : <span className="muted">Nobody</span>}</td>
                       <td rowSpan={rows}>
-                        {m.publisher && <button type="button" className="btn" aria-expanded={open === m.id} title={configurable(d, m).length ? undefined : 'Its interface does not let it set values of its own'} onClick={() => onSet(m.id)}>Set ID or rate for {nameOf(d, m)} only</button>}
+                        <Editing>{m.publisher && <button type="button" className="btn" aria-expanded={open === m.id} title={configurable(d, m).length ? undefined : 'Its interface does not let it set values of its own'} onClick={() => onSet(m.id)}>Set ID or rate for {nameOf(d, m)} only</button>}</Editing>
                       </td>
                     </>
                   )}

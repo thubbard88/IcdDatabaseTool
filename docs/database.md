@@ -30,6 +30,10 @@ create role bob login password 'choose-another' in role icd_readers;
 
 **2. Create the tables.** Run **ICD Workbench: Connect to Database** with an account that may create a schema in the database. The workbench says that the tables are not there and offers to create them. If that account must not be used on your computer, choose **Show the SQL** instead, and have the result run by whoever may.
 
+Once the tables are there, the command goes on and asks for the **Name of the new project in the database**. If you only came to make the tables, press Escape: they stay, and nothing else is changed.
+
+**If a project in this database is to be [governed](#make-a-project-governed)**, the administrator of the database makes the tables: the same account that will run the script of `icd-workbench govern`. Nobody else gets the right to create anything in the database (`grant create on database`), and the administrator does not take over a schema `icd_workbench` that somebody else made. Whoever makes tables can leave something in them that runs with the rights of the administrator later. The script looks for that and stops, but it cannot look after other statements that the administrator runs there. To be sure that nobody made anything beforehand, use a new database. For tables that somebody else made already, make a new database and copy each project into it with **ICD Workbench: Copy Project**, or have the script look at them: it names the first thing that is not as ICD Workbench makes it.
+
 **3. Give the rights.** Connected to the new database, with the account that created the tables:
 
 ```sql
@@ -39,9 +43,9 @@ grant insert, update, delete on all tables in schema icd_workbench to icd_editor
 revoke insert, update, delete on icd_workbench.meta from icd_editors;
 ```
 
-Someone who may only read can open a project and look at everything. The workbench has no read-only mode: they can also edit on screen, and are told on **Save** that nothing was written.
+Someone who may only read can open a project and look at everything. The workbench asks the server what the account may do. Without the right to edit, the project opens to read only: search, exports and reports work, editing is off, and there is no **Save**, **Commit** or release. A right that is taken away while the project is open is noticed within seconds. Unsaved edits are kept, and can be saved once the right is back. A lost connection, or a password that is refused, turns off only approving and releasing until the database is back. A folder that cannot be written opens to read only too. On Windows this is not noticed for a folder that is closed by its access list: it opens for editing, the save fails, and the edits are kept.
 
-Rights are given for the whole database. When two groups must not see each other's projects, use two databases.
+These rights are for the whole database. When two groups must not see each other's projects, use two databases. A [governed project](#make-a-project-governed) has rights of its own on top, and needs other roles than `icd_editors`.
 
 **4. Turn on TLS on the server**, unless it only serves programs on the same computer. The workbench refuses a connection over the network that is not encrypted. The certificate must be valid for the name people enter as the server.
 
@@ -73,7 +77,61 @@ No connection is made from a workspace you have not marked as trusted.
 | Does not offer an encrypted connection | Turn on TLS on the server |
 | The certificate could not be verified | Set `icdWorkbench.postgresCertificate`, or enter the server by the name that is in its certificate |
 | Did not accept the password | Run the command again. After a refusal the workbench does not retry by itself, so that your account is not locked |
-| May not read the tables | Step 3 above has not been done for this account |
+| May not read the tables | Step 3 above has not been done for this account. Where a project is governed: it has neither `icd_members` nor `icd_readers` |
+
+## Make a project governed
+
+In a governed project the server checks who commits, approves and releases, by the account each person signs in with, and nobody but the administrator of the database can change what was recorded. It needs PostgreSQL 16 or newer, and accounts that sign in with a password: a session that the server lets in unchecked (`trust` in `pg_hba.conf`) has no rights in it. A project is not made an ordinary one again. **ICD Workbench: Copy Project** makes an ordinary copy.
+
+The steps are for the administrator of the database, unless they name somebody else.
+
+**1. Have the project in the database.** Set it up as above, with the tables made by you. Somebody who edits then stores the project there: by **Copy Project**, or as a new project and **Save**.
+
+**2. Choose the project manager.** This is the account that gives the rights in the project. It must exist and be able to sign in, and it cannot be an administrator of the server. If you are to be the manager too, make a second account for it.
+
+**3. Write the script.** `icd-workbench govern` is part of the [command line tool](cli.md#make-a-project-governed). It connects to nothing. With `--check` the script only tries, and takes everything back at the end:
+
+```sh
+icd-workbench govern --project Demo --manager mia --approval Systems --approval Safety --reason "Start of the qualification" --check --out try.sql
+psql -X -v ON_ERROR_STOP=1 -h <server> -U <administrator> -d icd -f try.sql
+```
+
+When something is not as it has to be, it says what, and nothing is changed.
+
+**4. Govern the project.** Ask everybody to save, and have the database backed up. Write the script again without `--check`, read it, and run it in the same way. It makes the roles `icd_members` and `icd_readers` where they are not there, and gives `icd_readers` to the manager.
+
+**5. Give each account its role in the database.** `icd_editors` from the steps above is not enough any more: with it alone an edit can be saved, but every commit and every accepted warning is refused.
+
+```sql
+grant icd_members to ann;
+revoke icd_editors from ann;
+grant icd_readers to bob;
+```
+
+| Role | For |
+|---|---|
+| `icd_members` | Editors, and nobody else. It can write in every project of the database that is not governed, and remove it |
+| `icd_readers` | Everybody else: who reads, approves, releases or manages |
+
+A person who comes later gets the same: `create role carl login password '...' in role icd_members;`
+
+**6. The project manager gives the rights in the project.** The role in the database alone opens nothing. The manager opens the project, then **Details** in the bar at the top, **Protection, rights and events**, and **Give a right**, for each account: Read, Edit, Approve, Release or Project manager. The account is typed exactly as it signs in. An editor needs both, `icd_members` and the right Edit.
+
+**Until then nobody but the manager sees the project**, whatever they could do before:
+
+- **Connect to Database** does not list it. With no other project in the database, it asks for the name of a new one: press Escape. The name of the governed project is taken, and a save under it is refused.
+- Who has it in the settings already gets an empty project, marked **(nothing stored yet)**. That does not mean that it is gone.
+- Who has it open reads that the project is gone from the database, or that the account may no longer see it. What is on screen stays, unsaved edits too.
+
+After the right is given, run **Connect to Database** again and choose the project.
+
+| Message | What to do |
+|---|---|
+| The account may read this project but not change it, at a commit by an editor | The account has the right Edit but not `icd_members`: step 5 |
+| Editing needs the right to edit. Ask the project manager | The right Edit in the project is missing: step 6 |
+| This account cannot have rights here | Check the spelling, as it signs in. The account must be able to sign in, and an administrator of the database cannot have rights |
+
+An approval, a release or a right that somebody gives while you edit does not disturb your edits, and a commit at the same moment goes through. The commit ends the approvals, as every commit does.
 
 ## Copy a project in and out
 
@@ -158,7 +216,7 @@ The second removes the project for good, with its commits and baselines.
 
 ## Versions
 
-The tables carry a version number in `meta`, and each project one in `projects`. A workbench that is older than either leaves the data alone and says so. When a newer workbench needs newer tables, **ICD Workbench: Connect to Database** offers to update them. This needs the account that created the tables. **Show the SQL** gives the statements to run by hand. Everyone has to update the extension then, so back up first and agree on a time.
+The tables carry a version number in `meta`, and each project one in `projects`. A workbench that is older than either leaves the data alone and says so. When a newer workbench needs newer tables, **ICD Workbench: Connect to Database** offers to update them. This needs the account that created the tables. An administrator does not do it in place of another account, as what that account left on the tables would run with the rights of the administrator. **Show the SQL** gives the statements to run by hand. Everyone has to update the extension then, so back up first and agree on a time.
 
 Targets, signal bindings and configurations came with form 4 of the tables. A database in form 3, from version 0.0.26 or 0.0.27, is opened and saved to as before, by old and new versions alike, until form 4 is needed:
 

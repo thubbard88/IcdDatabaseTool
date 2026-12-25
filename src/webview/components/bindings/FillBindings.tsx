@@ -7,6 +7,7 @@ import { refusedNames, suggestions, type Suggestions } from '../../lib/bindings/
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
+import { Editing } from '../readOnly/Editing';
 
 /**
  * Bindings of one target made many at once for one LRU: copied from a like LRU, or suggested. Both list what would be
@@ -35,6 +36,7 @@ export function FillBindings({ device, onSaid }: { device: string; onSaid: (said
     <button type="button" className="btn" data-way={of} aria-expanded={way === of} onClick={() => { onSaid(''); setWay(way === of ? undefined : of); }}>{label}</button>
   );
   return (
+    <Editing>
     <Panel title="Fill in bindings">
       <div className="stack">
         <p style={{ margin: 0, fontSize: 13 }}>Names for {device} in one target, many at once. What would be made is listed first, and nothing that is there is changed.</p>
@@ -52,6 +54,7 @@ export function FillBindings({ device, onSaid }: { device: string; onSaid: (said
         )}
       </div>
     </Panel>
+    </Editing>
   );
 }
 
