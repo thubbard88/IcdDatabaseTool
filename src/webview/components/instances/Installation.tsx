@@ -7,6 +7,7 @@ import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, sho
 import { inTurn } from '../../lib/instances/sharedEdit';
 import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
+import { sentFigure } from '../../lib/origin';
 import { configurable, definitionRevision, deviceName, deviceOf, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { rateOn } from '../../lib/rateOn';
@@ -20,7 +21,7 @@ import { useArrival } from '../useArrival';
 import { Problems } from './Revisions';
 import { InstallationValues } from './InstallationValues';
 import { UpgradeReview } from './UpgradeReview';
-import { ValueFrom } from './ValueFrom';
+import { SourcedValue } from './SourcedValue';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
 
@@ -177,21 +178,25 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
   const allowed = configurable(design, m).includes(setting);
   const values = shownOf(design, r, setting === 'address' ? 'address' : 'rateHz');
   if (!values.length) return <span className="muted">None</span>;
-  return values.map((v) => (
-    <div key={v.frames[0]}>
-      {v.value === undefined ? <span className="warn">Not set</span> : <span className={setting === 'address' ? 'mono' : undefined}>{v.value}</span>}{' '}
-      <ValueFrom here={v.from === 'installation'} from={from?.label ?? ''} refused={v.from === 'installation' && !allowed} />
-      {v.from === 'installation' && v.inherited !== undefined && (
-        <>
-          <div className="muted">{from?.name} {from?.label} has {v.inherited}</div>
-          <button
-            type="button" className="btn inst-small" aria-label={`Use ${v.inherited} for ${v.frames.join(', ')}`}
-            onClick={() => run(inTurn(v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
-          >Use {v.inherited}</button>
-        </>
-      )}
-    </div>
-  ));
+  const bus = design.buses.find((b) => b.id === r.bus);
+  return values.map((v) => {
+    const figure = sentFigure(design, r, r.frames.find((f) => f.id === v.frames[0])!, setting, bus);
+    return (
+      <div key={v.frames[0]}>
+        {/* The address is shown as stored: frames that are told apart by their label only are one row here. */}
+        <SourcedValue figure={setting === 'address' ? { ...figure, text: v.value } : figure} mono={setting === 'address'} refused={v.from === 'installation' && !allowed} />
+        {v.from === 'installation' && v.inherited !== undefined && (
+          <>
+            <div className="muted">{from?.name} {from?.label} has {v.inherited}</div>
+            <button
+              type="button" className="btn inst-small" aria-label={`Use ${v.inherited} for ${v.frames.join(', ')}`}
+              onClick={() => run(inTurn(v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
+            >Use {v.inherited}</button>
+          </>
+        )}
+      </div>
+    );
+  });
 }
 
 function Needs({ view, project, device, run }: PartProps) {
