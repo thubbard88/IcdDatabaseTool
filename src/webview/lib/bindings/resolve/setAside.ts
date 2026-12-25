@@ -18,6 +18,7 @@ const WHY: Record<SetAside, string> = {
   'subscription-gone': 'the source it was for is gone',
   'not-sent': 'the LRU no longer sends the signal',
   'not-received': 'the LRU no longer receives the signal from that source',
+  'not-handled': 'the LRU neither sends nor receives the signal now',
   'frame-gone': 'that frame is not in this design',
   'not-carried': 'that frame no longer carries the signal',
   'port-gone': 'that frame no longer comes by that port',
@@ -90,7 +91,7 @@ export function setAside({ p, bindings, names, values, targets, runs, recording,
       continue;
     }
     const reason: SetAside = !devices.has(lru) ? 'lru-gone' : !signalById(p, signal) ? 'signal-gone'
-      : !isThere ? (of.subscriptionId === undefined ? 'not-sent' : subscriptionById(p, of.subscriptionId)?.device !== lru ? 'subscription-gone' : 'not-received')
+      : !isThere ? (of.subscriptionId === undefined ? (x.binding || of.frameId !== undefined ? 'not-sent' : 'not-handled') : subscriptionById(p, of.subscriptionId)?.device !== lru ? 'subscription-gone' : 'not-received')
         : !buses.has(of.frameId!) ? 'frame-gone' : goneBy(whyGone(p, { ...of, device: deviceById(p, of.device)?.uid ?? of.device, signalId: signal }));
     const was = of.frameId === undefined ? '' : ` was for ${oldPath(lru, of.frameId, of.port)}. It`;
     add({ code: 'set-aside', ...cell, reason, message: `${who}, ${x.name}: the ${target} ${x.binding ? 'binding' : 'variable'}${was} is set aside, because ${WHY[reason]}. ${reason === 'not-chosen' ? 'Choose the path again, assign the name to another, or remove it.' : 'Assign it to a path again, or remove it.'}` });

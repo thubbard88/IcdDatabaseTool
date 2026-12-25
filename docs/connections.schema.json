@@ -177,7 +177,7 @@
         "port": {"$ref": "#/$defs/id"},
         "target": {"$ref": "#/$defs/id"},
         "observer": {"const": true, "description": "It is about what an observer records, and does not change ready."},
-        "reason": {"enum": ["lru-gone", "signal-gone", "subscription-gone", "not-sent", "not-received", "frame-gone", "not-carried", "port-gone", "not-chosen"]},
+        "reason": {"enum": ["lru-gone", "signal-gone", "subscription-gone", "not-sent", "not-received", "not-handled", "frame-gone", "not-carried", "port-gone", "not-chosen"]},
         "message": {"type": "string"}
       }
     }

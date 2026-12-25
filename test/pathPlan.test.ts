@@ -187,6 +187,11 @@ describe('the codes that are about a path', () => {
     expect(of(run([], { lrus: { [FCCA]: FSW } }, q), 'set-aside')).toMatchObject([{ target: FSW, frame: 'ICD-PHY-7', reason: 'frame-gone' }]);
     expect(of(run([], { lrus: { [FCCA]: SIL } }, q), 'set-aside')).toEqual([]);
   });
+  it('set-aside for a variable from before, which does not say whether it was sent or received', () => {
+    const q = redo(airData({ mappings: [{ device: 'FCC-A', signalId: CAS, variable: 'old', type: 'float32', requirement: '' }] }), (x) => ({ ...x, messages: x.messages.map((m) => ({ ...m, signalIds: [SAT] })) }));
+    const [d] = of(run([], { lrus: { [FCCA]: FSW } }, q), 'set-aside');
+    expect([d.reason, d.message]).toEqual(['not-handled', 'FCC-A, [Calibrated Airspeed], old: the Flight software variable is set aside, because the LRU neither sends nor receives the signal now. Assign it to a path again, or remove it.']);
+  });
   it('field-twice', () => {
     const q = redo(p, (x) => ({ ...x, realizations: x.realizations.map((r) => (r.id === 'ICD-PHY-0009' ? r : { ...r, frames: r.frames.map((f) => ({ ...f, layout: { ...f.layout!, fields: [...f.layout!.fields, { ...f.layout!.fields[0], tag: 'V9', start: 6, len: 2 }] } })) })) }));
     expect(of(run(WHOLE, {}, q), 'field-twice').map((d) => [d.level, d.record, d.lru, d.signal])).toEqual([['warning', F1, ADL, CAS], ['warning', F1, FCCA, CAS]]);

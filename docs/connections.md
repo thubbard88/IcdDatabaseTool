@@ -88,7 +88,7 @@ An observer takes the latest value at its own rate, or at each update, with the 
 | `unbound` | `error`, or `warning` where the interface does not require the value | A path that is needed has no name. That another path of the signal has one does not count |
 | `path-not-assigned` | The same | A path that is needed has no name, and there is one that nobody has assigned to a path. It is said at each such path, and `record` is that one binding: one name to assign, not two that are missing. `warning` without a `frame`: no path waits for the name |
 | `written-twice` | `error` | Two paths write one variable, also two paths of one signal |
-| `set-aside` | `warning` | The path of a name is not in this design. `reason` says why: `lru-gone`, `signal-gone`, `subscription-gone`, `not-sent`, `not-received`, `frame-gone`, `not-carried` (the frame has the signal no longer), `port-gone` or `not-chosen` (in Routing) |
+| `set-aside` | `warning` | The path of a name is not in this design. `reason` says why: `lru-gone`, `signal-gone`, `subscription-gone`, `not-sent`, `not-received`, `not-handled` (a variable from before, which does not say which of the two it was), `frame-gone`, `not-carried` (the frame has the signal no longer), `port-gone` or `not-chosen` (in Routing) |
 | `field-twice` | `warning` | The layout has the signal in two places, and the first is meant |
 | `signal-without-unit` | `error` for a number, `warning` for a yes/no or an enumeration | The name states a unit, and the signal has none. A number cannot be converted. A yes/no or an enumeration passes as it is |
 

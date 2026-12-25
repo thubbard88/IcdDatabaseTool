@@ -20,6 +20,8 @@ export type Code =
 
 /** Why a binding is set aside. */
 export type SetAside = 'lru-gone' | 'signal-gone' | 'subscription-gone' | 'not-sent' | 'not-received'
+  // Of a variable of the design that does not say whether it is for a value that is sent or received.
+  | 'not-handled'
   // The LRU has the value, but not by this path: its frame is gone, has the signal no longer, does not come by the port, or is not chosen.
   | 'frame-gone' | 'not-carried' | 'port-gone' | 'not-chosen';
 
