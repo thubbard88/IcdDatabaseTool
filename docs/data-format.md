@@ -1153,7 +1153,7 @@ What every LRU of one kind sends and receives, defined once. A device names the 
 | `resolution` | list of objects | no | Steps that are enough for this unit. Each has a `signalId` and a `value` above zero, in the unit of the signal. It takes the place of the `resolution` of the signal at this receiver |
 | `configurable` | list of text | no | `address`: each installed unit is strapped to an ID of its own, so the one in the definition is not what it expects. See `strapped` of a [device](#devices) |
 
-A definition that an input accepts and no output offers is what the unit **expects**. Nobody has to send it yet, and nothing marks it: it is worked out. A message of another definition fits the input too when it is the same on the wire: ID or label, SDI, length, rate (or faster), and for each expected signal its bits, sign, scale, offset, byte order and codes.
+A definition that an input accepts and no output offers is what the unit **expects**. Nobody has to send it yet, and nothing marks it: it is worked out. A message of another definition fits the input too when it is the same on the wire: ID or label, SDI, SSM, length, rate (or faster), and for each expected signal its bits, sign, scale, offset, byte order and codes. What is expected has to say where each signal is, or nothing can be the same.
 
 ## `unplaced.json`
 
