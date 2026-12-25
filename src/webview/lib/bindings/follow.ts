@@ -6,6 +6,7 @@ import { once } from '../once';
 import { list, plural } from '../routing';
 import { signalBindingsOf } from './bound';
 import { allTargets, tidied } from './data';
+import { discreteGone, discreteNames } from './discretes';
 import { fixPaths } from './fixPaths';
 import { pathByKey, pathKey, pathsOfLru, placeOf, placeRecords, type NameRecord, type Place, type SignalPath } from './paths';
 import { carriersOf } from './resolve/routes';
@@ -87,7 +88,7 @@ export function occupantOf<R extends NameRecord = SignalBinding>(p: Project, b: 
 }
 const sameId = (a: NameRecord, b: NameRecord) => 'id' in a && 'id' in b && a.id === b.id;
 
-export type Reason = 'replaced' | 'taken' | 'source-gone' | 'frame-gone' | 'port-gone' | 'not-chosen' | 'unassigned' | 'signal-gone' | 'not-handled' | 'lru-gone' | 'target-gone';
+export type Reason = 'replaced' | 'taken' | 'source-gone' | 'frame-gone' | 'port-gone' | 'not-chosen' | 'unassigned' | 'signal-gone' | 'not-handled' | 'lru-gone' | 'target-gone' | 'discrete-gone' | 'discrete-rewired';
 export interface Aside<R extends NameRecord = SignalBinding> {
   binding: R;
   reason: Reason;
@@ -182,14 +183,21 @@ export function toSuccessor({ binding: b, reason, to }: Aside): Value | undefine
 }
 
 const asideAmong = <R extends NameRecord>(p: Project, all: readonly R[]): Aside<R>[] => placeRecords(p, all).off.flatMap(({ record }) => asideOf(p, record) ?? []);
-export const setAside = once((p: Project): Aside[] => asideAmong(p, bindingsInUse(p)));
+export const setAside = once((p: Project): Aside[] => [...asideAmong(p, bindingsInUse(p)), ...discreteNamesInUse(p).flatMap((binding): Aside[] => {
+  const reason = discreteGone(p, binding);
+  return reason ? [{ binding, reason, to: [], occupied: [] }] : [];
+})]);
+const discreteNamesInUse = (p: Project): SignalBinding[] => {
+  const shown = new Set(allTargets(p).filter((t) => !t.retired).map((t) => t.id));
+  return discreteNames(p).filter((b) => shown.has(b.target));
+};
 /** The same for the variables of flight software. */
 export const variablesAside = once((p: Project): Aside<SoftwareMapping>[] => asideAmong(p, p.mappings));
 
 /** Those for a target that is not there, which only a merge leaves behind. They can only be removed. */
 export const untargeted = once((p: Project): Aside[] => {
   const known = new Set(allTargets(p).map((t) => t.id));
-  return signalBindingsOf(p).filter((b) => !known.has(b.target)).map((binding) => ({ binding, reason: 'target-gone', to: [], occupied: [] }));
+  return [...signalBindingsOf(p), ...discreteNames(p)].filter((b) => !known.has(b.target)).map((binding) => ({ binding, reason: 'target-gone', to: [], occupied: [] }));
 });
 
 // ---------------------------------------------------------------------------
@@ -287,6 +295,13 @@ function changedOfTargets(before: Project, after: Project): Omit<ChangedNames, '
     if (old === b) continue;
     const [x, y] = [placeIn(before, old), placeIn(after, b)];
     if (x.at === 'path' && y.at === 'path' ? x.path.key !== y.path.key : ofValue(old) !== ofValue(b)) out.along.push(b);
+  }
+  const held = new Map(discreteNamesInUse(before).map((b) => [b.id, b]));
+  for (const b of discreteNamesInUse(after)) {
+    const old = held.get(b.id);
+    if (!old || discreteGone(before, old)) continue;
+    if (discreteGone(after, b)) out.aside.push({ record: b, to: [] });
+    else if (old.device !== b.device) out.along.push(b);
   }
   return out;
 }

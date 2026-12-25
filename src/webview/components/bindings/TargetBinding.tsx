@@ -3,7 +3,7 @@ import { worked } from '../../lib/bindings/bound';
 import { bindingsHere, type Column } from '../../lib/bindings/columns';
 import { isObserver, removeBinding } from '../../lib/bindings/edit';
 import { convert, wrongUnit } from '../../lib/bindings/resolve/convert';
-import { pathRowText, type PathRow } from '../../lib/bindings/rows';
+import { pathRowText, type GridRow } from '../../lib/bindings/rows';
 import { standingOf, standingText } from '../../lib/people';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
@@ -16,10 +16,10 @@ export const UNITS = ['m/s', 'kt', 'km/h', 'ft/s', 'ft/min', 'm/s^2', 'ft/s^2', 
 
 interface Props {
   project: Project;
-  row: PathRow;
+  row: GridRow;
   column: Column;
-  onCommit: (row: PathRow, column: Column, field: string, value: string) => void;
-  refusalOf: (row: PathRow, column: Column, field: string, value: string) => string | undefined;
+  onCommit: (row: GridRow, column: Column, field: string, value: string) => void;
+  refusalOf: (row: GridRow, column: Column, field: string, value: string) => string | undefined;
   onLeave: () => void;
   /** Which box a field is, so that what is typed in it is kept. */
   boxFor: (column: Column, field: string) => string;
@@ -31,12 +31,14 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
   const [stating, setStating] = useState(false);
   const list = useId();
   const [b, ...others] = bindingsHere(p, column.target, row);
-  const numeric = row.signal.type === 'float' || row.signal.type === 'uint';
-  const wrong = b && !!wrongUnit(convert(row.signal, b, 'binding').problems);
+  // A discrete has no type, unit or requirement.
+  const signal = row.signal;
+  const numeric = signal?.type === 'float' || signal?.type === 'uint';
+  const wrong = b && signal && !!wrongUnit(convert(signal, b, 'binding').problems);
   const open = numeric && !!b && (stating || !!b.conversion || wrong);
   // A recorder is written the ICD value, also of a value that the LRU sends.
   const records = isObserver(p, column.target);
-  const line = b && worked(row.signal, b, records ? 'Receives' : row.role);
+  const line = b && signal && worked(signal, b, records ? 'Receives' : row.role);
 
   const box = (field: string, label: string, choices?: string) => (
     <label className="field">
@@ -52,11 +54,13 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
     <div className="stack">
       {box('path', records ? 'Primary name' : 'Name')}
       {records && b && <ObserverNames key={b.id} project={p} row={row} binding={b} />}
-      <div className="bd-pair">
-        {box('type', 'Type', `${list}t`)}
-        {box('unit', 'Unit', `${list}u`)}
-        <div className="field"><span>ICD unit</span><div className="readonly">{row.signal.unit || 'None'}</div></div>
-      </div>
+      {signal && (
+        <div className="bd-pair">
+          {box('type', 'Type', `${list}t`)}
+          {box('unit', 'Unit', `${list}u`)}
+          <div className="field"><span>ICD unit</span><div className="readonly">{signal.unit || 'None'}</div></div>
+        </div>
+      )}
       <datalist id={`${list}t`}>{TYPES.map((x) => <option key={x} value={x} />)}</datalist>
       <datalist id={`${list}u`}>{UNITS.map((x) => <option key={x} value={x} />)}</datalist>
       {line && <p className="bd-worked"><span className="mono">{line}</span>, {b.conversion ? 'stated' : 'from the units'}</p>}
@@ -73,7 +77,7 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
         </fieldset>
       )}
       {records && b && <ObserverFields project={p} row={row} binding={b} place={boxFor(column, 'rate')} />}
-      {box('requirement', 'Requirement')}
+      {signal && box('requirement', 'Requirement')}
       {box('note', 'Note')}
       {others.length > 0 && (
         <section className="stack" aria-label="Other bindings of this path">

@@ -1,4 +1,4 @@
-import type { Message, Project, Signal, SoftwareMapping } from '../../model/types';
+import type { Discrete, Message, Project, Signal, SoftwareMapping } from '../../model/types';
 import { deviceMessages } from '../coverage';
 import { list, publishersOf } from '../routing';
 import { isApart } from '../signalCatalogue';
@@ -41,7 +41,35 @@ export interface PathRow extends ValueRow {
   /** Set without a path: what a fault in the wiring takes away. No name can be entered there. */
   noPath?: { missing: Missing[] };
 }
-export const isNoPath = (row: ValueRow): boolean => 'noPath' in row && row.noPath !== undefined;
+/** A discrete at one of its two ends. It is no signal: it has no type, unit or path, and its names say the discrete. */
+export interface DiscreteRow {
+  /** The LRU and the discrete, for both. */
+  key: string;
+  value: string;
+  device: string;
+  discrete: Discrete;
+  role: 'Sends' | 'Receives';
+  /** The discrete link, by name. */
+  link: string;
+  /** The LRU at the other end, and that one again for a value that is received. */
+  to: string;
+  from?: string;
+  /** The link and the other end, in words. */
+  where: string;
+  among: 1;
+  messages: Message[];
+  signal?: never;
+  mapping?: never;
+  path?: never;
+}
+/** A row of the grid. */
+export type GridRow = PathRow | DiscreteRow;
+export type AnyRow = ValueRow | DiscreteRow;
+export const isDiscrete = (row: AnyRow): row is DiscreteRow => 'discrete' in row;
+/** The signal or discrete that a row is of, for its name and ID. */
+export const subjectOf = (row: AnyRow): { id: string; name: string } => (isDiscrete(row) ? row.discrete : row.signal);
+
+export const isNoPath = (row: AnyRow): boolean => 'noPath' in row && row.noPath !== undefined;
 
 /** By the name of the port: one that was just made gets its ID with the first name that is entered for it, and its row stays the same. */
 export const rowKeyOf = ({ device, signalId, subscriptionId, frameId, portName, port }: SignalPath): string => JSON.stringify([device, signalId, subscriptionId ?? '', frameId, portName ?? port ?? '']);
@@ -88,9 +116,9 @@ export function valueRows(p: Project, device: string): ValueRow[] {
 }
 
 /** "[Mach]", or "[Mach] from ADC-L": which value. */
-export const rowText = (row: ValueRow): string => row.signal.name + (row.from === undefined ? '' : ` from ${row.from}`);
+export const rowText = (row: AnyRow): string => subjectOf(row).name + (row.from === undefined ? '' : ` from ${row.from}`);
 /** The same with the path, where the value has several: which row, in the label of a box or a cell. */
-export const pathRowText = (row: PathRow): string => rowText(row) + (row.among > 1 ? ` by ${row.where}` : '');
+export const pathRowText = (row: GridRow): string => rowText(row) + (row.among > 1 ? ` by ${row.where}` : '');
 
 export type { MappingField };
 

@@ -1,0 +1,209 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { recordsBehind } from '../src/storage/records';
+import { SetAsideLine } from '../src/webview/components/bindings/SetAsideLine';
+import { bindingsToCsv, BINDING_HEADER, readCsv } from '../src/webview/lib/bindings/csv';
+import { bindingsOfDiscrete, discreteRows } from '../src/webview/lib/bindings/discretes';
+import { addBinding, addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
+import { bindingEffect, setAside } from '../src/webview/lib/bindings/follow';
+import { resolve } from '../src/webview/lib/bindings/resolve';
+import { searchAll } from '../src/webview/lib/bindings/search';
+import { nextDiscreteId } from '../src/webview/lib/discreteEdit';
+import { removeDiscrete } from '../src/webview/lib/discreteEdit';
+import { toCsv } from '../src/webview/lib/csv';
+import { ProjectProvider, useProject } from '../src/webview/model/store';
+import { sampleProject } from '../src/webview/model/sample';
+import type { Project, SignalBinding } from '../src/webview/model/types';
+import { Software } from '../src/webview/screens/Software';
+
+/** Issue #338: rows for discretes on Signal bindings. The sample has two, set by FCC-A and read by FCC-B. */
+
+const [HEALTHY, CONTROL] = ['ICD-DSC-0001', 'ICD-DSC-0002'];
+const [FCCA, FCCB] = ['ICD-DEV-0004', 'ICD-DEV-0005'];
+const [FSW, SIM] = ['ICD-TGT-0001', 'ICD-TGT-0002'];
+
+/** A bench target and a recorder, and a configuration in which both LRUs run on the bench. */
+function bench(p: Project = sampleProject()) {
+  const hil = addTarget(p, { key: 'hil', name: 'Bench HIL', kind: 'software', names: 'target' });
+  const fti = addTarget(hil.project!, { key: 'fti', name: 'Recorder', kind: 'observer', names: 'target' });
+  const made = addConfiguration(fti.project!, { name: 'Bench', default: 'hardware', lrus: { [FCCA]: hil.id!, [FCCB]: hil.id! }, observers: [fti.id!] });
+  return { p: made.project!, hil: hil.id!, fti: fti.id!, cfg: made.id! };
+}
+const bind = (p: Project, target: string, device: string, discreteId: string, path: string, more: Partial<SignalBinding> = {}) => {
+  const made = addBinding(p, { target, device, discreteId, path, ...more } as Omit<SignalBinding, 'id'>);
+  if (made.refused !== undefined) throw new Error(made.refused);
+  return made.project;
+};
+function named() {
+  const b = bench();
+  let p = bind(b.p, b.hil, FCCA, HEALTHY, 'out.healthy');
+  p = bind(p, b.hil, FCCB, HEALTHY, 'in.healthy');
+  p = bind(p, b.fti, FCCA, HEALTHY, 'FTI_HEALTHY', { point: 'wire', sample: 'update' });
+  return { ...b, p };
+}
+const found = (p: Project, cfg: string) => resolve(p, p, cfg);
+
+let now: Project;
+let history: { undo: () => void };
+function Spy() {
+  const at = useProject();
+  now = at.project;
+  history = at;
+  return null;
+}
+const setup = (p: Project, param = 'FCC-A') => render(<ProjectProvider initial={p}><Spy /><SetAsideLine /><Software param={param} /></ProjectProvider>);
+beforeEach(() => { window.location.hash = ''; localStorage.clear(); });
+afterEach(cleanup);
+
+const cell = (column: string, name = '[Channel A Healthy]') => screen.getByLabelText(new RegExp(`^${column} for ${name.replace(/[[\]]/g, '\\$&')}`));
+const enter = (el: Element, value: string) => {
+  fireEvent.keyDown(el, { key: 'Enter' });
+  const box = document.activeElement as HTMLInputElement;
+  fireEvent.change(box, { target: { value } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+};
+
+describe('the grid and the inspector', () => {
+  it('have a row for a discrete at the LRU that sets it and at the one that reads it', () => {
+    const { p } = bench();
+    expect(discreteRows(p, 'FCC-A').map((r) => [r.discrete.id, r.role, r.where])).toEqual([[HEALTHY, 'Sends', 'DISC-J4 · to FCC-B'], [CONTROL, 'Sends', 'DISC-J4 · to FCC-B']]);
+    expect(discreteRows(p, 'FCC-B').map((r) => [r.discrete.id, r.role, r.from])).toEqual([[HEALTHY, 'Receives', 'FCC-A'], [CONTROL, 'Receives', 'FCC-A']]);
+    setup(p, 'FCC-B');
+    expect(document.querySelectorAll('tbody tr[data-row*="ICD-DSC"]')).toHaveLength(2);
+    act(() => cell('Bench HIL').focus());
+    expect(screen.getByText('Discrete on DISC-J4, from FCC-A')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Type of /)).toBeNull();
+    expect(screen.queryByLabelText(/^Unit of /)).toBeNull();
+  });
+
+  it('take a name for a target, which Undo takes back', () => {
+    const { p, hil } = bench();
+    setup(p);
+    enter(cell('Bench HIL'), 'out.healthy');
+    const [b] = bindingsOfDiscrete(now, hil, discreteRows(now, 'FCC-A')[0]);
+    expect(b).toMatchObject({ discreteId: HEALTHY, device: FCCA, path: 'out.healthy' });
+    expect(b).not.toHaveProperty('signalId');
+    expect(b).not.toHaveProperty('type');
+    expect(cell('Bench HIL').textContent).toContain('out.healthy');
+    act(() => history.undo());
+    expect(now.signalBindings ?? []).toEqual([]);
+  });
+
+  it('say in the flight software cell why nothing can be entered, and do not count it as unbound', () => {
+    const { p } = bench();
+    setup(p);
+    const at = cell('Flight software');
+    expect(at.textContent).toContain('cannot be stored yet');
+    fireEvent.keyDown(at, { key: 'Enter' });
+    fireEvent.click(at);
+    expect(within(at as HTMLElement).queryByRole('textbox')).toBeNull();
+    expect(screen.getByText('A flight software variable of a discrete cannot be stored yet (#338).')).toBeTruthy();
+    const without = document.querySelector('[data-head="fsw"] .bd-count')?.textContent;
+    cleanup();
+    setup({ ...p, discreteLinks: [] });
+    expect(document.querySelector('[data-head="fsw"] .bd-count')?.textContent).toBe(without);
+  });
+
+  it('refuse a type, a unit and a name in a target of the design', () => {
+    const { p, hil } = bench();
+    const no = (target: string, more: Partial<SignalBinding> = {}) => addBinding(p, { target, device: FCCA, discreteId: HEALTHY, path: 'x', ...more } as Omit<SignalBinding, 'id'>).refused;
+    expect(no(FSW)).toBe('A flight software variable of a discrete cannot be stored yet (#338).');
+    expect(no(SIM)).toBe('A simulation signal of a discrete cannot be stored yet (#338).');
+    expect(no(hil, { type: 'boolean' })).toMatch(/no type, unit or requirement/);
+  });
+});
+
+describe('readiness and checks', () => {
+  it('are not stopped by a flight software end, which is said and not complete', () => {
+    const { p, cfg } = bench();
+    const q = { ...p, configurations: p.configurations!.map((c) => ({ ...c, lrus: { [FCCA]: FSW, [FCCB]: c.lrus[FCCB] }, observers: [] })) };
+    const bare = found({ ...q, discreteLinks: [] }, cfg);
+    const r = found(q, cfg);
+    expect(r.ready).toBe(bare.ready);
+    const [x] = r.discretes;
+    expect(x.complete).toBe(false);
+    expect(x.unnamed).toContainEqual({ lru: FCCA, target: FSW, reason: 'not-stored' });
+    const mine = r.diagnostics.filter((d) => d.discrete === HEALTHY && d.lru === FCCA);
+    expect(mine.map((d) => [d.code, d.level])).toEqual([['discrete-not-stored', 'warning']]);
+    expect(mine[0].message).toContain('cannot be stored yet (#338)');
+  });
+
+  it('warn of an end without a name, and of two bindings and one name written twice', () => {
+    const { p, hil, cfg } = bench();
+    expect(found(p, cfg).diagnostics.filter((d) => d.discrete === HEALTHY).map((d) => d.code)).toEqual(['unbound', 'unbound']);
+    const twice = bind(bind(p, hil, FCCA, HEALTHY, 'a'), hil, FCCA, HEALTHY, 'b');
+    expect(found(twice, cfg).diagnostics.map((d) => d.code)).toContain('duplicate-binding');
+    const same = bind(bind(p, hil, FCCB, HEALTHY, 'in.x'), hil, FCCB, CONTROL, 'in.x');
+    expect(found(same, cfg).diagnostics.filter((d) => d.code === 'written-twice').map((d) => d.discrete).sort()).toEqual([HEALTHY, CONTROL]);
+  });
+
+  it('record a discrete from the wire, or from a variable that the software has', () => {
+    const { p, cfg, fti } = named();
+    expect(found(p, cfg).discretes[0].observed).toMatchObject([{ target: fti, lru: FCCA, path: 'FTI_HEALTHY', point: 'wire' }]);
+    const inside = bind(p, fti, FCCB, CONTROL, 'FTI_CONTROL', { point: 'variable', sample: 'update' });
+    expect(found(inside, cfg).diagnostics.filter((d) => d.observer && d.discrete === CONTROL).map((d) => [d.code, d.level])).toEqual([['observer-no-source', 'error']]);
+  });
+});
+
+describe('CSV and search', () => {
+  it('gives the names of discretes out and takes them in', () => {
+    const { p, hil } = named();
+    const text = bindingsToCsv(p, 'FCC-B');
+    expect(text).toContain(`FCC-B,${HEALTHY},[Channel A Healthy],FCC-A,DISC-J4,,,hil,value,in.healthy`);
+    expect(readCsv(p, 'FCC-B', text)).toMatchObject({ changes: [], refused: [] });
+    const made = readCsv(p, 'FCC-B', text.replace('in.healthy', 'in.ok'));
+    expect(made.changes).toMatchObject([{ signalId: HEALTHY, target: 'Bench HIL', fields: [{ field: 'path', was: 'in.healthy', now: 'in.ok' }] }]);
+    expect(bindingsOfDiscrete(made.project, hil, discreteRows(made.project, 'FCC-B')[0]).map((b) => b.path)).toEqual(['in.ok']);
+    const fresh = readCsv(bench().p, 'FCC-B', text);
+    expect(fresh.changes).toHaveLength(1);
+  });
+
+  it('says why, when a file gives a flight software variable of a discrete', () => {
+    const { p } = named();
+    const file = toCsv([BINDING_HEADER, ['FCC-A', HEALTHY, '', '', '', '', '', 'fsw', 'value', 'healthy', '', '', '', '']]);
+    const made = readCsv(p, 'FCC-A', file);
+    expect(made.refused).toEqual([{ row: 2, why: 'A flight software variable of a discrete cannot be stored yet (#338).' }]);
+    expect(made.project).toBe(p);
+    expect(readCsv(p, 'FCC-A', `signal_id,variable\n${HEALTHY},healthy\n`).refused[0].why).toContain('cannot be stored yet');
+  });
+
+  it('finds a discrete by its name and by what a target calls it', () => {
+    const { p } = named();
+    expect(searchAll(p, 'in.healthy').map((x) => [x.what, x.where])).toEqual([['Bench HIL name', 'FCC-B on DISC-J4 · from FCC-A']]);
+    expect(searchAll(p, 'channel a control').map((x) => [x.what, x.signal.id])).toEqual([['Discrete', CONTROL], ['Discrete', CONTROL]]);
+  });
+});
+
+describe('a name without a discrete', () => {
+  const deleted = (p: Project) => removeDiscrete(p, 'DISC-J4', HEALTHY);
+  /** The link runs from FCC-A to DCU instead. */
+  const rewired = (p: Project) => ({ ...p, discreteLinks: p.discreteLinks.map((l) => ({ ...l, to: 'DCU' })) });
+
+  it.each([['deleted', deleted, 'discrete-gone', 3], ['rewired', rewired, 'discrete-rewired', 1]] as const)('is set aside and kept where the discrete was %s', (_, change, reason, many) => {
+    const { p, cfg } = named();
+    const q = change(p);
+    expect(q.signalBindings).toEqual(p.signalBindings);
+    expect(setAside(q).map((x) => x.reason)).toEqual(Array(many).fill(reason));
+    expect(bindingEffect(p, q).join(' ')).toContain('set aside');
+    const r = found({ ...q, records: recordsBehind(q) }, cfg);
+    expect(r.diagnostics.filter((d) => d.code === 'set-aside').map((d) => d.reason)).toEqual(Array(many).fill(reason));
+  });
+
+  it('is listed, can be moved to another discrete, and comes back with it', () => {
+    const { p } = named();
+    setup(deleted(p));
+    const list = screen.getByRole('region', { name: 'Set aside' });
+    expect(within(list).getByText('out.healthy')).toBeTruthy();
+    const pick = within(list).getByLabelText(/^Move to: FCC-A .*Bench HIL/);
+    fireEvent.change(pick, { target: { value: CONTROL } });
+    fireEvent.click(within(list).getByRole('button', { name: 'Move' }));
+    expect(now.signalBindings!.find((b) => b.path === 'out.healthy')!.discreteId).toBe(CONTROL);
+  });
+
+  it('does not give its discrete ID to a new one', () => {
+    const { p } = named();
+    const q = { ...deleted(p), committed: { ...p.committed, discreteLinks: [] }, baselines: [], history: [] };
+    const source = { source: (_: string, used: Set<string>) => () => (used.has(HEALTHY) ? 'free' : HEALTHY) };
+    expect(nextDiscreteId(q, source as never)).toBe('free');
+  });
+});

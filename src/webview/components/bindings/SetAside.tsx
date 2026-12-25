@@ -3,6 +3,8 @@ import type { Many } from '../../lib/bindings/edit';
 import { allTargets } from '../../lib/bindings/data';
 import { lastName, occupantOf, placesOf, setAside, toSuccessor, untargeted, variablesAside, keyOf, type Aside as AsideOf, type Free, type Value } from '../../lib/bindings/follow';
 import { chooseAgain } from '../../lib/bindings/choosePaths';
+import { bindingsOfDiscrete, discreteEnds, discreteRows } from '../../lib/bindings/discretes';
+import { changeBinding } from '../../lib/bindings/edit';
 import { matchNames, moveNames, removeNames, swapNames } from '../../lib/bindings/moveNames';
 import { nameWhere, pathText } from '../../lib/bindings/pathText';
 import { rowText } from '../../lib/bindings/rows';
@@ -10,7 +12,7 @@ import { isBinding, nameText, targetOf, waitingNames, type Name } from '../../li
 import { list, plural } from '../../lib/routing';
 import type { Target } from '../../lib/router';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project, SignalBinding } from '../../model/types';
 import { Ask } from '../logical/Ask';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
@@ -41,7 +43,9 @@ function lruName(p: Project, id: string): string {
   return was ? `${was} (${id})` : id;
 }
 const targetName = (p: Project, id: string) => allTargets(p).find((t) => t.id === id)?.name ?? id;
-const calledAs = (p: Project, x: Aside) => `${lruName(p, x.binding.device)} · ${signalName(p, x.binding.signalId)} · ${targetName(p, targetOf(x.binding))}`;
+const discreteOf = (x: Name) => (isBinding(x) ? x.discreteId : undefined);
+const subjectName = (p: Project, x: Name) => { const id = discreteOf(x); return id === undefined ? signalName(p, x.signalId) : discreteEnds(p).get(id)?.discrete.name ?? id; };
+const calledAs = (p: Project, x: Aside) => `${lruName(p, x.binding.device)} · ${subjectName(p, x.binding)} · ${targetName(p, targetOf(x.binding))}`;
 /** What else the record says, so that nobody removes it unseen. */
 const detailOf = (x: Name) => [x.type, x.unit, x.requirement, !isBinding(x) && x.simulation && `simulation: ${x.simulation}`].filter(Boolean).join(' · ');
 
@@ -50,7 +54,7 @@ interface Group {
   title: string;
   items: Aside[];
 }
-const ORDER = ['replaced', 'taken', 'source-gone', 'unassigned', 'frame-gone', 'port-gone', 'not-chosen', 'signal-gone', 'not-handled', 'lru-gone', 'target-gone'] as const;
+const ORDER = ['replaced', 'taken', 'source-gone', 'unassigned', 'frame-gone', 'port-gone', 'not-chosen', 'signal-gone', 'not-handled', 'discrete-gone', 'discrete-rewired', 'lru-gone', 'target-gone'] as const;
 /** With the IDs where the successor kept the name. */
 function replacedBy(p: Project, from: string, to: string): string {
   const [a, b] = [signalName(p, from), signalName(p, to)];
@@ -63,7 +67,7 @@ function groupsOf(p: Project, all: Aside[]): Group[] {
     const { device, signalId } = x.binding;
     const [key, title] = x.reason === 'replaced' ? [`replaced ${signalId}`, replacedBy(p, signalId, x.successor!)]
       : x.reason === 'lru-gone' ? [`lru ${device}`, `The LRU ${lruName(p, device)} is gone`]
-        : [x.reason, { taken: 'Another name is in its place', 'source-gone': 'The source is gone, and the LRU has other sources of the signal', 'unassigned': 'Not assigned to a path yet', 'frame-gone': 'The frame is gone, or no longer carries the signal', 'port-gone': 'The port is gone, or is not on the bus', 'not-chosen': 'The path is not chosen in Routing', 'signal-gone': 'The signal is gone', 'not-handled': 'The LRU no longer sends or receives it', 'target-gone': 'Its target is not there' }[x.reason]];
+        : [x.reason, { taken: 'Another name is in its place', 'source-gone': 'The source is gone, and the LRU has other sources of the signal', 'unassigned': 'Not assigned to a path yet', 'frame-gone': 'The frame is gone, or no longer carries the signal', 'port-gone': 'The port is gone, or is not on the bus', 'not-chosen': 'The path is not chosen in Routing', 'signal-gone': 'The signal is gone', 'not-handled': 'The LRU no longer sends or receives it', 'target-gone': 'Its target is not there', 'discrete-gone': 'The discrete is gone', 'discrete-rewired': 'The discrete no longer joins this LRU' }[x.reason]];
     const group = groups.get(key) ?? { key, title, items: [] };
     group.items.push(x);
     groups.set(key, group);
@@ -200,9 +204,32 @@ function Row({ project: p, aside: x, act, remove }: { project: Project; aside: A
         {reason === 'source-gone' && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Use the one from ${v.row.from}${placeText(p, v).slice(rowText(v.row).length)}: ${name}`} onClick={() => move(v)}>Use the one from {v.row.from}{placeText(p, v).slice(rowText(v.row).length)}</button>)}
         {(reason === 'taken' || moved) && !x.to.length && x.occupied.map(({ by }) => <button key={keyOfName(by)} type="button" className="btn" aria-label={`Use this one instead of ${nameText(by)}: ${name}`} onClick={() => act((q) => swapNames(q, b, by), `${nameText(b)} is used instead of ${nameText(by)}, which is set aside`, [b])}>Use this one instead{x.occupied.length > 1 ? ` of ${nameText(by)}` : ''}</button>)}
         {picking && <Picker project={p} aside={x} name={name} onMove={move} />}
+        {discreteOf(b) !== undefined && <DiscretePicker project={p} binding={b as SignalBinding} name={name} act={act} />}
         <button type="button" className="btn" aria-label={`Remove: ${name}`} onClick={() => remove([x])}>Remove</button>
       </div>
     </li>
+  );
+}
+
+/** The discretes of the LRU that have no name in this target yet. */
+function DiscretePicker({ project: p, binding: b, name, act }: { project: Project; binding: SignalBinding; name: string; act: Act }) {
+  const [picked, setPicked] = useState('');
+  const lru = p.devices.find((d) => (d.uid ?? d.id) === b.device)?.id;
+  const free = lru === undefined ? [] : discreteRows(p, lru).filter((r) => r.discrete.id !== b.discreteId && !bindingsOfDiscrete(p, b.target, r).length);
+  const to = free.find((r) => r.discrete.id === picked);
+  if (!free.length) return null;
+  const move = () => act((q) => {
+    const made = changeBinding(q, b.id, { discreteId: picked });
+    return made.refused === undefined ? { project: made.project, done: 1 } : { project: q, done: 0, refused: made.refused };
+  }, `Moved ${b.path} to ${to!.discrete.name}`, [b]);
+  return (
+    <>
+      <select aria-label={`Move to: ${name}`} value={to ? picked : ''} onChange={(e) => setPicked(e.target.value)}>
+        <option value="">Move to…</option>
+        {free.map((r) => <option key={r.key} value={r.discrete.id}>{r.discrete.name} ({r.role.toLowerCase()}, {r.where})</option>)}
+      </select>
+      {to && <button type="button" className="btn" onClick={move}>Move</button>}
+    </>
   );
 }
 

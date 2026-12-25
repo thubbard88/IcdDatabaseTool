@@ -41,7 +41,19 @@ export function tidied<P extends Integration>(p: P): P {
 /** Each list, empty where the project has none. */
 export const listsOf = (p: Integration): Required<Integration> => ({ targets: p.targets ?? [], signalBindings: p.signalBindings ?? [], configurations: p.configurations ?? [] });
 
-/** The bindings that are for a signal. One for a discrete is stored and kept, and has no row yet. */
+/** The bindings that are for a discrete: in place of the signal and the path, they name the discrete. */
+export const ofDiscretes = (p: Integration): SignalBinding[] => (p.signalBindings ?? []).filter((b) => b.discreteId !== undefined);
+
+/**
+ * The one place that says which columns take discretes: undefined where one does, and else why it cannot. The names of
+ * flight software and of the simulation are part of the design, whose format has no place for one of a discrete.
+ */
+export function noDiscretes(targetId: string): string | undefined {
+  if (!isBuiltIn(targetId)) return undefined;
+  return `A ${targetId === BUILT_IN_TARGETS[0].id ? 'flight software variable' : 'simulation signal'} of a discrete cannot be stored yet (#338).`;
+}
+
+/** The bindings that are for a signal. */
 export const ofSignals = (p: Integration): SignalBinding[] => {
   const all = p.signalBindings ?? [];
   return all.some((b) => b.discreteId !== undefined) ? all.filter((b) => b.discreteId === undefined) : all;

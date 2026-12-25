@@ -1,13 +1,14 @@
 import { recordsBehind } from '../../../../storage/records';
 import type { Project, Target } from '../../../model/types';
 import { withBusTypes } from '../../protocols';
-import { allTargets, listsOf, ofSignals, type Integration } from '../data';
+import { allTargets, listsOf, ofDiscretes, ofSignals, type Integration } from '../data';
 import { lastName } from '../follow';
 import type { SignalPath } from '../paths';
 import { findBinding, namesIn, type Found, type Loose, type Names } from './bind';
 import { collisions, type Use } from './collisions';
 import { readConfiguration } from './configuration';
 import { convert } from './convert';
+import { connectDiscretes, discretesAside } from './discretes';
 import { collector, sortedBy, type Add } from './diagnostics';
 import { observe } from './observers';
 import { buildPlan } from './plan';
@@ -48,11 +49,13 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
   const names = namesIn(p, signalBindings);
   const said = new Set<Loose>();
   const asides = { p, bindings: signalBindings, names, values, targets, said, add };
+  const discreteBindings = ofDiscretes(data);
   const configuration = configurations.find((c) => c.id === configurationId);
   if (!configuration) {
     setAside({ ...asides, runs: () => undefined, recording: new Set() });
+    discretesAside({ p, bindings: discreteBindings, targets, recording: new Set(), add });
     add({ code: 'configuration-gone', level: 'error', record: configurationId, message: 'That configuration is not there. Choose another, or make one.' });
-    return { lrus: [], variables: [], frames: [], deliveries: [], external: [], observations: [], recording: [], diagnostics: list(), ready: false, observersReady: false };
+    return { lrus: [], variables: [], frames: [], deliveries: [], external: [], observations: [], discretes: [], recording: [], diagnostics: list(), ready: false, observersReady: false };
   }
   const { lrus, software } = readConfiguration(p, configuration, targets, add);
   const variables: Variable[] = [];
@@ -82,11 +85,13 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
       uses.push({ target, name: variable.path, access: variable.access, record: found.record, key: path.key, cell: pathCell(path), source, what: calledAt(p, v, path) });
     }
   }
+  const discretes = connectDiscretes({ p, bindings: discreteBindings, configuration, targets, lrus, software, uses, add });
   collisions(uses, add);
   const plan = buildPlan(p, values, lrus, byPath, add);
-  const observations = observe({ p, configuration, targets, values, bindings: signalBindings, names, lrus, software, add });
+  const observations = observe({ p, configuration, targets, values, bindings: listsOf(data).signalBindings, names, lrus, software, add });
   const recording = new Set(configuration.observers ?? []);
   setAside({ ...asides, runs: (lru) => software.get(lru)?.id, recording });
+  discretesAside({ p, bindings: discreteBindings, targets, recording, add });
   const diagnostics = list();
   const failed = (observer: boolean) => diagnostics.some((d) => d.level === 'error' && !!d.observer === observer);
   return {
@@ -95,6 +100,7 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
     variables: sortedBy(variables, (x) => x.lru, (x) => x.signal, (x) => x.subscription, (x) => x.frame, (x) => x.port),
     ...plan,
     observations,
+    discretes,
     recording: [...recording].sort(),
     diagnostics,
     ready: !failed(false),

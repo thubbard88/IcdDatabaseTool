@@ -427,7 +427,7 @@ export function discretes(pl: Planner) {
   const links = new Map(pl.q.discreteLinks.map((l) => [l.bus, l]));
   const homes = new Map(pl.q.discreteLinks.flatMap((l) => l.discretes.map((d) => [d.id, l.bus] as const)));
   // IDs of discretes are not among those that usedIds knows.
-  const old = new Set([...JSON.stringify([pl.base.discreteLinks, pl.base.committed, pl.base.history, pl.base.baselines, pl.base.removedIds ?? {}]).matchAll(/ICD-DSC-\d+/g)].map((m) => m[0]));
+  const old = new Set([...JSON.stringify([pl.base.discreteLinks, pl.base.committed, pl.base.history, pl.base.baselines, pl.base.removedIds ?? {}, pl.base.signalBindings ?? []]).matchAll(/ICD-DSC-\d+/g)].map((m) => m[0]));
   for (const id of old) pl.used.add(id);
   const seen = new Set<string>();
   for (const r of pl.recs('discretes', (x) => { const id = pl.text(x, 'id'); return id ? `#${id}` : keyed(pl.text(x, 'bus'), pl.text(x, 'name')); })) {

@@ -32,7 +32,8 @@ import { setAside } from '../lib/bindings/follow';
 import { enterCell } from '../lib/bindings/quickEntry';
 import type { Diagnostic } from '../lib/bindings/resolve';
 import { resolvedFor } from '../lib/bindings/resolved';
-import { isNoPath, pathRows, rowKeyOf, type PathRow } from '../lib/bindings/rows';
+import { discreteRows } from '../lib/bindings/discretes';
+import { isDiscrete, isNoPath, pathRows, rowKeyOf, subjectOf, type GridRow, type PathRow } from '../lib/bindings/rows';
 import { targetOf, waitingNames } from '../lib/bindings/waiting';
 import { HINTS } from '../lib/hints';
 import { useNarrow } from '../lib/panel';
@@ -59,14 +60,16 @@ interface Filter {
 const ALL: Filter = { role: 'All', unbound: false, bus: '', open: false };
 
 /** "6 paths of 4 signals", and how many have none. */
-function countOf(rows: PathRow[]): string {
+function countOf(all: GridRow[]): string {
+  const rows = all.filter((r): r is PathRow => !isDiscrete(r));
+  const discretes = all.length > rows.length ? plural(all.length - rows.length, 'discrete') : '';
   const [paths, none] = [rows.filter((r) => !isNoPath(r)), rows.filter(isNoPath)];
-  if (none.length && !paths.length) return `${plural(none.length, 'signal')} without a path yet`;
-  return [`${plural(paths.length, 'path')} of ${plural(new Set(paths.map((r) => r.value)).size, 'signal')}`, none.length ? `${none.length} without a path yet` : ''].filter(Boolean).join(', ');
+  if (none.length && !paths.length) return [`${plural(none.length, 'signal')} without a path yet`, discretes].filter(Boolean).join(', ');
+  return [rows.length ? `${plural(paths.length, 'path')} of ${plural(new Set(paths.map((r) => r.value)).size, 'signal')}` : '', none.length ? `${none.length} without a path yet` : '', discretes].filter(Boolean).join(', ');
 }
 /** Without groups, as they are on the wire: by bus, frame and port. Those without a path come last. */
-const byPath = (a: PathRow, b: PathRow) => {
-  const at = (r: PathRow) => (r.path ? [r.path.bus, r.path.frameId, r.where] : ['\uffff', '', '']);
+const byPath = (a: GridRow, b: GridRow) => {
+  const at = (r: GridRow) => (isDiscrete(r) ? [r.link, r.discrete.id, r.where] : r.path ? [r.path.bus, r.path.frameId, r.where] : ['\uffff', '', '']);
   const [x, y] = [at(a), at(b)];
   return x.map((v, i) => v.localeCompare(y[i], undefined, { numeric: true })).find((n) => n) ?? 0;
 };
@@ -101,7 +104,8 @@ export function Software({ param, target }: ScreenProps) {
   const device = known ? picked : picked ? '' : project.devices[0]?.id ?? '';
   useEffect(() => { if (device && device !== lastDevice) keepDevice(device); }, [device, lastDevice, keepDevice]);
 
-  const rows = useMemo(() => pathRows(project, device), [project, device]);
+  const rows = useMemo((): GridRow[] => [...pathRows(project, device), ...discreteRows(project, device)], [project, device]);
+  const busOf = (r: GridRow) => (isDiscrete(r) ? r.link : r.path?.bus);
   const waiting = useMemo(() => waitingNames(project), [project]);
   /** The names that wait, by the signal they are for. */
   const waitingAt = useMemo(() => new Map(rows.map((r) => [r.value, waiting.filter((x) => x.value === r.value)])), [rows, waiting]);
@@ -118,12 +122,12 @@ export function Software({ param, target }: ScreenProps) {
   const resolved = configuration && project.integrationNewer === undefined ? resolvedFor(project, configuration.id) : undefined;
   const run = useMemo(() => resolved && runOf(resolved, lru?.uid ?? device), [resolved, lru, device]);
   const cells = useMemo(() => cellsOf(project, device, rows, all, run), [project, device, rows, all, run]);
-  const cellOf = (row: PathRow, column: Column): Cell => cells.get(row.key)![all.indexOf(column)];
-  const unbound = (row: PathRow) => all.some((c) => cellOf(row, c).state === 'needed');
-  const matching = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.bus || r.path?.bus === filter.bus)
+  const cellOf = (row: GridRow, column: Column): Cell => cells.get(row.key)![all.indexOf(column)];
+  const unbound = (row: GridRow) => all.some((c) => cellOf(row, c).state === 'needed');
+  const matching = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.bus || busOf(r) === filter.bus)
     && ((!filter.unbound || unbound(r)) && (!filter.open || waitingAt.get(r.value)!.length > 0) || r.key === kept));
   const listed = grouped ? matching : [...matching].sort(byPath);
-  const buses = [...new Set(rows.flatMap((r) => r.path?.bus ?? []))];
+  const buses = [...new Set(rows.flatMap((r) => busOf(r) ?? []))];
 
   const narrow = useNarrow();
   const [drawer, setDrawer] = useState(false);
@@ -154,7 +158,7 @@ export function Software({ param, target }: ScreenProps) {
   };
   useEffect(() => {
     if (!focusSignal || device !== paramDevice || arrived === route) return;
-    const own = rows.filter((r) => r.signal.id === focusSignal);
+    const own = rows.filter((r) => subjectOf(r).id === focusSignal);
     const row = own.find((r) => r.path && r.path.frameId === target?.frame && (target?.port === undefined || r.path.port === target.port)) ?? own.find((r) => r.messages.some((m) => m.id === target?.message)) ?? own[0];
     if (!row) return;
     const at = { row: row.key, col: found.current ?? FLIGHT_SOFTWARE.key };
@@ -178,7 +182,7 @@ export function Software({ param, target }: ScreenProps) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const commit = (row: PathRow, column: Column, field: string, value: string) => {
+  const commit = (row: GridRow, column: Column, field: string, value: string) => {
     const why = column.write(project, row, field, value).refused;
     // The page never refuses without a word.
     setRefused(why === undefined ? undefined : { row: row.key, text: `${value} was not taken. ${why}` });
@@ -189,11 +193,11 @@ export function Software({ param, target }: ScreenProps) {
     setBound('');
   };
   const noPath = (row: PathRow) => setRefused({ row: row.key, text: NO_PATH, message: row.messages[0].id });
-  const refusalOf = (row: PathRow, column: Column, field: string, value: string) => column.write(project, row, field, value).refused;
+  const refusalOf = (row: GridRow, column: Column, field: string, value: string) => column.write(project, row, field, value).refused;
 
   /** An entry in a cell that begins with a key no target has, until a target is chosen. */
   const [asked, setAsked] = useState<Asked>();
-  const enter = (row: PathRow, column: Column, text: string) => {
+  const enter = (row: GridRow, column: Column, text: string) => {
     const entry = enterCell(project, all, row, column, text);
     if (entry.unknown !== undefined) {
       setAsked({ row, column, text, prefix: entry.unknown, path: entry.path });
@@ -205,7 +209,7 @@ export function Software({ param, target }: ScreenProps) {
     commit(row, entry.column, entry.column.fields[0].key, entry.path);
     if (entry.column !== column) boundElsewhere(row, entry.column, entry.path);
   };
-  const boundElsewhere = (row: PathRow, column: Column, path: string) => {
+  const boundElsewhere = (row: GridRow, column: Column, path: string) => {
     const field = column.fields[0].key;
     setBound(`Bound for ${column.name}: ${path}.`, (p) => column.read(p, row, field) === path);
     setHidden(hidden.filter((x) => x !== column.key));
@@ -254,6 +258,10 @@ export function Software({ param, target }: ScreenProps) {
       return el?.querySelector('button')?.focus();
     }
     const of = project.devices.find((x) => (x.uid ?? x.id) === d.lru);
+    if (d.discrete !== undefined) {
+      const row = of && discreteRows(project, of.id).find((r) => r.discrete.id === d.discrete);
+      return where === 'cell' && row ? toCell(of.id, row.key, all.find((c) => c.target === d.target) ?? FLIGHT_SOFTWARE) : navigate('discretes', d.discrete);
+    }
     // Of several paths that it can be about, the one that has something wrong.
     const about = of ? pathRows(project, of.id).filter((r) => {
       const v = valueOf(project, r);

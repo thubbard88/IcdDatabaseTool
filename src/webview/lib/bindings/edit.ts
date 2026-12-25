@@ -1,7 +1,7 @@
 import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
 import { NUMBERS, type Numbers } from '../newNumbers';
 import { placeOf } from './paths';
-import { allTargets, byId, isBuiltIn, BUILT_IN_TARGETS, tidied, type IntegrationKey } from './data';
+import { allTargets, byId, isBuiltIn, BUILT_IN_TARGETS, noDiscretes, tidied, type IntegrationKey } from './data';
 
 /**
  * The only place that changes integration data. Each function gives the project with the edit made, or says why it is
@@ -40,9 +40,12 @@ export const isObserver = (p: Project, target: string): boolean => allTargets(p)
 function bindingProblem(p: Project, b: SignalBinding): string | undefined {
   const target = allTargets(p).find((t) => t.id === b.target);
   if (!target) return gone('target');
+  const not = b.discreteId === undefined ? undefined : noDiscretes(target.id);
+  if (not) return not;
   if (isBuiltIn(target.id)) return `The names of ${target.name} are part of the design, and are edited there.`;
   if (!b.path) return 'Give a name: what the target calls this signal.';
-  if (!/^ICD-DEV-\d+$/.test(b.device) || !b.signalId) return 'A binding is for one signal at one LRU.';
+  if (!/^ICD-DEV-\d+$/.test(b.device) || !(b.signalId || b.discreteId)) return 'A binding is for one signal or discrete at one LRU.';
+  if (b.discreteId !== undefined && (b.type || b.unit || b.conversion || b.requirement)) return 'A discrete has no type, unit or requirement text for software.';
   if (target.kind === 'observer' && (!b.point || b.sample === undefined)) return `${target.name} records, so a binding needs to say where it records and how often.`;
   if (typeof b.sample === 'object' && !(Number.isFinite(b.sample.rateHz) && b.sample.rateHz > 0)) return 'A rate is a number above 0, in Hz.';
   if (b.conversion && !(Number.isFinite(b.conversion.scale) && Number.isFinite(b.conversion.offset))) return 'A conversion needs a number for the scale and for the offset.';
