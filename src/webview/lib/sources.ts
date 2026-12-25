@@ -15,7 +15,7 @@ import { list, publishersOf } from './routing';
  */
 
 const NONE: ReadonlySet<string> = new Set();
-const pair = (messageId: string, device: string) => JSON.stringify([messageId, device]);
+const pair = (id: string, device: string) => JSON.stringify([id, device]);
 const idOf = (p: Project, device: string) => deviceById(p, device)?.uid ?? device;
 
 const known = once((r: Records) => {
@@ -71,13 +71,27 @@ export function otherSources(p: Project, device: string, signalId: string): Mess
   return new Set(all.map((m) => list(publishersOf(p, m))).filter(Boolean)).size < 2 ? [] : all;
 }
 
+/** By device and signal, the subscriptions that have a variable by name. Asked for every signal at every device, so not looked for among all mappings each time. */
+const named = once((mappings: Project['mappings']) => {
+  const out = new Map<string, Set<string>>();
+  for (const m of mappings) {
+    if (m.subscriptionId === undefined) continue;
+    const key = pair(m.signalId, m.device);
+    const same = out.get(key);
+    if (same) same.add(m.subscriptionId);
+    else out.set(key, new Set([m.subscriptionId]));
+  }
+  return out;
+});
+
 /**
  * Whether one of those has been given a variable by name. Until then the sources share the one variable they always had,
  * and everything reads as it did.
  */
 export function namedApart(p: Project, device: string, signalId: string): boolean {
-  const named = new Set(p.mappings.flatMap((m) => (m.device === device && m.signalId === signalId && m.subscriptionId !== undefined ? [m.subscriptionId] : [])));
-  return named.size > 0 && otherSources(p, device, signalId).some((m) => !isShared(p, m.id) && named.has(subscriptionOf(p, m.id, device)!));
+  const all = named(p.mappings);
+  const own = all.size ? all.get(pair(signalId, device)) : undefined;
+  return !!own && otherSources(p, device, signalId).some((m) => !isShared(p, m.id) && own.has(subscriptionOf(p, m.id, device)!));
 }
 
 /** Who publishes a message, where that has to be said to tell it from others of its definition. */

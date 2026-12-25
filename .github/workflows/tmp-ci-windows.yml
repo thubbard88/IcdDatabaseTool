@@ -5,13 +5,13 @@ on:
 permissions:
   contents: read
 jobs:
-  kill:
+  busy:
     runs-on: windows-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5]
+        n: [1, 2, 3]
     defaults:
       run:
         shell: bash
@@ -24,5 +24,32 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run package
-      - run: node scripts/tmp-kill.mjs stable "$(ls *.vsix)" "$RUNNER_TEMP/k"
+      # Beside eight busy threads on four processors, as in a full run and worse.
+      - run: |
+          node -e 'const {Worker}=require("worker_threads");for(let i=0;i<8;i++)new Worker("for(;;);",{eval:true})' &
+          bad=0
+          for i in $(seq 20); do npx vitest run test/busyFolder.test.ts test/keptEdits.test.ts > out.txt 2>&1 || { bad=$((bad+1)); tail -60 out.txt; }; grep -E "(✓|×).*(program|in turns|killed|still there)" out.txt | cut -c1-200; done
+          echo "FAILED RUNS $bad of 20"
+          kill %1; exit $bad
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: |
+          for c in 706e561f b6d41be6 ${{ github.sha }} b6d41be6 ${{ github.sha }}; do
+            [ -d ../w-$c ] || { git worktree add -q --detach ../w-$c $c; ln -s $PWD/node_modules ../w-$c/node_modules; }
+            echo "=== $c"; (cd ../w-$c && npm run -s benchmark | grep -E '^\||overtaken|Node v')
+          done
