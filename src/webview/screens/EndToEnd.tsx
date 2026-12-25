@@ -100,7 +100,7 @@ export function EndToEnd({ param, target }: ScreenProps) {
             {choice.lost && (
               <>
                 <p>Not delivered on this path. {choice.message.name} still arrives on {list(busesOf(choice.lost.by))}.</p>
-                <Why project={project} reasons={choice.lost.reasons} bus={busOf(choice)} what={`the path on ${busOf(choice)}`} back={{ label: 'End to end' }} />
+                <Why project={project} lru={choice.receiver} reasons={choice.lost.reasons} bus={busOf(choice)} what={`the path on ${busOf(choice)}`} back={{ label: 'End to end' }} />
               </>
             )}
             {missing.length > 0 && (
