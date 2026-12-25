@@ -1,3 +1,4 @@
+import { neededOn, ownWords } from './expected/limits';
 import type { Bus, Frame, Project, Realization, Signal } from '../model/types';
 import { channelsOf } from './analogPolicy';
 import { setFrame } from './designEdits';
@@ -110,12 +111,13 @@ export function rateNote(p: Project, r: Realization): RateNote | undefined {
   const fast: string[] = [];
   const unrequired = new Set<string>();
   let compared = 0;
+  const needs = neededOn(p, r);
   for (const f of r.frames) {
-    for (const s of frameSignals(p, r, f).signalIds.map((id) => signalById(p, id)).filter((x): x is Signal => !!x)) {
+    for (const { s, by } of frameSignals(p, r, f).signalIds.map((id) => signalById(p, id)).filter((x): x is Signal => !!x).map(needs).map((x) => ({ s: x.signal, by: x.rateBy }))) {
       if (!s.onChange && s.rateHz === undefined) unrequired.add(s.name);
       if (s.onChange || !s.rateHz) continue;
       compared += 1;
-      if (f.rateHz < s.rateHz) slow.push(`${s.name} is sent at ${hz(f.rateHz)} but needs ${hz(s.rateHz)}`);
+      if (f.rateHz < s.rateHz) slow.push(`${s.name} is sent at ${hz(f.rateHz)}, slower than the ${hz(s.rateHz)} ${by.length ? ownWords(by) : 'it needs'}`);
       else {
         const enough = rateEnough(s, s.rateHz);
         if (f.rateHz > enough) fast.push(`${s.name} ${Number((f.rateHz / enough).toPrecision(3))}×`);

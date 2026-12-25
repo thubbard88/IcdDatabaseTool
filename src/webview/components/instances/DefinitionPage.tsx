@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { connectionsOf } from '../../lib/connections';
 import { expectedText } from '../../lib/expected/carriers';
 import { valuesOnPage } from '../../lib/editPlaces';
@@ -9,7 +9,7 @@ import { adoptionOf } from '../../lib/instances/adoption';
 import type { AnyRevision } from '../../lib/instances/edit';
 import { at as boxOf, ownValue, sampleOf } from '../../lib/instances/sharedEdit';
 import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, MessageDefinition, PublishedMessage, Transmission } from '../../lib/instances/types';
-import { configurable, deviceName, deviceOf, effectiveFrame, notPermitted } from '../../lib/instances/values';
+import { configurable, deviceName, deviceOf, effectiveFrame, notPermitted, setHere } from '../../lib/instances/values';
 import { byInterface, upgradeWaits } from '../../lib/instances/move';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go, type Target } from '../../lib/router';
@@ -196,6 +196,23 @@ function Content({ d, revision: r, onEdit }: { d: InstanceDesign; revision: Defi
   );
 }
 
+/** For an LRU whose own page has no button for this. Where nothing can be set, the button says why. */
+function SetOwn({ d, message: m, open, onSet }: { d: InstanceDesign; message: PublishedMessage; open: boolean; onSet: () => void }) {
+  const why = useId();
+  const sent = d.realizations.filter((r) => r.messageId === m.id);
+  const refused = !sent.length ? 'It is on no bus.'
+    : configurable(d, m).some((c) => c !== 'layout') ? ''
+    : deviceOf(d, m.publisher)?.interfaceRevision === undefined ? 'It has no description, which is what permits this.' : 'Its description does not permit this.';
+  // A value that it has against that can be taken back.
+  const barred = !!refused && !sent.some((r) => r.frames.some((f) => setHere(f).length));
+  return (
+    <>
+      <Editing><button type="button" className="btn" aria-expanded={open} disabled={barred} aria-describedby={refused ? why : undefined} onClick={onSet}>Set ID or rate for {nameOf(d, m)} only</button></Editing>
+      {refused && <div id={why} className="muted">{refused}</div>}
+    </>
+  );
+}
+
 function Installations({ project, d, revision, installed, selected, open, onInstance, onSet }: { project: Project; d: InstanceDesign; revision: DefinitionRevision; installed: PublishedMessage[]; selected?: string; open?: string; onInstance?: (id: string) => void; onSet: (id: string) => void }) {
   return (
     <div className="scroll-x shared-rows">
@@ -236,12 +253,7 @@ function Installations({ project, d, revision, installed, selected, open, onInst
                       <td rowSpan={rows}>
                         {valuesOnPage(d, m.id) !== undefined
                           ? <Go className="btn" to="devices" param={nameOf(d, m)} target={{ show: 'published' }} comeBack={{ label: `${revision.name} ${revision.label}` }}>Set ID or rate on {nameOf(d, m)}</Go>
-                          : m.publisher && (
-                            <>
-                              <Editing><button type="button" className="btn" aria-expanded={open === m.id} onClick={() => onSet(m.id)}>Set ID or rate for {nameOf(d, m)} only</button></Editing>
-                              <div className="muted">Here, as its own page has no button for it: {configurable(d, m).some((c) => c !== 'layout') ? 'it sends it on no bus' : 'its interface does not let it set values of its own'}.</div>
-                            </>
-                          )}
+                          : m.publisher && <SetOwn d={d} message={m} open={open === m.id} onSet={() => onSet(m.id)} />}
                       </td>
                     </>
                   )}

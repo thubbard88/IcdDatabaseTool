@@ -123,7 +123,7 @@ function NeedForm({ view, inputs, typeIds, at, onSubmit, onCancel }: { view: Ins
     <form className="callout stack" aria-label={title} noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}>
       <h3>{title}</h3>
       <Editing><InputForm design={d} at={at ? inputs.findIndex((y) => y.id === at) + 1 : inputs.length + 1} value={x} ports={portsFor(d.deviceTypes ?? [], typeIds, 'receive')} typeIds={typeIds} onChange={setX} /></Editing>
-      <p className="muted">The message can be chosen later, once it is described.</p>
+      {!x.accepts.length && <p className="muted">The message can be chosen later, once it is described.</p>}
       <Problems title="Nothing was changed" problems={tried ? problems : []} />
       <div className="row">
         <Editing><button type="submit" className="btn primary">{at ? 'Change the input' : 'Add the input'}</button></Editing>

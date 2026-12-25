@@ -57,6 +57,16 @@ describe('a message under the ID of one receiver', () => {
     const again = planBetween(plan.project, keptDesign(plan.project), x);
     expect(again.problems).toEqual([expect.stringMatching(/^FCC-A receives .* already\.$/)]);
   });
+  it('goes on a further bus with labels as it is, and to no receiver that waits for another ID', () => {
+    const p = start();
+    const { d, x } = wanted(p);
+    const label = p.buses.find((b) => b.name === 'A429-TX3')!.id!;
+    const plan = planBetween(p, d, { ...x, more: [label] });
+    expect(plan.problems).toEqual([]);
+    expect(plan.design.realizations.filter((r) => r.bus === label).flatMap((r) => r.frames).some((f) => f.address !== undefined)).toBe(false);
+    const other = d.devices.find((y) => y.name === 'FCC-B')!.id;
+    expect(planBetween(p, d, { ...x, to: [...x.to, other] }).problems).toEqual(['FCC-A and FCC-B do not wait for the same ID. Send it to them one after the other.']);
+  });
   it('is offered by the form, and the Needs row says what Checks says', async () => {
     const p = start();
     act(() => navigate('devices', 'FCC-A', { show: 'receives' }));

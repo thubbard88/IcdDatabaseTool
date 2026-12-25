@@ -63,10 +63,11 @@ export function Touched({ from, to, also }: { from: Project; to: Project; also?:
   const key = also?.join(' ') ?? '';
   const all = useMemo(() => touchedBy(from, to, key ? key.split(' ') : []), [from, to, key]);
   const [every, setEvery] = useState(false);
+  if (!all.length) return null;
   return (
     <section className="touched" aria-label="Installed LRUs touched">
       <h4>Installed LRUs touched: {all.length}</h4>
-      {all.length > 0 && <p className="muted">Before and after are given for what a frame delivers: rate, range, resolution, rounding error and position. End-to-end delay is not in this list.</p>}
+      <p className="muted">Before and after are given for what a frame delivers: rate, range, resolution, rounding error and position. End-to-end delay is not in this list.</p>
       {(every ? all : all.slice(0, LRUS)).map((x) => <Lru key={x.id} lru={x} start={all.length === 1} />)}
       {!every && all.length > LRUS && <button type="button" className="btn" onClick={() => setEvery(true)}>Show all {all.length} LRUs</button>}
     </section>

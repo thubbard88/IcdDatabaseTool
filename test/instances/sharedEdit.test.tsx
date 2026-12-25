@@ -118,10 +118,10 @@ describe('a value set for one LRU', () => {
     expect(screen.getByRole('link', { name: 'Set ID or rate on ADC-L' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Set ID or rate for/ })).toBeNull();
   });
-  it('stays on the definition page, with the reason, where the page of the LRU has no button for it', () => {
+  it('cannot be begun where nothing can be set, and the button says why', () => {
     open(threeAdcs({ released: false, configurable: [] }).d);
-    expect(screen.getByRole('button', { name: 'Set ID or rate for ADC-L only' })).toBeTruthy();
-    expect(screen.getAllByText('Here, as its own page has no button for it: its interface does not let it set values of its own.')).toHaveLength(3);
+    expect((screen.getByRole('button', { name: 'Set ID or rate for ADC-L only' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByText('Its description does not permit this.')).toHaveLength(3);
   });
   it('changes that one, says where each value is from, and has a way back', () => {
     withOwn();

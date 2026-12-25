@@ -3,7 +3,7 @@ import { frameName } from '../../lib/frames';
 import { addressIsLabel, ownEdit, ownEffect, ownValue, trialIds, type OwnSetting, type OwnText } from '../../lib/instances/sharedEdit';
 import { setValue } from '../../lib/instances/installations';
 import type { Setting } from '../../lib/instances/types';
-import { configurable, definitionRevision, deviceName, effectiveFrame, messageOf, setHere } from '../../lib/instances/values';
+import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, messageOf, setHere } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { addressWords } from '../../lib/protocols';
 import { list } from '../../lib/routing';
@@ -58,7 +58,8 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
       <h3>Set for {who}</h3>
       <p className="secondary">
         {may.length ? `This changes ${revision.name} for ${who} only.` : `${who} takes every value from ${revision.name} ${revision.label}.`}
-        {refused.length > 0 && ` Its description does not let it set its own ${list(refused.map((s) => WORD[s]))}. To permit that, change the description, or make a new revision of it.`}
+        {refused.length > 0 && (deviceOf(d, m.publisher)?.interfaceRevision === undefined ? ` It has no description, which is what permits its own ${list(refused.map((s) => WORD[s]))}.`
+          : ` Its description does not let it set its own ${list(refused.map((s) => WORD[s]))}. To permit that, change the description, or make a new revision of it.`)}
       </p>
       {!sent.length && <p className="warn">{who} does not send it on any bus yet.</p>}
       {sent.map((r) => {

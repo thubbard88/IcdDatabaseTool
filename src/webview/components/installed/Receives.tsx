@@ -139,7 +139,7 @@ function Stored({ view, project, device }: Props) {
       <ul className="rcv-tiles" aria-label={`What ${name} receives`}>
         {own && <Tile value={`${required.filter((n) => n.sources.length).length} of ${required.length}`} text="required needs have a source" warn={required.some((n) => !n.sources.length)} />}
         <Tile value={new Set(all.filter((r) => r.subscribed).map((r) => r.message.id)).size} text={`messages subscribed, on ${plural(all.filter((r) => r.subscribed && !r.unused).length, 'path')}`} />
-        <Tile value={count('unavailable')} text="unavailable paths, each with its reason" warn={count('unavailable') > 0} />
+        <Tile value={count('unavailable')} text="unavailable paths" warn={count('unavailable') > 0} />
       </ul>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       {names}

@@ -51,12 +51,11 @@ export const ssmUsual = (numeric: boolean): string[] => (numeric
   ? ['11 = normal operation', '00 = failure warning', '01 = no computed data', '10 = functional test']
   : ['00 = normal operation', '01 = no computed data', '10 = functional test', '11 = failure warning']);
 
-/** Two bits that are typed alone, with what they usually mean. An SDI other than 00 has no usual meaning, so it stays. */
+/** Two bits that are typed alone, with what they usually mean. */
 export function fullCode(part: 'sdi' | 'ssm', text: string, numeric: boolean): string {
   const bits = text.trim();
   if (!/^[01]{2}$/.test(bits)) return text;
-  if (part === 'sdi') return bits === '00' ? SDI_USUAL[0] : text;
-  return ssmUsual(numeric).find((x) => x.startsWith(`${bits} `)) ?? text;
+  return (part === 'sdi' ? SDI_USUAL : ssmUsual(numeric)).find((x) => x.startsWith(`${bits} `)) ?? text;
 }
 
 /** A usual SSM of the word before, for a word of the other kind: the one with the same meaning, as its bits differ. One of its own has no such pair. */

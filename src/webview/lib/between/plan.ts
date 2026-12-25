@@ -263,17 +263,18 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
     // The sender, on each bus.
     const sender = deviceName(d, x.from);
     // A receiver can be strapped to an ID of its own. It is then sent under that one, a second time where it has to be.
-    const straps = [...new Set(x.to.flatMap((id) => {
-      const unit = deviceOf(d, id)!;
-      return (interfaceRevision(d, unit.interfaceRevision)?.inputs ?? []).filter((i) => i.accepts.includes(definition)).flatMap((i) => strapOf(unit, i) ?? []);
-    }))];
-    if (straps.length > 1) refuse(`${names(d, x.to)} are strapped to ${list(straps)}. Send it to each of them on its own.`);
-    const strap = addressWords(bus).isName || packingFor(p, d, definition, bus)?.frames.length !== 1 ? undefined : straps[0];
+    const strapped = x.to.map((id) => (interfaceRevision(d, deviceOf(d, id)!.interfaceRevision)?.inputs ?? []).filter((i) => i.accepts.includes(definition)).flatMap((i) => strapOf(deviceOf(d, id), i) ?? [])[0]);
+    /** One frame, on a bus where each frame has an ID that can be another one. */
+    const shared = (on: Bus) => { const frames = addressWords(on).isName ? [] : packingFor(p, d, definition, on)?.frames ?? []; return frames.length === 1 ? frameAddress(on, frames[0] as Frame) ?? '' : undefined; };
+    const usual = shared(bus);
+    const strap = usual === undefined ? undefined : strapped.find((y) => y);
+    // One without an ID of its own waits for that of the definition.
+    if (strap !== undefined && strapped.some((y) => !addressesClash(bus, y ?? usual!, strap))) refuse(`${names(d, x.to)} do not wait for the same ID. Send it to them one after the other.`);
     const elsewhere = (m: { id: string }) => strap !== undefined && sentUnder(d, m.id, strap) === false;
     const instances = () => d.messages.filter((m) => m.publisher === x.from && m.definition === definition);
     const again = instances().length > 0 && instances().every(elsewhere);
     /** It needs an ID of its own on this bus. */
-    const owned = (on: Bus, packing: Encoding) => strap !== undefined && !addressesClash(on, frameAddress(on, packing.frames[0] as Frame) ?? '', strap);
+    const owned = (on: Bus) => { const its = strap === undefined ? undefined : shared(on); return its !== undefined && !addressesClash(on, its, strap!); };
     const offered = (r: InterfaceRevision | undefined) => r?.outputs.find((o) => o.definition === definition && !instances().some((m) => m.output === o.id && elsewhere(m)));
     const described = () => offered(interfaceRevision(d, deviceOf(d, x.from)!.interfaceRevision) ?? describedBy(d, deviceOf(d, x.from)!));
     const sent = () => { const all = instances().filter((m) => !elsewhere(m)); return all.find((m) => m.output !== undefined && m.output === described()?.id) ?? all[0]; };
@@ -286,7 +287,7 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
       const out = open(x.from, 'send', described()?.ports ?? [], on);
       const outPort = deviceOf(d, x.from)!.ports.find((y) => y.id === out)!;
       const portId = outPort.portId;
-      const own = owned(on, packing);
+      const own = owned(on);
       const says = specify(x.from,
         (r) => { const o = offered(r); return !!o && o.encodings.includes(packing.id) && (portId === undefined || o.ports.includes(portId)) && (!own || o.configurable.includes('address')); },
         (c, alone) => {
