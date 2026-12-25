@@ -80,17 +80,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
   const at = new Map(rows.map((x, i) => [x.key, i]));
   const columns: GridColumn<Col>[] = [...(fresh ? NEW : []), ...(words ? WORD : FRAME)].map(([key, label, width]) => ({ key, label, width, ...(key === 'type' ? { options: TYPES } : {}) }));
   const shownProblem = (row: TableRow, col: Col, value: string) => (tried || value !== '' ? trial.problems[row.key]?.[col] : undefined);
-  const gridRows: GridRow[] = rows.map((row, i) => {
-    const signal = row.signalId ? signalById(project, row.signalId) : undefined;
-    const problems = trial.problems[row.key];
-    const unplaced = problems && Object.entries(problems).filter(([k]) => k === 'row' || !columns.some((c) => c.key === k)).map(([, v]) => v).join(' ');
-    return {
-      key: row.key, name: signal?.name ?? filled[i].cells.name ?? 'the new signal', on: on(row.key),
-      head: signal ? signal.name : <span className="muted">New signal</span>,
-      ...(tried && unplaced ? { problem: unplaced } : {}),
-    };
-  });
-  const cell = (g: GridRow, col: Col) => {
+  const cell = (g: { key: string }, col: Col) => {
     const i = at.get(g.key)!;
     const row = rows[i];
     const { cells, joins } = filled[i];
@@ -106,6 +96,17 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
     if (words && col === 'last' && isNumeric(type)) return none('28');
     return { value, problem: on(row.key) ? shownProblem(row, col, value) : undefined };
   };
+
+  const gridRows: GridRow[] = rows.map((row, i) => {
+    const signal = row.signalId ? signalById(project, row.signalId) : undefined;
+    // What has no box of its own is said at the head of the row.
+    const unplaced = Object.entries(trial.problems[row.key] ?? {}).filter(([k]) => !columns.some((c) => c.key === k) || cell(row, k as Col).text !== undefined).map(([, v]) => v).join(' ');
+    return {
+      key: row.key, name: signal?.name ?? filled[i].cells.name ?? 'the new signal', on: on(row.key),
+      head: signal ? signal.name : <span className="muted">New signal</span>,
+      ...(tried && unplaced ? { problem: unplaced } : {}),
+    };
+  });
 
   const save = () => {
     setTried(true);
