@@ -1,6 +1,6 @@
 # Governed projects: who may approve and release, and records that stay
 
-The security design for issues #181 (reviewers whose identity is checked, separate rights to edit and to approve) and #182 (releases and audit history protected against changes). **Nobody sees any of it yet.** Steps 3 and 4 are built: the rules on the server are the script in [postgresProtection.ts](../../src/storage/postgresProtection.ts), the connector uses its functions, and [test/governed](../../test/governed/governed.test.ts) tries both on a real server. Nothing in the workbench runs the script or makes a project governed. That is step 5.
+The security design for issues #181 (reviewers whose identity is checked, separate rights to edit and to approve) and #182 (releases and audit history protected against changes). **No screen shows any of it yet.** Steps 3 and 4 are built, and of step 5 all but the screens: the rules on the server are the script in [postgresProtection.ts](../../src/storage/postgresProtection.ts), the connector uses its functions, and [test/governed](../../test/governed/governed.test.ts) tries both on a real server. The command `icd-workbench govern` writes the script that makes a project governed. The last section says what the screens need.
 
 **In short.** A project in a PostgreSQL database can be made *governed*. Everyone then has rights in that project by the account they sign in with, and the server checks them. Editors go on writing the working copy as now. Commits, approvals, releases, accepted warnings, rules and rights can only be changed through functions on the server, which check who is calling, write down what happened, and never change what was written before. A project in a folder cannot have this: there, protected branches in Git do part of it.
 
@@ -103,7 +103,16 @@ Two layers:
 
 ### 2.4 The actions
 
-Each is a function that runs with the rights of the account nobody can sign in with. Each locks the project, checks, adds a record, and gives an answer. The lock also turns away an action that began before another one ended, so a revocation cannot be overtaken by a release (tried with two sessions).
+Each is a function that runs with the rights of the account nobody can sign in with. Each looks at the right, locks the project, looks at the right again and at everything else, adds a record, and gives an answer. The lock also turns away an action that began before another one ended, so a revocation cannot be overtaken by a release (tried with two sessions).
+
+**Who is refused holds nobody up.** A refusal gives the lock back at once, also in a transaction that stays open. **An act that went through holds the project until its transaction ends**, as an edit of the working copy does. The workbench ends each at once. Somebody with SQL who may edit, approve, release or manage can leave one open, and nobody else can then write to this project. No setting for one project prevents that. The administrator finds the session and ends it:
+
+```sql
+select pid, usename, state, xact_start, pg_blocking_pids(pid) as waits_for from pg_stat_activity where datname = current_database() order by xact_start;
+select pg_terminate_backend(<pid>);
+```
+
+What it had not finished is undone. `idle_in_transaction_session_timeout`, set for `icd_members` and `icd_readers` accounts, limits how long an idle one can last, but a person can change it for their own session.
 
 **An approval counts only while all of these are as they were:**
 
@@ -122,15 +131,20 @@ and while it is not revoked.
 - **A release takes its content from the database**, not from the caller. It needs every approval, a label that was never used (capitals, spaces and other forms of the same letters make no difference, and characters that cannot be seen are refused; letters of two alphabets that look alike are not found out), and a design that still has its checksum.
 - A next release adds a row. The one before stays as it is, to the letter.
 - The rules must name at least one approval, and a project always has a project manager.
-- **What the server takes, the workbench opens.** The checks of the program on what it reads (`src/storage/validate.ts`) are part of the script as data, and the server holds commits, accepted warnings, releases and each row of the working copy to them. A version of the workbench that stores something new in a known field so needs a new form of the protection.
+- **The server refuses what the workbench could not read.** The checks of the program on what it reads (`src/storage/validate.ts`) are part of the script as data, and the server holds commits, accepted warnings, releases and each row of the working copy to them. It also refuses an LRU that would be in the working copy twice. That was tried with thousands of odd records, and it is no proof that no other way is left.
+- **Limits of size**, as records stay for good (`LIMITS` in `src/storage/acts.ts`): a message 100,000 characters, a reason 10,000, a label, ID or name of an approval 200, 50 approvals, 1,000,000 for one accepted warning or for what the checks found, 200,000,000 for a design, and a commit with its changes six times the design before and after it. The workbench says so before it sends anything.
+- **The list of changes in a commit is what the caller says.** The server refuses a commit without one, or an empty one when the design changed, and does not work out whether the list is right. The workbench does, for the newest commits, and warns in Checks and when the project is opened. A reviewer compares the design with the last release and does not rely on the list.
+- A version of the workbench that stores something new in a known field so needs a new form of the protection.
+- **What the server made of a save comes back with it.** The account and the time that it put into a commit are not a change by somebody else, so the edits after it and the steps of Undo stay.
 - **One save, all or nothing.** The connector writes the edits and calls the functions in one transaction. When the server refuses one of them, nothing of that save is stored: the edits stay unsaved in the workbench, with the reason. The refusal is recorded when it was the first act of the save. When an earlier act of the same save went through, the refusal is undone with it.
-- Approving and releasing take effect at once, not with the next **Save**. A release cannot be withdrawn any more, only followed by another. The screens have to say so.
+- Approving, releasing, and taking back an approval or an accepted warning take effect at once, not with the next **Save**. A save that takes one back is refused, as a reason is needed. A release cannot be withdrawn any more, only followed by another. The screens have to say so.
 
 ### 2.5 The records
 
 One table of events for each project. Rows are added, never changed. An event holds: its number without gaps, the time of the server in UTC, the account and its number, how it signed in, the action, the IDs concerned, checksums before and after, the reason where one is asked for, and a sum over all of that and the sum of the event before.
 
-- Recorded: commit, approval, revocation, release, accepted warning and its withdrawal, rules, rights, moving over, and **refused attempts**.
+- Recorded: commit, approval, revocation, release, accepted warning and its withdrawal, rules, rights, and moving over.
+- **Refused attempts** are in a table beside the events (`icd_governed.refused`), as writing an event needs the lock of the project. They have a number, the time, the account, what was tried and why it was refused. Nobody but the owner can change them, and there is no sum over them: `verify` does not notice one that an administrator removed.
 - Not recorded: reading, and each edit of the working copy. For those there are the commit and its changes.
 - An account without any right in a project leaves nothing in its events, and cannot hold it up.
 - **A refused attempt can stay out.** The refusal is part of a transaction, and a person with SQL can undo the transaction (tried). A direct write to a table that is refused leaves nothing in the events either. The second goes to the log of the server, which names the account when `log_line_prefix` holds `%u` (tried). And an update or a removal of rows that row security closes is no error in PostgreSQL: it changes nothing, says "0 rows", and is written down nowhere. The guide will say so.
@@ -160,7 +174,7 @@ So the last number and sum go into the manifest of each exported release and int
 ### 2.8 Screens
 
 - What a person may not do is off, with the reason beside it: "You can read this project. Editing needs the right to edit."
-- An approval shows the account and "checked by the server". One from before shows "recorded name, not verified".
+- An approval shows the account and that the server checked it. One from before is shown as a recorded name that does not count.
 - The state of protection, the rights and the events have a page. It says "protected against changes by users, not by the database administrator".
 
 ## 3. Folders and Git
@@ -189,8 +203,11 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 **Moving over** is one transaction, by an administrator:
 
 1. Back up. Ask everyone to save.
-2. Run the script that adds the protection to the database. It changes no record. Accounts that owned the tables lose them and become members of `icd_members`.
-3. Name the project, its first project manager, the approvals and the rule on self-approval. The project manager then gives the rights.
+2. `icd-workbench govern --project … --manager … --approval … --reason … --out govern.sql` writes the script ([cli.md](../cli.md)). The tool has no driver for PostgreSQL, as it runs with Node alone, and so it connects to nothing and never sees a password. With `--check` the script takes everything back at the end.
+3. Read the script and run it with `psql`. It looks for the project and the manager, adds the protection where the database has none, looks through every record, and governs the project. When something is not as it has to be, it stops with the reason and nothing is changed. The protection changes no record. Accounts that owned the tables lose them and become members of `icd_members`.
+4. The project manager gives the rights.
+
+- **A record that the workbench could not read stops it**, and the message names the row. Before a project is governed, anybody who may write to the tables could have put one in, and afterwards nobody could take it out.
 
 - Every earlier commit, approval and release stays to the letter, and is sealed: a later change shows in `verify`. Sealing says "it was like this on that day", not that it was right.
 - **Earlier approvals never count**, and are marked as not verified. No name is matched to an account. For the first release every approval is given again.
@@ -258,10 +275,11 @@ The number is the step. Lines of steps 3 and 4 name their tests in `test/governe
 | Self-approval fails when not allowed | *is not for one’s own work, also when another person committed it*, *counts whoever moves a record in from another project as an author* (4) |
 | Bypass of a release fails | *is only for what was seen*, *refuses approvals and releases while a protection is off*, *lets a revocation win over a release that began before it*, C *keeps the edits and says what was refused* (4) |
 | Editing the candidate or the rules invalidates approvals | *does not count after a new commit, other rules, another decision, a revocation or the loss of the right* (4) |
+| Refusals hold nobody up, nothing unreadable or endless stays | `recheck.test.ts` (5) |
 | Revocation and rejected actions are traceable | *cannot approve, release, change the rules or give rights* reads the refusals back, and C *takes an approval back, and keeps that it was given*, with the limit in 2.5. The server log is a setting: guide, tried by hand (4) |
 | Read-only users see a fitting screen | Screen tests with each set of rights (2) |
 | Role changes and failed sign-in fail closed | *gives no right to a new login with the name of an old one*, *counts for nothing in a session that gave no proof of who it is* (4). Screen and session tests for a refused password and unknown rights (2) |
-| Old projects keep a mode without this, and no identity is invented | *leaves a project without rules as it was*, *from before does not count*, C *beside it, an ordinary project is stored to the byte* (3, 4). Move the sample of each old format, and compare every earlier record (5) |
+| Old projects keep a mode without this, and no identity is invented | *leaves a project without rules as it was*, *from before does not count*, C *beside it, an ordinary project is stored to the byte* (3, 4). `moveOver.test.ts` compares every earlier record of a project of the present format (5). Not yet: the sample of each old format, which has to be saved by this version first |
 | Together with the work on protected releases | This page |
 
 ### #182
@@ -286,7 +304,7 @@ Each can be merged by itself. Until step 5 nobody sees a governed project.
 | 2 | **Read-only.** The connector says what the account may do. The screens go by it. Useful at once with the readers of today | Format 4 on `main` |
 | 3 | **Built, and used from step 4 on** (`src/storage/acts.ts`). **Records apart from the working copy.** The connector tells a new commit, approval, release or decision from an edit. The state of a release is worked out. Ordinary projects are stored as now | 2 |
 | 4 | **Built, and used from step 5 on** (`src/storage/postgresProtection.ts`, `src/storage/postgresGoverned.ts`). **The protection in the database**, from the prototype, as a script an administrator can read before running it. Its own version number. Tests on PostgreSQL 16, 17 and 18. The connector uses the functions | 3, decisions 1 to 4 |
-| 5 | **Moving a project over**, rights, rules and events on screen, earlier approvals marked. A reason asked for when an approval or a decision is taken back: until then the record says that none was asked for | 4 |
+| 5 | **Built but for the screens** (`src/storage/postgresMoveOver.ts`, `src/model/governed.ts`, `src/webview/lib/governed.ts`). **Moving a project over**, rights, rules and events on screen, earlier approvals marked. A reason asked for when an approval or a decision is taken back. The screens follow the last section | 4 |
 | 6 | **Audit export and check** in the workbench and the command line tool. The last sum in the release manifest. Backup and restore with their tests. Guide | 5 |
 | 7 | **A review by someone else**, with the rights of an editor and the aim to approve. Then the texts of the product | 6, decision 5 |
 
@@ -307,3 +325,106 @@ Beside this: a released revision of a shared message definition can be changed i
 **5. Is protection against users enough for now, with the database administrator trusted?** Decided: Yes, with a control number printed in each exported release that shows later changes to anyone who kept it. The texts say "protected against changes by users", never "tamper-proof". *What follows:* a customer who does not trust their own administrator needs an outside service that keeps the control numbers. That can be added later without changing the records.
 
 Folders with Git stay without checked identities in all of these: a governed project needs the database.
+
+## For the screens of step 5
+
+All of it is there and tested but for the screens. `test/governedPage.test.tsx` shows each call at work.
+
+### What there is
+
+`useProject()` gives:
+
+| | What it is |
+|---|---|
+| `source.governed` | Undefined in a folder and in an ordinary project: **then every screen stays exactly as it is now.** Otherwise a `Governed` (`src/model/governed.ts`): `account`, `rights` of this account, `rules`, `approvals`, and how many `commits` and `releases` were made since. It follows by itself what others do, within about five seconds |
+| `govern(act, done)` | Has the server do one thing at once. `done` is told once: `{ ok: true }`, or `{ ok: false, why }`, where `why` is the whole text to show |
+| `inquire(question)` | A promise of the answer to `protection`, `rights`, `events` or `refusals`. It rejects with the reason as `message` |
+| `saving` | Also true while `govern` waits |
+| `source.readOnly` | As now: why nothing can be edited. **It says nothing about approving, releasing or managing** |
+
+Rules that hold everywhere:
+
+- `govern` is no edit. Never use `update` or `settle` for an approval, a release, a right, a rule, or for taking back an approval or an accepted warning in a governed project. A save that takes one back is refused.
+- **Do not put these controls inside `<Editing>` or `<Releasing>`.** Both go off with `source.readOnly`, and a reviewer usually cannot edit. A button goes off with the texts of `src/webview/lib/governed.ts`, which are named below and shown as its `title` and beside it.
+- Every control that calls `govern` is also off while `saving` ("The save is under way."), with `source.unchecked`, with `blocked` ("Settle the conflicts first."), and while `source.trouble?.offline` (the text of `noRelease`).
+- While `govern` waits, the bar says **Saving…** as for a save. A commit can take a third of a second on a large project, and longer over a slow connection.
+- On `{ ok: false }` show `why` with `role="alert"` where the button is, and keep what was typed. The server can refuse what was on, for one thing because somebody wrote the change themselves. That is not known before.
+- A reason goes into a text box "Reason", with "It is recorded with your account and stays for good." below. Its button is off while `reasonProblem(text)` gives a text.
+- What is unsaved stays unsaved through all of this. Say nothing about it.
+
+### Names, on every screen
+
+| Where | What to show |
+|---|---|
+| The bar and its details (`SaveBar.tsx`) | After "Your name on changes: …" also "Signed in as `account`". Title: "Commits, approvals, releases and accepted warnings are recorded with this account. Other changes get the name you gave, which nobody checks." |
+| Author of a commit (`Changes.tsx`, `CandidateStep.tsx`) | `madeByAccount(governed, 'commits', index)`: the name with `ACCOUNT` after it. Otherwise with `RECORDED` |
+| "Released by" (`Baselines.tsx`) | The same with `'releases'` |
+| "Last saved by" (`standingText`), wherever it is shown | It is a typed name also in a governed project. Put `RECORDED` after it |
+| Who accepted a warning (`signedBy`: `FindingList`, `Decisions`, `Inspector`) | No mark. The events say who it was |
+| Fields that ask for a name ("Approved by", "Released by", "Accepted by") | Leave them out. Say "It is recorded with the account `account`." |
+
+### Approvals, on Baselines (`ApprovalsPanel.tsx`) and in Prepare a release (`ApprovalsStep.tsx`)
+
+Use `governed.approvals` and `governed.rules`, not `approvalStates`. That one shows nothing as given while somebody has uncommitted changes, and here an approval is for the committed design whatever is in the working copy.
+
+| Control | Call | Off |
+|---|---|---|
+| One line for each of `rules.required`. Given when an approval has `counts` and this role: "Approved by *name* `ACCOUNT`, *date*". Otherwise "Missing, blocks the release" | | |
+| Below it, those of the role that do not count: with `verified` "*name* approved *revision*. It no longer counts.", without it "*name* `BEFORE`" | | |
+| **Approve** opens a question: "This approves *role* for revision *r*, checksum *first 12*, as it is committed. It takes effect at once. Changes that are not committed are no part of it." and **Confirm approval** | `govern({ kind: 'approve', role })` | `approveBlocker(governed, project, role)` |
+| **Take back** at each approval that counts, with a reason | `govern({ kind: 'revoke', event, reason })` | `revokeBlocker(governed, approval)` |
+| "When an approval is missing" (`ReleaseRule.tsx`), **Stop asking**, **Ask for another approval** | Leave out. In their place: "This project is governed: a release needs every approval. The project manager sets which ones." with a link to the rules | |
+
+Beside the list: "Any new commit, change to the accepted warnings or change to the rules cancels these approvals." and `selfApprovalText(rules.selfApproval)`. After it went through say "Approved.", or "Taken back."
+
+### Release, on Baselines and in Prepare a release
+
+| Control | Call | Off |
+|---|---|---|
+| **Confirm release** | `releaseAct(project, candidate, label, governed, new Date().toISOString())` gives `{ error }` to show, or `{ act }` for `govern(act, done)` | `releaseBlocker(governed)`, then what blocks any release: `blockedText(blockersOf(project, saved))` and `labelProblem` |
+
+The question says: "This takes effect at once and cannot be withdrawn. A later release takes its place." When the person who releases also approved, or set the rules that hold, that is allowed: show no warning, the events have it.
+
+### Accepted warnings, on Checks
+
+| Control | Call | Off |
+|---|---|---|
+| **Accept** | As now: an edit, stored with the next **Save**. Add `WITHDRAW_ENDS` below the reason | As now |
+| **Withdraw**, for one that is in `saved.dispositions`: with a reason | `govern({ kind: 'withdraw', finding, reason })`, and `WITHDRAW_ENDS` above the button | `withdrawBlocker(governed)` |
+| The same for one that is only in `project.dispositions` | `update((p) => withdrawDecision(p, finding))`, as now, without a reason: nothing was recorded yet | As now |
+
+### A page "Protection"
+
+A part of Baselines, linked from the approvals, the rules and the details in the bar. It is there only with `source.governed`. Everybody who can open the project sees all of it. First on it: `PROTECTED`.
+
+**State.** `inquire({ about: 'protection' })` when the page opens and with a button **Look again**. It works out every sum, which takes a moment: "Looking at the records…".
+
+| Answer | Text |
+|---|---|
+| Both lists empty | "The protection is in place, and every record is as it was recorded." |
+| `problems` | "The database is not set up safely, so nothing can be approved or released. Tell the administrator of the database:" and the list |
+| `altered` | "Something is not as it was recorded. Tell the project manager and the administrator of the database:" and the list |
+| It rejects | "The state of the protection could not be found out." and the reason |
+
+**Rights.** `inquire({ about: 'rights' })` when the page opens and after each change. One line for each account, with `rightText` for each of its rights, `RIGHTS[…].may` as explanation, and `heldText` in warning colour where it gives something. Your own account is marked "(you)".
+
+| Control | Call | Off |
+|---|---|---|
+| **Give a right**: account (typed exactly as it signs in), right (the five of `RIGHTS`), for Approve one of `rules.required`, reason | `govern({ kind: 'right', account, right, role, give: true, reason }, done)`. `role` only with Approve | `manageBlocker(governed)`; no account; `reasonProblem` |
+| **Take away** at each right, with a reason | The same with `give: false` | `manageBlocker(governed)` |
+
+Below: "The account also needs a role in the database: icd_members to edit, icd_readers for everything else. The administrator of the database gives it." Taking away a right to approve says before: "Approvals this account gave no longer count." Taking away one's own Project manager right says: "You can then no longer change rights or rules."
+
+**Rules.** `governed.rules`: the approvals, and "People may approve their own work", yes or no.
+
+| Control | Call | Off |
+|---|---|---|
+| **Change the rules**: the list of approvals, the check box, a reason, and `RULES_END` above **Confirm** | `govern({ kind: 'rules', seen: rules.number, required, selfApproval, reason }, done)`, with `seen` taken when the form was opened | `manageBlocker(governed)`; `rolesProblem(required)`; `reasonProblem`; nothing changed |
+
+An approval by a new name also needs somebody with the right to give it. Say so when the list has one that nobody in `rights` has.
+
+**Events.** `inquire({ about: 'events' })`, newest first: number, `localMinute(at)`, account, `eventText(event)`, and "Reason: …" where there is one. With `more` a button **Show earlier** asks with `before` as the number of the last line. A second tab **Refused** does the same with `refusals` and `refusalText`, and says "Attempts that were refused. A refusal can be missing here: somebody with SQL can undo it." Ask again when the page opens and with **Look again**, not all the time.
+
+### Texts to keep to
+
+"Protected against changes by users", and never a word that says nobody can change the records. "Project manager", "account", "take back" for an approval, "rules", "receiver", "LRU". No screen says that an approval is a signature.
