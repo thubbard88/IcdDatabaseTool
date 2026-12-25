@@ -55,8 +55,9 @@ export function sentBy(p: Project, d: InstanceDesign, r: InterfaceRevision, type
     });
     const unpacked = ports.filter((x) => isPacked(x) && !packings.some((y) => y.ports.includes(x.id)));
     // Without a packing, only a description whose signals need none is complete: one on analog ports.
-    const whole = definitionState(p, message, packings[0] && { definition: message.id, encoding: packings[0].encoding.id }).missing;
-    const logical = whole.filter((x) => x.layer === 'logical');
+    const whole = packings.length ? packings.flatMap((x) => x.missing) : definitionState(p, message).missing;
+    // Each packing can answer what the signal does not state, so one that does not is told, and what all lack only once.
+    const logical = whole.filter((x, i) => x.layer === 'logical' && whole.findIndex((y) => y.layer === 'logical' && y.field === x.field && y.at.param === x.at.param) === i);
     const physical = packings.length ? packings.flatMap((x) => x.missing.filter((m) => m.layer === 'physical')) : whole.filter((x) => x.layer === 'physical');
     // One frame is wanting for each such port, unless it is already said that there is none at all.
     const wanting: Missing[] = packings.length ? unpacked.map((port) => ({ layer: 'physical', field: 'frame', about: '', lacks: `it has no frame for ${port.id}`, at: definitionAt(p, message, 'frame') })) : [];

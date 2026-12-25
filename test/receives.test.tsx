@@ -111,7 +111,7 @@ describe('Receives', () => {
   it('does not let an unavailable row be chosen, and says why before anyone tries', () => {
     const p = opened(installed());
     const spoilt = unread(p);
-    open(opened({ ...spoilt, signals: spoilt.signals.map((s) => (s.name === '[Mach]' ? { ...s, resolution: '' } : s)) }));
+    open(opened({ ...spoilt, signals: spoilt.signals.map((s) => (s.name === '[Mach]' ? { ...s, resolution: '0' } : s)) }));
     // Not listed before a need or a search, and counted.
     expect(screen.queryByRole('checkbox', { name: /from ADAHRS-L/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Unavailable · 3' })).toBeTruthy();
@@ -196,7 +196,7 @@ describe('Receives', () => {
 
   it('puts the focus back on the link that was followed', async () => {
     const spoilt = unread(opened(installed()));
-    open(opened({ ...spoilt, signals: spoilt.signals.map((s) => (s.name === '[Mach]' ? { ...s, resolution: '' } : s)) }));
+    open(opened({ ...spoilt, signals: spoilt.signals.map((s) => (s.name === '[Mach]' ? { ...s, resolution: '0' } : s)) }));
     press('Show messages for Air data L');
     const link = within(messages()).getByRole('link', { name: /has no resolution: mend AirData from ADAHRS-L/ });
     const label = link.getAttribute('aria-label');

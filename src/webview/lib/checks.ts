@@ -1,6 +1,6 @@
 import { designOfStored, keptToShow } from '../../storage/records';
 import { shownFindings, usesInstances } from './instances/shown';
-import type { Frame, Project, Realization } from '../model/types';
+import type { Frame, Project, Realization, Signal } from '../model/types';
 import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
@@ -392,6 +392,8 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   let held = 0;
   let doubtful = false;
   const onChange = new Set<string>();
+  /** Sent in a frame, and nobody has said how often it is needed. */
+  const unrequired = new Map<string, Signal>();
   let compared = 0;
   const framesOf = new Map(p.realizations.map((r): [Realization, typeof addressed] => [r, []]));
   for (const x of addressed) framesOf.get(x.r)!.push(x);
@@ -417,6 +419,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
           if (tooSlow(s.latencyMs, f.rateHz)) late.push(finding('specified-delay', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${name ? `In ${name}. ` : ''}${slowText(s.latencyMs, f.rateHz)}`, actual: `${f.rateHz} Hz, every ${Number((1000 / f.rateHz).toPrecision(5))} ms`, expected: `${rateForDelay(s.latencyMs)} or faster, every ${s.latencyMs} ms`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
         }
         if (s.onChange) { onChange.add(s.name); continue; }
+        if (s.rateHz === undefined) unrequired.set(s.id, s);
         if (!isPositive(s.rateHz)) continue;
         compared += 1;
         if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
@@ -433,7 +436,8 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   // A signal that nothing carries is not sent fast enough either. The finding is that of the frame, link or route.
   const missed = [...required.unsent, ...required.signals.filter((x) => x.state === 'not carried')].some(({ signal: s }) => !s.onChange && isPositive(s.rateHz));
   if (slow.length) findings.push(...slow);
-  else if (compared && !missed) passing.push('Every periodic signal is sent at least as fast as it needs');
+  else if (compared && !missed && !unrequired.size) passing.push('Every periodic signal is sent at least as fast as it needs');
+  for (const s of unrequired.values()) unassessed.push({ item: s.name, where: 'signals', param: s.id, gap: `${s.id} required rate`, covers: [s.name], text: 'No required rate is stated, so the rate it is sent at is not compared with anything.' });
   if (late.length) findings.push(...late);
   else if (held && !doubtful) passing.push('Every frame is sent often enough for the specified delay of its signals');
   if (onChange.size) unassessed.push({ item: 'Signals sent on change', text: `${list([...onChange])} ${onChange.size === 1 ? 'has' : 'have'} no fixed rate to compare with.`, where: 'signals', gap: 'on change', covers: [...onChange] });

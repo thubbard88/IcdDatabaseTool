@@ -75,7 +75,7 @@ These wait for your decision. The same answer can be given to all of one kind.
 
 The layout of a frame is taken as a whole or not at all. If one of its fields overlaps another, goes past the end or names a signal that is not there, the layout stays as it was, and the fields are listed with the reason. The byte order and the way bits are numbered are never assumed: if the file does not say, they stay open.
 
-An LRU is made a receiver only of a message that is available to it: completely defined (every signal with its type, range, resolution and rate, and with its bits in a frame that has an ID), accepted by its interface, and reaching it over ports that are wired and fit. A row of Routing that would make any other is left out, and says why. A receiver that the project has already stays.
+An LRU is made a receiver only of a message that is available to it: completely defined (every signal with its type, range, resolution and rate, and with its bits in a frame that has an ID; where the signal states no resolution or rate, the scale and the rate of its frame answer that), accepted by its interface, and reaching it over ports that are wired and fit. A row of Routing that would make any other is left out, and says why. A receiver that the project has already stays.
 
 An import does not move a transmission to another bus, and does not change the protocol of a bus that is there.
 

@@ -5,6 +5,7 @@ import type { InstanceView } from '../../lib/instances/view';
 import type { SignalPick } from '../../lib/descriptions/entry';
 import { isNumeric, type Problems, type SignalForm } from '../../lib/newSignal';
 import { Field } from './Field';
+import { Required } from './Required';
 import { Resembles } from './Resembles';
 import { Editing } from '../readOnly/Editing';
 
@@ -51,6 +52,7 @@ export function SignalChoice({ legend = 'Signal in these bits', view, wire, valu
           {form.type === 'enum' && <Field label="Values" problem={problems.values}>{(about) => <input {...about} value={value.values} placeholder="ADC1, ADC2, STBY or 0 OFF, 1 ON" onChange={(e) => onChange({ ...value, values: e.target.value })} />}</Field>}
         </>}
       </div></Editing>
+      {!value.id && <Required form={form} wire={wire} problems={problems} onChange={set} />}
       <Resembles view={view} wire={wire} value={value} onReuse={pick} onNew={() => pick('')} onName={() => name.current?.focus()} />
     </fieldset>
   );

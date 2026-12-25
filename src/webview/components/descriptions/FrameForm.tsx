@@ -10,6 +10,7 @@ import { PayloadMap } from '../frame/PayloadMap';
 import '../frame/frame.css';
 import { EntryForm, firstMessage, type EntryProps } from './EntryForm';
 import { Field } from './Field';
+import { unstatedText } from './Required';
 import { SignalChoice } from './SignalChoice';
 import { Editing } from '../readOnly/Editing';
 
@@ -37,7 +38,7 @@ export function FrameForm(props: EntryProps) {
       {...props} title={`Add a frame on ${place.port.id}`} note={`${place.port.protocol}. Start from the frame, as the specification lists it.`}
       about="frame" what={`frame ${x.address.trim()}`} typed={typed} pick={x.message} onPick={(message) => set({ message })}
       check={(design, newId) => enterFrame(project, design, place, x, newId)} edit={() => frameEdit(project, place, x)}
-      footnote={x.rows.some((r) => !r.signal.id) ? ' A new signal takes its rate and resolution from the frame.' : ''}
+      footnote={unstatedText(x.rows.flatMap((r) => (r.signal.id ? [] : [r.signal.form])))}
     >
       {(problems) => <>
         <Editing><div className="entry-fields">
@@ -63,6 +64,8 @@ export function FrameForm(props: EntryProps) {
                 scale: isNumeric(type) ? row.scale.trim() || signal?.resolution || '' : '', offset: isNumeric(type) ? row.offset.trim() : '', rate: x.rate.trim(),
                 other: [row.raw && RAW_LABEL[row.raw], x.byteOrder && `${x.byteOrder}-endian`].filter(Boolean).join(', '),
               }} value={row.signal} problems={own} onChange={(signal) => setRow(i, { signal })} />
+              {/* Apart from what the aircraft requires, which stands above it. */}
+              <h4 className="entry-heading">Where the frame carries it</h4>
               <Editing><div className="entry-fields">
                 <Field label="Start bit, from 0" problem={own.start}>{(about) => <input {...about} inputMode="numeric" value={row.start} onChange={(e) => setRow(i, { start: e.target.value })} />}</Field>
                 <Field label="Length in bits" problem={own.width}>{(about) => <input {...about} inputMode="numeric" placeholder={type === 'bool' ? '1' : ''} value={row.width} onChange={(e) => setRow(i, { width: e.target.value })} />}</Field>

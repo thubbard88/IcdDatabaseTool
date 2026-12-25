@@ -4,7 +4,7 @@ import { asksOrder, encodingBasis, newLayout, type RawType } from '../addSignalF
 import { placeOf } from '../frames';
 import type { Edited, InstanceDesign, NewId } from '../instances/types';
 import { isNumeric, plainName, readNumber, type Problems } from '../newSignal';
-import { apply, asMessage, bench, benchBus, chosenSignal, messageOn, type MessagePick, type Place, type SignalPick } from './entry';
+import { apply, asMessage, bench, benchBus, chosenSignal, messageOn, unrequired, type MessagePick, type Place, type SignalPick } from './entry';
 
 /**
  * Entering a CAN or CAN FD frame on a port of a description, with no bus. The frame and its signals are judged as a
@@ -55,7 +55,7 @@ export function enterFrame(p: Project, d: InstanceDesign, place: Place, x: Frame
   const signals = x.rows.map((row, i) => {
     const own: Problems = {};
     const scale = row.scale.trim() || (row.signal.id ? p.signals.find((s) => s.id === row.signal.id)?.resolution ?? '' : '');
-    const s = chosenSignal(p, row.signal, x.rate, scale, own, newId);
+    const s = chosenSignal(p, row.signal, scale, own, newId);
     for (const [field, text] of Object.entries(own)) problems[`row${i}.${field}`] = text;
     return s;
   });
@@ -67,7 +67,7 @@ export function enterFrame(p: Project, d: InstanceDesign, place: Place, x: Frame
     if (encoding?.frames.some((f) => placeOf(f.layout, s.id))) problems[`row${i}.signal`] = `${s.name} is in a frame of ${message!.name} already.`;
   });
   const bus = benchBus(place.port);
-  const { project } = bench(p, d, place, { output: message ? output!.id : '', signals: all, name: x.message.name.trim() || 'New message' });
+  const { project } = bench(p, d, place, { output: message ? output!.id : '', signals: all.map((s, i) => (x.rows[i].signal.id ? s : unrequired(s))), name: x.message.name.trim() || 'New message' });
   const id = 'entry-F1';
   const plan: Plan = {
     realizationId: message && encoding ? `${output!.id} ${encoding.id}` : 'entry',
