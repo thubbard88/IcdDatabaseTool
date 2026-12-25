@@ -23,7 +23,9 @@
 .bd-note.problem { color: var(--warn); }
 .bd-refused { display: block; font-size: 12px; color: var(--error); }
 .bd-whole { flex-basis: 100%; margin: 0; min-width: 0; }
-.bd-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; align-items: start; }
+.bd-pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(44px, auto); gap: 8px; align-items: start; }
+.bd-stated .bd-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bd-pair .bd-in { padding-left: 4px; padding-right: 4px; }
 .bd-pair .field { min-width: 0; }
 .bd-worked { margin: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 13px; }
 .bd-stated { margin: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 4px; min-width: 0; }

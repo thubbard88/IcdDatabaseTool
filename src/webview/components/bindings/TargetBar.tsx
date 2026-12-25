@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Column } from '../../lib/bindings/columns';
 import { allTargets } from '../../lib/bindings/data';
+import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import { Chip } from '../ui';
 import { TargetManager } from './TargetManager';
@@ -10,7 +11,9 @@ export function TargetBar({ columns, hidden, onHidden }: { columns: Column[]; hi
   const { project: p } = useProject();
   const [open, setOpen] = useState<'manage' | 'add'>();
   if (p.integrationNewer !== undefined) return <p className="callout warn bd-whole">Targets and signal bindings were made by a newer version of ICD Workbench, and only what the design holds is shown. Update the extension.</p>;
-  const toggle = (next: 'manage' | 'add') => setOpen(open === next ? undefined : next);
+  /** What closes the panel asks first, while a new target is half typed. */
+  const show = (next?: 'manage' | 'add') => leaving(() => setOpen(next), 'add-target');
+  const toggle = (next: 'manage' | 'add') => show(open === next ? undefined : next);
   const recorders = allTargets(p).filter((t) => t.kind === 'observer' && !t.retired);
   return (
     <>
@@ -21,7 +24,7 @@ export function TargetBar({ columns, hidden, onHidden }: { columns: Column[]; hi
       </div>
       <button type="button" className="btn" aria-expanded={open === 'manage'} onClick={() => toggle('manage')}>Manage targets</button>
       <button type="button" className="btn" aria-expanded={open === 'add'} onClick={() => toggle('add')}>+ Add target</button>
-      {open && <TargetManager key={open} adding={open === 'add'} onClose={() => setOpen(undefined)} />}
+      {open && <TargetManager key={open} adding={open === 'add'} onClose={() => show()} />}
       {!p.targets?.some((t) => !allTargets({}).some((x) => x.id === t.id)) && <p className="muted bd-whole">Add a target to name these signals in a simulation or on a bench.</p>}
       {recorders.length > 0 && <p className="muted bd-whole">{recorders.map((t) => t.name).join(', ')}: a target that records has no column yet. Its bindings come later.</p>}
     </>

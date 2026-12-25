@@ -5,11 +5,12 @@ import { movedTarget } from '../../lib/bindings/targetList';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Project, Target } from '../../model/types';
+import { useUnapplied } from '../Unapplied';
 import { DraftInput } from './DraftInput';
 
 const NEW = { name: '', key: '', kind: 'software' as 'software' | 'observer', names: 'lru' as 'lru' | 'target' };
 const KIND = { software: 'Software', observer: 'Records only' };
-const NAMES = { lru: 'Each LRU is its own program', target: 'One program holds every LRU' };
+const NAMES = { lru: 'One program per LRU', target: 'One program for all' };
 
 /** The targets: add, rename, change the key, order, retire and restore. Nothing is deleted. */
 export function TargetManager({ adding, onClose }: { adding: boolean; onClose: () => void }) {
@@ -17,6 +18,7 @@ export function TargetManager({ adding, onClose }: { adding: boolean; onClose: (
   const [draft, setDraft] = useState(NEW);
   const [refused, setRefused] = useState<string>();
   const [status, setStatus] = useState('');
+  useUnapplied('add-target', 'New target', JSON.stringify(draft) !== JSON.stringify(NEW));
   const targets = allTargets(p);
   const bound = (id: string) => p.signalBindings?.filter((b) => b.target === id).length ?? 0;
 

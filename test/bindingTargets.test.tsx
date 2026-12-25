@@ -274,6 +274,17 @@ describe('Targets and their cells', () => {
     expect(cell(CAS, 'HIL').textContent).toContain('bound more than once');
   });
 
+  it('asks before a half typed target is closed', () => {
+    setup();
+    click('+ Add target');
+    fireEvent.change(screen.getByLabelText('Its key'), { target: { value: 'fti' } });
+    click('Close');
+    expect(screen.getByRole('form', { name: 'Add a target' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Its key'), { target: { value: '' } });
+    click('Close');
+    expect(screen.queryByRole('form', { name: 'Add a target' })).toBeNull();
+  });
+
   it('shows no target controls on data of a newer version', () => {
     setup({ ...sampleProject(), integrationNewer: 2 });
     expect(screen.queryByRole('button', { name: 'Manage targets' })).toBeNull();

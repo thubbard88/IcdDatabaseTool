@@ -52,7 +52,6 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
       <datalist id={`${list}t`}>{TYPES.map((x) => <option key={x} value={x} />)}</datalist>
       <datalist id={`${list}u`}>{UNITS.map((x) => <option key={x} value={x} />)}</datalist>
       {line && <p className="bd-worked"><span className="mono">{line}</span>, {units!.kind === 'stated' ? 'stated' : 'from the units'}</p>}
-      {units?.kind === 'not-stated' && <p className="muted">No unit is stated, so {row.signal.unit} is assumed.</p>}
       {numeric && b && !open && <div><button type="button" className="btn" onClick={() => setStating(true)}>State a conversion</button></div>}
       {open && (
         <fieldset className="bd-stated">
