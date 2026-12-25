@@ -3,7 +3,7 @@ import type { ScreenProps } from '../App';
 import { DescriptionList } from '../components/descriptions/DescriptionList';
 import { DescriptionPage, SECTIONS } from '../components/descriptions/DescriptionPage';
 import { NEED_EDIT } from '../components/descriptions/Needs';
-import { ENTRY_EDIT } from '../components/descriptions/WordForm';
+import { ENTRY_EDIT } from '../components/descriptions/EntryForm';
 import '../components/descriptions/descriptions.css';
 import { InterfaceEditor, NEW_INTERFACE } from '../components/instances/InterfaceEditor';
 import { TypeEditor } from '../components/interfaces/TypePanel';
