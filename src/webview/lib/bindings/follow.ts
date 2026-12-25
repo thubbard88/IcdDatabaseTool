@@ -4,6 +4,7 @@ import type { Project, Realization, SignalBinding, SoftwareMapping } from '../..
 import { deviceById, signalById } from '../lookup';
 import { once } from '../once';
 import { list, plural } from '../routing';
+import { takesOpen } from '../sources';
 import { signalBindingsOf } from './bound';
 import { allTargets, tidied } from './data';
 import { pathByKey, pathKey, pathsOfLru, placeOf, placeRecords, type NameRecord, type Place, type SignalPath } from './paths';
@@ -135,7 +136,9 @@ export function asideOf<R extends NameRecord = SignalBinding>(p: Project, b: R):
   const { signalId } = b;
   if (signalId === undefined) return undefined;
   const at = { device: lru.uid ?? lru.id, signalId, ...(b.subscriptionId === undefined ? {} : { subscriptionId: b.subscriptionId }) };
-  const there = valuesOf(p, at.device).has(ofValue(at));
+  // A variable that names no source is for any value of its signal that has none of its own.
+  const there = valuesOf(p, at.device).has(ofValue(at)) || (b.target === undefined && b.subscriptionId === undefined
+    && [...valuesOf(p, at.device).values()].some((v) => v.signalId === signalId && v.row.messages.some((m) => takesOpen(p, lru.id, signalId, m.id))));
   // A variable that names no source has its place wherever placeOf finds it one.
   if (b.frameId === undefined && !b.unassigned && (there || place.at === 'several' || (place.at === 'none' && place.missing))) return undefined;
   const all = [...placesOf(p, at.device).values()];

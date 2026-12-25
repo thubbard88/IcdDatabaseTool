@@ -189,9 +189,12 @@ describe('on Signal bindings', () => {
     fireEvent.change(box, { target: { value: 'own' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(cell('ADAHRS-C').textContent).toContain('own');
-    expect(cell('ADAHRS-L').textContent).toContain('adc.cas');
+    // The one variable of both waits: it never goes to the path that is left by itself.
+    expect(cell('ADAHRS-L').textContent).toBe('+ Bind');
+    expect(screen.getAllByText('adc.cas')).not.toHaveLength(0);
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Undo' })); });
     expect(now.mappings).toEqual(start.mappings);
-    expect(cell('ADAHRS-C').textContent).toContain('adc.cas');
+    expect(cell('ADAHRS-C').textContent).toBe('+ Bind');
+    expect(screen.getByRole('button', { name: /^Assign adc\.cas to .* from ADAHRS-C$/ })).toBeTruthy();
   });
 });

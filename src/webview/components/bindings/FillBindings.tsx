@@ -102,14 +102,14 @@ function CopyFrom({ column, device, onDone }: Of) {
           </p>
           {refused && (
             <div className="callout warn" role="alert">
-              <p style={{ margin: 0 }}>Refused: two received values would be written into one path. Nothing is copied while one would be.</p>
+              <p style={{ margin: 0 }}>Refused: two received values would be written into one name. Nothing is copied while one would be.</p>
               <ul aria-label="Paths that would be there twice">{plan.twice.map((t) => <li key={t.path}><span className="mono">{t.path}</span>: {t.who.join('; ')}</li>)}</ul>
             </div>
           )}
           {!refused && plan.shared.length > 0 && (
             <div className={plan.shared.some((x) => x.both) ? 'callout warn' : 'muted'}>
-              <p style={{ margin: 0 }}>One path for several values, which is allowed:</p>
-              <ul aria-label="Paths for several values">
+              <p style={{ margin: 0 }}>One name for several values, which is allowed:</p>
+              <ul aria-label="Names for several values">
                 {plan.shared.map((x) => <li key={x.path}><span className="mono">{x.path}</span>: {x.who.join('; ')}{x.both && '. It would be both read and written, which Check connections warns of.'}</li>)}
               </ul>
             </div>
@@ -117,7 +117,7 @@ function CopyFrom({ column, device, onDone }: Of) {
           {plan.made.length > 0 && (
             <div className="scroll-x bd-csv-list">
               <table className="t" aria-label="Bindings to make">
-                <thead><tr><th scope="col">Signal</th><th scope="col">Path at {device}</th><th scope="col">Type, unit</th></tr></thead>
+                <thead><tr><th scope="col">Signal</th><th scope="col">Name at {device}</th><th scope="col">Type, unit</th></tr></thead>
                 <tbody>
                   {plan.made.map((x) => (
                     <tr key={x.row.key}>
@@ -133,7 +133,7 @@ function CopyFrom({ column, device, onDone }: Of) {
           {plan.left.length > 0 && (
             <div className="scroll-x bd-csv-list">
               <table className="t" aria-label="Left out">
-                <thead><tr><th scope="col">Signal at {like}</th><th scope="col">Path</th><th scope="col">Why it is left out</th></tr></thead>
+                <thead><tr><th scope="col">Signal at {like}</th><th scope="col">Name</th><th scope="col">Why it is left out</th></tr></thead>
                 <tbody>{plan.left.map((x, i) => <tr key={i}><th scope="row">{x.what}</th><td className="mono">{x.path}</td><td>{x.why}</td></tr>)}</tbody>
               </table>
             </div>
@@ -178,7 +178,7 @@ function Suggest({ column, device, onDone }: Of) {
       {rows.length > 0 && (
         <div className="scroll-x bd-csv-list">
           <table className="t" aria-label="Suggested names">
-            <thead><tr><th scope="col">Make</th><th scope="col">Signal</th><th scope="col">Path and why</th></tr></thead>
+            <thead><tr><th scope="col">Make</th><th scope="col">Signal</th><th scope="col">Name and why</th></tr></thead>
             <tbody>
               {rows.map(({ row, candidates, at }) => {
                 const x = candidates[at];

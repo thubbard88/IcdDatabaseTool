@@ -86,7 +86,7 @@ describe('the search over all LRUs', () => {
     render(<ProjectProvider initial={several}><Software param="FCC-2" /></ProjectProvider>);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Unbound only' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find in all LRUs' }), { target: { value: 'zzz' } });
-    expect(screen.getByText(/Nothing matches “zzz” in any LRU\. Searched: signal names and IDs, variable paths/)).toBeTruthy();
+    expect(screen.getByText(/Nothing matches “zzz” in any LRU\. Searched: signal names and IDs, names in every target/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect((screen.getByRole('searchbox', { name: 'Find in all LRUs' }) as HTMLInputElement).value).toBe('');
     expect((screen.getByRole('checkbox', { name: 'Unbound only' }) as HTMLInputElement).checked).toBe(false);

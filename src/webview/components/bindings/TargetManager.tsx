@@ -91,7 +91,7 @@ export function TargetManager({ adding, onClose }: { adding: boolean; onClose: (
         </label>
         {draft.kind === 'software' && (
           <label className="field">
-            <span>Paths</span>
+            <span>Names</span>
             <select value={draft.names} onChange={(e) => setDraft({ ...draft, names: e.target.value as typeof draft.names })}>
               {Object.entries(NAMES).map(([v, words]) => <option key={v} value={v}>{words}</option>)}
             </select>

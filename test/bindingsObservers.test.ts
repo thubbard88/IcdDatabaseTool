@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { recordsBehind } from '../src/storage/records';
 import { addTarget } from '../src/webview/lib/bindings/edit';
 import { bindingEffect } from '../src/webview/lib/bindings/follow';
-import { cellsOf, runOf } from '../src/webview/lib/bindings/cells';
-import { columnsOf } from '../src/webview/lib/bindings/columns';
+import { bindingsHere, columnsOf } from '../src/webview/lib/bindings/columns';
 import { bindingsToCsv, readCsv } from '../src/webview/lib/bindings/csv';
 import { enterCell } from '../src/webview/lib/bindings/quickEntry';
 import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
 import { resolve } from '../src/webview/lib/bindings/resolve';
-import { valueRows } from '../src/webview/lib/bindings/rows';
+import { pathRows, valueRows } from '../src/webview/lib/bindings/rows';
+import { isBinding, waitingNames } from '../src/webview/lib/bindings/waiting';
 import type { Configuration, Project, SignalBinding, Target } from '../src/webview/model/types';
 import { ADC, ADL, airData, bind, BENCH, CAS, FCCA, FCCB, FSW, FTI, HIL, reference, SAT, sub, TARGETS } from './bindingsResolverFixture';
 import { made } from './integrationFixture';
@@ -135,14 +135,9 @@ describe('a recorder and edits of the design', () => {
     const gone = run(after, [chosen], configuration([FTI]));
     expect(codes(gone)).toEqual(['via-gone error']);
     expect(gone.observations).toEqual([]);
-    // With a configuration and without one the cell says so, and offers the path that remains.
-    for (const at of [undefined, runOf(gone, ADL)]) {
-      const rows = valueRows(after, 'ADAHRS-L');
-      const columns = columnsOf(after);
-      const row = rows.find((r) => r.signal.id === CAS)!;
-      const cell = cellsOf(after, 'ADAHRS-L', rows, columns, at).get(row.key)![columns.findIndex((c) => c.target === FTI)];
-      expect(cell).toMatchObject({ state: 'problem', note: 'its path is gone', vias: [{ id: 'ICD-PHY-0001', text: 'CAN-A · ICD-PHY-0001-F1' }] });
-    }
+    // On the page it is on no row, and waits with the path that remains.
+    expect(waitingNames(after).map((x) => [isBinding(x.record) && x.record.path, x.lru, x.choices.map((c) => c.frameId)])).toEqual(expect.arrayContaining([['ADC_L_CAS', 'ADAHRS-L', ['ICD-PHY-0001-F1']]]));
+    expect(pathRows(after, 'ADAHRS-L').flatMap((r) => bindingsHere(after, FTI, r))).toEqual([]);
   });
 });
 

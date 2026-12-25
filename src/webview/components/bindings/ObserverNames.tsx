@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { changeBinding } from '../../lib/bindings/edit';
-import { rowText, type ValueRow } from '../../lib/bindings/rows';
+import { changeHere } from '../../lib/bindings/columns';
+import { pathRowText, type PathRow } from '../../lib/bindings/rows';
 import { useProject } from '../../model/store';
 import { useUnapplied } from '../Unapplied';
 import type { Project, SignalBinding } from '../../model/types';
@@ -9,7 +9,7 @@ import type { Project, SignalBinding } from '../../model/types';
  * The names of a recorder's binding beside the primary one: the earlier ones, in the order in which a recording is
  * searched for them. After a rename, the old name is offered as the first of them.
  */
-export function ObserverNames({ project: p, row, binding: b }: { project: Project; row: ValueRow; binding: SignalBinding }) {
+export function ObserverNames({ project: p, row, binding: b }: { project: Project; row: PathRow; binding: SignalBinding }) {
   const { saved, update } = useProject();
   const [draft, setDraft] = useState('');
   const [refused, setRefused] = useState<string>();
@@ -20,12 +20,12 @@ export function ObserverNames({ project: p, row, binding: b }: { project: Projec
   useUnapplied('alternateName', 'Another earlier name', draft.trim() !== '');
   const alternates = b.alternates ?? [];
   const offered = old !== undefined && old !== b.path && !alternates.includes(old) ? old : undefined;
-  const of = rowText(row);
+  const of = pathRowText(row);
 
   const set = (patch: Partial<SignalBinding>) => {
-    const r = changeBinding(p, b.id, patch);
+    const r = changeHere(p, row, b.id, patch);
     setRefused(r.refused);
-    if (r.refused === undefined) update((x) => changeBinding(x, b.id, patch).project ?? x);
+    if (r.refused === undefined) update((x) => changeHere(x, row, b.id, patch).project ?? x);
     return r.refused === undefined;
   };
   const moved = (i: number, by: number) => {
