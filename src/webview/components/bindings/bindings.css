@@ -93,4 +93,11 @@
 .bd-bound { position: sticky; bottom: 8px; z-index: 2; margin: 8px 0 0; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); font-size: 13px; overflow-wrap: anywhere; }
 .bd-names { margin: 12px 0 0; }
 .bd-csv { margin-top: 12px; }
-.bd-csv-list { max-height: 320px; overflow-y: auto; }
+/* An edge at the end that has more: the cover scrolls with the rows and hides it once the last row is in view. */
+.bd-csv-list {
+  max-height: 340px; overflow-y: auto;
+  background:
+    linear-gradient(var(--panel), var(--panel)) bottom / 100% 14px no-repeat local,
+    linear-gradient(transparent, var(--line-strong)) bottom / 100% 12px no-repeat scroll;
+}
+.bd-csv-list thead th { position: sticky; top: 0; background: var(--panel); }
