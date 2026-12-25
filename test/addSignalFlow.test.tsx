@@ -215,9 +215,9 @@ describe('hardware that is missing', () => {
 
 describe('the port table on LRUs, which the setup shares', () => {
   it('takes a new port with no ID yet and says it needs one', () => {
-    open(hardware(), ['devices']);
-    press('LRU types');
-    press('New LRU type');
+    open(hardware(), ['descriptions']);
+    press('Add a description');
+    press('Start with the part and its ports');
     type('Name', 'Box');
     press('Add port');
     press('Preview changes');

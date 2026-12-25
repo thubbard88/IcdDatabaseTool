@@ -14,7 +14,8 @@ export function MissingLinks({ missing }: { missing: Missing[] }) {
       {all.map((x, i) => (
         <span key={`${x.about} ${x.lacks} ${JSON.stringify(x.at)}`}>
           {i > 0 && '; '}
-          <Go to={x.at.screen} param={x.at.param} target={x.at.target}>{x.about ? `${x.about} ${x.lacks}` : x.lacks}</Go>
+          {/* The way back is to the section the link was followed from, which is in the address. */}
+          <Go to={x.at.screen} param={x.at.param} target={x.at.target} comeBack={{ label: 'the description', row: `missing ${x.about} ${x.lacks}` }}>{x.about ? `${x.about} ${x.lacks}` : x.lacks}</Go>
         </span>
       ))}
     </>

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { deleteType, fillFromWiring, installType, nextTypeId, routeChanges, saveType, typeImpact } from '../../lib/interfaces';
+import { fillFromWiring, installType, routeChanges, saveType, typeImpact } from '../../lib/interfaces';
 import { deviceById, list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { DeviceType } from '../../model/types';
 import { Go } from '../../lib/router';
-import { leaving } from '../../lib/openEdits';
 import { Panel } from '../ui';
 import { PortTable, readType, rowOf } from './PortTable';
 import { RouteChanges } from './RouteChanges';
@@ -19,57 +18,17 @@ export interface TypeDraft {
   note?: string;
 }
 
-/** Installations named in a row. */
-const NAMED = 8;
+/** How many LRUs are named before the rest are counted. */
+const NAMED = 4;
 
-export function TypePanel({ draft, onDraft: put }: { draft: TypeDraft | undefined; onDraft: (d: TypeDraft | undefined) => void }) {
-  const { project, update } = useProject();
-  const types = project.deviceTypes ?? [];
-  /** Another draft takes the place of the one that is open. */
-  const onDraft = (d: TypeDraft) => { if (d.type.id !== draft?.type.id) leaving(() => put(d), 'type'); };
-  const copy = (t: DeviceType) => onDraft({ type: { ...t, id: nextTypeId(project), revision: '' }, note: `A copy of ${t.name}. Give it its own revision. No LRU uses it until you choose it for one.` });
-  return (
-    <Panel title="LRU types" note="Hardware, defined once and installed as often as needed" actions={<button type="button" className="btn" onClick={() => onDraft({ type: { id: nextTypeId(project), name: '', ports: [] } })}>New LRU type</button>}>
-      <p className="secondary" style={{ fontSize: 13, marginBottom: 12, maxWidth: 760 }}>An LRU type describes a kind of hardware and what its ports can do, once for every LRU of that type: it is not a connection between LRUs.</p>
-      {types.length === 0 && !draft && <p className="muted" style={{ fontSize: 13 }}>No types yet. Define one from an LRU’s ports, or start a new one.</p>}
-      {types.length > 0 && (
-        <div className="scroll-x">
-          <table className="t" aria-label="LRU types" style={{ minWidth: 640 }}>
-            <thead><tr><th scope="col">Type</th><th scope="col">Part number</th><th scope="col">Revision</th><th scope="col">Ports</th><th scope="col">Installed as</th><th scope="col">Actions</th></tr></thead>
-            <tbody>
-              {types.map((t) => {
-                const used = project.devices.filter((d) => d.typeId === t.id).map((d) => d.id);
-                return (
-                  <tr key={t.id}>
-                    <th scope="row">{t.name}<div className="mono muted">{t.id}</div></th>
-                    <td>{t.partNumber || 'Not set'}</td><td>{t.revision || 'Not set'}</td><td>{t.ports.length}</td><td>{used.length > NAMED ? `${used.slice(0, NAMED).join(', ')} and ${used.length - NAMED} more` : list(used) || 'None'}</td>
-                    <td>
-                      <div className="row">
-                        <button type="button" className="btn" aria-label={`Edit ${t.name}`} onClick={() => onDraft({ type: t })}>Edit</button>
-                        <button type="button" className="btn" aria-label={`Copy ${t.name}`} onClick={() => copy(t)}>Copy</button>
-                        {!used.length && <button type="button" className="btn danger" aria-label={`Delete ${t.name}`} onClick={() => update((p) => deleteType(p, t.id))}>Delete</button>}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {draft && <TypeEditor key={draft.type.id} draft={draft} onClose={() => put(undefined)} />}
-    </Panel>
-  );
-}
-
-/** The editor of one type, on the page of an LRU. The list of all types is on the Device catalogue. */
+/** The editor of one type, on the page of an LRU. All of them are listed under Descriptions. */
 export function OneTypePanel({ draft, onClose }: { draft: TypeDraft; onClose: () => void }) {
   const { project } = useProject();
   const before = project.deviceTypes?.find((t) => t.id === draft.type.id);
   const used = project.devices.filter((d) => d.typeId === draft.type.id).map((d) => d.id);
   const named = used.length > NAMED ? `${used.slice(0, NAMED).join(', ')} and ${used.length - NAMED} more` : list(used);
   return (
-    <Panel title={before ? `LRU type (hardware): ${before.name}` : 'New LRU type (hardware)'} actions={<Go to="devices" target={{ show: 'types' }} style={{ fontSize: 13 }}>All LRU types</Go>}>
+    <Panel title={before ? `LRU type (hardware): ${before.name}` : 'New LRU type (hardware)'} actions={<Go to="descriptions" style={{ fontSize: 13 }}>All LRU descriptions</Go>}>
       <p className="secondary" style={{ fontSize: 13 }}>
         {before ? `This describes the hardware, not one LRU. A change here reaches ${used.length ? `${plural(used.length, 'LRU')}: ${named}` : 'no LRU, as none is of this type'}.` : `This describes the hardware${draft.device ? ` of ${draft.device}. Other LRUs with the same hardware can use it later` : ''}.`}
       </p>

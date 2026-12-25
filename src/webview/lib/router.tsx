@@ -2,7 +2,7 @@ import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode, type R
 import type { ScreenId } from './checks';
 import { hasOpenEdits, leaving } from './openEdits';
 import { capture, type Spot } from './returnSpot';
-import { groupOf, partOf, SCREENS, type Place, type ScreenGroup } from './screens';
+import { groupOf, SCREENS, type Place, type ScreenGroup } from './screens';
 
 /** Hash routing: #/screen, #/screen/param or #/screen/param?frame=...&signal=.... Works in a webview and in a browser. */
 
@@ -63,8 +63,7 @@ export { SCREENS };
 
 /** The screen or part last open in each group, which the group then leads to. */
 const lastIn = new Map<string, Place>();
-const placeOfPart = (x: { screen: ScreenId; show: Show }): Place => ({ screen: x.screen, target: { show: x.show } });
-export const placeIn = (group: ScreenGroup): Place => lastIn.get(group.id) ?? (group.screens[0] ? { screen: group.screens[0].id } : placeOfPart(group.parts![0]));
+export const placeIn = (group: ScreenGroup): Place => lastIn.get(group.id) ?? { screen: group.screens[0].id };
 
 const query = (t: Target | undefined) => TARGET_KEYS.flatMap((k) => (t?.[k] ? [`${k}=${encodeURIComponent(t[k])}`] : [])).join('&');
 
@@ -82,6 +81,16 @@ function decode(text: string): string {
   }
 }
 
+/**
+ * The parts "LRU types" and "Interfaces" of the screen devices are now the workspace Descriptions (issue 307). Their
+ * addresses, of a bookmark, a finding or the last session, lead there. A page of one LRU stays where it is.
+ */
+function moved(route: Route): Route {
+  const t = route.target;
+  return route.screen === 'devices' && route.param === undefined && (t?.type || t?.interface || t?.show === 'types' || t?.show === 'interfaces')
+    ? { ...route, screen: 'descriptions' } : route;
+}
+
 export function parseHash(hash: string): Route {
   const [path, search = ''] = hash.replace(/^#/, '').split('?');
   const [, screen, param] = path.split('/');
@@ -93,7 +102,7 @@ export function parseHash(hash: string): Route {
   }
   const known = SCREENS.find((s) => s.id === screen);
   // No address yet: open on the page that says what everything means.
-  return { screen: known ? known.id : screen ? 'messages' : 'philosophy', param: param ? decode(param) : undefined, ...(Object.keys(target).length ? { target } : {}) };
+  return moved({ screen: known ? known.id : screen ? 'messages' : 'philosophy', param: param ? decode(param) : undefined, ...(Object.keys(target).length ? { target } : {}) });
 }
 
 /** What a link leaves behind when it is followed to mend something: a way back to the page it is on. */
@@ -226,12 +235,11 @@ export const currentRoute = (): Route => snapshot();
 export function useRoute(): Route {
   const route = useSyncExternalStore(subscribe, snapshot);
   const group = groupOf(route);
-  const part = partOf(route);
-  if (group) lastIn.set(group.id, part ? placeOfPart(part) : { screen: route.screen });
+  if (group) lastIn.set(group.id, { screen: route.screen });
   return route;
 }
 
-const routeOf = (screen: ScreenId, param?: string, target?: Target): Route => ({ screen, param, ...(query(target) ? { target } : {}) });
+const routeOf = (screen: ScreenId, param?: string, target?: Target): Route => moved({ screen, param, ...(query(target) ? { target } : {}) });
 
 /**
  * Opens a page. Where that would lose what is typed in a form, it asks first. `link` says that a link on screen was followed,
@@ -382,7 +390,8 @@ export function keepView(key: string, value: unknown): void {
 export const useKept = <V,>(key: string): V | undefined => useSyncExternalStore(subscribe, () => viewOf<V>(key));
 
 /** Where a project was left the last time. Nothing leads back from it. */
-export function beginAt(route: Route): void {
+export function beginAt(to: Route): void {
+  const route = moved(to);
   arriving = undefined;
   current = route;
   entries = [entryOf(route)];

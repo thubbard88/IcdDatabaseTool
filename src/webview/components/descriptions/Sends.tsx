@@ -15,6 +15,9 @@ import { SourcedValue } from '../instances/SourcedValue';
 import { Panel } from '../ui';
 import { MissingLinks } from './Complete';
 
+/** What a field's note says beside where it is. Its own bit numbers are dropped, as the position is given already. */
+const meaning = (detail = '') => detail.split(' · ').filter((x) => x && !/^bits? \d/.test(x)).map((x) => `, ${x}`).join('');
+
 /** What is packed, as rows of frames or words. */
 function Frames({ d, packing }: { d: InstanceDesign; packing: Packing }) {
   const { project } = useProject();
@@ -57,7 +60,7 @@ function Frames({ d, packing }: { d: InstanceDesign; packing: Packing }) {
                     );
                   })}
                 </td>
-                <td>{other.length ? other.map((x) => <div key={x.tag}>{x.name} <span className="muted">{f.layout ? position(f.layout, x) : ''}{x.detail ? `, ${x.detail}` : ''}</span></div>) : <span className="muted">None</span>}</td>
+                <td>{other.length ? other.map((x) => <div key={x.tag}>{x.name} <span className="muted">{f.layout ? position(f.layout, x) : ''}{meaning(x.detail)}</span></div>) : <span className="muted">None</span>}</td>
               </tr>
             );
           })}

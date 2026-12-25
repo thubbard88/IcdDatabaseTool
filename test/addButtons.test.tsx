@@ -44,13 +44,8 @@ it.each([['signal', 'signals'], ['message', 'messages'], ['device', 'devices'], 
   expect(currentRoute().param).toMatch(/^add\b/);
 });
 
-it('keeps the lists of interfaces and LRU types apart from the add buttons, and shows whether they are open', () => {
+it('keeps the way to the descriptions apart from the add buttons', () => {
   open('devices');
   const row = within(main().getByRole('group', { name: 'LRUs of one kind' }));
-  expect(row.getAllByRole('button').map((b) => b.textContent)).toEqual(['Interfaces', 'LRU types', 'Combine LRUs']);
-  for (const name of ['Interfaces', 'LRU types']) {
-    const button = row.getByRole('button', { name });
-    fireEvent.click(button);
-    expect([button.className, button.getAttribute('aria-expanded')]).toEqual(['btn fold', 'true']);
-  }
+  expect([...row.getAllByRole('link'), ...row.getAllByRole('button')].map((b) => b.textContent)).toEqual(['LRU descriptions', 'Combine LRUs']);
 });
