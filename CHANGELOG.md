@@ -17,6 +17,7 @@
 - A name typed for the first commit is not asked for a second time.
 - A save is no longer reported as failed when only its lock file could not be removed.
 - Releasing a revision of a shared message or an interface saves the project at once and cannot be undone, as releasing a baseline.
+- "Installation" is said only of an LRU that uses an interface. An LRU of a type is "of this type".
 
 ## 0.0.25
 

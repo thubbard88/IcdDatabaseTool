@@ -120,14 +120,14 @@ function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void 
         <div role="group" aria-label="Effect of the change" style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
           {impact.removed.length > 0 && <p className="warn">Removes {list(impact.removed)}.</p>}
           {impact.changed.length > 0 && <p>Changes {list(impact.changed)}.</p>}
-          {forDevice && <p>{forDevice.id} becomes an installation of this type.</p>}
-          {before && <p>{impact.installations.length ? `${plural(impact.installations.length, 'installation')} affected:` : 'No LRU uses this type.'}</p>}
+          {forDevice && <p>{forDevice.id} will be of this type.</p>}
+          {before && <p>{impact.installations.length ? `${plural(impact.installations.length, 'LRU')} affected:` : 'No LRU uses this type.'}</p>}
           <ul style={{ margin: '4px 0 8px', paddingLeft: 18 }}>
             {impact.installations.map((x) => <li key={x.device}><strong style={{ fontWeight: 600 }}>{x.device}</strong>: {x.notes.length ? x.notes.join(' ') : 'its wiring still fits.'}</li>)}
           </ul>
           <RouteChanges changes={forDevice ? routeChanges(project, result(project)) : impact.routes} />
           <button type="button" className="btn primary" style={{ marginTop: 10 }} onClick={() => { update(result); onClose(); }}>
-            {impact.installations.length ? `Apply to ${plural(impact.installations.length, 'installation')}` : 'Apply'}
+            {impact.installations.length ? `Apply to ${plural(impact.installations.length, 'LRU')}` : 'Apply'}
           </button>
         </div>
       )}

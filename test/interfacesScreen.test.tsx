@@ -143,7 +143,7 @@ describe('interfaces on LRUs', () => {
     expect((screen.getByLabelText('Supported rates of A429 RX1') as HTMLInputElement).value).toBe('100 kbit/s');
     expect(store.dirty).toBe(false);
     press('Preview changes');
-    expect(screen.getByText('EICAS becomes an installation of this type.')).toBeTruthy();
+    expect(screen.getByText('EICAS will be of this type.')).toBeTruthy();
     expect(screen.getByText('No subscription is delivered differently.')).toBeTruthy();
     press('Apply');
     expect(store.edits).toBe(1);
@@ -159,11 +159,11 @@ describe('interfaces on LRUs', () => {
     press('Remove CAN1 from the type');
     press('Preview changes');
     const effect = within(screen.getByRole('group', { name: 'Effect of the change' }));
-    expect(effect.getByText('2 installations affected:')).toBeTruthy();
+    expect(effect.getByText('2 LRUs affected:')).toBeTruthy();
     expect(effect.getAllByText(/CAN1, wired to CAN-A, will refer to a port that no longer exists/)).toHaveLength(2);
     expect(effect.getByText(/AirData_Status to FCC-B: Realized becomes Unknown/)).toBeTruthy();
     expect(store.dirty).toBe(false);
-    fireEvent.click(effect.getByRole('button', { name: 'Apply to 2 installations' }));
+    fireEvent.click(effect.getByRole('button', { name: 'Apply to 2 LRUs' }));
     expect(device('FCC-B').ports[0]).toEqual({ name: 'CAN1', bus: 'CAN-A', portId: 'CAN1' });
     expect(screen.getByText(/Not in the LRU type/)).toBeTruthy();
     choose('Match CAN1 to', 'CAN2');

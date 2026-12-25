@@ -271,6 +271,6 @@ describe('when the project changes', () => {
 it('refuses the type the LRU has already, unless a new LRU comes', () => {
   const p = hardware();
   const d = { ...withType(newReplacement(p, { device: adc(p).uid }), ADC.id), identity: 'keep' as const };
-  expect(texts(p, d)[0]).toMatch(/is an installation of that type already/);
+  expect(texts(p, d)[0]).toMatch(/is of that type already/);
   expect(texts(p, { ...d, identity: 'new', device: { name: 'ADC-9', title: '' } }).join()).not.toMatch(/already/);
 });

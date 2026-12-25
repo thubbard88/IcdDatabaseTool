@@ -134,7 +134,7 @@ describe('a change of a type that others have', () => {
     expect(needed()).toEqual([]);
     press('Stage and return');
     expect(screen.getByRole('alert').textContent).toMatch(/Other LRUs use this type/);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'I have reviewed what this does to every installation' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I have reviewed what this does to every LRU of this type' }));
     press('Stage and return');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Check the physical route');
   });
