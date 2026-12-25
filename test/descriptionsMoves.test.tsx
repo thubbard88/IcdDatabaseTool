@@ -33,6 +33,7 @@ describe('what an LRU needs', () => {
     open(described(), 'needs');
     const before = inputs().length;
     press('Add an input');
+    press('Choose a message that is described already');
     press('Add the input');
     expect(screen.getByRole('alert').textContent).toContain('Give the input a name.');
     set(/^Name of input/, 'Gear position');
@@ -65,6 +66,7 @@ describe('what an LRU needs', () => {
     expect(r.state).toBe('working');
     const before = store.project;
     press('Add an input');
+    press('Choose a message that is described already');
     set(/^Name of input/, 'Another');
     press('Add the input');
     expect(store.project).toBe(before);
@@ -91,6 +93,7 @@ describe('the sections', () => {
   it('keep a form that is open, and return each to where it was scrolled', () => {
     open(described(), 'needs');
     press('Add an input');
+    press('Choose a message that is described already');
     set(/^Name of input/, 'Half typed');
     const scroll = vi.mocked(window.scrollTo);
     Object.defineProperty(window, 'scrollY', { value: 340, configurable: true });

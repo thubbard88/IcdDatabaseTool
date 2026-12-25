@@ -106,7 +106,7 @@ describe('an upgrade that gives an input another source', () => {
     for (const id of [c.definition, c.configuration, c.interface]) d = done(release(d, id, 'A. Reviewer', '2026-12-24'));
     d = done(reviseFrom(d, c.configuration, '2', c.newId));
     const second = d.definitions[1].revisions[1].id;
-    d = done(editDefinition(d, second, (x) => ({ ...x, description: 'The next one.' }), c.newId));
+    d = done(editDefinition(d, second, (x) => { x.encodings[0].frames[0].rateHz = 2; return x; }, c.newId));
     d = { ...d, messages: d.messages.map((m) => (m.id === c.sources[1] ? { ...m, definition: second } : m)) };
     d = done(reviseFrom(d, c.interface, '1.3', c.newId));
     const next = d.interfaces[0].revisions[1].id;

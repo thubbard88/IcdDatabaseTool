@@ -61,7 +61,7 @@ describe('a message that is the same on the wire', () => {
     expect(f.text).toContain('Scale 0.0625 kt per count, expected 0.125 kt per count.');
     expect(f.wire!.rows.filter((x) => !x.same)).toMatchObject([{ label: 'Scale', sent: '0.0625 kt per count', expected: '0.125 kt per count' }]);
     const free = without(p, 'FCC-A');
-    expect(availability(free, 'FCC-A', message(free)).reasons).toMatchObject([{ kind: 'revision', text: expect.stringMatching(/^It differs from what Air data/) }]);
+    expect(availability(free, 'FCC-A', message(free)).reasons).toMatchObject([{ kind: 'revision', text: expect.stringMatching(/^No input of FCC-A accepts AirData 1\.0: it differs from what Air data/) }]);
     show(p, 'devices', 'FCC-A', { show: 'receives' });
     const [table] = screen.getAllByRole('table', { name: /sent and expected$/ });
     expect(within(table).getAllByRole('row').slice(1).map((r) => [...r.children].map((c) => c.textContent))).toEqual([['[Calibrated Airspeed] · Scale', '0.0625 kt per count', '0.125 kt per count']]);

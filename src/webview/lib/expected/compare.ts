@@ -49,7 +49,7 @@ function meaningOf(s: Signal | undefined, c: CodeField | undefined): string {
   return [...values, ...(c?.invalid?.length ? [`${c.invalid.join(', ')} not valid`] : [])].join(', ');
 }
 
-interface Context { bus: Bus; signals: readonly Signal[] }
+interface Context { bus: Bus; signals: readonly Signal[]; /** Between two revisions of one message a higher rate is a change that a reader has to accept. */ exactRate?: boolean }
 
 function signalRows(id: string, sent: Frame, expected: Frame, { bus, signals }: Context): WireRow[] {
   const s = signals.find((x) => x.id === id);
@@ -94,8 +94,8 @@ function frameRows(sent: Frame, expected: Frame, about: string, at: Context): Wi
     const bytes = (n: number | undefined) => (n === undefined ? NOT : `${n} ${n === 1 ? 'byte' : 'bytes'}`);
     out.push(row('length', 'Length', bytes(sent.payloadBytes), bytes(expected.payloadBytes)));
   }
-  // More often than expected does no harm: a receiver reads what came last.
-  if (expected.rateHz > 0) out.push(row('rate', 'Rate', sent.rateHz > 0 ? `${sent.rateHz} Hz` : NOT, `${expected.rateHz} Hz`, sent.rateHz >= expected.rateHz || near(sent.rateHz, expected.rateHz)));
+  // More often than expected does no harm to one that never saw the other: a receiver reads what came last.
+  if (expected.rateHz > 0) out.push(row('rate', 'Rate', sent.rateHz > 0 ? `${sent.rateHz} Hz` : NOT, `${expected.rateHz} Hz`, (sent.rateHz > expected.rateHz && !at.exactRate) || near(sent.rateHz, expected.rateHz)));
   const ids = [...new Set([...(expected.signalIds ?? []), ...layoutSignals(expected.layout)])];
   return [...out, ...ids.flatMap((id) => signalRows(id, sent, expected, at))];
 }

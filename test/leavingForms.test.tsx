@@ -70,7 +70,7 @@ const FORMS: Form[] = [
   { name: 'New LRU', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'New LRU type', at: ['descriptions'], open: () => { press('Add a description'); press('Start with the part and its ports'); }, box: /^Name|^Type name/, around: 'Add a description' },
   { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name' },
-  { name: 'New input', at: INTERFACE, of: shared, open: () => { press(/^Needs ·/); press('Add an input'); }, box: /^Name of input/ },
+  { name: 'New input', at: INTERFACE, of: shared, open: () => { press(/^Needs ·/); press('Add an input'); press('Choose a message that is described already'); }, box: /^Name of input/, around: 'Add an input' },
   { name: 'New revision', at: INTERFACE, of: finished, open: () => press(/^New revision from/), box: /^Label of the new revision/ },
   { name: 'Release a revision', at: INTERFACE, of: shared, open: () => press(/^Release 1/), box: 'Released by' },
   { name: 'Redundancy group', at: ['devices', ADC.adcs[0]], of: shared, open: () => press(/^(Change|Set) group$/), box: 'Group' },
@@ -246,6 +246,7 @@ describe('the rule', () => {
     type('Revision', 'B');
     press(/^Needs ·/);
     press('Add an input');
+    press('Choose a message that is described already');
     type(/^Name of input/, 'Half done');
     press('Preview changes');
     press(/^Apply/);
