@@ -105,7 +105,7 @@ b is how sharply the signal can bend: 2πf × S, or (2πf)² × half the range i
 
 ## Encoding
 
-A field fits when both ends of the range are within what its counts can hold, and one count is no larger than the resolution asked for. Both are compared with a slack of a millionth of a count, for scales such as 0.001 that binary numbers cannot hold exactly. Rounding to the nearest count is then off by at most half a count. A sender that cuts off is off by up to a whole one, which is not checked.
+A field fits when both ends of the range are within what its counts can hold, and one count is no larger than the resolution asked for. Both are compared with a slack of a millionth of a count, for scales such as 0.001 that binary numbers cannot hold exactly. Rounding to the nearest count is then off by at most half a count. A sender that cuts off is off by up to a whole one, which is not checked. A step that is coarser than required can be saved, as it is what the LRU sends; Checks reports it with both figures and names the receivers.
 
 ARINC 429 BNR: two's complement with the sign in bit 29 and the highest data bit in bit 28. Where the resolution would need more than 18 data bits, the range is kept and the count doubled until it fits.
 
