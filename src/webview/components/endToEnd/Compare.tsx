@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { comparedOf, type Compared } from '../../lib/endToEndCompare';
-import { busOf, frameText, targetOf, txPorts, type Choice } from '../../lib/endToEndPath';
+import { busOf, frameText, portOf, targetOf, txPorts, type Choice } from '../../lib/endToEndPath';
 import { requiredFigure } from '../../lib/origin';
 import { Go } from '../../lib/router';
 import { delayText, marginText } from '../../lib/timing';
@@ -28,7 +28,7 @@ function sent(row: Compared, key: 'rate' | 'resolution'): ReactNode {
 
 /** "A429-TX1 → RX2": where it leaves the sender and where it arrives. */
 function ports(p: Project, c: Choice): ReactNode {
-  const [from, to] = [txPorts(p, c), c.rx?.portName];
+  const [from, to] = [txPorts(p, c), portOf(c)];
   return from || to ? `${from || 'Not known'} → ${to ?? 'Not known'}` : unknown;
 }
 
@@ -46,7 +46,7 @@ export function Compare({ project, receiver, signal, shown }: { project: Project
             const c = row.choice;
             const result = c.route?.result;
             const from = c.sender ?? 'No sender';
-            const what = `${from}${busOf(c) ? ` on ${busOf(c)}` : ''}${c.rx?.portName ? ` at ${c.rx.portName}` : ''}`;
+            const what = `${from}${busOf(c) ? ` on ${busOf(c)}` : ''}${portOf(c) ? ` at ${portOf(c)}` : ''}`;
             const why = row.reasons.length > 0 || row.missing.length > 0;
             const cell = (label: string, value: ReactNode) => <td role="cell" data-label={label}>{value}</td>;
             return (
@@ -55,6 +55,7 @@ export function Compare({ project, receiver, signal, shown }: { project: Project
                     <th scope="row" role="rowheader">
                       <Go to="endtoend" param={receiver} target={targetOf(c)} aria-label={`Open the path from ${what}`} aria-current={c.key === shown ? 'true' : undefined}>{from}</Go>
                       <div className="muted">{c.message.name}</div>
+                      {c.lost && <div className="warn">Not delivered</div>}
                       {c.key === shown && <div className="muted">Shown on this page</div>}
                     </th>
                     {cell('Ports', ports(project, c))}

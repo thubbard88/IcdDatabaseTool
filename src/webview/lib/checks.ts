@@ -25,7 +25,8 @@ import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueO
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { unavailableSubscriptions } from './eligibility';
-import { busByName, deviceById, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
+import { lostPathsOf, type LostPath } from './lostPaths';
+import { busByName, busesOf, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
 import { NO_SPECIFIED_DELAY, rateEnough, rateForDelay, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { messageText, realizationText } from './sources';
 import { addressOf } from './targets';
@@ -173,6 +174,32 @@ function namesNotAssigned(p: Project): { device: string; names: string[] }[] {
   return [...out].map(([device, names]) => ({ device, names }));
 }
 
+
+/** One path of a receiver that is lost while another one still brings the message: a warning, as only the redundancy is gone. */
+function lostPath(p: Project, x: LostPath): Finding {
+  const { known, names, realization: { bus } } = x;
+  const m = messageById(p, x.messageId)!;
+  const ports = x.ports.flatMap((y) => y.name ?? []);
+  const where = `${bus}${ports.length ? ` at ${list(ports)}` : ''}`;
+  const one = names.length === 1;
+  // It says no more than the record does, and what else to do than to connect it.
+  const [says, or] = known === 'chosen' ? [`${x.receiver} was to receive it on ${where} too, as the paths chosen for it say, and does not.`, 'choose other paths for it on Routing']
+    : known === 'named' ? [`${x.receiver} was to receive it on ${where} too, as ${one ? `the name ${names[0]} says` : `${names.length} names for that path say`}, and does not.`, `assign the ${one ? 'name to another path or remove it' : 'names to another path or remove them'}`]
+      : [`${x.receiver} is wired to ${where}, where the message is sent, and does not receive it there.`, 'take the message off that bus'];
+  // An input that does not accept the message, or a message that is not complete, is a finding of its own.
+  const why = x.reasons.filter((r) => r.kind === 'ports' || r.kind === 'connection').map((r) => r.text);
+  return finding('path-lost', `${x.subscription}/${x.realization.id}`, {
+    item: messageText(p, m), level: 'Warning', where: busScreen(p, bus), devices: [x.receiver],
+    text: `${says} ${[...why, `It still arrives on ${list(busesOf(x.by))}.`].join(' ')} Connect the ports, or ${or}.`,
+    // By IDs, so that a new name of an LRU, a bus or a variable does not open an accepted one again. Losing one more path does.
+    evidence: `${x.realization.id} lost, by ${x.by.map((r) => r.id).sort().join(', ')}`,
+    targets: [
+      { label: bus, action: 'Open', screen: busScreen(p, bus), param: bus },
+      { label: x.receiver, action: 'Open', screen: 'devices', param: x.receiver },
+      { label: `${messageText(p, m)} at ${x.receiver}`, action: 'Inspect route', screen: 'routing', param: m.id, target: { receiver: x.receiver } },
+    ],
+  });
+}
 
 /** The deliveries are given by a caller that has them for this project already. */
 export function runChecks(p: Project, required = requiredDeliveries(p)): CheckReport {
@@ -536,6 +563,12 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     findings.push(...found);
     if (found.every((f) => f.level === 'Info')) passing.push('Definitions, interfaces and installed LRUs agree');
   }
+
+  // Said already: a chosen path without a wire, by its IDs, and a transmission that nobody can send, once for all who listen there.
+  const reported = new Set(findings.map((f) => f.id));
+  const isSaid = ({ known, messageId, subscription, realization: r, ports }: LostPath) => (known === 'chosen' ? ports.every((y) => reported.has(`instance-input:${subscription}/${r.id}/${y.id}`))
+    : known === 'wired' && reported.has(`routing-no-sender:${messageId}/${r.id}`));
+  findings.push(...lostPathsOf(p).filter((x) => !isSaid(x)).map((x) => lostPath(p, x)));
 
   // Commits made before their changes were recorded have nothing to compare.
   if (p.history.some((h) => h.changes)) {

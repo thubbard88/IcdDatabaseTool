@@ -2,13 +2,15 @@ import type { Message, Project, Signal } from '../model/types';
 import type { AnalogDelay } from './analogDelay';
 import { pathsByMessage, type SignalPath } from './bindings/paths';
 import type { ScreenId } from './checks';
-import { pathsTo } from './connections';
+import { connectionsOf, pathsTo } from './connections';
 import { DELIVERY_VERDICT, worstVerdict, type Verdict } from './verdict';
 import type { DeliveryRoute, DeliveryState } from './deliveries';
+import { carriersOf, type Carrier } from './bindings/resolve/routes';
 import { deliveriesOf as signalRows, type ValueRow } from './delivered';
 import type { ReceiverDelay } from './endToEndDelay';
 import type { Target } from './router';
 import { frameAddress, frameName } from './frames';
+import { lostPathsTo, type LostPath } from './lostPaths';
 import { publishersOf, subscribersOf } from './routing';
 import { analogOf, deliveriesOf } from './shared';
 
@@ -49,17 +51,23 @@ export interface Choice {
   /** The physical path at each end, which its variable belongs to. */
   tx?: SignalPath;
   rx?: SignalPath;
+  /** It was to arrive this way too, and does not, while another way brings the message (lostPaths.ts). There is no `route`. */
+  lost?: LostPath & { carrier: Carrier };
   /** As Checks has it. Absent without a receiver. */
   state?: DeliveryState;
   reasons: string[];
 }
 
 const carrierOf = (r: DeliveryRoute) => (r.frame ?? r.channel)!.id;
-const keyOf = (c: Omit<Choice, 'key'>) => JSON.stringify([c.message.id, c.sender ?? '', c.receiver ?? '', c.route ? carrierOf(c.route) : c.tx?.frameId ?? '', c.rx?.portName ?? '']);
+/** The ID of the frame or channel of a choice. */
+export const frameOf = (c: Omit<Choice, 'key'>): string | undefined => (c.route ? carrierOf(c.route) : c.lost?.carrier.id ?? c.tx?.frameId);
+/** The name of the port where it arrives, or was to. */
+export const portOf = (c: Omit<Choice, 'key'>): string | undefined => c.rx?.portName ?? (c.lost && ([...new Set(c.lost.ports.flatMap((x) => x.name ?? []))].join(' and ') || undefined));
+const keyOf = (c: Omit<Choice, 'key'>) => JSON.stringify([c.message.id, c.sender ?? '', c.receiver ?? '', frameOf(c) ?? '', portOf(c) ?? '']);
 
 /** The address of a path, so that a link, Back and the way back from a repair find it again. */
 export const targetOf = (c: Choice): Target => ({
-  signal: c.signal.id, message: c.message.id, publisher: c.sender, receiver: c.receiver, frame: c.route?.frame?.id ?? c.route?.channel?.id ?? c.tx?.frameId, port: c.rx?.portName,
+  signal: c.signal.id, message: c.message.id, publisher: c.sender, receiver: c.receiver, frame: frameOf(c), port: portOf(c),
 });
 
 /** Each way of one signal that begins or ends at this LRU. Two physical paths are two choices. */
@@ -80,6 +88,14 @@ export function choicesOf(p: Project, device: string, signalId: string): Choice[
       const received = pathsByMessage(p, receiver, signalId, message.id).filter((x) => x.frameId === carrierOf(route));
       for (const rx of received.length ? received : [undefined]) add({ signal, message, sender: from?.lru, receiver, route, tx, rx, state: route.state, reasons: route.reasons });
     }
+    // After those that work, so that the page still opens on one of them.
+    for (const lost of lostPathsTo(p, message.id, receiver)) {
+      for (const carrier of carriersOf(p, lost.realization)) {
+        if (!carrier.signals.includes(signalId)) continue;
+        const from = sent.find((x) => x.paths.some((t) => t.frameId === carrier.id)) ?? sent[0];
+        add({ signal, message, sender: from?.lru, receiver, tx: from?.paths.find((t) => t.frameId === carrier.id), lost: { ...lost, carrier }, state: 'disconnected', reasons: [] });
+      }
+    }
   }
   // What the LRU sends and nobody takes is a path too.
   for (const message of p.messages) {
@@ -93,10 +109,11 @@ export function choicesOf(p: Project, device: string, signalId: string): Choice[
 }
 
 /** The bus of a choice, by name. */
-export const busOf = (c: Choice): string | undefined => c.route?.bus.name ?? c.tx?.bus;
+export const busOf = (c: Choice): string | undefined => c.route?.bus.name ?? c.lost?.realization.bus ?? c.tx?.bus;
 
 /** The ports of the sender by which this path leaves it, as connections.ts has them. None where nothing brings it. */
 export function txPorts(p: Project, c: Choice): string {
+  if (c.lost) return [...new Set(connectionsOf(p, c.message.id).sent.find((x) => x.realization === c.lost!.realization)?.senders.filter((e) => e.device === c.sender).map((e) => e.name))].join(' and ');
   if (!c.route || !c.receiver) return '';
   const ends = pathsTo(p, c.message.id, c.receiver).find((x) => x.realization === c.route!.realization)?.from ?? [];
   return [...new Set(ends.filter((e) => e.device === c.sender).map((e) => e.name))].join(' and ');
@@ -105,20 +122,25 @@ export function txPorts(p: Project, c: Choice): string {
 /** The frame or channel of a choice in words: "0x18F", "AirData · 0x18F". */
 export function frameText(p: Project, c: Choice): string {
   const bus = p.buses.find((b) => b.name === busOf(c));
-  const frame = c.route?.frame ?? p.realizations.find((r) => r.id === c.tx?.transmission)?.frames.find((f) => f.id === c.tx?.frameId);
+  const frame = c.route?.frame ?? c.lost?.carrier.frame ?? p.realizations.find((r) => r.id === c.tx?.transmission)?.frames.find((f) => f.id === c.tx?.frameId);
   if (frame && bus) return [...new Set([frameName(bus, frame), frameAddress(bus, frame)])].filter(Boolean).join(' · ') || frame.id;
-  const channel = c.route?.channel?.id ?? (c.tx?.channel ? c.tx.frameId : undefined);
+  const channel = c.route?.channel?.id ?? c.lost?.carrier.channel?.id ?? (c.tx?.channel ? c.tx.frameId : undefined);
   return channel ? `channel ${channel}` : '';
 }
 
 export const isAnalog = (r: ReceiverDelay | AnalogDelay): r is AnalogDelay => 'kind' in r;
 
-/** The rows of the Signals page for the frame or channel of this path: those of this receiver and this sender. */
+/**
+ * The rows of the Signals page for the frame or channel of this path: those of this receiver and this sender. They judge
+ * what is sent. Where nothing arrives there is nothing to judge, so none of them is given, and never a pass. Of what no
+ * LRU receives, only the rows that do not pass stay.
+ */
 export function valueRowsOf(p: Project, c: Choice): ValueRow[] {
-  const frame = c.route?.frame?.id ?? c.route?.channel?.id ?? c.tx?.frameId;
+  if (!c.route && c.receiver) return [];
+  const frame = frameOf(c);
   const rows = signalRows(p, c.message.id, c.signal).find((d) => (d.frame ?? d.channel)?.id === frame)?.rows ?? [];
   // On an analog link there is a row for each LRU with a converter.
-  return rows.filter((r) => !r.label.includes(' at ') || r.label.endsWith(` at ${c.receiver}`) || r.label.endsWith(` at ${c.sender}`));
+  return rows.filter((r) => c.route || r.verdict !== 'meets').filter((r) => !r.label.includes(' at ') || r.label.endsWith(` at ${c.receiver}`) || r.label.endsWith(` at ${c.sender}`));
 }
 
 /** Sent too slowly on an analog link, which no row of delivered.ts says. */
@@ -148,13 +170,13 @@ export const onLru = (p: Project, name: string, what = name): Link => ({ screen:
 export const onSampling = (p: Project, name: string): Link => ({ ...onLru(p, name), text: `Change how ${name} reads`, target: { receiver: name } });
 export function onBus(c: Choice): Link {
   const bus = busOf(c);
-  return c.route?.channel ? { screen: 'analog', param: bus, text: `Open ${bus} in Analog I/O` }
+  return c.route?.channel || c.lost?.carrier.channel ? { screen: 'analog', param: bus, text: `Open ${bus} in Analog I/O` }
     : bus ? { screen: 'buses', param: bus, text: `Open ${bus} in Connections` } : { screen: 'routing', param: c.message.id, text: 'Open in Routing' };
 }
 
 export interface Missing { text: string; link: Link }
 
-/** Each input that is missing from this path, with where it is entered. */
+/** Each input that is missing from this path, with where it is entered. Why a lost path does not arrive is in `lost.reasons`. */
 export function missingOf(p: Project, c: Choice): Missing[] {
   const { signal, message, sender, receiver, route, state } = c;
   const routing: Link = { screen: 'routing', param: message.id, text: 'Open in Routing' };
@@ -163,7 +185,7 @@ export function missingOf(p: Project, c: Choice): Missing[] {
   if (!sender) out.set('No LRU sends this message', routing);
   // A receiver of a message that is sent is chosen on Receives of the LRU; the matrix takes it only while nobody sends it.
   if (!receiver) out.set('No LRU receives this message, so there is no end-to-end delay', sender ? { screen: 'devices', text: 'Choose a receiver on Installed LRUs' } : routing);
-  if (state === 'disconnected') out.set(`No bus brings it from ${sender ?? 'a sender'} to ${receiver}`, routing);
+  if (state === 'disconnected' && !c.lost) out.set(`No bus brings it from ${sender ?? 'a sender'} to ${receiver}`, routing);
   if (state === 'not carried' || (!route && !c.tx && state !== 'disconnected')) out.set('No frame or channel carries the signal there', packing);
   if (signal.latencyMs === undefined) out.set('Specified delay not set', onSignal(c, 'latencyMs'));
   if (signal.endToEndMs === undefined) out.set('No end-to-end limit is set', onSignal(c, 'endToEndMs'));

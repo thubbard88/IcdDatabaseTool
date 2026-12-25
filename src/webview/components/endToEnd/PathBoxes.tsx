@@ -1,4 +1,4 @@
-import { busOf, frameText, isAnalog, onBus, onLru, onSampling, txPorts, type Choice, type Link } from '../../lib/endToEndPath';
+import { busOf, frameText, isAnalog, onBus, onLru, onSampling, portOf, txPorts, type Choice, type Link } from '../../lib/endToEndPath';
 import type { SignalPath } from '../../lib/bindings/paths';
 import { placeOf } from '../../lib/frames';
 import { position } from '../../lib/layout';
@@ -11,6 +11,8 @@ interface Box { title: string; who: string; code?: string; lines: string[]; link
 
 /** The name that the flight software has for the value on this path, and on no other. */
 function variable(p: Project, c: Choice, lru: string, path: SignalPath | undefined) {
+  // Without its path a lost one has no name here: asked for by the message, it would get that of the path that works.
+  if (c.lost && !path) return undefined;
   return (path ? mappingFor(p, path) : mappingFor(p, lru, c.signal.id, c.message.id))?.variable || undefined;
 }
 
@@ -23,7 +25,7 @@ function variableBox(p: Project, c: Choice, title: string, lru: string | undefin
 function boxes(p: Project, c: Choice): Box[] {
   const { route, tx, rx, sender, receiver, signal } = c;
   const bus = p.buses.find((b) => b.name === busOf(c));
-  const frame = route?.frame ?? p.realizations.find((r) => r.id === tx?.transmission)?.frames.find((f) => f.id === tx?.frameId);
+  const frame = route?.frame ?? c.lost?.carrier.frame ?? p.realizations.find((r) => r.id === tx?.transmission)?.frames.find((f) => f.id === tx?.frameId);
   const place = frame?.layout ? placeOf(frame.layout, signal.id) : undefined;
   const where = [frameText(p, c), place && frame?.layout ? position(frame.layout, place.field) : ''].filter(Boolean).join(', ');
   const sampling = route?.result && !isAnalog(route.result) ? route.result.sampling : undefined;
@@ -35,8 +37,8 @@ function boxes(p: Project, c: Choice): Box[] {
     },
     { title: 'Bus', who: bus?.name ?? 'No bus', lines: bus ? [bus.protocol] : ['No bus carries it'], link: onBus(c) },
     {
-      title: 'RX port', who: [receiver ?? 'No receiver', rx?.portName].filter(Boolean).join(' · '),
-      lines: sampling ? [sampling.rateHz ? `Read at ${sampling.rateHz} Hz` : 'Sample rate not set', methodLabel(sampling.choice)] : receiver ? ['How it reads is not worked out for this path'] : [],
+      title: 'RX port', who: [receiver ?? 'No receiver', portOf(c)].filter(Boolean).join(' · '),
+      lines: sampling ? [sampling.rateHz ? `Read at ${sampling.rateHz} Hz` : 'Sample rate not set', methodLabel(sampling.choice)] : c.lost ? ['Not delivered on this path'] : receiver ? ['How it reads is not worked out for this path'] : [],
       link: receiver ? onSampling(p, receiver) : undefined,
     },
     variableBox(p, c, 'Receiver variable', receiver, rx),
