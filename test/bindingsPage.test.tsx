@@ -203,7 +203,7 @@ describe('names that are not assigned', () => {
     expect(screen.getByRole('region', { name: 'Names that are not assigned' }).textContent).toContain('3 names of FCC-A are not assigned to a path');
     expect(document.querySelector('[data-head="fsw"]')!.textContent).toContain('2 not assigned');
     expect(screen.getByRole('columnheader', { name: /Bench HIL/ }).textContent).toContain('1 not assigned');
-    expect(document.querySelector('.bd-head')!.textContent).toContain('cas_old of Flight software is not assigned: CAN1 · CAN-A · 0x100 or CAN2 · CAN-A · 0x100');
+    expect(document.querySelector('.bd-head')!.textContent).toContain('cas_old of Flight software is not assigned: could be for CAN1 · CAN-A · 0x100 or CAN2 · CAN-A · 0x100');
     expect(screen.queryByRole('region', { name: 'Set aside' })).toBeNull();
     // They are on no row.
     expect(cell('Flight software', 'CAN1').textContent).toBe('+ Bind');
