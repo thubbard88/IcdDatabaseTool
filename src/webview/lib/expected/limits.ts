@@ -2,6 +2,7 @@ import type { Project, Realization, Signal } from '../../model/types';
 import type { InterfaceInput, InterfaceRevision } from '../instances/types';
 import { once } from '../once';
 import { connectionsOf } from '../connections';
+import { faultSentence, inputLimitFaults, isPositive } from '../inputFaults';
 import { deviceById } from '../lookup';
 import { list } from '../routing';
 
@@ -43,12 +44,12 @@ export const inputAt = (p: Project, messageId: string, receiver: string): { inpu
 /** The slowest rate that is enough for a signal at a receiver, and whether it is a figure of the unit itself. */
 export function neededRate(p: Project, messageId: string, receiver: string, s: Signal): { hz?: number; own: boolean } {
   const hz = inputAt(p, messageId, receiver)?.input.minRateHz;
-  return hz === undefined ? { hz: s.rateHz, own: false } : { hz, own: true };
+  return isPositive(hz) ? { hz, own: true } : { hz: s.rateHz, own: false };
 }
 /** The coarsest step that is enough for a signal at a receiver. */
 export function neededStep(p: Project, messageId: string, receiver: string, s: Signal): { step?: number; own: boolean } {
   const own = inputAt(p, messageId, receiver)?.input.resolution?.find((x) => x.signalId === s.id)?.value;
-  if (own !== undefined) return { step: own, own: true };
+  if (isPositive(own)) return { step: own, own: true };
   const step = s.resolution?.trim() ? Number(s.resolution) : NaN;
   return { ...(step > 0 ? { step } : {}), own: false };
 }
@@ -91,12 +92,9 @@ export function timedOut(p: Project, r: Realization, rateHz: number): { receiver
   if (!(rateHz > 0)) return [];
   return receiversOn(p, r).flatMap((receiver) => {
     const input = inputAt(p, r.messageId, receiver)?.input;
-    return input?.timeoutMs !== undefined && 1000 / rateHz > input.timeoutMs * (1 + 1e-9) ? [{ receiver, timeoutMs: input.timeoutMs, input }] : [];
+    return isPositive(input?.timeoutMs) && 1000 / rateHz > input!.timeoutMs! * (1 + 1e-9) ? [{ receiver, timeoutMs: input!.timeoutMs!, input: input! }] : [];
   });
 }
 
-/** What is wrong with the figures of an input. */
-export function limitProblems(i: Limits & { name: string }): string[] {
-  const figures = [['The slowest rate', i.minRateHz], ['The time-out', i.timeoutMs], ...(i.resolution ?? []).map((x) => ['The step of a signal', x.value] as const)] as const;
-  return figures.flatMap(([what, x]) => (x !== undefined && !(x > 0) ? [`${what} of ${i.name.trim() || 'the input'} has to be above zero.`] : []));
-}
+/** What is wrong with the figures of an input, for the form of it. */
+export const limitProblems = (i: Limits & { name: string }): string[] => inputLimitFaults(i).map(faultSentence);
