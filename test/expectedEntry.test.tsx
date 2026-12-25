@@ -44,7 +44,7 @@ describe('what an LRU expects', () => {
     type('Label, octal', '164'); type('SDI, bits 9–10', '01 = this unit'); type('First data bit', '13'); type('Scale, per count', '0.125');
     number();
     expect(within(form()).getByRole('region', { name: 'What will be created' }).textContent).toContain('the input RadioHeight at RX1, required');
-    press('Save word', form());
+    press('Save input', form());
     expect(steps).toHaveLength(3);
     const d = design();
     expect(d.interfaces).toHaveLength(1);
@@ -73,7 +73,7 @@ describe('what an LRU expects', () => {
     expect(design().interfaces[0].revisions[0].inputs).toMatchObject([{ minRateHz: 10, timeoutMs: 150, configurable: ['address'] }]);
     type('Frame ID', '0x322'); type('Rate (Hz)', '20'); type('Name of the new signal', 'Height Rate'); type('Minimum', '0'); type('Maximum', '100');
     type('Start bit, from 0', '0'); type('Length in bits', '16'); type('Scale, per count', '1');
-    press('Save frame', form());
+    press('Save input', form());
     const d = design();
     expect([d.definitions.length, d.interfaces[0].revisions[0].inputs.length]).toEqual([1, 1]);
     expect(d.definitions[0].revisions[0].encodings[0].frames.map((f) => f.address)).toEqual(['0x321', '0x322']);

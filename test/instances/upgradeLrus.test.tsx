@@ -133,7 +133,7 @@ describe('a draft that already goes to a new revision', () => {
     open(project(made), 'messages', undefined, { definition: owner.id });
     fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade step by step' })[0]);
     press('Change signals or layout on Messages');
-    const box = screen.getByLabelText(/^ID on the bus of/) as HTMLInputElement;
+    const box = screen.getByLabelText(/^Frame ID of/) as HTMLInputElement;
     fireEvent.change(box, { target: { value: '0x199' } });
     fireEvent.blur(box);
     press('Change 1.3, which is in work');

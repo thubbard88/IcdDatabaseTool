@@ -16,7 +16,7 @@ export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }:
           <h3>Sends</h3>
           <div className="scroll-x">
             <table className="t" aria-label="What each sends" style={{ minWidth: 640 }}>
-              <thead><tr><th scope="col">LRU</th><th scope="col">Message</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">Address</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
+              <thead><tr><th scope="col">LRU</th><th scope="col">Message</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">ID</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
               <tbody>
                 {draft.lrus.flatMap((l, i) => (own?.outputs ?? []).filter((o) => isSent(l, o)).flatMap((o) => {
                   const revision = definitionRevision(at.d, o.definition);

@@ -9,6 +9,7 @@ import type { Message, Signal } from '../../model/types';
 import { ChangeMany } from './ChangeMany';
 import './values.css';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 const TONE = { meets: 'ok', fails: 'error', unknown: 'muted' } as const;
 
@@ -16,7 +17,7 @@ const TONE = { meets: 'ok', fails: 'error', unknown: 'muted' } as const;
 export function SignalTable({ message, signals, open, onOpen, selected, onSelect }: { message: Message; signals: Signal[]; open?: string; onOpen: (id?: string) => void; /** The one whose properties are shown. */ selected?: string; onSelect: (id?: string) => void }) {
   const { project, opening, source } = useProject();
   const [many, setMany] = useState(false);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const { list, tab } = useRows({ screen: 'messages', selected, places: signals.map((s) => [s.id, s.id] as const), onSelect });
   const line = useRef<HTMLParagraphElement>(null);
   // What few signals have takes a column only where one of these has it.
@@ -35,7 +36,7 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <h2>Logical layer · signal requirements</h2>
         <div className="row">
-          <Editing>{signals.length > 1 && <button type="button" className="msg-btn plain" aria-expanded={many} onClick={() => leaving(() => { pick(); setMany(!many); }, 'many', 'sent', 'signal')}>Change several signals</button>}
+          <Editing>{signals.length > 1 && <button type="button" className="msg-btn plain" aria-expanded={many} onClick={() => leaving(() => { pick(); setMany(!many); }, 'many', 'sent', 'signal')}>Set rate or delay of several signals</button>}
           <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: message.id }, { messageId: message.id })}>Add signal from catalogue</button></Editing>
         </div>
       </div>
@@ -51,9 +52,9 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
               <th scope="col" style={{ width: '8%' }}>Change</th>
               <th scope="col" style={{ width: '6%' }}>Type</th>
               <th scope="col" style={{ width: '6%' }}>Unit</th>
-              <th scope="col" style={{ width: '11%' }}>Functional range</th>
-              <th scope="col" style={{ width: '9%' }}>Resolution</th>
-              <th scope="col" style={{ width: '6%' }}>Update rate</th>
+              <th scope="col" style={{ width: '11%' }}>Required range</th>
+              <th scope="col" style={{ width: '9%' }}>Required resolution</th>
+              <th scope="col" style={{ width: '6%' }}>Required rate</th>
               <th scope="col" style={{ width: '12%' }}>As sent</th>
               <th scope="col" style={{ width: '7%' }}>Specified delay</th>
               {has.endToEnd && <th scope="col" style={{ width: '7%' }}>End-to-end limit</th>}

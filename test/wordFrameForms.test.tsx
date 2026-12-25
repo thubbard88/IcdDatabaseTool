@@ -56,7 +56,6 @@ function begin(protocol: string, port: string) {
   fireEvent.change(within(t).getByLabelText(/^ID of port 1/), { target: { value: port } });
   fireEvent.change(within(t).getByLabelText(/^Protocol of/), { target: { value: protocol } });
   fireEvent.change(within(t).getByLabelText(/^Direction of/), { target: { value: 'Transmit' } });
-  fireEvent.click(within(t).getByRole('button', { name: 'Preview changes' }));
   fireEvent.click(within(t).getByRole('button', { name: 'Apply' }));
   press(/^Sends/);
   press(protocol === 'CAN' ? `Add frame on ${port}` : `Add word on ${port}`);

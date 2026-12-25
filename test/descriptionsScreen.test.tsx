@@ -57,13 +57,14 @@ describe('a description with no aircraft', () => {
     expect(row.textContent).toMatch(/ARINC 429Transmit100 kbit\/s/);
   });
 
-  it('groups what is sent by port, then word or frame, then signal, with the origin of each figure', () => {
+  it('groups what is sent by port, then word or frame, then signal, with the required figures named by their columns', () => {
     open(described(), 'sends');
     expect(screen.getByRole('region', { name: 'Port A429-TX1' })).toBeTruthy();
     const words = within(screen.getByRole('region', { name: 'Port A429-TX1' })).getByRole('table', { name: 'Words of ARINC 429' });
-    expect(words.textContent).toMatch(/206 Specified.*50 Hz Specified.*\[Calibrated Airspeed\] bits 11–29/s);
+    expect(words.textContent).toMatch(/206.*50 Hz.*\[Calibrated Airspeed\] bits 11–29/s);
     const signals = table('Signals of AirData');
-    expect(within(signals).getByText('[Calibrated Airspeed]').closest('tr')!.textContent).toMatch(/0 to 512 kt Required.*0.0625 kt Required.*40 Hz Required.*50 ms Specified/);
+    expect(within(signals).getAllByRole('columnheader').map((x) => x.textContent)).toEqual(expect.arrayContaining(['Required range', 'Required resolution', 'Required rate', 'Specified delay']));
+    expect(within(signals).getByText('[Calibrated Airspeed]').closest('tr')!.textContent).toMatch(/0 to 512 kt.*0.0625 kt.*40 Hz.*50 ms/);
     expect(within(signals).getByText('[Mach]').closest('tr')!.textContent).toContain('no unit is stated');
   });
 

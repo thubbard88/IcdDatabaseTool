@@ -142,7 +142,7 @@ describe('what does not fit once it is put together', () => {
     const { conflicts } = both(base, mine, disk);
     expect(conflicts).toHaveLength(1);
     const [said] = withWords(base, conflicts[0], [mine, disk]).said;
-    expect([said.path.join(' '), said.local, said.disk]).toEqual([expect.stringMatching(/ADC-L\.AirData_Status on CAN-A .*ID on the bus, set here/), '0x3FF', undefined]);
+    expect([said.path.join(' '), said.local, said.disk]).toEqual([expect.stringMatching(/ADC-L\.AirData_Status on CAN-A .*Frame ID, set here/), '0x3FF', undefined]);
     // Kept for a frame that the definition no longer has, the value goes with it, and that is said.
     const { merged, notes } = both(base, mine, disk, 'local');
     expect(design(merged).realizations[0].frames).toHaveLength(1);

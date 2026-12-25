@@ -23,7 +23,7 @@ it('says beside Apply how many are not made, and mends it with one click', () =>
   expect(valueRows(p, 'FCC-A').length).toBeGreaterThan(1);
   window.location.hash = '#/software/FCC-A';
   render(<ProjectProvider initial={p}><Software param="FCC-A" /></ProjectProvider>);
-  fireEvent.click(screen.getByRole('button', { name: 'Name these paths...' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Name by a pattern...' }));
   expect(screen.getByText(new RegExp(`^\\d+ of ${all} not made$`))).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Add {from} to tell them apart' }));
   expect(screen.queryByText(/not made/)).toBeNull();

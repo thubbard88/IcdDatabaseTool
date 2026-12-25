@@ -48,12 +48,16 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pl
   onApply: (change: BulkChange, role: Role) => void;
   onCancel: () => void;
 }) {
-  const [role, setRole] = useState<Role>();
+  const [chosen, setRole] = useState<Role>();
   const [inputs, setInputs] = useState<Record<string, string>>({});
-  const all = useMemo(() => (withHidden ? [...cells, ...hidden] : cells), [cells, hidden, withHidden]);
-  // A message has one publisher, so two cells of one message cannot both be set to Publish.
-  const publishable = new Set(all.map((x) => x.messageId)).size === all.length;
-  const change = useMemo(() => (role === undefined || (role === 'P' && !publishable) ? undefined : plan(all, role, inputs)), [all, role, publishable, plan, inputs]);
+  // A message has one publisher, so two cells of one message cannot both be it.
+  const picked = [...cells, ...(withHidden ? hidden : [])];
+  const roles = new Set(picked.map((c) => c.messageId)).size < picked.length ? ROLES.filter((r) => r.value !== 'P') : ROLES;
+  const role = roles.some((r) => r.value === chosen) ? chosen : undefined;
+  const change = useMemo(() => {
+    const all = withHidden ? [...cells, ...hidden] : cells;
+    return role === undefined ? undefined : plan(all, role, inputs);
+  }, [cells, hidden, withHidden, role, plan, inputs]);
   const shown = cells.length;
   const behind = useMemo(() => new Set(hidden.map(cellKey)), [hidden]);
   // What changes comes first, then what is refused.
@@ -63,7 +67,7 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pl
       <div className="row" style={{ gap: '8px 16px' }}>
         <h3 aria-live="polite">{plural(shown + hidden.length, 'cell')} selected</h3>
         {/* Nothing is pressed until a role is chosen. */}
-        <ChipGroup<Role | 'x'> label="Set them all to" options={publishable ? ROLES : ROLES.filter((x) => x.value !== 'P')} value={role ?? 'x'} onChange={(r) => setRole(r as Role)} />
+        <ChipGroup<Role | 'x'> label="Set them all to" options={roles} value={role ?? 'x'} onChange={(r) => setRole(r as Role)} />
         <button type="button" className="btn" onClick={onCancel}>Clear the selection</button>
       </div>
       {hidden.length > 0 && (

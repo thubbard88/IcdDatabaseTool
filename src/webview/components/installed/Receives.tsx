@@ -28,6 +28,7 @@ import { Why } from './Why';
 import { WireTable } from './WireTable';
 import './receives.css';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 interface Props { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string }
 
@@ -63,7 +64,7 @@ function Stored({ view, project, device }: Props) {
   const [from, forget] = useCameFrom();
   const [asking, setAsking] = useState<Asking>();
   const [failed, setFailed] = useState<string[]>([]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   const route = useRoute();
   const arrival = useArrival<HTMLDivElement>(route.target, route.target?.show === 'receives');

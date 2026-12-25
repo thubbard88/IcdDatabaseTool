@@ -123,7 +123,7 @@ function Output({ base, at, draft, edit, editLru, problems, lru: l, name, output
               const where = `${s.port} on ${s.bus.name}${s.frames.length > 1 ? `, ${f.frame.label ?? `frame ${i + 1}`}` : ''}`;
               const { noun, title: heading } = addressWords(s.bus);
               const rate = `${f.frame.rateHz} Hz`;
-              if (!s.canSet) return <p key={f.key} style={{ fontSize: 13 }}>{where}: {noun} <span className="mono">{f.shared ?? 'not set'}</span>, {rate}, both from {title} {s.revision.label}</p>;
+              if (!s.canSet) return <p key={f.key} style={{ fontSize: 13 }}>{where}: {noun} <span className="mono">{f.shared ?? 'not set'}</span>, {rate} (from {title} {s.revision.label})</p>;
               return (
                 <div key={f.key} className="stack" style={{ gap: 6 }}>
                   <Text

@@ -11,6 +11,7 @@ import { SignalChange, wayText } from '../logical/SignalChange';
 import { SentEditor } from './SentEditor';
 import { ValueRows } from './ValueRows';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 type Changing = { what: 'need'; carried?: Partial<SignalForm> } | { what: 'sent'; key: string };
 
@@ -18,7 +19,7 @@ type Changing = { what: 'need'; carried?: Partial<SignalForm> } | { what: 'sent'
 export function SignalValues({ messageId, signal: s, note = '', onClose, onReplaced }: { messageId: string; signal: Signal; /** What has just happened to it. */ note?: string; onClose: () => void; /** The need moved to a new signal. */ onReplaced: (id: string) => void }) {
   const { project: p } = useProject();
   const [changing, setChanging] = useState<Changing>();
-  const [said, setSaid] = useState(note);
+  const [said, setSaid] = useDone(note);
   const line = useRef<HTMLParagraphElement>(null);
   const box = useRef<HTMLElement>(null);
   const asker = useRef<HTMLElement | null>(null);

@@ -11,6 +11,7 @@ import { deliveriesOf as signalRows, type ValueRow } from './delivered';
 import type { ReceiverDelay } from './endToEndDelay';
 import type { Target } from './router';
 import { frameAddress, frameName } from './frames';
+import { addressWords } from './protocols';
 import { lostPathsTo, type LostPath } from './lostPaths';
 import { publishersOf, subscribersOf } from './routing';
 import { analogOf, deliveriesOf } from './shared';
@@ -124,7 +125,11 @@ export function txPorts(p: Project, c: Choice): string {
 export function frameText(p: Project, c: Choice): string {
   const bus = p.buses.find((b) => b.name === busOf(c));
   const frame = c.route?.frame ?? c.lost?.carrier.frame ?? p.realizations.find((r) => r.id === c.tx?.transmission)?.frames.find((f) => f.id === c.tx?.frameId);
-  if (frame && bus) return [...new Set([frameName(bus, frame), frameAddress(bus, frame)])].filter(Boolean).join(' · ') || frame.id;
+  if (frame && bus) {
+    const name = frameName(bus, frame), address = frameAddress(bus, frame);
+    // A word is called by its label, so the label is not said again.
+    return (addressWords(bus).isName ? name || address : [...new Set([name, address])].filter(Boolean).join(' · ')) || frame.id;
+  }
   const channel = c.route?.channel?.id ?? c.lost?.carrier.channel?.id ?? (c.tx?.channel ? c.tx.frameId : undefined);
   return channel ? `channel ${channel}` : '';
 }
@@ -172,7 +177,7 @@ export interface Link { screen: ScreenId; param?: string; target?: Target; text:
 const uidOf = (p: Project, name: string) => p.devices.find((d) => d.id === name)?.uid ?? name;
 const FIELD_TEXT: Record<string, string> = {
   rateHz: 'Required rate', min: 'Required range', resolution: 'Required resolution', type: 'Type and values', accuracy: 'Required accuracy',
-  maxRate: 'Fastest change', latencyMs: 'Source delay', endToEndMs: 'End-to-end limit',
+  maxRate: 'Fastest change', latencyMs: 'Specified delay', endToEndMs: 'End-to-end limit',
 };
 export const onSignal = (c: Choice, field: string): Link => ({ screen: 'signals', param: c.signal.id, target: { field }, text: `${FIELD_TEXT[field]} on the signal` });
 export const onLru = (p: Project, name: string, what = name): Link => ({ screen: 'devices', param: uidOf(p, name), text: `Change on ${what}` });

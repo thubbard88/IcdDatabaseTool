@@ -18,6 +18,7 @@ import { SharedEdit } from '../instances/SharedEdit';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { Panel } from '../ui';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 /** The key of the form of one need. */
 export const NEED_EDIT = 'description/need';
@@ -31,7 +32,7 @@ export function Needs({ view, revision: r, type }: { view: InstanceView; /** Abs
   const { design: d } = view;
   const [doing, setDoing] = useState<Doing>();
   const [failed, setFailed] = useState<string[]>([]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const working = r?.state !== 'released';
   const inputs = r?.inputs ?? [];
   const typeIds = r?.typeIds ?? (type ? [type.id] : []);

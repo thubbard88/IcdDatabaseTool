@@ -27,7 +27,7 @@ describe('the link of a missing item', () => {
     ['unit', NUMBER, { unit: undefined }, 'Unit'],
     ['range', NUMBER, { min: undefined, max: undefined, range: undefined }, 'Minimum'],
     ['resolution', NUMBER, { resolution: '0' }, 'Resolution'],
-    ['rate', NUMBER, { rateHz: 0 }, 'Update rate'],
+    ['rate', NUMBER, { rateHz: 0 }, 'Required rate'],
     ['values', STATE, { enumValues: undefined }, 'enumValues'],
   ].filter(([field]) => field !== 'unit') as [Field, string, Partial<Signal>, string][])('puts the focus on the %s of the signal', (field, id, x, on) => {
     const got = followed(signal(sent('CAN'), id, x), field);

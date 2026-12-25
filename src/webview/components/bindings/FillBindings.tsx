@@ -44,7 +44,7 @@ export function FillBindings({ device, listed, onSaid }: {
   return (
     <Editing>
       <div className="stack bd-fill" role="group" aria-label="Fill in bindings">
-        <div ref={buttons} className="row">{button('name', 'Name these paths...')}{button('copy', 'Copy from a like LRU')}{button('suggest', 'Suggest bindings')}</div>
+        <div ref={buttons} className="row">{button('name', 'Name by a pattern...')}{button('copy', 'Copy from a like LRU')}{button('suggest', 'Suggest bindings')}</div>
         {way && (
           <>
             <label className="field">Target
@@ -265,7 +265,7 @@ function ByPattern({ column, device, listed, onDone }: Of & { listed: Set<string
   };
   const word = useMemo(() => wordToAdd(project, column, device, pattern, listed), [project, column, device, pattern, listed]);
   return (
-    <section className="stack bd-csv" aria-label="Name these paths">
+    <section className="stack bd-csv" aria-label="Name by a pattern">
       <label className="field">Pattern<input ref={box} type="text" className="bd-in mono" value={pattern} onChange={(e) => change(e.target.value)} aria-describedby="bd-pattern-words" /></label>
       <p id="bd-pattern-words" className="muted" style={{ margin: 0 }}>{PLACEHOLDERS.map((x) => `{${x}}`).join(' ')}</p>
       {problem && <p role="alert" className="error" style={{ margin: 0 }}>{problem}</p>}

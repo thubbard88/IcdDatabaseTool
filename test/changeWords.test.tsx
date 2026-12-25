@@ -137,7 +137,7 @@ describe('shared records', () => {
     expect(text(pendingItems(edited(p, (d) => changeSource(d, sub.id, 'ICD-MSG-0203'))))).toEqual(['FCC-2: Air data 2 | source: ADC-C.AirData_Status -> ADC-R.AirData_Status']);
   });
   it('say what is set for one LRU, and what it stands over', () => {
-    expect(text(pendingItems(edited(p, (d) => setValue(d, 'ICD-PHY-0402-F1', 'address', { address: '0x190' }))))).toEqual(['ADC-C.AirData_Status on CAN-B | ID on the bus, set here: 0x18F, from the definition -> 0x190']);
+    expect(text(pendingItems(edited(p, (d) => setValue(d, 'ICD-PHY-0402-F1', 'address', { address: '0x190' }))))).toEqual(['ADC-C.AirData_Status on CAN-B | Frame ID, set here: 0x18F, from the definition -> 0x190']);
     expect(text(pendingItems(edited(p, (d) => wire(d, id(p, 'ADC-C'), 'P1', ''))))).toEqual(['ADC-C | ports › CAN1 › bus: CAN-B -> (blank)']);
   });
   it('say a release with who made it', () => {

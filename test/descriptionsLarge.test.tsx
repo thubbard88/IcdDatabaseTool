@@ -164,7 +164,7 @@ describe('duplicating', () => {
   it('opens the form of a CAN frame with its signals, each to be named or an existing one chosen', () => {
     show(described(), ADAHRS);
     const before = design();
-    fireEvent.click(port('CAN1').getAllByRole('button', { name: /^Duplicate (0x|Frame|frame)/i })[0]);
+    fireEvent.change(port('CAN1').getAllByRole('combobox', { name: /^Duplicate /i })[0], { target: { value: '*' } });
     expect(box('Frame ID').value).toBe('');
     const names = within(form()).getAllByLabelText('Name of the new signal') as HTMLInputElement[];
     expect(names.map((x) => x.value)).toEqual(names.map(() => ''));
@@ -175,13 +175,12 @@ describe('duplicating', () => {
     expect(alerts().join(' ')).not.toContain('in this frame already');
   });
 
-  it('duplicates one signal of a word that several share, and says why the word cannot be duplicated as a whole', () => {
+  it('duplicates one signal of a word that several share, and does not offer the word as a whole', () => {
     show(described(), ADAHRS);
-    const tx = port('A429-TX1');
-    const whole = tx.getByRole('button', { name: 'Duplicate label 270' }) as HTMLButtonElement;
-    expect(whole.disabled).toBe(true);
-    expect(document.getElementById(whole.getAttribute('aria-describedby')!)!.textContent).toBe('It has 2 signals, and a word is entered with one. Duplicate each signal.');
-    fireEvent.click(tx.getByRole('button', { name: 'Duplicate [Air Data Valid] of label 270' }));
+    const copy = port('A429-TX1').getByRole('combobox', { name: 'Duplicate label 270' });
+    const options = within(copy).getAllByRole('option') as HTMLOptionElement[];
+    expect(options.map((o) => o.textContent)).not.toContain('The whole frame');
+    fireEvent.change(copy, { target: { value: options.find((o) => o.textContent === '[Air Data Valid]')!.value } });
     expect([box('Label, octal').value, box('Name of the new signal').value, box(/^SDI/).value]).toEqual(['', '', '']);
     expect(box('Type').value).toBe('bool');
     set('Label, octal', '277'); set('Name of the new signal', 'Spare flag');

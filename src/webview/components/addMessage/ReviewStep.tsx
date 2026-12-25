@@ -46,7 +46,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { d
           <Panel title="Frames" note="Payload left, and whether the header has them">
             <div className="scroll-x">
               <table className="t" aria-label="Frames" style={{ minWidth: 640 }}>
-                <thead><tr><th scope="col">Frame</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Signals</th><th scope="col">Payload left</th><th scope="col">Header</th></tr></thead>
+                <thead><tr><th scope="col">Frame</th><th scope="col">Frame ID</th><th scope="col">Rate</th><th scope="col">Signals</th><th scope="col">Payload left</th><th scope="col">Header</th></tr></thead>
                 <tbody>
                   {r.frames.map((f) => {
                     const l = f.frame?.layout;

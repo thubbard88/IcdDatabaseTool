@@ -188,7 +188,7 @@ describe('a message that is gone, and is still subscribed to', () => {
 
 describe('the frame ID of a released message', () => {
   const frame = example.realizations[0].frames[0].id;
-  const type = (text: string) => { const box = screen.getByLabelText(new RegExp(`^ID on the bus of .*${frame}`)); fireEvent.change(box, { target: { value: text } }); fireEvent.blur(box); };
+  const type = (text: string) => { const box = screen.getByLabelText(new RegExp(`^Frame ID of .*${frame}`)); fireEvent.change(box, { target: { value: text } }); fireEvent.blur(box); };
   const address = (i: number) => now.project.realizations[i].frames[0].address;
   it('can be set for the one LRU, where its interface lets it', () => {
     open(example, 'messages', example.messages[0].id);

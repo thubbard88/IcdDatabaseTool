@@ -77,7 +77,6 @@ function begin(protocol = 'ARINC 429', port = 'A429-TX3', direction = 'Transmit'
   fireEvent.change(within(type).getByLabelText(/^ID of port 1/), { target: { value: port } });
   fireEvent.change(within(type).getByLabelText(/^Protocol of/), { target: { value: protocol } });
   fireEvent.change(within(type).getByLabelText(/^Direction of/), { target: { value: direction } });
-  fireEvent.click(within(type).getByRole('button', { name: 'Preview changes' }));
   fireEvent.click(within(type).getByRole('button', { name: 'Apply' }));
   press(/^Sends/);
 }

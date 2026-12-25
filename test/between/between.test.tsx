@@ -142,7 +142,7 @@ describe('J3: a sender for what a bought LRU waits for', () => {
     const at = () => within(screen.getByRole('form', { name: /^Enter what it expects on/ }));
     fireEvent.change(at().getByLabelText('Port'), { target: { value: port } });
     for (const [label, value] of [...figures, ['Name of the new signal', 'Height expected'], ['Unit, if it has one', 'ft'], ['Minimum', '0'], ['Maximum', '2000'], ['Rate (Hz)', '20'], ['Name of the new message', 'HeightIn']] as const) fireEvent.change(at().getByLabelText(label), { target: { value } });
-    fireEvent.click(at().getByRole('button', { name: /^Save (word|frame)$/ }));
+    fireEvent.click(at().getByRole('button', { name: 'Save input' }));
   };
   it.each([
     ['ARINC 429', 'A429 RX1', 'A429-RA', [['Label, octal', '164'], ['First data bit', '11'], ['Scale, per count', '0.125']]],

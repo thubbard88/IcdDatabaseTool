@@ -71,7 +71,7 @@ describe('frame layout: one selection', () => {
     expect(fact('Scale')).toBe('0.25 °C/count');
     expect(fact('Offset')).toBe('−100 °C');
     expect(fact('Can hold')).toBe('−100 to 155.75 °C');
-    expect(fact('Functional range')).toBe('−100 to 60 °C');
+    expect(fact('Required range')).toBe('−100 to 60 °C');
     expect(fact('Required resolution')).toBe('0.25 °C');
     expect(fact('Required rate')).toBe('5 Hz');
     expect(fact('Actual rate')).toBe('50 Hz');

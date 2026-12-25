@@ -109,7 +109,7 @@ describe.each(PROJECTS)('%s', (_, make) => {
     open(p, 'messages', sent.messageId);
     for (const name of [/^Edit message/, /^Change signals/, /^Delete message/, /^Put on a bus$/, /^Take off /]) expect([String(name), has('button', name)]).toEqual([String(name), true]);
     expect(main().getByText('A frame that exists is changed here, as an LRU description shows it but cannot change it.')).toBeTruthy();
-    expect(has('textbox', /^ID on the bus of /)).toBe(true);
+    expect(has('textbox', /^Frame ID of /)).toBe(true);
     const signal = p.messages.find((m) => m.id === sent.messageId)!.signalIds[0];
     open(p, 'signals');
     expect(has('button', /^Quick add/)).toBe(true);

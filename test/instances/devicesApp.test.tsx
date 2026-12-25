@@ -65,7 +65,7 @@ const description = (p: Project, target: Target) => { const out = open(p); act((
 describe('a project without interfaces', () => {
   it('has the pages of before, and a way to begin with', () => {
     open(sampleProject());
-    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'LRU descriptions' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Descriptions' }));
     expect(screen.getByRole('button', { name: 'Start with what it sends and needs' })).toBeTruthy();
     cleanup();
     open(sampleProject(), 'FCC-A');
@@ -176,7 +176,7 @@ describe('edits of one installed LRU', () => {
     const own = () => { set(/^(CAN|Frame) ID/i, '0x190'); press('Set for ADC-C'); };
     edited(own, () => expect(ids()).toEqual(['0x18F', '0x190', '0x18F']));
     own();
-    fireEvent.click(screen.getByRole('button', { name: /^Use 0x18F for/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Use specified 0x18F for/ }));
     expect(ids()).toEqual(['0x18F', '0x18F', '0x18F']);
   });
   it('assign, change and take off a source, which routing follows', () => {

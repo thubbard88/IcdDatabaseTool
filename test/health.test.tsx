@@ -90,7 +90,7 @@ describe('what each verdict takes', () => {
   it('#115: two frames with one ID fail where they are placed, until one of them has another', () => {
     const p = good();
     p.realizations[1].frames[0].address = p.realizations[0].frames[0].address;
-    expect(said(items(p, 'assignment')[0])).toEqual(['Failed', expect.stringContaining('already used by')]);
+    expect(said(items(p, 'assignment')[0])).toEqual(['Failed', expect.stringContaining('has the same frame ID')]);
     p.realizations[1].frames[0].address = '0x7ff';
     const mended = structuredClone(p);
     expect(items(mended, 'assignment')[0].verdict).toBe('Verified');

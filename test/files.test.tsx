@@ -36,11 +36,11 @@ it('starts both imports, and a cancelled one comes back here', () => {
   open();
   fireEvent.click(way('Import', 'Spreadsheet').getByRole('button', { name: 'Import spreadsheet' }));
   expect(title()).toBe('Choose a workbook or CSV files');
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
   expect(title()).toBe('Import and export');
   fireEvent.click(way('Import', 'CAN database').getByRole('button', { name: 'Import DBC' }));
   expect(title()).toMatch(/DBC/);
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
   expect(title()).toBe('Import and export');
 });
 

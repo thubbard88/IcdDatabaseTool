@@ -220,7 +220,7 @@ describe('what stops an import', () => {
     const other = forged(pack, (x) => { x.content.signals[0].unit = 'furlong'; });
     expect(refused(fits(customer(), pack).p, other)).toMatch(/conflict: .*another "Unit"/);
     const named = projectOf({ ...design(customer()), signals: [{ ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', rateHz: 1 }] });
-    expect(refused(named, pack)).toMatch(/^conflict: .*another signal of that name, which differs in "Update rate"\..*$/);
+    expect(refused(named, pack)).toMatch(/^conflict: .*another signal of that name, which differs in "Required rate"\..*$/);
   });
   it('is hardware or a bus type that differs, while more ports do not matter', () => {
     const { p } = fits(customer(), pack);
