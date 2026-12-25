@@ -271,7 +271,7 @@ function constraintOf(p: Project, r: ReceiverDelay, options: Option[]): string {
   const fixed = (r.specifiedMs ?? 0) + r.frameMs;
   const sender = list(sendersOf(p, r.path.realization)) || 'the publisher';
   const over = (ms: number) => (ms > limit ? `more than the limit of ${limit} ms` : `the whole limit of ${limit} ms, with nothing left for ${r.receiver} to read it`);
-  if (fixed >= limit) return `The specified delay of ${signal.name}, ${plain(r.specifiedMs ?? 0)} ms, and the transmission, ${plain(r.frameMs)} ms, take ${over(fixed)}. No receiver, frame rate or frame ID can change that. ${sender} would have to be ready sooner, which is another specification.`;
+  if (fixed >= limit) return `The specified delay of ${signal.name}, ${plain(r.specifiedMs ?? 0)} ms, and the Transmission Time, ${plain(r.frameMs)} ms, take ${over(fixed)}. No receiver, frame rate or frame ID can change that. ${sender} would have to be ready sooner, which is another specification.`;
   const toBus = (r.specifiedMs ?? 0) + r.busMs!.worst;
   if (toBus >= limit) return `The specified delay and the time on the bus take ${plain(toBus)} ms${r.byEstimate ? ' by estimate' : ''}, ${over(toBus)}. ${r.byEstimate ? `The wait for the bus is not proven. ${bound.status === 'unknown' ? bound.reason : ''}` : `The wait for ${bus.name} would have to be shorter.`}`.trim();
   return `The specified delay and the time on the bus take ${plain(toBus)} of ${limit} ms, which leaves ${plain(limit - toBus)} ms for ${r.receiver}. No standard rate reads that quickly.`;

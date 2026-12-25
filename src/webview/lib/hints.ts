@@ -39,11 +39,6 @@ export const HINTS = {
     text: 'The share of each second the bus spends sending. For every frame routed here it takes the time its bits need on the wire, overhead included, times its rate, and adds them up. On FlexRay it is the share of static slots in use instead.',
     more: 'It rests on payload sizes, rates and those settings above whose hint names the load. Settings that are only recorded, and Provisional, have no effect on it.',
   },
-  suggestNames: {
-    title: 'Suggest names',
-    text: 'Fills the empty Software variable, Type and Simulation signal boxes. It never changes a box with text in it, and leaves Requirement to you. Nothing is stored until you press Apply.',
-    more: 'The LRU that sends the signal and the name of the signal make the variable: for ADC-1, adc_out.airspeed_kt in ADC-1 itself and adc_in.airspeed_kt in every receiver. A number is added if the LRU already uses that name. The type follows the signal type. All LRUs share one simulation name: the first one already in these boxes, or else one such as sim/adc1/airspeed_kt.',
-  },
   specification: {
     title: 'Specification',
     text: 'What every message and bus that carries this signal has to deliver.',

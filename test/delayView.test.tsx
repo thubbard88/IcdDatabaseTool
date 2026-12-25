@@ -221,7 +221,7 @@ describe('receiver delays on Timing', () => {
     const [, method, specified, access, frame, receive, rebuild, nominal, slowest, margin, status, nominalError, worstError] = cells;
     expect(`${fact('Sampling method')}${fact('Receiver rate')}`).toBe(method);
     expect([fact('Specified delay'), fact('Wait for the bus'), fact('Receiver sampling wait'), fact('Reconstruction delay')]).toEqual([specified, access, receive, rebuild]);
-    expect(inPanel().getAllByText('Transmission', { selector: '.dl-detail dt' })[0].nextElementSibling!.textContent).toBe(frame);
+    expect(inPanel().getAllByText('Transmission Time', { selector: '.dl-detail dt' })[0].nextElementSibling!.textContent).toBe(frame);
     expect(fact('Nominal modelled delay')).toBe(nominal);
     expect(slowest).toBe(`${fact('Slowest modelled delay')} of 20`);
     expect(fact('Margin')).toBe(margin);

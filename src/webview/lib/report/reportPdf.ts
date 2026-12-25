@@ -301,7 +301,8 @@ function explanation(f: Flow, e: Explanation, rows: Map<string, Row>): void {
     rows: [
       term(TERMS.specified.label, 'specified', both((x) => `Stated for the signal. The wait for the next transmission is inside it: the frame is sent every ${period(x.frameHz!)}`)),
       term(TERMS.access.label, 'access', both((x) => x.busBasis)),
-      term(TERMS.frame.label, 'frame', e.transmission ?? ''),
+      // One value: nominal and slowest are the same for a frame.
+      { cells: [[{ text: TERMS.frame.label, bold: true }, small(e.transmission ?? '')], ...[c, ...(next ? [next] : [])].flatMap((x): Cell[] => [{ text: partText(x.parts.frame, 'worst'), span: 2 }, ''])] },
       term(TERMS.receive.label, 'receive', both((x) => (x.receiverHz ? `Half a sample period, or a whole one. Period: ${period(x.receiverHz)}` : 'The receiver has no sampling rate, so this is unknown, not zero'))),
       term(TERMS.method.label, 'method', both((x) => x.method)),
       processing,
@@ -395,7 +396,7 @@ const candidateMinimum = (x: ReceiverSummary) => (x.candidate ? minimum(x.candid
 function basis(f: Flow, r: Report): void {
   f.heading('Calculation basis and limits', { then: 60 });
   for (const text of [
-    'Slowest = D + wait for the bus + transmission + Tr + k × (Tf + Tr). Nominal = D + transmission + Tr / 2 + k × the larger of Tf and Tr. Margin = end-to-end limit − slowest, where there is a limit. D is the specified delay: the longest time from a new value in the publisher until its message is in the output buffer. The wait for the next transmission is inside it, so a frame has to be sent at least every D ms. Tf is the frame period, Tr the sample period of the receiver, both in ms, and k the delay coefficient of the sampling method. Frames and readings are not in step, so two values the receiver uses can be Tf + Tr apart.',
+    'Slowest = D + wait for the bus + Transmission Time + Tr + k × (Tf + Tr). Nominal = D + Transmission Time + Tr / 2 + k × the larger of Tf and Tr. Margin = end-to-end limit − slowest, where there is a limit. D is the specified delay: the longest time from a new value in the publisher until its message is in the output buffer. The wait for the next transmission is inside it, so a frame has to be sent at least every D ms. Tf is the frame period, Tr the sample period of the receiver, both in ms, and k the delay coefficient of the sampling method. Frames and readings are not in step, so two values the receiver uses can be Tf + Tr apart.',
     'Nominal figures assume a uniformly random phase between publisher and receiver, and a free bus. Their sum is an output of this model, not a measured average.',
     'A proven bound holds while the bus has no errors, every node sends its most urgent frame first, every frame on the bus is in this project, and none is sent more often than its rate and jitter say. A frame that is sent again after an error takes longer. The report supports a review. It does not replace one, and the tool that made it is not qualified.',
     'Where the bus time is an estimate, a frame that repeats while another waits can make the real delay longer than the slowest figure here. An overloaded bus gives no finite delay and no finite margin.',

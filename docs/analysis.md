@@ -72,7 +72,9 @@ Bus types that a project defines itself follow what is entered for them, and hav
 
 ## End-to-end delay and margin
 
-Slowest = D + longest time on the bus + Tr + k × (Tf + Tr). Nominal = D + length of the frame + Tr / 2 + k × max(Tf, Tr). Margin = limit − slowest.
+Slowest = D + wait for the bus + Transmission Time + Tr + k × (Tf + Tr). Nominal = D + Transmission Time + Tr / 2 + k × max(Tf, Tr). Margin = limit − slowest.
+
+Transmission Time is the frame's bits divided by the bit rate. It has one value, the same nominal and slowest.
 
 D is the specified delay of the signal, entered and not worked out; it covers everything in the publisher, also the wait for the next transmission. Tf is the frame period, Tr the period in which the receiver reads, and k the delay of the sampling method in samples: 0 for a hold, 1 for interpolation.
 

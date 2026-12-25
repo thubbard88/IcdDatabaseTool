@@ -41,8 +41,8 @@ describe('Timing screen', () => {
 
   it('shows paths, the breakdown and a rate to try', () => {
     setup();
-    expect(screen.getByRole('row', { name: /^Transmission/ }).textContent).toContain('0.27 ms');
-    fireEvent.click(screen.getByRole('button', { name: 'Transmission' }));
+    expect(screen.getByRole('row', { name: /^Transmission Time/ }).textContent).toContain('0.27 ms');
+    fireEvent.click(screen.getByRole('button', { name: 'Transmission Time' }));
     expect(screen.getByText('135 bits / 500000 bit/s = 0.27 ms')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Rate optimization' }));
     expect(screen.getByText('5 of 12 paths over their end-to-end limit')).toBeTruthy();

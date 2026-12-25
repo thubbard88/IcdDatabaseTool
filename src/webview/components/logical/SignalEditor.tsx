@@ -1,13 +1,16 @@
 import { bindingsOfSignal } from '../../lib/bindings/follow';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { clearLeftovers, deleteSignal, fixedIn, leftoverMappings, signalReferences } from '../../lib/editSignal';
-import { navigate } from '../../lib/router';
+import { navigate, useRoute } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Signal } from '../../model/types';
 import { Ask } from './Ask';
 import { SignalChange, wayText } from './SignalChange';
 import { applied, leaving } from '../../lib/openEdits';
+
+/** How the box of each linked field begins. */
+const LINKED: Record<string, string> = { latencyMs: 'Specified delay', endToEndMs: 'End-to-end limit' };
 
 /**
  * Edits, replaces or deletes a signal. Which of the first two depends on whether it is committed. `onMoved` is told where
@@ -29,10 +32,21 @@ export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', 
     asker.current?.focus();
   };
   const way = fixed ? 'replace' : 'edit';
+  // A link to the specified delay or the end-to-end limit opens the form at that box.
+  const route = useRoute();
+  const bar = useRef<HTMLDivElement>(null);
+  const wanted = route.screen === 'signals' && route.param === s.id && !s.retiredBy ? LINKED[route.target?.field ?? ''] : undefined;
+  useEffect(() => { if (wanted) setOpen(way); }, [route]);
+  useEffect(() => {
+    if (!wanted || open !== way) return;
+    const box = [...(bar.current?.querySelectorAll('label') ?? [])].find((l) => l.textContent?.startsWith(wanted))?.querySelector('input');
+    box?.scrollIntoView?.({ block: 'center' });
+    box?.focus();
+  }, [route, open]);
   const leftover = open === 'delete' ? leftoverMappings(p, s.id).length : 0;
 
   return (
-    <div className="edit-bar">
+    <div className="edit-bar" ref={bar}>
       <div className="edit-bar-head">
         <p className="secondary">
           {wayText(p, s)}

@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { DEFAULT_VIEW, arrange, catalogueRows, groupOrder, scaling, signalTrace, type View } from '../src/webview/lib/signalCatalogue';
 import { sampleProject } from '../src/webview/model/sample';
-import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
-import { named } from '../src/storage/names';
-import { fromFiles, toFiles } from './present';
+import { ProjectProvider } from '../src/webview/model/store';
 
 const p = sampleProject();
 const rows = catalogueRows(p);
@@ -175,59 +172,17 @@ describe('Signals screen', () => {
     expect(screen.getByText('No signal has the ID ICD-SIG-9999.')).toBeTruthy();
   });
 
-  it('lists every LRU\'s software variable and simulation signal, and links to the variable', () => {
+  it('shows each LRU\'s software variable and simulation signal by path, and links to the variable', () => {
     open('#/signals/ICD-SIG-0611');
-    const panel = screen.getByRole('heading', { name: 'Software variables' }).closest('section')!;
+    const panel = screen.getByRole('heading', { name: 'Signal bindings' }).closest('section')!;
     const rows = within(panel).getAllByRole('row').slice(1).map((r) => r.textContent);
     expect(rows[0]).toContain('ADC-1');
-    expect(rows[0]).toContain('Publishes');
-    expect(rows[1]).toMatch(/FCC-A.*Receives.*adc_in\.cas_kt.*float32.*SRS-FCC-0457.*sim\/adc1\/cas_kt/);
-    expect(rows.length).toBe(4); // ADC-1, FCC-A, FCC-B, EICAS
-    fireEvent.click(within(panel).getByRole('link', { name: 'adc_in.cas_kt' }));
+    expect(rows[0]).toContain('Sends');
+    expect(rows.find((r) => r!.startsWith('FCC-A'))).toMatch(/FCC-A.*Receives.*adc_in\.cas_kt.*float32.*SRS-FCC-0457.*sim\/adc1\/cas_kt/);
+    fireEvent.click(within(panel).getAllByRole('link', { name: 'adc_in.cas_kt' })[0]);
     expect(screen.getByRole('link', { name: 'Signal bindings', current: 'page' })).toBeTruthy();
     const row = screen.getByLabelText(/^Flight software for \[Calibrated Airspeed\] from ADC-1: /).closest('tr')!;
     expect(row.className).toBe('selected');
     expect(screen.getByLabelText(/^Simulation for \[Calibrated Airspeed\] from ADC-1: /).textContent).toContain('sim/adc1/cas_kt');
-  });
-
-  it('leaves the variables of every path, each with its source and path, when it changes the one it shows', () => {
-    // As it is opened: with the records that say which source is which.
-    const start = named(fromFiles(toFiles(sampleProject())));
-    const [m] = start.mappings;
-    const [can, label] = [{ ...m, subscriptionId: 'ICD-SUB-0142-0004', frameId: 'ICD-PHY-0301-F1', port: 'P1' }, { ...m, variable: 'by_a429', subscriptionId: 'ICD-SUB-0142-0004', frameId: 'ICD-PHY-0302-F1', port: 'P2' }];
-    let now: Project = start;
-    const Spy = () => { now = useProject().project; return null; };
-    window.location.hash = `#/signals/${m.signalId}`;
-    render(<ProjectProvider initial={{ ...start, mappings: [can, label, ...start.mappings.slice(1)] }}><Spy /><Shell /></ProjectProvider>);
-    const panel = screen.getByRole('heading', { name: 'Software variables' }).closest('section')!;
-    fireEvent.click(within(panel).getByRole('button', { name: 'Map variables' }));
-    fireEvent.change(screen.getByLabelText('Software variable for [Calibrated Airspeed] in FCC-A'), { target: { value: 'changed' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
-    const mine = now.mappings.filter((x) => x.signalId === m.signalId);
-    expect(mine).toHaveLength(2);
-    expect(mine).toEqual(expect.arrayContaining([{ ...can, variable: 'changed' }, label]));
-  });
-
-  it('maps software variables to the signal from its own page', () => {
-    open('#/signals/ICD-SIG-0613');
-    const panel = screen.getByRole('heading', { name: 'Software variables' }).closest('section')!;
-    expect(within(panel).getByText('0 of 4 LRUs mapped')).toBeTruthy();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Map variables' }));
-    fireEvent.change(screen.getByLabelText('Software variable for [Mach] in FCC-B'), { target: { value: 'adc_b.mach' } });
-    fireEvent.change(screen.getByLabelText('Simulation signal for [Mach] in FCC-B'), { target: { value: 'sim/adc1/mach' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
-    expect(within(panel).getByText('1 of 4 LRUs mapped')).toBeTruthy();
-    expect(within(panel).getByRole('link', { name: 'adc_b.mach' })).toBeTruthy();
-    expect(within(panel).getByText('sim/adc1/mach')).toBeTruthy();
-    // Clearing the row unmaps it; Cancel changes nothing.
-    fireEvent.click(within(panel).getByRole('button', { name: 'Map variables' }));
-    fireEvent.change(screen.getByLabelText('Software variable for [Mach] in FCC-B'), { target: { value: 'x' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Cancel' }));
-    expect(within(panel).getByRole('link', { name: 'adc_b.mach' })).toBeTruthy();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Map variables' }));
-    fireEvent.change(screen.getByLabelText('Software variable for [Mach] in FCC-B'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('Simulation signal for [Mach] in FCC-B'), { target: { value: '' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
-    expect(within(panel).getByText('0 of 4 LRUs mapped')).toBeTruthy();
   });
 });
