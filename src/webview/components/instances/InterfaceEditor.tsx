@@ -19,10 +19,12 @@ export const NEW_INTERFACE = 'interface/new';
 export const SETTING_NAMES: Record<Setting, string> = { address: 'ID on the bus and priority', rate: 'Rate and jitter', layout: 'Layout' };
 
 /** Makes an interface, or edits a working revision of one. With LRUs on it, what the edit does to them is shown before it is applied. */
-export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
+export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }: {
   view: InstanceView;
   /** Without one, a new interface is made. */
   revisionId?: string;
+  /** What a new one starts with. */
+  initial?: Partial<InterfaceContent>;
   /** Given the ID of the interface that was made or edited. */
   onDone: (id: string, said: string) => void;
   onCancel: () => void;
@@ -30,7 +32,7 @@ export function InterfaceEditor({ view, revisionId, onDone, onCancel }: {
   const { design } = view;
   const [{ content: first, title }] = useState(() => {
     const old = interfaceRevision(design, revisionId);
-    if (!old) return { content: emptyInterface(), title: 'New interface' };
+    if (!old) return { content: { ...emptyInterface(), ...initial }, title: 'New interface' };
     const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, ...content } = structuredClone(old);
     return { content: content as InterfaceContent, title: `Edit ${old.name} ${old.label}` };
   });

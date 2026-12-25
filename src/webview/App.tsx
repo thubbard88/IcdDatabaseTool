@@ -4,6 +4,7 @@ import { SharedGate } from './components/instances/SharedGate';
 import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
 import './components/review/review.css';
 import { Header } from './components/Header';
+import { ReturnBar } from './components/ReturnBar';
 import { Inspector } from './components/inspector/Inspector';
 import { PlaceBar } from './components/inspector/PlaceBar';
 import { SaveBar } from './components/SaveBar';
@@ -17,7 +18,7 @@ import { guideAt } from './lib/guided';
 import { endVisit } from './lib/intros';
 import { keepFocusInView } from './lib/focusInView';
 import { arrived } from './lib/returnSpot';
-import { belongTo, pinEntry, takeArrival, useRoute, fromLink, type Route, type Target } from './lib/router';
+import { belongTo, pinEntry, takeArrival, useReturn, useRoute, fromLink, type Route, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
 import type { Project } from './model/types';
 import { Baselines } from './screens/Baselines';
@@ -28,6 +29,7 @@ import { Changes } from './screens/Changes';
 import { Checks } from './screens/Checks';
 import { Code } from './screens/Code';
 import { Connectors } from './screens/Connectors';
+import { Descriptions } from './screens/Descriptions';
 import { Devices } from './screens/Devices';
 import { Health } from './screens/Health';
 import { Io } from './screens/Io';
@@ -50,7 +52,7 @@ export interface ScreenProps {
 
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
   philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Io, analog: Io,
-  connectors: Connectors, topology: Topology, routing: Routing, timing: Timing, software: Software,
+  connectors: Connectors, descriptions: Descriptions, topology: Topology, routing: Routing, timing: Timing, software: Software,
   code: Code, health: Health, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };
 
@@ -81,6 +83,9 @@ function Workbench() {
   useLayoutEffect(() => endVisit, [route.screen]);
   const finding = route.screen === 'checks' ? undefined : route.target?.finding;
   const gone = useGone(route);
+  // The bar of a finding leads back to Checks itself. A way back to anywhere else comes before it.
+  const back = useReturn();
+  const review = finding && (!back || back.route.screen === 'checks');
 
   useEffect(keepFocusInView, []);
   // After what the screen does on arrival, as it may focus the row that a link was about.
@@ -99,7 +104,7 @@ function Workbench() {
       <SaveBar><PlaceBar route={route} /></SaveBar>
       <DraftBar />
       <StartHere route={route} />
-      {finding && <BackToReview route={route} finding={finding} />}
+      {review ? <BackToReview route={route} finding={finding} /> : back && <ReturnBar {...back} />}
       <div className="work">
         <div className="work-main" id={CONTENT} tabIndex={-1}><Stopped what="This screen" of={[route, project]}>{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} />}</Stopped></div>
         <Stopped what="The properties panel" of={[route, project]}><Inspector route={route} /></Stopped>

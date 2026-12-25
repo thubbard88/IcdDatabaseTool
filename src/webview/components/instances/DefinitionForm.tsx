@@ -8,7 +8,7 @@ import { SharedEdit } from './SharedEdit';
 import { useChanged, useUnapplied } from '../Unapplied';
 
 /** What a working definition says of the message and its frames, for every LRU that sends it. Nothing changes before the preview is confirmed. */
-export function DefinitionForm({ view, revision: r, installations: n, onDone, onClose }: { view: InstanceView; revision: DefinitionRevision; installations: number; onDone: (text: string) => void; onClose: () => void }) {
+export function DefinitionForm({ view, revision: r, installations: n, arrive, onDone, onClose }: { view: InstanceView; revision: DefinitionRevision; installations: number; /** The key of the box that a link was about. */ arrive?: string; onDone: (text: string) => void; onClose: () => void }) {
   const d = view.design;
   const uid = useId();
   const [typed, setTyped] = useState<DefinitionText>(() => definitionText(d, r));
@@ -23,7 +23,7 @@ export function DefinitionForm({ view, revision: r, installations: n, onDone, on
     <div className="field frame-setting">
       <label className="field">
         <span>{label}</span>
-        <input type="text" autoComplete="off" autoFocus={first} value={value} aria-invalid={!!plan.problems[key]} aria-describedby={plan.problems[key] ? uid + key : undefined} onChange={(e) => set(e.target.value)} />
+        <input type="text" autoComplete="off" autoFocus={arrive ? key === arrive : first} value={value} aria-invalid={!!plan.problems[key]} aria-describedby={plan.problems[key] ? uid + key : undefined} onChange={(e) => set(e.target.value)} />
       </label>
       {plan.problems[key] && <span id={uid + key} className="error">{plan.problems[key]}</span>}
     </div>
