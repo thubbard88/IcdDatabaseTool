@@ -132,7 +132,7 @@ const FIELD_TEXT: Record<string, string> = {
 };
 export const onSignal = (c: Choice, field: string): Link => ({ screen: 'signals', param: c.signal.id, target: { field }, text: `${FIELD_TEXT[field]} on the signal` });
 export const onLru = (p: Project, name: string, what = name): Link => ({ screen: 'devices', param: uidOf(p, name), text: `Change on ${what}` });
-export const onSampling = (p: Project, name: string): Link => ({ ...onLru(p, name, `how ${name} reads`), target: { receiver: name } });
+export const onSampling = (p: Project, name: string): Link => ({ ...onLru(p, name), text: `Change how ${name} reads`, target: { receiver: name } });
 export function onBus(c: Choice): Link {
   const bus = busOf(c);
   return c.route?.channel ? { screen: 'analog', param: bus, text: `Open ${bus} in Analog I/O` }

@@ -2,6 +2,10 @@
 
 ## Not released yet
 
+- **Describe an LRU first.** An interface is now built in four steps: describe the LRU, install and connect it, subscribe, analyse. The first needs only the specification: no bus, no installed LRU and no receiver. Begin with **Describe an LRU** on the first page. **Use an existing description** and **Start with a signal** are beside it, and **Philosophy** shows the four steps with the screen of each (#307).
+- **The screens follow the steps**, in six workspaces: **Descriptions**, **Aircraft**, **Catalogue**, **Analysis**, **Software** and **Release**. "LRU types" and "Interfaces" are now one LRU description, and buses and connectors are one screen, **Connections**. Old addresses of screens still open the right place (#307).
+- **A receiver can be chosen only for a message that is defined and arrives at it.** On **Receives**, on the page of an installed LRU, the others stay in the list with the reason and the place to mend it. What you have already stays, and **Checks** reports it once. A spreadsheet or DBC import can leave receivers out for the same reason, and its preview names each of them and why (#307).
+- **Signal bindings can be entered on the installed LRU**, under what it sends and receives, and **Analysis › End to end** follows one signal of one LRU along one path, with what is required, specified and calculated (#307).
 - **Discretes have rows on Signal bindings**, at the LRU that sets each one and the LRU that reads it, with names for your own targets and recorders, in CSV, search, **Set aside** and the connection plan (`discretes`). A flight software variable or simulation signal of a discrete cannot be stored yet, so those cells say so and the connection is not complete. A plan with a name for a discrete is of format 3, which the reader of 0.0.29 refuses: update the programs that read it. Other plans stay at 2 (#338).
 
 ## 0.0.29

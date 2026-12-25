@@ -63,7 +63,7 @@ export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => 
         <p className="secondary" style={{ fontSize: 13 }}>
           {type ? `It gets the ${plural(type.ports.length, 'port')} of ${type.name}, none of them wired yet.`
             : types.length ? 'Without a type it starts with no ports, and what it can connect to is unknown.'
-              : 'There are no LRU types yet. It starts with no ports. Add them by attaching the LRU to a bus, then define a type from them.'}
+              : 'No part is described yet, so it starts with no ports. Better describe the LRU first, under Descriptions, and install it from there.'}
         </p>
         <div className="row">
           <button type="submit" className="btn primary">Create LRU</button>
