@@ -133,6 +133,19 @@ export function frameNames(p: Project, busName: string, examples = false): Map<s
       out.set(x.f.id, { name: `${out.get(first.f.id)!.name}_${alone ? end : busIdent(x.f.id)}`, beside: first.f.id });
     }
   }
+  // One label can be two words, told apart by their SDI. The first keeps its name, so that no name in use changes.
+  const taken = new Map<string, string | undefined>();
+  for (const f of bus ? p.realizations.filter((x) => x.bus === busName).flatMap((x) => x.frames) : []) {
+    const now = out.get(f.id);
+    if (!now) continue;
+    const sdi = wordOn(bus!, f)?.source;
+    if (taken.has(now.name) && sdi !== undefined && sdi !== taken.get(now.name)) {
+      const [, label, end] = /^(Label_[0-7]+)?(.*)$/.exec(now.name)!;
+      out.set(f.id, { ...now, name: label ? `${label}_SDI_${sdi}${end}` : `${end}_SDI_${sdi}` });
+    }
+    const { name } = out.get(f.id)!;
+    if (!taken.has(name)) taken.set(name, sdi);
+  }
   return out;
 }
 

@@ -1,16 +1,18 @@
-import type { Bus, DeviceType, PortType, Project } from '../../model/types';
+import type { Bus, DeviceType, Frame, PortType, Project } from '../../model/types';
 import { editRecords } from '../editRecords';
 import { encodingProtocols } from '../eligibility';
 import { edit } from '../instances/edit';
-import { pinInterface, publishDefinition, publishOutput, transmit, upgrade } from '../instances/installations';
+import { pinInterface, publishDefinition, publishOutput, setValue, transmit, upgrade } from '../instances/installations';
 import { nextLabel } from '../instances/labels';
 import { editInterface, reviseFrom } from '../instances/revisions';
 import { ownEffect, trialIds } from '../instances/sharedEdit';
-import { subscribe } from '../instances/subscriptions';
+import { changeSource, subscribe } from '../instances/subscriptions';
 import type { Edited, Encoding, InstalledDevice, InstalledPort, InstanceDesign, InterfaceContent, InterfaceInput, InterfaceRevision, NewId, Note } from '../instances/types';
 import { definitionRevision, deviceName, deviceOf, inputIsTaken, interfaceRevision, messageLabel } from '../instances/values';
 import { endpointsOf, transmitterFault, transmittersOn, wiringFaults } from '../ports';
-import { portFits, singleTransmitter } from '../protocols';
+import { addressesClash, addressWords, portFits, singleTransmitter } from '../protocols';
+import { frameAddress } from '../onWire';
+import { sentUnder, strapOf } from '../expected/strapped';
 import { list } from '../routing';
 import { newUnavailable, refusal } from '../subscribeGuard';
 import { acceptsMessage } from '../expected/source';
@@ -260,9 +262,21 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
 
     // The sender, on each bus.
     const sender = deviceName(d, x.from);
-    const offered = (r: InterfaceRevision | undefined) => r?.outputs.find((o) => o.definition === definition);
+    // A receiver can be strapped to an ID of its own. It is then sent under that one, a second time where it has to be.
+    const straps = [...new Set(x.to.flatMap((id) => {
+      const unit = deviceOf(d, id)!;
+      return (interfaceRevision(d, unit.interfaceRevision)?.inputs ?? []).filter((i) => i.accepts.includes(definition)).flatMap((i) => strapOf(unit, i) ?? []);
+    }))];
+    if (straps.length > 1) refuse(`${names(d, x.to)} are strapped to ${list(straps)}. Send it to each of them on its own.`);
+    const strap = addressWords(bus).isName || packingFor(p, d, definition, bus)?.frames.length !== 1 ? undefined : straps[0];
+    const elsewhere = (m: { id: string }) => strap !== undefined && sentUnder(d, m.id, strap) === false;
+    const instances = () => d.messages.filter((m) => m.publisher === x.from && m.definition === definition);
+    const again = instances().length > 0 && instances().every(elsewhere);
+    /** It needs an ID of its own on this bus. */
+    const owned = (on: Bus, packing: Encoding) => strap !== undefined && !addressesClash(on, frameAddress(on, packing.frames[0] as Frame) ?? '', strap);
+    const offered = (r: InterfaceRevision | undefined) => r?.outputs.find((o) => o.definition === definition && !instances().some((m) => m.output === o.id && elsewhere(m)));
     const described = () => offered(interfaceRevision(d, deviceOf(d, x.from)!.interfaceRevision) ?? describedBy(d, deviceOf(d, x.from)!));
-    const sent = () => { const all = d.messages.filter((m) => m.publisher === x.from && m.definition === definition); return all.find((m) => m.output !== undefined && m.output === described()?.id) ?? all[0]; };
+    const sent = () => { const all = instances().filter((m) => !elsewhere(m)); return all.find((m) => m.output !== undefined && m.output === described()?.id) ?? all[0]; };
     const fresh: Bus[] = [];
     for (const on of buses) {
       // What is there stays as it is.
@@ -272,19 +286,22 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
       const out = open(x.from, 'send', described()?.ports ?? [], on);
       const outPort = deviceOf(d, x.from)!.ports.find((y) => y.id === out)!;
       const portId = outPort.portId;
+      const own = owned(on, packing);
       const says = specify(x.from,
-        (r) => { const o = offered(r); return !!o && o.encodings.includes(packing.id) && (portId === undefined || o.ports.includes(portId)); },
+        (r) => { const o = offered(r); return !!o && o.encodings.includes(packing.id) && (portId === undefined || o.ports.includes(portId)) && (!own || o.configurable.includes('address')); },
         (c, alone) => {
-          const o = c.outputs.find((y) => y.definition === definition);
+          const o = offered(c as InterfaceRevision);
+          const configurable = [...new Set([...(o?.configurable ?? []), ...(own ? ['address' as const] : [])])];
           const more = <T,>(all: T[], y: T | undefined) => (y === undefined || all.includes(y) ? all : [...all, y]);
-          return { ...c, outputs: o ? c.outputs.map((y) => (y === o ? { ...o, ports: more(o.ports, portId), encodings: more(o.encodings, packing.id) } : y))
-            : [...c.outputs, { id: '', definition, required: alone, ports: more([], portId), encodings: [packing.id], configurable: [] }] };
+          return { ...c, outputs: o ? c.outputs.map((y) => (y === o ? { ...o, ports: more(o.ports, portId), encodings: more(o.encodings, packing.id), configurable } : y))
+            : [...c.outputs, { id: '', definition, required: alone, ports: more([], portId), encodings: [packing.id], configurable }] };
         },
-        (r, others) => `${r.name} ${r.label} sends ${title} through ${outPort.name}.${others}`);
+        (r, others) => `${r.name} ${r.label} sends ${title}${again ? ' a second time' : ''} through ${outPort.name}${own ? ', with an ID that each LRU sets' : ''}.${others}`);
       if (!sent()) { const output = says ? described()!.id : undefined; run((y, give) => (output === undefined ? publishDefinition(y, x.from, definition, give) : publishOutput(y, x.from, output, give))); }
       run((y, give) => transmit(y, sent()!.id, { bus: on.id, port: out, encodingId: packing.id }, give));
+      if (own) run((y) => setValue(y, y.realizations.at(-1)!.frames[0].id, 'address', { address: strap }));
       fresh.push(on);
-      said.does.push(`${sender} sends ${title} on ${on.name}, through ${outPort.name}.`);
+      said.does.push(`${sender} sends ${title} ${again ? 'a second time ' : ''}on ${on.name}, through ${outPort.name}${own ? `, under ${strap} for ${names(d, x.to)}` : ''}.`);
     }
     const message = sent()!;
 
@@ -294,8 +311,10 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
       const name = deviceName(d, id);
       const has = d.subscriptions.find((s) => s.device === id && s.messageId === message.id);
       if (has && !fresh.length) refuse(`${name} receives ${messageLabel(d, message)} already.`);
+      /** It reads the one under another ID, which is not meant for it. */
+      const old = has || strap === undefined ? undefined : d.subscriptions.find((s) => s.device === id && instances().some((m) => m.id === s.messageId && elsewhere(m)));
       const family = new Set(d.definitions.find((y) => y.revisions.some((r) => r.id === definition))!.revisions.map((r) => r.id));
-      const free = (i: InterfaceInput) => (has ? i.id === has.input : !inputIsTaken(d.subscriptions.filter((s) => s.device === id && s.input === i.id)));
+      const free = (i: InterfaceInput) => (has ?? old ? i.id === (has ?? old)!.input : !inputIsTaken(d.subscriptions.filter((s) => s.device === id && s.input === i.id)));
       /** By the name of the revision, or as it is the same on the wire. */
       const takes = (i: InterfaceInput) => i.accepts.includes(definition) || acceptsMessage(d, i, deviceOf(d, id), message.id);
       const reads = (r: InterfaceRevision | undefined) => r?.inputs.filter(takes) ?? [];
@@ -330,8 +349,9 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
         input = spec ? meant(interfaceRevision(d, deviceOf(d, id)!.interfaceRevision)!) : undefined;
         at.push(port.name);
       }
-      if (!has) run((y) => subscribe(y, { messageId: message.id, device: id, ...(input ? { input: input.id } : {}) }));
-      said.does.push(`${name} receives it at ${list(at)}${input && input.name !== revision.name ? `, for ${input.name}` : ''}.`);
+      if (old) run((y) => changeSource(y, old.id, message.id));
+      else if (!has) run((y) => subscribe(y, { messageId: message.id, device: id, ...(input ? { input: input.id } : {}) }));
+      said.does.push(`${name} receives it at ${list(at)}${input && input.name !== revision.name ? `, for ${input.name}` : ''}${old ? ', in place of the one it reads now' : ''}.`);
     }
     if (x.what !== 'new' && 'enter' in x.what) {
       const { clashes } = ownEffect(before, d, message.id);

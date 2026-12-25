@@ -9,6 +9,7 @@ import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
 import type { Project } from '../../model/types';
 import { alsoExpected, forSenderOnly } from '../../lib/expected/ownCopy';
+import { followText, receiversAfter, wireChanges } from '../../lib/expected/wireChanges';
 import { AlsoExpected, OWN_COPY } from './AlsoExpected';
 import { Findings } from './Findings';
 import { Touched } from './Touched';
@@ -19,10 +20,22 @@ import { Editing } from '../readOnly/Editing';
 /** How much a change of shared revisions reaches: each transmission with the load of its bus, and what comes or goes with it, where the screen does not say that itself. */
 export function SharedReach({ before, after, revisionIds, notes = [], outcome, projects }: { before: InstanceDesign; after: InstanceDesign; revisionIds: string[]; notes?: Note[]; outcome?: ReturnType<typeof useOutcome>; /** The project before and after the edit, for the list of what it touches. */ projects: { from: Project; to: Project } }) {
   const p = useMemo(() => sharedPreview(before, after, revisionIds), [before, after, revisionIds]);
+  const wire = useMemo(() => wireChanges(before, after), [before, after]);
+  const receivers = useMemo(() => receiversAfter(before, after), [before, after]);
   const busName = (id: string) => after.buses.find((b) => b.id === id)?.name ?? id;
   return (
     <>
       <p>This changes {plural(p.installations.length, 'installation')}, {plural(p.transmissions.length, 'message on a bus', 'messages on a bus')} and {plural(p.subscriptions.length, 'subscription')}.</p>
+      {wire.length > 0 && (
+        <div className="scroll-x">
+          <table className="t" aria-label="Before and after">
+            <thead><tr><th scope="col">On the wire</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+            <tbody>{wire.map((x) => <tr key={x.what + x.before + x.after}><th scope="row">{x.what}</th><td>{x.before}</td><td>{x.after}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+      {receivers.refuse.map((x) => <p key={x} className="warn">{x}</p>)}
+      {receivers.follow.length > 0 && <p>{followText(receivers.follow)}</p>}
       {p.rows.length > 0 && (
         <div className="scroll-x shared-rows">
           <table className="t" aria-label="What changes" style={{ minWidth: 560 }}>
@@ -78,12 +91,13 @@ export function SharedEdit({ view, revisionId, edit, onApplied, onCancel }: {
   const r = definitionRevision(d, revisionId) ?? interfaceRevision(d, revisionId);
   const can = !tried.problems.length;
   const expected = useMemo(() => alsoExpected(d, tried.design), [d, tried]);
+  const refuse = useMemo(() => (expected.length ? receiversAfter(d, forSenderOnly(edit)(d, trialIds()).design).refuse : []), [d, edit, expected]);
   const run = (how: typeof edit) => { const done = view.run(how); setFailed(done.problems); if (!done.problems.length) onApplied(done); };
   return (
     <section className="callout stack shared-edit" aria-label="Preview of the change" onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
       <h3 ref={head} tabIndex={-1}>Change {r?.name} {r?.label} ({r?.state})</h3>
       <Problems title="This cannot be done" problems={tried.problems} />
-      {can && <AlsoExpected cases={expected} />}
+      {can && <AlsoExpected cases={expected} refuse={refuse} />}
       {can && <SharedReach before={d} after={tried.design} revisionIds={ids} notes={tried.notes} outcome={outcome} projects={{ from: view.project, to: next }} />}
       <Problems title="Nothing was changed" problems={failed} />
       <div className="row">

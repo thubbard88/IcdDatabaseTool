@@ -38,8 +38,8 @@ export const signalProblems = (d: InstanceDesign, r: DefinitionContent): string[
   return !s ? [`${r.name} names the signal ${id}, which does not exist.`] : s.retiredBy ? [`${r.name} names the signal ${s.name}, which is retired.`] : [];
 });
 
-/** What tells a receiver that a frame is the one it waits for. */
-const LOST: ReadonlySet<string> = new Set(['frame', 'address', 'sdi']);
+/** Under another ID, label or SDI a message never gets there. */
+export const LOST: ReadonlySet<string> = new Set(['frame', 'address', 'sdi']);
 
 /** Of two with one ID the first counts, as with find. */
 const byId = <T extends { id: string }>(xs: T[]) => new Map([...xs].reverse().map((x) => [x.id, x]));

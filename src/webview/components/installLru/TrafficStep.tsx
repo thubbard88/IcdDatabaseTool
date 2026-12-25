@@ -32,11 +32,11 @@ export function TrafficStep(props: StepProps) {
             <h3 className="as-gap">Reads</h3>
             {!at.own?.inputs.length && <p className="muted">Nothing.</p>}
             <div className="as-form">
-              {at.own?.inputs.map((input) => {
+              {at.own?.inputs.flatMap((input) => {
                 const choices = sourcesFor(at, draft, sent, l, input);
                 const chosen = l.sources[input.id] ?? '';
                 const far = choices.find((c) => c.key === chosen && !c.reached);
-                return (
+                return [
                   <Pick
                     key={input.id} field={lruField(l, `source-${input.id}`)} label={`Source of ${input.name}${input.required ? '' : ', optional'}`} value={chosen} problems={problems}
                     onChange={(source) => editLru(l.id, (x) => ({ ...x, sources: { ...x.sources, [input.id]: source } }))}
@@ -44,8 +44,9 @@ export function TrafficStep(props: StepProps) {
                   >
                     <option value="">{input.required ? 'Not assigned' : 'Not used'}</option>
                     {choices.map((c) => <option key={c.key} value={c.key}>{c.text}</option>)}
-                  </Pick>
-                );
+                  </Pick>,
+                  ...(input.configurable?.includes('address') ? [<Text key={`${input.id} strap`} field={lruField(l, `strap-${input.id}`)} label={`ID it is strapped to, for ${input.name}`} placeholder="Not stated" value={l.strapped?.[input.id] ?? ''} problems={problems} onChange={(text) => editLru(l.id, (x) => ({ ...x, strapped: { ...x.strapped, [input.id]: text } }))} />] : []),
+                ];
               })}
             </div>
           </Panel>

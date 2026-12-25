@@ -7,7 +7,9 @@ import { availability } from '../../lib/eligibility';
 import { realizationsOf } from '../../lib/lookup';
 import { Receives } from '../installed/Receives';
 import { Why } from '../installed/Why';
-import { acceptsMessage } from '../../lib/expected/source';
+import { differsText } from '../../lib/expected/compare';
+import { verdictOn } from '../../lib/expected/source';
+import { LOST } from '../../lib/instances/findings';
 import { publishOutput, setValue } from '../../lib/instances/installations';
 import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, setStrapped, shownOf, sourceLabel, sourcesFor, type Needed, type Sent, type Shown } from '../../lib/instances/installed';
 import { inTurn } from '../../lib/instances/sharedEdit';
@@ -353,20 +355,24 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
         // A bus that the LRU has no port on is no fault while another path works.
         const unused = unusedBuses(project, name, s.messageId);
         const broken = failed.filter(({ r }) => !r || !unused.includes(r.bus));
+        // It arrives, and is not what the need expects: that is the state, and not that it is delivered.
+        const verdict = m && input ? verdictOn(design, input, deviceOf(design, device), m.id) : undefined;
+        const other = verdict ? [...new Set(verdict.paths.filter((x) => !x.compared.equal).map((x) => differsText(x.compared)).filter(Boolean))] : [];
+        const refused = !!verdict && !verdict.accepted;
         return (
           <tr key={s.id} role="row" data-place={`need ${s.id}`}>
             {i === 0 && first}
             <td role="cell" data-label="Source">
               {m ? <Go to="messages" param={m.id}>{source}</Go> : <span className="error">{source} (does not exist)</span>}
               {m && <span className="muted"> {definitionRevision(design, m.definition)?.label}</span>}
-              {m && input && !acceptsMessage(design, input, deviceOf(design, device), m.id) && <div className="error">This need does not accept {notAccepted(design, input, m)}</div>}
+              {m && input && refused && <div className="error">This need does not accept {notAccepted(design, input, m)}</div>}
               {i > 0 && <div className="error">A need takes one source</div>}
             </td>
             <td role="cell" data-label="State">
-              <div>{buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
+              <div>{buses.length && (refused || other.length) ? <span className={refused || verdict!.paths.some((x) => x.compared.rows.some((y) => !y.same && LOST.has(y.field))) ? 'error' : 'warn'}>Arrives on {list(buses)}, but not as expected{refused ? '' : `: ${other.join(' ')}`}</span> : buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
               {unused.map((bus) => <div key={bus} className="muted">Not used here: {name} is not on {bus}</div>)}
               {broken.map(({ r, reasons }) => (
-                <div key={r?.id ?? ''} className="warn">Unavailable{r ? ` on ${r.bus}` : ''}:<Why project={project} lru={name} reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
+                <div key={r?.id ?? ''} className="warn">{r && buses.includes(r.bus) && reasons.every((x) => x.kind === 'revision') ? '' : `Unavailable${r ? ` on ${r.bus}` : ''}:`}<Why project={project} lru={name} reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
               ))}
             </td>
             <td role="cell">

@@ -7,7 +7,7 @@ import type { Finding } from './checks';
 import { deviceNameProblem, freePlace } from './deviceEdit';
 import { addressProblem, addressTwins, frameAddress, parseAddress } from './frames';
 import { unstage, wireProblem, withStaged, type StagedEdit } from './guided/hardware';
-import { encodingProtocols } from './eligibility';
+import { asBus, encodingProtocols } from './eligibility';
 import { wirePort } from './interfaces';
 import { busProtocols, defaultsOf, valueOf } from './protocols';
 import { effectOf, type Effect } from './guided/review';
@@ -19,7 +19,7 @@ import type { DefinitionRevision, Edited, Encoding, InstanceDesign, InterfaceInp
 import { permits } from './instances/inputPorts';
 import { definitionRevision, deviceName, inputsOf, interfaceRevision, messageLabel } from './instances/values';
 import { endpointsOf, transmittersOn } from './ports';
-import { sharesName, sourceLabel } from './instances/installed';
+import { setStrapped, sharesName, sourceLabel } from './instances/installed';
 import { arrivalAt, sourceText, triedOut, wiresFor, type Arrival, type WireOffer } from './routeCause';
 import { addressWords, carriesFrames, portFits } from './protocols';
 import { list } from './routing';
@@ -61,6 +61,8 @@ export interface LruForm {
   sends: Record<string, SendForm>;
   /** What each input reads, by InterfaceInput.id: a message, or an output of an LRU of this draft. See `ownSource`. */
   sources: Record<string, string>;
+  /** The ID that it is strapped to, by InterfaceInput.id. */
+  strapped?: Record<string, string>;
 }
 export interface InstallDraft {
   /** InterfaceRevision.id */
@@ -577,6 +579,11 @@ const wireProblems = (at: Setup, x: InstallDraft): Problem[] => x.lrus.flatMap((
 });
 const sendProblems = (at: Setup, x: InstallDraft): Problem[] => sentBy(at, x).flatMap((s) => s.frames.flatMap((f) => (f.problem ? [{ field: lruField(s.lru, f.key), text: `${s.lru.name.trim()}: ${f.problem}` }] : [])));
 
+const strapProblems = (at: Setup, x: InstallDraft): Problem[] => x.lrus.flatMap((l) => {
+  const bus = at.p.buses.find((b) => Object.values(l.wires).includes(b.id ?? '') && !addressWords(b).isName) ?? asBus('CAN');
+  return (at.own?.inputs ?? []).flatMap((i) => { const text = l.strapped?.[i.id]?.trim(); const why = text && addressProblem(bus, text); return why ? [{ field: lruField(l, `strap-${i.id}`), text: why }] : []; });
+});
+
 function stagedProblems(p: Project, x: InstallDraft): Problem[] {
   const edits = stagedEdits(x);
   return withStaged(p, edits).problems.map(({ index, text }) => { const e = edits[index]; return { ...(e.kind === 'bus' ? { field: busField(e.uid!) } : {}), text }; });
@@ -588,7 +595,7 @@ export function installProblems(p: Project, x: InstallDraft): Record<1 | 2 | 3, 
   // A new bus that cannot be made would make every port on it wrong for that reason.
   const made = stagedProblems(p, x);
   const two = one.length ? [] : made.length ? made : wireProblems(at, x);
-  return { 1: one, 2: two, 3: one.length || two.length ? [] : sendProblems(at, x) };
+  return { 1: one, 2: two, 3: one.length || two.length ? [] : [...sendProblems(at, x), ...strapProblems(at, x)] };
 }
 
 function inputs(p: Project, x: InstallDraft, step: StepId): Record<string, string> {
@@ -641,6 +648,8 @@ export function installAll(at: Setup, x: InstallDraft, newId: NewId, also?: Retu
     if (isSent(l, o)) for (const key of sendOf(l, o.id).readers) { const [device, input] = key.split(' '); run((d) => subscribe(d, { messageId: messageOf(l.id, o.id), device, ...(input ? { input } : {}) })); }
   }
   for (const l of x.lrus) for (const i of at.own?.inputs ?? []) {
+    const strap = l.strapped?.[i.id]?.trim();
+    if (strap && i.configurable?.includes('address')) run((d) => setStrapped(d, l.id, i.id, strap));
     const [source, output] = (l.sources[i.id] ?? '').split(' ');
     if (source) run((d) => subscribe(d, { messageId: output ? messageOf(source, output) : source, device: l.id, input: i.id }));
   }

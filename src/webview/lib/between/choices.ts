@@ -4,6 +4,7 @@ import { definitionRevision, deviceName, deviceOf, inputIsTaken, interfaceRevisi
 import { expectedText } from '../expected/carriers';
 import { acceptsDefinition } from '../expected/source';
 import { keptDesign } from '../../../storage/records';
+import { sentUnder, strapOf } from '../expected/strapped';
 import { usesInstances } from '../instances/shown';
 import { carriesFrames, packingStyle } from '../protocols';
 import { describedBy, packingFor, portFor, type Way } from './plan';
@@ -41,7 +42,12 @@ export const entersOn = (bus: Bus | undefined): 'word' | 'frame' | undefined =>
 /** Inputs of an LRU that wait for a source, each with the definitions they take. */
 const waiting = (d: InstanceDesign, id: string) => {
   const x = deviceOf(d, id);
-  return (x && specOf(d, x)?.inputs.filter((i) => !inputIsTaken(d.subscriptions.filter((s) => s.device === id && s.input === i.id)))) ?? [];
+  return (x && specOf(d, x)?.inputs.filter((i) => {
+    const sources = d.subscriptions.filter((s) => s.device === id && s.input === i.id);
+    const strap = strapOf(x, i);
+    // What comes under another ID than its own is not what it waits for.
+    return !inputIsTaken(sources) || (strap !== undefined && sources.every((s) => sentUnder(d, s.messageId, strap) === false));
+  })) ?? [];
 };
 
 /** What an LRU describes that it sends, and what it sends without that. */

@@ -2,7 +2,9 @@ import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, New
 import { edit } from '../instances/edit';
 import { addDefinition } from '../instances/revisions';
 import { canonical } from '../sha256';
+import { deviceName } from '../instances/values';
 import { titled } from './title';
+import { copyName } from './wireChanges';
 
 /**
  * A working definition can be what one unit sends and what another expects. An edit that is meant for the sender then
@@ -32,7 +34,9 @@ const contentOf = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, or
 /** Gives those who send it a definition with the change, and leaves the one that others expect as it was. */
 function apart(d: InstanceDesign, x: AlsoExpected, newId: NewId): Edited {
   const content = contentOf(x.after);
-  const made = addDefinition(d, { ...content, encodings: content.encodings.map((e) => ({ ...e, id: '', frames: e.frames.map((f) => ({ ...f, id: '' })) })) }, x.after.label, newId);
+  const senders = [...new Set(d.messages.filter((m) => m.definition === x.before.id && m.publisher).map((m) => deviceName(d, m.publisher!)))];
+  const by = d.interfaces.flatMap((y) => y.revisions).find((y) => y.outputs.some((o) => o.definition === x.before.id));
+  const made = addDefinition(d, { ...content, name: copyName(d, x.after, senders.length === 1 ? senders[0] : by ? titled(d, by) : ''), encodings: content.encodings.map((e) => ({ ...e, id: '', frames: e.frames.map((f) => ({ ...f, id: '' })) })) }, x.after.label, newId);
   if (made.problems.length) return made;
   const copy = made.design.definitions.at(-1)!.revisions[0];
   const ids = new Map(x.after.encodings.flatMap((e, i) => [[e.id, copy.encodings[i].id] as const, ...e.frames.map((f, k) => [f.id, copy.encodings[i].frames[k].id] as const)]));
