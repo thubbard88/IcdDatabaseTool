@@ -78,7 +78,7 @@ export function OneTypePanel({ draft, onClose }: { draft: TypeDraft; onClose: ()
   );
 }
 
-function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void }) {
+export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; onClose: () => void; /** Told the type that was applied, before the form closes. */ onApplied?: (id: string) => void }) {
   const { project, update } = useProject();
   const before = project.deviceTypes?.find((t) => t.id === draft.type.id);
   const [head, setHead] = useState(draft.type);
@@ -126,7 +126,7 @@ function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void 
             {impact.installations.map((x) => <li key={x.device}><strong style={{ fontWeight: 600 }}>{x.device}</strong>: {x.notes.length ? x.notes.join(' ') : 'its wiring still fits.'}</li>)}
           </ul>
           <RouteChanges changes={forDevice ? routeChanges(project, result(project)) : impact.routes} />
-          <button type="button" className="btn primary" style={{ marginTop: 10 }} onClick={() => { update(result); onClose(); }}>
+          <button type="button" className="btn primary" style={{ marginTop: 10 }} onClick={() => { update(result); onApplied?.(type.id); onClose(); }}>
             {impact.installations.length ? `Apply to ${plural(impact.installations.length, 'LRU')}` : 'Apply'}
           </button>
         </div>
