@@ -1,9 +1,9 @@
 import { recordsBehind } from '../../../storage/records';
 import type { Device, Project } from '../../model/types';
 import { pathsTo, sendsBy, sentBy, takesBy } from '../connections';
-import { realizationsOf } from '../lookup';
+import { devicesWith, realizationsOf } from '../lookup';
 import { once } from '../once';
-import { endpointsOf, portLabel, receives, sends, wiringFaults } from '../ports';
+import { endpointsOf, portLabel, receives, sends, wiringFaults, type Endpoint } from '../ports';
 import { withBusTypes } from '../protocols';
 import { carriersOf, portId } from './resolve/routes';
 import { idOf, keyOf, valuesOfDevice, type Value } from './resolve/values';
@@ -147,14 +147,14 @@ export interface NameRecord {
   target?: string;
 }
 
-/** A path that would be there, did the port of the LRU fit the bus. It is no row. */
+/** A path that would be there, did the ports at both ends fit the bus. It is no row. */
 export interface Missing {
   frameId: string;
   bus: string;
   /** As in SignalPath, but also for a value that is sent. */
   port: string;
   portName: string;
-  /** Why the port does not fit, as Checks says it. */
+  /** Why the port at fault does not fit, as Checks says it: this one, or that of the publisher at the other end. */
   reason: string;
 }
 
@@ -174,23 +174,30 @@ export type Place =
   | { at: 'unassigned'; choices: SignalPath[] };
 
 /**
- * The frames with a value that only the wiring of its LRU keeps from being paths of it. A port that may not take the
- * message by design is no such fault: its direction, what its interface lets in, a port or path that is chosen.
+ * The frames with a value that only the wiring keeps from being paths of it: that of a port of its LRU, or for a value
+ * that is received that of the publisher at the other end. Both ends have a port on the bus. A port that may not take
+ * part by design is no such fault: its direction, what its interface lets in, a port or path that is chosen.
  */
 function missingOf(p: Project, v: Value, paths: SignalPath[]): (Missing & { transmission: string })[] {
   const sent = v.subscription === undefined;
-  const ports = endpointsOf(p, v.device);
-  return v.messages.flatMap(({ id }) => realizationsOf(p, id)).flatMap((r) => {
+  const faultsOf = (e: Endpoint) => (e.missing ? [`${portLabel(e)} refers to a port its LRU type does not have.`] : wiringFaults(p, e, e.bus));
+  return v.messages.flatMap(({ id }) => realizationsOf(p, id).flatMap((r) => {
     const frames = carriersOf(p, r).filter((c) => c.signals.includes(v.signal.id));
     if (!frames.length) return [];
-    return ports.filter((e) => e.bus === r.bus && (sent ? sends(e) && sendsBy(p, v.device, e, r) : receives(e) && takesBy(p, v.device, e, r))).flatMap((e) => {
-      const faults = e.missing ? [`${portLabel(e)} refers to a port its LRU type does not have.`] : wiringFaults(p, e, e.bus);
+    const own = endpointsOf(p, v.device).filter((e) => e.bus === r.bus && (sent ? sends(e) && sendsBy(p, v.device, e, r) : receives(e) && takesBy(p, v.device, e, r)));
+    // What a sender sends is its own frame, whoever can take it.
+    const others = sent ? [] : devicesWith(p, id, 'P').flatMap((d) => endpointsOf(p, d).filter((e) => e.bus === r.bus && sends(e) && sendsBy(p, d, e, r))).map(faultsOf);
+    if (!sent && !others.length) return [];
+    // One publisher's port that is in order brings the frame.
+    const theirs = others.every((x) => x.length) ? others.flat() : [];
+    return own.flatMap((e) => {
+      const faults = [...faultsOf(e), ...theirs];
       if (!faults.length) return [];
       const port = portId(p, e);
       return frames.filter((c) => !paths.some((x) => x.frameId === c.id && (sent || x.port === port)))
-        .map((c) => ({ frameId: c.id, bus: r.bus, port, portName: e.name, reason: faults.join(' '), transmission: r.id }));
+        .map((c) => ({ frameId: c.id, bus: r.bus, port, portName: e.name, reason: [...new Set(faults)].join(' '), transmission: r.id }));
     });
-  });
+  }));
 }
 
 /**

@@ -175,7 +175,7 @@ describe('a path that a fault in the wiring takes away', () => {
     const record = { device: FCCA, signalId: CAS, subscriptionId: sub(p), target: HIL };
     const place = placeOf(q, record);
     expect(place).toMatchObject({ at: 'several', choices: [{ frameId: 'ICD-PHY-0009-F1' }], missing: [{ frameId: F(1), bus: 'CAN-A', port: 'P1', portName: 'CAN1' }] });
-    expect(place.at === 'several' && place.missing![0].reason).toBe('FCC-A CAN1 is CAN 2.0, but CAN-A is CAN FD.');
+    expect(place.at === 'several' && place.missing![0].reason).toBe('FCC-A CAN1 is CAN 2.0, but CAN-A is CAN FD. ADAHRS-L CAN1 is CAN 2.0, but CAN-A is CAN FD.');
     // What is sent is read the same way.
     expect(placeOf(q, { device: ADL, signalId: CAS, target: HIL })).toMatchObject({ at: 'several', missing: [{ frameId: F(1) }] });
     // A record that says where it belongs, or that it belongs nowhere, is read as before.
@@ -184,6 +184,19 @@ describe('a path that a fault in the wiring takes away', () => {
     // The transmission that an observer names decides between them.
     expect(placeOf(q, { ...record, via: 'ICD-PHY-0009' })).toMatchObject({ at: 'path' });
     expect(placeOf(q, { ...record, via: 'ICD-PHY-0001' })).toMatchObject({ at: 'none', missing: [{ bus: 'CAN-A' }] });
+  });
+
+  it('counts a path that only the port of the publisher takes away', () => {
+    const p = andElsewhere(airData());
+    const q = classic(p, ['ADAHRS-L']);
+    const place = placeOf(q, { device: FCCA, signalId: CAS, subscriptionId: sub(p), target: HIL });
+    expect(place).toMatchObject({ at: 'several', choices: [{ bus: 'CAN-B' }], missing: [{ bus: 'CAN-A', portName: 'CAN1' }] });
+    expect(place.at === 'several' && place.missing![0].reason).toBe('ADAHRS-L CAN1 is CAN 2.0, but CAN-A is CAN FD.');
+  });
+
+  it('leaves the name of a sender in its place when only a port of a receiver is wrong', () => {
+    const q = classic(airData(), ['FCC-A']);
+    expect(placeOf(q, { device: ADL, signalId: CAS, target: HIL })).toMatchObject({ at: 'path', path: { bus: 'CAN-A' } });
   });
 
   it('counts a second port that does not fit', () => {
