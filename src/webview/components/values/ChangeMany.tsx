@@ -18,7 +18,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
   const [value, setValue] = useState('');
   const [off, setOff] = useState<string[]>([]);
   const [reviewing, setReviewing] = useState(false);
-  useUnapplied('many', 'Change several signals', useChanged([key, value, off]));
+  useUnapplied('many', 'Set rate or delay of several signals', useChanged([key, value, off]));
   const ids = useMemo(() => signals.map((s) => s.id).filter((id) => !off.includes(id)), [signals, off]);
   const change = useMemo(() => changeMany(p, ids, key, value), [p, ids, key, value]);
   const attention = useMemo(() => (reviewing ? manyAttention(p, ids, key, value) : []), [reviewing, p, ids, key, value]);
@@ -29,7 +29,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
   const set = (act: () => void) => { act(); setReviewing(false); };
   return (
     <form
-      className="values many" aria-label="Change several signals" noValidate onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      className="values many" aria-label="Set rate or delay of several signals" noValidate onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       onSubmit={(e) => {
         e.preventDefault();
         if (change.problem || !doing.length) return;
@@ -37,7 +37,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
         edit((q) => changeMany(q, ids, key, value).project, () => onDone(`${label} needed is now ${value.trim()} ${unit} for ${list(doing.map((r) => r.name))}.${replaced.length ? ` New signals: ${list(replaced.map((r) => r.newId!))}.` : ''} What each bus sends is unchanged.`));
       }}
     >
-      <h3>Change several signals in {calledWithSource(p, message)}</h3>
+      <h3>Set rate or delay of several signals in {calledWithSource(p, message)}</h3>
       <p className="secondary">This changes the logical layer: what the signals need, in every message that holds them. The rate each bus sends at is set apart, under Edit on a signal.</p>
       <Editing><div className="values-fields">
         <label className="field">

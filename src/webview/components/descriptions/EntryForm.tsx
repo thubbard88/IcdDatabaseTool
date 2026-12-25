@@ -170,7 +170,7 @@ export function EntryForm({ view, place, copy, edits, onAdded, onClose, within, 
         </p>
       )}
       <div className="row">
-        <Editing><button type="submit" className="btn primary" disabled={within?.blocked}>{within?.save ?? save ?? `Save ${about}`}</button>
+        <Editing><button type="submit" className="btn primary" disabled={within?.blocked}>{within?.save ?? save ?? `Save ${place.expects ? 'input' : about}`}</button>
         {!within && !save && <button type="submit" className="btn" value="another">Save and add another</button>}</Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>

@@ -37,8 +37,8 @@ it('has the same words for the values of the signal form', () => {
 });
 
 it('has the unit in the label where a form has one, and with the value on Changes', () => {
-  expect(labelWithUnit('signals', 'rateHz')).toBe('Update rate (Hz)');
-  expect(labelled(['signals', 'ICD-SIG-0611', 'rateHz'])).toEqual({ label: 'Update rate', word: { label: 'Update rate', unit: 'Hz' } });
+  expect(labelWithUnit('signals', 'rateHz')).toBe('Required rate (Hz)');
+  expect(labelled(['signals', 'ICD-SIG-0611', 'rateHz'])).toEqual({ label: 'Required rate', word: { label: 'Required rate', unit: 'Hz' } });
   expect(textOf(labelled(['signals', 'X', 'rateHz']).word, 100)).toBe('100 Hz');
   expect(textOf(labelled(['buses', 'X', 'loadLimitPct']).word, 50)).toBe('50%');
 });

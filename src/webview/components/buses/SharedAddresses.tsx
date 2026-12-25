@@ -6,12 +6,13 @@ import { list, plural } from '../../lib/routing';
 import type { Bus } from '../../model/types';
 import { Panel } from '../ui';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 /** LRUs of one kind on one bus send under the address of their definition, and a receiver cannot tell them apart. Offers each but the first one of its own. */
 export function SharedAddresses({ bus, instances }: { bus: Bus; instances: InstanceView }) {
   const { design } = instances;
   const shared = useMemo(() => sharedAddresses(design, bus.id), [design, bus.id]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const [problems, setProblems] = useState<string[]>([]);
   const { title, noun } = addressWords(bus);
   const changes = shared.flatMap((x) => x.changes).filter((c) => c.to !== undefined);

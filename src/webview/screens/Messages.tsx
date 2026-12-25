@@ -54,6 +54,7 @@ import './messages/messages.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
 import { leaving } from '../lib/openEdits';
 import { Editing } from '../components/readOnly/Editing';
+import { useDone } from '../components/useDone';
 
 const addressOf = (t?: Target) => href('messages', undefined, t);
 const hz = (n: number) => `${n} Hz`;
@@ -408,7 +409,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
   const { project: p } = useProject();
   const realizations = realizationsOf(p, message.id, true);
   const [panel, setPanel] = useState<'auto' | 'add'>();
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useDone();
   // A choice made here goes into the address, for Back and for the properties beside the page. What an address cannot name, such as
   // spare bits, is held here until another link arrives. It is checked against the project on every draw, so it cannot outlive what it names.
   const [picked, setPicked] = useState<{ from?: Target; to: string; wanted: Wanted }>();
@@ -575,7 +576,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
           {bus && carriesChannels(bus) ? <ChannelTable project={p} realizations={[real]} /> : <div className="scroll-x">
             <table className="t" aria-label={`${capital(frameWord(bus))}s on ${real.bus}`} style={{ minWidth: 640 }}>
               <thead>
-                <tr><th scope="col">{addressWords(bus).isName ? addressWords(bus).title : capital(frameWord(bus))}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
+                <tr><th scope="col">{addressWords(bus).isName ? addressWords(bus).title : capital(frameWord(bus))}</th><th scope="col">Frame ID</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
               </thead>
               <tbody>
                 {real.frames.map((f) => {

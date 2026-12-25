@@ -35,14 +35,14 @@ function airspeed(d: InstanceDesign) {
 const undescribed = (d: InstanceDesign): InstanceDesign => ({ ...d, interfaces: [], devices: d.devices.map(({ interfaceRevision: _, ...x }) => x) });
 
 describe('a rate of an installed LRU', () => {
-  it('that is taken from the description shows as inherited, and nothing is set for the LRU', () => {
+  it('that is taken from the description shows unmarked, and nothing is set for the LRU', () => {
     const d = design();
     const before = structuredClone(d);
     const [{ r, f }] = airspeed(d);
     const figure = sentFigure(d, r, f, 'rate');
     expect(figure).toEqual({ origin: 'Specified', text: `${RATE_HZ} Hz`, here: false });
     const { container } = render(<SourcedValue figure={figure} label="Rate" />);
-    expect(container.textContent).toBe('Rate 50 Hz · inherited Specified');
+    expect(container.textContent).toBe('Rate 50 Hz');
     expect(d).toEqual(before);
     expect(f.rateHz).toBeUndefined();
   });
@@ -57,7 +57,7 @@ describe('a rate of an installed LRU', () => {
     expect(requiredFigure(next.signals.find((s) => s.id === CAS)!, 'rate')).toEqual({ origin: 'Required', text: `${NEEDED_HZ} Hz` });
     expect(sentFigure(next, right.r, right.f, 'rate')).toEqual({ origin: 'Specified', text: '50 Hz', here: false });
     const { container } = render(<SourcedValue figure={sentFigure(next, l.r, l.f, 'rate')} />);
-    expect(container.textContent).toBe('25 Hz set here Configured');
+    expect(container.textContent).toBe('25 Hz set here');
   });
 
   it('keeps an unknown supplier default unknown, also where the LRU has a rate of its own', () => {
@@ -70,7 +70,7 @@ describe('a rate of an installed LRU', () => {
     const unknown = sentFigure(d, r, f, 'rate');
     expect(unknown.text).toBeUndefined();
     const { container } = render(<SourcedValue figure={unknown} />);
-    expect(container.textContent).toBe('Not stated Specified');
+    expect(container.textContent).toBe('Not stated');
     const next = done(setValue(d, f.id, 'rate', { rateHz: 25 }));
     const [l] = airspeed(next);
     expect(specifiedFigure(next, l.r, l.f, 'rate').text).toBeUndefined();

@@ -20,6 +20,7 @@ import { Ask } from './Ask';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { applied, leaving } from '../../lib/openEdits';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 type Open = 'new' | 'edit' | 'signals' | 'delete' | 'subsystems';
 
@@ -31,7 +32,10 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
   const { project: p, opening, source } = useProject();
   const edit = useEdit();
   const [shown, setShown] = useState<{ what: Open; for?: string }>();
-  const [said, setSaid] = useState('');
+  const [text, setSaid] = useDone();
+  /** The message that is open when something is said. The line goes when another is opened. */
+  const [saidAt, setSaidAt] = useState<string>();
+  const said = saidAt === m?.id ? text : '';
   const line = useRef<HTMLParagraphElement>(null);
   const asker = useRef<HTMLElement | null>(null);
   // Several LRUs can publish one of this name.
@@ -52,9 +56,10 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
     setShown(undefined);
     asker.current?.focus();
   };
-  const done = (text: string) => {
+  const done = (text: string, at?: string) => {
     setShown(undefined);
     setSaid(text);
+    setSaidAt(at);
     line.current?.focus();
   };
   const button = (what: Open, label: string, whose = '') => <button type="button" className="btn" data-ask={label} aria-expanded={open === what} onClick={(e) => toggle(what, e.currentTarget)}>{label}{whose}</button>;
@@ -81,7 +86,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
             edit((q) => addMessage(q, f), () => {
               applied('message');
               navigate('messages', id);
-              done(`Created ${f.name.trim()}. Next, use Change signals to fill it.`);
+              done(`Created ${f.name.trim()}. Next, use Change signals to fill it.`, id);
             });
           }}
         />
@@ -102,8 +107,9 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
           onDo={() => {
             edit((q) => deleteMessage(q, m.id), () => {
               // Named, so that a message picked earlier is not looked for again.
-              navigate('messages', p.messages.find((x) => x.id !== m.id)?.id);
-              done(`Deleted ${called} (${m.id}). Undo brings it back until you save.`);
+              const next = p.messages.find((x) => x.id !== m.id)?.id;
+              navigate('messages', next);
+              done(`Deleted ${called} (${m.id}). Undo brings it back until you save.`, next);
             });
           }}
         >
@@ -181,7 +187,7 @@ function MessageSignals({ message: m, called, onClose }: { message: Message; cal
   const edit = useEdit();
   const [find, setFind] = useState('');
   const [removing, setRemoving] = useState<string>();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   const asker = useRef<HTMLElement | null>(null);
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);

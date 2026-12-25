@@ -8,7 +8,7 @@ export function Ports({ type }: { type: DeviceType }) {
   return (
     <Panel title="Physical ports" note="What the hardware can do. The connector and its type are chosen on the installed LRU.">
       <div className="scroll-x">
-        <table className="t" aria-label="Physical ports" style={{ minWidth: 820 }}>
+        <table className="t" aria-label="Physical ports">
           <thead><tr><th scope="col">Port</th><th scope="col">Protocol</th><th scope="col">Direction</th><th scope="col">Speed</th><th scope="col">Electrical</th><th scope="col">Connector pins</th><th scope="col">Most messages</th><th scope="col">Shared resource</th></tr></thead>
           <tbody>
             {type.ports.length === 0 && <tr><td colSpan={8} className="muted">No ports yet.</td></tr>}

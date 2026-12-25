@@ -26,7 +26,7 @@ export function FrameAddress({ frameId }: { frameId: string }) {
   const saved = f ? frameAddress(bus, f) ?? '' : '';
   const box = useRef<HTMLInputElement>(null);
   const typed = useTyped({
-    value: saved, readOnly, box, key: `address-kept:${frameId}`, name: `ID on the bus of ${frameId}`,
+    value: saved, readOnly, box, key: `address-kept:${frameId}`, name: `Frame ID of ${frameId}`,
     apply: (text) => {
       const no = addressProblem(bus, text);
       if (no !== undefined && text.trim()) return no;
@@ -43,7 +43,7 @@ export function FrameAddress({ frameId }: { frameId: string }) {
   const text = typed.draft ?? saved;
   const problem = f && text.trim() ? addressProblem(bus, text) : undefined;
   // A value that cannot be applied is only in this box, so leaving it asks. One that can is applied as the box is left.
-  useUnapplied(`address:${frameId}`, `ID on the bus of ${frameId}`, !!problem && text !== saved);
+  useUnapplied(`address:${frameId}`, `Frame ID of ${frameId}`, !!problem && text !== saved);
   if (!r || !f) return null;
   const label = frameLabel(bus, f);
   // A stored label in doubt leaves the box empty, so it is only settled by typing one.
@@ -62,7 +62,7 @@ export function FrameAddress({ frameId }: { frameId: string }) {
     <Editing>
     <>
       <input
-        ref={box} className="mono" data-box={`address:${frameId}`} value={text} placeholder={addressWords(bus).placeholder} aria-label={`ID on the bus of ${label ? `${label}, ` : ''}${frameId}`}
+        ref={box} className="mono" data-box={`address:${frameId}`} value={text} placeholder={addressWords(bus).placeholder} aria-label={`Frame ID of ${label ? `${label}, ` : ''}${frameId}`}
         aria-invalid={!!shown} style={{ width: addressWords(bus).placeholder.length > 6 ? 140 : 110 }}
         onChange={(e) => typed.type(e.target.value)} onBlur={() => apply()} onKeyDown={(e) => e.key === 'Enter' && apply(true)}
       />

@@ -91,8 +91,7 @@ function PortBranch({ device, line }: { device: Device; line: PortLine }) {
         )}
         {partners.length > SHOWN && <button type="button" className="btn" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${partners.length} LRUs on ${end.bus}`}</button>}
         {failing.length > 0 && <p className="cx-line error">Error, listed below: a message is not delivered between {device.id} and <Named items={failing} name={(x) => x} link={lru} />.</p>}
-        {silent.length > 0 && <p className="cx-line">Also on this bus, with no message to or from {device.id}: <Named items={silent} name={(x) => x} link={lru} />.</p>}
-        {bus && !partners.length && !failing.length && !silent.length && <p className="cx-line">No other LRU is on {bus.name}.</p>}
+        {bus && !partners.length && !failing.length && <p className="cx-line">{silent.length ? `No message to or from another LRU on ${bus.name}.` : `No other LRU is on ${bus.name}.`}</p>}
       </div>
     </li>
   );

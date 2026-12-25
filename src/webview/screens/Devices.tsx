@@ -14,7 +14,6 @@ import { Rename } from '../components/Rename';
 import { useArrival } from '../components/useArrival';
 import { Installation } from '../components/instances/Installation';
 import { Receives } from '../components/installed/Receives';
-import { Owner } from '../components/installed/Owner';
 import { SendButton } from '../components/between/SendButton';
 import { Pinned } from '../components/installed/Pinned';
 import { StepOf } from '../components/workflow/StepOf';
@@ -94,12 +93,8 @@ export function Devices({ param, target }: ScreenProps) {
           open={adding} onQuick={() => leaving(() => { setLast(undefined); setAdding(!adding); }, 'device')}
           onFull={() => leaving(() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); })}
         /></Editing>
+        <Editing><button type="button" className="btn" title="Make LRUs that were entered one by one installations of one description" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button></Editing>
       </PageHead>
-      <div className="row" role="group" aria-labelledby="one-kind">
-        <span id="one-kind" className="secondary">LRUs of one kind</span>
-        <Go to="descriptions" className="btn" title="What LRUs of one kind are and send and need, described once">LRU descriptions</Go>
-        <Editing><button type="button" className="btn" title="Make LRUs that were entered one by one installations of one interface" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices' })}>Combine LRUs</button></Editing>
-      </div>
       {said}
       {adding && <NewDevice onCancel={() => setAdding(false)} onCreated={(id) => { setAdding(false); setLast({ id, made: true }); navigate('devices', id); }} />}
       <DeviceCatalogue view={view} onView={setView} selected={target?.device} />
@@ -170,7 +165,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
         <StepOf step={2} />
         <p className="mono muted" style={{ marginBottom: 6 }}>{device.uid ?? id}</p>
         <PageHead title={id} whole lede={`${device.title ? `${device.title}. ` : ''}${pinned
-          ? 'One unit in this aircraft. Each part says what it inherits from the description, what may be set here and what exists only here.'
+          ? 'One unit in this aircraft.'
           : 'What it is connected to, its ports, what it sends and receives, its power, and the hardware and software it is defined against.'}`}>
           <Editing><button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
           <button type="button" className="btn" title="Give it other hardware, and see what that does to every connection first" onClick={() => beginReplace(project, { opening, folder: source.folder }, device)}>Replace {id}</button>
@@ -236,8 +231,8 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
         }
         aside={
           <>
-            <IdentityPanel key={`identity-${id}`} device={device} owned={pinned} />
-            <Panel title="Sampling" note={pinned && <Owner by="installation" />}>
+            <IdentityPanel key={`identity-${id}`} device={device} />
+            <Panel title="Sampling">
               <Editing><div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <label className="field">
                   <span>Sampling method</span>
@@ -267,7 +262,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
               <p className="muted" style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>One setting covers the whole LRU. If several tasks read received data at different rates, enter the rate of the task that uses the signal of interest: the others are not modelled.</p>
               <div style={{ marginTop: 8, fontSize: 13 }}><Go to="timing">End-to-end delay</Go></div>
             </Panel>
-            <PowerPanel key={`power-${id}`} device={device} note={pinned && <Owner by="installation" />} />
+            <PowerPanel key={`power-${id}`} device={device} />
             <Panel title="Status">
               <KeyValue
                 rows={[

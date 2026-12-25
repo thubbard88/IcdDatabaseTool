@@ -161,7 +161,7 @@ describe('a signal that nobody has stated a need for', () => {
   });
   it('reads "Not stated" on the signal and on End to end', () => {
     show(p, 'signals', air(p).id);
-    expect(screen.getByRole('main').textContent).toMatch(/Update rate\s*Not stated/);
+    expect(screen.getByRole('main').textContent).toMatch(/Required rate\s*Not stated/);
     cleanup();
     show(p, 'endtoend' as never, 'FCC-A', { signal: air(p).id } as never);
     const row = screen.getByRole('rowheader', { name: 'Rate' }).closest('tr')!;

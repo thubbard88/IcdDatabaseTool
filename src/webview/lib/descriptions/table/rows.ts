@@ -156,6 +156,15 @@ function wordsHere(p: Project, d: InstanceDesign, place: Place): Map<string, Wor
 /** One ID however it is written. */
 const idKey = (text: string | undefined): string => { const x = text?.trim().toLowerCase() ?? ''; return x && Number.isFinite(Number(x)) ? String(Number(x)) : x; };
 
+/** The message, of those that a description sends on this port, that has a frame with each of these IDs. Empty: none has, so they are of a new one. */
+export function messageWith(p: Project, d: InstanceDesign, place: Place, outputs: { id: string; definition: string; encodings: string[] }[], ids: string[]): string {
+  const bus = benchBus(place.port);
+  return outputs.find((o) => {
+    const frames = protocolFrames(p, d, o.definition, o.encodings, place.port.protocol).map((f) => idKey(frameAddress(bus, f)));
+    return ids.every((id) => frames.includes(idKey(id)));
+  })?.id ?? '';
+}
+
 export interface Filled {
   cells: Cells;
   /** It is a flag in a word that an earlier row or the port has, which has its rate, SDI and SSM already. */

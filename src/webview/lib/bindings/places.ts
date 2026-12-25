@@ -24,7 +24,7 @@ export function placesOf(p: Project, row: ValueRow): Place[] {
       if (channel) return [{ messageId: m.id, realization }];
       return realization.frames.filter((f) => frameSignals(p, realization, f).signalIds.includes(id)).map((frame) => ({
         messageId: m.id, realization, frame, rateHz: frame.rateHz,
-        label: frame.address === undefined ? undefined : `${busByName(p, realization.bus)?.protocol === 'ARINC 429' ? 'Label' : 'Address'} ${frame.address}`,
+        label: frame.address === undefined ? undefined : `${busByName(p, realization.bus)?.protocol === 'ARINC 429' ? 'Label' : 'Frame ID'} ${frame.address}`,
         encoding: frame.layout?.fields.find((x) => x.signalId === id)?.detail,
       }));
     });

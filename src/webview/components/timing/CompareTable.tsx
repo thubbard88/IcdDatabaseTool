@@ -62,7 +62,7 @@ export function CompareTable({ cmp }: { cmp: Pick<Comparison, 'current' | 'candi
         </tbody>
         <thead><tr><th scope="col">Judged separately</th><th scope="col">Current</th><th scope="col">Candidate</th></tr></thead>
         <tbody>
-          {row('Required update rate', (s) => verdict(s.rate.ok, s.rate.text))}
+          {row('Required rate', (s) => verdict(s.rate.ok, s.rate.text))}
           {row('Rate for the specified delay', (s) => verdict(s.pace.ok, s.pace.text))}
           {row('Route', (s) => verdict(s.route.ok, s.route.text))}
           {row('Bus load', (s) => verdict(loadOk(s), loadText(s)))}

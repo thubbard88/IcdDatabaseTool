@@ -163,7 +163,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
               <option value="change">On change</option>
             </select>
           </label>
-          {form.update === 'periodic' && text('rateHz', 'Update rate (Hz)')}
+          {form.update === 'periodic' && text('rateHz', 'Required rate (Hz)')}
           {text('latencyMs', 'Specified delay (ms)', wait ? <span className="warn">{wait}</span> : DELAY_HELP)}
           {text('endToEndMs', 'End-to-end limit (ms)', 'Optional. Longest time from a new value at the publisher to its use at a receiver, the bus and the receiver included')}
           {isNumeric(form.type) && text('bandwidthHz', 'Bandwidth (Hz)')}

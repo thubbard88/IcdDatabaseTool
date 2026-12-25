@@ -191,7 +191,7 @@ function Asking({ gated, held, records, update, onRevised, onClose }: { gated: E
           {refused && held.own && (held.own.onPage
             ? <Go className="btn" to="devices" param={held.own.lru} target={{ show: 'published' }} comeBack={{ label: 'the message' }} onClick={onClose}>Set it on {held.own.lru}</Go>
             : <Editing><button type="button" className="btn" onClick={() => setOwn(held.own!)}>Set for {held.own.lru}</button></Editing>)}
-          <button type="button" className="btn" onClick={onClose}>{refused ? 'Close' : 'Do not change'}</button>
+          <button type="button" className="btn" onClick={onClose}>{refused ? 'Close' : 'Back'}</button>
         </div>
       </div>
     </dialog>

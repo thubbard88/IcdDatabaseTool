@@ -27,6 +27,7 @@ import { FrameForm } from './FrameForm';
 import { UseFor } from './UseFor';
 import { WordForm } from './WordForm';
 import { Editing as MayEdit } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 export type Section = 'overview' | 'ports' | 'sends' | 'needs' | 'revisions';
 export const SECTIONS: Section[] = ['overview', 'ports', 'sends', 'needs', 'revisions'];
@@ -50,7 +51,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
   const [asked, setAsked] = useState<Target>();
   /** The word or frame being entered. `n` makes each one a form of its own. */
   const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; keep?: EntryProps['keep']; /** One that is there, to be changed. */ was?: { name: string; output: string; encoding: string; frame: string }; n: number }>();
-  const [added, setAdded] = useState('');
+  const [added, setAdded] = useDone();
   const [using, setUsing] = useState(false);
   const [nowUsed, setNowUsed] = useState('');
   if (editPorts !== asked) {

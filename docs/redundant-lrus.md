@@ -22,7 +22,7 @@ Nothing in it is wrong. Two notes are there on purpose: FCC-1 and FCC-4 do not u
 
 Definitions and interfaces have **revisions**. A *working* revision can be edited, and the edit reaches every LRU that uses it. A *released* one never changes. To change it, make a new revision, and move LRUs to it when you decide to. A release of the project may hold working revisions: it keeps an exact copy, and says how many there are.
 
-LRUs that were installed without the description of their hardware get it on **Descriptions**: open the description and press **Use this specification for…**.
+LRUs that were installed without the description of their hardware get it on **Descriptions**: open the description and press **Use this specification for…**. What they send and read now is added to it, unless you take out the tick. A released revision stays, and the next one is made.
 
 One LRU that is there once needs none of this. Its message has a definition, but you do not have to think about it.
 
@@ -105,7 +105,7 @@ What an upgrade keeps: wiring, CAN IDs that are set for one LRU, who reads whom,
 
 There are two ways, for two different needs.
 
-**One value of one LRU**, such as its CAN ID: open its message and press **Set ID or rate for ADC-C only**, or press **Set values** on the page of ADC-C. The screens then show the value with the words "set here" and what the definition says, and **Use 0x18F** takes it back. Only what the interface allows can be set.
+**One value of one LRU**, such as its CAN ID: open its message and press **Set ID or rate for ADC-C only**, or press **Set values** on the page of ADC-C. The screens then show the value with the words "set here" and what the definition says, and **Use specified 0x18F** takes it back. Only what the interface allows can be set.
 
 **Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Upgrade LRUs**, and take the ticks off the other two. On the page of ADC-C, **Upgrade LRUs** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
 

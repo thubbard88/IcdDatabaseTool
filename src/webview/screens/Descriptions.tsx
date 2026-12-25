@@ -6,7 +6,7 @@ import { NEED_EDIT } from '../components/descriptions/Needs';
 import { ENTRY_EDIT } from '../components/descriptions/EntryForm';
 import '../components/descriptions/descriptions.css';
 import { InterfaceEditor, NEW_INTERFACE } from '../components/instances/InterfaceEditor';
-import { Ways, type Way } from '../components/descriptions/Ways';
+import { Ways, WAY_LABEL, type Way } from '../components/descriptions/Ways';
 import { TypeEditor } from '../components/interfaces/TypePanel';
 import { ImportPackage } from '../components/library/ImportPackage';
 import { Page, Panel } from '../components/ui';
@@ -19,6 +19,7 @@ import { fromLink, INTERFACE_EDIT, select, type Target } from '../lib/router';
 import { beginSheets } from '../lib/sheets/session';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
+import { useDone } from '../components/useDone';
 
 type Adding = 'choose' | Way;
 
@@ -38,7 +39,7 @@ export function Descriptions({ target }: ScreenProps) {
   const [adding, setAdding] = useState<Adding | undefined>(() => wayIn(target));
   // A link from another screen that asks for a way to add one.
   useEffect(() => { const way = wayIn(target); if (way) setAdding(way); }, [target]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   // A link from elsewhere that names a description. What is chosen on the page itself leaves the focus alone.
   // Where the section asked for is not there, as under a project with no description, the page takes the focus instead.
@@ -47,6 +48,10 @@ export function Descriptions({ target }: ScreenProps) {
   // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
   const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
   const form = useRef<HTMLDivElement>(null);
+  /** The way whose form is open. The others are not offered beside it: its Cancel closes it, and "Add a description" offers them all again. */
+  const way = adding === 'choose' ? undefined : adding;
+  // The button that was pressed for this way is gone, so the form takes the focus.
+  useEffect(() => { if (way && !form.current?.contains(document.activeElement)) form.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus(); }, [way]);
   const add = (what: Adding | undefined) => leaving(() => setAdding(what), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
   return (
     <Page>
@@ -54,25 +59,24 @@ export function Descriptions({ target }: ScreenProps) {
       <div className="desc-columns">
         <nav className="desc-list" aria-label="LRU descriptions">
           <h2>LRU descriptions</h2>
-          <DescriptionList all={all} open={adding ? undefined : x} onOpen={choose} />
           <button type="button" className="btn" aria-expanded={!!adding} onClick={() => add(adding ? undefined : 'choose')}>Add a description</button>
+          <DescriptionList all={all} open={adding ? undefined : x} onOpen={choose} />
         </nav>
         <div ref={page} tabIndex={-1} className="desc-main">
           {adding || !all.length ? (
             <div className="stack">
               {!all.length && <div><StepOf step={1} /><h1>LRU descriptions</h1><p className="lede">What the specification of each LRU says, entered before anything is connected. No bus and no other LRU is needed.</p></div>}
               {named && !all.length && <Gone target={target!} />}
-              <Panel title="Add a description" note="What each way brings and needs">
+              <Panel title={way ? WAY_LABEL[way] : 'Add a description'} note={way ? undefined : 'What each way brings and needs'}>
                 <div className="stack">
-                  <Ways
-                    // A second press of the way that is open goes to its form. Hiding it would take away what was come for.
-                    open={adding} onForm={(way) => (adding === way ? form.current?.querySelector<HTMLElement>('input, select, textarea')?.focus() : add(way))}
+                  {!way && <Ways
+                    onForm={add}
                     onSheets={() => leaving(() => beginSheets(view.project, { opening, folder: source.folder }, { screen: 'descriptions' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT)}
-                  />
+                  />}
                   <div ref={form} className="stack">
-                  {adding === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => setAdding(undefined)} onApplied={(id) => open({ type: id, tab: 'ports' })} />}
-                  {adding === 'interface' && <InterfaceEditor view={view} onCancel={() => setAdding(undefined)} onDone={(id, text) => open({ interface: id }, text)} />}
-                  {adding === 'package' && <ImportPackage view={view} onCancel={() => setAdding(undefined)} onDone={(id, revision, text) => open({ interface: id, revision }, text)} />}
+                  {way === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => setAdding(undefined)} onApplied={(id) => open({ type: id, tab: 'ports' })} />}
+                  {way === 'interface' && <InterfaceEditor view={view} onCancel={() => setAdding(undefined)} onDone={(id, text) => open({ interface: id }, text)} />}
+                  {way === 'package' && <ImportPackage view={view} onCancel={() => setAdding(undefined)} onDone={(id, revision, text) => open({ interface: id, revision }, text)} />}
                   </div>
                 </div>
               </Panel>

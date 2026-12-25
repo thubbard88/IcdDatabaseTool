@@ -13,8 +13,9 @@ import { ValueFrom } from './ValueFrom';
 import './instances.css';
 import { useUnapplied } from '../Unapplied';
 import { useReadOnly } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
-const WORD: Record<Setting, string> = { address: 'ID on the bus', rate: 'rate', layout: 'layout' };
+const WORD: Record<Setting, string> = { address: 'Frame ID', rate: 'rate', layout: 'layout' };
 
 /** The values that one LRU sends a message with, where it differs from the others: "Set for ADC-L". */
 export function InstallationValues({ view, messageId, onClose }: { view: InstanceView; messageId: string; onClose: () => void }) {
@@ -23,7 +24,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
   const uid = useId();
   const [typed, setTyped] = useState<OwnText>({});
   const [failed, setFailed] = useState<string[]>([]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const plan = useMemo(() => ownEdit(d, typed), [d, typed]);
   useUnapplied('installation', 'Values of this LRU', plan.differs || Object.keys(plan.problems).length > 0);
   const ready = plan.differs && !Object.keys(plan.problems).length;

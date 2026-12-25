@@ -13,8 +13,8 @@ import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import { AddPort, RemovePort, RenamePort } from './PortEdits';
 import { RouteChanges } from './RouteChanges';
-import { Owner } from '../installed/Owner';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 function carries(p: Project, id: string, bus: string): string {
   const link = p.discreteLinks.find((l) => l.bus === bus && (l.from === id || l.to === id));
@@ -39,7 +39,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
   const next = useMemo(() => (choosing === undefined ? undefined : installType(project, device.id, choosing || undefined)), [project, device.id, choosing]);
   /** The form that is open below the table, and the button that opened it. */
   const [asking, setAsking] = useState<{ what: 'add' } | { what: 'rename' | 'remove'; index: number }>();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const from = useRef<HTMLElement | null>(null);
   const add = useRef<HTMLButtonElement>(null);
   const ask = (next: typeof asking) => {
@@ -97,8 +97,8 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
         <table className="t ports" aria-label={`Interfaces of ${device.id}`} style={{ minWidth: 500 }}>
           <thead>
             <tr>
-              <th scope="col">Port{owned && <Owner by="inherited" />}</th><th scope="col">Protocol, direction, rates{owned && <Owner by="inherited" />}</th>
-              <th scope="col">Wired to{owned && <Owner by="installation" />}</th><th scope="col">Connector{owned && <Owner by="installation" />}</th><th scope="col">Carries</th><th scope="col" style={{ width: '26%' }}>{owned ? 'State' : 'Definition'}</th>
+              <th scope="col">Port</th><th scope="col">Protocol, direction, rates</th>
+              <th scope="col">Wired to</th><th scope="col">Connector</th><th scope="col">Carries</th><th scope="col">{owned ? 'State' : 'Definition'}</th>
             </tr>
           </thead>
           <tbody>
@@ -113,13 +113,13 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
               const buses = project.buses.filter((b) => !protocol || portFits(b.protocol, e.type ?? { protocol }) || b.name === e.bus);
               return (
                 <tr key={e.index ?? `type-${e.portId}`} {...(e.name === linked ? { ref: portRow, className: 'selected', tabIndex: -1 } : {})}>
-                  <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}{owned && !e.type && <div><Owner by="installation" /></div>}</th>
+                  <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
                   <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}
                     <div>{direction ?? <span className="muted">Direction not defined</span>}</div>
                     {e.type?.rates?.length ? <div>{ratesText(e.type.rates)}</div> : !(protocol && !carriesFrames({ protocol })) && <div className="muted">Rates not defined</div>}
                   </td>
                   <td>
-                    <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} style={{ maxWidth: 130 }} onChange={(ev) => wire(e, ev.target.value)}>
+                    <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} style={{ maxWidth: 220 }} onChange={(ev) => wire(e, ev.target.value)}>
                       <option value="">Unconnected</option>
                       {e.bus && !buses.some((b) => b.name === e.bus) && <option value={e.bus}>{e.bus} (does not exist)</option>}
                       {buses.map((b) => <option key={b.name} value={b.name} disabled={e.missing && b.name !== e.bus}>{b.name}{b.name !== e.bus && wiringFaults(project, e, b.name).length ? ' (not possible)' : ''}</option>)}

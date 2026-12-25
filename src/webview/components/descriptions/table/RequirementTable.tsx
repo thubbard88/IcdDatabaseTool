@@ -21,7 +21,7 @@ export function RequirementTable({ signalIds, onClose, onDone }: { signalIds: st
   const change = useMemo(() => changeRequirements(project, typed), [project, typed]);
   const bad = Object.keys(change.problems).length;
   useUnapplied(ENTRY_EDIT, 'Requirements', change.changed.length + bad > 0, onClose);
-  const columns: GridColumn<ReqKey>[] = REQUIREMENTS.map((x) => ({ ...x, width: WIDTH[x.key] }));
+  const columns: GridColumn<ReqKey>[] = REQUIREMENTS.map((x) => ({ ...x, width: WIDTH[x.key], wrap: x.key === 'description' }));
   const apply = () => {
     if (!update((p) => changeRequirements(p, typed).project)) return;
     applied(ENTRY_EDIT);

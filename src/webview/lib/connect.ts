@@ -1,10 +1,11 @@
-import type { Port, Project } from '../model/types';
+import type { Port, PortType, Project } from '../model/types';
 import { addBus, attachDevice, busNameProblem, portProblem } from './busEdit';
-import { wireProblem } from './guided/hardware';
+import { applyEdit, editProblem, wireProblem } from './guided/hardware';
+import { newPortOf } from './newPort';
 import { directionOf, endpointsOf, portLabel, sends, wiringFaults, type Endpoint } from './ports';
 import { carriesFrames, defaultsOf, portFits, valueOf, withSetting } from './protocols';
 import { rateText } from './protocols/read';
-import { list } from './routing';
+import { busByName, deviceById, list } from './routing';
 
 /**
  * Putting ports on a bus or link. Whether they agree is what `wireProblem` and `portProblem` say, which wiring is held to
@@ -17,6 +18,8 @@ export interface PortChoice {
   port: string;
   /** For a port whose description says no direction, on a link that takes one transmitter. */
   role?: Port['role'];
+  /** The LRU has no free port for it, so its hardware gets this one. */
+  make?: { typeId: string; port: PortType };
 }
 /** A bus that exists, or the name and protocol of a new one. */
 export type To = { bus: string } | { name: string; protocol: string };
@@ -27,6 +30,22 @@ export interface Agreement {
   reason?: string;
   /** With the ports on the bus. Only where there is no reason against it. */
   project?: Project;
+}
+
+/** The project with the ports that the hardware is to get. A name that it has already means that port. */
+export const withMade = (p: Project, ports: PortChoice[]): Project => ports.reduce((q, { make }) => {
+  const edit = make && { kind: 'port' as const, ...make };
+  return edit && !editProblem(q, edit) ? applyEdit(q, edit) : q;
+}, p);
+
+/** What the hardware of an LRU gets for a bus that no free port of it fits. Undefined where one does, or nothing is known of the hardware. */
+export function portToMake(p: Project, device: string, to: To, role?: Port['role']): PortChoice['make'] {
+  const q = 'bus' in to || busByName(p, to.name.trim()) ? p : addBus(p, to.name, to.protocol);
+  const bus = busByName(q, 'bus' in to ? to.bus : to.name.trim());
+  const d = deviceById(p, device);
+  if (!bus || !carriesFrames(bus) || !d) return undefined;
+  if (endpointsOf(q, d).some((e) => !e.bus && !wireProblem(q, role ? { ...e, role } : e, bus.name))) return undefined;
+  return newPortOf(q, device, bus, !role ? 'Bidirectional' : role === 'Transmitter' ? 'Transmit' : 'Receive');
 }
 
 /** The port as it is, or as it would be were it new. */
@@ -51,7 +70,8 @@ function newBus(p: Project, name: string, protocol: string, ends: Endpoint[]): P
   return { ...q, buses: q.buses.map((b) => (b === bus ? withSetting(b, label, rateText(rate)) : b)) };
 }
 
-export function portsAgree(p: Project, ports: PortChoice[], to: To): Agreement {
+export function portsAgree(before: Project, ports: PortChoice[], to: To): Agreement {
+  const p = withMade(before, ports);
   const refuse = (text: string): Agreement => ({ lines: [{ state: 'no', text }], reason: text });
   const found = ports.map((x) => endpointFor(p, x));
   if (found.some((e) => !e)) return refuse('Choose an LRU.');

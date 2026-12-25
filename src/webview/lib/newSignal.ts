@@ -140,7 +140,7 @@ export function formProblems(p: Project, f: SignalForm, was?: Signal): Problems 
     });
     if (f.enumValues.length && f.enumValues.every((v) => v.reserved)) add('enumValues', 'Add at least one value that is not reserved.');
   }
-  if (f.update === 'periodic') number('rateHz', 'The update rate', true);
+  if (f.update === 'periodic') number('rateHz', 'The required rate', true);
   number('latencyMs', 'The specified delay', true);
   number('endToEndMs', 'The end-to-end limit', true);
   return out;

@@ -15,6 +15,7 @@ import './instances.css';
 import { useUnapplied } from '../Unapplied';
 import { localDay } from '../../lib/day';
 import { Editing, useNoRelease } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 /** Working or released, by whom and when. */
 export function RevisionState({ revision: r }: { revision: AnyRevision }) {
@@ -56,7 +57,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
 }) {
   const [open, setOpen] = useState<Open>();
   const [failed, setFailed] = useState<string[]>([]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const [notReleased, setNotReleased] = useState<string[]>([]);
   const asker = useRef<HTMLElement | null>(null);
   const line = useRef<HTMLParagraphElement>(null);

@@ -13,7 +13,7 @@ const QUICK = 'Quick add: basics only';
 const main = () => within(screen.getByRole('main'));
 const open = (at: ScreenId) => { act(() => navigate(at)); render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>); };
 beforeEach(() => { localStorage.clear(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
-afterEach(() => { if (screen.queryByRole('button', { name: 'Cancel draft' })) fireEvent.click(screen.getByRole('button', { name: 'Cancel draft' })); vi.restoreAllMocks(); });
+afterEach(() => { if (screen.queryByRole('button', { name: 'Discard draft' })) fireEvent.click(screen.getByRole('button', { name: 'Discard draft' })); vi.restoreAllMocks(); });
 
 describe.each<[ScreenId, string, string]>([['signals', 'Add signal', 'Add a signal'], ['messages', 'Add message', 'Add a message'], ['devices', 'Add LRU', 'Add an LRU'], ['buses', 'Add bus', 'Add a bus']])('%s', (at, full, short) => {
   it('has one main button to add, and the short form beside it', () => {
@@ -44,8 +44,3 @@ it.each([['signal', 'signals'], ['message', 'messages'], ['device', 'devices'], 
   expect(currentRoute().param).toMatch(/^add\b/);
 });
 
-it('keeps the way to the descriptions apart from the add buttons', () => {
-  open('devices');
-  const row = within(main().getByRole('group', { name: 'LRUs of one kind' }));
-  expect([...row.getAllByRole('link'), ...row.getAllByRole('button')].map((b) => b.textContent)).toEqual(['LRU descriptions', 'Combine LRUs']);
-});

@@ -1,4 +1,4 @@
-import type { Bus, Device, Project } from '../model/types';
+import type { Bus, Device, PortType, Project } from '../model/types';
 import { freshId } from './addSignal';
 import { busNameProblem, isBusProtocol, settingProblem, suggestBusName } from './busEdit';
 import { isNotSet } from './busTypes';
@@ -7,8 +7,9 @@ import { NOT_SET, portKey, unstage, wireProblem, withStaged, type StagedEdit } f
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed, type Problem, type Step, type StepState } from './guided/steps';
 import { rateSetting } from './interfaces';
+import { newPortOf } from './newPort';
 import { busVariant, directionOf, endpointsOf, gaps, portLabel, receives, sends, typeOf, type Endpoint } from './ports';
-import { busProtocols, defaultsOf, delayRule, notAssessed, payloadLimit, portFits, valueOf, withBusTypes } from './protocols';
+import { busProtocols, defaultsOf, delayRule, notAssessed, payloadLimit, portFits, singleTransmitter, valueOf, withBusTypes } from './protocols';
 import { busByName, deviceById, list } from './routing';
 import { offersOn, withMessages, type Offer } from './unsent';
 import { draftId, usedIds } from './usedIds';
@@ -189,6 +190,31 @@ function withoutLost(p: Project, d: BusDraft): { draft: BusDraft; lost: Wire[] }
 }
 /** Takes a staged definition back, and with it the connections that rest on it. */
 export const takeBack = (p: Project, d: BusDraft, index: number): BusDraft => withoutLost(p, { ...d, staged: unstage(p, d.staged, index) }).draft;
+
+export type NewPort = Extract<StagedEdit, { kind: 'port' }>;
+export interface AddedPort { edit: NewPort; device: string; /** Why it cannot be made as it is. */ problem?: string }
+/** The ports that the draft adds to hardware, each at the LRU that it was asked for. */
+export function addedPorts(p: Project, d: BusDraft): AddedPort[] {
+  const { problems } = withStaged(p, d.staged);
+  return d.staged.flatMap((edit, i) => {
+    if (edit.kind !== 'port' || !edit.forBus) return [];
+    const problem = problems.find((x) => x.index === i)?.text;
+    return [{ edit, device: edit.forBus.devices[0], ...(problem ? { problem } : {}) }];
+  });
+}
+/** Gives an LRU a port for the bus, filled in from that, and wires it. On a bus with one transmitter it receives once somebody sends. */
+export function withNewPort(p: Project, d: BusDraft, device: string): BusDraft {
+  const { project, bus, ends } = connected(p, d, false);
+  const made = bus && newPortOf(project, device, bus, !singleTransmitter(bus.protocol) ? 'Bidirectional' : ends.some((e) => directionOf(e) === 'Transmit') ? 'Receive' : 'Transmit');
+  if (!made) return d;
+  return { ...d, staged: [...d.staged, { kind: 'port', ...made, forBus: { id: d.id, devices: [device] } }], wires: [...d.wires, { device, port: made.port.id }] };
+}
+/** Changes a port that the draft adds, and with its name the wires of every LRU of that hardware. */
+export function changePort(p: Project, d: BusDraft, edit: NewPort, part: Partial<PortType>): BusDraft {
+  const port = { ...edit.port, ...part };
+  const mine = new Set(hardwareOf(p, d).devices.filter((x) => x.typeId === edit.typeId).map((x) => x.id));
+  return { ...d, staged: d.staged.map((e) => (e === edit ? { ...edit, port } : e)), wires: d.wires.map((w) => (w.port === edit.port.id && mine.has(w.device) ? { ...w, port: port.id } : w)) };
+}
 
 /** Takes what another workflow made for this one. A port that it wired to this bus is one of its connections. */
 export function takeMade(d: BusDraft, edits: StagedEdit[]): BusDraft {

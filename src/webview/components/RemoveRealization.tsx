@@ -49,7 +49,7 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
             {x.channels.length > 0 && <li>{plural(x.channels.length, 'analog channel')}, with every figure stated for {x.channels.length === 1 ? 'it' : 'them'}: {list(x.channels.map((c) => `${signalById(p, c.signalId)?.name ?? c.signalId} (${c.id})`))}</li>}
             {frames.length > 0 && <li>
               {frame ? `${word[0].toUpperCase()}${word.slice(1)}` : plural(frames.length, word)}:{' '}
-              {list(frames.map((f) => `${nameOf(f)} (${[f.id, frameAddress(bus, f) ?? 'no ID on the bus'].join(', ')})`))}
+              {list(frames.map((f) => `${nameOf(f)} (${[f.id, frameAddress(bus, f) ?? 'no Frame ID'].join(', ')})`))}
             </li>}
             {r.example && <li>It is only an example, so no receiver depends on it.</li>}
             {x.lose.length > 0 && <li><strong>{list(x.lose)} will no longer receive {message}.</strong></li>}

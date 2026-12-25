@@ -126,7 +126,7 @@ describe('what does not arrive is never met', () => {
     const p = lose(withNames());
     open(href('endtoend', 'FCC-A', targetOf(left(p)[1])), p);
     noTick();
-    expect(result('Rate')[1].textContent).toMatch(/50 Hz.*Specified/);
+    expect(result('Rate')[1].textContent).toMatch(/50 Hz/);
     const row = rowOf(/^Open the path from ADAHRS-L on A429-TX3 at RX1/);
     expect(['Rate', 'Resolution'].map((x) => row.querySelector(`[data-label=${x}]`)!.textContent)).toEqual(['Not known', 'Not known']);
     expect(rowOf(/^Open the path from ADAHRS-L on CAN-A/).querySelector('[data-label=Rate]')!.textContent).toMatch(/^✓ 50 Hz/);

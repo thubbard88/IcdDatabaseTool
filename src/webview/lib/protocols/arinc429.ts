@@ -29,7 +29,7 @@ function labelOf(f: Frame): FrameId {
   const is = (label: string): FrameId => ({ name: label, text: `0${label}` });
   const label = parseLabel(named);
   if (!id) return label ? is(label) : { doubt: notLabel(named!) };
-  const ask = 'Type the right label, in octal, in ID on the bus.';
+  const ask = 'Type the right label, in octal, in Frame ID.';
   const called = named ? `This frame is called ${label ? `label ${label}` : named}, but its ID` : 'The ID of this frame';
   const n = parseAddress(id);
   // A single digit up to 7 is the same number in octal and decimal.

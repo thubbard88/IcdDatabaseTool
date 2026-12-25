@@ -13,6 +13,7 @@ import { endpointsOf, transmitterFault, transmittersOn, wiringFaults } from '../
 import { addressesClash, addressWords, portFits, singleTransmitter } from '../protocols';
 import { frameAddress } from '../onWire';
 import { sentUnder, strapOf } from '../expected/strapped';
+import { newPort } from '../newPort';
 import { list } from '../routing';
 import { newUnavailable, refusal } from '../subscribeGuard';
 import { acceptsMessage } from '../expected/source';
@@ -68,13 +69,9 @@ export interface PortWay {
   wire: boolean;
 }
 
-/** The next name after one that is there: "A429 RX2" after "A429 RX1". */
-function nextPort(taken: string[], like: string): string {
-  const [, start, end] = /^(.*?)(\d*)$/s.exec(like)!;
-  let n = end ? Number(end) + 1 : 2;
-  while (taken.some((x) => x.toLowerCase() === `${start}${n}`.toLowerCase())) n++;
-  return `${start}${n}`;
-}
+/** The port that the hardware gets where none is free. */
+const portMade = (d: InstanceDesign, device: InstalledDevice, bus: Bus, way: Way): PortType =>
+  newPort(bus, singleTransmitter(bus.protocol) ? (way === 'send' ? 'Transmit' : 'Receive') : 'Bidirectional', typeOf(d, device)?.ports ?? [], d.devices.filter((x) => x === device || (device.typeId !== undefined && x.typeId === device.typeId)).flatMap((x) => x.ports.map((y) => y.name)));
 
 /**
  * How an LRU gets at a bus: a port on it that can do this, one that can be made to do both, a free port, or a new one, in
@@ -112,9 +109,7 @@ export function portFor(p: Project, d: InstanceDesign, device: InstalledDevice, 
   const added = type?.ports.find((t) => !known.has(t.id) && t.protocol === bus.protocol && does(t, {}, way) && !device.ports.some((x) => x.portId === t.id));
   if (added) return { portId: added.id, name: added.id, turn: false, wire: true };
 
-  const alike = (type?.ports ?? []).filter((x) => x.protocol === bus.protocol);
-  const like = alike.filter((x) => x.direction !== against(way)).at(-1)?.id ?? (one ? `${bus.protocol.replace(/[^A-Za-z0-9]/g, '')} ${way === 'send' ? 'TX' : 'RX'}0` : alike.at(-1)?.id ?? `${bus.protocol.replace(/\s/g, '')}0`);
-  return { name: nextPort([...(type?.ports ?? []).map((x) => x.id), ...device.ports.map((x) => x.name)], like), turn: false, wire: true };
+  return { name: portMade(d, device, bus, way).id, turn: false, wire: true };
 }
 
 /** The description of the hardware of an LRU that is installed without one. One only: which of several is meant is for a person. */
@@ -186,7 +181,7 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
     run((y) => edit(y, (next) => {
       const mine = next.devices.find((z) => z.id === device)!;
       const hardware = next.deviceTypes?.find((t) => t.id === mine.typeId);
-      if (made && hardware) hardware.ports.push({ id: how.name, protocol: bus.protocol, direction: singleTransmitter(bus.protocol) ? (way === 'send' ? 'Transmit' : 'Receive') : 'Bidirectional', ...(bus.bitRate ? { rates: [bus.bitRate] } : {}) });
+      if (made && hardware) hardware.ports.push(portMade(d, at, bus, way));
       if (how.turn) { const z = hardware?.ports.find((t) => t.id === portId); if (z?.direction === against(way)) z.direction = 'Bidirectional'; }
       if (id === undefined) {
         id = `P${Math.max(0, ...mine.ports.map((z) => Number(/^P(\d+)$/.exec(z.id)?.[1] ?? 0))) + 1}`;

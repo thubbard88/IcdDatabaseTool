@@ -226,7 +226,7 @@ describe('the preview', () => {
     expect(within(preview()).getByText('Choose or make a configuration.')).toBeTruthy();
     choose();
     act(() => cell('Calibrated Airspeed', 'Bench HIL').focus());
-    expect(nodes()).toEqual(['Publisher · Bench HIL | ADAHRS_L_CAS | ADAHRS-L', 'CAN-A · ICD-PHY-0001-F1 | Address 0x100 · 50 Hz', 'Receiver · hardware | FCC-A · CAN1']);
+    expect(nodes()).toEqual(['Publisher · Bench HIL | ADAHRS_L_CAS | ADAHRS-L', 'CAN-A · ICD-PHY-0001-F1 | Frame ID 0x100 · 50 Hz', 'Receiver · hardware | FCC-A · CAN1']);
     fireEvent.change(screen.getByRole('combobox', { name: 'Receiver' }), { target: { value: '1' } });
     expect(nodes()[2]).toBe('Receiver · hardware | FCC-B · CAN1');
     act(() => cell('Static Air Temp', 'Bench HIL').focus());

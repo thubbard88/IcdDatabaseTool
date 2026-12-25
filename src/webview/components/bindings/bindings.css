@@ -147,3 +147,9 @@
 }
 .bd-state.unneeded .bd-path { color: var(--muted); }
 .bd-fill { margin-bottom: 12px; }
+/* The names are what is approved, so their column takes all the width there is, and no name is cut. */
+.bd-names th:nth-child(2) { min-width: 14ch; }
+.bd-names th:nth-child(3), .bd-names td:nth-child(3) { width: 100%; }
+.bd-names td:nth-child(4) .bd-in { width: 10ch; }
+.bd-names td:nth-child(5) .bd-in { width: 7ch; }
+.bd-names th, .bd-names td { padding-inline: 4px; }

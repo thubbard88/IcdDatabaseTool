@@ -82,7 +82,7 @@ describe('the bar', () => {
       open(hash);
       const counts = within(screen.getByRole('group', { name: 'Open problems' }));
       expect(counts.getByRole('link', { name: `Checks: ${errors} open errors, ${warnings} open warnings` }).textContent).toContain(`${errors} errors`);
-      expect(counts.getByRole('link', { name: `Health: ${failed} failed` })).toBeTruthy();
+      expect(counts.getByRole('link', { name: `Health: ${failed} items failed` })).toBeTruthy();
       cleanup();
     }
   });

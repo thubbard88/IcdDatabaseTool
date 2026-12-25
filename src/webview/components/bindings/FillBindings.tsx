@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { columnsOf, FLIGHT_SOFTWARE, type Column } from '../../lib/bindings/columns';
 import { fillable, inDesign, written, type Made } from '../../lib/bindings/fill';
-import { DEFAULT_PATTERN, patternNames, patternProblem, PLACEHOLDERS, variableProblem } from '../../lib/bindings/namePattern';
+import { DEFAULT_PATTERN, patternNames, patternProblem, PLACEHOLDERS, variableProblem, wordToAdd } from '../../lib/bindings/namePattern';
 import { copied, copyPlan, likeLrus, type CopyAsked } from '../../lib/bindings/like';
 import { rowText, type ValueRow } from '../../lib/bindings/rows';
 import { columnOf } from '../../lib/bindings/quickEntry';
@@ -44,7 +44,7 @@ export function FillBindings({ device, listed, onSaid }: {
   return (
     <Editing>
       <div className="stack bd-fill" role="group" aria-label="Fill in bindings">
-        <div ref={buttons} className="row">{button('name', 'Name these paths...')}{button('copy', 'Copy from a like LRU')}{button('suggest', 'Suggest bindings')}</div>
+        <div ref={buttons} className="row">{button('name', 'Name by a pattern...')}{button('copy', 'Copy from a like LRU')}{button('suggest', 'Suggest bindings')}</div>
         {way && (
           <>
             <label className="field">Target
@@ -257,21 +257,28 @@ function ByPattern({ column, device, listed, onDone }: Of & { listed: Set<string
     setOver(Math.max(0, lines.length - (rows.length - from)));
     setEdits(Object.fromEntries([...Object.entries(edits), ...rows.slice(from, from + lines.length).map((x, i) => [x.row.key, { ...edits[x.row.key], path: lines[i] }])]));
   };
+  /** Another pattern names all anew, so names that were typed by hand go. */
+  const change = (next: string) => {
+    setOver(0);
+    setEdits(Object.fromEntries(Object.entries(edits).map(([k, { path: _, ...kept }]) => [k, kept])));
+    setPattern(next);
+  };
+  const word = useMemo(() => wordToAdd(project, column, device, pattern, listed), [project, column, device, pattern, listed]);
   return (
-    <section className="stack bd-csv" aria-label="Name these paths">
-      <label className="field">Pattern<input ref={box} type="text" className="bd-in mono" value={pattern} onChange={(e) => { setOver(0); setEdits(Object.fromEntries(Object.entries(edits).map(([k, { path: _, ...kept }]) => [k, kept]))); setPattern(e.target.value); }} aria-describedby="bd-pattern-words" /></label>
+    <section className="stack bd-csv" aria-label="Name by a pattern">
+      <label className="field">Pattern<input ref={box} type="text" className="bd-in mono" value={pattern} onChange={(e) => change(e.target.value)} aria-describedby="bd-pattern-words" /></label>
       <p id="bd-pattern-words" className="muted" style={{ margin: 0 }}>{PLACEHOLDERS.map((x) => `{${x}}`).join(' ')}</p>
       {problem && <p role="alert" className="error" style={{ margin: 0 }}>{problem}</p>}
       <p role="status" style={{ margin: 0 }}>{rows.length ? `${plural(ready.length, 'binding')} to make` : 'Every listed path has a name already'}{refused.size > 0 && `, ${plural(refused.size, 'name')} refused`}{over > 0 && `, ${plural(over, 'pasted line')} without a row`}. Nothing is changed yet.</p>
       {rows.length > 0 && (
         <div className="scroll-x bd-csv-list">
-          <table className="t" aria-label="Names to make">
+          <table className="t bd-names" aria-label="Names to make">
             <thead><tr><th scope="col">Make</th><th scope="col">Signal</th><th scope="col">Name</th>{typed && <th scope="col">Type</th>}{unit && <th scope="col">Unit</th>}</tr></thead>
             <tbody>
               {rows.map(({ row, where, candidates: [x] }, i) => {
                 const called = rowText(row) + (where ? ` by ${where}` : '');
                 const why = refused.get(row.key);
-                const input = (field: Edit, label: string) => <input type="text" className="bd-in mono" aria-label={`${label} for ${called}`} value={x[field] ?? ''} onChange={(e) => set(row.key, field, e.target.value)} onPaste={field === 'path' ? paste(i) : undefined} />;
+                const input = (field: Edit, label: string) => <input type="text" className="bd-in mono" style={{ minWidth: `calc(${(x[field] ?? '').length}ch + 24px)` }} aria-label={`${label} for ${called}`} value={x[field] ?? ''} onChange={(e) => set(row.key, field, e.target.value)} onPaste={field === 'path' ? paste(i) : undefined} />;
                 return (
                   <tr key={row.key}>
                     <td><input type="checkbox" aria-label={`Make ${called}`} checked={!off[row.key]} onChange={(e) => setOff({ ...off, [row.key]: !e.target.checked })} /></td>
@@ -289,6 +296,8 @@ function ByPattern({ column, device, listed, onDone }: Of & { listed: Set<string
       <div className="row">
         <button type="button" className={'btn' + (ready.length ? ' primary' : '')} disabled={!ready.length} onClick={apply}>Apply {ready.length ? plural(ready.length, 'binding') : ''}</button>
         <button type="button" className="btn" onClick={() => onDone()}>Cancel</button>
+        {refused.size > 0 && <span className="error">{refused.size} of {rows.length} not made{!word && ', see under each name'}</span>}
+        {refused.size > 0 && word && <button type="button" className="btn" onClick={() => change(`${pattern.trim()}_${word}`)}>Add {word} to tell them apart</button>}
       </div>
     </section>
   );

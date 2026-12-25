@@ -57,9 +57,9 @@ These lines are listed and not used, and the message they belong to is taken ove
 
 ## How records are found
 
-By the **ID on the bus** first, since that is what a receiver goes by. Then a frame is found by its permanent ID, when the file has it and the name agrees, and then by its name. Signals are found in the message by permanent ID and then by name. LRUs are found by name, where `FCC-A` and `FCC_A` count as the same.
+By the **frame ID** first, since that is what a receiver goes by. Then a frame is found by its permanent ID, when the file has it and the name agrees, and then by its name. Signals are found in the message by permanent ID and then by name. LRUs are found by name, where `FCC-A` and `FCC_A` count as the same.
 
-**Where several LRUs send one message definition**, each has a message of its own, and the ID on the bus says whose it is. The file may call it by the name of the message alone, or with the LRU added, as an export does. On a bus where none of them has the ID yet, it is that of the LRU that sends it in the file.
+**Where several LRUs send one message definition**, each has a message of its own, and the frame ID says whose it is. The file may call it by the name of the message alone, or with the LRU added, as an export does. On a bus where none of them has the ID yet, it is that of the LRU that sends it in the file.
 
 So importing a file again changes nothing, and a new version of it changes only what is different. Permanent IDs stay. What the project has and the file does not stays too: an import deletes nothing.
 

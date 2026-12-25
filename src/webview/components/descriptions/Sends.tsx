@@ -31,6 +31,7 @@ import { leaving } from '../../lib/openEdits';
 import { ENTRY_EDIT } from './EntryForm';
 import { PortTable } from './table/PortTable';
 import { RequirementTable } from './table/RequirementTable';
+import { useDone } from '../useDone';
 
 /** What a field's note says beside where it is. Its own bit numbers are dropped, as the position is given already. */
 const meaning = (detail = '') => detail.split(' · ').filter((x) => x && !/^bits? \d/.test(x)).map((x) => `, ${x}`).join('');
@@ -42,12 +43,9 @@ type Duplicate = (row: FrameRow, packing: Packing, signalId?: string) => void;
 /** Opens the form of a word or frame that is there. */
 type Edit = (row: FrameRow, packing: Packing) => void;
 
-/** Why a word cannot be copied as a whole. */
-const several = (row: FrameRow) => `It has ${row.signalIds.length} signals, and a word is entered with one. Duplicate each signal.`;
-
-const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplicate, onEdit, released, inWords }: {
+const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplicate, onEdit, released, inWords, named }: {
   row: FrameRow; packing: Packing; project: Project; folded: boolean; onFold: (key: string) => void;
-  onDuplicate?: Duplicate; onEdit?: Edit; released: boolean; inWords: boolean;
+  onDuplicate?: Duplicate; onEdit?: Edit; released: boolean; inWords: boolean; /** Some frame of the table has a name, so names have a column. */ named: boolean;
 }) {
   const f = row.frame;
   const bus = packing.protocols.length === 1 ? asBus(packing.protocols[0]) : undefined;
@@ -58,12 +56,10 @@ const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplica
   const other = f.layout?.fields.filter((x) => !x.signalId && !(Array.isArray(x.code) ? x.code : x.code ? [x.code] : []).some((c) => c.signalId)) ?? [];
   const ids = [...new Set([...(f.signalIds ?? []), ...(f.layout?.fields.flatMap((x) => (x.signalId ? [x.signalId] : [])) ?? [])])];
   const fold = <button type="button" className="btn fold inst-small" aria-expanded={!folded} aria-label={`Details of ${what}`} onClick={() => onFold(row.key)}>{plural(ids.length, 'signal')}</button>;
-  const why = `dup-why-${row.key}`.replace(/\s/g, '-');
-  const shared = inWords && row.signalIds.length > 1;
+  const several = row.signalIds.length > 1;
   return (
     <tr data-frame={f.id} data-row={row.key} tabIndex={-1}>
-      <th scope="row">{words.isName ? address : frameName(bus, f) || <span className="mono muted">{f.id}</span>}</th>
-      {!words.isName && <td>{address}</td>}
+      {words.isName || !named ? <th scope="row">{address}{frameAddress(bus, f) === undefined && <div className="mono muted">{f.id}</div>}</th> : <><th scope="row">{frameName(bus, f) || <span className="mono muted">{f.id}</span>}</th><td>{address}</td></>}
       <td><SourcedValue figure={sharedFigure(f, 'rate', true, bus)} /></td>
       {sized && <td>{f.payloadBytes === undefined ? <span className="muted">Not stated</span> : plural(f.payloadBytes, 'byte')}</td>}
       <td>
@@ -77,15 +73,20 @@ const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplica
               <Go to="signals" param={id}>{s?.name ?? id}</Go>{' '}
               {place && f.layout ? <span className="muted">{position(f.layout, place.field)}</span> : <span className="warn">no bits</span>}
               {step?.text !== undefined && <span className="desc-step"> <SourcedValue figure={step} label="step" /></span>}
-              {onDuplicate && row.signalIds.length > 1 && <Editing><button type="button" className="btn inst-small desc-dup" disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} aria-label={`Duplicate ${s?.name ?? id} of ${what}`} onClick={() => onDuplicate(row, packing, id)}>Duplicate signal</button></Editing>}
             </div>
           );
         })}
       </td>
       <td>{folded ? <span className="muted">Folded</span> : other.length ? other.map((x) => <div key={x.tag}>{x.name} <span className="muted">{f.layout ? position(f.layout, x) : ''}{meaning(x.detail)}</span></div>) : <span className="muted">None</span>}</td>
       {onDuplicate && <td>
-        <Editing><button type="button" className="btn inst-small" disabled={!onEdit} aria-describedby={onEdit ? undefined : 'desc-sends-released'} aria-label={`Edit ${what}`} onClick={() => onEdit?.(row, packing)}>Edit</button> <button type="button" className="btn inst-small" disabled={released || shared} aria-describedby={released ? 'desc-sends-released' : shared ? why : undefined} aria-label={`Duplicate ${what}`} onClick={() => onDuplicate(row, packing)}>Duplicate</button></Editing>
-        {shared && !released && <div id={why} className="muted desc-why">{several(row)}</div>}
+        <Editing><button type="button" className="btn inst-small" disabled={!onEdit} aria-describedby={onEdit ? undefined : 'desc-sends-released'} aria-label={`Edit ${what}`} onClick={() => onEdit?.(row, packing)}>Edit</button> {several ? (
+          // One control for the frame and each of its signals. A word is entered with one signal, so it is not copied as a whole.
+          <select className="desc-dup" value="" disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} aria-label={`Duplicate ${what}`} onChange={(e) => onDuplicate(row, packing, e.target.value === '*' ? undefined : e.target.value)}>
+            <option value="" disabled>Duplicate…</option>
+            {!inWords && <option value="*">The whole frame</option>}
+            {ids.map((id) => <option key={id} value={id}>{signalById(project, id)?.name ?? id}</option>)}
+          </select>
+        ) : <button type="button" className="btn inst-small" disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} aria-label={`Duplicate ${what}`} onClick={() => onDuplicate(row, packing)}>Duplicate</button>}</Editing>
       </td>}
     </tr>
   );
@@ -100,16 +101,17 @@ function Frames({ packing, rows, folds, onDuplicate, onEdit, released }: { packi
   const unit = frameWord(bus);
   // A protocol that fixes the length, as a word of 32 bits, has nothing to state.
   const sized = !(bus && valueOf(payloadRule(bus.protocol))?.fixed);
+  const named = !words.isName && rows.some((row) => frameName(bus, row.frame));
   const title = `${words.isName ? 'Word' : 'Frame'}s of ${packing.encoding.name ?? protocol ?? packing.encoding.id}`;
   return (
     <div className="scroll-x">
-      <table className="t" aria-label={title} style={{ minWidth: 760 }}>
+      <table className="t" aria-label={title}>
         <thead><tr>
-          <th scope="col">{words.isName ? words.title : unit}</th>{!words.isName && <th scope="col">{words.title}</th>}
+          {named && <th scope="col">{unit}</th>}<th scope="col">{words.title}</th>
           <th scope="col">Rate</th>{sized && <th scope="col">Payload</th>}<th scope="col">Signals and bits</th><th scope="col">Other bits</th>{onDuplicate && <th scope="col"><span className="sr-only">Edit or copy</span></th>}
         </tr></thead>
         <tbody>
-          {rows.map((row) => <Row key={row.key} row={row} packing={packing} project={project} folded={folds.has(row.key)} onFold={folds.turn} onDuplicate={onDuplicate} onEdit={onEdit} released={released} inWords={unit === 'word'} />)}
+          {rows.map((row) => <Row key={row.key} row={row} packing={packing} project={project} folded={folds.has(row.key)} onFold={folds.turn} onDuplicate={onDuplicate} onEdit={onEdit} released={released} inWords={unit === 'word'} named={named} />)}
         </tbody>
       </table>
     </div>
@@ -141,8 +143,8 @@ function Signals({ sent, only }: { sent: Sent; only?: Set<string> }) {
       <h3>Signals of <Go to="messages" target={{ definition: ownerOf(project.records?.definitions, m.id), revision: m.id }}>{m.name} {m.label}</Go></h3>
       {signalIds.length === 0 ? <p className="muted">{m.signalIds.length ? 'None of its signals is in what is shown.' : 'It has no signals.'}</p> : (
         <div className="scroll-x">
-          <table className="t" aria-label={`Signals of ${m.name}`} style={{ minWidth: 900 }}>
-            <thead><tr><th scope="col">Signal</th><th scope="col">Type, unit</th><th scope="col">Range</th><th scope="col">Resolution</th><th scope="col">Rate</th><th scope="col">Source delay</th><th scope="col">On the wire</th></tr></thead>
+          <table className="t" aria-label={`Signals of ${m.name}`}>
+            <thead><tr><th scope="col">Signal</th><th scope="col">Type, unit</th><th scope="col">Required range</th><th scope="col">Required resolution</th><th scope="col">Required rate</th><th scope="col">Specified delay</th><th scope="col">On the wire</th></tr></thead>
             <tbody>
               {signalIds.map((id) => {
                 const s = signalById(project, id);
@@ -258,7 +260,7 @@ export function Sends({ view, revision, type, place, sent, onAdd, onEdit, onRevi
   const [refused, setRefused] = useState('');
   /** The table that is open: of a port, or of what the signals require. */
   const [table, setTable] = useState<{ port: string; paste: boolean; n: number } | 'requirements'>();
-  const [tabled, setTabled] = useState('');
+  const [tabled, setTabled] = useDone();
   const opener = useRef<HTMLElement>(null);
   const openTable = (next: NonNullable<typeof table>) => {
     const from = document.activeElement as HTMLElement;

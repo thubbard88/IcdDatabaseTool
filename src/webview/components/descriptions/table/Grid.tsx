@@ -11,8 +11,10 @@ export interface GridColumn<K extends string> {
   label: string;
   /** Value and text of each, for a cell that is chosen from a list. */
   options?: [string, string][];
-  /** In characters. */
+  /** In characters. A box is wider where its text is longer, so that nothing is cut. */
   width?: number;
+  /** Text that goes over several lines, in the width there is left. */
+  wrap?: boolean;
 }
 export interface GridCell {
   value: string;
@@ -49,6 +51,10 @@ interface Props<K extends string> {
 }
 
 type At = { r: number; c: number };
+type Box = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+/** Lines that a text takes in a box that many characters wide. */
+const lines = (text: string, wide: number) => text.split('\n').reduce((n, x) => n + Math.max(1, Math.ceil(x.length / wide)), 0);
 
 export function Grid<K extends string>({ label, first, columns, rows, cell, onChange, onTick, begin, done }: Props<K>) {
   const body = useRef<HTMLTableSectionElement>(null);
@@ -56,7 +62,7 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
   useEffect(() => { if (starts.current) body.current?.querySelector<HTMLElement>('[data-at]')?.focus(); }, []);
   const [from, setFrom] = useState<At>();
   const [to, setTo] = useState<At>();
-  const box = (r: number, c: number) => body.current?.querySelector<HTMLInputElement>(`[data-at="${r} ${c}"]`);
+  const box = (r: number, c: number) => body.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-at="${r} ${c}"]`);
   /** The next box from there that way, as some cells have none. */
   const go = (r: number, c: number, dr: number, dc: number) => {
     for (let y = r + dr, x = c + dc; y >= 0 && y < rows.length && x >= 0 && x < columns.length; y += dr, x += dc) {
@@ -81,11 +87,11 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
     onChange(edits);
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement | HTMLSelectElement>, r: number, c: number) => {
+  const onKeyDown = (e: KeyboardEvent<Box>, r: number, c: number) => {
     if (e.altKey || e.nativeEvent.isComposing) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); return fill(); }
     if (e.ctrlKey || e.metaKey) return;
-    const input = e.currentTarget instanceof HTMLInputElement ? e.currentTarget : undefined;
+    const input = e.currentTarget instanceof HTMLSelectElement ? undefined : e.currentTarget;
     // The arrows move in the text first, and leave the box at its end, or when all of it is marked.
     const all = !!input && input.selectionStart === 0 && input.selectionEnd === input.value.length;
     const edge = (end: boolean) => !!input && (all || (input.selectionStart === input.selectionEnd && input.selectionStart === (end ? input.value.length : 0)));
@@ -109,7 +115,7 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
           <thead><tr>
             {onTick && <th scope="col"><input type="checkbox" aria-label="All rows" checked={rows.every((x) => x.on)} onChange={(e) => rows.forEach((x) => onTick(x.key, e.target.checked))} /></th>}
             <th scope="col">{first}</th>
-            {columns.map((x) => <th scope="col" key={x.key}>{x.label}</th>)}
+            {columns.map((x) => <th scope="col" key={x.key} className={x.wrap ? 'tbl-wrap' : undefined}>{x.label}</th>)}
           </tr></thead>
           <tbody ref={body}>
             {rows.map((row, r) => (
@@ -121,7 +127,7 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
                   if (x.text !== undefined) return <td key={col.key} data-col={col.key} className={taken(r, c) ? 'tbl-taken' : undefined}><span className="muted">{x.text}</span></td>;
                   const about = {
                     'data-at': `${r} ${c}`, 'aria-label': `${col.label} of ${row.name}`, 'aria-invalid': !!x.problem, title: x.problem, value: x.value,
-                    onKeyDown: (e: KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => onKeyDown(e, r, c),
+                    onKeyDown: (e: KeyboardEvent<Box>) => onKeyDown(e, r, c),
                     onFocus: () => { setFrom({ r, c }); setTo({ r, c }); },
                     onMouseDown: (e: { shiftKey: boolean; preventDefault: () => void }) => { if (e.shiftKey && from) { e.preventDefault(); setTo({ r, c }); } },
                   };
@@ -129,9 +135,15 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
                     <td key={col.key} data-col={col.key} className={taken(r, c) ? 'tbl-taken' : undefined}>
                       {col.options ? (
                         <select {...about} onChange={(e) => onChange([{ row: row.key, col: col.key, value: e.target.value }])}>{col.options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select>
+                      ) : col.wrap ? (
+                        <textarea
+                          {...about} rows={lines(x.value, col.width ?? 28)} autoComplete="off" spellCheck={false}
+                          onChange={(e) => onChange([{ row: row.key, col: col.key, value: e.target.value }])}
+                        />
                       ) : (
                         <input
-                          {...about} style={{ width: `${col.width ?? 8}ch` }} autoComplete="off" spellCheck={false}
+                          // The padding and the border of a box are not room for its text.
+                          {...about} style={{ width: `calc(${Math.max(col.width ?? 8, x.value.length)}ch + 20px)` }} autoComplete="off" spellCheck={false}
                           onChange={(e) => { onChange([{ row: row.key, col: col.key, value: e.target.value }]); if (done?.(col.key, e.target.value, x.value)) go(r, c, 1, 0); }}
                         />
                       )}
@@ -144,7 +156,12 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
           </tbody>
         </table>
       </div>
-      {down && <div className="row"><button type="button" className="btn" title="Ctrl+D" onClick={fill}>Fill down</button></div>}
+      {rows.length > 1 && (
+        <div className="row">
+          <button type="button" className="btn" disabled={!down} title="Copies the first selected row into the other selected rows" onClick={fill}>Fill down</button>
+          <span className="muted tbl-keys">Select rows with Shift+↓, then Ctrl+D</span>
+        </div>
+      )}
     </>
   );
 }
