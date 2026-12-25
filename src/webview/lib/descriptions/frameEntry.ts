@@ -3,7 +3,7 @@ import { buildPlan, type Plan } from '../addMessagePlan';
 import { asksOrder, encodingBasis, newLayout, type RawType } from '../addSignalFrames';
 import { placeOf } from '../frames';
 import type { Edited, InstanceDesign, NewId } from '../instances/types';
-import { isNumeric, readNumber, type Problems } from '../newSignal';
+import { isNumeric, plainName, readNumber, type Problems } from '../newSignal';
 import { apply, asMessage, bench, benchBus, chosenSignal, messageOn, type MessagePick, type Place, type SignalPick } from './entry';
 
 /**
@@ -62,7 +62,7 @@ export function enterFrame(p: Project, d: InstanceDesign, place: Place, x: Frame
   if (signals.some((s) => !s)) return refused();
   const all = signals as Signal[];
   all.forEach((s, i) => {
-    if (all.findIndex((y) => y.id === s.id || y.name.toLowerCase() === s.name.toLowerCase()) < i) problems[`row${i}.${x.rows[i].signal.id ? 'signal' : 'name'}`] = `${s.name} is in this frame already.`;
+    if (all.findIndex((y) => y.id === s.id || plainName(y.name) === plainName(s.name)) < i) problems[`row${i}.${x.rows[i].signal.id ? 'signal' : 'name'}`] = `${s.name} is in this frame already.`;
     if (encoding?.frames.some((f) => placeOf(f.layout, s.id))) problems[`row${i}.signal`] = `${s.name} is in a frame of ${message!.name} already.`;
   });
   const bus = benchBus(place.port);

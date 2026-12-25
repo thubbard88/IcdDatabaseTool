@@ -7,7 +7,8 @@ import { SignalChoice } from './SignalChoice';
 
 /** One word on a port, as the specification lists it, with the signal in it and the message it belongs to. */
 export function WordForm(props: EntryProps) {
-  const { view: { project }, place } = props;
+  const { view, place } = props;
+  const { project } = view;
   const [x, setX] = useState<WordDraft>(() => ({ label: '', rate: '', sdi: '', ssm: '', first: '', last: '', scale: '', signal: { id: '', form: emptyForm(), values: '' }, message: firstMessage(props) }));
   const set = (change: Partial<WordDraft>) => setX((y) => ({ ...y, ...change }));
   const signal = x.signal.id ? project.signals.find((s) => s.id === x.signal.id) : undefined;
@@ -30,7 +31,11 @@ export function WordForm(props: EntryProps) {
           {numeric && <Field label="Scale, per count" problem={problems.scale}>{(about) => <input {...about} inputMode="decimal" placeholder={signal?.resolution ?? ''} value={x.scale} onChange={(e) => set({ scale: e.target.value })} />}</Field>}
         </div>
         <p className="muted">{numeric ? 'Encoding BNR: the data ends at bit 28, and bit 29 is the sign.' : 'Encoding discrete: bool and enum signals can share a word.'}</p>
-        <SignalChoice signals={project.signals} value={x.signal} problems={problems} onChange={(y) => set({ signal: y })} />
+        <SignalChoice view={view} wire={{
+          at: `word, label ${x.label.trim()}`, bits: x.first.trim() ? (numeric ? `bits ${x.first.trim()}–28 and sign bit 29` : `bits ${x.first.trim()}–${x.last.trim() || x.first.trim()}`) : '',
+          scale: numeric ? x.scale.trim() || signal?.resolution || '' : '', offset: '', rate: x.rate.trim(),
+          other: [x.sdi.trim() && `SDI ${x.sdi.trim()}`, x.ssm.trim() && `SSM ${x.ssm.trim()}`].filter(Boolean).join(', '),
+        }} value={x.signal} problems={problems} onChange={(y) => set({ signal: y })} />
       </>}
     </EntryForm>
   );
