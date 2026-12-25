@@ -7,6 +7,8 @@ import type { Target } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { Frame, Guided } from '../guided/Guided';
 import { useYourName } from '../YourName';
+import { useActOff } from '../governed/Act';
+import { releaseAct, releaseBlocker } from '../../lib/governed';
 import { ApprovalsStep } from './ApprovalsStep';
 import { AssessmentStep } from './AssessmentStep';
 import { CandidateStep } from './CandidateStep';
@@ -23,16 +25,18 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 /** Guided release, at baselines/prepare:release. */
 export function PrepareRelease({ target }: { target?: Target }) {
   const s = releaseGuide.use();
-  const { saved } = useProject();
-  return <Guided guide={releaseGuide} first={{ origin: { screen: 'baselines' } }} target={target} done={s && releaseIn(saved, s.draft) && <Done />}>{s && <Workflow />}</Guided>;
+  const { saved, source } = useProject();
+  return <Guided free={!!source.governed} guide={releaseGuide} first={{ origin: { screen: 'baselines' } }} target={target} done={s && releaseIn(saved, s.draft) && <Done />}>{s && <Workflow />}</Guided>;
 }
 
 function Workflow() {
-  const { project, saved, dirty, conflicts, opening, source } = useProject();
+  const { project, saved, dirty, conflicts, opening, source, govern } = useProject();
+  const { governed } = source;
+  const off = useActOff();
   const s = releaseGuide.use()!;
   const { base, draft, step, confirmed, seen } = s;
   const place = useMemo(() => ({ opening, folder: source.folder }), [opening, source.folder]);
-  const around = useMemo<Around>(() => ({ saved, conflicts: conflicts.length, user: source.user }), [saved, conflicts.length, source.user]);
+  const around = useMemo<Around>(() => ({ saved, conflicts: conflicts.length, user: governed?.account ?? source.user, governed: !!governed }), [saved, conflicts.length, source.user, governed?.account]);
   const you = useYourName([draft.by, (by) => releaseGuide.edit((d) => ({ ...d, by }))]);
 
   // An approval given or a save made on the way is no other design, so the review goes on with it. What a finished step
@@ -54,14 +58,24 @@ function Workflow() {
   return (
     <Frame
       guide={releaseGuide} states={states} problems={problems} head={HEAD} review={review} made={() => ({ id: label, edits: [] })}
-      act="release" applyLabel={`Release ${label.trim()} and save`}
+      act={governed ? undefined : 'release'} applyLabel={governed ? `Release ${label.trim()}` : `Release ${label.trim()} and save`}
+      server={governed && {
+        why: off ?? releaseBlocker(governed),
+        send: (done) => {
+          const got = releaseAct(project, draft.candidate, draft.label, governed, new Date().toISOString());
+          if ('error' in got) return got.error;
+          releaseGuide.patch({ results: undefined, writing: undefined });
+          govern(got.act, done);
+          return undefined;
+        },
+      }}
       promise="Nothing is released, saved or written until you confirm the last step."
       apply={(live) => {
         if (source.unchecked) return { ok: false, why: 'blocked', text: 'The folder is still being checked. Release once that is done.' };
         if (inFolder && wanted && !s.filesTo) return { ok: false, why: 'blocked', text: 'Choose a folder for the files first, or select no files.' };
         const got = applyRelease(live === seen, base, draft, around, new Date().toISOString());
         // What an earlier try left behind is not about this one.
-        if (got.ok) { releaseGuide.patch({ results: undefined, writing: undefined }); you.remember(); }
+        if (got.ok && !governed) { releaseGuide.patch({ results: undefined, writing: undefined }); you.remember(); }
         return got;
       }}
     >

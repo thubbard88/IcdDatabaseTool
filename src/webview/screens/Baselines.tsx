@@ -7,7 +7,9 @@ import { PrepareRelease } from '../components/prepareRelease/PrepareRelease';
 import { NameField, useYourName } from '../components/YourName';
 import { Files } from '../components/files/Files';
 import { Hint } from '../components/Hint';
-import { markOf } from '../lib/governed';
+import { markOf, missingRoles, releaseBlocker } from '../lib/governed';
+import { ActButton, useActOff, useSaid } from '../components/governed/Act';
+import { Release } from '../components/governed/Release';
 import { useArrival } from '../components/useArrival';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { FILES } from '../lib/files';
@@ -42,7 +44,12 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const report = checksOf(project);
   const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
   const pending = useMemo(() => pendingCount(project), [project]);
-  const blockers = useMemo(() => blockersOf(project, saved), [project, saved]);
+  const { governed } = source;
+  // Where the project is governed, the server says which approvals are missing, not the records in the file.
+  const blockers = useMemo(() => blockersOf(project, saved).filter((b) => !governed || b.kind !== 'approvals'), [project, saved, !!governed]);
+  const barred = governed && releaseBlocker(governed);
+  const off = useActOff();
+  const [say, said_] = useSaid();
   const strict = blocksRelease(project, saved);
   const approvals = useMemo(() => approvalsAt(project), [project]);
   const [candidate, setCandidate] = useState<Candidate>();
@@ -88,19 +95,28 @@ function BaselinesScreen({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="Baselines" lede="A baseline is a frozen copy of the whole committed ICD. The files for other teams come from one, so everybody builds from the same revision.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-        {!readOnly && <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>}
-        {!readOnly && <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate || !!held} title={held} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>}
+        {(!readOnly || governed) && <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>}
+        {governed && <ActButton why={off ?? barred ?? blockedText(blockers)} expanded={!!candidate} onClick={() => { if (!candidate) { say(''); open(); } }}>Release {project.nextRelease}</ActButton>}
+        {!readOnly && !governed && <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate || !!held} title={held} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>}
       </PageHead>
-      <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>
+      {governed ? said_ : <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>}
 
       <Columns
         main={
           <>
             <Panel
               title={`Release ${project.nextRelease}`}
-              note={<span id="release-reason" className={!blockers.length ? 'ok' : blockers[0].kind === 'same' ? 'muted' : 'error'}>{blockedText(blockers) ?? 'Ready to release'}</span>}
+              note={<span id="release-reason" className={!blockers.length && !barred ? 'ok' : blockers[0]?.kind === 'same' ? 'muted' : 'error'}>{blockedText(blockers) ?? barred ?? 'Ready to release'}</span>}
             >
-              {candidate && !readOnly && (
+              {candidate && governed && (
+                <div style={{ marginBottom: 14 }}>
+                  <Release
+                    g={governed} candidate={candidate} why={barred ?? blockedText(blockers)}
+                    onDone={(made) => { setCandidate(undefined); say(`Released ${made} from ${candidate.revision}.`); }} onCancel={() => setCandidate(undefined)}
+                  />
+                </div>
+              )}
+              {candidate && !readOnly && !governed && (
                 <form
                   className="callout" aria-label="Release" style={{ marginBottom: 14 }}
                   onSubmit={(e) => { e.preventDefault(); confirm(); }}
@@ -116,7 +132,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                   {(problem || labelProblem(project, label)) && <p className="error" role="alert" style={{ marginTop: 8 }}>{problem || labelProblem(project, label)}</p>}
                 </form>
               )}
-              {held && <p className="warn" style={{ marginBottom: 10 }}>{readOnly ? `Nothing can be released here. ${readOnly}` : held}</p>}
+              {held && !governed && <p className="warn" style={{ marginBottom: 10 }}>{readOnly ? `Nothing can be released here. ${readOnly}` : held}</p>}
               <div style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 560 }}>
                   <thead>
@@ -136,7 +152,16 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                         {(warnings + accepted > 0 || report.unassessed.length > 0) && <div className="muted" style={{ fontSize: 13 }}>{plural(warnings, 'open warning')}{reopened > 0 ? `, ${reopened} of them reopened` : ''}, {accepted} accepted with a reason and {report.unassessed.length} not assessed. They do not block. The numbers and the accepted reasons are recorded in the release.</div>}
                       </td>
                     </tr>
-                    {project.approvals.length > 0 && (
+                    {governed ? (
+                      <tr>
+                        <th scope="row">Get approvals</th>
+                        <td>{missingRoles(governed).length ? <span className="error">{missingRoles(governed).length} missing</span> : <span className="ok">None missing</span>}</td>
+                        <td>
+                          {missingRoles(governed).length > 0 && <div>Not given for this content: {list(missingRoles(governed))}.</div>}
+                          Given under Approvals, below. A release needs every approval.
+                        </td>
+                      </tr>
+                    ) : project.approvals.length > 0 && (
                       <tr>
                         <th scope="row">Get approvals</th>
                         <td>{approvals.missing.length ? <span className={strict ? 'error' : 'warn'}>{approvals.missing.length} missing</span> : <span className="ok">None missing</span>}</td>

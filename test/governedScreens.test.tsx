@@ -318,3 +318,115 @@ describe('approvals', () => {
     expect(page()).not.toMatch(/governed|Missing, blocks/);
   });
 });
+
+const allGiven = () => [approval({ name: ME }), approval({ role: 'Safety', event: 5 })];
+const releaser = (more: Partial<typeof is> = {}) => { Object.assign(is, { rights: [role('release')], approvals: allGiven() }, more); held.project.approvalRecords = is.approvals.map((a) => ({ role: a.role, name: a.name, date: a.date, ...candidateOf(held.project) })); };
+
+describe('release', () => {
+  it('asks, releases at once for somebody who cannot edit, and leaves unsaved edits alone', async () => {
+    releaser({ readOnly: 'You can read this project.' });
+    await open(baselines);
+    const label = held.project.nextRelease;
+    expect(button('Prepare a release')).toBeTruthy();
+    expect(page()).not.toContain('Nothing can be released here');
+    button(`Release ${label}`).focus();
+    await press(`Release ${label}`);
+    const form = screen.getByRole('form', { name: 'Release' });
+    expect(form.textContent).toContain('This takes effect at once and cannot be withdrawn. A later release takes its place.');
+    expect(form.textContent).toContain(`It is recorded with the account ${ME}.`);
+    expect(screen.queryByLabelText('Released by')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText('Label'));
+    type('Label', ' ');
+    expect(why('Confirm release')).toBe('Give the release a label.');
+    type('Label', '7.0');
+    refusal = 'These approvals are missing: Safety.';
+    await press('Confirm release');
+    expect([screen.getByRole('alert').textContent, (screen.getByLabelText('Label') as HTMLInputElement).value]).toEqual([refusal, '7.0']);
+    refusal = undefined;
+    await press('Confirm release');
+    expect(acts[1]).toMatchObject({ kind: 'release', release: { label: '7.0', validation: { errors: 0 } } });
+    expect(document.activeElement?.textContent).toBe(`Released 7.0 from ${held.project.baselines[0].revision}.`);
+    expect(screen.queryByRole('form', { name: 'Release' })).toBeNull();
+  });
+
+  it('is off with the reason: the right, then the approvals, then what blocks any release', async () => {
+    releaser({ rights: [] });
+    await open(baselines);
+    const name = `Release ${held.project.nextRelease}`;
+    expect(why(name)).toBe(`The account "${ME}" may not release. Ask a project manager for the right.`);
+    cleanup();
+    releaser({ approvals: [] });
+    await open(baselines);
+    expect(why(name)).toBe('These approvals are missing: Systems and Safety.');
+    expect(page()).toContain('A release needs every approval.');
+    expect(page()).not.toContain('You can still release');
+    cleanup();
+    releaser();
+    await open(baselines);
+    act(() => void now.update(describeSignal('mine')));
+    expect(why(name)).toBe('Blocked by 1 uncommitted change');
+    cleanup();
+    await open(baselines);
+    goOffline();
+    expect(why(name)).toContain('until storage can be reached');
+  });
+
+  const prepare = async () => {
+    await open(async () => {
+      const { PrepareRelease } = await import('../src/webview/components/prepareRelease/PrepareRelease');
+      return () => <PrepareRelease />;
+    });
+    await settled();
+  };
+  const toLast = async () => {
+    await press('Continue');
+    await press('Continue');
+    await press('Continue to review');
+    // No files, or a folder for them has to be chosen first.
+    for (const box of within(screen.getByRole('table', { name: 'Files to make' })).queryAllByRole('checkbox')) fireEvent.click(box);
+  };
+
+  it('goes through Prepare a release with the account, for somebody who cannot edit', async () => {
+    releaser({ readOnly: 'You can read this project.' });
+    await prepare();
+    expect(screen.queryByLabelText('Released by')).toBeNull();
+    expect(page()).not.toContain('What you entered stays here');
+    expect(page()).not.toContain('Not saved');
+    await toLast();
+    expect(page()).toContain('This takes effect at once and cannot be withdrawn.');
+    expect(page()).not.toContain('The project is saved');
+    const name = `Release ${held.project.nextRelease}`;
+    button(name).focus();
+    refusal = 'Somebody else released just now.';
+    await press(name);
+    expect(screen.getByText(refusal)).toBeTruthy();
+    expect(document.activeElement).toBe(button(name));
+    refusal = undefined;
+    await press(name);
+    expect(acts[1]).toMatchObject({ kind: 'release' });
+    expect(page()).toContain('is released');
+  });
+
+  it('cannot be confirmed there without the right', async () => {
+    releaser({ rights: [] });
+    await prepare();
+    await toLast();
+    const name = `Release ${held.project.nextRelease}`;
+    expect([off(name), page().includes('may not release')]).toEqual([true, true]);
+    await press(name);
+    expect(acts).toEqual([]);
+  });
+
+  it('leaves an ordinary project as it was', async () => {
+    is.governed = false;
+    await open(baselines);
+    await press(`Release ${held.project.nextRelease}`);
+    expect(screen.getByLabelText('Released by')).toBeTruthy();
+    expect(page()).toContain('Confirming saves the project at once');
+    expect(screen.getByRole('button', { name: 'Confirm release' }).getAttribute('aria-disabled')).toBeNull();
+    cleanup();
+    await prepare();
+    expect(screen.getByLabelText('Released by')).toBeTruthy();
+    expect(page()).toContain('Not saved');
+  });
+});

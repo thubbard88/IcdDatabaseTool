@@ -26,7 +26,7 @@ export function leave(guide: AnyGuide): void {
 const draftName = (g: AnyGuide) => { const s = g.current(); return s && (g.rules.nameOf(s.base, s.draft) as string | undefined); };
 
 /** The page of a workflow: its draft, or why it cannot be worked on. `first` is how it starts when it is opened by its address, and `target` what that address asks for. */
-export function Guided<D, S extends number, H, X extends object>({ guide: own, first, target, done, children }: { guide: Guide<D, S, H, X>; first: Start<H>; target?: Target; done: ReactNode; children: ReactNode }) {
+export function Guided<D, S extends number, H, X extends object>({ guide: own, first, target, done, free, children }: { guide: Guide<D, S, H, X>; first: Start<H>; target?: Target; done: ReactNode; /** Not off without the right to edit: the workflow changes nothing that way. */ free?: boolean; children: ReactNode }) {
   const guide = own as unknown as AnyGuide;
   const { project, opening, source } = useProject();
   const s = guide.use();
@@ -51,6 +51,7 @@ export function Guided<D, S extends number, H, X extends object>({ guide: own, f
       : isElsewhere(s, place) ? <Elsewhere guide={guide} />
         : waits ? <Waiting guide={guide} for={waits} />
           // Off and not taken away without the right to edit: what is typed in a form of a step is held by the form alone.
+          : free ? children
           : <>{source.readOnly && <p className="callout warn">{source.readOnly} What you entered stays here.</p>}<Editing>{children}</Editing></>;
   return <Page><div className="as">{body}</div></Page>;
 }
@@ -96,6 +97,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
   applyLabel?: string;
   /** What applying does when it is stored at once, and not an edit. */
   act?: Act;
+  /** Where the server of a governed project does it at once, in place of a save. `send` gives why it was not asked. */
+  server?: { why?: string; send: (done: (how: { ok: true } | { ok: false; why: string }) => void) => string | undefined };
   promise?: string;
   /** "and everything staged in it", said when the draft is given up. */
   besides?: string;
@@ -103,7 +106,7 @@ interface FrameProps<D, S extends number, H, X extends object> {
   children: (shown: Problem[], go: (to: S) => void, tries: number) => ReactNode;
 }
 
-export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, promise, besides, children }: FrameProps<D, S, H, X>) {
+export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, server, promise, besides, children }: FrameProps<D, S, H, X>) {
   const { project, take, settle, current, saving, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
@@ -113,7 +116,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
   const place = { opening, folder: source.folder };
   const stale = any.isStale(s, project, place);
   const noRelease = useNoRelease();
-  const held = act === 'release' ? noRelease : undefined;
+  const held = server ? server.why : act === 'release' ? noRelease : undefined;
   const last = lastStep(steps);
   const before = steps[steps.length - 2].id;
   const caller = callerOf(s);
@@ -150,11 +153,20 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     guide.finish(step, steps[at + 1].id);
   };
   const finish = () => {
-    if (applying.current) return;
+    if (applying.current || (server && held)) return;
     const got = apply(project);
     if (!got.ok) return setRefused(got.text);
     applying.current = true;
     if (caller) return handBack(any, made());
+    if (server) {
+      const no = server.send((how) => {
+        applying.current = false;
+        if (how.ok) guide.markApplied(current());
+        else setRefused(how.why);
+      });
+      if (no) { applying.current = false; setRefused(no); }
+      return;
+    }
     // Otherwise a text box that still has the focus could merge this into its own Undo step.
     (document.activeElement as HTMLElement | null)?.blur?.();
     if (act) {
@@ -257,7 +269,8 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         <span className="as-hint">{promise ?? `Draft only. The project is not changed until you apply${caller ? ` the ${caller.rules.noun}` : ''}.`}</span>
         <span className="spacer" />
         {!setup && (step === last
-          ? <button type="button" className="btn primary" disabled={!ready || (!!act && saving) || !!held} title={held} onClick={finish}>{act && saving ? 'Saving…' : caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
+          // Where the server is asked it stays reachable while off, so that the focus is still on it when a refusal comes.
+          ? <button type="button" className="btn primary" disabled={!ready || (!server && ((!!act && saving) || !!held))} aria-disabled={server && held ? true : undefined} title={held} onClick={finish}>{(act || server) && saving ? 'Saving…' : caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
           : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}
       </div>
     </>

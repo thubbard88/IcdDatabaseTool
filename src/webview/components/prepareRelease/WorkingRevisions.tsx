@@ -29,18 +29,20 @@ export function WorkingRevisions({ base, you }: { base: Project; you: ReturnType
   // What an interface names goes with it: it cannot be released before that.
   const going = [...new Set(all.filter((x) => chosen.includes(x.id)).flatMap((x) => [x.id, ...x.needs]))];
   const extra = going.filter((id) => !known.has(id) || !chosen.includes(id)).length;
+  // A governed project has no name field in this workflow, so the account stands in where no name was given.
+  const by = source.governed ? source.user ?? source.governed.account : you.name;
   const release = () => {
-    if (you.problem) return setProblems([you.problem]);
+    if (!source.governed && you.problem) return setProblems([you.problem]);
     setProblems([]);
     setReleased([]);
-    releaseRevisions((d) => releaseAll(d, going, you.name, new Date().toISOString()), (how) => {
+    releaseRevisions((d) => releaseAll(d, going, by, new Date().toISOString()), (how) => {
       if (!how.ok) return setProblems(how.problems);
       setReleased(how.names);
       setChosen([]);
       // It is done from this workflow, so it need not ask whether to look at the project again.
       releaseGuide.recheck(how.project, { opening, folder: source.folder });
     });
-    you.remember();
+    if (!source.governed) you.remember();
   };
   return (
     <Panel title="Working revisions in use" note={all.length ? plural(all.length, 'revision') : 'None'}>

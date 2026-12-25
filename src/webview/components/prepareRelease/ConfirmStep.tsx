@@ -8,6 +8,9 @@ import { DEFAULT_CODEC } from '../../lib/codec/cCodec';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { CodecChoices } from '../WireCodecs';
 import { UntilChecked } from '../UntilChecked';
+import { AT_ONCE } from '../governed/Release';
+import { missingRoles } from '../../lib/governed';
+import { useProject } from '../../model/store';
 
 interface Props {
   base: Project;
@@ -25,6 +28,8 @@ interface Props {
 
 export function ConfirmStep({ base, draft, edit, review, files, by, saved, folder, preview, onFolder }: Props) {
   const b = review.baseline;
+  const { governed } = useProject().source;
+  const missing = governed ? missingRoles(governed) : [];
   const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
   const working = useMemo(() => workingRevisions(base), [base]);
   const others = unsaved.items.length + unsaved.other.length;
@@ -36,11 +41,11 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
   return (
     <div className="as-body">
       <div className="as-main">
-        <Panel title={`Baseline ${b.label}`} note="Frozen for good once it is saved">
+        <Panel title={`Baseline ${b.label}`} note={governed ? 'Frozen once it is released' : 'Frozen for good once it is saved'}>
           <KeyValue rows={[
             ['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>],
             ['Released by', by], ['Checks', `${v.errors} errors, ${plural(v.warnings, 'open warning')}, ${v.accepted ?? 0} accepted, ${v.unassessed ?? 0} not assessed`],
-            ['Approvals', b.approvals?.missing.length ? <span className="warn">Will be released without {list(b.approvals.missing)}</span> : b.approvals?.given.length ? `Given: ${list(b.approvals.given.map((a) => a.role))}` : 'None asked for'],
+            ['Approvals', governed ? (missing.length ? <span className="error">Missing, blocks the release: {list(missing)}</span> : `Given: ${list(governed.rules.required)}`) : b.approvals?.missing.length ? <span className="warn">Will be released without {list(b.approvals.missing)}</span> : b.approvals?.given.length ? `Given: ${list(b.approvals.given.map((a) => a.role))}` : 'None asked for'],
             ...(working.length ? [['Working revisions', <span className="warn">{plural(working.length, 'revision')} in use {working.length === 1 ? 'is' : 'are'} not released. The baseline keeps an exact copy</span>] as [string, ReactNode]] : []),
             ['Earlier baselines', base.baselines.length ? `${list(base.baselines.map((x) => x.label))} ${base.baselines.length === 1 ? 'stays' : 'stay'} as released` : undefined],
           ]} />
@@ -91,7 +96,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
         <Panel title="What happens when you confirm">
           <ol className="as-list">
             <li>Revision {b.revision} is frozen as {b.label}.</li>
-            <li>The project is saved{others ? `, together with the unsaved edits listed in step 1` : ''}. From then on the release cannot be taken back.</li>
+            <li>{governed ? AT_ONCE : `The project is saved${others ? ', together with the unsaved edits listed in step 1' : ''}. From then on the release cannot be taken back.`}</li>
             <li>{wanted.length ? 'The files are made from the stored baseline, one after the other. If one fails, you can try it again from the same baseline.' : 'No files are made.'}</li>
           </ol>
         </Panel>
