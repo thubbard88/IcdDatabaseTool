@@ -72,6 +72,9 @@ export function ActForm({ label, confirm, act, reason, why, changed, before, onD
     (form.current?.querySelector<HTMLElement>('input, select, textarea') ?? form.current?.querySelector<HTMLElement>('[data-cancel]'))?.focus();
     return () => { if (document.activeElement === document.body && opener?.isConnected) opener.focus(); };
   }, [opener]);
+  // Something that came in can take the form away while the server works.
+  const here = useRef(false);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const key = `govern/${label}`;
   useUnapplied(key, label, text !== '' || !!changed, onCancel);
   const stop = off ?? why ?? (reason ? reasonProblem(text) : undefined);
@@ -80,7 +83,11 @@ export function ActForm({ label, confirm, act, reason, why, changed, before, onD
     const got = act(text.trim());
     if ('error' in got) return setRefused(got.error);
     setRefused('');
-    govern(got.act, (how) => (how.ok ? onDone() : setRefused(how.why)));
+    govern(got.act, (how) => {
+      if (how.ok) onDone();
+      else setRefused(how.why);
+      return here.current;
+    });
   };
   return (
     <form

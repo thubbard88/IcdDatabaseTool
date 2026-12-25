@@ -37,6 +37,25 @@ export function onTopOf(stored: Project, edited: Project): Project {
   return withMarks({ ...withReleases(stored, withoutUsed(stored, edited)), committed, history, baselines, baseline, baselineLabel, nextRelease }, stored.lastChanged);
 }
 
+/**
+ * Parts in which only the server writes down what people of a governed project approved, released and set as rules. A save
+ * never changes them there, and nobody who edits the design has to look at them first.
+ */
+const WRITTEN_DOWN = ['approvals', 'approvalRecords', 'missingApprovals', 'baselines', 'baseline', 'baselineLabel', 'nextRelease'] as const;
+
+/** Whether somebody else only approved or released, or changed the rules: `now` is `was` in all that people edit and commit, accepted warnings included. */
+export function onlyWrittenDown(was: Project, now: Project): boolean {
+  const others = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => !(WRITTEN_DOWN as readonly string[]).includes(k)) as (keyof Project)[];
+  return others.every((k) => was[k] === now[k] || alike(was[k], now[k]));
+}
+
+/** An edited project that rests on `was`, with what was written down since. Everything else stays the same object. */
+export function withWrittenDown(stored: Project, was: Project, edited: Project): Project {
+  const next = { ...edited };
+  for (const k of WRITTEN_DOWN) if (alike(was[k], edited[k])) Object.assign(next, { [k]: stored[k] });
+  return next;
+}
+
 const alike = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ?? null);
 /** Parts of which the server of a governed project writes one, and which can hold an edit in any other project. */
 const EITHER = ['approvals', 'approvalRecords', 'missingApprovals', 'nextRelease'] as const;

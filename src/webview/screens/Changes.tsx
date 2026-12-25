@@ -50,10 +50,13 @@ export function Changes({ param }: ScreenProps) {
   const you = useYourName();
   const [request, setRequest] = useState('');
   useUnapplied('commit', 'Change request', request.trim() !== '');
-  const [error, setError] = useState('');
+  const [wrong, setError] = useState('');
   const [asked, setAsking] = useState<{ how: 'commit' | 'discard'; coupling: Coupling; of: typeof project }>();
   // What has to go together was worked out for these changes. After another edit, or Undo, it may be something else.
   const asking = asked?.of === reviewed ? asked : undefined;
+  // It goes with a word, or a press of Commit would seem to have done something.
+  const overtaken = asked && !asking ? `${asked.how === 'commit' ? 'Nothing was committed.' : 'Nothing was discarded.'} The project changed while the question was open. Look at it as it is, and try again.` : '';
+  const error = wrong || overtaken;
   const [said, setNotice] = useState<{ text: string; after?: string }>();
   // What was said about one commit is not about the next.
   const last = project.history[0]?.id;
@@ -202,7 +205,7 @@ export function Changes({ param }: ScreenProps) {
                   <label className="field">
                     <span>Change message, required: what changed and why</span>
                     <textarea rows={3} readOnly={!!readOnly} title={readOnly} value={message} aria-invalid={!!error} aria-describedby={error ? 'commit-error' : undefined}
-                      onChange={(e) => { setMessage(e.target.value); if (error) setError(''); }} />
+                      onChange={(e) => { setMessage(e.target.value); setError(''); if (overtaken) setAsking(undefined); }} />
                   </label>
                   <p className="muted" style={{ fontSize: 13 }}>What you type is kept when you save. It does not count as a change to the design.</p>
                   {error && <div id="commit-error" role="alert" className="error">{error}</div>}

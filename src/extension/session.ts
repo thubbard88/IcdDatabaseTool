@@ -7,7 +7,8 @@ import { keptToShow, received, type Sent } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, unknownAccess, whyUnsure, type Access, type ProjectRepository, type Stored } from '../storage/repository';
 import { checkedHistory, historyWaits, stepHistory } from '../webview/lib/checks';
 import { diff } from '../webview/lib/diff';
-import { NOT_DONE, onTopOf, overServer, UNSURE } from '../webview/lib/lasting';
+import { changedText } from '../webview/lib/storedWords';
+import { NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withWrittenDown } from '../webview/lib/lasting';
 import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
 import type { Governed } from '../model/governed';
@@ -82,6 +83,8 @@ interface Session {
   revision: string;
   /** Projects by revision, so unsaved edits can be put back on the version they were made on. */
   versions: Map<string, Project | undefined>;
+  /** What a refused save or act gave the page already. The watch finds it once more, and that is no news. */
+  told?: string;
   watching?: { dispose(): void };
   /** What is wrong with the storage, as last told to the webview. */
   trouble?: { offline: boolean; message: string };
@@ -111,6 +114,8 @@ interface Draft {
 const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD Workbench: Choose Data Folder" and pick an empty folder: it then offers to save this project there. Your edits are still here.';
 const NO_NAME = 'Every change is stored with the name of who made it, and no name was given. Save again to be asked again, or fill in the setting "ICD Workbench: User Name". Your edits are still here.';
 const VERSIONS_KEPT = 8;
+/** How many times a save starts over because of an approval that came in between. */
+const OVERTAKEN = 5;
 const SAVE_ANYWAY = 'Save anyway';
 const NOT_CONVERTED = 'Nothing was written, because this save would have changed how the project is stored. Your edits are still here. Save again when the others on the project are ready for it.';
 const NOTHING = emptyProject();
@@ -173,9 +178,16 @@ export class SessionHost {
 
   private remember(s: Session, revision: string, project: Project | undefined) {
     s.revision = revision;
+    s.told = undefined;
     s.versions.delete(revision);
     s.versions.set(revision, project);
     if (s.versions.size > VERSIONS_KEPT) s.versions.delete([...s.versions.keys()].find((k) => k !== this.draft?.base)!);
+  }
+
+  /** The same for what is stored in the place of what a page wanted to change, and is given to it with the refusal. */
+  private rememberRefused(s: Session, { revision, project }: { revision: string; project: Project }) {
+    this.remember(s, revision, project);
+    s.told = revision;
   }
 
   private session(at: Location | undefined, repository: ProjectRepository | undefined): Session {
@@ -271,6 +283,7 @@ export class SessionHost {
 
   private takeIn(s: Session, stored: Stored) {
     this.tell(s);
+    if (stored.revision === s.told) return;
     s.unchecked = undefined;
     if (stored.governed) s.governed = stored.governed;
     const place = this.placeAfter(s, stored.project);
@@ -646,9 +659,23 @@ export class SessionHost {
     const notice = this.ui.saving?.(conversion !== undefined);
     try {
       let made: Stored | undefined;
-      const revision = await s.repository!.save(ready.project, base, unknown, notice?.report, (now) => { made = now; });
-      this.knowGoverned(s, made);
-      return { revision, project: made?.project ?? ready.project, made: !!made };
+      let { project: given } = ready;
+      let [on, was] = [base, s.versions.get(base)];
+      for (let again = 0; ; again++) {
+        try {
+          const revision = await s.repository!.save(given, on, unknown, notice?.report, (now) => { made = now; });
+          this.knowGoverned(s, made);
+          return { revision, project: made?.project ?? given, made: !!made || again > 0 };
+        } catch (e) {
+          // An approval or a release by somebody else is nothing that these edits would have to be held against. The server
+          // still ends the approval when the design is committed, and checks everything as before.
+          const now = e instanceof ConflictError ? e.stored as Stored | undefined : undefined;
+          if (!now?.governed || !was || again >= OVERTAKEN || !onlyWrittenDown(was, now.project)) throw e;
+          this.knowGoverned(s, now);
+          given = withWrittenDown(now.project, was, given);
+          [on, was] = [now.revision, now.project];
+        }
+      }
     } finally { notice?.end(); }
   }
 
@@ -745,7 +772,7 @@ export class SessionHost {
       } catch (e) {
         if (e instanceof UnreachableError) this.tell(s, e);
         if (e instanceof ConflictError) {
-          if (e.stored) this.remember(s, e.stored.revision, e.stored.project);
+          if (e.stored) this.rememberRefused(s, e.stored);
           this.ui.post({ type: 'conflict', ...answer, revision: e.stored?.revision ?? EMPTY, project: e.stored?.project });
         } else this.ui.post({ type: 'saveFailed', ...answer, message: (e as Error).message });
       }
@@ -788,8 +815,8 @@ export class SessionHost {
     } catch (e) {
       if (e instanceof UnreachableError) this.tell(s, e);
       if (e instanceof ConflictError) {
-        if (e.stored) this.remember(s, e.stored.revision, e.stored.project);
-        refuse('The stored files changed meanwhile.', { type: 'conflict', ...answer, revision: e.stored?.revision ?? EMPTY, project: e.stored?.project });
+        if (e.stored) this.rememberRefused(s, e.stored);
+        refuse(`${changedText(s.at?.kind)} meanwhile.`, { type: 'conflict', ...answer, revision: e.stored?.revision ?? EMPTY, project: e.stored?.project });
       } else {
         const unsure = whyUnsure(e);
         const message = unsure ?? (e as Error).message;
@@ -828,7 +855,7 @@ export class SessionHost {
       if (e instanceof UnreachableError) this.tell(s, e);
       const now = e instanceof ConflictError ? e.stored as Stored | undefined : undefined;
       if (now) {
-        this.remember(s, now.revision, now.project);
+        this.rememberRefused(s, now);
         this.knowGoverned(s, now);
         return reply({ why: 'Nothing was done. The project changed meanwhile. Look at what came in, and then try again.', stored: { revision: now.revision, project: now.project } });
       }
