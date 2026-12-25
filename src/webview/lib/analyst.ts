@@ -1,5 +1,5 @@
 import type { Project } from '../model/types';
-import type { CheckReport } from './checks';
+import { historyWaits, stepHistory, type CheckReport } from './checks';
 import type { Deliveries } from './deliveries';
 import { withBusTypes } from './protocols';
 import { analogOf, checksOf, deliveriesOf, pathsOf, untimedOf } from './shared';
@@ -9,7 +9,8 @@ import { analogOf, checksOf, deliveriesOf, pathsOf, untimedOf } from './shared';
  *
  * In a large project working them out takes too long to do between two key presses. It is then done once typing has
  * stopped for a moment, in steps so that a key pressed meanwhile is not held up, and until then a view has the results of an earlier version and says so. In any other project,
- * and when the first view that shows results opens, they are worked out on the spot. A view that has more to show than
+ * and when the first view that shows results opens, they are worked out on the spot. Only a long history is not waited for
+ * even then: until it has been held against the design there are no results, and the view says that it is checking. A view that has more to show than
  * the results, such as the properties panel, asks with `canWait`: in a large project it is then never held up by them.
  *
  * Only for showing. What a save, commit, release or export relies on asks `checksOf` and the like for the project it is
@@ -82,7 +83,7 @@ export class Analyst {
   of(project: Project, opening: object, canWait = false): Omit<Analysis, 'retry'> {
     // Results of the folder that was open before are nobody's earlier results.
     if (this.opening !== opening) { this.opening = opening; this.results = undefined; this.tried = undefined; }
-    if (this.tried?.project !== project && (!isLarge(project) || (!canWait && (!this.tried || !this.watchers.size)))) this.work(project);
+    if (this.tried?.project !== project && !historyWaits(project) && (!isLarge(project) || (!canWait && (!this.tried || !this.watchers.size)))) this.work(project);
     const { results, tried } = this;
     if (tried?.project !== project) { this.waiting = true; return { state: 'pending', results }; }
     return tried.error === undefined ? { state: 'current', results } : { state: 'failed', results, error: tried.error };
@@ -100,6 +101,10 @@ export class Analyst {
   /** One part, then a pause in which a key can be taken. An edit stops the rest. */
   private step(project: Project, at: number) {
     try {
+      if (!stepHistory(project)) {
+        this.timer = setTimeout(() => this.step(project, at));
+        return;
+      }
       if (at < STEPS.length) {
         withBusTypes(project.busTypes, () => STEPS[at](project));
         this.timer = setTimeout(() => this.step(project, at + 1));

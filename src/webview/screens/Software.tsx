@@ -5,6 +5,8 @@ import { BindingsGrid, type At } from '../components/bindings/BindingsGrid';
 import { LostVariables } from '../components/bindings/LostVariables';
 import { SetAside } from '../components/bindings/SetAside';
 import { CheckList } from '../components/bindings/CheckList';
+import { CsvPreview } from '../components/bindings/CsvPreview';
+import { FillBindings } from '../components/bindings/FillBindings';
 import { ConnectionPreview } from '../components/bindings/ConnectionPreview';
 import { ExportPlan } from '../components/bindings/ExportPlan';
 import { ResultLine } from '../components/bindings/ResultLine';
@@ -18,7 +20,7 @@ import { FindName } from '../components/FindName';
 import { Hint } from '../components/Hint';
 import { UntilChecked } from '../components/UntilChecked';
 import { useArrival, focusHere } from '../components/useArrival';
-import { ChipGroup, Columns, Page, PageHead, Panel, PickOne } from '../components/ui';
+import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { cellsOf, runOf, type Cell } from '../lib/bindings/cells';
 import { columnMarks } from '../lib/bindings/configurations';
 import { columnsOf, FLIGHT_SOFTWARE, SIMULATION, type Column } from '../lib/bindings/columns';
@@ -34,7 +36,7 @@ import { useNarrow } from '../lib/panel';
 import { Go, navigate, showRecord, useRoute, type Route } from '../lib/router';
 import { list } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
-import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
+import { bindingsToCsv } from '../lib/bindings/csv';
 import { givenSource, lostVariables, openVariables, sourceOf, type OpenVariable } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
@@ -64,6 +66,9 @@ export function Software({ param, target }: ScreenProps) {
     if (paramDevice) setDevice(paramDevice);
   }
   const [filter, setFilter] = useView<Filter>('software/filter', ALL);
+  const [search, setSearch] = useView('software/find', '');
+  /** The column that a hit of the search is in, which its link does not say. */
+  const found = useRef<string>(undefined);
   const [chosen, setChosen] = useView<At | undefined>('software/cell', undefined);
   /** The row last edited, which stays listed although it is not unbound any more. */
   const [kept, setKept] = useState<string>();
@@ -98,6 +103,7 @@ export function Software({ param, target }: ScreenProps) {
   const [bound, setBound] = useSaid();
   const [toScroll, setToScroll] = useState<At>();
   const fileRef = useRef<HTMLInputElement>(null);
+  const fileButton = useRef<HTMLButtonElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const cellNode = (at: At) => page.current?.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(at.row)}"] [data-col="${at.col}"]`);
 
@@ -118,10 +124,11 @@ export function Software({ param, target }: ScreenProps) {
     if (!focusSignal || device !== paramDevice || arrived === route) return;
     const row = rows.find((r) => r.signal.id === focusSignal && r.messages.some((m) => m.id === target?.message)) ?? rows.find((r) => r.signal.id === focusSignal);
     if (!row) return;
-    const at = { row: row.key, col: FLIGHT_SOFTWARE.key };
+    const at = { row: row.key, col: found.current ?? FLIGHT_SOFTWARE.key };
+    found.current = undefined;
     setArrived(route);
     setFilter(ALL);
-    setHidden(hidden.filter((x) => x !== FLIGHT_SOFTWARE.key));
+    setHidden(hidden.filter((x) => x !== at.col));
     setChosen(at);
     setToShow(at);
   }, [route, device, paramDevice, focusSignal, target?.message, rows, arrived, setArrived, setFilter, setChosen, hidden, setHidden]);
@@ -223,13 +230,19 @@ export function Software({ param, target }: ScreenProps) {
     requestAnimationFrame(() => page.current?.querySelector<HTMLElement>(`tr[data-message~="${m.id}"][data-signal="${at}"] [data-col="fsw"]`)?.focus());
   };
 
-  const exportCsv = () => saveFile(`software-mapping-${device}.csv`, mappingsToCsv(project, device));
+  const exportCsv = () => saveFile(`software-mapping-${device}.csv`, bindingsToCsv(project, device));
+  /** The file that was chosen, until it is applied or given up. */
+  const [csv, setCsv] = useState<{ device: string; name: string; text: string }>();
 
   const importCsv = async (file: File) => {
-    const r = applyCsv(project, device, await file.text());
-    const before = project.mappings;
-    update((p) => ({ ...p, mappings: r.mappings }));
-    setStatus(`Imported ${r.applied} rows for ${device}${r.skipped ? `, skipped ${r.skipped}` : ''}. Save to keep them.`, (p) => p.mappings !== before);
+    const text = await file.text();
+    setStatus('');
+    setCsv({ device, name: file.name, text });
+  };
+  const csvDone = (said?: string) => {
+    setCsv(undefined);
+    setStatus(said ?? '');
+    fileButton.current?.focus();
   };
 
   const head = (
@@ -272,7 +285,8 @@ export function Software({ param, target }: ScreenProps) {
     />
   ) : <p className="muted">Select a cell to see where its value is sent.</p>;
 
-  const main = (
+  /** Up to the grid, and what follows it. The inspector stands between them in the document, so that Tab goes on to it. */
+  const top = (
     <>
       {together.length > 0 && (
         <section className="callout warn stack" aria-label="Variables without a source">
@@ -302,21 +316,27 @@ export function Software({ param, target }: ScreenProps) {
             chosen={chosen} onChoose={setChosen}
             onCommit={enter}
             refusalOf={(r, c, v) => enterCell(project, all, r, c, v).refused}
+            onProperties={narrow ? () => setDrawer(true) : undefined}
           />
         )}
         {bound && <p className="bd-bound" role="status">{bound}</p>}
       </Panel>
+    </>
+  );
+  const rest = (
+    <>
       <ConnectionPreview key={chosen?.row} project={project} resolved={resolved} configuration={configuration} row={row} />
       {lostVariables(project, device).length + setAside(project).length + untargeted(project).length > 0 && <h2 className="bd-names">Names without a value</h2>}
       <LostVariables device={device} target={target} onSaid={setStatus} fallback={statusAt} />
       <SetAside target={target} />
+      {rows.length > 0 && <FillBindings key={device} device={device} onSaid={setStatus} />}
       <div ref={files} tabIndex={-1}>
         <Panel title="Bulk edit">
           <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
-            Bindings of flight software and simulation can be filled in from a spreadsheet or a script through the API, keyed by signal ID.
+            The bindings of {device}, of every target, can be filled in from a spreadsheet or a script: a row for each, keyed by signal ID. A file is shown before anything changes.
           </div>
           <div className="row">
-            <span className="with-hint"><button type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button><Hint of={HINTS.importCsv} /></span>
+            <span className="with-hint"><button ref={fileButton} type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button><Hint of={HINTS.importCsv} /></span>
             <UntilChecked><button type="button" className="btn" onClick={exportCsv}>Export CSV</button></UntilChecked>
             <input
               ref={fileRef}
@@ -331,6 +351,7 @@ export function Software({ param, target }: ScreenProps) {
               }}
             />
           </div>
+          {csv?.device === device && <CsvPreview device={device} name={csv.name} text={csv.text} onDone={csvDone} />}
         </Panel>
       </div>
     </>
@@ -339,7 +360,11 @@ export function Software({ param, target }: ScreenProps) {
   return (
     <Page>
       {head}
-      <FindName />
+      <FindName
+        search={search} onSearch={setSearch}
+        onOpen={(hit) => { found.current = hit.col; setFilter(ALL); setHidden(hidden.filter((x) => x !== hit.col)); }}
+        onClear={() => { setSearch(''); setKept(undefined); setFilter(ALL); }}
+      />
       <div className="bd-bar">
         <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
         <ChipGroup label="Role" options={ROLES} value={filter.role} onChange={(role) => { setKept(undefined); setFilter({ ...filter, role }); }} />
@@ -351,16 +376,23 @@ export function Software({ param, target }: ScreenProps) {
       {project.integrationNewer === undefined && <ResultLine diagnostics={resolved?.diagnostics} at={step} onStep={setStep} onResolve={resolveIt} onList={showList} />}
       <div ref={page}>
         {narrow ? (
-          <>
-            <div className="stack">{main}</div>
+          <div className="stack">
+            {top}
             {drawer && (
               <aside className="bd-drawer stack" role="dialog" aria-label="Binding" onKeyDown={(e) => { if (e.key === 'Escape') { setDrawer(false); if (chosen) cellNode(chosen)?.focus(); } }}>
                 <div><button type="button" className="btn" autoFocus onClick={() => { setDrawer(false); if (chosen) cellNode(chosen)?.focus(); }}>Close</button></div>
                 {inspector}
               </aside>
             )}
-          </>
-        ) : <Columns main={main} aside={<Panel title="Binding">{inspector}</Panel>} />}
+            {rest}
+          </div>
+        ) : (
+          <div className="bd-cols">
+            <div className="bd-top">{top}</div>
+            <aside className="bd-side"><Panel title="Binding">{inspector}</Panel></aside>
+            <div className="bd-rest">{rest}</div>
+          </div>
+        )}
       </div>
     </Page>
   );

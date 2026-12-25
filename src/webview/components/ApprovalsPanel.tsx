@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { approvalBlocker, approvalStates, approve, approvedRevision, askFor, NOT_VERIFIED, removeApproval, roleProblem, stopAsking } from '../lib/approvals';
 import { candidateOf, type Candidate } from '../lib/baselines';
-import { historyProblems } from '../lib/commits';
+import { checkedHistory } from '../lib/checks';
 import { Go } from '../lib/router';
 import { cleanName, standingOf } from '../lib/people';
 import { leaving } from '../lib/openEdits';
@@ -25,7 +25,7 @@ export function ApprovalsPanel() {
   const { project, saved, update, source } = useProject();
   const states = useMemo(() => approvalStates(project), [project]);
   const blocker = useMemo(() => approvalBlocker(project), [project]);
-  const doubt = useMemo(() => historyProblems(project).length > 0, [project]);
+  const doubt = useMemo(() => checkedHistory(project).length > 0, [project]);
   const [open, setOpen] = useState<{ role: string; seen: Candidate }>();
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');

@@ -77,9 +77,7 @@ No connection is made from a workspace you have not marked as trusted.
 
 ## Copy a project in and out
 
-Targets and signal bindings ([integration data](data-format.md#integration)) cannot be kept in a database yet. A project that has any is not copied to one, and a save of one there is refused.
-
-Run **ICD Workbench: Copy Project** from the command palette, or from the **...** menu of the side bar. It copies the project that is open to a folder or to a database, with all commits, baselines, decisions and approvals.
+Run **ICD Workbench: Copy Project** from the command palette, or from the **...** menu of the side bar. It copies the project that is open to a folder or to a database, with all commits, baselines, decisions and approvals, and with its targets, signal bindings and configurations.
 
 - Every record keeps the name of who last changed it. Copying changes none of them, so your name is not put on any. Like every save it needs a name all the same, and asks for one if you have not given it. In a database, `saved_by` in `projects` shows the account that made the copy.
 - It copies what is stored, so save first. It does not start while there are unsaved changes.
@@ -97,6 +95,8 @@ Nobody's work is overwritten without their knowing.
 2. Bob's workbench looks for changes every five seconds. If Bob has no unsaved edits, it shows Ann's version. If he has, the two are combined.
 3. If Bob saves before that, the save is refused, nothing is written, and the two are combined in the same way.
 4. Where they changed different things, Bob is told, and saves again. Where both changed the same value, Bob sees both side by side and chooses. Commits of both are kept.
+
+The same holds for [targets, signal bindings and configurations](data-format.md#integration): two people who change different bindings only save again, and where both changed one binding, it is named and Bob chooses.
 
 A save is one transaction: all of it is stored, or none. If the connection breaks at the very moment a save is confirmed, the workbench cannot know which of the two happened, and says so. Save again: if it was stored after all, nothing is written twice.
 
@@ -122,6 +122,7 @@ Everything is in the schema `icd_workbench`. Each collection has a table with on
 | `software_mappings`, `sampling_methods` | Software variables, and the project's own sampling methods |
 | `history`, `baselines`, `dispositions`, `approval_records` | Commits, releases, accepted warnings, approvals |
 | `last_changed` | Who last changed each record, and when. `record` is the collection and the key, such as `signals/ICD-SIG-0611` |
+| `integration_records` | Targets, signal bindings and configurations, one row for each: `kind` is `target`, `signalBinding` or `configuration`, `id` is its ID and `data` the record. A row of kind `format` says which form they are in. They are no part of a commit or baseline. The table is there once something was stored in it, or the tables were updated |
 | `project_parts` | What is left, one value per row: labels, the design as last committed, and others |
 | `meta` | The form of the tables |
 
@@ -158,6 +159,13 @@ The second removes the project for good, with its commits and baselines.
 ## Versions
 
 The tables carry a version number in `meta`, and each project one in `projects`. A workbench that is older than either leaves the data alone and says so. When a newer workbench needs newer tables, **ICD Workbench: Connect to Database** offers to update them. This needs the account that created the tables. **Show the SQL** gives the statements to run by hand. Everyone has to update the extension then, so back up first and agree on a time.
+
+Targets, signal bindings and configurations came with form 4 of the tables. A database in form 3, from version 0.0.26 or 0.0.27, is opened and saved to as before, by old and new versions alike, until form 4 is needed:
+
+- The first save that holds targets, bindings or configurations says so, and on **Convert and save** adds the table in the same step. This needs the account that created the tables. Another account is told that nothing was written.
+- That account can also add the table beforehand: **ICD Workbench: Connect to Database**, **Update the tables**. **Not now** leaves the database as it is.
+
+After that, versions before this one do not open any project in the database. They say that the tables are from a newer version, and neither read nor write. So nothing is lost or written over by them.
 
 | Tables | Needed since | What the update does |
 |---|---|---|

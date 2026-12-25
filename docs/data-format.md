@@ -154,7 +154,7 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 
 ## `integration/`
 
-Integration data: the names that other software has for signals. It is saved with Save and can be undone, but it is no part of the design: not in its checksum, not on the Changes screen, not in a commit, an approval or a baseline. Who last changed a record stands with the record, in `changed`, as `{ by, at }`; `people.json` says nothing about these records. A project in a [PostgreSQL database](database.md) cannot hold any yet, and a save of it there is refused. The design is [signal-bindings.md](design/signal-bindings.md), sections 5 and 6.
+Integration data: the names that other software has for signals. It is saved with Save and can be undone, but it is no part of the design: not in its checksum, not on the Changes screen, not in a commit, an approval or a baseline. Who last changed a record stands with the record, in `changed`, as `{ by, at }`; `people.json` says nothing about these records. In a [PostgreSQL database](database.md) each record is a row of `integration_records`, its fields as below, with `target` in a binding; who last changed it is in `last_changed`. A newer format is treated there as in a folder. The design is [signal-bindings.md](design/signal-bindings.md), sections 5 and 6.
 
 The folder is made with the first record. When the last one is removed, `integration.json` stays. A file with a Git merge that is not finished is refused by name, as is a record whose ID another file holds as well. When the format is higher than this version knows, the design opens, and these files are neither read nor changed.
 

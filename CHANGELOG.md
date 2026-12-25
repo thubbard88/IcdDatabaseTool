@@ -1,5 +1,21 @@
 # Changes
 
+## 0.0.28
+
+- **Signal bindings.** A result of the search shows and focuses the cell of the target that matched, and a name that is not routed any more leads to **Names without a value**. Tab goes from the grid on to the cell's properties, and a narrow window has **Properties** at the selected cell (#276).
+- **Filling in and importing.** Copying from a like LRU allows one path for values that an LRU sends, and says so. Suggestions put a name that holds another LRU's name last. The preview of an import of names shows LRU and signal, and a CSV of 0.0.27 names the target **Simulation** (#276).
+- **Signal bindings can be filled in many at once** for one LRU and target: copied from a like LRU of the same interface, with a replacement of text in the paths, or suggested with the reason for each name. All are listed first, nothing that is there is changed, and one Undo takes them back (#294).
+- **Names in flight-test files.** A recorder keeps earlier names of each value, and the search finds them. Under **Manage targets** you export the catalogue of names, import it back, and test it against the channel list of a recording; `icd-workbench names export` and `names resolve` do the same (#292).
+- **Recorders.** A target that only records has its own column, is switched on in a configuration, and says for each value whether it reads the software variable or the wire, and how often. The page and the connection plan say what it records and what it cannot; that never changes whether the connections are ready (#291).
+- **The connection plan has the scaling of analog channels**, with the channel and its quantity, and names the discretes, which it does not hold. The warning for an analog channel is now only for one whose scaling is not stated (#295).
+- **The example harness runs a connection plan** with the file for simulation: values go from the senders' variables to the receivers', converted and encoded, in simulated time. See [docs/simulation.md](docs/simulation.md#running-a-connection-plan) (#289).
+- **The exported plan and the command line call an LRU that is gone by its last name**, as the page does (#276).
+- **A database holds targets, signal bindings and configurations.** The first save that has some asks first, and adds a table: the account that created the tables has to make that save, or choose **Update the tables** in **Connect to Database**. After it, older versions do not open the database, so everyone has to update. Until then nothing changes.
+- **The search on Signal bindings finds rows in every LRU** by signal name or ID, the path any target uses, or a requirement ID, and names the source where an LRU has several.
+- **A CSV file is shown before it changes anything**, with the rows that are refused and why. It has a row for each binding of every target, and a column that is absent clears nothing: before, a file without `type` or `requirement` cleared them.
+- **A receiver is marked R** on Routing, Messages and LRUs, where it was S or SUB.
+- **A very large project no longer stands still after it is opened while its commit history is checked.** The check is done in parts, and shorter. Until it is done the bar, Health and Checks say that they are working, and an LRU's problems are Not known. In a project of 10,000 signals the longest pause of the page went from about 3.9 to 1.6 seconds.
+
 ## 0.0.27
 
 - **Software is now Signal bindings.** One row for each value an LRU sends or receives, with its source, and a column for each place that needs a name for it: flight software, simulation, and targets you add, such as a bench. Type in a cell to bind it; the cell beside the grid holds type, unit, requirement and note, and shows the conversion to the ICD unit and where the value is sent. You can filter by role and see only what is unbound.

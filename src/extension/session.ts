@@ -4,7 +4,7 @@ import { labelOf, nameOf, sameLocation, type Location } from '../storage/locatio
 import { withDelta, type Delta } from '../webview/lib/delta';
 import { keptToShow, received, type Sent } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, whyUnsure, type ProjectRepository, type Stored } from '../storage/repository';
-import { historyProblems } from '../webview/lib/commits';
+import { checkedHistory, historyWaits, stepHistory } from '../webview/lib/checks';
 import { diff } from '../webview/lib/diff';
 import { NOT_DONE, onTopOf, UNSURE } from '../webview/lib/lasting';
 import { withMarks } from '../webview/lib/people';
@@ -85,6 +85,8 @@ interface Session {
   trouble?: { offline: boolean; message: string };
   /** What was last said about its commit history, so that it is not repeated on every reload. */
   warned?: string;
+  /** What was last read, and is being held against its history. */
+  doubted?: Stored;
   /** The latest that was read, while a question about kept edits is open and nothing is shown yet. */
   first?: Stored;
   /** A picture is shown, and what is stored has not been read yet. Settles when that is done, or failed. */
@@ -104,7 +106,7 @@ const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD 
 const NO_NAME = 'Every change is stored with the name of who made it, and no name was given. Save again to be asked again, or fill in the setting "ICD Workbench: User Name". Your edits are still here.';
 const VERSIONS_KEPT = 8;
 const SAVE_ANYWAY = 'Save anyway';
-const NOT_CONVERTED = 'Nothing was written, because this save would have brought the folder to a newer format. Your edits are still here. Save again when the others on the project are ready for it.';
+const NOT_CONVERTED = 'Nothing was written, because this save would have changed how the project is stored. Your edits are still here. Save again when the others on the project are ready for it.';
 const NOTHING = emptyProject();
 const FILES_NAMED = 3;
 
@@ -195,7 +197,26 @@ export class SessionHost {
   /** Says what there is to say about what was read. */
   private remark(s: Session, stored: Stored | undefined) {
     if (stored?.warning) this.ui.error(stored.warning);
-    const doubt = stored ? historyProblems(stored.project).map((x) => x.text).join(' ') : '';
+    s.doubted = stored;
+    this.doubt(s, stored);
+  }
+
+  /** Whether the history explains the design. A long one is gone through in parts, so that the window can do other things in between. */
+  private doubt(s: Session, stored: Stored | undefined) {
+    let doubt = '';
+    try {
+      if (stored && historyWaits(stored.project)) {
+        stepHistory(stored.project);
+        // Not for one that was closed, or read again since.
+        setTimeout(() => { if (this.active === s && s.doubted === stored) this.doubt(s, stored); });
+        return;
+      }
+      if (stored) doubt = checkedHistory(stored.project).map((x) => x.text).join(' ');
+    } catch (e) {
+      // Between two parts there is nobody to hand it to, and silence would say that the two agree.
+      this.ui.error(`The commit history could not be held against the committed design. ${(e as Error).message}`);
+      return;
+    }
     if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
     s.warned = doubt;
   }
@@ -565,7 +586,7 @@ export class SessionHost {
       if (answer !== SAVE_ANYWAY) throw new Error(`Nothing was written, because it would leave references that lead nowhere. Your edits are still here. ${lost[0]} Undo the edit that did it, or save again and choose ${SAVE_ANYWAY}.`);
       if (overtaken()) throw new Error('Another place was chosen before anything was written.');
     }
-    const conversion = await s.repository!.conversion?.();
+    const conversion = await s.repository!.conversion?.(ready.project);
     if (conversion && (await this.ui.ask('This save changes how the project is stored.', `${s.label}\n\n${conversion}`, 'Convert and save')) === undefined) throw new Error(NOT_CONVERTED);
     if (overtaken()) throw new Error('Another place was chosen before anything was written.');
     const notice = this.ui.saving?.(conversion !== undefined);

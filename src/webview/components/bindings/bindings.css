@@ -1,14 +1,24 @@
 /* Signal bindings: the grid, its cells and the inspector. */
 .bd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+/* The inspector stands beside the grid and what follows it, or between the two where there is no room beside. */
+.bd-cols, .bd-top, .bd-side, .bd-rest { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+@media (min-width: 1001px) {
+  .bd-cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto 1fr; align-items: start; }
+  .bd-top { grid-area: 1 / 1; }
+  .bd-side { grid-area: 1 / 2 / 3 / 3; }
+  .bd-rest { grid-area: 2 / 1; }
+}
 .bd-scroll { overflow-x: auto; container-type: inline-size; scroll-snap-type: x mandatory; --bd-held: 290px; scroll-padding-left: 290px; }
 .t.bd-grid { overflow: visible; }
 /* No margin on the left: it would show the end of the column before, under Signal and Role. */
 .bd-grid td[data-col], .bd-grid th[data-col] { scroll-margin: 8px 8px 8px 0; }
 .bd-grid tbody td:focus-visible, .bd-grid tbody th:focus-visible { outline-offset: -2px; }
 .bd-grid .bd-signal, .bd-grid .bd-role { position: sticky; z-index: 1; background: var(--panel); }
-.bd-grid .bd-signal { left: 0; width: 190px; min-width: 190px; max-width: 190px; overflow-wrap: anywhere; }
+.bd-grid .bd-signal { left: 0; width: 190px; min-width: 190px; max-width: 190px; overflow-wrap: anywhere; box-shadow: -2px 0 0 var(--panel); }
 .bd-grid .bd-role { left: 190px; width: 100px; min-width: 100px; max-width: 100px; border-right: 1px solid var(--line-strong); overflow-wrap: anywhere; }
 .bd-grid tr.selected > .bd-signal, .bd-grid tr.selected > .bd-role { background: var(--selected); }
+/* Where the pane starts between two pixels, what scrolls under Signal would show in a sliver before it. */
+.bd-grid tr.selected > .bd-signal { box-shadow: -2px 0 0 var(--selected); }
 .bd-grid td[aria-selected='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
 .bd-grid td[data-col]:not(.bd-role) { cursor: pointer; overflow-wrap: anywhere; }
 /* The columns of targets share what Signal and Role leave, so that a whole number of them is in view and no part of one shows. */
@@ -20,6 +30,7 @@
 .bd-mark { margin-left: 4px; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 3px; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .bd-mark.runs { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .bd-count { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.bd-props { display: block; margin-top: 4px; padding: 2px 8px; font-size: 12px; }
 .bd-chip { display: inline-block; white-space: nowrap; padding: 1px 6px; border: 1px solid currentColor; border-radius: 3px; font-size: 11px; font-weight: 600; }
 .bd-chip.sends { color: var(--ok); }
 .bd-chip.receives { color: var(--accent); }
@@ -88,7 +99,21 @@
 .bd-chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .bd-node { flex: 1 1 160px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 4px; overflow-wrap: anywhere; }
 .bd-node-title { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.bd-branches { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .bd-arrow { align-self: center; color: var(--accent); }
 /* What quick entry bound for another column: in view wherever the page is scrolled to. */
 .bd-bound { position: sticky; bottom: 8px; z-index: 2; margin: 8px 0 0; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); font-size: 13px; overflow-wrap: anywhere; }
 .bd-names { margin: 12px 0 0; }
+.bd-csv { margin-top: 12px; }
+/* An edge at the end that has more: the cover scrolls with the rows and hides it once the last row is in view. */
+.bd-csv-list {
+  max-height: 340px; overflow-y: auto;
+  background:
+    linear-gradient(var(--panel), var(--panel)) bottom / 100% 14px no-repeat local,
+    linear-gradient(transparent, var(--line-strong)) bottom / 100% 12px no-repeat scroll;
+}
+.bd-csv-list thead th { position: sticky; top: 0; background: var(--panel); }
+.bd-alternates { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 20px; }
+.bd-alternates li > span { margin-right: 8px; overflow-wrap: anywhere; }
+.bd-names-of { grid-column: 1 / -1; flex-basis: 100%; }
+.bd-optional { flex-wrap: nowrap; align-items: flex-start; }

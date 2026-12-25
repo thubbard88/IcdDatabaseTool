@@ -1,7 +1,7 @@
 import type { Project, SignalBinding, Target } from '../../model/types';
 import { bindingsOf, valueOf } from './bound';
 import { allTargets, BUILT_IN_TARGETS } from './data';
-import { addBinding, changeBinding, removeBinding, type Edited } from './edit';
+import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding, type Edited } from './edit';
 import type { Bound, Kind } from './resolve/convert';
 import { withMapping, type MappingField, type ValueRow } from './rows';
 
@@ -73,7 +73,7 @@ function withBinding(p: Project, target: string, row: ValueRow, field: string, v
   const text = field === 'path' ? (value.trim() ? value : '') : value.trim();
   if (!had) {
     if (!text) return { project: p };
-    const first: Omit<SignalBinding, 'id'> = { target, ...valueOf(p, row), path: '' };
+    const first: Omit<SignalBinding, 'id'> = { target, ...valueOf(p, row), path: '', ...(isObserver(p, target) ? OBSERVED : {}) };
     return written(addBinding(p, { ...first, ...patchOf(first, field, text) }));
   }
   if (field === 'path' && !text) return written(removeBinding(p, had.id));
@@ -103,9 +103,9 @@ const targetColumn = (t: Target): Column => ({
   },
 });
 
-/** A column for each target that is not retired, in the order of the targets. Recorders have none until their bindings are built. */
+/** A column for each target that is not retired, in the order of the targets. */
 export function columnsOf(p: Project): Column[] {
-  return allTargets(p).filter((t) => !t.retired && t.kind !== 'observer').map((t) => {
+  return allTargets(p).filter((t) => !t.retired).map((t) => {
     const builtIn = t.id === FSW.id ? FLIGHT_SOFTWARE : t.id === SIM.id ? SIMULATION : undefined;
     return builtIn ? { ...builtIn, name: t.name ?? builtIn.name, prefix: t.key ?? builtIn.prefix } : targetColumn(t);
   });

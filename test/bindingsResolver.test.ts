@@ -5,7 +5,7 @@ import { RANGE_ROUNDING, resolve, type Code, type Resolved } from '../src/webvie
 import { convert } from '../src/webview/lib/bindings/resolve/convert';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import type { Configuration, Project, SignalBinding, Signal } from '../src/webview/model/types';
-import { analogProject } from './analogFixture';
+import { A, analogProject, editChannel } from './analogFixture';
 import { ADC, ADL, ADR, AIRCRAFT, airData, BENCH, bind, CAS, configurations, DESKTOP, FCCA, FCCB, FSW, FTI, HIL, reference, SAT, SIL, SIMU, sub, TARGETS } from './bindingsResolverFixture';
 
 const KNOT = 1852 / 3600;
@@ -273,8 +273,12 @@ describe('each diagnostic', () => {
   it('analog-not-encoded', () => {
     const q = analogProject();
     const r = resolve(q, { configurations: [config({}, { default: FSW })] }, 'ICD-CFG-9');
-    one(r, 'analog-not-encoded', 'warning');
-    expect(r.frames.some((f) => f.channel)).toBe(true);
+    // The plan holds the scaling, so a channel that states one is nothing to warn of.
+    expect(of(r, 'analog-not-encoded')).toEqual([]);
+    expect(r.frames.filter((f) => f.channel).every((f) => f.scaling)).toBe(true);
+    const bare = redo(q, (p) => editChannel(p, A, ({ scaling: _, ...c }) => c));
+    const found = of(resolve(bare, { configurations: [config({}, { default: FSW })] }, 'ICD-CFG-9'), 'analog-not-encoded');
+    expect([...new Set(found.map((d) => `${d.level} ${d.record}`))]).toEqual([`warning ${A}`]);
   });
   it('frame-not-encoded, once for each frame that software sends or receives, and it stays ready', () => {
     const q = redo(p, (x) => ({ ...x, buses: x.buses.map((b) => ({ ...b, protocol: 'Ethernet' as const })) }));
@@ -300,11 +304,6 @@ describe('each diagnostic', () => {
     const q = redo(p, (x) => ({ ...x, messages: x.messages.map((m) => ({ ...m, signalIds: [CAS] })) }));
     const gone = run(q, data({}, [sat(), bind(HIL, FCCA, SAT, 'e', { subscriptionId: sub(q) })]));
     expect(of(gone, 'set-aside').map((d) => d.reason)).toEqual(['not-sent', 'not-received']);
-  });
-  it('observers are not worked out, which is not fine', () => {
-    const r = run(p, data({}, [], { observers: [FTI] }));
-    one(r, 'observers-not-worked-out', 'not-checked');
-    expect([r.observations, r.observersReady, r.ready]).toEqual([[], false, true]);
   });
 });
 

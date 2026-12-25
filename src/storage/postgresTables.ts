@@ -257,11 +257,46 @@ end $$;
 update ${SCHEMA}.meta set format = 3;
 `;
 
+/**
+ * Form 4, for integration data: targets, signal bindings and configurations
+ * (docs/design/signal-bindings.md, section 6), a row for each, and one of kind
+ * "format" that says in which form they are. A save makes it only when there
+ * is such data to store (postgresRepository.ts): until then a database stays in
+ * form 3, which versions before this one open too.
+ */
+const FORM_4 = `create table ${SCHEMA}.integration_records (
+  project_id bigint not null references ${SCHEMA}.projects (id) on delete cascade,
+  kind text not null,
+  id text not null,
+  data json not null,
+  primary key (project_id, kind, id)
+);
+
+-- Whoever may use the messages may use what is new, as with form 3.
+do $$
+declare
+  given record;
+begin
+  for given in
+    select a.privilege_type as what, case when a.grantee = 0 then 'public' else quote_ident(pg_get_userbyid(a.grantee)) end as whom
+    from pg_class c cross join lateral aclexplode(c.relacl) a
+    where c.oid = '${SCHEMA}.messages'::regclass and a.grantee <> c.relowner and a.privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
+  loop
+    execute format('grant %s on ${SCHEMA}.integration_records to %s', given.what, given.whom);
+  end loop;
+end $$;
+
+update ${SCHEMA}.meta set format = 4;
+`;
+
 /** STEPS[n] takes the tables from form n to form n + 1, and records that. Form 0 is a database without them. */
-export const STEPS = [FORM_1, FORM_2, FORM_3];
+export const STEPS = [FORM_1, FORM_2, FORM_3, FORM_4];
 
 /** The form of the tables this version knows. */
 export const TABLES_FORMAT = STEPS.length;
+
+/** The oldest form that is opened and saved to as it is. What came later is made when something first needs it. */
+export const TABLES_NEEDED = 3;
 
 /** What an administrator can run by hand, in one transaction, on a database whose tables are in this form. */
 export const setUpScript = (from = 0) => `begin;\n\n${STEPS.slice(from).join('\n')}\ncommit;\n`;

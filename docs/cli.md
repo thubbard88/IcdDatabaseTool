@@ -20,7 +20,7 @@ The results are those of an evaluation tool. Verify them independently before yo
 
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
-- `generate`, `export`, `simulation` and `connections` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `generate`, `export`, `simulation`, `connections` and `names export` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
 It reads folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Reading a database is planned to go through the same storage interface. It needs a way to pass the password that keeps it out of logs.
@@ -131,7 +131,29 @@ With `--baseline` the design is that of the baseline. The targets, signal bindin
 
 A plan that is not ready is written too. The command says so, lists the errors and ends with exit code 20, which `--fail-on none` turns off. A file that is there with other content stays, with exit code 1, unless you add `--replace`.
 
-With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `errors` (each with `code`, `record` and `message`) and `files`.
+With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `errors` (each with `code`, `record` and `message`), `observerErrors` (the same for what recorders cannot record, which do not change `ready`) and `files`.
+
+### Names in flight-test files
+
+A recorder is a target that only records. Its binding of a value has the name used now and earlier names, its alternates, so that old recordings can still be read.
+
+```sh
+icd-workbench names export <folder> --target <key or ID> --out <file> [--replace]
+icd-workbench names resolve --catalogue <file> --channels <file>
+```
+
+`names export` writes the catalogue of one recorder: `format` `icd-workbench-names`, `formatVersion` 1, the `target`, and `names` by signal binding ID, each with `primary`, `alternates`, `lru`, `signal`, `unit`, `type` and `optional`. The unit is that of the binding, or of the ICD where the binding states none. `sha256` is that of the file without it, as compact JSON with the members in this order: `format`, `formatVersion`, `target`, `names`. It is the identity of the catalogue: record it with each result, and keep the file to repeat one. There is no date and no revision number.
+
+`names resolve` looks up each name of a catalogue among the channels of a recording, as **Test against a channel list** does under **Manage targets**. It takes no data folder. The channel list is a text file with one name on each line, or CSV with a name and, if wanted, a unit and a type; a first row with a column `name` is the heading.
+
+| `status` | Meaning |
+|---|---|
+| `resolved` | The first name of `primary` and `alternates` that is in the list is there once, and what the list says of it fits. `checked` is false where the list does not state the unit and type that are expected |
+| `ambiguous` | That name is there several times. `candidates` are the rows |
+| `incompatible` | That name is there with a unit or type that does not fit. No other name is tried |
+| `missing` | None of the names is there. `tried` lists them. For an optional binding a warning |
+
+Names are compared letter by letter. A unit fits when it is the same unit, however it is spelled; one that would need converting does not. A type fits when every value of it is a value of the expected type. The class `unresolved` counts the errors: missing and not optional, ambiguous or incompatible. A catalogue whose content is not that of its `sha256` is refused.
 
 ### Verify a release
 
@@ -213,6 +235,7 @@ This works for releases exported with a version that writes the source commit. A
 | `diff` | `change`: any difference | `none` |
 | `impact` | `update`: an LRU has to be updated. `unknown`: the effect is not known | `none` |
 | `connections` | `not-ready`: the plan has an error | `not-ready` |
+| `names resolve` | `unresolved`: a name is not resolved | `unresolved` |
 | `generate` | `not-ready` | `not-ready` |
 | `export` | `skipped`: a file was not made because it is not ready | `none` |
 | `records` | `error`, `warning`: an approval is gone or was changed | `error` |
@@ -281,6 +304,10 @@ Lists are in a fixed order: findings by level and then by key, everything else b
 | `files` | Each with `key`, `path`, `state`, `sha256`, `bytes`, `reason` |
 | `state` | `written`, `unchanged` (it was there already), `made` (nothing was to be written), `skipped`, `left out`, `failed` |
 | `summary` | `ready`, `notReady`; `made`, `skipped`, `leftOut`, `failed` |
+
+### `names export` and `names resolve`
+
+`names export`: `target` (`id`, `key`), `catalogue` (its `sha256`) and `files`. `names resolve`: `catalogue`, `names`, each with `id`, `primary`, `level` (`ok`, `warning`, `error`), `status` and, as the status has them, `name`, `channel` (`name`, `unit`, `type`, `row`), `as`, `checked`, `candidates`, `why` or `tried`; and `summary` with `resolved`, `warnings` and `errors`. It has no `project`, since it opens none.
 
 ### `records`
 

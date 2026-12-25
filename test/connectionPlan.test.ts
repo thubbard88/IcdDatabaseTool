@@ -59,10 +59,22 @@ const follows = (plan: ConnectionPlan) => faults(JSON.parse(JSON.stringify(plan)
 function everyKind(): ConnectionPlan[] {
   const p = whole((d) => {
     d.configurations![0].observers = [FTI];
-    d.signalBindings!.push(bind(SIL, 'ICD-DEV-0099', CAS, 'gone'));
+    d.signalBindings!.push(
+      bind(SIL, 'ICD-DEV-0099', CAS, 'gone'),
+      bind(FTI, ADL, CAS, 'inside', { point: 'variable', sample: { rateHz: 10 }, optional: true }),
+      bind(FTI, FCCA, CAS, 'wired', { point: 'wire', sample: 'update', subscriptionId: sub(airData()) }),
+    );
   });
   const analog = analogProject();
-  const analogData: Integration = { configurations: [{ id: 'ICD-CFG-9', name: 'All hardware', default: 'hardware', lrus: {} }, { id: 'ICD-CFG-8', name: 'All software', default: FSW, lrus: {} }] };
+  // A recorder on an analog channel, from the wire.
+  const link = analog.realizations.find((r) => r.channels?.length)!;
+  const channel = link.channels![0];
+  const sender = analog.devices.find((d) => analog.roles[link.messageId]?.[d.id] === 'P')!;
+  const analogData: Integration = {
+    targets: [{ id: FTI, key: 'fti', name: 'Recorder', kind: 'observer', names: 'target' }],
+    signalBindings: [bind(FTI, sender.uid!, channel.signalId, 'volts', { point: 'wire', sample: 'update', unit: undefined })],
+    configurations: [{ id: 'ICD-CFG-9', name: 'All hardware', default: 'hardware', lrus: {}, observers: [FTI] }, { id: 'ICD-CFG-8', name: 'All software', default: FSW, lrus: {} }],
+  };
   const out = released(whole());
   return [
     ...[DESKTOP, BENCH, AIRCRAFT].map((c) => connectionPlan(p, c).plan),
@@ -138,6 +150,19 @@ describe('the connection plan', () => {
   it('does not change the file for simulation, and is no part of a release', () => {
     expect(simulationFiles(p)[0].make()).toBe(simulationFiles(airData({ mappings: p.mappings }))[0].make());
     expect(simulationOf(p).formatVersion).toBe(1);
+  });
+
+  it('calls an LRU that is gone by its last name, on the command line too', async () => {
+    const gone = { ...whole((d) => {
+      d.signalBindings!.push(bind(SIL, 'ICD-DEV-0009', CAS, 'lost'));
+      d.configurations![0].lrus['ICD-DEV-0009'] = 'off';
+    }), removedIds: { 'ICD-DEV-0009': 'ADAHRS-X' } };
+    const said = (x: ConnectionPlan) => x.diagnostics.filter((d) => d.lru === 'ICD-DEV-0009').map((d) => [d.code, d.message.split(/[,:]/)[0], d.message.includes('ICD-DEV-0009')]);
+    const expected = [['lru-gone', 'Desktop SIL names ADAHRS-X', false], ['set-aside', 'ADAHRS-X', false]];
+    expect(said(connectionPlan(gone, DESKTOP).plan)).toEqual(expected);
+    const out = join(scratch(), 'plan.json');
+    await run(['connections', folderOf(gone), '--configuration', DESKTOP, '--out', out, '--fail-on', 'none']);
+    expect(said(read(out))).toEqual(expected);
   });
 
   it('is not made of integration data that a newer version wrote, or without the configuration', () => {

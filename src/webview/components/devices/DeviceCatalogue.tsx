@@ -51,7 +51,7 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, sele
   const { filter, group, sort, descending } = view;
   const groups = useMemo(() => arrangeDevices(rows, { search, filter, group, sort, descending }, project.buses.map((b) => b.name)), [rows, search, filter, group, sort, descending, project]);
   const shown = useMemo(() => new Set(groups.flatMap((g) => g.rows)).size, [groups]);
-  const filters = useMemo(() => FILTERS.map((f) => ({ value: f.value, label: `${f.label} ${rows.filter((r) => passes(r, f.value)).length}` })), [rows]);
+  const filters = useMemo(() => FILTERS.map((f) => ({ value: f.value, label: f.value === 'problems' && !results ? f.label : `${f.label} ${rows.filter((r) => passes(r, f.value)).length}` })), [rows, results]);
   const selected = name && idOf(deviceById(project, name)?.uid, name);
   const places = useMemo(() => groups.flatMap((g) => g.rows.map(({ device: d }) => [`${g.title}|${idOf(d.uid, d.id)}`, idOf(d.uid, d.id)] as const)), [groups]);
   const { list, tab } = useRows({ screen: 'devices', selected, places, onSelect: useCallback((id: string | undefined) => select(id === undefined ? undefined : { device: id }), []) });
@@ -77,10 +77,10 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, sele
             </thead>
             <tbody>
               {groups.length === 0 && (
-                <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No LRUs in this project.' : <>No LRUs match. <button type="button" className="sig-link" onClick={clear}>Clear the search and filter</button></>}</td></tr>
+                <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No LRUs in this project.' : filter === 'problems' && !results ? 'Which LRUs have problems is not known yet.' : <>No LRUs match. <button type="button" className="sig-link" onClick={clear}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
-                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const id = idOf(r.device.uid, r.device.id); const place = `${g.title}|${id}`; return <Row key={r.device.id} row={r} id={id} place={place} selected={id === selected} tab={place === tab} />; })}</GroupRows>
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const id = idOf(r.device.uid, r.device.id); const place = `${g.title}|${id}`; return <Row key={r.device.id} row={r} id={id} place={place} selected={id === selected} tab={place === tab} known={!!results} />; })}</GroupRows>
               ))}
             </tbody>
           </table>
@@ -93,7 +93,7 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, sele
 const idOf = (uid: string | undefined, name: string) => uid ?? name;
 
 /** Memoized, so that a search draws only the rows it adds, and a choice only the two it changes. */
-const Row = memo(function Row({ row: r, id, place, selected, tab }: { row: DeviceRow; id: string; place: string; selected: boolean; tab: boolean }) {
+const Row = memo(function Row({ row: r, id, place, selected, tab, known }: { row: DeviceRow; id: string; place: string; selected: boolean; tab: boolean; known: boolean }) {
   const { device: d } = r;
   const rest = r.buses.length - NAMED;
   return (
@@ -105,7 +105,7 @@ const Row = memo(function Row({ row: r, id, place, selected, tab }: { row: Devic
       <td><Count of={r.receives} /></td>
       <td>{d.sampling?.rateHz ? `${d.sampling.rateHz} Hz` : r.unsampled ? <span className="warn">Not set</span> : <span className="muted" title="It receives nothing">—</span>}</td>
       <td>{r.signals ? <span className={r.mapped < r.signals ? 'warn' : 'ok'}>{r.mapped} of {r.signals}</span> : <span className="muted">—</span>}</td>
-      <td><Problems errors={r.errors} warnings={r.warnings} /></td>
+      <td>{known ? <Problems errors={r.errors} warnings={r.warnings} /> : <span className="muted">Not known</span>}</td>
     </tr>
   );
 });

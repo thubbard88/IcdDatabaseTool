@@ -23,8 +23,8 @@ export function enterCell(p: Project, columns: Column[], row: ValueRow, typed: C
     path = rest;
     const found = columns.find((c) => c.target === target.id);
     if (!found) {
-      const why = target.retired ? `${target.name} is retired. Restore it under Manage targets.` : `${target.name} records. Recorders come in a later version.`;
-      return { refused: why, column: typed, path };
+      // Every target has a column but a retired one.
+      return { refused: `${target.name} is retired. Restore it under Manage targets.`, column: typed, path };
     }
     column = found;
     if (!path.trim()) return { refused: `Type a path after ${head}:`, column, path };

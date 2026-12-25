@@ -16,7 +16,6 @@ export function TargetBar({ columns, hidden, onHidden, open, onOpen: setOpen }: 
   /** What closes the panel asks first, while a new target is half typed. */
   const show = (next?: 'manage' | 'add') => leaving(() => setOpen(next), 'add-target');
   const toggle = (next: 'manage' | 'add') => show(open === next ? undefined : next);
-  const recorders = allTargets(p).filter((t) => t.kind === 'observer' && !t.retired);
   return (
     <>
       <div className="chips" role="group" aria-label="Columns">
@@ -28,7 +27,6 @@ export function TargetBar({ columns, hidden, onHidden, open, onOpen: setOpen }: 
       <button type="button" className="btn" aria-expanded={open === 'add'} onClick={() => toggle('add')}>+ Add target</button>
       {open && <TargetManager key={open} adding={open === 'add'} onClose={() => show()} />}
       {!p.targets?.some((t) => !allTargets({}).some((x) => x.id === t.id)) && <p className="muted bd-whole">Add a target to name these signals in a simulation or on a bench.</p>}
-      {recorders.length > 0 && <p className="muted bd-whole">{recorders.map((t) => t.name).join(', ')}: Recorders come in a later version.</p>}
     </>
   );
 }

@@ -194,7 +194,7 @@ Unchanged: `{ device, signalId, variable, type, requirement, simulation?, subscr
 ### Storage
 
 - `integration/integration.json` holds `{ "format": 1 }`. A version that knows less opens the design and shows the page as read-only with "made by a newer version". The design format stays 4.
-- PostgreSQL: one table `integration_records` (project, kind, id, data), a row for each target, configuration and binding. It is a step for the tables, taken when a user agrees.
+- PostgreSQL: one table `integration_records` (project, kind, id, data), a row for each target, configuration and binding, and one of kind `format`. It is step 4 of the tables, taken by the first save that needs it, or by Connect to Database, when a user agrees. Until then a database stays in form 3 and older versions open it. After it they refuse the whole database, so they cannot drop or overwrite the data. A format of integration data newer than known is neither read nor written, as in a folder.
 - An older version of the workbench does not know the folder and does not touch it. That is a test of step 4, not an assumption.
 - Size: 300 LRUs and four targets are at most 1,200 small files. A file for each binding would be near 100,000.
 - Git: two people who edit different LRUs or targets touch different files. In one file, lines are sorted by random ID, so two added lines are seldom neighbours. Two edits of one binding conflict in one line, on purpose.
@@ -233,7 +233,7 @@ One function, without side effects. **In:** a design (the working copy or a base
    - A software receiver: one delivery for each subscription and path, decoding the field and writing the variable of that subscription.
    - A hardware LRU: an **external connection** at its port, with bus and frame. No variable, no second sender.
    - Hardware to hardware: the route, marked physical.
-   - An analog channel: the same, with the channel and its scaling in place of a frame. → `analog-not-encoded` (a warning).
+   - An analog channel: the same, with the channel, its quantity and its scaling in place of a frame. A channel with no scaling → `analog-not-encoded` (a warning).
    - → `several-paths` (a note): a receiver has one variable and two paths, and the ICD does not say which it takes.
 9. **Observers** that the configuration lists. For each of their bindings:
    - `point: variable` reads the variable that the running software target has for that value. It needs the LRU to run as software and that target to have a binding. → `observer-no-source`. On a hardware LRU → `no-read-path`. Nothing is assumed about the inside of real hardware.
@@ -389,7 +389,7 @@ An edit that replaces a thing moves no binding to where one of its target alread
 
 - By keyboard: arrows move in the grid, Enter or F2 edits, Escape leaves, Tab goes on to the inspector. Focus returns to the cell from the inspector, the picker and a visit to Routing, with filter and selection as they were.
 - The result line is announced when it changes. Every icon has a name.
-- In a narrow window the inspector is a drawer over the grid, and the preview folds.
+- In a narrow window the inspector is a drawer over the grid, opened by **Properties** at the selected cell, and the preview folds.
 - A grid of more than a few hundred rows draws only what is in view.
 
 ### Changes to the mockup

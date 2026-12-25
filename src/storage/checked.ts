@@ -101,7 +101,7 @@ export function checked(repository: ProjectRepository<StoredProject>): ProjectRe
         throw new ConflictError(stored);
       }
     },
-    ...(repository.conversion && { conversion: () => repository.conversion!() }),
+    ...(repository.conversion && { conversion: (project?: StoredProject) => repository.conversion!(project) }),
     ...(repository.others && { others: () => repository.others!() }),
     ...(repository.watch && {
       watch: (onChange: (stored: Stored<StoredProject>) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void) => repository.watch!((stored) => {

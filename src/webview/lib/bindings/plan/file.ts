@@ -1,11 +1,11 @@
 import type { Target } from '../../../model/types';
 import type { Source } from '../../simulation/file';
-import type { Delivery, Diagnostic, External, Frame, Line, Lru, Variable } from '../resolve';
+import type { Delivery, Diagnostic, External, Frame, Line, Lru, Observation, Read, Variable } from '../resolve';
 
 /**
  * The connection plan: what one configuration connects, for an adapter. docs/connections.md says what each part means,
  * and docs/connections.schema.json is its schema. Encodings and rates are not in it: they are in the file for
- * simulation, under the same IDs.
+ * simulation, under the same IDs. The scaling of an analog channel is, because that file has no channels.
  */
 
 export const FORMAT = 'icd-workbench-connections';
@@ -15,6 +15,8 @@ export const FORMAT_VERSION = 1;
 /** A conversion with where its numbers are from. */
 export type PlanLine = Line & { basis: Variable['basis'] };
 export type PlanVariable = Omit<Variable, 'toIcd' | 'fromIcd' | 'basis'> & { toIcd?: PlanLine; fromIcd?: PlanLine };
+export type PlanRead = Omit<Read, 'toIcd' | 'basis'> & { toIcd: PlanLine };
+export type PlanObservation = Omit<Observation, 'fromIcd' | 'basis' | 'reads'> & { fromIcd?: PlanLine; reads?: PlanRead };
 export type PlanTarget = Pick<Target, 'id' | 'key' | 'name' | 'kind' | 'names'>;
 
 export interface ConnectionPlan {
@@ -36,6 +38,8 @@ export interface ConnectionPlan {
   frames: Frame[];
   deliveries: Delivery[];
   external: External[];
-  observations: never[];
+  observations: PlanObservation[];
   diagnostics: Diagnostic[];
+  /** What the design has that the plan never holds, by ID. Absent where there is none. */
+  notInPlan?: { discretes: string[] };
 }

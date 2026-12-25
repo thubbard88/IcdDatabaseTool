@@ -23,7 +23,7 @@ export function inMemory(repository: ProjectRepository<StoredProject>, open: (s:
         throw new ConflictError(shown(e.stored as Stored<StoredProject>));
       }
     },
-    ...(repository.conversion && { conversion: () => repository.conversion!() }),
+    ...(repository.conversion && { conversion: (project) => repository.conversion!(project && close(project)) }),
     ...(repository.others && { others: () => repository.others!() }),
     ...(repository.watch && { watch: (onChange, onError, onFine) => repository.watch!((s) => { try { onChange(shown(s)); } catch (e) { onError(e as Error); } }, onError, onFine) }),
   };

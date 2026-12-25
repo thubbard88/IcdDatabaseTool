@@ -3,6 +3,7 @@ import type { Project, Target } from '../../../model/types';
 import { connectionsOf } from '../../connections';
 import { withBusTypes } from '../../protocols';
 import { allTargets, listsOf, type Integration } from '../data';
+import { lastName } from '../follow';
 import { findBinding, indexBindings, type Found } from './bind';
 import { collisions, type Use } from './collisions';
 import { readConfiguration } from './configuration';
@@ -12,7 +13,7 @@ import { observe } from './observers';
 import { buildPlan } from './plan';
 import { carries, liveRoute, lruOfName, required } from './routes';
 import { setAside } from './setAside';
-import type { Lru, Resolved, Variable } from './types';
+import type { Diagnostic, Lru, Resolved, Variable } from './types';
 import { valuesOf, type Value } from './values';
 
 export type * from './types';
@@ -26,7 +27,15 @@ export { RANGE_ROUNDING } from './convert';
  */
 export function resolve(design: Project, data: Integration, configurationId: string): Resolved {
   const p = design.records ? design : { ...design, records: recordsBehind(design) };
-  return withBusTypes(p.busTypes, () => resolved(p, data, configurationId));
+  const found = withBusTypes(p.busTypes, () => resolved(p, data, configurationId));
+  return { ...found, diagnostics: found.diagnostics.map((d) => byName(p, d)) };
+}
+
+/** The steps have only the ID of an LRU that is gone. A sentence for a person says what it was called. */
+function byName(p: Project, d: Diagnostic): Diagnostic {
+  if (!d.lru || p.devices.some((x) => (x.uid ?? x.id) === d.lru)) return d;
+  const name = lastName(p, d.lru);
+  return name ? { ...d, message: d.message.replaceAll(d.lru, name) } : d;
 }
 
 function resolved(p: Project, data: Integration, configurationId: string): Resolved {
@@ -38,7 +47,7 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
   const configuration = configurations.find((c) => c.id === configurationId);
   if (!configuration) {
     add({ code: 'configuration-gone', level: 'error', record: configurationId, message: 'That configuration is not there. Choose another, or make one.' });
-    return { lrus: [], variables: [], frames: [], deliveries: [], external: [], observations: [], diagnostics: list(), ready: false, observersReady: false };
+    return { lrus: [], variables: [], frames: [], deliveries: [], external: [], observations: [], recording: [], diagnostics: list(), ready: false, observersReady: false };
   }
   const { lrus, software } = readConfiguration(p, configuration, targets, add);
   const index = indexBindings(signalBindings);
@@ -66,16 +75,19 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
   }
   collisions(uses, add);
   const plan = buildPlan(p, values, lrus, byValue, add);
-  const observed = observe(configuration, targets, add);
+  const observations = observe({ p, configuration, targets, values, index, lrus, software, add });
   const diagnostics = list();
+  const failed = (observer: boolean) => diagnostics.some((d) => d.level === 'error' && !!d.observer === observer);
   return {
     configuration: configuration.id,
     lrus: sortedBy(lrus.values(), (x) => x.id),
     variables: sortedBy(variables, (x) => x.lru, (x) => x.signal, (x) => x.subscription),
     ...plan,
-    ...observed,
+    observations,
+    recording: [...(configuration.observers ?? [])].sort(),
     diagnostics,
-    ready: !diagnostics.some((d) => d.level === 'error'),
+    ready: !failed(false),
+    observersReady: !failed(true),
   };
 }
 

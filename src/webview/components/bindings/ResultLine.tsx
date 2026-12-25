@@ -17,7 +17,9 @@ export function ResultLine({ diagnostics, at, onStep, onResolve, onList }: {
   const i = Math.min(Math.max(at, 0), Math.max(open.length - 1, 0));
   const shown: Diagnostic | undefined = open[i];
   const others = diagnostics && otherWords(diagnostics);
-  const ready = !open.some((d) => d.level === 'error');
+  const ready = !open.some((d) => d.level === 'error' && !d.observer);
+  // Ready, and yet something is not recorded: that is said too.
+  const lead = !ready || !shown ? '' : shown.observer && shown.level === 'error' ? 'Not recorded: ' : `${LEVEL_WORD[shown.level]}: `;
   return (
     <section className={'bd-result ' + (!diagnostics ? 'none' : ready ? 'ready' : 'not-ready')} aria-label="Result">
       <p role="status">
@@ -25,7 +27,7 @@ export function ResultLine({ diagnostics, at, onStep, onResolve, onList }: {
           <>
             <span aria-hidden="true">{ready ? '✓' : '⚠'} </span>
             <strong>{ready ? 'Ready.' : 'Not ready.'}</strong>
-            {shown && <> {ready && `${LEVEL_WORD[shown.level]}: `}{shown.message}</>}
+            {shown && <> {lead}{shown.message}</>}
           </>
         )}
       </p>

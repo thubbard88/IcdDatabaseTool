@@ -1,8 +1,9 @@
 import type { Project } from '../../model/types';
 import { openVariables, type OpenVariable } from '../sources';
-import { valueOf } from './bound';
+import { bindingsOf, valueOf } from './bound';
 import type { Column } from './columns';
 import { noteOf, RANK } from './findings';
+import { viaGone, wirePaths, type WirePath } from './observed';
 import { placesOf } from './places';
 import type { Diagnostic, Level, Resolved } from './resolve';
 import { convert } from './resolve/convert';
@@ -23,6 +24,8 @@ export interface Cell {
   say?: string;
   /** The variable names no source, and these are the ones it can be for. */
   open?: OpenVariable;
+  /** The path it is recorded from is gone or not chosen, and these are the ones there are. */
+  vias?: WirePath[];
 }
 
 /** What the chosen configuration says of one LRU: what the resolver found, and the target that the LRU runs as. */
@@ -58,7 +61,10 @@ export function cellsOf(p: Project, device: string, rows: ValueRow[], columns: C
     const key = keyOf(value.device, value.signalId, value.subscriptionId);
     return [row.key, columns.map((c): Cell => {
       const path = c.read(p, row, c.fields[0].key);
-      const mine = run && c.target === run.target ? (found.get(key) ?? []).filter((d) => d.target === undefined || d.target === c.target) : [];
+      const records = !!run?.resolved.recording.includes(c.target);
+      // What is wrong with recording is for the column of the recorder; all else for that of what runs here.
+      const mine = !run ? [] : records ? (found.get(key) ?? []).filter((d) => d.observer && d.target === c.target)
+        : c.target === run.target ? (found.get(key) ?? []).filter((d) => !d.observer && (d.target === undefined || d.target === c.target)) : [];
       // With a configuration, a value is needed in the column of what runs here and nowhere else.
       const needed = run ? mine.some((d) => d.code === 'unbound') : c.needed;
       const bound = c.bound(p, row);
@@ -68,14 +74,17 @@ export function cellsOf(p: Project, device: string, rows: ValueRow[], columns: C
       carried ??= placesOf(p, row).length > 0;
       if (!carried) return { state: 'problem', path, note: 'no frame carries it' };
       const said: Said[] = mine.filter((d) => d.code !== 'unbound' && d.level !== 'note').map((d) => ({ code: d.code, level: d.level, say: d.message }));
-      if (bound && !(run && c.target === run.target && looked.has(key))) {
+      const binding = bindingsOf(p, c.target, row)[0];
+      if (binding && !records && viaGone(p, binding, row)) said.push({ code: 'via-gone', level: 'error', say: `${row.device}, ${row.signal.name} in ${c.name} is read from a path that does not carry it any more. Choose one that does.` });
+      if (bound && !records && !(run && c.target === run.target && looked.has(key))) {
         const what = `${row.device}, ${row.signal.name} in ${c.name}`;
         if (bound.count > 1) said.push({ code: 'duplicate-binding', level: 'error', say: `${what} has ${bound.count} bindings, as after a Git merge. Remove all but one.` });
         said.push(...convert(row.signal, bound.bound, bound.kind).problems.map((x) => ({ code: x.code, level: x.level, say: `${what} ${x.text}` })));
       }
       const [worst] = said.sort((a, b) => RANK[a.level] - RANK[b.level]);
       if (!worst) return { state: 'bound', path };
-      return { state: worst.level === 'not-checked' ? 'unchecked' : 'problem', path, note: noteOf(worst.code, !!bound?.bound.type?.trim()), say: worst.say };
+      const lost = said.some((x) => x.code === 'via-gone' || x.code === 'path-not-chosen');
+      return { state: worst.level === 'not-checked' ? 'unchecked' : 'problem', path, note: noteOf(worst.code, !!bound?.bound.type?.trim()), say: worst.say, ...(lost ? { vias: wirePaths(p, row) } : {}) };
     })];
   }));
 }
