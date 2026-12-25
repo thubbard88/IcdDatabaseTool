@@ -3,7 +3,7 @@ import { valueOf } from '../../lib/bindings/bound';
 import { choiceName } from '../../lib/bindings/configurations';
 import { placesOf } from '../../lib/bindings/places';
 import type { Delivery, Resolved } from '../../lib/bindings/resolve';
-import { carries, routeTo } from '../../lib/bindings/resolve/routes';
+import { carriersOf, routeTo } from '../../lib/bindings/resolve/routes';
 import { rowText, type ValueRow } from '../../lib/bindings/rows';
 import { sentBy } from '../../lib/connections';
 import { useNarrow } from '../../lib/panel';
@@ -40,8 +40,9 @@ function stepsOf(p: Project, resolved: Resolved, row: ValueRow): Step[] {
     const realizations = row.role === 'Sends' ? sentBy(p, m.id, row.device) : route?.paths.map((x) => x.realization) ?? [];
     const publisher = row.role === 'Sends' ? own : p.devices.find((d) => d.id === route?.sources[0]);
     return resolved.deliveries
+      // Only a frame or channel that carries the value is a path, not the others of its message.
       .filter((d) => (row.role === 'Sends' || d.subscription === value.subscriptionId)
-        && realizations.some((r) => r.id === d.transmission && carries(p, r, row.signal.id)))
+        && realizations.some((r) => r.id === d.transmission && carriersOf(p, r).some((c) => c.id === d.frame && c.signals.includes(row.signal.id))))
       .map((delivery) => ({ delivery, publisher }));
   });
 }
