@@ -102,20 +102,22 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     const written = (p: typeof project) => {
       let next = p;
       let done = 0;
+      let replaced = 0;
       const left: string[] = [];
       into.forEach((row, i) => {
         if (!values[i]) return;
         const x = column.write(next, row, column.fields[0].key, values[i]);
         if (x.refused !== undefined) return left.push(`${values[i]}: ${x.refused}`);
-        if (x.project !== next) done += 1;
+        if (x.project !== next) { done += 1; replaced += Number(!!column.read(next, row, column.fields[0].key)); }
         next = x.project;
       });
-      return { next, done, left };
+      return { next, done, replaced, left };
     };
-    const { done, left } = written(project);
+    const { done, replaced, left } = written(project);
+    const over = values.slice(into.length).filter(Boolean).length;
     if (done) update((p) => written(p).next);
-    setRefused(left.length ? { row: into[0].key, text: `${plural(left.length, 'name')} not taken. ${left[0]}` } : undefined);
-    setStatus(done ? `Pasted ${plural(done, 'name')}. Undo takes ${done === 1 ? 'it' : 'them all'} back.` : '');
+    setRefused(left.length || over ? { row: into[0].key, text: [left.length ? `${plural(left.length, 'name')} not taken. ${left[0]}` : '', over ? `${plural(over, 'pasted name')} without a row.` : ''].filter(Boolean).join(' ') } : undefined);
+    setStatus(done ? `Pasted ${plural(done, 'name')}${replaced ? `, ${replaced} in place of another` : ''}. Undo takes ${done === 1 ? 'it' : 'them all'} back.` : '');
     setBound('');
   };
   const noPath = (row: PathRow) => setRefused({ row: row.key, text: NO_PATH, message: row.messages[0].id });

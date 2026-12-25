@@ -1,4 +1,6 @@
 import type { Project, Signal } from '../../model/types';
+import { refusedName } from '../codeNames';
+import { fits } from '../units';
 import type { Column } from './columns';
 import { isBound, spotsOf, takenPaths } from './fill';
 import { rowKeyOf } from './rows';
@@ -15,8 +17,20 @@ export const PLACEHOLDERS = ['signal', 'bus', 'lru', 'from', 'port', 'unit', 'me
 export const DEFAULT_PATTERN = '{lru}_{signal}_{bus}';
 
 const slug = (text: string) => text.replace(/°/g, 'deg').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
-/** The software type that holds a signal of each kind. */
-export const SOFTWARE_TYPES: Record<Signal['type'], string> = { float: 'float32', bool: 'bool', enum: 'uint8', uint: 'uint16' };
+const SOFTWARE_TYPES: Record<Signal['type'], string> = { float: 'float32', bool: 'bool', enum: 'uint8', uint: 'uint16' };
+/** The software type for a signal: the usual one of its kind, or for whole numbers the first that holds all its values. */
+export function softwareType(s: Signal): string {
+  const usual = SOFTWARE_TYPES[s.type];
+  const values = s.type === 'enum' ? (s.enumValues ?? []).map((v) => v.value) : s.type === 'uint' ? [s.min, s.max].filter((x) => x !== undefined) : [];
+  if (!values.length) return usual;
+  return [usual, 'uint16', 'int16', 'uint32', 'int32', 'uint64', 'int64'].find((t) => fits(t, Math.min(...values), Math.max(...values)) === 'fits') ?? usual;
+}
+
+/** Why a variable of flight software cannot be called this in C, or undefined. A member of a struct or an array is one too: adc_in.cas[2]. */
+export function variableProblem(path: string): string | undefined {
+  const why = path.split('.').map((part) => refusedName(part.replace(/(\[\d+\])+$/, ''), false)).find(Boolean);
+  return why && `${path} cannot be a name in C: ${why}.`;
+}
 
 /** Why the pattern cannot be used, or undefined. */
 export function patternProblem(pattern: string): string | undefined {
@@ -36,8 +50,8 @@ export function patternNames(p: Project, c: Column, device: string, pattern: str
       message: row.messages.find((m) => m.id === on.messageId)?.name ?? row.messages[0].name,
     };
     const path = pattern.trim().replace(/\{(\w+)\}/g, (_, k: (typeof PLACEHOLDERS)[number]) => slug(words[k]));
-    const type = c.fields.some((f) => f.key === 'type') ? row.mapping?.type || SOFTWARE_TYPES[row.signal.type] : undefined;
-    const unit = c.fields.some((f) => f.key === 'unit') ? row.mapping?.unit || row.signal.unit || undefined : undefined;
+    const type = c.fields.some((f) => f.key === 'type') ? row.mapping?.type || softwareType(row.signal) : undefined;
+    const unit = c.fields.some((f) => f.key === 'unit') ? row.mapping?.unit || (['float', 'uint'].includes(row.signal.type) ? row.signal.unit : '') || undefined : undefined;
     out.rows.push({ row, ...(where ? { where } : {}), candidates: [{ row, on, ...(where ? { where } : {}), path, type, unit, why: '' }] });
   }
   return out;
