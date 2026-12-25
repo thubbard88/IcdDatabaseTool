@@ -8,7 +8,7 @@ import { allTargets, isBuiltIn, BUILT_IN_TARGETS } from './data';
 import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from './edit';
 import { givenPortIds } from './fixPaths';
 import { pathsOfLru, pathsOfValue, placeRecords, type SignalPath, type ValuePaths } from './paths';
-import { convert } from './resolve/convert';
+import { convert, wrongUnit } from './resolve/convert';
 import { idOf } from './resolve/values';
 import { valueRows, type MappingField, type ValueRow } from './rows';
 
@@ -318,7 +318,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     const unit = fields.find((f) => f.field === 'unit')?.now;
     if (unit && unit !== signal.unit) {
       const wrong = signal.type !== 'float' && signal.type !== 'uint' ? `has no unit, and the row states ${unit}.`
-        : convert(signal, { path: 'x', unit }, 'flight').problems.find((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible')?.text;
+        : wrongUnit(convert(signal, { path: 'x', unit }, 'flight').problems)?.text;
       // A name that is made anew keeps the unit that it came with.
       if (wrong && !r.place) { no(`${signal.name} ${wrong}`); continue; }
     }
@@ -347,7 +347,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
       if (had?.conversion && 'unit' in patch) { no(`A conversion is stated for ${had.unit || 'this binding'}. Change the unit on the page, where the conversion can be changed with it.`); continue; }
       if (bound.unit && (!had || 'unit' in patch)) {
         if (signal.type !== 'float' && signal.type !== 'uint') { no(`${signal.name} has no unit, and the row states ${bound.unit}.`); continue; }
-        const wrong = convert(signal, bound, 'binding').problems.find((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible');
+        const wrong = wrongUnit(convert(signal, bound, 'binding').problems);
         if (wrong) { no(`${signal.name} ${wrong.text}`); continue; }
       }
       // One from before says its path from now on, which takes the place of `via`.

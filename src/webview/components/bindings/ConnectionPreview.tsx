@@ -72,11 +72,11 @@ function Chain({ project: p, resolved, row }: { project: Project; resolved: Reso
     const lru = resolved.lrus.find((l) => l.id === uid(d));
     return !lru ? '' : lru.runs === 'software' ? choiceName(p, lru.target!) : lru.runs;
   };
-  const end = (role: 'Publisher' | 'Receiver', d: Device | undefined, subscription: string | undefined, ports: string[]) => {
+  const end = (role: 'Publisher' | 'Receiver', d: Device | undefined, subscription: string | undefined, ports: string[], port?: string) => {
     if (!d) return <Node title={role} main="Nobody" />;
     const as = runs(d);
     const software = as !== 'hardware' && as !== 'off';
-    const path = resolved.variables.find((v) => v.lru === uid(d) && v.signal === row.signal.id && v.subscription === subscription)?.path;
+    const path = resolved.variables.find((v) => v.lru === uid(d) && v.signal === row.signal.id && v.subscription === subscription && (!step || (v.frame === step.delivery.frame && v.port === port)))?.path;
     const named = ports.map((id) => d.ports.find((x) => x.id === id)?.name ?? id).join(', ');
     return (
       <Node
@@ -112,7 +112,7 @@ function Chain({ project: p, resolved, row }: { project: Project; resolved: Reso
           ? <Node title={`${bus(step.delivery.bus)} · ${step.delivery.frame}`} main={[place?.label, place?.rateHz === undefined ? undefined : `${place.rateHz} Hz`].filter(Boolean).join(' · ') || (step.delivery.channel ? 'Analog channel' : 'Frame')} />
           : <Node title="Not delivered" main="No frame reaches a receiver that is on" />}
         <span className="bd-arrow" aria-hidden="true">→</span>
-        {receiver ? end('Receiver', receiver, step?.delivery.subscription ?? valueOf(p, row).subscriptionId, step?.delivery.ports ?? []) : <Node title="Receiver" main="Nobody who is on" />}
+        {receiver ? end('Receiver', receiver, step?.delivery.subscription ?? valueOf(p, row).subscriptionId, step ? [step.delivery.port] : [], step?.delivery.port) : <Node title="Receiver" main="Nobody who is on" />}
       </div>
       <div><Go to="routing" param={row.messages[0].id}>View routing</Go></div>
     </div>

@@ -6,7 +6,7 @@
   "required": ["format", "formatVersion", "generator", "source", "simulationFile", "integration", "configuration", "ready", "observersReady", "symbols", "lrus", "targets", "variables", "frames", "deliveries", "external", "observations", "diagnostics"],
   "properties": {
     "format": {"const": "icd-workbench-connections"},
-    "formatVersion": {"const": 1},
+    "formatVersion": {"const": 2},
     "generator": {"type": "string"},
     "source": {
       "anyOf": [
@@ -72,12 +72,15 @@
     },
     "variable": {
       "type": "object",
-      "required": ["id", "lru", "signal", "target", "access", "path"],
+      "description": "The name of one path: of a signal in the one frame it is sent in, or as it arrives in one frame at one port.",
+      "required": ["id", "lru", "signal", "frame", "target", "access", "path"],
       "properties": {
         "id": {"$ref": "#/$defs/id"},
         "lru": {"$ref": "#/$defs/id"},
         "signal": {"$ref": "#/$defs/id"},
         "subscription": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/id"},
+        "port": {"$ref": "#/$defs/id", "description": "Of the receiver. Only where the variable is written."},
         "target": {"$ref": "#/$defs/id"},
         "access": {"enum": ["read", "write"]},
         "path": {"type": "string"},
@@ -105,7 +108,7 @@
     },
     "delivery": {
       "type": "object",
-      "required": ["subscription", "transmission", "frame", "lru", "bus", "ports", "writes", "external", "physical"],
+      "required": ["subscription", "transmission", "frame", "lru", "bus", "port", "writes", "external", "physical"],
       "properties": {
         "subscription": {"$ref": "#/$defs/id"},
         "transmission": {"$ref": "#/$defs/id"},
@@ -116,7 +119,7 @@
         "lru": {"$ref": "#/$defs/id"},
         "publisher": {"$ref": "#/$defs/id"},
         "bus": {"$ref": "#/$defs/id"},
-        "ports": {"$ref": "#/$defs/ports"},
+        "port": {"$ref": "#/$defs/id"},
         "writes": {"type": "array", "items": {"type": "object", "required": ["signal", "variable"], "properties": {"signal": {"$ref": "#/$defs/id"}, "variable": {"$ref": "#/$defs/id"}}}},
         "external": {"type": "boolean"},
         "physical": {"type": "boolean"}
@@ -135,13 +138,15 @@
     },
     "observation": {
       "type": "object",
-      "required": ["id", "target", "lru", "signal", "point", "path", "sample"],
+      "required": ["id", "target", "lru", "signal", "frame", "point", "path", "sample"],
       "properties": {
         "id": {"$ref": "#/$defs/id"},
         "target": {"$ref": "#/$defs/id"},
         "lru": {"$ref": "#/$defs/id"},
         "signal": {"$ref": "#/$defs/id"},
         "subscription": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/id"},
+        "port": {"$ref": "#/$defs/id"},
         "point": {"enum": ["variable", "wire"]},
         "path": {"type": "string"},
         "type": {"type": "string"},
@@ -152,7 +157,6 @@
         "optional": {"const": true},
         "reads": {"$ref": "#/$defs/read"},
         "transmission": {"$ref": "#/$defs/id"},
-        "frame": {"$ref": "#/$defs/id"},
         "bus": {"$ref": "#/$defs/id"},
         "channel": {"const": true},
         "quantity": {"$ref": "#/$defs/quantity"},
@@ -169,9 +173,11 @@
         "lru": {"$ref": "#/$defs/id"},
         "signal": {"$ref": "#/$defs/id"},
         "subscription": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/id", "description": "The path that it is about, with port at a receiver."},
+        "port": {"$ref": "#/$defs/id"},
         "target": {"$ref": "#/$defs/id"},
         "observer": {"const": true, "description": "It is about what an observer records, and does not change ready."},
-        "reason": {"enum": ["lru-gone", "signal-gone", "subscription-gone", "not-sent", "not-received"]},
+        "reason": {"enum": ["lru-gone", "signal-gone", "subscription-gone", "not-sent", "not-received", "not-handled", "frame-gone", "not-carried", "port-gone", "not-chosen"]},
         "message": {"type": "string"}
       }
     }

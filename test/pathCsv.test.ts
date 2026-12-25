@@ -274,3 +274,17 @@ describe('the search', () => {
     expect(searchAll(p, 'BENCH_429')[0]).toMatchObject({ param: `FCC-A~${CAS}`, target: { message: 'ICD-MSG-0142' } });
   });
 });
+
+describe('a unit that is stored on a signal without one', () => {
+  it('goes out and is read back where it is unchanged, and a new one is refused', () => {
+    const { p: start, hil } = full();
+    const p: Project = { ...start, signals: start.signals.map((s) => (s.id === CAS ? { ...s, type: 'bool' as const, unit: undefined } : s)) };
+    unchanged(p, FCC);
+    const [head, ...rows] = parseCsv(bindingsToCsv(p, FCC));
+    const at = (name: string) => head.indexOf(name);
+    const edited = rows.map((r) => r.map((c, i) => (i === at('unit') && r[at('signal_id')] === CAS && r[at('path')] === 'BENCH_429' ? 'm/s' : c)));
+    const read = readCsv(p, FCC, toCsv([head, ...edited]));
+    expect(read.refused.map((x) => x.why)).toEqual([expect.stringMatching(/has no unit/)]);
+    expect(read.project.signalBindings!.find((b) => b.target === hil && b.path === 'BENCH_429')!.unit).toBeUndefined();
+  });
+});

@@ -10,24 +10,34 @@ export type Level = 'error' | 'warning' | 'note' | 'not-checked';
 export type Code =
   | 'configuration-gone' | 'lru-gone' | 'target-gone' | 'target-retired' | 'target-is-observer'
   | 'no-publisher' | 'no-path' | 'publisher-not-settled' | 'source-off'
-  | 'unbound' | 'duplicate-binding' | 'source-not-named'
-  | 'path-empty' | 'type-not-checked' | 'type-mismatch' | 'range-too-small' | 'unit-not-stated' | 'unit-unknown' | 'unit-incompatible'
-  | 'written-twice' | 'read-and-written' | 'frame-not-received' | 'several-paths' | 'frame-not-encoded' | 'analog-not-encoded' | 'set-aside'
+  | 'unbound' | 'duplicate-binding' | 'source-not-named' | 'path-not-assigned' | 'field-twice'
+  | 'path-empty' | 'type-not-checked' | 'type-mismatch' | 'range-too-small' | 'unit-not-stated' | 'unit-unknown' | 'unit-incompatible' | 'signal-without-unit'
+  | 'written-twice' | 'read-and-written' | 'frame-not-received' | 'frame-not-encoded' | 'analog-not-encoded' | 'set-aside'
   // Step 9: of what observers record.
-  | 'observer-no-source' | 'no-read-path' | 'path-not-chosen' | 'via-gone' | 'tap-not-shown' | 'channel-twice' | 'faster-than-source';
+  | 'observer-no-source' | 'no-read-path' | 'tap-not-shown' | 'channel-twice' | 'faster-than-source'
+  // Of the page alone, for a recorder's binding from before. The resolver says path-not-assigned.
+  | 'path-not-chosen' | 'via-gone';
 
 /** Why a binding is set aside. */
-export type SetAside = 'lru-gone' | 'signal-gone' | 'subscription-gone' | 'not-sent' | 'not-received';
+export type SetAside = 'lru-gone' | 'signal-gone' | 'subscription-gone' | 'not-sent' | 'not-received'
+  // Of a variable of the design that does not say whether it is for a value that is sent or received.
+  | 'not-handled'
+  // The LRU has the value, but not by this path: its frame is gone, has the signal no longer, does not come by the port, or is not chosen.
+  | 'frame-gone' | 'not-carried' | 'port-gone' | 'not-chosen';
 
 export interface Diagnostic {
   code: Code;
   level: Level;
   /** The ID of what it is about: a signal binding, a configuration, a frame, an analog channel, or where none of these is, the signal or subscription. */
   record: string;
-  /** With `signal`, `subscription` and `target`: the cell of the page. */
+  /** With `signal`, `subscription`, `frame`, `port` and `target`: the cell of the page. */
   lru?: string;
   signal?: string;
   subscription?: string;
+  /** The path that it is about. Absent where it is about the value, or a name that says no path. */
+  frame?: string;
+  /** Of the receiver. */
+  port?: string;
   target?: string;
   /** Of `set-aside` only. */
   reason?: SetAside;
@@ -44,11 +54,15 @@ export interface Lru { id: string; runs: Runs; target?: string }
 export interface Line { scale: number; offset: number }
 
 export interface Variable {
-  /** The binding's ID. A variable of the design has none: target, LRU, signal and subscription stand for it. */
+  /** The binding's ID. A variable of the design has none: target, LRU, signal, subscription, frame and port stand for it. */
   id: string;
   lru: string;
   signal: string;
   subscription?: string;
+  /** The one frame, or analog channel, that it fills or is written from. */
+  frame: string;
+  /** The port of the receiver. Only of a variable that is written. */
+  port?: string;
   target: string;
   /** The adapter reads what the software sends, and writes what it receives. */
   access: 'read' | 'write';
@@ -87,7 +101,7 @@ export interface Frame extends Analog {
   fields: Field[];
 }
 
-/** One subscription by one path. */
+/** One subscription by one frame at one port. */
 export interface Delivery extends Analog {
   subscription: string;
   transmission: string;
@@ -96,7 +110,7 @@ export interface Delivery extends Analog {
   /** The LRU it comes from. Absent where several that are on publish it, or none is named. */
   publisher?: string;
   bus: string;
-  ports: string[];
+  port: string;
   writes: { signal: string; variable: string }[];
   /** The receiver is real hardware. */
   external: boolean;
@@ -120,7 +134,7 @@ export interface Read {
   basis: Variable['basis'];
 }
 
-/** One value that an observer records, by one variable or one frame or analog channel. */
+/** One path that an observer records, from the variable of the software or from the wire. */
 export interface Observation extends Analog {
   /** The binding's ID. */
   id: string;
@@ -128,6 +142,9 @@ export interface Observation extends Analog {
   lru: string;
   signal: string;
   subscription?: string;
+  /** The path of its binding: the frame or analog channel, and the port of a receiver. */
+  frame: string;
+  port?: string;
   point: 'variable' | 'wire';
   /** Where it goes: what the observer calls it. */
   path: string;
@@ -141,9 +158,8 @@ export interface Observation extends Analog {
   optional?: true;
   /** Of `variable`: what it is read from. */
   reads?: Read;
-  /** Of `wire`: the path it is taken from. */
+  /** Of `wire`: where the frame is. */
   transmission?: string;
-  frame?: string;
   bus?: string;
 }
 

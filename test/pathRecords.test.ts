@@ -379,7 +379,7 @@ describe('integration data', () => {
   it('keeps the binding of a discrete, and shows it nowhere', () => {
     const p = discrete(full);
     expect(bindingsInUse(p)).toHaveLength(full.signalBindings!.length - 1);
-    for (const t of p.targets!.filter((x) => x.kind === 'observer')) expect(() => catalogueOf(p, t.id)).not.toThrow();
+    for (const t of p.targets!.filter((x) => x.kind === 'observer')) expect(() => catalogueOf(named(p), t.id)).not.toThrow();
   });
 });
 

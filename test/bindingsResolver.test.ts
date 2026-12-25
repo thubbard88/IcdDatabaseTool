@@ -36,7 +36,7 @@ describe('the three configurations of issue #276', () => {
     expect(c.toIcd!.offset).toBe(0);
     expect(t.toIcd!.scale).toBe(1);
     expect(t.toIcd!.offset).toBeCloseTo(-273.15, 10);
-    expect(r.deliveries.find((x) => x.lru === FCCA)!.writes.map((w) => w.variable)).toEqual([`${FSW}/${FCCA}/${CAS}/${sub(project)}`, `${FSW}/${FCCA}/${SAT}/${sub(project)}`]);
+    expect(r.deliveries.find((x) => x.lru === FCCA)!.writes.map((w) => w.variable)).toEqual([`${FSW}/${FCCA}/${CAS}/${sub(project)}/ICD-PHY-0001-F1/P1`, `${FSW}/${FCCA}/${SAT}/${sub(project)}/ICD-PHY-0001-F1/P1`]);
     expect(errors(r)).toEqual([]);
     expect(r.ready).toBe(true);
   });
@@ -75,7 +75,7 @@ describe('the three configurations of issue #276', () => {
   it('reads a flight software variable as the ICD unit, and Simulation by its old name', () => {
     const p = airData({ mappings: [{ device: 'ADAHRS-L', signalId: CAS, variable: 'air.cas', type: 'float32', requirement: '', simulation: 'sim/cas' }] });
     const flight = run(p, data({ [ADL]: FSW })).variables[0];
-    expect(flight).toMatchObject({ id: `${FSW}/${ADL}/${CAS}`, path: 'air.cas', unit: 'kt', icdUnit: 'kt', toIcd: { scale: 1, offset: 0 }, basis: 'units' });
+    expect(flight).toMatchObject({ id: `${FSW}/${ADL}/${CAS}/ICD-PHY-0001-F1`, frame: 'ICD-PHY-0001-F1', path: 'air.cas', unit: 'kt', icdUnit: 'kt', toIcd: { scale: 1, offset: 0 }, basis: 'units' });
     const simulation = run(p, data({ [ADL]: SIMU }));
     expect(simulation.variables[0]).toMatchObject({ path: 'sim/cas', toIcd: { scale: 1, offset: 0 }, basis: 'units' });
     expect(simulation.diagnostics.map((x) => x.code)).toEqual(['unbound']);
@@ -260,14 +260,15 @@ describe('each diagnostic', () => {
     expect(one(r, 'frame-not-received', 'note')).toMatchObject({ record: 'ICD-PHY-0001-F1', lru: ADL });
     expect([r.frames, r.deliveries, r.variables, r.ready]).toEqual([[], [], [], true]);
   });
-  it('several-paths', () => {
+  it('unbound at each of several paths, with the path', () => {
     const q = redo(p, (x) => ({
       ...x, buses: [...x.buses, { ...x.buses[0], id: 'ICD-BUS-0002', name: 'CAN-B' }],
       devices: x.devices.map((d) => ({ ...d, ports: [...d.ports, { id: 'P2', name: 'CAN2', bus: 'CAN-B' }] })),
       realizations: [...x.realizations, { ...x.realizations[0], id: 'ICD-PHY-0009', bus: 'CAN-B', frames: [{ ...x.realizations[0].frames[0], id: 'ICD-PHY-0009-F1' }] }],
     }));
-    const r = run(q, data({}));
-    one(r, 'several-paths', 'note');
+    const r = run(q, data({ [FCCA]: HIL }));
+    expect(of(r, 'unbound').filter((d) => d.signal === CAS)).toMatchObject([{ frame: 'ICD-PHY-0001-F1', port: 'P1' }, { frame: 'ICD-PHY-0009-F1', port: 'P2' }]);
+    expect(of(r, 'unbound').filter((d) => d.signal === CAS)[1].message).toBe('FCC-A receives [Calibrated Airspeed] in ICD-PHY-0009-F1 on CAN-B at CAN2, and Bench HIL has no name for it there. Enter one.');
     expect(r.deliveries).toHaveLength(4);
   });
   it('analog-not-encoded', () => {
@@ -330,19 +331,20 @@ describe('three sources to one FCC', () => {
     // One of them off: nothing writes it twice.
     expect(of(run(p, data({ [FCCA]: HIL, [ADR]: 'off', [ADC]: 'off' }, d.signalBindings)), 'written-twice')).toEqual([]);
   });
-  it('are written-twice where one flight software variable is for them all, and it names them', () => {
+  it('are not assigned where one flight software variable could be for each of them', () => {
     const q = airData({ sources: 2, mappings: [{ device: 'FCC-A', signalId: CAS, variable: 'adc.cas', type: 'float32', requirement: '' }] });
     const r = run(q, data({ [FCCA]: FSW }));
-    expect(of(r, 'written-twice')).toHaveLength(2);
-    expect(of(r, 'written-twice')[0].message).toContain('one variable, adc.cas, is written from two sources, ADAHRS-C and ADAHRS-L');
+    expect(of(r, 'path-not-assigned').map((x) => [x.level, x.frame])).toEqual([['error', 'ICD-PHY-0001-F1'], ['error', 'ICD-PHY-0002-F1']]);
+    expect(of(r, 'path-not-assigned')[0].message).toContain('adc.cas of Flight software is not assigned to a path: ICD-PHY-0001-F1 on CAN-A at CAN1 or ICD-PHY-0002-F1 on CAN-A at CAN1. Assign it.');
+    expect(r.variables.filter((v) => v.path === 'adc.cas')).toEqual([]);
   });
-  it('one LRU that sends it in two messages has one variable, with a note', () => {
+  it('nor where one LRU sends it in two messages', () => {
     const q = redo(airData({ sources: 2, mappings: [{ device: 'FCC-A', signalId: CAS, variable: 'adc.cas', type: 'float32', requirement: '' }] }), (x) => ({
       ...x, roles: { ...x.roles, 'ICD-MSG-0002': { 'ADAHRS-L': 'P', 'FCC-A': 'S' } },
     }));
     const r = run(q, data({ [FCCA]: FSW }));
     expect(of(r, 'written-twice')).toEqual([]);
-    expect(of(r, 'several-paths').map((x) => x.level)).toEqual(['note', 'note']);
+    expect(of(r, 'path-not-assigned').map((x) => x.level)).toEqual(['error', 'error']);
   });
   it('in the example with redundant LRUs, each FCC has a variable for each source', () => {
     const q = redundantExample();
