@@ -11,6 +11,7 @@ import { ReadOnlyBar } from './components/readOnly/ReadOnlyBar';
 import { SaveBar } from './components/SaveBar';
 import { StartHere } from './components/StartHere';
 import { Stopped } from './components/Stopped';
+import { TypeToChoose } from './components/TypeToChoose';
 import type { ScreenId } from './lib/checks';
 import type { PageAddress } from '../storage/messages';
 import { CONTENT, focusTitle } from './lib/content';
@@ -72,7 +73,7 @@ function useNamedRoute(project: Project): Route {
 
 /** Header plus the current screen. Needs a ProjectProvider above it. */
 export function Shell() {
-  return <SharedGate><Workbench /><AskLeave /></SharedGate>;
+  return <SharedGate><Workbench /><AskLeave /><TypeToChoose /></SharedGate>;
 }
 
 function Workbench() {
