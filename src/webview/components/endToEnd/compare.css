@@ -1,0 +1,20 @@
+/* Compare paths of End to end. A row is a block of its own where there is no room for the columns. */
+.e2e-cmp-says { margin: 0 0 8px; font-size: 13px; }
+.e2e-cmp { container-type: inline-size; }
+.e2e .e2e-cmp .t { min-width: 0; width: 100%; }
+.e2e-cmp th, .e2e-cmp td { padding-left: 6px; padding-right: 6px; }
+.e2e-cmp tbody th, .e2e-cmp tbody td { overflow-wrap: break-word; vertical-align: top; }
+.e2e-cmp-why { font-size: 13px; }
+.e2e-cmp-why .rcv-why { margin: 0; padding: 0; list-style: none; }
+@container (max-width: 979px) {
+  .e2e-cmp > table, .e2e-cmp > table > tbody { display: block; }
+  .e2e-cmp > table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .e2e-cmp > table > tbody { border-top: 1px solid var(--line-strong); padding: 8px 0; }
+  .e2e-cmp > table > tbody > tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .e2e-cmp > table > tbody > tr > * { display: block; border: 0; padding: 4px 6px; min-width: 0; }
+  .e2e-cmp > table > tbody > tr > th, .e2e-cmp > table > tbody > tr > .e2e-cmp-why { grid-column: 1 / -1; }
+  .e2e-cmp > table > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); }
+}
+@container (max-width: 979px) {
+  .e2e-cmp > table > tbody > tr.selected { background: var(--selected); }
+}

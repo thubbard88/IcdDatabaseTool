@@ -1,4 +1,4 @@
-import { busOf, frameText, isAnalog, onBus, onLru, onSampling, type Choice, type Link } from '../../lib/endToEndPath';
+import { busOf, frameText, isAnalog, onBus, onLru, onSampling, txPorts, type Choice, type Link } from '../../lib/endToEndPath';
 import type { SignalPath } from '../../lib/bindings/paths';
 import { placeOf } from '../../lib/frames';
 import { position } from '../../lib/layout';
@@ -30,7 +30,7 @@ function boxes(p: Project, c: Choice): Box[] {
   return [
     variableBox(p, c, 'Sender variable', sender, tx),
     {
-      title: 'TX port and field', who: [sender ?? 'No sender', tx?.portName].filter(Boolean).join(' · '),
+      title: 'TX port and field', who: [sender ?? 'No sender', txPorts(p, c)].filter(Boolean).join(' · '),
       lines: [where || 'No frame carries it', ...(frame?.rateHz ? [`${frame.rateHz} Hz`] : [])], link: sender ? onLru(p, sender) : undefined,
     },
     { title: 'Bus', who: bus?.name ?? 'No bus', lines: bus ? [bus.protocol] : ['No bus carries it'], link: onBus(c) },
