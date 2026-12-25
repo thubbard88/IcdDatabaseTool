@@ -11,6 +11,7 @@ import { exampleProject } from '../model/sample';
 import { redundantExample } from '../model/sampleRedundant';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
+import { Editing } from './readOnly/Editing';
 
 interface Need {
   title: string;
@@ -77,12 +78,14 @@ export function StartHere({ route }: { route: Route }) {
       {empty && !closed && (
         <>
           <p className="secondary">Start with a signal: five steps lead from what the value means to its place on a bus, and make the message, the LRUs and the bus on the way.</p>
+          <Editing>
           <div className="row">
             <button type="button" className="btn primary" onClick={() => beginDraft(project, at, { screen })}>Start with a signal</button>
             <button type="button" className="btn" onClick={() => beginSheets(project, at, { screen })}>Import a spreadsheet</button>
             <button type="button" className="btn" onClick={load(exampleProject)}>Load the example project</button>
             <button type="button" className="btn" onClick={load(redundantExample)}>Load the example with redundant LRUs</button>
           </div>
+          </Editing>
           <p className="secondary">The example is an invented air data system with its own history and baselines. The one with redundant LRUs is smaller: three air data computers share one interface and one message, and four flight control computers each take their air data from one or two of them. FCC-1 and FCC-4 leave their second input unused, on purpose. Undo removes an example, and nothing is stored until you save.</p>
         </>
       )}

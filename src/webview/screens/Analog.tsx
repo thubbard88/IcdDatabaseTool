@@ -28,6 +28,7 @@ import { useProject } from '../model/store';
 import type { AnalogChannel, Bus, Project, Realization } from '../model/types';
 import { calledWithSource } from '../lib/sources';
 import { leaving } from '../lib/openEdits';
+import { Editing as MayEdit } from '../components/readOnly/Editing';
 
 /** Starts afresh for each link followed and each data folder opened. */
 export function Analog({ param, target }: ScreenProps) {
@@ -113,13 +114,13 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
   return (
     <>
       <div className="io-bar">
-        <button ref={addButton} type="button" className="btn primary" aria-expanded={adding} onClick={() => leaving(() => setAdding(!adding), 'analog')}>Add analog link</button>
+        <MayEdit><button ref={addButton} type="button" className="btn primary" aria-expanded={adding} onClick={() => leaving(() => setAdding(!adding), 'analog')}>Add analog link</button></MayEdit>
       </div>
-      {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { setAdding(false); pick(x.name.trim()); apply((q) => addAnalogLink(q, x), `Added ${x.name.trim()} as a provisional link. Its electrical figures are not stated yet.`); }} />}
+      <MayEdit>{adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { setAdding(false); pick(x.name.trim()); apply((q) => addAnalogLink(q, x), `Added ${x.name.trim()} as a provisional link. Its electrical figures are not stated yet.`); }} />}</MayEdit>
       <p role="status" className={said ? 'secondary' : 'sr-only'} style={said ? { fontSize: 13, margin: 0 } : undefined}>{said}</p>
       {names}
       {found.problem && <p role="alert" className="callout warn">{found.problem} {found.channel ? 'The channel itself is shown.' : links.length ? 'Nothing was opened in its place. Choose a link.' : ''}</p>}
-      {renaming && renaming === bus?.name && <Rename key={renaming} kind="buses" name={renaming} onCancel={() => setRenaming(undefined)} onRename={(name) => { apply((q) => rename(q, 'buses', renaming, name), `Renamed ${renaming} to ${name}.`); setRenaming(undefined); setPicked({ bus: name, channel: channel?.id }); }} />}
+      <MayEdit>{renaming && renaming === bus?.name && <Rename key={renaming} kind="buses" name={renaming} onCancel={() => setRenaming(undefined)} onRename={(name) => { apply((q) => rename(q, 'buses', renaming, name), `Renamed ${renaming} to ${name}.`); setRenaming(undefined); setPicked({ bus: name, channel: channel?.id }); }} />}</MayEdit>
       {about && <DeleteAnalog key={`${about.bus}/${about.channel}`} project={p} {...about} onDelete={confirm} onCancel={() => { setAsking(undefined); (opener.current?.isConnected ? opener.current : addButton.current)?.focus(); }} />}
       {links.length > 0 && (
         <div className="cols">
@@ -135,12 +136,12 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
           </div>
           <div className="an-main">
             {!bus ? <Panel><p className="muted">Choose a link to see its channels.</p></Panel> : (
-              <Panel title={`Channels on ${bus.name}`} actions={<span className="row"><Go to="topology" param={bus.name} aria-label={`Show ${bus.name} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><button type="button" className="btn" aria-label={`Rename link ${bus.name}`} aria-expanded={renaming === bus.name} onClick={() => leaving(() => { setDone(); setRenaming(renaming === bus.name ? undefined : bus.name); }, 'rename')}>Rename link</button><button type="button" className="btn danger" aria-label={`Delete link ${bus.name}`} aria-expanded={!!about && !about.channel} onClick={(e) => ask(e, { bus: bus.name })}>Delete link</button></span>}>
+              <Panel title={`Channels on ${bus.name}`} actions={<span className="row"><Go to="topology" param={bus.name} aria-label={`Show ${bus.name} on Topology`} style={{ fontSize: 13 }}>Show on Topology</Go><MayEdit><button type="button" className="btn" aria-label={`Rename link ${bus.name}`} aria-expanded={renaming === bus.name} onClick={() => leaving(() => { setDone(); setRenaming(renaming === bus.name ? undefined : bus.name); }, 'rename')}>Rename link</button><button type="button" className="btn danger" aria-label={`Delete link ${bus.name}`} aria-expanded={!!about && !about.channel} onClick={(e) => ask(e, { bus: bus.name })}>Delete link</button></MayEdit></span>}>
                 {realizations.length ? <ChannelTable project={p} realizations={realizations} selected={channel?.id} onPick={(id, field) => leaving(() => pick(bus.name, id, field), 'rename', ...(field || id !== channel?.id ? ['field'] : []))} /> : (
                   <p className="muted">This link carries nothing.</p>
                 )}
                 {realizations.flatMap((r) => openSignals(p, r).map((s) => (
-                  <div key={r.id + s.id} className="row" style={{ marginTop: 10 }}><span className="warn">No channel carries {s.name}.</span>{channelProblem(p, r) ? <span>{channelProblem(p, r)} <Go to="routing" param={r.messageId}>Open Routing</Go></span> : <button type="button" className="btn" onClick={() => update((q) => addChannel(q, r.id, s.id))}>Add a channel for {s.name}</button>}</div>
+                  <div key={r.id + s.id} className="row" style={{ marginTop: 10 }}><span className="warn">No channel carries {s.name}.</span>{channelProblem(p, r) ? <span>{channelProblem(p, r)} <Go to="routing" param={r.messageId}>Open Routing</Go></span> : <MayEdit><button type="button" className="btn" onClick={() => update((q) => addChannel(q, r.id, s.id))}>Add a channel for {s.name}</button></MayEdit>}</div>
                 )))}
               </Panel>
             )}
@@ -178,6 +179,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
   );
 
   return (
+    <MayEdit>
     <>
       <Panel
         title={signal?.name ?? c.signalId} note={<span className="mono">{c.id}</span>}
@@ -225,5 +227,6 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
         </>
       )}
     </>
+    </MayEdit>
   );
 }

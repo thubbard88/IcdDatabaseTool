@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callerOf, handBack, isElsewhere, useDrafts, waitsFor, type AnyGuide, type Guide, type Made, type Session, type Start } from '../../lib/guided/session';
 import type { Act } from '../../../storage/messages';
 import { lastStep, type Applied, type Problem, type StepState, type Verdict } from '../../lib/guided/steps';
@@ -8,6 +8,7 @@ import { useProject } from '../../model/store';
 import { Page, Panel } from '../ui';
 import { focusFirst } from './fields';
 import { useSharedChange } from './SharedChange';
+import { Editing, useNoRelease, useReadOnly } from '../readOnly/Editing';
 import './guided.css';
 
 /** The frame around every guided workflow: its steps, its messages and the bar at the bottom. What a step asks is up to the workflow. */
@@ -25,7 +26,7 @@ export function leave(guide: AnyGuide): void {
 const draftName = (g: AnyGuide) => { const s = g.current(); return s && (g.rules.nameOf(s.base, s.draft) as string | undefined); };
 
 /** The page of a workflow: its draft, or why it cannot be worked on. `first` is how it starts when it is opened by its address, and `target` what that address asks for. */
-export function Guided<D, S extends number, H, X extends object>({ guide: own, first, target, done, children }: { guide: Guide<D, S, H, X>; first: Start<H>; target?: Target; done: ReactNode; children: ReactNode }) {
+export function Guided<D, S extends number, H, X extends object>({ guide: own, first, target, done, free, children }: { guide: Guide<D, S, H, X>; first: Start<H>; target?: Target; done: ReactNode; /** Not off without the right to edit: the workflow changes nothing that way. */ free?: boolean; children: ReactNode }) {
   const guide = own as unknown as AnyGuide;
   const { project, opening, source } = useProject();
   const s = guide.use();
@@ -48,9 +49,15 @@ export function Guided<D, S extends number, H, X extends object>({ guide: own, f
   const body = !s ? <p className="muted">Opening a draft…</p>
     : guide.isApplied(s, project) ? done
       : isElsewhere(s, place) ? <Elsewhere guide={guide} />
-        : waits ? <Waiting guide={guide} for={waits} /> : children;
+        : waits ? <Waiting guide={guide} for={waits} />
+          : free ? <Free.Provider value>{children}</Free.Provider>
+          : <>{source.readOnly && <p className="callout warn">{source.readOnly} What you entered stays here.</p>}{children}</>;
   return <Page><div className="as">{body}</div></Page>;
 }
+
+const Free = createContext(false);
+/** What a draft would change the project with. Off and not taken away without the right to edit: what is typed in a form of a step is held by the form alone. The way back and out is never in it. */
+const Changing = ({ children }: { children: ReactNode }) => (useContext(Free) ? <>{children}</> : <Editing>{children}</Editing>);
 
 /** The draft was made for a folder that is not open now. Nothing in it may reach this one. */
 function Elsewhere({ guide }: { guide: AnyGuide }) {
@@ -93,6 +100,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
   applyLabel?: string;
   /** What applying does when it is stored at once, and not an edit. */
   act?: Act;
+  /** Where the server of a governed project does it at once, in place of a save. `send` gives why it was not asked. */
+  server?: { why?: string; send: (done: (how: { ok: true } | { ok: false; why: string }) => void) => string | undefined };
   promise?: string;
   /** "and everything staged in it", said when the draft is given up. */
   besides?: string;
@@ -100,7 +109,7 @@ interface FrameProps<D, S extends number, H, X extends object> {
   children: (shown: Problem[], go: (to: S) => void, tries: number) => ReactNode;
 }
 
-export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, promise, besides, children }: FrameProps<D, S, H, X>) {
+export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, server, promise, besides, children }: FrameProps<D, S, H, X>) {
   const { project, take, settle, current, saving, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
@@ -109,6 +118,8 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
   const steps = guide.stepsOf(draft);
   const place = { opening, folder: source.folder };
   const stale = any.isStale(s, project, place);
+  const noRelease = useNoRelease();
+  const held = server ? server.why : act === 'release' ? noRelease : undefined;
   const last = lastStep(steps);
   const before = steps[steps.length - 2].id;
   const caller = callerOf(s);
@@ -145,11 +156,20 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     guide.finish(step, steps[at + 1].id);
   };
   const finish = () => {
-    if (applying.current) return;
+    if (applying.current || (server && held)) return;
     const got = apply(project);
     if (!got.ok) return setRefused(got.text);
     applying.current = true;
     if (caller) return handBack(any, made());
+    if (server) {
+      const no = server.send((how) => {
+        applying.current = false;
+        if (how.ok) guide.markApplied(current());
+        else setRefused(how.why);
+      });
+      if (no) { applying.current = false; setRefused(no); }
+      return;
+    }
     // Otherwise a text box that still has the focus could merge this into its own Undo step.
     (document.activeElement as HTMLElement | null)?.blur?.();
     if (act) {
@@ -229,13 +249,16 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
       )}
 
       {change?.refused && <p className="callout error" role="alert">{change.refused}</p>}
-      {children(shown, go, tries)}
-      {change?.panel}
+      <Changing>
+        {children(shown, go, tries)}
+        {change?.panel}
+      </Changing>
 
       {shown.length > 0 && !setup && (
         <div className="callout error" role="alert"><strong>{shown.length === 1 ? 'One thing to mend' : `${shown.length} things to mend`}</strong><ul className="as-list">{shown.map((x) => <li key={(x.field ?? '') + x.text}>{x.text}</li>)}</ul></div>
       )}
       {refused && <p className="callout error" role="alert">{refused}</p>}
+      {held && step === last && <p className="callout warn" role="status">{held}</p>}
       {leaving && (
         <div className="callout warn" role="alertdialog" aria-label="Discard the draft">
           <p>Discard this draft{besides ? ` ${besides}` : ''}? {caller ? `The ${caller.rules.noun} it is for is kept as it is.` : 'The project is not affected.'}</p>
@@ -250,9 +273,10 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         <button type="button" className="btn" onClick={cancel}>Cancel draft</button>
         <span className="as-hint">{promise ?? `Draft only. The project is not changed until you apply${caller ? ` the ${caller.rules.noun}` : ''}.`}</span>
         <span className="spacer" />
-        {!setup && (step === last
-          ? <button type="button" className="btn primary" disabled={!ready || (!!act && saving)} onClick={finish}>{act && saving ? 'Saving…' : caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
-          : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}
+        <Changing>{!setup && (step === last
+          // Where the server is asked it stays reachable while off, so that the focus is still on it when a refusal comes.
+          ? <button type="button" className="btn primary" disabled={!ready || (!server && ((!!act && saving) || !!held))} aria-disabled={server && held ? true : undefined} title={held} onClick={finish}>{(act || server) && saving ? 'Saving…' : caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
+          : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}</Changing>
       </div>
     </>
   );
@@ -262,6 +286,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
 export function Applied<D, S extends number, H, X extends object>({ guide, title, undo: undoText, actions, onClose, children }: { guide: Guide<D, S, H, X>; title: string; undo: string; actions: ReactNode; /** Where the origin is not the place to go back to any more. */ onClose?: () => void; children: ReactNode }) {
   const { project, undo, dirty } = useProject();
   const same = project === guide.current()?.applied?.project;
+  const readOnly = useReadOnly();
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
   return (
@@ -270,9 +295,10 @@ export function Applied<D, S extends number, H, X extends object>({ guide, title
       {children}
       <div className="row">
         {actions}
-        <button type="button" className="btn" disabled={!same} onClick={undo}>{undoText}</button>
+        <Editing><button type="button" className="btn" disabled={!same} onClick={undo}>{undoText}</button></Editing>
         <button type="button" className="btn" onClick={onClose ?? (() => leave(guide as unknown as AnyGuide))}>Close</button>
       </div>
+      {readOnly && <p className="as-hint">{readOnly}</p>}
       {!same && <p className="as-hint">The project has been edited since. Use Undo above to step back.</p>}
     </>
   );

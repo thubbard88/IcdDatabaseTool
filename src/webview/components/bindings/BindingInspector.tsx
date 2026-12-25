@@ -14,6 +14,7 @@ import type { Message, Project } from '../../model/types';
 import { Id, KeyValue } from '../ui';
 import { DraftInput } from './DraftInput';
 import { TargetBinding, UNITS } from './TargetBinding';
+import { Editing } from '../readOnly/Editing';
 import { boxAt } from './useDrafts';
 import { WaitingNames, type ActOnNames } from './WaitingNames';
 
@@ -61,6 +62,7 @@ function SignalInspector({ project: p, row, column, cell, simulationShown, waiti
     </section>
   );
   return (
+    <Editing>
     <div className="stack">
       <div>
         <h3><Go to="signals" param={row.signal.id}>{row.signal.name}</Go></h3>
@@ -109,6 +111,7 @@ function SignalInspector({ project: p, row, column, cell, simulationShown, waiti
       {unassigned('Not assigned in other columns', 'Names of this signal that nobody has said the path of. Say it here.', waiting.filter((x) => !isOwn(x)))}
       <PathOf project={p} row={row} />
     </div>
+    </Editing>
   );
 }
 

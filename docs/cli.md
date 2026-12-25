@@ -20,7 +20,7 @@ The results are those of an evaluation tool. Verify them independently before yo
 
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
-- `generate`, `export`, `simulation`, `connections` and `names export` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `generate`, `export`, `simulation`, `connections`, `names export` and `govern` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
 It reads folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Reading a database is planned to go through the same storage interface. It needs a way to pass the password that keeps it out of logs.
@@ -214,6 +214,31 @@ node dist/cli/icd-workbench.js export path/to/icd --baseline 2.4 --option member
 ```
 
 This works for releases exported with a version that writes the source commit. A build tool or Node of another version can change the program without changing its commit. Compare the result with `release verify`, and keep the exported files themselves as well.
+
+### Make a project governed
+
+```
+icd-workbench govern --project <name> --manager <account> --approval <name>... [--self-approval] --reason <text> [--check] --out <file.sql> [--replace]
+```
+
+Writes the script with which an administrator of a PostgreSQL database makes a project in it governed: protected against changes by users, not against the administrator of the database. It takes no data folder. **The tool connects to nothing and changes nothing itself.** It needs no password. The administrator reads the file and runs it:
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -d <database> -f govern.sql
+```
+
+The script is one transaction. It looks at the tables and the account, puts the protection into the database where it is not there yet, looks through every record of the project, and governs it. When anything is not as it has to be, it stops with the reason and changes nothing. With `--check` the script does all of that and takes it back at the end. While it runs, others in the database have to wait.
+
+[Keeping projects in a database](database.md#make-a-project-governed) has all the steps, with what each account needs before and after.
+
+- `--project` is the name of the project in the database, and `--manager` the account of the first project manager. The account has to exist.
+- `--approval` names one approval that a release needs. Give it once for each.
+- `--self-approval` lets people approve changes they wrote themselves. Without it nobody can.
+- Earlier commits, releases and approvals stay to the letter. Earlier approvals are marked as not verified and never count.
+- A governed project needs PostgreSQL 16 or newer, and is not made an ordinary one again. **ICD Workbench: Copy Project** makes an ordinary copy.
+- The role `icd_members` is for editors only. An account in it can change and remove every project that is not governed, and can hold others up by locking the tables. Everybody else gets `icd_readers`.
+
+With `--json`: `project`, `manager`, `approvals`, `selfApproval`, `check` and `files`.
 
 ## Exit codes
 

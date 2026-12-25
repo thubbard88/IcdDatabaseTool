@@ -18,6 +18,7 @@ import { payloadBuses, sharedPayloads } from '../lib/codePayloads';
 import { BUILTIN_TEMPLATES, defaultTemplate, isBuiltin, PAYLOAD_TEMPLATES, type CodeLanguage, type CodeTemplate } from '../lib/codeTemplates';
 import { renderTemplate, tryRender } from '../lib/jinja';
 import { UntilChecked } from '../components/UntilChecked';
+import { Editing } from '../components/readOnly/Editing';
 
 const MAX_UPLOAD = 256 * 1024;
 
@@ -200,7 +201,7 @@ export function Code({ param, target }: ScreenProps) {
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
               </select>
-              <button type="button" className="btn" onClick={copyDefault}>New from default</button>
+              <Editing><button type="button" className="btn" onClick={copyDefault}>New from default</button></Editing>
               <label style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4, fontSize: 13, color: 'var(--text-2)' }}>
                 <span>Upload Jinja template</span>
                 <input type="file" accept=".j2,.jinja,.jinja2,.txt" onChange={upload} style={{ maxWidth: 230, color: 'var(--text)', fontSize: 12 }} />

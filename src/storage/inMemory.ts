@@ -11,20 +11,19 @@ import type { StoredProject } from './storedProject';
  */
 export function inMemory(repository: ProjectRepository<StoredProject>, open: (s: StoredProject) => Project = opened, close: (p: Project) => StoredProject = kept): ProjectRepository<Project> {
   const shown = (s: Stored<StoredProject>): Stored => ({ ...s, project: open(s.project) });
+  const conflict = (e: unknown): never => { throw e instanceof ConflictError && e.stored ? new ConflictError(shown(e.stored as Stored<StoredProject>)) : e; };
   return {
     load: async () => { const s = await repository.load(); return s && shown(s); },
-    async save(project, base, unknown, progress) {
+    async save(project, base, unknown, progress, made) {
       // Before it is converted, so that a message names the record as people know it.
       assertStorable(project);
-      try {
-        return await repository.save(close(project), base, unknown, progress);
-      } catch (e) {
-        if (!(e instanceof ConflictError) || !e.stored) throw e;
-        throw new ConflictError(shown(e.stored as Stored<StoredProject>));
-      }
+      return repository.save(close(project), base, unknown, progress, made && ((s) => made(shown(s)))).catch(conflict);
     },
+    ...(repository.act && { act: async (act, base) => { const s = await repository.act!(act, base).catch(conflict); return s && shown(s); } }),
+    ...(repository.ask && { ask: (question) => repository.ask!(question) }),
     ...(repository.conversion && { conversion: (project) => repository.conversion!(project && close(project)) }),
     ...(repository.others && { others: () => repository.others!() }),
-    ...(repository.watch && { watch: (onChange, onError, onFine) => repository.watch!((s) => { try { onChange(shown(s)); } catch (e) { onError(e as Error); } }, onError, onFine) }),
+    ...(repository.access && { access: () => repository.access!() }),
+    ...(repository.watch && { watch: (onChange, onError, onFine, onAccess) => repository.watch!((s) => { try { onChange(shown(s)); } catch (e) { onError(e as Error); } }, onError, onFine, onAccess) }),
   };
 }

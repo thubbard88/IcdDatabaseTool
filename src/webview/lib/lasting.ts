@@ -1,5 +1,5 @@
 import type { Act } from '../../storage/messages';
-import type { Project } from '../model/types';
+import type { Disposition, Project } from '../model/types';
 import { editRecords } from './editRecords';
 import { allRevisions, type AnyRevision } from './instances/edit';
 import { withMarks } from './people';
@@ -35,4 +35,44 @@ function withReleases(stored: Project, edited: Project): Project {
 export function onTopOf(stored: Project, edited: Project): Project {
   const { committed, history, baselines, baseline, baselineLabel, nextRelease } = stored;
   return withMarks({ ...withReleases(stored, withoutUsed(stored, edited)), committed, history, baselines, baseline, baselineLabel, nextRelease }, stored.lastChanged);
+}
+
+/**
+ * Parts in which only the server writes down what people of a governed project approved, released and set as rules. A save
+ * never changes them there, and nobody who edits the design has to look at them first.
+ */
+const WRITTEN_DOWN = ['approvals', 'approvalRecords', 'missingApprovals', 'baselines', 'baseline', 'baselineLabel', 'nextRelease'] as const;
+
+/** Whether somebody else only approved or released, or changed the rules: `now` is `was` in all that people edit and commit, accepted warnings included. */
+export function onlyWrittenDown(was: Project, now: Project): boolean {
+  const others = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => !(WRITTEN_DOWN as readonly string[]).includes(k)) as (keyof Project)[];
+  return others.every((k) => was[k] === now[k] || alike(was[k], now[k]));
+}
+
+/** An edited project that rests on `was`, with what was written down since. Everything else stays the same object. */
+export function withWrittenDown(stored: Project, was: Project, edited: Project): Project {
+  const next = { ...edited };
+  for (const k of WRITTEN_DOWN) if (alike(was[k], edited[k])) Object.assign(next, { [k]: stored[k] });
+  return next;
+}
+
+const alike = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ?? null);
+/** Parts of which the server of a governed project writes one, and which can hold an edit in any other project. */
+const EITHER = ['approvals', 'approvalRecords', 'missingApprovals', 'nextRelease'] as const;
+
+/**
+ * An edited project that rests on `was`, with `stored` under it, which is `was` with what the server of a governed project
+ * made of it: another name and time for a commit, an approval, a release. Nobody else changed anything, so there is nothing
+ * to ask and nothing to say, and the edits stay edits.
+ */
+export function overServer(stored: Project, was: Project, edited: Project): Project {
+  const { committed, history, baselines, baseline, baselineLabel } = stored;
+  const next: Project = { ...edited, committed, history, baselines, baseline, baselineLabel };
+  for (const k of EITHER) if (alike(was[k], edited[k])) Object.assign(next, { [k]: stored[k] });
+  const by = (p: Project) => new Map((p.dispositions ?? []).map((d) => [d.finding, d]));
+  const [before, mine, now] = [by(was), by(edited), by(stored)];
+  const untouched = (finding: string) => alike(before.get(finding), mine.get(finding));
+  const decisions = [...new Set([...now.keys(), ...mine.keys()])].map((f) => (untouched(f) ? now : mine).get(f)).filter((d): d is Disposition => !!d);
+  if (!alike(decisions, edited.dispositions ?? [])) next.dispositions = decisions;
+  return withMarks(next, stored.lastChanged);
 }

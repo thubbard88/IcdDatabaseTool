@@ -4,7 +4,8 @@ import { bindingsHere, type Column } from '../../lib/bindings/columns';
 import { isObserver, removeBinding } from '../../lib/bindings/edit';
 import { convert, wrongUnit } from '../../lib/bindings/resolve/convert';
 import { pathRowText, type GridRow } from '../../lib/bindings/rows';
-import { standingOf, standingText } from '../../lib/people';
+import { standingOf } from '../../lib/people';
+import { standingSaid } from '../../lib/governed';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { DraftInput } from './DraftInput';
@@ -27,7 +28,7 @@ interface Props {
 
 /** In the inspector, the binding of a target that is no part of the design. */
 export function TargetBinding({ project: p, row, column, onCommit, refusalOf, onLeave, boxFor }: Props) {
-  const { saved, update } = useProject();
+  const { saved, update, source } = useProject();
   const [stating, setStating] = useState(false);
   const list = useId();
   const [b, ...others] = bindingsHere(p, column.target, row);
@@ -92,7 +93,7 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
       )}
       {b && (
         <>
-          <p className="muted">{standingText(standingOf(p, saved, ['signalBindings', b.id]))}</p>
+          <p className="muted">{standingSaid(source.governed, standingOf(p, saved, ['signalBindings', b.id]))}</p>
           <div>
             <button type="button" className="btn danger" onClick={() => { update((x) => removeBinding(x, b.id).project ?? x); onLeave(); }}>Remove binding</button>
           </div>

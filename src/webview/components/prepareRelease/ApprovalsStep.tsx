@@ -6,6 +6,9 @@ import { Go } from '../../lib/router';
 import { list } from '../../lib/routing';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
+import { Approvals } from '../governed/Approvals';
+import { missingRoles } from '../../lib/governed';
+import { useProject } from '../../model/store';
 import { localDay } from '../../lib/day';
 
 /** Who approved the candidate. An approval is recorded on Baselines, as always. */
@@ -16,6 +19,22 @@ export function ApprovalsStep({ base, saved }: { base: Project; saved: Project }
   const roles = strict ? rolesAsked(base, saved) : base.approvals;
   const lacking = useMemo(() => approvalsLacking(base, strict ? saved : base), [base, saved, strict]);
   const blockers = useMemo(() => blockersOf(base, saved), [base, saved]);
+  const { governed } = useProject().source;
+  if (governed) {
+    const missing = missingRoles(governed);
+    const stopping = [...blockers.filter((b) => b.kind !== 'approvals').map((b) => b.text[0].toUpperCase() + b.text.slice(1)), ...(missing.length ? [`These approvals are missing: ${list(missing)}.`] : [])];
+    return (
+      <div className="as-body">
+        <div className="as-main">
+          <Panel title="What blocks this release">
+            {stopping.length ? <ul className="as-list error">{stopping.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="ok">Nothing blocks it.</p>}
+            <p className="secondary as-gap" style={{ fontSize: 13 }}>Errors, uncommitted changes, an empty design and a missing approval always block a release.</p>
+          </Panel>
+          <Approvals g={governed} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="as-body">
       <div className="as-main">

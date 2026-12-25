@@ -7,6 +7,10 @@ import { PrepareRelease } from '../components/prepareRelease/PrepareRelease';
 import { NameField, useYourName } from '../components/YourName';
 import { Files } from '../components/files/Files';
 import { Hint } from '../components/Hint';
+import { markOf, missingRoles, PROTECTION, releaseBlocker } from '../lib/governed';
+import { Protection } from '../components/governed/Protection';
+import { ActButton, useActOff, useSaid } from '../components/governed/Act';
+import { Release } from '../components/governed/Release';
 import { useArrival } from '../components/useArrival';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { FILES } from '../lib/files';
@@ -23,22 +27,35 @@ import { list, plural } from '../lib/routing';
 import { IMPORT_SHEETS } from '../lib/sheets/session';
 import { useProject } from '../model/store';
 import { useUnapplied } from '../components/Unapplied';
+import { UnsavedAccepted } from '../components/governed/UnsavedAccepted';
 import { UntilChecked } from '../components/UntilChecked';
 import { localDay } from '../lib/day';
+import { useNoRelease, useReadOnly } from '../components/readOnly/Editing';
 
 export function Baselines(props: ScreenProps) {
+  const { governed } = useProject().source;
+  if (governed && props.param === PROTECTION) return <Protection g={governed} />;
   if (props.param === FILES) return <Files />;
   if (props.param === IMPORT_SHEETS) return <ImportSheets target={props.target} />;
   return props.param === PREPARE_RELEASE ? <PrepareRelease target={props.target} /> : <BaselinesScreen {...props} />;
 }
 
 function BaselinesScreen({ param, target }: ScreenProps) {
+  const readOnly = useReadOnly();
+  const held = useNoRelease();
   const compare = useArrival<HTMLDivElement>(target, target?.show === 'compare');
   const { project, saved, settle, saving, dirty, opening, source } = useProject();
   const report = checksOf(project);
-  const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
+  // Where the project is governed, the server records in a release what is saved, and no more.
+  const recorded = source.governed ? saved.dispositions : project.dispositions;
+  const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, recorded)), [report, recorded]);
   const pending = useMemo(() => pendingCount(project), [project]);
-  const blockers = useMemo(() => blockersOf(project, saved), [project, saved]);
+  const { governed } = source;
+  // Where the project is governed, the server says which approvals are missing, not the records in the file.
+  const blockers = useMemo(() => blockersOf(project, saved).filter((b) => !governed || b.kind !== 'approvals'), [project, saved, !!governed]);
+  const barred = governed && releaseBlocker(governed);
+  const off = useActOff();
+  const [say, releasedLine] = useSaid();
   const strict = blocksRelease(project, saved);
   const approvals = useMemo(() => approvalsAt(project), [project]);
   const [candidate, setCandidate] = useState<Candidate>();
@@ -84,19 +101,28 @@ function BaselinesScreen({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="Baselines" lede="A baseline is a frozen copy of the whole committed ICD. The files for other teams come from one, so everybody builds from the same revision.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-        <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>
-        <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>
+        {(!readOnly || governed) && <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>}
+        {governed && <ActButton why={off ?? barred ?? blockedText(blockers)} expanded={!!candidate} onClick={() => { if (!candidate) { say(''); open(); } }}>Release {project.nextRelease}</ActButton>}
+        {!readOnly && !governed && <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate || !!held} title={held} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>}
       </PageHead>
-      <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>
+      {governed ? releasedLine : <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>}
 
       <Columns
         main={
           <>
             <Panel
               title={`Release ${project.nextRelease}`}
-              note={<span id="release-reason" className={!blockers.length ? 'ok' : blockers[0].kind === 'same' ? 'muted' : 'error'}>{blockedText(blockers) ?? 'Ready to release'}</span>}
+              note={<span id="release-reason" className={!blockers.length && !barred ? 'ok' : blockers[0]?.kind === 'same' ? 'muted' : 'error'}>{blockedText(blockers) ?? barred ?? 'Ready to release'}</span>}
             >
-              {candidate && (
+              {candidate && governed && (
+                <div style={{ marginBottom: 14 }}>
+                  <Release
+                    g={governed} candidate={candidate} why={barred ?? blockedText(blockers)}
+                    onDone={(made) => { setCandidate(undefined); say(`Released ${made} from ${candidate.revision}.`); }} onCancel={() => setCandidate(undefined)}
+                  />
+                </div>
+              )}
+              {candidate && !readOnly && !governed && (
                 <form
                   className="callout" aria-label="Release" style={{ marginBottom: 14 }}
                   onSubmit={(e) => { e.preventDefault(); confirm(); }}
@@ -106,12 +132,13 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                   <div className="row" style={{ alignItems: 'flex-end', marginTop: 10 }}>
                     <label className="field"><span>Label</span><input value={label} onChange={(e) => { setLabel(e.target.value); setProblem(''); }} /></label>
                     <NameField label="Released by" you={you} onEdit={() => setProblem('')} />
-                    <UntilChecked><button type="submit" className="btn primary" disabled={saving}>Confirm release</button></UntilChecked>
+                    <UntilChecked><button type="submit" className="btn primary" disabled={saving || !!held}>Confirm release</button></UntilChecked>
                     <button type="button" className="btn" onClick={() => setCandidate(undefined)}>Cancel</button>
                   </div>
                   {(problem || labelProblem(project, label)) && <p className="error" role="alert" style={{ marginTop: 8 }}>{problem || labelProblem(project, label)}</p>}
                 </form>
               )}
+              {held && !governed && <p className="warn" style={{ marginBottom: 10 }}>{readOnly ? `Nothing can be released here. ${readOnly}` : held}</p>}
               <div style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 560 }}>
                   <thead>
@@ -129,9 +156,19 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                       <td>
                         <Go to="checks">Open checks</Go>
                         {(warnings + accepted > 0 || report.unassessed.length > 0) && <div className="muted" style={{ fontSize: 13 }}>{plural(warnings, 'open warning')}{reopened > 0 ? `, ${reopened} of them reopened` : ''}, {accepted} accepted with a reason and {report.unassessed.length} not assessed. They do not block. The numbers and the accepted reasons are recorded in the release.</div>}
+                        {governed && <UnsavedAccepted project={project} saved={saved} />}
                       </td>
                     </tr>
-                    {project.approvals.length > 0 && (
+                    {governed ? (
+                      <tr>
+                        <th scope="row">Get approvals</th>
+                        <td>{missingRoles(governed).length ? <span className="error">{missingRoles(governed).length} missing</span> : <span className="ok">None missing</span>}</td>
+                        <td>
+                          {missingRoles(governed).length > 0 && <div>Not given for this content: {list(missingRoles(governed))}.</div>}
+                          Given under Approvals, below. A release needs every approval.
+                        </td>
+                      </tr>
+                    ) : project.approvals.length > 0 && (
                       <tr>
                         <th scope="row">Get approvals</th>
                         <td>{approvals.missing.length ? <span className={strict ? 'error' : 'warn'}>{approvals.missing.length} missing</span> : <span className="ok">None missing</span>}</td>
@@ -165,13 +202,13 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                   <dt className="with-hint">Working copy<Hint of={HINTS.workingCopy} /></dt>
                   <dd>{pending > 0 ? <span className="warn">{plural(pending, 'uncommitted change')}</span> : 'No uncommitted changes'}{dirty ? <div className="warn">Not saved</div> : null}</dd>
                 </div>
-                {project.baselines.map((b) => (
+                {project.baselines.map((b, i) => (
                   <div key={b.label}>
                     <dt>{b.label}</dt>
                     <dd>
                       <span className={b.state === 'Released' ? 'ok' : undefined}>{b.state}, {b.date ? localDay(b.date) : 'date not recorded'}</span>
                       {b.id && <div className="mono muted" style={{ overflowWrap: 'anywhere' }}>{b.id}</div>}
-                      <div className="muted">Released by: {b.actor || NOT_RECORDED}</div>
+                      <div className="muted">Released by: {b.actor || NOT_RECORDED}{source.governed && b.actor ? ` ${markOf(source.governed, 'releases', i)}` : ''}</div>
                       {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} {b.validation.accepted === undefined ? 'warnings' : `open warnings, ${b.validation.accepted} accepted`}, {b.validation.unassessed ?? 0} not assessed</div>}
                       {!!b.validation?.decisions?.length && (
                         <details>
@@ -181,7 +218,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                           </ul>
                         </details>
                       )}
-                      {b.approvals?.given.map((a) => <div key={a.role} className="muted">{a.role}: {a.name} {NOT_VERIFIED}, {localDay(a.date)}</div>)}
+                      {b.approvals?.given.map((a) => <div key={a.role} className="muted">{a.role}: {a.name} {source.governed ? markOf(source.governed, 'releases', i) : NOT_VERIFIED}, {localDay(a.date)}</div>)}
                       {!!b.approvals?.missing.length && <div className="warn">Released without {list(b.approvals.missing)}</div>}
                       {!b.snapshot && <div className="muted">Content not kept</div>}
                     </dd>

@@ -45,6 +45,7 @@ import { leaving } from '../lib/openEdits';
 import type { Signal } from '../model/types';
 import './signals/signals.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
+import { Editing } from '../components/readOnly/Editing';
 
 const num = (v: number | undefined, unit: string) => (v === undefined ? undefined : `${v} ${unit}`);
 const rate = (s: Signal) => (s.onChange ? 'On change' : num(s.rateHz, 'Hz'));
@@ -124,24 +125,24 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
           <Lede screen="Signal catalogue" text="Every signal, defined once and shared by every message, bus and LRU that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name." />
         </div>
         <div className="row">
-          <button
+<Editing>          <button
             type="button" className="btn" disabled={unnamed === 0}
             title={unnamed === 0 ? 'Every LRU has a software variable and a simulation signal for every signal it handles' : 'Proposes a name wherever one is missing. Existing names are kept. Review, then Save.'}
             onClick={() => update((p) => fillMappings(p))}
           >
             {unnamed === 0 ? 'Software names complete' : `Fill ${unnamed} missing software names`}
-          </button>
+          </button></Editing>
           <Go to="requirements" className="btn">Generated requirements</Go>
           <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-          <AddButtons
+          <Editing><AddButtons
             what="signal" full="Its definition, message, route and place in a frame, step by step" quick="Only its definition, without a message or a bus"
             open={adding} quickRef={addButton} onQuick={() => leaving(() => setAdding(!adding), 'signal')}
             onFull={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'signals' }, { view })}
-          />
+          /></Editing>
         </div>
       </div>
       {held && <p className="callout warn">{held}</p>}
-      {adding && (
+      <Editing>{adding && (
         <NewSignal
           project={project}
           onCancel={() => { setAdding(false); addButton.current?.focus(); }}
@@ -152,7 +153,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
             navigate('signals', id);
           }}
         />
-      )}
+      )}</Editing>
       <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
         <CatalogueToolbar
           search={view.search} placeholder="Name, ID, unit, message, LRU, bus or software variable" onSearch={(search) => setView({ ...view, search })}
@@ -292,7 +293,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
           </div>
         </div>
         <div className="row" style={{ marginTop: 10, fontSize: 13 }}>
-          {!s.retiredBy && <button type="button" className="btn" onClick={() => beginRate(project, { opening, folder: source.folder }, { screen: 'signals', param: s.id }, { signal: s.id })}>Change rate step by step</button>}
+          <Editing>{!s.retiredBy && <button type="button" className="btn" onClick={() => beginRate(project, { opening, folder: source.folder }, { screen: 'signals', param: s.id }, { signal: s.id })}>Change rate step by step</button>}</Editing>
           {reqs.length > 0 && <Go to="requirements" param={s.id}>{reqs.length} generated requirements{reqs.some((r) => r.tbd) ? `, ${reqs.filter((r) => r.tbd).length} incomplete` : ''}</Go>}
         </div>
       </div>
@@ -421,6 +422,7 @@ function Description({ signal }: { signal: Signal }) {
   };
 
   return (
+    <Editing>
     <Panel
       title="Description"
       note={editing ? undefined : 'What the signal is'}
@@ -449,6 +451,7 @@ function Description({ signal }: { signal: Signal }) {
         </div>
       )}
     </Panel>
+    </Editing>
   );
 }
 

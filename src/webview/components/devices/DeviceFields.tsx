@@ -5,6 +5,7 @@ import { typeOf } from '../../lib/ports';
 import { useProject } from '../../model/store';
 import type { Device } from '../../model/types';
 import { Panel } from '../ui';
+import { Editing } from '../readOnly/Editing';
 
 function Text({ label, value, hint, onChange }: { label: string; value?: string; hint?: string; onChange: (text: string) => void }) {
   return (
@@ -25,6 +26,7 @@ export function IdentityPanel({ device }: { device: Device }) {
   const type = typeOf(project, device);
   const fromType: Partial<Record<DeviceText, string>> = { supplier: type?.manufacturer?.trim() || undefined, hardwarePart: type?.partNumber?.trim() || undefined };
   return (
+    <Editing>
     <Panel title="Identity">
       <div className="stack">
         <div>
@@ -58,12 +60,14 @@ export function IdentityPanel({ device }: { device: Device }) {
         })}
       </div>
     </Panel>
+    </Editing>
   );
 }
 
 export function PowerPanel({ device }: { device: Device }) {
   const { update } = useProject();
   return (
+    <Editing>
     <Panel title="Power">
       <div className="stack">
         {POWER_FIELDS.map(([field, label, hint]) => (
@@ -71,5 +75,6 @@ export function PowerPanel({ device }: { device: Device }) {
         ))}
       </div>
     </Panel>
+    </Editing>
   );
 }

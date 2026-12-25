@@ -8,6 +8,7 @@ import type { Signal } from '../../model/types';
 import { Ask } from './Ask';
 import { SignalChange, wayText } from './SignalChange';
 import { applied, leaving } from '../../lib/openEdits';
+import { Editing } from '../readOnly/Editing';
 
 /** How the box of each linked field begins. */
 const LINKED: Record<string, string> = { latencyMs: 'Specified delay', endToEndMs: 'End-to-end limit' };
@@ -46,6 +47,7 @@ export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', 
   const leftover = open === 'delete' ? leftoverMappings(p, s.id).length : 0;
 
   return (
+    <Editing>
     <div className="edit-bar" ref={bar}>
       <div className="edit-bar-head">
         <p className="secondary">
@@ -76,5 +78,6 @@ export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', 
         </Ask>
       )}
     </div>
+    </Editing>
   );
 }

@@ -11,7 +11,7 @@ import { askOfMany, MANY, type Entry, type Look } from './manyFiles';
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { ConflictError, EMPTY, ReadOnlyError, type Progress, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
+import { ConflictError, EMPTY, ReadOnlyError, unknownAccess, type Access, type Progress, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -92,6 +92,8 @@ export interface RepositoryOptions {
   settleMs?: number;
   /** Another form of the folder than the one of today. For tests. */
   layout?: Layout;
+  /** How often to ask whether the folder can still be written. */
+  accessPollMs?: number;
   /** Rejects with ReadOnlyError in place of the lock, which every write here needs first. See readOnly.ts. */
   readOnly?: boolean;
   /** From how many files on they are read in threads of their own. For tests. */
@@ -683,7 +685,41 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     throw new ConflictError({ project: theirs, revision: current });
   }
 
-  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void } {
+  /**
+   * Whether the folders that hold the files of the project take new ones. That is all a save needs of them, as it puts
+   * whole files in place. Other folders that lie beside them are none of its business.
+   */
+  async access(): Promise<Access> {
+    if (this.options.readOnly) return { edit: false, why: 'This folder was opened to read only.' };
+    const missing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes(code(e) ?? '');
+    try {
+      const folders = new Set<string>(['']);
+      const add = (name: string) => name.split('/').forEach((_, i, parts) => folders.add(parts.slice(0, i + 1).join('/')));
+      /** Those with a folder for each record or group in them. */
+      const deeper: string[] = [];
+      for (const p of this.layout.places) {
+        if (isFolder(p)) add(p.folder);
+        else {
+          const files = isFile(p) ? [p.file] : p.files.map((f) => prefixOf(p) + f);
+          for (const f of files) if (f.includes('/')) add(f.slice(0, f.lastIndexOf('/')));
+          if (isRecords(p)) deeper.push(...p.folders.map((f) => prefixOf(p) + f));
+        }
+      }
+      for (const folder of deeper) {
+        add(folder);
+        const inside = await fs.readdir(this.at(folder), { withFileTypes: true }).catch((e) => { if (missing(e)) return []; throw e; });
+        for (const x of inside) if (x.isDirectory() && !x.name.startsWith('.')) add(`${folder}/${x.name}`);
+      }
+      // One that is not there yet is made by the save that needs it.
+      await each([...folders], (folder) => fs.access(folder ? this.at(folder) : this.folder, constants.W_OK).catch((e) => { if (!missing(e)) throw e; }));
+      return { edit: true };
+    } catch (e) {
+      if (['EACCES', 'EPERM', 'EROFS'].includes(code(e) ?? '')) return { edit: false, why: `The data folder cannot be written, so the project is open to read only. Ask for the right to write to ${this.folder}, or copy the folder to a place where you may.` };
+      return unknownAccess(e);
+    }
+  }
+
+  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void, onAccess?: (access: Access) => void): { dispose(): void } {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -721,6 +757,17 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       clearTimeout(timer);
       timer = setTimeout(() => void check(), this.options.settleMs ?? 200);
     });
-    return { dispose: () => { stopped = true; clearTimeout(timer); clearTimeout(retry); watcher?.dispose(); } };
+    // Rights change without a change to any file, so they are asked for now and again.
+    // The next is asked for once this one is answered, however long a slow disk takes.
+    let rights: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => {
+      rights = setTimeout(() => void this.access().then((a) => {
+        if (stopped) return;
+        onAccess!(a);
+        ask();
+      }), this.options.accessPollMs ?? 5000);
+    };
+    if (onAccess) ask();
+    return { dispose: () => { stopped = true; clearTimeout(timer); clearTimeout(retry); clearTimeout(rights); watcher?.dispose(); } };
   }
 }

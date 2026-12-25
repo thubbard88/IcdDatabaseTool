@@ -10,6 +10,8 @@ export interface OpenEdit {
   key: string;
   /** What the question calls it. */
   name: string;
+  /** Closes the form, for one that would otherwise stay on screen with what was given up. */
+  drop?: () => void;
 }
 interface Question { go: () => void; keys: string[] }
 
@@ -55,7 +57,7 @@ export function answer(discard: boolean): void {
   const was = question;
   put(undefined);
   if (!was || !discard) return;
-  for (const x of among(was.keys)) open.delete(x);
+  for (const x of among(was.keys)) { open.delete(x); x.drop?.(); }
   was.go();
 }
 

@@ -2,10 +2,18 @@
 
 ## Not released yet
 
-- **Discretes have rows on Signal bindings**, at the LRU that sets each one and the LRU that reads it, with names for your own targets and recorders, in CSV, search, **Set aside** and the connection plan (`discretes`). A flight software variable or simulation signal of a discrete cannot be stored yet, so those cells say so and the connection is not complete. A plan with a name for a discrete is of format 3, which the reader of 0.0.29 refuses: update the programs that read it. Other plans stay at 2 (#338).
 - **Unsaved edits are offered after a crash on Windows also when the editor is started again at once.** Now and then they were not, and nothing was said, as Windows had given the process number of the old window to a part of the new one. They were still on disk, and offered the next time (#357).
 - **The draft of all requirements takes a third of the time** in a very large project. It had become three times slower with 0.0.27 (#357).
 - **Whoever is overtaken by another save no longer holds up the others** while it is worked out what changed: the project folder is free again about five times sooner (#357).
+
+## 0.0.30
+
+- **A project in a PostgreSQL database can be governed.** The server then checks, by the account each person signs in with, who may edit, approve and release. Nobody approves their own work unless the project manager allows it, any new commit ends the approvals, and commits, approvals and releases are protected against changes by users. It needs PostgreSQL 16 or newer and is switched on by the administrator of the database. Every other project works as before (#181) (#182).
+- **A governed project has its screens.** The bar says which account is signed in, and a name the server checked is told apart from a recorded one. Approving, taking an approval back, releasing and taking back an accepted warning are done at once and ask for no name, also for somebody who cannot edit. The new page **Protection**, linked from the approvals and the bar's details, shows the state of the protection, the rights, the rules for approvals, the events and what was refused (#181) (#182).
+- [The guide for a database](docs/database.md#make-a-project-governed) has the steps for a governed project, with the roles each account needs (#181).
+- **Colleagues who approve do not disturb who edits.** In a governed project an approval, a release or a right given by somebody else takes no step of Undo and holds up no save or commit. When a commit, a release or a save was not made, for another change, the bar says so until the next try. A guided draft can be left with rights to read only (#181).
+- **A project that you may not edit opens to read only.** The workbench asks what the account may do in a database, or whether the folder can be written. Every screen, search, export and report works; what would edit is off and says why, and **Save**, **Commit** and releases are not offered. A right that is taken away, or a refused password, keeps your unsaved edits, and you can save a list of them (#181).
+- **Discretes have rows on Signal bindings**, at the LRU that sets each one and the LRU that reads it, with names for your own targets and recorders, in CSV, search, **Set aside** and the connection plan (`discretes`). A flight software variable or simulation signal of a discrete cannot be stored yet, so those cells say so and the connection is not complete. A plan with a name for a discrete is of format 3, which the reader of 0.0.29 refuses: update the programs that read it. Other plans stay at 2 (#338).
 
 ## 0.0.29
 

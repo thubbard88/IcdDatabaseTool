@@ -1,5 +1,6 @@
 import { standingOf, standingText } from '../lib/people';
 import { useProject } from '../model/store';
+import { Editing } from './readOnly/Editing';
 
 type Rule = 'warn' | 'block';
 
@@ -10,6 +11,7 @@ export function ReleaseRule() {
   const standing = standingOf(project, saved, ['missingApprovals']);
   const eased = saved.missingApprovals === 'block' && rule === 'warn';
   return (
+    <Editing>
     <div className="stack" style={{ gap: 6 }}>
       <label className="field" style={{ maxWidth: 420 }}>
         <span>When an approval is missing</span>
@@ -24,5 +26,6 @@ export function ReleaseRule() {
         {eased && <span className="warn"> Releases stay blocked until you save this.</span>}
       </div>
     </div>
+    </Editing>
   );
 }

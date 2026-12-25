@@ -11,6 +11,7 @@ import { useEdit } from '../instances/SharedGate';
 import type { Frame, Realization } from '../../model/types';
 import './frameSettings.css';
 import { differs, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 const OTHERS_SHOWN = 8;
 
@@ -54,6 +55,7 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
   );
 
   return (
+    <Editing>
     <form
       className="frame-settings" aria-label="Frame settings"
       onSubmit={(e) => {
@@ -95,6 +97,7 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
       )}
       <p aria-live="polite" className={done ? 'ok' : 'sr-only'}>{done ? 'Applied.' : ''}</p>
     </form>
+    </Editing>
   );
 }
 
