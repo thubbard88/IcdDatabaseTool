@@ -383,15 +383,24 @@ describe('the files of kept edits', () => {
     expect(files().filter((n) => n.endsWith('.stored.json'))).toHaveLength(1);
   });
   it('of a window that is still there are not offered to another one', async () => {
-    const other = keeper();
+    const other = keeper({ beatMs: 20 });
     other.hold(() => unsaved()); await other.flush();
     rewrite(sets()[0], (v) => { v.pid = ended; });
     const k = keeper({ alive: () => true });
     expect(await k.find(at)).toEqual([]);
-    // The process number was given to another program: nobody has touched the file for long.
+    // Nobody has touched the file for long.
+    await other.dispose();
     const long = new Date(Date.now() - 60_000);
     utimesSync(join(dir, sets()[0]), long, long);
     expect(await k.find(at)).toHaveLength(1);
+  });
+  it('of a window that was killed are offered at once also when Windows has given its process number to another program', async () => {
+    await left();
+    rewrite(sets()[0], (v) => { v.pid = ended; });
+    // Touched a moment ago, and by nobody from now on.
+    const lately = new Date(Date.now() - 1000);
+    utimesSync(join(dir, sets()[0]), lately, lately);
+    expect(await keeper({ alive: () => true }).find(at)).toHaveLength(1);
   });
   it('are touched while their window is there, and written again when they have gone', async () => {
     const k = keeper({ beatMs: 20 });

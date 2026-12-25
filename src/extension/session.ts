@@ -299,6 +299,8 @@ export class SessionHost {
   }
 
   private watch(s: Session) {
+    // Closed or left while the page was told of it. Nobody would ever end the watching.
+    if (this.active !== s) return;
     s.watching = s.repository?.watch?.(
       (stored) => {
         if (this.active !== s) return;

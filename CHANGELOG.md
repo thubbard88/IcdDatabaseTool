@@ -17,6 +17,10 @@
 - **What an LRU sends is no longer taken for what the aircraft requires.** A new signal that is entered with a word or frame had the rate and scale of that word as its required rate and resolution, so it always passed. The form now has boxes of their own for what is required. They can stay empty, which reads **Not stated**, and a result without a requirement is **Unassessed**, also in Checks and Health. Signals you have stay as they are. A message is complete without a requirement, so a DBC import now chooses the receivers its file names where it left them out before (#361).
 - **A path that is lost stays in sight while another one still delivers.** End to end and Checks name it, with why and where to connect it again, if a name, a chosen path or a wired port says that the LRU was to receive there (#360).
 - **A wired LRU that sends nothing says so**, with a button for each message that puts it on the bus. An incomplete word or frame lists every box to mend at once, and a review of an upgrade shows the paths and bindings it touches (#362).
+- **Unsaved edits are offered after a crash on Windows also when the editor is started again at once.** Now and then they were not, and nothing was said, as Windows had given the process number of the old window to a part of the new one. They were still on disk, and offered the next time (#357).
+- **The draft of all requirements takes a third of the time** in a very large project. It had become three times slower with 0.0.27 (#357).
+- **Whoever is overtaken by another save no longer holds up the others** while it is worked out what changed: the project folder is free again about five times sooner (#357).
+- **A project that was closed just as it had been checked is no longer watched on.** Since 0.0.30 its folder or database was asked for changes and rights until the editor ended. In a very large folder the rights are also asked for less often (#357).
 
 ## 0.0.30
 

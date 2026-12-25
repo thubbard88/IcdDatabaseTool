@@ -49,7 +49,9 @@ export interface KeptEditsOptions {
   onError: (e: Error) => void;
   quietMs?: number;
   mostMs?: number;
+  /** How often a window touches its set. */
   beatMs?: number;
+  /** How long a window that touches its set is given to end. Twice this without a touch is longer than the 10 s between two of them up to version 0.0.29. */
   waitMs?: number;
   alive?: (pid: number) => boolean;
   replace?: (file: string, text: string) => Promise<void>;
@@ -61,6 +63,8 @@ const SET = /^[0-9a-f]{16}-[^.]+\.json$/;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT';
 const DAY = 86_400_000;
+/** Nobody has a set on screen that was not touched for so long. */
+const LONG_AGO_MS = 30_000;
 
 function running(pid: number): boolean {
   try {
@@ -89,7 +93,7 @@ export class KeptEdits {
   private busyMs = 0;
 
   constructor(private readonly dir: string, options: KeptEditsOptions) {
-    this.o = { quietMs: 500, mostMs: 3000, beatMs: 10_000, waitMs: 6000, alive: running, replace: replaceFile, ...options };
+    this.o = { quietMs: 500, mostMs: 3000, beatMs: 3000, waitMs: 6000, alive: running, replace: replaceFile, ...options };
     this.beat = setInterval(() => this.touch(), this.o.beatMs);
     this.beat.unref?.();
   }
@@ -175,10 +179,22 @@ export class KeptEdits {
     });
   }
 
-  /** Whether the window that wrote a set still has it on screen. A process number can be given again, so the file has to be touched lately as well. */
-  private async held(file: string, pid: unknown): Promise<boolean> {
-    if (typeof pid !== 'number' || pid === process.pid || !this.o.alive(pid)) return false;
-    return Date.now() - (await fs.promises.stat(file)).mtimeMs < 3 * this.o.beatMs;
+  /**
+   * Whether another window has a set on screen, asked since `began`. After a reload, the window before can take a moment to
+   * end, and is waited for. That its process number is in use does not tell: Windows gives the number of a program that
+   * ended to another one at once, often to a part of the editor that is just starting. A window that is there touches its set.
+   */
+  private async held(file: string, pid: unknown, began: number): Promise<boolean> {
+    if (typeof pid !== 'number' || pid === process.pid) return false;
+    while (this.o.alive(pid)) {
+      const { mtimeMs } = await fs.promises.stat(file);
+      const now = Date.now();
+      if (now - mtimeMs > LONG_AGO_MS) return false;
+      if (now - began > this.o.waitMs && mtimeMs > began) return true;
+      if (now - began > 2 * this.o.waitMs) return false;
+      await sleep(Math.min(100, this.o.waitMs / 5));
+    }
+    return false;
   }
 
   /** Whether there may be any for a place. */
@@ -189,7 +205,7 @@ export class KeptEdits {
   /** Sets for a place that no other window has open, the latest first. */
   async find(at: Location | undefined): Promise<Found[]> {
     const names = await fs.promises.readdir(this.dir).catch((e: unknown) => { if (missing(e)) return []; throw e; });
-    const until = Date.now() + this.o.waitMs;
+    const began = Date.now();
     const used = new Set<string | null | undefined>([this.own?.storedFile]);
     const found: Found[] = [];
     for (const name of names.filter((n) => SET.test(n))) {
@@ -209,9 +225,7 @@ export class KeptEdits {
         }
         used.add(set.stored);
         if (!here) continue;
-        // After a reload the window before can take a moment to end.
-        while (await this.held(file, set.pid) && Date.now() < until) await sleep(100);
-        if (!(await this.held(file, set.pid))) found.push(await this.read(at, file, set, time));
+        if (!(await this.held(file, set.pid, began))) found.push(await this.read(at, file, set, time));
       } catch (e) {
         if (!missing(e)) throw e;
       }
