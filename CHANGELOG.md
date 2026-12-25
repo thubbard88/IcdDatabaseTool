@@ -21,6 +21,7 @@
 - **The draft of all requirements takes a third of the time** in a very large project. It had become three times slower with 0.0.27 (#357).
 - **Whoever is overtaken by another save no longer holds up the others** while it is worked out what changed: the project folder is free again about five times sooner (#357).
 - **A project that was closed just as it had been checked is no longer watched on.** Since 0.0.30 its folder or database was asked for changes and rights until the editor ended. In a very large folder the rights are also asked for less often (#357).
+- **Type in any drop-down box to find a name.** Open it, or just start to type on it: only names with a word that starts with what you type stay, those that begin with it first. Brackets and capital letters do not count, so “cal” finds [Calibrated Airspeed], and “eng 1 oil” finds [Engine 1 Oil Pressure].
 
 ## 0.0.30
 
