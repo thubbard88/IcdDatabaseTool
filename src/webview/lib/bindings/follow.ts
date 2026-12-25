@@ -135,7 +135,9 @@ export function asideOf<R extends NameRecord = SignalBinding>(p: Project, b: R):
   const { signalId } = b;
   if (signalId === undefined) return undefined;
   const at = { device: lru.uid ?? lru.id, signalId, ...(b.subscriptionId === undefined ? {} : { subscriptionId: b.subscriptionId }) };
-  const there = valuesOf(p, at.device).has(ofValue(at));
+  // A variable that names no source can be for any value of its signal, and waits for a person to say which.
+  const there = valuesOf(p, at.device).has(ofValue(at)) || (b.target === undefined && b.subscriptionId === undefined
+    && [...valuesOf(p, at.device).values()].some((v) => v.signalId === signalId));
   // A variable that names no source has its place wherever placeOf finds it one.
   if (b.frameId === undefined && !b.unassigned && (there || place.at === 'several' || (place.at === 'none' && place.missing))) return undefined;
   const all = [...placesOf(p, at.device).values()];

@@ -28,7 +28,7 @@ function SignalWorkflow() {
           </div>
           <div className="phil-step">
             <strong>Yes · Reuse the existing path</strong>
-            <p>Open <Go to="topology">Topology</Go> and check the two ports, their directions and the bus they share. Reuse the message if it already carries this signal.</p>
+            <p>Open <Go to="topology">Topology</Go> and check the two ports, their directions and the bus they share. Sharing a bus does not make an LRU a receiver. Reuse the message if it already carries this signal.</p>
           </div>
         </div>
         <svg className="phil-fork" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">

@@ -72,7 +72,9 @@ Bus types that a project defines itself follow what is entered for them, and hav
 
 ## End-to-end delay and margin
 
-Slowest = D + longest time on the bus + Tr + k × (Tf + Tr). Nominal = D + length of the frame + Tr / 2 + k × max(Tf, Tr). Margin = limit − slowest.
+Slowest = D + wait for the bus + Transmission Time + Tr + k × (Tf + Tr). Nominal = D + Transmission Time + Tr / 2 + k × max(Tf, Tr). Margin = limit − slowest.
+
+Transmission Time is the frame's bits divided by the bit rate. It has one value, the same nominal and slowest.
 
 D is the specified delay of the signal, entered and not worked out; it covers everything in the publisher, also the wait for the next transmission. Tf is the frame period, Tr the period in which the receiver reads, and k the delay of the sampling method in samples: 0 for a hold, 1 for interpolation.
 
@@ -135,13 +137,19 @@ Quantization is half an LSB for a converter that rounds, and up to one LSB where
 | Sampling error and reconstruction delay | `verifySampling` | Simulation of one to three samplers out of step | Never exceeded; a hold comes within 10% |
 | BNR, scale and offset | `verifyEncoding` | 2000 and 4000 random encodings, sent and read back | Half a count + a millionth |
 | Analog budget | `verifyAnalog` | A converter stepped through eight values per code | 0.01 LSB |
+| Load of ARINC 429, Ethernet, RS-422 and FlexRay | `verifyHand` | Arithmetic written out from the frame layouts | 10⁻⁹ % |
+| Estimate on a bus that records no order | `verifyHand` | Three ARINC 429 words added by hand | 10⁻⁹ ms |
+| FlexRay frame length | `verifyHand` | Counted from the parts of a frame, 10 bits for each byte | Equal |
+| Analog budget and delay, one input | `verifyHand` | Every term and time worked from the stated figures | 10⁻¹² V, 10⁻⁹ ms |
+
+The cases of `verifyHand` are in the test itself. They rest on the same general knowledge and equations as this page, and whoever wrote them had read the code.
 
 Errors found this way, and now tests: a stored priority that overruled the ID, a second sender counted once, a payload too long for one frame, half an LSB at the top of a converter, the larger of two periods in place of their sum, and an accuracy passed on assumed figures.
 
 ### Not checked against an independent case
 
-- FlexRay frame and slot lengths. The numbers are from the specification named in `src/webview/lib/protocols/flexray.ts`; only the wait is simulated.
-- Estimates. They are labelled, and no claim is made for how close they are.
+- The shortest FlexRay slot, beyond holding its frame and the idle bits: the margins for clocks and action points are from the specification named in `src/webview/lib/protocols/flexray.ts`, which the references do not restate.
+- How close an estimate is to a real delay. They are labelled, and no claim is made.
 - Bus types defined by a project, fault behaviour of analog links, filters, and loop compliance.
 - Anything against measurements on a real bus.
 
@@ -160,8 +168,8 @@ ISO 11898-1, ARINC 429, IEEE 802.3 and TIA-422 were **not** read. The Ethernet a
 The review has to be done by someone who did not write the workbench or these references. It is open in issue #180.
 
 1. Read each section above against the sources, ISO 11898-1, ARINC 429 and IEEE 802.3 above all. Does each equation match, and is an assumption missing?
-2. Read `test/reference/`, about 300 lines. Is it right by itself, and free of anything from `src/`?
-3. Run `npx vitest run test/verifyCan.test.ts test/verifyBuses.test.ts test/verifySampling.test.ts test/verifyEncoding.test.ts test/verifyAnalog.test.ts`.
+2. Read `test/reference/`, about 300 lines, and the expected figures in `test/verifyHand.test.ts`. Are they right by themselves, with nothing taken from `src/`?
+3. Run `npx vitest run test/verifyCan.test.ts test/verifyBuses.test.ts test/verifySampling.test.ts test/verifyEncoding.test.ts test/verifyAnalog.test.ts test/verifyHand.test.ts`.
 4. Work one frame of a real project by hand, or measure it, and compare.
 5. Do the assumptions hold for your buses? Ask above all about errors, transmit queues that are first in, first out, and traffic that is not in the project.
 6. Is it right that an error-free bound may be called proven, that noise counts at 3 sigma, and that clock tolerance is left out?

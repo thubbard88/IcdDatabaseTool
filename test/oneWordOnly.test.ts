@@ -47,11 +47,11 @@ const KEY = 'A key that a kept draft holds. It is shown with "LRU".';
 /** Single texts: the word, the file ('' for any), the whole or a part of the text, and why it stays. */
 const KEPT: [word: string, file: string, part: string | RegExp, why: string][] = [
   ['transmission', '', 'transmission time', DELAY],
+  ['transmission', '', 'Transmission Time', DELAY],
   ['transmission', '', 'Bus access + transmission', DELAY],
   ['transmission', '', 'next transmission', DELAY],
   ['transmission', '', 'the transmission', DELAY],
   ['transmission', '', '− transmission of this frame', DELAY],
-  ['transmission', '', /^Transmission$/, DELAY],
   ['realized', 'src/webview/lib/interfaces.ts', 'ealized', STATUS],
   ['realized', 'src/webview/components/routing/RoleCell.tsx', 'ealized', STATUS],
   ['realized', 'src/webview/components/interfaces/RouteInspector.tsx', 'Realized', STATUS],

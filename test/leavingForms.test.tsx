@@ -55,7 +55,6 @@ const FORMS: Form[] = [
   { name: 'Define a signal', at: ['signals'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'Edit or replace a signal', at: ['signals', 'ICD-SIG-0611'], open: () => press(/^(Edit definition|Replace signal)$/), box: /^Unit/ },
   { name: 'Description', at: ['signals', 'ICD-SIG-0611'], open: () => press(/^(Edit|Add a description)$/), box: /^Description of/ },
-  { name: 'Software names', at: ['signals', 'ICD-SIG-0611'], open: () => press('Map variables'), box: /variable/i },
   { name: 'Validity, loss and owner', at: ['signals', 'ICD-SIG-0611'], open: () => press('Edit validity, loss and owner'), box: 'Owner' },
   { name: 'Fastest change', at: ['signals', 'ICD-SIG-0611'], of: slow, open: () => press(/^Set the fastest change$/), box: /^Most it can change/ },
   { name: 'New message', at: ['messages'], open: () => press(QUICK_ADD), box: /^Name/ },

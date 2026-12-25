@@ -5,6 +5,7 @@ import { navigate, SCREENS } from '../src/webview/lib/router';
 import { addBus } from '../src/webview/lib/busEdit';
 import { currentDraft, editDraft, endDraft, signalGuide } from '../src/webview/lib/addSignalSession';
 import { ADD_BUS } from '../src/webview/lib/addBusSession';
+import { pathRows } from '../src/webview/lib/bindings/rows';
 import { coverage } from '../src/webview/lib/coverage';
 import { emptyProject } from '../src/webview/model/empty';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
@@ -158,7 +159,10 @@ describe('a project without an LRU named FCC-A', () => {
     expect(total).toBeGreaterThan(0);
     const { unmount } = open('#/software', p);
     expect(screen.getByRole('button', { name: first, pressed: true })).toBeTruthy();
-    expect(unbound()).toBe(`${total - mapped} unbound`);
+    // Of each path one, as each has a name of its own.
+    const without = pathRows(p, first).filter((r) => r.path && !r.mapping?.variable).length;
+    expect(without).toBeGreaterThanOrEqual(total - mapped);
+    expect(unbound()).toBe(`${without} unbound`);
     unmount();
     open('#/devices', p);
     const table = within(screen.getByRole('table', { name: 'LRUs' }));

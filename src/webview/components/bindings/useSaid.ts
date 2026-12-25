@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { keyOf } from '../../lib/bindings/follow';
+import { isBinding, type Name } from '../../lib/bindings/waiting';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 
@@ -15,13 +15,5 @@ export function useSaid(): [string, (text: string, stands?: Stands) => void] {
   return [said && !gone ? said.text : '', useCallback((text: string, stands?: Stands) => setSaid({ text, stands }), [])];
 }
 
-/** While the bindings that an edit changed are where it put them. */
-export function bindingsStand(before: Project, after: Project): Stands {
-  const places = (p: Project) => new Map((p.signalBindings ?? []).map((b) => [b.id, `${b.target} ${keyOf(b)}`]));
-  const [was, is] = [places(before), places(after)];
-  const changed = [...new Set([...was.keys(), ...is.keys()])].filter((id) => was.get(id) !== is.get(id));
-  return (p) => {
-    const now = places(p);
-    return changed.every((id) => now.get(id) === is.get(id));
-  };
-}
+/** While none of these names is as it was before the edit. Undo brings back the very same records. */
+export const namesChanged = (of: Name[]): Stands => (p) => !of.some((x) => (isBinding(x) ? p.signalBindings?.includes(x) : p.mappings.includes(x)));

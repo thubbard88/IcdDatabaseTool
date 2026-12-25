@@ -295,11 +295,22 @@ describe('a right that is taken away', () => {
     expect(JSON.stringify(now.project)).toContain(text);
   });
 
-  it.each(boxes)('asks before what is kept in %s is left', async (_box, open, text) => {
+  it('asks before what is kept as an ID on a bus is left', async () => {
     await mount();
-    keptIn(open, text);
+    keptIn(boxes[1][1], '0x1A');
     fireEvent.click(screen.getAllByRole('link', { name: /Health/ })[0]);
     await screen.findByRole('alertdialog', { name: 'Discard the edits?' });
+  });
+
+  // Signal bindings holds on to what was typed, by the place of the box, so nothing is asked there.
+  it('keeps what is kept in a cell of the bindings while the page is left and come back to', async () => {
+    await mount();
+    keptIn(boxes[0][1], 'kept_name');
+    const { navigate } = await import('../src/webview/lib/router');
+    act_(() => navigate('health'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    act_(() => navigate('software', 'ADC-1'));
+    expect([...document.querySelectorAll<HTMLInputElement>('input')].some((x) => x.value === 'kept_name') || document.body.textContent!.includes('kept_name')).toBe(true);
   });
 
   it.each(boxes)('does not put what is kept in %s over a value that somebody else stored meanwhile', async (_box, open, text) => {
@@ -314,7 +325,7 @@ describe('a right that is taken away', () => {
     } else {
       const s = changed.signals.find((x) => box.getAttribute('aria-label')!.includes(x.name))!;
       const adc = changed.devices.find((d) => d.id === 'ADC-1')!;
-      changed.mappings = [...changed.mappings.filter((m) => !(m.signalId === s.id && m.device === adc.id)), { signalId: s.id, device: adc.id, variable: theirs, type: '', requirement: '' }];
+      changed.mappings = [...changed.mappings.filter((m) => !(m.signalId === s.id && m.device === adc.id)), { signalId: s.id, device: adc.id, variable: theirs, type: '', requirement: '', frameId: 'ICD-PHY-0301-F1' }];
     }
     post({ type: 'project', reason: 'external', session: 1, revision: 'r2', project: changed, folder: '/work/icd', user: 'Ann', readOnly: WHY } as ToWebview);
     rights();

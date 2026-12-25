@@ -255,6 +255,18 @@ export function storedPort(p: Project, d: Device, name: string): string {
 }
 const storedIds = (p: Project, d: Device) => keptToShow(p).devices.find((x) => x.id === idOf(d))?.ports.map((x) => x.id);
 
+/**
+ * For whoever writes a path into a record: the port by its ID, and the project in which the port has it. One that was
+ * made since the last save has none yet, and gets the one it will be stored under.
+ */
+export function portWithId(p: Project, lru: string, port: string | undefined): { project: Project; port?: string } {
+  const d = port === undefined ? undefined : lruOf(p, lru);
+  const at = !d || d.ports.some((x) => x.id === port) ? -1 : d.ports.findIndex((x) => x.id === undefined && x.name === port);
+  const id = at < 0 ? undefined : storedIds(p, d!)?.[at];
+  if (id === undefined) return { project: p, ...(port === undefined ? {} : { port }) };
+  return { project: { ...p, devices: p.devices.map((x) => (x === d ? { ...x, ports: x.ports.map((y, i) => (i === at ? { ...y, id } : y)) } : x)) }, port: id };
+}
+
 /** The project with IDs for the ports that these records are the first to name: those under which they will be stored. */
 function withPortIds(p: Project, waiting: Map<Named, { of: Device; name: string }>): Project {
   const ids = new Map([...new Set([...waiting.values()].map((x) => x.of))].map((d) => [d, storedIds(p, d)]));

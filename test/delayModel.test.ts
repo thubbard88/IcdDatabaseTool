@@ -25,7 +25,7 @@ describe('#21 fixture 1: 100 Hz zero-order hold receiver', () => {
     expect(delaySteps(r)).toEqual([
       ['Specified delay', '20 ms'],
       ['Wait for the bus', '1.03 ms for other frames, by estimate'],
-      ['Transmission', '135 bits / 500000 bit/s = 0.27 ms'],
+      ['Transmission Time', '135 bits / 500000 bit/s = 0.27 ms'],
       ['Receiver period', '1000 / 100 Hz = 10 ms'],
       ['Reconstruction', '0 ms, Zero-order hold (ZOH)'],
       ['End-to-end delay', '20 + 1.03 + 0.27 + 10 + 0 = 31.3 ms, by estimate'],
