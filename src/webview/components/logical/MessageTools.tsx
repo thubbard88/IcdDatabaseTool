@@ -60,17 +60,16 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
   const button = (what: Open, label: string, whose = '') => <button type="button" className="btn" data-ask={label} aria-expanded={open === what} onClick={(e) => toggle(what, e.currentTarget)}>{label}{whose}</button>;
 
   return (
-    <Editing>
     <div className="edit-bar">
       <div className="edit-bar-head">
         <div className="row">
-          <AddButtons
+          <Editing><AddButtons
             what="message" full="Its signals, its route and its frames, step by step" quick="Only its name, subsystem and description, without signals or a bus"
             open={open === 'new'} onQuick={(e) => toggle('new', e.currentTarget)}
             onFull={() => beginMessage(p, { opening, folder: source.folder }, { screen: 'messages', ...(m ? { param: m.id } : {}) })}
-          />
-          {button('subsystems', 'Subsystems')}<Go to="baselines" param={FILES} className="btn">Import and export</Go></div>
-        {m && <div className="row" role="group" aria-label={`Change ${called}`}>{button('edit', 'Edit message', shared && forAll(shared))}{button('signals', 'Change signals', shared && forAll(shared))}{button('delete', 'Delete message', shared && ` of ${publishedBy(p, m) || m.id}`)}</div>}
+          /></Editing>
+          <Editing>{button('subsystems', 'Subsystems')}</Editing><Go to="baselines" param={FILES} className="btn">Import and export</Go></div>
+        {m && <div className="row" role="group" aria-label={`Change ${called}`}><Editing>{button('edit', 'Edit message', shared && forAll(shared))}{button('signals', 'Change signals', shared && forAll(shared))}{button('delete', 'Delete message', shared && ` of ${publishedBy(p, m) || m.id}`)}</Editing></div>}
       </div>
       {shared?.released && <p className="muted">{shared.name} is released. A change to it goes into a new revision.</p>}
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
@@ -119,7 +118,6 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
         </Ask>
       )}
     </div>
-    </Editing>
   );
 }
 
@@ -146,7 +144,7 @@ function MessageFields({ title, note, message, submit, onSubmit, onCancel }: { t
   return (
     <Panel title={title} note={note}>
       <form ref={box} className="edit-fields" aria-label={title} noValidate onSubmit={go} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}>
-        <div className="field">
+        <Editing><div className="field">
           <label className="field"><span>Name</span><input type="text" autoFocus autoComplete="off" value={form.name} onChange={(e) => set({ name: e.target.value })} {...control('name')} /></label>
           {problem('name')}
         </div>
@@ -167,9 +165,9 @@ function MessageFields({ title, note, message, submit, onSubmit, onCancel }: { t
             {problem('newSubsystem')}
           </div>
         )}
-        <label className="field"><span>Description</span><textarea rows={3} value={form.description} onChange={(e) => set({ description: e.target.value })} /></label>
+        <label className="field"><span>Description</span><textarea rows={3} value={form.description} onChange={(e) => set({ description: e.target.value })} /></label></Editing>
         <div className="row">
-          <button type="submit" className="btn primary">{submit}</button>
+          <Editing><button type="submit" className="btn primary">{submit}</button></Editing>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         </div>
       </form>
@@ -207,7 +205,7 @@ function MessageSignals({ message: m, called, onClose }: { message: Message; cal
                   <tr key={id}>
                     <th scope="row"><Go to="signals" param={id}>{name(id)}</Go> <span className="mono muted">{id}</span></th>
                     <td style={{ textAlign: 'right' }}>
-                      <button type="button" className="btn" aria-label={`Take ${name(id)} out`} onClick={(e) => { asker.current = e.currentTarget; setSaid(''); setRemoving(id); }}>Take out</button>
+                      <Editing><button type="button" className="btn" aria-label={`Take ${name(id)} out`} onClick={(e) => { asker.current = e.currentTarget; setSaid(''); setRemoving(id); }}>Take out</button></Editing>
                     </td>
                   </tr>
                 ))}
@@ -246,13 +244,13 @@ function MessageSignals({ message: m, called, onClose }: { message: Message; cal
           <input type="search" placeholder="Name, ID or unit" value={find} onChange={(e) => setFind(e.target.value)} />
         </label>
         {some.length === 0 ? <p className="muted">{words.length ? 'No signal matches.' : 'Every signal in the catalogue is in this message already.'} <Go to="signals">Signal catalogue</Go></p> : (
-          <div className="chips" role="group" aria-label="Signals to add">
+          <Editing><div className="chips" role="group" aria-label="Signals to add">
             {some.map((s) => (
               <button key={s.id} type="button" className="chip" title={s.id} aria-label={`Add ${s.name}`} onClick={() => edit((q) => addToMessage(q, m.id, s.id), () => { setRemoving(undefined); tell(`Added ${s.name}. Frames and analog links that already exist do not carry it yet.`); })}>
                 {s.name}{s.unit ? <span className="muted"> · {s.unit}</span> : null}
               </button>
             ))}
-          </div>
+          </div></Editing>
         )}
         {found.length > some.length && <p className="muted">{found.length - some.length} more. Type to narrow the list.</p>}
       </div>
@@ -295,19 +293,19 @@ function Subsystems({ onClose }: { onClose: () => void }) {
                       <th scope="row">
                         {mine ? (
                           <>
-                            <input
+                            <Editing><input
                               type="text" autoFocus aria-label={`New name of ${s.name}`} value={mine.name} onChange={(e) => setEditing({ id: s.id, name: e.target.value })} {...describe(s.id)}
                               onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) rename(); if (e.key === 'Escape') back(s.id); }}
                             />
-                            {wrong(s.id)}
+</Editing>                            {wrong(s.id)}
                           </>
                         ) : s.name}
                       </th>
                       <td>{plural(messages, 'message')}{devices > 0 && `, ${plural(devices, 'LRU')}`}</td>
                       <td>
                         <div className="row">
-                          {mine ? <><button type="button" className="btn" onClick={rename}>Apply name</button><button type="button" className="btn" onClick={() => back(s.id)}>Cancel</button></> : (
-                            <>
+                          {mine ? <><Editing><button type="button" className="btn" onClick={rename}>Apply name</button></Editing><button type="button" className="btn" onClick={() => back(s.id)}>Cancel</button></> : (
+                            <Editing>
                               <button type="button" className="btn" data-rename={s.id} aria-label={`Rename ${s.name}`} onClick={() => { setProblem(undefined); setEditing({ id: s.id, name: s.name }); }}>Rename</button>
                               <button
                                 type="button" className="btn" aria-label={`Delete ${s.name}`} disabled={messages + devices > 0} title={messages ? 'Move its messages to another subsystem first' : devices ? 'Give its LRUs another subsystem on Installed LRUs first' : undefined}
@@ -315,7 +313,7 @@ function Subsystems({ onClose }: { onClose: () => void }) {
                               >
                                 Delete
                               </button>
-                            </>
+                            </Editing>
                           )}
                         </div>
                       </td>
@@ -328,9 +326,9 @@ function Subsystems({ onClose }: { onClose: () => void }) {
         )}
         {p.subsystems.some((s) => p.messages.some((m) => m.subsystemId === s.id)) && <p className="muted">A subsystem that holds messages cannot be deleted. Move them with Edit message first.</p>}
         <form className="field" onSubmit={(e) => { e.preventDefault(); attempt('', subsystemProblem(p, name), () => { update((q) => addSubsystem(q, name)); setName(''); }); }}>
-          <label className="field"><span>New subsystem</span><input type="text" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...describe('')} /></label>
+          <Editing><label className="field"><span>New subsystem</span><input type="text" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...describe('')} /></label>
           {wrong('')}
-          <div className="row"><button type="submit" className="btn">Add subsystem</button></div>
+          <div className="row"><button type="submit" className="btn">Add subsystem</button></div></Editing>
         </form>
       </div>
     </Panel>

@@ -75,11 +75,11 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
                     : <Go to="analog" param={d.realization.bus} target={{ realization: d.realization.id, channel: d.channel!.id }} className="btn">Change the analog channel</Go>}
                 </div>
                 {open && d.frame && (
-                  <Editing><SentEditor
+                  <SentEditor
                     signal={s} realization={d.realization} frame={d.frame} at={d.at} onClose={close}
                     onApplied={() => { setChanging(undefined); tell(`Applied on ${d.at}. What ${s.name} needs is unchanged.`); }}
                     onNeed={(carried) => start({ what: 'need', carried })}
-                  /></Editing>
+                  />
                 )}
               </div>
             );
@@ -87,14 +87,14 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
         </div>
       </div>
       {changing?.what === 'need' && !s.retiredBy && (
-        <Editing><SignalChange
+        <SignalChange
           key={JSON.stringify(changing.carried ?? {})} signal={s} carried={changing.carried} onClose={close}
           onDone={(id) => {
             setChanging(undefined);
             if (id === s.id) tell(`Changed what ${s.name} needs. What each bus sends is unchanged, and is compared with it here.`);
             else onReplaced(id);
           }}
-        /></Editing>
+        />
       )}
     </section>
   );

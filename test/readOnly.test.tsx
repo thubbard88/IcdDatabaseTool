@@ -5,6 +5,14 @@ import { SCREENS } from '../src/webview/lib/screens';
 import type { Route, Target } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { SECTIONS } from '../src/webview/components/descriptions/DescriptionPage';
+import { addBus } from '../src/webview/lib/busEdit';
+import { addDevice } from '../src/webview/lib/deviceEdit';
+import { editRecords } from '../src/webview/lib/editRecords';
+import { releaseTogether } from '../src/webview/lib/instances/interfaceEdit';
+import { reviseFrom } from '../src/webview/lib/instances/revisions';
+import type { Edited, InstanceDesign, NewId } from '../src/webview/lib/instances/types';
+import { twoPaths } from './lruFirstFixture';
 
 /** The screens of a project that can be read and not edited, and of one whose right comes and goes. */
 
@@ -19,7 +27,7 @@ let draw: () => void;
 const post = (m: ToWebview) => act(() => void window.dispatchEvent(new MessageEvent('message', { data: m })));
 const rights = (readOnly?: string) => post({ type: 'access', session: 1, ...(readOnly ? { readOnly } : {}) });
 
-async function mount(readOnly?: string) {
+async function mount(readOnly?: string, shown: Project = project) {
   posted = [];
   vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => void posted.push(m) }));
   vi.resetModules();
@@ -30,7 +38,7 @@ async function mount(readOnly?: string) {
   draw = () => {
     cleanup();
     render(<store.ProjectProvider><Spy /><Shell /></store.ProjectProvider>);
-    post({ type: 'project', reason: 'load', session: 1, revision: 'r1', project, folder: '/work/icd', name: 'icd', kind: 'folder', user: 'Ann', ...(readOnly ? { readOnly } : {}) } as ToWebview);
+    post({ type: 'project', reason: 'load', session: 1, revision: 'r1', project: shown, folder: '/work/icd', name: 'icd', kind: 'folder', user: 'Ann', ...(readOnly ? { readOnly } : {}) } as ToWebview);
   };
   go = (to, param, target) => { draw(); act(() => router.navigate(to, param, target)); };
   draw();
@@ -63,6 +71,48 @@ const ROUTES: [Route['screen'], string?, Target?][] = [
   ['devices', dev.uid], ['devices', undefined, { show: 'interfaces' }], ['devices', undefined, { show: 'types' }], ['buses', 'A429-TX3'], ['connectors', 'FCC-A'],
   ['software', 'ADC-1'], ['software', `FCC-A~${project.signals[0].id}`], ['baselines', 'import:export'], ['timing', undefined, { tab: 'sampling' }],
 ];
+
+/**
+ * A project of the LRU-first workflow (issue #307) with something of each kind that its screens show: descriptions with a
+ * released and a working revision, installed LRUs with and without one, two physical paths, a need without a source.
+ */
+const wide: Project = (() => {
+  const edit = (p: Project, change: (d: InstanceDesign, newId: NewId) => Edited): Project => {
+    const { project: next, result } = editRecords(p, change);
+    if (result.problems.length) throw new Error(result.problems.join(' '));
+    return next;
+  };
+  let p = twoPaths();
+  const [sends, reads] = p.records!.interfaces.map((x) => x.revisions[0].id);
+  p = edit(p, (d) => releaseTogether(d, sends, 'Ann', '2026-12-25T00:00:00.000Z'));
+  p = edit(p, (d, newId) => reviseFrom(d, sends, '1.1', newId));
+  p = edit(p, (d) => releaseTogether(d, reads, 'Ann', '2026-12-25T00:00:00.000Z'));
+  p = edit(p, (d, newId) => reviseFrom(d, reads, '1.1', newId));
+  return addBus(addDevice(p, 'SPARE-1', 'Not described'), 'CAN-B', 'CAN');
+})();
+
+/** Every address of the screens of #307, from the lists that they themselves go by, so that a new section or part is in. */
+const NEW_ROUTES: [Route['screen'], string?, Target?][] = [
+  ...SCREENS.map((s): [Route['screen']] => [s.id]),
+  ...wide.records!.interfaces.flatMap((x) => x.revisions.flatMap((v) => SECTIONS.map((tab): [Route['screen'], undefined, Target] => ['descriptions', undefined, { interface: x.id, revision: v.id, tab }]))),
+  ...(['new', 'describe', 'package'] as const).map((show): [Route['screen'], undefined, Target] => ['descriptions', undefined, { show }]),
+  ['descriptions', undefined, { type: wide.deviceTypes![0].id }],
+  ...['ADAHRS-L', 'FCC-A', 'SPARE-1'].map((x): [Route['screen'], string] => ['devices', x]),
+  ...['A429-TX3', 'CAN-A', 'CAN-B'].map((x): [Route['screen'], string] => ['buses', x]),
+  ['connectors', 'FCC-A'], ['software', 'FCC-A'],
+  ...wide.records!.definitions.slice(0, 2).map((x): [Route['screen'], undefined, Target] => ['messages', undefined, { definition: x.id }]),
+  ['messages', wide.messages[0].id], ['signals', wide.signals[0].id],
+  ['endtoend', 'ADAHRS-L'], ['endtoend', 'FCC-A', { signal: wide.signals[0].id }],
+];
+
+/** Where a control is: its name, and which of that name it is. */
+type Step = [name: string, nth: number];
+const stepTo = (e: HTMLElement): Step => { const name = nameOf(e); return [name, open().filter((x) => nameOf(x) === name).indexOf(e)]; };
+const at = ([name, nth]: Step) => open().filter((x) => nameOf(x) === name)[nth];
+/** Rows that differ in a number or an LRU are one kind of control. */
+const kind = (to: string, name: string) => `${to} ${name.replace(/\[[^\]]*\]|\d+|ADAHRS-[LCR]|FCC-[A-D]/g, '#')}`;
+const LEAVE = /^(Cancel|Back|Close|Discard|Keep it|Do not change|Close the comparison)$/;
+const leaves = (e: Element) => e.tagName === 'BUTTON' && LEAVE.test(e.textContent!.trim());
 
 describe('an account that may only read', () => {
   it('sees every screen, and why nothing can be changed', async () => {
@@ -103,6 +153,34 @@ describe('an account that may only read', () => {
     }
     expect(missed).toEqual([]);
     expect(tried.size).toBeGreaterThan(200);
+  }, 300_000);
+
+  // The same over the screens of the LRU-first workflow, and also in what a control opens: a fold, a comparison, a form.
+  it('has none on the screens of the LRU-first workflow either', async () => {
+    await mount(WHY, wide);
+    const tried = new Set<string>();
+    const missed: string[] = [];
+    for (const [to, param, target] of NEW_ROUTES) {
+      const visit = (path: Step[], depth: number) => {
+        const there = () => { go(to, param, target); return path.every((x) => { const e = at(x); if (e) use(e); return !!e; }); };
+        if (!there()) return;
+        for (const step of open().map(stepTo)) {
+          const key = kind(to, step[0]);
+          if (tried.has(key)) continue;
+          tried.add(key);
+          if (!there()) return;
+          const e = at(step);
+          if (!e) continue;
+          use(e);
+          if (refused() || now.dirty) missed.push(`${to} ${param ?? ''} ${JSON.stringify(target ?? {})}: ${[...path, step].map((x) => x[0]).join(' > ')}`);
+          else if (depth > 0 && open().some((x) => !tried.has(kind(to, nameOf(x))))) visit([...path, step], depth - 1);
+        }
+      };
+      visit([], 2);
+      expect(document.querySelector('.work h1, .work h2'), `${to} ${param ?? ''}`).not.toBeNull();
+    }
+    expect(missed).toEqual([]);
+    expect(tried.size).toBeGreaterThan(250);
   }, 300_000);
 
   it('can ask for no edit by another way', async () => {
@@ -377,6 +455,108 @@ describe('a right that is taken away', () => {
     rights(WHY);
     expect(name.isConnected && name.value).toBe('Typed before');
     expect(name.matches(':disabled')).toBe(true);
+  });
+});
+
+describe('a form of the LRU-first workflow that is open as the right goes away', () => {
+  /** What is in the boxes of a form. */
+  const typedIn = (box: Element) => [...box.querySelectorAll<HTMLInputElement>('input, select, textarea')].map((x) => (x.type === 'checkbox' || x.type === 'radio' ? String(x.checked) : x.value));
+  /** What a person can leave: the innermost thing around each button that leaves. */
+  const boxes = () => [...document.querySelectorAll('.work button, dialog button')].filter(leaves).map((b) => b.closest('form, dialog, [role="alertdialog"], section, .callout, .edit-bar, .panel')!);
+
+  // Every form that a control of these screens opens is found by opening it, so the next one is tried too.
+  it('keeps what was typed, is off but for what looks, and can be left', async () => {
+    await mount(undefined, wide);
+    const seen = new Set<string>();
+    const wrong: string[] = [];
+    const found: string[] = [];
+    for (const [to, param, target] of NEW_ROUTES.filter(([x]) => !['software', 'code', 'baselines', 'changes'].includes(x))) {
+      rights();
+      go(to, param, target);
+      for (const step of open().map(stepTo)) {
+        const key = kind(to, step[0]);
+        // An export and a report write a file and change nothing, so their forms stay on.
+        if (seen.has(key) || !/^button (?!Export|Generate latency report)/.test(step[0])) continue;
+        seen.add(key);
+        const start = () => { rights(); go(to, param, target); const e = at(step); if (e) use(e); return boxes().at(-1); };
+        const box = start();
+        if (!box) continue;
+        const what = `${to} ${param ?? ''}: ${step[0]}`;
+        // The first box that takes text, and then the right goes.
+        const text = [...box.querySelectorAll<HTMLInputElement>('input, textarea')].find((x) => !x.matches(':disabled') && ['text', 'textarea'].includes(x.type));
+        if (text) fireEvent.change(text, { target: { value: 'typed' } });
+        const before = typedIn(box);
+        rights(WHY);
+        if (!box.isConnected) { wrong.push(`${what}: it went with the right`); continue; }
+        found.push(what);
+        if (JSON.stringify(typedIn(box)) !== JSON.stringify(before)) wrong.push(`${what}: what was typed changed`);
+        if (text && !text.matches(':disabled')) wrong.push(`${what}: its boxes are on`);
+        for (const b of box.querySelectorAll('[type="submit"], .btn.primary, .btn.danger')) if (!b.matches(':disabled')) wrong.push(`${what}: ${b.textContent} is on`);
+        for (const b of box.querySelectorAll('fieldset:disabled')) if (b.getAttribute('title') !== WHY && !b.parentElement!.closest(`fieldset[title="${WHY}"]`)) wrong.push(`${what}: no reason is given`);
+        const leave = [...box.querySelectorAll('button')].filter(leaves).at(-1)!;
+        if (leave.matches(':disabled')) { wrong.push(`${what}: ${leave.textContent} is off`); continue; }
+        fireEvent.click(leave);
+        if (box.isConnected && [...box.querySelectorAll('button')].some(leaves)) wrong.push(`${what}: ${leave.textContent} does not leave`);
+        if (refused()) wrong.push(`${what}: leaving it was refused`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(found.length).toBeGreaterThan(20);
+  }, 300_000);
+});
+
+describe('what only looks on the screens of the LRU-first workflow', () => {
+  const button = (name: string | RegExp) => screen.getAllByRole('button', { name })[0];
+  const [adahrs, fcc] = wide.records!.interfaces;
+
+  it('stays on: search, filters, folds, comparisons and exports', async () => {
+    await mount(WHY, wide);
+    const on: [NonNullable<typeof NEW_ROUTES[number]>, (string | RegExp)[]][] = [
+      [['descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[0].id, tab: 'sends' }], ['Collapse all', 'Collapse words and frames', /^Contents of port/, /^Details of label/]],
+      [['descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[1].id, tab: 'revisions' }], ['Update supplier ICD', /^Export /, /^Upgrade LRUs to/]],
+      [['devices', 'FCC-A'], ['Upgrade LRUs', /^Show messages for/, /^Names in software/, /^Subscribed/, /^Available/, /^Unavailable/]],
+      [['buses', 'CAN-A'], ['Export DBC', 'Bus types']],
+    ];
+    for (const [[to, param, target], names] of on) {
+      go(to, param, target);
+      for (const name of names) expect(button(name).matches(':disabled'), `${to}: ${name}`).toBe(false);
+    }
+    go('devices', 'FCC-A');
+    expect(screen.getByLabelText('Search messages').matches(':disabled')).toBe(false);
+  });
+
+  it('says why at what edits', async () => {
+    await mount(WHY, wide);
+    const off: [NonNullable<typeof NEW_ROUTES[number]>, (string | RegExp)[]][] = [
+      [['descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[1].id, tab: 'sends' }], [/^Add word on/, /^Add frame on/, /^Duplicate label/]],
+      [['descriptions', undefined, { interface: fcc.id, revision: fcc.revisions[1].id, tab: 'needs' }], ['Add an input', /^Edit input/]],
+      [['descriptions', undefined, { show: 'new' }], ['Import package']],
+      [['devices', 'FCC-A'], ['Change group', /^Change source of/]],
+      [['buses'], ['Add connection']],
+    ];
+    for (const [[to, param, target], names] of off) {
+      go(to, param, target);
+      for (const name of names) {
+        expect(button(name).matches(':disabled'), `${to}: ${name}`).toBe(true);
+        expect(button(name).closest('fieldset:disabled')!.getAttribute('title'), `${to}: ${name}`).toBe(WHY);
+      }
+    }
+  });
+
+  it('compares a similar signal while its reuse is off', async () => {
+    await mount(undefined, wide);
+    go('descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[1].id, tab: 'sends' });
+    fireEvent.click(button(/^Add word on/));
+    fireEvent.change(screen.getByLabelText('Name of the new signal'), { target: { value: 'Calibrated Airspeed' } });
+    rights(WHY);
+    expect(button(/^Reuse existing definition/).matches(':disabled')).toBe(true);
+    expect(button('Create independent definition').matches(':disabled')).toBe(true);
+    fireEvent.click(button(/^Compare with/));
+    expect(screen.getByRole('heading', { name: /^Compare with/ })).toBeTruthy();
+    expect((screen.getByLabelText('Name of the new signal') as HTMLInputElement).value).toBe('Calibrated Airspeed');
+    // The right comes back, and the form goes on where it was.
+    rights();
+    expect(button('Save').matches(':disabled')).toBe(false);
   });
 });
 

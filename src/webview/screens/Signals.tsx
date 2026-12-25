@@ -148,7 +148,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
         </div>
       </div>
       {held && <p className="callout warn">{held}</p>}
-      <Editing>{adding && (
+      {adding && (
         <NewSignal
           project={project}
           onCancel={() => { setAdding(false); addButton.current?.focus(); }}
@@ -159,7 +159,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
             navigate('signals', id);
           }}
         />
-      )}</Editing>
+      )}
       <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
         <CatalogueToolbar
           search={view.search} placeholder="Name, ID, unit, message, LRU, bus or software variable" onSearch={(search) => setView({ ...view, search })}
@@ -433,19 +433,18 @@ function Description({ signal }: { signal: Signal }) {
   };
 
   return (
-    <Editing>
     <Panel
       title="Description"
       note={editing ? undefined : 'What the signal is'}
-      actions={editing ? undefined : <button type="button" className="btn" onClick={() => setDraft(signal.description ?? '')}>{signal.description ? 'Edit' : 'Add a description'}</button>}
+      actions={editing ? undefined : <Editing><button type="button" className="btn" onClick={() => setDraft(signal.description ?? '')}>{signal.description ? 'Edit' : 'Add a description'}</button></Editing>}
     >
       {!editing && (signal.description ? <RichText source={signal.description} /> : <p className="warn">Not set</p>)}
       {editing && (
         <div className="stack">
-          <label className="field">
+          <Editing><label className="field">
             <span>Description of {signal.name}</span>
             <textarea className="mono" rows={8} value={draft} autoFocus spellCheck onChange={(e) => setDraft(e.target.value)} aria-describedby="sig-desc-help" />
-          </label>
+          </label></Editing>
           <p id="sig-desc-help" className="muted" style={{ fontSize: 13 }}>
             Plain text with LaTeX. Use <span className="mono">$q_c$</span> for maths in a sentence and <span className="mono">$$V = \sqrt{'{x}'}$$</span> for an equation on its own line. Leave a blank line between paragraphs. Editing the description does not create a new signal.
           </p>
@@ -456,13 +455,12 @@ function Description({ signal }: { signal: Signal }) {
             </div>
           </div>
           <div className="row">
-            <button type="button" className="btn primary" onClick={save}>Apply</button>
+            <Editing><button type="button" className="btn primary" onClick={save}>Apply</button></Editing>
             <button type="button" className="btn" onClick={() => setDraft(undefined)}>Cancel</button>
           </div>
         </div>
       )}
     </Panel>
-    </Editing>
   );
 }
 

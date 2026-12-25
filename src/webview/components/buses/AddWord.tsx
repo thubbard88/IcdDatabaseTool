@@ -71,7 +71,7 @@ export function AddWord({ bus, rule, onNew, onAdded, onClose }: { bus: Bus; rule
         </label>
       </div>
       {m && (
-        <fieldset>
+        <fieldset className="ws-signals">
           <legend>Signals in this {rule.unit}</legend>
           {m.signalIds.map((s, i) => (
             <label key={s}>

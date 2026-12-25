@@ -51,7 +51,6 @@ export function FastestChange({ signal: s }: { signal: Signal }) {
     );
   }
   return (
-    <Editing>
     <form
       className="edit-fields" aria-label="Fastest change" noValidate onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) close(); }}
       onSubmit={(e) => {
@@ -63,17 +62,16 @@ export function FastestChange({ signal: s }: { signal: Signal }) {
       }}
     >
       <div className="field">
-        <label className="field">
+        <Editing><label className="field">
           <span>Most it can change, {perSecond(s.unit)}</span>
           <input ref={input} type="text" inputMode="decimal" autoComplete="off" value={text} aria-invalid={!!problem} aria-describedby={id} onChange={(e) => { setText(e.target.value); setProblem(''); }} />
-        </label>
+        </label></Editing>
         <span id={id} className={problem ? 'error' : 'muted'}>{problem || `${MAX_RATE_HELP} Filling it in does not make a new signal.`}</span>
       </div>
       <div className="row">
-        <button type="submit" className="btn primary">Apply</button>
+        <Editing><button type="submit" className="btn primary">Apply</button></Editing>
         <button type="button" className="btn" onClick={close}>Cancel</button>
       </div>
     </form>
-    </Editing>
   );
 }

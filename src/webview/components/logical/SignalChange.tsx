@@ -11,6 +11,7 @@ import { SignalDefinition } from '../NewSignal';
 import { Panel } from '../ui';
 import './logical.css';
 import { useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** What will happen to a signal when its definition is changed, in words. */
 export function wayText(p: Project, s: Signal): string {
@@ -117,7 +118,7 @@ function Review({ project, signal: s, form, onBack, onCancel, onReplace }: { pro
         </div>
         <BindingEffect before={project} after={replaceSignal(project, s.id, form)} />
         <div className="row">
-          <button type="button" className="btn primary" onClick={() => onReplace(x.id)}>Create {x.id} and retire {s.id}</button>
+          <Editing><button type="button" className="btn primary" onClick={() => onReplace(x.id)}>Create {x.id} and retire {s.id}</button></Editing>
           <button type="button" className="btn" onClick={onBack}>Back</button>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         </div>

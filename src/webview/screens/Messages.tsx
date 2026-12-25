@@ -251,10 +251,10 @@ function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; on
     <section className="msg-auto" aria-labelledby="msg-auto-title">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h3 id="msg-auto-title">Auto-assign preview · {calledWithSource(p, message)}</h3>
-        <label className="msg-check">
+        <Editing><label className="msg-check">
           <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
           Replace the frames already on these buses
-        </label>
+        </label></Editing>
       </div>
       <p className="secondary" style={{ fontSize: 13 }}>
         Nothing changes until you apply. Buses are chosen so every receiver is reached with as few as possible; fields are sized from each signal’s range and
@@ -289,9 +289,9 @@ function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; on
         <ProposedCard key={pr.realization.id + pr.realization.bus} pr={pr} />
       ))}
       <div className="row">
-        <button type="button" className="btn primary" disabled={proposal.realizations.length === 0} onClick={apply}>
+        <Editing><button type="button" className="btn primary" disabled={proposal.realizations.length === 0} onClick={apply}>
           Apply
-        </button>
+        </button></Editing>
         <button type="button" className="btn" onClick={onClose}>
           Discard
         </button>
@@ -351,7 +351,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
             : `${calledWithSource(p, message)} is already on every bus ${pubs[0]} transmits on.`}
         </p>
       ) : (
-        <div className="row" style={{ alignItems: 'flex-end' }}>
+        <Editing><div className="row" style={{ alignItems: 'flex-end' }}>
           <label className="field">
             <span>Bus</span>
             <select value={bus} onChange={(e) => setBus(e.target.value)}>
@@ -384,7 +384,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
           <button type="submit" className="btn primary" disabled={!valid}>
             Create
           </button>
-        </div>
+        </div></Editing>
       )}
       {encodingId && problem && <p className="warn" role="status">{problem}</p>}
       <Problems title="Nothing was changed" problems={failed} />
@@ -499,7 +499,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
       <p ref={said} tabIndex={-1} role="status" className={status ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>
         {status}
       </p>
-      <Editing>{panel === 'auto' && (
+      {panel === 'auto' && (
         <AutoAssignPanel
           message={message}
           onClose={() => {
@@ -512,8 +512,8 @@ function PhysicalLayer({ message, target, onChange, shown }: {
             setStatus(`Applied: ${list(ids)}.`);
           }}
         />
-      )}</Editing>
-      <Editing>{panel === 'add' && (
+      )}
+      {panel === 'add' && (
         <AddRealizationForm
           message={message}
           onClose={() => setPanel(undefined)}
@@ -523,7 +523,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
             setStatus(`Added ${id}.`);
           }}
         />
-      )}</Editing>
+      )}
       <div ref={box} style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
       {missing && (
         <div className="callout warn frame-missing" role="alert" tabIndex={-1}>
