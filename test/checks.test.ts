@@ -9,16 +9,17 @@ const report = runChecks(sampleProject());
 const find = (r: ReturnType<typeof runChecks>, item: string) => r.findings.filter((f) => f.item === item);
 
 describe('sample project', () => {
-  it('has 3 errors, 11 warnings and 1 note', () => {
+  it('has 3 errors, 16 warnings and 1 note', () => {
     expect(errorCount(report)).toBe(3);
-    expect(warningCount(report)).toBe(11);
-    expect(report.findings).toHaveLength(15);
+    expect(warningCount(report)).toBe(16);
+    expect(report.findings).toHaveLength(20);
   });
   it('errors come before warnings', () => {
-    expect(report.findings.map((f) => f.level)).toEqual(['Error', 'Error', 'Error', ...Array(11).fill('Warning'), 'Info']);
+    expect(report.findings.map((f) => f.level)).toEqual(['Error', 'Error', 'Error', ...Array(16).fill('Warning'), 'Info']);
   });
   it('FCC_ModeCmd: EICAS on no bus that carries it', () => {
-    const f = find(report, 'FCC_ModeCmd');
+    // That it is not defined yet is a finding of its own (#307).
+    const f = find(report, 'FCC_ModeCmd').filter((x) => x.rule !== 'subscription-unavailable');
     expect(f).toHaveLength(1);
     expect(f[0]).toMatchObject({ level: 'Error', where: 'routing', text: 'EICAS is a receiver of it, but is on no bus that carries this message.' });
   });

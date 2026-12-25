@@ -9,6 +9,7 @@ import { arrangeMessages, isLarge, matrixRows, pieces, recordAt } from '../src/w
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
+import { stated } from './sentFixture';
 import { manyDevices } from './largeProject';
 
 const big = manyDevices();
@@ -111,7 +112,7 @@ describe('the matrix of a large project', () => {
   });
 
   it('changes a role and keeps the focus there', () => {
-    open(big);
+    open(stated(big, 'ICD-MSG-0001'));
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(button('ACE-1 no role Message_1'));
     fireEvent.click(button('Receive'));

@@ -20,17 +20,20 @@ import { copy, done, threeAdcs } from './instances/fixtures';
 import { MARKS } from '../src/webview/components/routing/RoleCell';
 import type { RouteEvaluation } from '../src/webview/lib/interfaces';
 import { withInputs } from './instances/withInputs';
+import { stated } from './sentFixture';
 import { Holding, inStore } from './instances/withView';
 
 afterEach(cleanup);
 
-const renderScreen = () =>
+const renderScreen = (initial?: Project) =>
   render(
-    <ProjectProvider>
+    <ProjectProvider initial={initial}>
       <Routing />
     </ProjectProvider>,
   );
 
+/** Crew_Alerts is not defined in the sample, so nobody could subscribe to it (#307). */
+const ALERTS = stated(exampleProject(), 'ICD-MSG-0170');
 const checks = () => within(screen.getByRole('list', { name: 'Open checks' }));
 const cell = (re: RegExp) => screen.getByRole('button', { name: re });
 
@@ -77,7 +80,7 @@ describe('Routing screen', () => {
   });
 
   it('offers the three roles under Edit and updates the checks live', () => {
-    renderScreen();
+    renderScreen(ALERTS);
     const choose = (at: RegExp, role: string) => { fireEvent.click(cell(at)); fireEvent.click(cell(new RegExp(`^${role}$`))); };
     fireEvent.click(cell(/^Edit$/));
     expect(checks().getByText('Published but no LRU is a receiver of it.')).toBeTruthy();
@@ -98,7 +101,7 @@ describe('Routing screen', () => {
   });
 
   it('shows a role that nothing carries as pending', () => {
-    renderScreen();
+    renderScreen(ALERTS);
     fireEvent.click(cell(/^Edit$/));
     fireEvent.click(cell(/^ADC-1 no role Crew_Alerts$/));
     fireEvent.click(cell(/^Receive$/));

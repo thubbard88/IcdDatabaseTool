@@ -71,8 +71,8 @@ describe('many roles', () => {
     expect(setRoles(two, cells(['DCU']), '').changed).toBe(1);
     expect(setRoles(two, cells(['DCU', 'ADC-1']), 'S')).toMatchObject({ changed: 0, refused: 2 });
   });
-  it('are pending where nothing carries the message', () => {
-    const change = setRoles({ ...p, realizations: [] }, cells(['DCU']), 'S');
+  it('are pending where nothing carries the message to the LRU', () => {
+    const change = setRoles(p, cells(['SPT-L']), 'S');
     expect([change.changed, change.pending]).toEqual([1, 1]);
   });
 });

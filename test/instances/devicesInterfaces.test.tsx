@@ -101,7 +101,7 @@ describe('one installed LRU', () => {
   it('assigns a source to an input, changes it and takes it off, one source at a time', () => {
     const s = withConfiguration();
     openLru(s.d, s.adcs[2]);
-    expect(row('Needs', 'Configuration').textContent).toContain('No source assigned');
+    expect(row('Needs', 'Configuration').textContent).toContain('No source yet');
     expect(row('Needs', 'Maintenance').textContent).toContain('Not used');
     press('Assign Configuration');
     set('Source for Configuration', s.sources[1]);

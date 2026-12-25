@@ -89,10 +89,10 @@ describe('routing inspector', () => {
     const p = { ...sampleProject(), devices: sampleProject().devices.map((d) => ({ ...d, ports: [] })) };
     open(p, 'routing');
     press('Edit');
-    press('EICAS no role AirData_Rates');
+    press('DCU no role AirData_Status');
     press('Receive');
-    expect(button('EICAS receives AirData_Rates, pending: no wiring carries it. Unknown')).toBeTruthy();
-    expect(store.project.roles['ICD-MSG-0143'].EICAS).toBe('S');
+    expect(button('DCU receives AirData_Status, pending: no wiring carries it. Unknown')).toBeTruthy();
+    expect(store.project.roles['ICD-MSG-0142'].DCU).toBe('S');
     expect({ ...store.project, roles: p.roles }).toEqual(p);
   });
 });

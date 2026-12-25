@@ -21,6 +21,7 @@ import { emptyProject } from '../../src/webview/model/empty';
 import { sampleProject } from '../../src/webview/model/sample';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import type { Frame, Project } from '../../src/webview/model/types';
+import { NOT_SUBSCRIBED, withoutUnavailable } from '../../src/webview/lib/subscribeGuard';
 import { plan, planCsv, utf8 } from '../sheetFixture';
 import { copy, dice, giver } from './fixtures';
 import { starts, step } from './randomEdits';
@@ -155,8 +156,12 @@ describe('random edits', () => {
       // A name from before that could be on several paths is not guessed at, and its row is refused (section 12).
       const lost = new Set(p.mappings.filter((m) => m.frameId === undefined && !m.unassigned && placeOf(p, m).at === 'several'));
       fresh.notes = fresh.notes.filter((x) => x.what !== 'Names that are not assigned');
-      expect([seed, ...open(fresh, 'new').filter((x) => !(lost.size && /^Software.*(several paths for it|one for each source)/.test(x)))]).toEqual([seed]);
-      const made = { ...p, mappings: p.mappings.filter((m) => !lost.has(m)) };
+      // A subscription that is not available is not made in another project, and each is told (#311).
+      const told = fresh.notes.filter((x) => x.what === NOT_SUBSCRIBED);
+      const at = new Set(told.map((x) => x.place));
+      const rest = { ...fresh, notes: fresh.notes.filter((x) => !told.includes(x)), rows: fresh.rows.filter((x) => !(x.state === 'out' && at.has(x.place))) };
+      expect([seed, ...open(rest, 'new').filter((x) => !(lost.size && /^Software.*(several paths for it|one for each source)/.test(x)))]).toEqual([seed]);
+      const made = withoutUnavailable(emptyProject(), { ...p, mappings: p.mappings.filter((m) => !lost.has(m)) }).project;
       expect(saidAsBefore(fresh.project, made)).toEqual(said(made));
     }
   }, 120_000);
@@ -201,9 +206,10 @@ describe('an edited project', () => {
       const files = await csv(sheetsOf(q));
       const asked = plan(p, files).conflicts.filter((c) => c.kind === 'other');
       const got = plan(p, files, { answers: Object.fromEntries(asked.map((c) => [c.key, 'beside'])) });
-      const wrong = [...got.conflicts.filter((c) => c.kind !== 'name' && !c.choice).map((c) => c.text), ...got.faults, ...got.rows.filter((x) => x.state === 'out').map((x) => `${x.place}: ${x.details[0]?.text}`)];
+      const at = new Set(got.notes.filter((x) => x.what === NOT_SUBSCRIBED).map((x) => x.place));
+      const wrong = [...got.conflicts.filter((c) => c.kind !== 'name' && !c.choice).map((c) => c.text), ...got.faults, ...got.rows.filter((x) => x.state === 'out' && !at.has(x.place)).map((x) => `${x.place}: ${x.details[0]?.text}`)];
       expect([seed, ...wrong]).toEqual([seed]);
-      if (got.conflicts.every((c) => c.choice)) expect({ seed, ...said(got.project) }).toEqual({ seed, ...said(q) });
+      if (got.conflicts.every((c) => c.choice)) expect({ seed, ...said(got.project) }).toEqual({ seed, ...said(withoutUnavailable(p, q).project) });
     }
     expect(edits).toBeGreaterThan(SEEDS * 5);
   }, 120_000);
