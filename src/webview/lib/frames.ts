@@ -68,8 +68,15 @@ export const frameProblem = (bus: Bus | undefined, f: Frame): string | undefined
 /** A frame as the word schedule of its bus reads it. Nothing for a protocol that lists no words. */
 export const wordOn = (bus: Bus, f: Frame): ScheduleId | undefined => valueOf(scheduleRule(bus.protocol))?.idOf(f);
 
-/** Both record the source that their words are of, the SDI of ARINC 429, and the two differ. */
-export const sourcesDiffer = (a: ScheduleId | undefined, b: ScheduleId | undefined): boolean => a?.source !== undefined && b?.source !== undefined && a.source !== b.source;
+/**
+ * The other source, where one of two words records SDI 00 and the other something else. 00 can mean all receivers, or a
+ * fourth source, so whether a receiver can tell the two apart is not certain.
+ */
+export const beside00 = (a: ScheduleId | undefined, b: ScheduleId | undefined): string | undefined =>
+  (a?.source === undefined || b?.source === undefined || a.source === b.source ? undefined : a.source === '00' ? b.source : b.source === '00' ? a.source : undefined);
+
+/** Both record the source that their words are of, the SDI of ARINC 429, and the two tell them apart for certain. */
+export const sourcesDiffer = (a: ScheduleId | undefined, b: ScheduleId | undefined): boolean => a?.source !== undefined && b?.source !== undefined && a.source !== b.source && !beside00(a, b);
 
 /** Those of the given frames of one bus that would collide with this one. The one place that decides it, for Checks and the headers. */
 export const addressTwins = <T extends { f: Frame }>(bus: Bus, frames: T[], f: Frame): T[] =>

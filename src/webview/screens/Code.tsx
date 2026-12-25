@@ -35,7 +35,7 @@ const USES: [name: string, holds: ReactNode][] = [
   ['language', <><span className="mono">c</span> or <span className="mono">cpp</span></>],
   ['includes', <>A list of the shared payload headers that the structs come from. Empty unless they are chosen above</>],
   ['enums', <>A list. Each has <span className="mono">name, values, payload</span>, each value with <span className="mono">name</span> and <span className="mono">value</span>. <span className="mono">payload</span> is the shared enumeration, or empty</>],
-  ['messages', <>A list. Each has <span className="mono">name, icd_id, id, rate_hz, bytes, fields, payload</span>. The last is the shared struct with these fields, or empty</>],
+  ['messages', <>A list. Each has <span className="mono">name, icd_id, id, rate_hz, bytes, fields, payload</span>. <span className="mono">payload</span> is the shared struct with these fields, or empty. <span className="mono">shares</span> has a sentence for each other word that only the SDI tells from this one</>],
   ['fields', <>A list in each message. Each has <span className="mono">name, type, unit, start_bit, bit_length, scale, offset, note</span></>],
   ['analog', <>A list of messages on an analog link. Each has <span className="mono">name, icd_id, fields, ends</span></>],
   ['ends', <>A list in each analog message, one for each converter. Each has <span className="mono">name, icd_id, device, kind, is_input, raw, bits, code_min, code_max, scale, offset, unit, invalid_below, invalid_above, in_range, limit_min, limit_max</span></>],

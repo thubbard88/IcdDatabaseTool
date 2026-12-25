@@ -58,6 +58,8 @@ export interface WireFrame {
   bytes: number;
   rateHz: number;
   fields: WireField[];
+  /** Other words with the same label, told apart by their SDI, which no decoder looks at. */
+  shares?: string[];
   /** In an ARINC 429 word: where the bits of the label are, least significant first. */
   label?: number[];
   parity?: { bit: number; kind: 'odd' | 'even' };
@@ -121,7 +123,7 @@ function framesOf(p: Project, busName: string): WireBus {
     const reasons = [...d.notes];
     const wire = frame.layout && describe(p, bus, frame, frame.layout, reasons);
     if (!wire || !made || reasons.length) out.refused.push({ frameId: d.frameId, messageId: d.messageId, title: d.title, reasons: [...new Set(reasons)] });
-    else out.frames.push({ frameId: d.frameId, messageId: d.messageId, name: made.name, title: d.title, icdId: made.icd_id, rateHz: frame.rateHz, ...wire });
+    else out.frames.push({ frameId: d.frameId, messageId: d.messageId, name: made.name, title: d.title, icdId: made.icd_id, rateHz: frame.rateHz, ...wire, ...(made.shares.length ? { shares: made.shares } : {}) });
   }
   return out;
 }

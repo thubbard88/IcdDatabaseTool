@@ -5,11 +5,11 @@ import { enumClash, enumEntries, namedEnum, sameEnum } from './codeEnums';
 import { refusedName } from './codeNames';
 import { payloadEnum, sharedPayloads, type SharedPayloads } from './codePayloads';
 import { assessFrame, boundsProblems } from './encoding';
-import { addressTwins, codeEntries, frameAddress, frameName, frameProblem, frameSignals } from './frames';
+import { addressTwins, beside00, codeEntries, frameAddress, frameName, frameProblem, frameSignals, sourcesDiffer, wordOn } from './frames';
 import { FILTERS } from './jinja';
 import { overlaps } from './layout';
 import { parseAddress } from './protocols/read';
-import { addressCode, addressNormal, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
+import { addressCode, addressesClash, addressNormal, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
 import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 import { fromSource } from './sources';
@@ -43,6 +43,8 @@ export interface CodegenMessage {
   fields: CodegenField[];
   /** The shared struct with the same fields. '' when it has one of its own. */
   payload: string;
+  /** A sentence for each other word with the same label that only the SDI tells from this one. */
+  shares: string[];
 }
 
 export interface CodegenEnum {
@@ -283,9 +285,23 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
       }
 
       const valid = !notes.length;
+      const shares: string[] = [];
       if (bus && id && !bad && !r.example) {
-        const twins = addressTwins(bus, designed, f).map((x) => `${frameCodeName(x.r, x.f, messageName(x.r))} (${x.f.id})`);
-        if (twins.length) notes.push(`${addressWords(bus).title} ${addressNormal(bus, id)} is also used by ${joinList(twins)}, so a receiver cannot tell them apart.`);
+        const named = (x: (typeof designed)[number]) => `${frameCodeName(x.r, x.f, messageName(x.r))} (${x.f.id})`;
+        const label = `${addressWords(bus).title} ${addressNormal(bus, id)}`;
+        const word = wordOn(bus, f);
+        const twins = addressTwins(bus, designed, f);
+        const sure = twins.filter((x) => !beside00(word, wordOn(bus, x.f)));
+        if (sure.length) notes.push(`${label} is also used by ${joinList(sure.map(named))}, so a receiver cannot tell them apart.`);
+        else if (twins.length) {
+          const other = beside00(word, wordOn(bus, twins[0].f))!;
+          notes.push(`${label} is also used by ${named(twins[0])}, with SDI 00 beside ${other}. 00 can mean all receivers, so a receiver of ${other} may take both.`);
+        }
+        // Words that only their SDI tells apart are complete, and whoever decodes one has to look at it.
+        for (const x of designed) {
+          const there = wordOn(bus, x.f);
+          if (x.f !== f && sourcesDiffer(word, there) && addressesClash(bus, frameAddress(bus, x.f) ?? '', frameAddress(bus, f) ?? '')) shares.push(comment(`${label} is also used by ${named(x)}. The two differ only in the SDI: ${word!.source} here, ${there!.source} there.`));
+        }
       }
       notes.push(...assessFrame(project, f).filter((x) => x.got.status === 'fails').map(({ field, signal, got }) =>
         `${field.name} does not hold ${field.name === signal.name ? 'its signal' : signal.name}: ${got.reasons.join('; ')}.`));
@@ -313,6 +329,7 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
         bytes: f.code.bytes,
         fields,
         payload: payload?.struct ?? '',
+        shares,
       };
       messages.push(message);
       parts.push({ frameId: f.id, message, enums: used });

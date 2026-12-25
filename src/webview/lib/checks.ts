@@ -10,7 +10,7 @@ import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
 import { assessFrame, boundsProblems } from './encoding';
-import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress, wordOn } from './frames';
+import { addressTwins, beside00, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress, wordOn } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
@@ -274,11 +274,18 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     return here.flatMap((x, i): Finding[] => {
       const bad = frameProblem(b, x.f);
       if (bad) return [finding('address', x.f.id, { item: x.item, record: x.r.id, level: 'Error', text: x.at + bad, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] })];
-      const [first] = addressTwins(b, here.slice(0, i), x.f);
+      // One that clashes for certain is told before one that only may.
+      const twins = addressTwins(b, here.slice(0, i), x.f);
+      const word = wordOn(b, x.f);
+      const first = twins.find((y) => !beside00(word, wordOn(b, y.f))) ?? twins[0];
       if (!first) return [];
       const used = `${x.at}${frameAddress(b, x.f)} is already used by ${realizationText(p, first.r)}`;
       // Evidence stays what it was before the source of a word was told apart, so that nothing decided about it is opened again.
-      return [finding('address-reused', x.f.id, { item: x.item, record: x.r.id, level: 'Error', text: used + whyTwins(wordOn(b, x.f), wordOn(b, first.f)), evidence: `${used}.`, where: 'messages', devices: [], targets: [x, first].map((y) => toFrame(y.r, y.f)) })];
+      const other = beside00(word, wordOn(b, first.f));
+      const text = other === undefined ? used + whyTwins(word, wordOn(b, first.f))
+        : `${used}, with SDI 00 beside ${other}. 00 can mean all receivers, so a receiver of ${other} may take both. Accept this if 00 is a source of its own here.`;
+      // A warning is accepted for what it says, so that another pair of sources opens it again.
+      return [finding('address-reused', x.f.id, { item: x.item, record: x.r.id, level: other === undefined ? 'Error' : 'Warning', text, evidence: other === undefined ? `${used}.` : text, where: 'messages', devices: [], targets: [x, first].map((y) => toFrame(y.r, y.f)) })];
     });
   });
   for (const x of addressed) {
