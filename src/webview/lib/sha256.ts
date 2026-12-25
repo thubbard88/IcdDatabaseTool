@@ -9,7 +9,13 @@ const K = Int32Array.from(primes(64), (p) => frac(Math.cbrt(p)));
 const START = primes(8).map((p) => frac(Math.sqrt(p)));
 const rot = (x: number, n: number) => (x >>> n) | (x << (32 - n));
 
-export function sha256(content: string | Uint8Array): string {
+/** Set in the extension, where Node does the same several times as fast. */
+let faster: ((content: string | Uint8Array) => string) | undefined;
+export const sumWith = (f: typeof faster) => { faster = f; };
+
+export const sha256 = (content: string | Uint8Array): string => (faster ?? ownSha256)(content);
+
+export function ownSha256(content: string | Uint8Array): string {
   const data = typeof content === 'string' ? new TextEncoder().encode(content) : content;
   const bytes = new Uint8Array(((data.length + 8) >> 6) * 64 + 64);
   bytes.set(data);
@@ -40,11 +46,17 @@ export function sha256(content: string | Uint8Array): string {
 }
 
 /** JSON with keys in a fixed order, so equal content always gives equal text. */
-export function canonical(v: unknown): string {
-  if (Array.isArray(v)) return '[' + v.map((x) => canonical(x === undefined ? null : x)).join(',') + ']';
-  if (typeof v === 'object' && v !== null) {
-    return '{' + Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => JSON.stringify(k) + ':' + canonical(x)).join(',') + '}';
-  }
-  return JSON.stringify(v);
+export function canonical(v: unknown, written?: Written, depth = 0): string {
+  // The records of a design are two levels down.
+  const keep = written && depth === 2 && typeof v === 'object' && v !== null ? v : undefined;
+  const had = keep && written!.get(keep);
+  if (had !== undefined) return had;
+  const text = Array.isArray(v) ? '[' + v.map((x) => canonical(x === undefined ? null : x, written, depth + 1)).join(',') + ']'
+    : typeof v === 'object' && v !== null ? '{' + Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => JSON.stringify(k) + ':' + canonical(x, written, depth + 1)).join(',') + '}'
+      : JSON.stringify(v);
+  if (keep) written!.set(keep, text);
+  return text;
 }
-export const checksum = (v: unknown) => sha256(canonical(v));
+/** Texts of records, for several versions of a design that share most of them. Only while nothing changes a record in place. */
+export type Written = WeakMap<object, string>;
+export const checksum = (v: unknown, written?: Written) => sha256(canonical(v, written));

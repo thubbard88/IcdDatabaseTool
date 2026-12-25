@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -21,6 +22,7 @@ import type { Place } from './objectIndex';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
 import { nameProblem } from '../webview/lib/people';
+import { sumWith } from '../webview/lib/sha256';
 import { exportFile } from './exportFile';
 import { workbenchPage } from './page';
 import { Pictures } from './pictures';
@@ -134,6 +136,7 @@ let ending: (() => Promise<void>) | undefined;
 
 /** Opens the ICD Workbench webview. The UI itself is the React app in src/webview. */
 export function activate(context: vscode.ExtensionContext): void {
+  sumWith((content) => createHash('sha256').update(content).digest('hex'));
   let panel: vscode.WebviewPanel | undefined;
   /** The project as last loaded or saved, for the side bar. */
   let latest: Project | undefined;
