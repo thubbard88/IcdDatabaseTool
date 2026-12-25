@@ -158,7 +158,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       <div hidden={section !== 'sends'}>{drawn('sends') && <div className="stack">
         <p aria-live="polite" className={added ? 'ok' : 'sr-only'}>{added}</p>
         {!r && !entered && none('Sends')}
-        {(r || entered) ? <Sends d={d} revision={r} type={x.type} place={`descriptions/sends/${x.key}/${r?.id ?? ''}`} sent={sent} onAdd={x.type ? enter : undefined} onRevisions={() => to('revisions')} onDescribe={() => edit({ what: 'interface' })} /> : null}
+        {(r || entered) ? <Sends view={view} onTable={() => setWord(undefined)} revision={r} type={x.type} place={`descriptions/sends/${x.key}/${r?.id ?? ''}`} sent={sent} onAdd={x.type ? enter : undefined} onRevisions={() => to('revisions')} onDescribe={() => edit({ what: 'interface' })} /> : null}
         {word && wordPort && r?.state !== 'released' && (
           <Form
             key={word.n} view={view} place={{ type: x.type!, port: wordPort, ...(r ? { revisionId: r.id } : {}) }} message={word.message} copy={word.copy} onClose={closeWord}
