@@ -122,10 +122,9 @@ describe('Change source', () => {
     expect(options('Source for Air data 1').map((o) => o.textContent)).toEqual([
       'Choose…', 'ADC-S.AirData_Status 1.2, on CAN-A: can be delivered', 'ADC-C.AirData_Status 1.2, on CAN-B: not on a bus of FCC-1', 'ADC-R.AirData_Status 1.2, on CAN-C: not on a bus of FCC-1',
     ]);
-    pick('Source for Air data 1', 'ADC-C');
-    expect(screen.getByText(/^It cannot be delivered: not on a bus of FCC-1\./)).toBeTruthy();
-    pick('Source for Air data 1', 'ADC-S');
-    expect(screen.queryByText(/^It cannot be delivered/)).toBeNull();
+    // What does not arrive cannot be chosen, and why is said under the list (#311).
+    expect(options('Source for Air data 1').map((o) => (o as HTMLOptionElement).disabled)).toEqual([false, false, true, true]);
+    expect(screen.getByText(/^ADC-C\.AirData_Status 1\.2 cannot be chosen\. FCC-1/)).toBeTruthy();
   });
 });
 

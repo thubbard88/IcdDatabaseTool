@@ -1,7 +1,7 @@
-import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo } from 'react';
 import type { Finding } from '../../lib/checks';
 import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows, passes, type DeviceFilter, type DeviceGroup, type DeviceRow, type DeviceSort, type DeviceView } from '../../lib/deviceCatalogue';
-import { Go, select, type Target } from '../../lib/router';
+import { Go, select } from '../../lib/router';
 import { deviceById, plural } from '../../lib/routing';
 import { calledWithSource } from '../../lib/sources';
 import { AnalysisNote, useAnalysis } from '../../model/analysis';
@@ -10,9 +10,7 @@ import type { Message } from '../../model/types';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../CatalogueControls';
 import { Unlisted } from '../inspector/parts';
 import { rowProps, useRows } from '../inspector/rows';
-import { TypePanel, type TypeDraft } from '../interfaces/TypePanel';
 import { ChipGroup, Panel } from '../ui';
-import { useArrival } from '../useArrival';
 
 const GROUPS: { value: DeviceGroup; label: string }[] = [{ value: 'none', label: 'No grouping' }, { value: 'type', label: 'LRU type' }, { value: 'bus', label: 'Bus' }];
 const FILTERS: { value: DeviceFilter; label: string }[] = [
@@ -31,20 +29,14 @@ const COLUMNS: { key: DeviceSort; label: string; width: string }[] = [
 /** Buses named in a row. The rest are counted, so that one device does not take half the screen. */
 const NAMED = 4;
 
-/** Every device in one table, with the LRU types behind a button of the page. */
-export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, selected: name }: {
-  view: DeviceView; onView: (v: DeviceView) => void; showTypes: boolean;
-  /** Type that opens for editing. */
-  typeId?: string;
-  /** The link that asked for the LRU types. */
-  arrived?: Target;
+/** Every device in one table. */
+export function DeviceCatalogue({ view, onView, selected: name }: {
+  view: DeviceView; onView: (v: DeviceView) => void;
   /** Name or permanent ID of the one whose properties are shown. */
   selected?: string;
 }) {
   const { project } = useProject();
-  const types = useArrival<HTMLDivElement>(arrived, !!arrived);
   const { results } = useAnalysis();
-  const [draft, setDraft] = useState<TypeDraft | undefined>(() => { const type = project.deviceTypes?.find((t) => t.id === typeId); return type && { type }; });
   const rows = useMemo(() => deviceRows(project, results?.report.findings ?? []), [project, results]);
   // Typing stays quick with a long list: the box follows the keys and the list catches up.
   const search = useDeferredValue(view.search);
@@ -60,7 +52,6 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, sele
 
   return (
     <>
-      {showTypes && <div ref={types} tabIndex={-1}><TypePanel draft={draft} onDraft={setDraft} /></div>}
       <AnalysisNote />
       <Panel title="LRUs" note={<span aria-live="polite">{shown === rows.length ? plural(rows.length, 'LRU') : `${shown} of ${plural(rows.length, 'LRU')}`}</span>}>
         <CatalogueToolbar

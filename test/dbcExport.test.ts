@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { subscribe } from '../src/webview/lib/designEdits';
 import { exportDbc } from '../src/webview/lib/dbc/export';
 import { planImport } from '../src/webview/lib/dbc/import';
 import { parseDbc } from '../src/webview/lib/dbc/parse';
@@ -15,6 +16,8 @@ function rich(): Project {
   let p = planImport(canProject({ 'Identifier length': '11-bit' }), 'BUS', dbc, CHOICES).project;
   const table = planImport(canProject({ 'Identifier length': '11-bit' }), 'BUS', dbc, CHOICES).conflicts[0].key;
   p = planImport(canProject({ 'Identifier length': '11-bit' }), 'BUS', dbc, { ...CHOICES, answers: { [table]: 'apart' } }).project;
+  // An import leaves these out since #307, as the file does not define its messages wholly. A project can have them all the same.
+  p = subscribe(p, dbc.messages.flatMap((m) => [...new Set(m.signals.flatMap((s) => s.receivers))].map((device) => ({ messageId: p.messages.find((x) => x.name === m.name)!.id, device }))));
   const change = (name: string, by: (r: Realization) => Realization) => { const { id } = p.messages.find((m) => m.name === name)!; p = { ...p, realizations: p.realizations.map((r) => (r.messageId === id ? by(r) : r)) }; };
   const frame = (name: string, by: (f: Realization['frames'][number]) => Realization['frames'][number]) => change(name, (r) => ({ ...r, frames: r.frames.map(by) }));
 

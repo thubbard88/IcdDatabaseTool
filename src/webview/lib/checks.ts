@@ -24,6 +24,7 @@ import { portLabel, transmitterConflicts } from './ports';
 import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes, type ScheduleId } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
+import { unavailableSubscriptions } from './eligibility';
 import { busByName, deviceById, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
 import { NO_SPECIFIED_DELAY, rateEnough, rateForDelay, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { messageText, realizationText } from './sources';
@@ -234,6 +235,15 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       }],
     });
   }));
+  // One finding for a message, whoever receives it. That it does not arrive, or that an input does not accept it, is said already.
+  const unsent = new Set(routing.flatMap((i) => (i.kind === 'undelivered' ? [`${i.messageId}/${i.about}`] : i.kind === 'no-publisher' ? [i.messageId] : [])));
+  const unavailable = unavailableSubscriptions(p, (m, d, kind) => (kind === 'revision' ? !!p.records && usesInstances(p.records) : kind !== 'incomplete' && (unsent.has(m) || unsent.has(`${m}/${d}`))));
+  const subscribed = p.messages.some((m) => Object.values(p.roles[m.id] ?? {}).includes('S'));
+  rule('Every message with a receiver is available', !unavailable.length ? subscribed : unavailable.map(({ message: m, receivers, reasons }) => finding('subscription-unavailable', m.id, {
+    item: messageText(p, m), level: 'Warning', where: 'messages', devices: receivers,
+    text: `${receivers.length === 1 ? 'The subscription' : 'The subscriptions'} of ${list(receivers)} ${receivers.length === 1 ? 'is' : 'are'} kept, though the message is not available. ${reasons.map((x) => x.text).join(' ')}`,
+    targets: [...new Map(reasons.flatMap((r) => r.missing ?? [{ at: r.at, about: '' }]).map((x): [string, FindingTarget] => [JSON.stringify(x.at), { label: x.about || messageText(p, m), action: 'Open', ...x.at }])).values(), ...receivers.map((d) => ({ label: d, action: 'Open' as const, screen: 'devices' as const, param: d }))],
+  })));
   // Only ports with a definition can contradict it, so a project without LRU types has nothing to report here.
   if (p.deviceTypes?.length) {
     rule('Every wired port fits its bus', wiringProblems(p).map(({ id, endpoint, faults }) => finding('interface', id, {

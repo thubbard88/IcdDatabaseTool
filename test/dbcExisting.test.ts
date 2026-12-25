@@ -3,6 +3,7 @@ import { exportDbc } from '../src/webview/lib/dbc/export';
 import { planImport, type Choices } from '../src/webview/lib/dbc/import';
 import { parseDbc } from '../src/webview/lib/dbc/parse';
 import { cryptoRandom, NUMBERS, numbers } from '../src/webview/lib/newNumbers';
+import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
 import { publishersOf, subscribersOf } from '../src/webview/lib/routing';
 import { runChecks } from '../src/webview/lib/checks';
 import { sampleProject } from '../src/webview/model/sample';
@@ -69,13 +70,16 @@ describe('the frame of the example', () => {
 
 describe('a node', () => {
   const text = 'BU_: ADC_1 FCC_A\nBO_ 80 Extra: 1 ADC_1\n SG_ Beat : 0|4@1+ (1,0) [0|15] "" FCC_A\nBA_DEF_ BO_ "GenMsgCycleTime" INT 0 1000;\nBA_DEF_DEF_ "GenMsgCycleTime" 100;\n';
-  it('is the LRU of that name, and gets no second port', () => {
+  it('is the LRU of that name, and gets no second port. It does not receive a message that the file does not define wholly', () => {
     const p = sampleProject();
-    const q = plan(p, text).project;
+    const got = plan(p, text);
+    const q = got.project;
     expect(q.devices).toBe(p.devices);
     const m = q.messages.find((x) => x.name === 'Extra')!;
     expect(m.subsystemId).toBe('air');
-    expect([publishersOf(q, m), subscribersOf(q, m)]).toEqual([['ADC-1'], ['FCC-A']]);
+    expect([publishersOf(q, m), subscribersOf(q, m)]).toEqual([['ADC-1'], []]);
+    // A DBC file has no resolution and no rate of a signal (#307).
+    expect(got.notes.filter((n) => n.what === NOT_SUBSCRIBED).map((n) => n.text)).toEqual(['FCC-A cannot be a receiver of Extra. It is not completely defined. Logical: [Beat] has no resolution or rate.']);
     expect(errors(q)).toBe(errors(p));
   });
   it('that has a free port asks which one it is', () => {

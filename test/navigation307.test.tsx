@@ -43,10 +43,10 @@ const OLD: [hash: string, workspace: string, name: string][] = [
   ['#/devices/add%3Alru?show=new', 'Aircraft', 'Installed LRUs'],
   ['#/devices/replace%3Alru?show=new&device=FCC-A', 'Aircraft', 'Installed LRUs'],
   ['#/devices/combine%3Alrus?show=new&device=FCC-A', 'Aircraft', 'Installed LRUs'],
-  ['#/devices?show=types', 'Descriptions', 'LRU types'],
-  ['#/devices?type=ICD-LRU-0001', 'Descriptions', 'LRU types'],
-  ['#/devices?show=interfaces', 'Descriptions', 'Interfaces'],
-  ['#/devices?interface=ICD-IFC-0001&revision=r1', 'Descriptions', 'Interfaces'],
+  ['#/devices?show=types', 'Descriptions', 'LRU descriptions'],
+  ['#/devices?type=ICD-LRU-0001', 'Descriptions', 'LRU descriptions'],
+  ['#/devices?show=interfaces', 'Descriptions', 'LRU descriptions'],
+  ['#/devices?interface=ICD-IFC-0001&revision=r1', 'Descriptions', 'LRU descriptions'],
   ['#/buses', 'Aircraft', 'Connections'],
   ['#/buses/CAN-A', 'Aircraft', 'Connections'],
   ['#/buses/add%3Abus?show=new', 'Aircraft', 'Connections'],
@@ -81,7 +81,8 @@ const OLD: [hash: string, workspace: string, name: string][] = [
 
 describe('the addresses of before', () => {
   it.each(OLD)('opens %s under %s, %s', (hash, workspace, name) => {
-    expect(parseHash(hash).screen).toBe(hash.split(/[/?]/)[1]);
+    // The parts LRU types and Interfaces of the screen devices are the workspace Descriptions now.
+    expect(parseHash(hash).screen).toBe(workspace === 'Descriptions' ? 'descriptions' : hash.split(/[/?]/)[1]);
     open(hash);
     expect(at()).toEqual([workspace, name]);
   });
@@ -101,12 +102,12 @@ describe('the addresses of before', () => {
   });
 });
 
-describe('a part of the workspace Descriptions', () => {
+describe('the workspace Descriptions', () => {
   it('is what the workspace leads back to', () => {
     open('#/devices?show=interfaces');
     fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Catalogue' }));
     fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Descriptions' }));
-    expect(at()).toEqual(['Descriptions', 'Interfaces']);
+    expect(at()).toEqual(['Descriptions', 'LRU descriptions']);
   });
 });
 

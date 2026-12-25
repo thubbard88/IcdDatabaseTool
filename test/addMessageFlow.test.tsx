@@ -150,10 +150,11 @@ describe('what is missing', () => {
     press('Continue to review');
     const row = within(screen.getByRole('table', { name: 'What arrives' })).getByRole('row', { name: /FCC-B/ });
     expect(row.textContent).toMatch(/No route0 of 2.*Failed/);
-    expect((screen.getByRole('button', { name: 'Apply to working copy' }) as HTMLButtonElement).disabled).toBe(true);
-    acceptErrors();
+    // It is not made a receiver, and the review says so, so there is no error to accept (#311).
+    expect(screen.getByText(/FCC-B cannot be a receiver of/)).toBeTruthy();
     press('Apply to working copy');
-    expect(screen.getByText('Mapping incomplete, 2 of 4 deliveries carried')).toBeTruthy();
+    // What is mapped is what has a receiver.
+    expect(screen.getByText(/deliveries carried/).textContent).toBe('Mapping complete, 2 of 2 deliveries carried');
   });
   it('can wire the port inside the draft', () => {
     fromBus(cut());

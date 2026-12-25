@@ -5,6 +5,7 @@ import { compareDesigns, type ChangedItem } from '../changes';
 import type { CheckReport, Finding, Unassessed } from '../checks';
 import type { NameOf } from '../fieldWords';
 import { checksOf } from '../shared';
+import type { LeftOut } from '../subscribeGuard';
 import { missingParts } from '../targets';
 
 /** What a draft would do to the findings of the project, for the review at the end of a guided workflow. */
@@ -30,6 +31,8 @@ export interface Effect<S extends number> {
   unassessed: Unassessed[];
   /** What it does to signal bindings. */
   bindings: string[];
+  /** Subscriptions it does not make, because the message is not defined. */
+  left?: LeftOut[];
   /** Set when errors are left that someone has to accept knowingly. */
   evidence?: string;
 }

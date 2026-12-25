@@ -12,6 +12,7 @@ import { effectOf, newlyOpen, routeSubject, type Effect } from './guided/review'
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Step, type StepState } from './guided/steps';
 import { busByName, messageById, publishersOf, receiversOn, signalById, subscribersOf } from './routing';
 import { timingPaths, untimed } from './timing';
+import { withoutUnavailable } from './subscribeGuard';
 
 /** Step 5, and what holds the five steps together: which are done, what is stale, and the one edit at the end. */
 
@@ -117,7 +118,7 @@ export { newlyOpen };
 export function reviewOf(base: Project, d: Draft): Review {
   const check = checkRoutes(base, d);
   const problems = problemsByStep(base, d, check);
-  const candidate = candidateOf(base, d, check);
+  const { project: candidate, left } = withoutUnavailable(base, candidateOf(base, d, check));
   const id = signalIdOf(d);
   const signal = signalById(candidate, id);
   const message = messageById(candidate, messageIdOf(d));
@@ -143,7 +144,7 @@ export function reviewOf(base: Project, d: Draft): Review {
     });
   });
   return {
-    ...effect, candidate, check, signal, affected, delays,
+    ...effect, left, candidate, check, signal, affected, delays,
     blocking: ([1, 2, 3, 4] as const).flatMap((step) => problems[step].map((problem) => ({ step, problem }))),
     loads: candidate.buses.filter((b) => b.bitRate && check.buses.includes(b.name)).map((b) => {
       const prior = busByName(base, b.name);

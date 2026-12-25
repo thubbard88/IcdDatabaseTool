@@ -8,13 +8,11 @@ import type { InstanceView } from '../../lib/instances/view';
 import { Go, INTERFACE_EDIT } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { ExportPackage } from '../library/ExportPackage';
-import { ImportPackage } from '../library/ImportPackage';
 import { upgradable } from '../../lib/upgradeLrus';
 import { beginUpgrade } from '../../lib/upgradeLrusSession';
 import { useProject } from '../../model/store';
-import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
-import { InterfaceEditor, NEW_INTERFACE, SETTING_NAMES } from './InterfaceEditor';
+import { InterfaceEditor, SETTING_NAMES } from './InterfaceEditor';
 import { RevisionState, Revisions } from './Revisions';
 import { UpgradeReview } from './UpgradeReview';
 import './installation.css';
@@ -30,76 +28,24 @@ function Lrus({ design, revisions }: { design: InstanceDesign; revisions: string
   return <>{all.slice(0, NAMED).map((x, i) => <span key={x.id}>{i > 0 && ', '}<Go to="devices" param={x.id}>{x.name ?? x.id}</Go></span>)}{all.length > NAMED && ` and ${all.length - NAMED} more`}</>;
 }
 
-/** The interfaces of a project, with their revisions and the LRUs that have them. */
-export function Interfaces({ view, selected, revision, onSelect }: {
-  view: InstanceView;
-  /** InterfaceDefinition.id */
-  selected?: string;
-  /** Its revision that is shown. Without one, the newest. */
-  revision?: string;
-  onSelect: (id: string | undefined, revision?: string) => void;
-}) {
-  const { design } = view;
-  const [making, setMaking] = useState<'new' | 'import'>();
-  const [said, setSaid] = useState('');
-  const line = useRef<HTMLParagraphElement>(null);
-  const tell = (text: string) => { setSaid(text); line.current?.focus(); };
-  const open = design.interfaces.find((x) => x.id === selected);
-  const start = (what: 'new' | 'import') => leaving(() => { setSaid(''); setMaking(making === what ? undefined : what); }, NEW_INTERFACE);
-  return (
-    <Panel
-      title="Interfaces" note="What an LRU sends and needs, defined once for all LRUs of a kind"
-      actions={<div className="row">
-        <button type="button" className="btn" aria-expanded={making === 'import'} title="From another project or a supplier" onClick={() => start('import')}>Import package</button>
-        <button type="button" className="btn" aria-expanded={making === 'new'} onClick={() => start('new')}>New interface</button>
-      </div>}
-    >
-      <div className="stack">
-        <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
-        {making === 'new' && <InterfaceEditor view={view} onCancel={() => setMaking(undefined)} onDone={(id, text) => { setMaking(undefined); onSelect(id); tell(text); }} />}
-        {making === 'import' && <ImportPackage view={view} onCancel={() => setMaking(undefined)} onDone={(id, r, text) => { setMaking(undefined); onSelect(id, r); tell(text); }} />}
-        {design.interfaces.length === 0 ? !making && <p className="muted">No interfaces yet. An interface says what LRUs of one kind send and need, so that several of them are kept the same.</p> : (
-          <div className="scroll-x">
-            <table className="t" aria-label="Interfaces" style={{ minWidth: 560 }}>
-              <thead><tr><th scope="col">Interface</th><th scope="col">Revisions</th><th scope="col">Hardware</th><th scope="col">Installed as</th></tr></thead>
-              <tbody>
-                {design.interfaces.map((x) => {
-                  const last = x.revisions.at(-1)!;
-                  return (
-                    <tr key={x.id} className={x === open ? 'selected' : undefined}>
-                      <th scope="row"><button type="button" className="sig-link" aria-expanded={x === open} onClick={() => leaving(() => { setSaid(''); onSelect(x === open ? undefined : x.id); }, INTERFACE_EDIT)}>{last.name}</button><div className="mono muted">{x.id}</div>{last.origin && <div className="muted">from {last.origin.supplier}</div>}</th>
-                      <td>{list(x.revisions.map((r) => r.label))}{x.revisions.some((r) => r.state === 'working') && <div className="warn">{list(x.revisions.filter((r) => r.state === 'working').map((r) => r.label))} working</div>}</td>
-                      <td>{hardware(design, last)}</td>
-                      <td><Lrus design={design} revisions={x.revisions.map((r) => r.id)} /></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {selected !== undefined && !open && <p className="muted" role="status">There is no interface {selected} in this project.</p>}
-        {open && <OneInterface key={open.id} view={view} owner={open} revision={revision} onRevision={(id) => onSelect(open.id, id)} onGone={() => { onSelect(undefined); tell('Removed the interface. Undo brings it back.'); }} />}
-      </div>
-    </Panel>
-  );
-}
-
 const hardware = (d: InstanceDesign, r: InterfaceRevision) => list(r.typeIds.map((id) => d.deviceTypes?.find((t) => t.id === id)?.name ?? id)) || 'None';
 
-function OneInterface({ view, owner, revision, onRevision, onGone }: {
+/** The revisions of an interface, with what can be done with each, and what the chosen one says. */
+export function OneInterface({ view, owner, revision, onRevision, onGone, arrive }: {
   view: InstanceView;
   owner: InterfaceDefinition;
   revision?: string;
   onRevision: (id: string) => void;
   onGone: () => void;
+  /** Whether a link led here, so that the heading takes the focus. */
+  arrive: boolean;
 }) {
   const { design } = view;
   const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade' | 'export'; id: string }>();
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
-  // It stands below the list, which can be long.
-  const heading = useArrival<HTMLHeadingElement>(undefined, true);
+  // It stands below the header of the description.
+  const heading = useArrival<HTMLHeadingElement>(undefined, arrive);
   const r = owner.revisions.find((x) => x.id === revision) ?? owner.revisions.at(-1)!;
   const waiting = waitingIn(design, r);
   const { project, opening, source } = useProject();
@@ -113,7 +59,7 @@ function OneInterface({ view, owner, revision, onRevision, onGone }: {
     <section className="stack" aria-label={r.name}>
       <div className="row">
         <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
-        {guided && <button type="button" className="btn" title="A new revision of a message, the interfaces and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'devices', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Upgrade step by step</button>}
+        {guided && <button type="button" className="btn" title="A new revision of a message, the interfaces and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'descriptions', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Upgrade step by step</button>}
       </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <Revisions

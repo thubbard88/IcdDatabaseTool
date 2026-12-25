@@ -163,11 +163,12 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
       });
     }
     let done = false;
+    let why = '';
     // The review showed what a shared definition does to others, so nobody is asked again.
-    const taken = take((live) => { done = live === s.seen; return done ? got.project : live; });
+    const taken = take((live) => { done = live === s.seen; return done ? got.project : live; }, (x) => { why = x; });
     // As it is in the project now: the edit can have written paths into names, or IDs into records.
     if (done && taken) guide.markApplied(current());
-    else if (done) { applying.current = false; setRefused('Nothing was applied. It would change a definition that is released. Make a new revision first.'); }
+    else if (done) { applying.current = false; setRefused(`Nothing was applied. ${why || 'It would change a definition that is released. Make a new revision first.'}`); }
     else { applying.current = false; setRefused('The project changed just now. Nothing was applied. Check the draft against the project as it is.'); }
   };
   const cancel = () => (modified ? setLeaving(true) : leave(any));

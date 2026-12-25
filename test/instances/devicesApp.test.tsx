@@ -14,7 +14,7 @@ import { sampleProject } from '../../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
 import type { Project } from '../../src/webview/model/types';
 import { fromFiles, toFiles } from '../present';
-import { done, threeAdcs, withConfiguration, type Scenario } from './fixtures';
+import { done, threeAdcs, withConfiguration, type Scenario, onEveryBus } from './fixtures';
 
 /* Interfaces and installed LRUs in the workbench itself: each edit is made by hand, saved, opened again and undone. */
 
@@ -59,13 +59,14 @@ function withNext(s: Scenario) {
 }
 afterEach(cleanup);
 
+/** A description, at its revisions. */
+const description = (p: Project, target: Target) => { const out = open(p); act(() => navigate('descriptions', undefined, target)); return out; };
+
 describe('a project without interfaces', () => {
-  it('has the pages of before, and a button to begin with', () => {
+  it('has the pages of before, and a way to begin with', () => {
     open(sampleProject());
-    expect(screen.getByRole('button', { name: 'Interfaces' }).getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('table', { name: 'Interfaces' })).toBeNull();
-    press('Interfaces');
-    expect(screen.getByText(/No interfaces yet/)).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'LRU descriptions' }));
+    expect(screen.getByRole('button', { name: 'Start with what it sends and needs' })).toBeTruthy();
     cleanup();
     open(sampleProject(), 'FCC-A');
     expect(screen.getByRole('heading', { name: 'Messages' })).toBeTruthy();
@@ -74,20 +75,19 @@ describe('a project without interfaces', () => {
   it('gets its first interface by hand', () => {
     const type = { id: 'ICD-LRU-0900', name: 'ADC 3000', ports: [{ id: 'CAN1', protocol: 'CAN' as const }] };
     open(reopened({ ...sampleProject(), deviceTypes: [type] }));
-    press('Interfaces');
+    act(() => navigate('descriptions', undefined, { type: type.id, tab: 'sends' }));
     edited(() => {
-      press('New interface');
+      press('Say what it sends and needs');
       const form = screen.getByRole('form', { name: 'New interface' });
       fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Air data' } });
-      fireEvent.click(within(form).getByLabelText('ADC 3000'));
       press('Add output');
       set('Message of output 1', now.view.design.definitions[0].revisions[0].id);
       press('Make interface');
     }, () => {
       const [made] = now.view.design.interfaces;
       expect(made.revisions[0]).toMatchObject({ name: 'Air data', typeIds: [type.id], state: 'working' });
-      expect(currentRoute().target).toEqual({ interface: made.id });
-      expect(table('Outputs of 1.0')).toBeTruthy();
+      expect(currentRoute().target).toEqual({ type: type.id, interface: made.id, tab: 'sends' });
+      expect(table('Definition complete')).toBeTruthy();
     });
   });
 });
@@ -97,21 +97,21 @@ describe('an interface has an address', () => {
     const s = threeAdcs();
     const { d, to } = withNext(s);
     const id = d.interfaces[0].id;
-    open(project(d), undefined, { interface: id, revision: s.interface });
+    description(project(d), { interface: id, revision: s.interface });
     expect(table('Outputs of 1.2')).toBeTruthy();
     press('1.3');
     expect(table('Outputs of 1.3')).toBeTruthy();
-    expect(currentRoute()).toMatchObject({ screen: 'devices', target: { interface: id, revision: to } });
+    expect(currentRoute()).toMatchObject({ screen: 'descriptions', target: { interface: id, revision: to } });
   });
   it('that the page of an LRU links to', () => {
     const s = threeAdcs();
     const { d } = withNext(s);
     open(project(d), 'ADC-C');
     fireEvent.click(screen.getByRole('link', { name: 'View description' }));
-    expect(currentRoute()).toMatchObject({ screen: 'devices', target: { interface: d.interfaces[0].id, revision: s.interface } });
+    expect(currentRoute()).toMatchObject({ screen: 'descriptions', target: { interface: d.interfaces[0].id, revision: s.interface } });
     expect(currentRoute().param).toBeUndefined();
     expect(table('Outputs of 1.2')).toBeTruthy();
-    // Below a long list it would be out of sight.
+    // Below the header it could be out of sight.
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'ADC-500 air data' }));
     // Another revision of it does not move the page.
     const next = screen.getByRole('button', { name: '1.3' });
@@ -120,27 +120,16 @@ describe('an interface has an address', () => {
     expect(table('Outputs of 1.3')).toBeTruthy();
     expect(document.activeElement).toBe(next);
   });
-  it('that opens it also after the list was closed', () => {
-    const s = threeAdcs();
-    open(project(s.d));
-    press('Interfaces');
-    expect(screen.queryByRole('table', { name: 'Interfaces' })).toBeNull();
-    act(() => navigate('devices', undefined, { interface: s.d.interfaces[0].id }));
-    expect(table('Outputs of 1.2')).toBeTruthy();
-    press('Interfaces');
-    expect(currentRoute().target?.interface).toBeUndefined();
-    expect(screen.queryByRole('table', { name: 'Interfaces' })).toBeNull();
-  });
   it('that says so when the interface is gone', () => {
-    open(project(threeAdcs().d), undefined, { interface: 'ICD-IFC-1' });
-    expect(screen.getByText('There is no interface ICD-IFC-1 in this project.')).toBeTruthy();
+    description(project(threeAdcs().d), { interface: 'ICD-IFC-1' });
+    expect(screen.getByText('There is no LRU description ICD-IFC-1 in this project.')).toBeTruthy();
   });
 });
 
 describe('edits of shared records on LRUs', () => {
   it('release an interface with its definitions, and make a new revision', () => {
     const s = threeAdcs({ released: false });
-    open(project(s.d), undefined, { interface: s.d.interfaces[0].id });
+    description(project(s.d), { interface: s.d.interfaces[0].id });
     press('Release 1.2');
     const by = screen.getByLabelText('Released by') as HTMLInputElement;
     if (!by.readOnly) set('Released by', 'A. Reviewer');
@@ -150,12 +139,12 @@ describe('edits of shared records on LRUs', () => {
     expect([now.store.edits, now.store.dirty]).toEqual([0, false]);
     expect(screen.getByText(/^Released ADC-500 air data 1\.2 and AirData_Status 1\.2, and saved\.$|^Released AirData_Status 1\.2 and ADC-500 air data 1\.2, and saved\.$/)).toBeTruthy();
     cleanup();
-    open(project(threeAdcs().d), undefined, { interface: s.d.interfaces[0].id });
+    description(project(threeAdcs().d), { interface: s.d.interfaces[0].id });
     edited(() => { press('New revision from 1.2'); press('Make revision'); }, () => expect(now.view.design.interfaces[0].revisions.map((r) => r.label)).toEqual(['1.2', '1.3']));
   });
   it('change a working interface for all its LRUs, after a preview', () => {
     const s = threeAdcs({ released: false });
-    open(project(s.d), undefined, { interface: s.d.interfaces[0].id });
+    description(project(s.d), { interface: s.d.interfaces[0].id });
     edited(() => { press('Edit 1.2'); fireEvent.click(screen.getByLabelText('Rate and jitter')); press('Preview changes'); press('Change all 3'); },
       () => expect(now.view.design.interfaces[0].revisions[0].outputs[0].configurable).toEqual(['address', 'rate']));
   });
@@ -167,7 +156,7 @@ describe('edits of shared records on LRUs', () => {
     open(project(d), 'ADC-C');
     edited(() => { press('Upgrade LRUs'); press('Upgrade ADC-C'); }, () => { expect(pins()).toEqual([s.interface, to, s.interface]); expect(rates()).toEqual([50, 100, 50]); });
     cleanup();
-    open(project(d), undefined, { interface: d.interfaces[0].id });
+    description(project(d), { interface: d.interfaces[0].id });
     edited(() => { press('Upgrade LRUs to 1.3'); press('Upgrade 3 LRUs'); }, () => { expect(pins()).toEqual([to, to, to]); expect(rates()).toEqual([100, 100, 100]); });
   });
 });
@@ -191,7 +180,7 @@ describe('edits of one installed LRU', () => {
     expect(ids()).toEqual(['0x18F', '0x18F', '0x18F']);
   });
   it('assign, change and take off a source, which routing follows', () => {
-    const s = withConfiguration();
+    const s = onEveryBus(withConfiguration());
     open(project(s.d), 'ADC-R');
     const reads = () => s.sources.map((m) => now.store.project.roles[m]?.['ADC-R']);
     const assign = (n: number) => { set('Source for Configuration', s.sources[n]); press('Use this source'); };

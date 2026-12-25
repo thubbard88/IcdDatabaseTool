@@ -1,5 +1,5 @@
 import type { ScreenId } from './checks';
-import type { Show, Target } from './router';
+import type { Target } from './router';
 
 /**
  * Every screen, what it is called, and the group and order it is in. The bar, the side bar, Philosophy and the README all
@@ -7,19 +7,13 @@ import type { Show, Target } from './router';
  */
 
 export interface ScreenEntry { id: ScreenId; label: string }
-/** A part of a screen that is looked for by a name of its own. */
-/** A part of a screen that is listed by a name of its own. `record` is the target that opens the same part. */
-export interface ScreenPart { label: string; screen: ScreenId; show: Show; record: 'type' | 'interface' }
-export interface ScreenGroup { id: string; label: string; screens: ScreenEntry[]; parts?: ScreenPart[] }
+export interface ScreenGroup { id: string; label: string; screens: ScreenEntry[] }
 
 /** What the workbench is about, and the first page of a new project. It is in no group. */
 export const ABOUT: ScreenEntry = { id: 'philosophy', label: 'Philosophy' };
 
 export const GROUPS: ScreenGroup[] = [
-  {
-    id: 'descriptions', label: 'Descriptions', screens: [{ id: 'descriptions', label: 'LRU descriptions' }],
-    parts: [{ label: 'LRU types', screen: 'devices', show: 'types', record: 'type' }, { label: 'Interfaces', screen: 'devices', show: 'interfaces', record: 'interface' }],
-  },
+  { id: 'descriptions', label: 'Descriptions', screens: [{ id: 'descriptions', label: 'LRU descriptions' }] },
   {
     id: 'aircraft', label: 'Aircraft',
     screens: [
@@ -44,11 +38,4 @@ export const screenLabel = (id: string): string => SCREENS.find((s) => s.id === 
 /** What an address says of the place it names. */
 export interface Place { screen: ScreenId; param?: string; target?: Target }
 
-/** The part that an address names. One that names a record is that record's page, and no part. */
-export const partOf = (at: Place): ScreenPart | undefined => (at.param !== undefined ? undefined
-  : GROUPS.flatMap((g) => g.parts ?? []).find((x) => x.screen === at.screen && (at.target?.show === x.show || at.target?.[x.record] !== undefined)));
-
-export function groupOf(at: Place): ScreenGroup | undefined {
-  const part = partOf(at);
-  return GROUPS.find((g) => (part ? g.parts?.includes(part) : g.screens.some((s) => s.id === shownAs(at.screen))));
-}
+export const groupOf = (at: Place): ScreenGroup | undefined => GROUPS.find((g) => g.screens.some((x) => x.id === shownAs(at.screen)));

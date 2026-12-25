@@ -90,7 +90,7 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
         </div>
         <label className="field"><span>Description</span><textarea rows={2} value={x.description ?? ''} onChange={(e) => change({ ...x, description: e.target.value })} /></label>
         <Ticks
-          legend="Hardware it runs on" none="No LRU types yet. Define one under LRU types first." chosen={x.typeIds} onChange={(typeIds) => change({ ...x, typeIds })}
+          legend="Hardware it runs on" none="No LRU types yet. Describe a part with its ports first." chosen={x.typeIds} onChange={(typeIds) => change({ ...x, typeIds })}
           options={types.map((t) => ({ value: t.id, label: `${t.name}${t.revision ? `, revision ${t.revision}` : ''}` }))}
         />
 
@@ -193,13 +193,13 @@ function OutputForm({ design, at, value: o, ports, onChange, onRemove }: { desig
   );
 }
 
-function InputForm({ design, at, value: x, ports, onChange, onRemove }: { design: InstanceDesign; at: number; value: InterfaceInput; ports: PortType[]; onChange: (x: InterfaceInput) => void; onRemove: () => void }) {
+export function InputForm({ design, at, value: x, ports, onChange, onRemove }: { design: InstanceDesign; at: number; value: InterfaceInput; ports: PortType[]; onChange: (x: InterfaceInput) => void; /** Absent where the form is of one need by itself. */ onRemove?: () => void }) {
   return (
     <div className="inst-part" role="group" aria-label={`Input ${at}`}>
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <label className="field" style={{ flex: '1 1 220px', minWidth: 0 }}><span>Name of input {at}</span><input type="text" autoComplete="off" placeholder="Air data 1" value={x.name} onChange={(e) => onChange({ ...x, name: e.target.value })} /></label>
         <Required value={x.required} onChange={(required) => onChange({ ...x, required })} />
-        <button type="button" className="btn" aria-label={`Remove input ${at}`} onClick={onRemove}>Remove</button>
+        {onRemove && <button type="button" className="btn" aria-label={`Remove input ${at}`} onClick={onRemove}>Remove</button>}
       </div>
       <div className="row">
         {x.accepts.map((id) => {

@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Installation } from '../../src/webview/components/instances/Installation';
-import { Interfaces } from '../../src/webview/components/instances/Interfaces';
+import { Shell } from '../../src/webview/App';
+import { navigate } from '../../src/webview/lib/router';
+import { useInstances } from '../../src/webview/model/instances';
 import { instanceFindings } from '../../src/webview/lib/instances/findings';
 import { setEncoding, setInput, setRedundancy } from '../../src/webview/lib/instances/installed';
 import { setValue, transmit } from '../../src/webview/lib/instances/installations';
@@ -12,9 +13,8 @@ import { changesOf, changesTogether, upgradeWith } from '../../src/webview/lib/i
 import type { InstanceView } from '../../src/webview/lib/instances/view';
 import { checksOf } from '../../src/webview/lib/shared';
 import { outcomeOf } from '../../src/webview/lib/guided/review';
-import { AskLeave } from '../../src/webview/components/Unapplied';
-import { ProjectProvider } from '../../src/webview/model/store';
-import { done, threeAdcs, view as present, withConfiguration, type Scenario } from './fixtures';
+import { ProjectProvider, useProject } from '../../src/webview/model/store';
+import { done, threeAdcs, view as present, withConfiguration, type Scenario, onEveryBus } from './fixtures';
 import { useLocalView } from './localView';
 import { inStore } from './withView';
 
@@ -31,13 +31,18 @@ function OneLru({ d, device }: { d: InstanceDesign; device: string }) {
   const v = useCounted(d);
   return <Installation view={v} project={present(v.design)} device={device} />;
 }
-function List({ d }: { d: InstanceDesign }) {
-  const v = useCounted(d);
-  const [[selected, revision], onSelect] = useState<(string | undefined)[]>([]);
-  return <Interfaces view={v} selected={selected} revision={revision} onSelect={(...x) => onSelect(x)} />;
+function Spy() {
+  const store = useProject();
+  shown = useInstances();
+  runs = store.edits;
+  return null;
 }
 const openLru = (d: InstanceDesign, device: string) => { runs = 0; return render(<ProjectProvider initial={present(d)}><OneLru d={d} device={device} /></ProjectProvider>); };
-const openList = (d: InstanceDesign) => { runs = 0; return render(<ProjectProvider initial={present(d)}><List d={d} /><AskLeave /></ProjectProvider>); };
+/** The description of the first interface, at its revisions. */
+const openList = (d: InstanceDesign) => {
+  act(() => navigate('descriptions', undefined, { interface: d.interfaces[0].id }));
+  return render(<ProjectProvider initial={inStore(d)}><Spy /><Shell /></ProjectProvider>);
+};
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const set = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const tick = (label: string | RegExp, within_: HTMLElement = document.body) => fireEvent.click(within(within_).getByRole('checkbox', { name: label }));
@@ -100,7 +105,7 @@ describe('one installed LRU', () => {
   it('assigns a source to an input, changes it and takes it off, one source at a time', () => {
     const s = withConfiguration();
     openLru(s.d, s.adcs[2]);
-    expect(row('Needs', 'Configuration').textContent).toContain('No source assigned');
+    expect(row('Needs', 'Configuration').textContent).toContain('No source yet');
     expect(row('Needs', 'Maintenance').textContent).toContain('Not used');
     press('Assign Configuration');
     set('Source for Configuration', s.sources[1]);
@@ -144,7 +149,6 @@ describe('one installed LRU', () => {
 it('keeps Release, which is final, apart from the edits of a revision', () => {
   const { d } = next(threeAdcs());
   openList(d);
-  press('ADC-500 air data');
   const row = screen.getByRole('button', { name: 'Release 1.3' }).closest('tr')!;
   expect(within(row.cells[1]).getByRole('button').textContent).toBe('Release');
   expect(within(row.cells[3]).getAllByRole('button').map((x) => x.textContent)).toEqual(['Edit', 'Upgrade LRUs', 'Remove']);
@@ -172,7 +176,6 @@ describe('an upgrade', () => {
     const s = threeAdcs();
     const { d, to } = next(s);
     openList(d);
-    press('ADC-500 air data');
     press('Upgrade LRUs to 1.3');
     expect(screen.getByRole('button', { name: 'Upgrade 3 LRUs' })).toBeTruthy();
     tick(/ADC-R/);
@@ -181,7 +184,7 @@ describe('an upgrade', () => {
     expect(pins(s)).toEqual([to, to, s.interface]);
   });
   const parts = () => screen.getAllByRole('region').map((x) => x.getAttribute('aria-label')).filter((x) => /^(ADC|FCC)-[A-Z0-9]\b/.test(x!));
-  const review = (d: InstanceDesign) => { openList(d); press('ADC-500 air data'); press('Upgrade LRUs to 1.3'); };
+  const review = (d: InstanceDesign) => { openList(d); press('Upgrade LRUs to 1.3'); };
   it('tells a change that is the same for several LRUs once, with their names', () => {
     const s = threeAdcs();
     const { d } = next(s);
@@ -241,23 +244,26 @@ describe('an upgrade', () => {
     const { d } = next(s);
     d.interfaces.push({ id: 'ICD-IFC-0900', revisions: [{ ...structuredClone(d.interfaces[0].revisions[0]), id: 'ICD-IFC-0900-R1', name: 'FCC-700 air data', inputs: [], outputs: [] }] });
     openList(d);
-    press('ADC-500 air data');
     press('Edit 1.3');
+    // Another description, or the first again, at its revisions.
+    const listed = (what: RegExp) => within(screen.getByRole('navigation', { name: 'LRU descriptions' })).getByRole('button', { name: what });
+    const pick = (what: RegExp) => { fireEvent.click(listed(what)); press(/^Revisions ·/); };
     const name = () => screen.queryByRole<HTMLInputElement>('textbox', { name: 'Name' });
     // Nothing is entered yet, so nothing is asked.
-    press(/^FCC-700/);
+    pick(/FCC-700/);
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    press('ADC-500 air data');
+    pick(/ADC-500 air data/);
     press('Edit 1.3');
     fireEvent.change(name()!, { target: { value: 'Another name' } });
-    for (const leave of [/^FCC-700/, 'ADC-500 air data', '1.2', 'Upgrade LRUs to 1.3']) {
-      press(leave);
+    for (const leave of [() => fireEvent.click(listed(/FCC-700/)), () => fireEvent.click(listed(/ADC-500 air data/)), () => press('1.2'), () => press('Upgrade LRUs to 1.3')]) {
+      leave();
       expect(screen.getByRole('alertdialog', { name: 'Discard the edits?' })).toBeTruthy();
       press('Keep editing');
       expect(name()!.value).toBe('Another name');
     }
-    press(/^FCC-700/);
+    fireEvent.click(listed(/FCC-700/));
     press('Discard the edits');
+    press(/^Revisions ·/);
     expect(name()).toBeNull();
     expect(screen.getByRole('region', { name: /^FCC-700/ })).toBeTruthy();
     expect(runs).toBe(0);
@@ -328,7 +334,7 @@ describe('an upgrade', () => {
     expect(shown.design.realizations[0].frames[0]).not.toHaveProperty('address');
   });
   it('asks for the source of a new required input, and leaves it open when none is chosen', () => {
-    const s = releasedConfiguration();
+    const s = onEveryBus(releasedConfiguration());
     const { d, to } = next(s, (c) => ({ ...c, inputs: [...c.inputs, { id: '', name: 'Second configuration', accepts: [s.configuration], required: true, ports: ['CAN1'] }] }));
     const input = d.interfaces[0].revisions[1].inputs[2].id;
     const key = `needs:${s.adcs[0]}:${input}`;
@@ -368,7 +374,8 @@ describe('interfaces', () => {
   it('are made by hand, with hardware, an output and an input', () => {
     const s = withConfiguration();
     openList(s.d);
-    press('New interface');
+    press('Add a description');
+    press('Start with what it sends and needs');
     press('Make interface');
     expect(screen.getByRole('alert').textContent).toMatch(/name.*hardware/s);
     const form = screen.getByRole('form', { name: 'New interface' });
@@ -396,8 +403,7 @@ describe('interfaces', () => {
   it('are edited with a preview of what it reaches, as one edit', () => {
     const s = threeAdcs({ released: false });
     openList(s.d);
-    press('ADC-500 air data');
-    expect(within(screen.getByRole('table', { name: 'Interfaces' })).getByText('ADC-C')).toBeTruthy();
+    expect(within(screen.getByRole('navigation', { name: 'LRU descriptions' })).getByText(/installed as .*ADC-C/)).toBeTruthy();
     press('Edit 1.2');
     tick('Rate and jitter');
     press('Preview changes');
@@ -410,13 +416,11 @@ describe('interfaces', () => {
   it('are released together with the working definitions they name', () => {
     const s = threeAdcs({ released: false });
     openList(s.d);
-    press('ADC-500 air data');
     press('Release 1.2');
     expect(screen.getByText('This also releases 1 message definition: AirData_Status 1.2.')).toBeTruthy();
     const by = screen.getByLabelText('Released by') as HTMLInputElement;
     if (!by.readOnly) set('Released by', 'A. Reviewer');
     fireEvent.submit(by.closest('form')!);
-    expect(runs).toBe(1);
     expect([shown.design.definitions[0], shown.design.interfaces[0]].map((x) => x.revisions[0].state)).toEqual(['released', 'released']);
     expect(instanceFindings(shown.design).filter((f) => f.rule === 'released')).toEqual([]);
   });

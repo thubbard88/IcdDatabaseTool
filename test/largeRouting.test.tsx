@@ -9,6 +9,7 @@ import { arrangeMessages, isLarge, matrixRows, pieces, recordAt } from '../src/w
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
+import { stated } from './sentFixture';
 import { manyDevices } from './largeProject';
 
 const big = manyDevices();
@@ -111,12 +112,14 @@ describe('the matrix of a large project', () => {
   });
 
   it('changes a role and keeps the focus there', () => {
-    open(big);
+    // ACE-1 is wired to the bus of the message too, as a receiver is made only where it arrives (#311).
+    const q = stated(big, 'ICD-MSG-0001');
+    open({ ...q, devices: q.devices.map((d) => (d.id === 'ACE-1' ? { ...d, ports: [...d.ports, { name: 'EXTRA', bus: 'CAN-1' }] } : d)) });
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(button('ACE-1 no role Message_1'));
     fireEvent.click(button('Receive'));
     expect(store.project.roles['ICD-MSG-0001']['ACE-1']).toBe('S');
-    expect(focused()).toMatch(/^ACE-1 receives Message_1, pending: no wiring carries it/);
+    expect(focused()).toMatch(/^ACE-1 receives Message_1 on CAN-1/);
   });
 
   it('opens a link on the cell, whatever is filtered', () => {

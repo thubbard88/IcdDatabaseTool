@@ -2,6 +2,8 @@ import { linesOf } from '../../lib/changeLines';
 import { kindLabel } from '../../lib/changes';
 import type { Effect, Followup } from '../../lib/guided/review';
 import { navigate } from '../../lib/router';
+import { plural } from '../../lib/routing';
+import { refusal, type LeftOut } from '../../lib/subscribeGuard';
 import { BindingLines } from '../bindings/BindingEffect';
 import { Level, Panel } from '../ui';
 import { Check } from './fields';
@@ -48,8 +50,19 @@ function Findings<S extends number>({ title, none, items, onStep }: { title: str
   );
 }
 
-export function EditsPanel({ of: { items, nameOf } }: { of: Pick<Effect<number>, 'items' | 'nameOf'> }) {
+/** What a workflow does not make of what was chosen, with the reason. */
+function LeftOutPanel({ left }: { left: LeftOut[] }) {
   return (
+    <Panel title="Left out" note={plural(left.length, 'subscription')}>
+      <p>Everything else is made. Each can be made once the reason given for it is mended.</p>
+      <ul className="as-list">{left.slice(0, MANY).map((x) => <li key={`${x.messageId} ${x.device}`}>{refusal(x)}</li>)}<More of={left} /></ul>
+    </Panel>
+  );
+}
+
+export function EditsPanel({ of: { items, nameOf, left } }: { of: Pick<Effect<number>, 'items' | 'nameOf' | 'left'> }) {
+  return (<>
+    {!!left?.length && <LeftOutPanel left={left} />}
     <Panel title="Proposed edits" note={`${items.length}`}>
       <ul className="as-list" style={{ paddingLeft: 0, listStyle: 'none' }}>
         {items.slice(0, MANY).map((i) => (
@@ -63,7 +76,7 @@ export function EditsPanel({ of: { items, nameOf } }: { of: Pick<Effect<number>,
         <More of={items} />
       </ul>
     </Panel>
-  );
+  </>);
 }
 
 export const OneEdit = () => (

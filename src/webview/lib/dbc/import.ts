@@ -22,6 +22,7 @@ import { definitionKey, messageText } from '../sources';
 import { dataBitRate } from '../protocols/canFd';
 import { rateText } from '../protocols/read';
 import { busByName, deviceById, list, messageById, plural, publishersOf, realizationsOn, roleOf, signalById } from '../routing';
+import { newUnavailable, NOT_SUBSCRIBED, refusal, withoutUnavailable, type LeftOut } from '../subscribeGuard';
 import { idSource } from '../usedIds';
 import { dbcBits, dbcPlace, emptyLayout, wireBits, placeIn, sameBits, spansBytes } from './bits';
 import { alike, apart, entriesOf, enumText, enumValue, framesOn, ident, nodesOn, OWN_ID, safeText, type Entry, type FrameEntry } from './names';
@@ -277,6 +278,8 @@ function contradicts(a: DefinitionRevision, b: DefinitionRevision, encodingId: s
   const own = (r: DefinitionRevision) => canonical({ name: r.name, description: r.description ?? null, encoding: r.encodings.find((e) => e.id === encodingId) ?? null });
   return own(a) !== own(b);
 }
+
+const notSubscribed = (line: number, x: LeftOut): Note => ({ line, what: NOT_SUBSCRIBED, text: refusal(x) });
 
 export function planImport(base: Project, busName: string, dbc: Dbc, choices: Choices): Plan {
   const bus = busByName(base, busName);
@@ -731,7 +734,14 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     }
     const receivers = receiving.flatMap((r) => devices.get(r) ?? []);
     const joining = receivers.filter((device) => roleOf(q, mid, device) === '');
-    if (joining.length) { q = subscribe(q, joining.map((device) => ({ messageId: mid, device }))); say(m.line, `${list(joining)} ${joining.length === 1 ? 'receives' : 'receive'} it.`); }
+    if (joining.length) {
+      const join = (devices: string[]) => subscribe(q, devices.map((device) => ({ messageId: mid, device })));
+      const left = newUnavailable(q, join(joining));
+      const joined = joining.filter((device) => !left.some((x) => x.device === device));
+      if (joined.length) q = join(joined);
+      if (joined.length) say(m.line, `${list(joined)} ${joined.length === 1 ? 'receives' : 'receive'} it.`);
+      notes.push(...left.map((x) => notSubscribed(m.line, x)));
+    }
     for (const d of receivers) if (roleOf(q, mid, d) === 'P') say(m.line, `${d} is also a receiver of it in the file. An LRU here has one role in a message.`);
     if (!publisher && !publishers.length) say(m.line, 'The file names no sender that is taken over, so its publisher stays open.');
 
@@ -761,7 +771,10 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
 
   // Nor is a table asked about whose messages are all left out for another reason.
   plan.conflicts = plan.conflicts.filter((c) => c.choice || !tableOf.get(c.key)?.every((m) => rowOf.get(m)!.state === 'out'));
-  plan.project = q;
+  // A message further down can change what one above it was judged by.
+  const { project, left } = withoutUnavailable(base, q);
+  plan.project = project;
+  plan.notes.push(...left.map((x) => notSubscribed(plan.rows.find((r) => r.kind === 'message' && r.name === x.name)?.line ?? 1, x)));
   plan.notes.sort((a, b) => a.line - b.line);
   plan.kept = frames.filter((x) => !claimed.has(x.f.id)).map((x) => `${messageById(base, x.r.messageId)?.name ?? x.r.messageId}${x.id === undefined ? '' : `, ${hex(x.id)}`}`);
   return plan;

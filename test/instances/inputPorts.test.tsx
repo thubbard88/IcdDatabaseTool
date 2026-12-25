@@ -276,7 +276,8 @@ describe('the page of the LRU', () => {
   it('puts sources that do not arrive at a port of the input in a group of their own', () => {
     page(wired(fourth(), 'CAN-C'));
     fireEvent.click(screen.getByRole('button', { name: 'Assign Air data 2' }));
-    const far = screen.getByRole('group', { name: 'Cannot be delivered as it is wired' });
+    // It cannot be chosen, as no new source is taken that does not arrive (#311).
+    const far = screen.getByRole('group', { name: 'Not available, so it cannot be chosen' });
     expect(within(far).getAllByRole('option').map((o) => o.textContent)).toEqual(expect.arrayContaining(['ADC-S.AirData_Status 1.2, on CAN-A: port CAN2 of FCC-1 is wired to CAN-C']));
     expect(within(far).queryByRole('option', { name: /ADC-R/ })).toBeNull();
   });
