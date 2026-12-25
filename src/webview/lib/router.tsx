@@ -22,6 +22,10 @@ export interface Target {
   revision?: string;
   /** AnalogChannel.id */
   channel?: string;
+  /** The box to mend among those of a frame: `field` is one of its layout. */
+  box?: string;
+  /** In a description, which has no realization: Encoding.id, or the ID of one of its frames. */
+  packing?: string;
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
@@ -46,7 +50,7 @@ export interface Target {
 }
 /** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types` and `interfaces` on Devices, `report` on Timing, `compare` on Baselines, `files` on Signal bindings and Code, `aside` and `lost` on Signal bindings, `simulation` on Code. */
 export type Show = 'new' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost';
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;

@@ -196,7 +196,8 @@ export interface ScheduleRule {
   /** Setting in which somebody may have written who transmits. */
   senderSetting: string;
   /** Where the parts usually are, for a frame that nobody has laid out. */
-  parts: { name: string; start: number; len: number; id?: boolean; data?: boolean }[];
+  /** A part that is `stated` has to say what its bits mean, in a layout that lists it. */
+  parts: { name: string; start: number; len: number; id?: boolean; data?: boolean; stated?: 'sdi' | 'ssm' }[];
 }
 
 export interface Drawing {

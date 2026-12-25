@@ -162,8 +162,8 @@ export const arinc429: CompleteEntry = {
       ];
     },
     parts: [
-      { name: 'Label', start: 0, len: 8, id: true }, { name: 'Source / destination (SDI)', start: 8, len: 2 }, { name: 'Data', ...A429_DATA, len: A429_DATA.bits, data: true },
-      { name: 'Sign / status matrix (SSM)', start: 29, len: 2 }, { name: 'Parity', start: 31, len: 1 },
+      { name: 'Label', start: 0, len: 8, id: true }, { name: 'Source / destination (SDI)', start: 8, len: 2, stated: 'sdi' }, { name: 'Data', ...A429_DATA, len: A429_DATA.bits, data: true },
+      { name: 'Sign / status matrix (SSM)', start: 29, len: 2, stated: 'ssm' }, { name: 'Parity', start: 31, len: 1 },
     ],
   },
   packing: { style: 'words', capacityBits: A429_DATA.bits },
