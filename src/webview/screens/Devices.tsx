@@ -214,7 +214,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                             <div><Go to="messages" param={m.id}>{calledWithSource(project, m)}</Go></div>
                             <div><Id>{m.id}</Id></div>
                           </th>
-                          <td><span className="mono" style={{ color: pub ? 'var(--accent)' : 'var(--warn)' }}>{pub ? 'PUB' : 'SUB'}</span></td>
+                          <td><span className="mono" style={{ color: pub ? 'var(--accent)' : 'var(--warn)' }} title={pub ? undefined : 'receives'}>{pub ? 'PUB' : <><span aria-hidden="true">R</span><span className="sr-only">receives</span></>}</span></td>
                           <td>{bus ? <Go to={busScreen(project, bus)} param={bus}>{bus}</Go> : <Go to="topology" param={m.id} target={pub ? { publisher: id } : { receiver: id }} aria-label={`${calledWithSource(project, m)} on no bus: show on Topology`}>No bus</Go>}</td>
                           <td>{bus ? rateOn(project, m.id, bus) : 'None'}</td>
                           <td>{others.length ? others.join(', ') : 'None'}</td>
