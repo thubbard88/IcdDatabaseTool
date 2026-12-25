@@ -212,7 +212,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
         return {
           ...head, ...content, typeIds: r.typeIds.map(of),
           outputs: r.outputs.map((o) => ({ ...o, id: part(o.id), definition: of(o.definition), encodings: o.encodings.map(encoding(o.definition)) })),
-          inputs: r.inputs.map((i) => ({ ...i, id: part(i.id), accepts: i.accepts.map(of) })),
+          inputs: r.inputs.map((i) => ({ ...i, id: part(i.id), accepts: i.accepts.map(of), ...(i.resolution ? { resolution: i.resolution.map((x) => ({ ...x, signalId: of(x.signalId) })) } : {}) })),
         };
       });
     }

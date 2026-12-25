@@ -107,7 +107,7 @@ export const REFERENCES: Described<InstanceDesign> = {
     revisions: {
       ...head, name: 'text', description: 'text', typeIds: type,
       outputs: { id: 'own', definition, ports: portType, encodings: { to: 'encoding', among: (x, at) => { const r = x.definitions.get((at.at(-1) as InterfaceOutput).definition); return r && ids(r.encodings); } } },
-      inputs: { id: 'own', name: 'text', accepts: definition, ports: portType },
+      inputs: { id: 'own', name: 'text', accepts: definition, ports: portType, resolution: { signalId: signal } },
     },
   },
   messages: {
@@ -139,6 +139,8 @@ export const REFERENCES: Described<InstanceDesign> = {
   devices: {
     id: 'own', uid: 'own', name: 'text', code: 'text', kept: 'text', title: 'text', subsystemId: subsystem, typeId: type, supplier: 'text', hardwarePart: 'text', softwarePart: 'text', assuranceLevel: 'text',
     power: { supply: 'text', typical: 'text', maximum: 'text', holdUp: 'text', powerUp: 'text' }, redundancy: { group: 'text', channel: 'text' }, aside: 'text',
+    // An input that the interface of now does not have is no fault: the ID is kept for when it does again.
+    strapped: { input: 'text', address: 'text' },
     sampling: { method: { to: 'sampling method', among: (x) => x.methods } },
     interfaceRevision: { to: 'interface revision', among: (x) => x.interfaces },
     ports: { id: 'own', name: 'text', aside: 'text', bus, portId: { to: 'port of the LRU type', among: (x, [d]) => { const t = x.types.get((d as { typeId?: string }).typeId ?? ''); return t && ids(t.ports); } } },

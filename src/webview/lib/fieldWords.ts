@@ -114,7 +114,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
       parts: {
         ...head, name: 'Name', description: 'Description', typeIds: 'Hardware it runs on',
         outputs: { label: 'Outputs', one: 'Output', parts: { id: 'ID', definition: 'Message', required: 'Required', ports: 'Ports it may be sent through', encodings: 'Encodings it may use', configurable: { label: 'Each LRU may set its own', choices: { address: 'ID on the bus and priority', rate: 'Rate and jitter', layout: 'Layout' } } } },
-        inputs: { label: 'Inputs', one: 'Input', parts: { id: 'ID', name: 'Name', accepts: 'Accepts', required: 'Required', ports: 'Ports it may arrive at' } },
+        inputs: { label: 'Inputs', one: 'Input', parts: { id: 'ID', name: 'Name', accepts: 'Accepts', required: 'Required', ports: 'Ports it may arrive at', minRateHz: ['Slowest rate it needs', 'Hz'], timeoutMs: ['Times out after', 'ms'], resolution: { label: 'Steps that are enough for it', one: 'Step', parts: { signalId: 'Signal', value: 'Step' } }, configurable: { label: 'Set on each unit', choices: { address: 'ID on the bus' } } } },
       },
     },
   },
@@ -152,7 +152,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
   },
   devices: {
     id: 'ID', uid: 'Permanent ID', name: 'Name', code: 'Name in requirement IDs', kept: KEPT, title: 'Title', subsystemId: 'Subsystem', typeId: 'LRU type', ports: { label: 'Ports', one: 'Port', parts: port }, interfaceRevision: 'Interface',
-    redundancy: { label: 'Redundancy group', parts: { group: 'Group', channel: 'Channel' } }, supplier: 'Supplier', hardwarePart: 'Hardware part', softwarePart: 'Software part', assuranceLevel: 'Assurance level',
+    redundancy: { label: 'Redundancy group', parts: { group: 'Group', channel: 'Channel' } }, strapped: { label: 'IDs it is strapped to', one: 'ID', parts: { input: 'Input', address: 'Strapped to' } }, supplier: 'Supplier', hardwarePart: 'Hardware part', softwarePart: 'Software part', assuranceLevel: 'Assurance level',
     power: { label: 'Power', parts: { supply: 'Supply', typical: 'Power, typical', maximum: 'Power, maximum', holdUp: 'Hold-up time', powerUp: 'Power-up to first message' } },
     sampling: { label: 'Sampling', plain: true, parts: { method: 'Sampling method', rateHz: ['Sample rate', 'Hz'] } }, diagram: { label: 'Place on the diagram', parts: place }, aside: KEPT,
   },
