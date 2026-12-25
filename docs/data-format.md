@@ -16,7 +16,7 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`interfaces/`](#interfaces) | one file for each revision of an interface: what every LRU of one kind sends and receives |
 | [`unplaced.json`](#unplacedjson) | an object: what belongs to no message. Absent when there is nothing |
 | [`buses.json`](#busesjson) | a list of buses and links |
-| [`software.json`](#softwarejson) | a list: the variable and requirement for a signal in one device |
+| [`software/`](#software) | one file for each device: the flight software variable and requirement for each signal in it |
 | [`discretes.json`](#discretesjson) | a list of discrete links |
 | [`connectors.json`](#connectorsjson) | an object: the connectors with their pins, and the connector types the project adds |
 | [`people.json`](#peoplejson) | an object: who last changed each record of a list, and when. May be absent |
@@ -26,9 +26,9 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`committed/`](#committed) | the design as last committed, in files like the ones above |
 | [`integration/`](#integration) | targets, signal bindings and configurations. No part of the design. Absent until one is entered |
 
-Older folders have other files, see [Version 4](#version-4) and [Version 3](#version-3).
+Older folders have other files, see [Version 5](#version-5), [Version 4](#version-4) and [Version 3](#version-3).
 
-In terms of the layers on the Philosophy page: the **Logical Layer**, what must be true, is in `signals.json`, in the signals of `definitions/`, and in `messages/` and `subscriptions/`. The **Physical Layer**, what is true, is in `devices/`, `buses.json`, `discretes.json` and `connectors.json`, in the realizations of `messages/` and in the frames of `definitions/`. What the software team thinks is needed, its **Requirements**, is known here only by the IDs in `software.json`, next to the variable of each signal. **Code** is generated and not stored.
+In terms of the layers on the Philosophy page: the **Logical Layer**, what must be true, is in `signals.json`, in the signals of `definitions/`, and in `messages/` and `subscriptions/`. The **Physical Layer**, what is true, is in `devices/`, `buses.json`, `discretes.json` and `connectors.json`, in the realizations of `messages/` and in the frames of `definitions/`. What the software team thinks is needed, its **Requirements**, is known here only by the IDs in `software/`, next to the variable of each signal. **Code** is generated and not stored.
 
 To get a folder to look at, run `npm run sample-data -- <folder>` in this repository, or press **Load the example project** in an empty project and save. The examples below come from it.
 
@@ -238,7 +238,7 @@ For each LRU whether it runs as software of one target, is real hardware or is o
 
 ### Interrupted saves of integration data
 
-A save that touches `integration/` writes `"format": 5` into `.icd-journal.json`, though the folder stays in format 4. The number is the journal's own, and finishing such a save converts nothing. It is there for version 0.0.25, which shares folders with later ones: that version leaves `integration/` alone when it opens and saves a folder, but if it met an interrupted save that names such files, it would set the journal aside and leave the save half done. With the 5 it refuses the folder, saying that a newer version wrote it, and leaves the journal in place. Open the folder once with the newer version, which finishes the save; 0.0.25 then opens it again.
+A save that touches `integration/` writes `"format": 5` into `.icd-journal.json`, also in a folder of format 4 as versions 0.0.26 and 0.0.27 write it. The number is the journal's own. It says nothing about the folder, whose format is in `project.json` alone, and finishing such a save converts nothing. It is there for version 0.0.25, which shares folders with later ones: that version leaves `integration/` alone when it opens and saves a folder, but if it met an interrupted save that names such files, it would set the journal aside and leave the save half done. With the 5 it refuses the folder, saying that a newer version wrote it, and leaves the journal in place. Open the folder once with the newer version, which finishes the save; 0.0.25 then opens it again.
 
 ## `project.json`
 
@@ -263,7 +263,7 @@ A save that touches `integration/` writes `"format": 5` into `.icd-journal.json`
 
 ```json
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "baselineLabel": "Baseline 2.3 + working copy",
   "baseline": "2.3",
   "nextRelease": "2.4",
@@ -1231,15 +1231,26 @@ A bus may have any settings. These are read, because the length of a frame on th
 
 The speed is `Bit rate` on CAN, CAN FD and FlexRay, `Speed` on ARINC 429 and Ethernet, and `Baud rate` on RS-422.
 
-## `software.json`
+## `software/`
 
-A list. Each entry says where one device keeps one signal, and which of its software requirements covers it. There is at most one for a device and signal, or for each source of that signal.
+One file for each device that has flight software variables, named by the ID of the device: `ICD-DEV-0004.json`. A device whose ID does not look like that has a file named `x-` and 24 digits made from the ID. The name goes by the ID, so a device that is renamed keeps its file, and variables of a device that is gone keep theirs.
 
 ```json
-[
-  { "device": "ICD-DEV-0004", "signalId": "ICD-SIG-0611", "variable": "adc_in.cas_kt", "type": "float32", "requirement": "SRS-FCC-0457", "simulation": "sim/adc1/cas_kt" }
-]
+{ "mappings": [
+{ "place": 0, "mapping": { "device": "ICD-DEV-0004", "signalId": "ICD-SIG-0611", "variable": "adc_in.cas_mps", "type": "float32", "unit": "m/s", "requirement": "SRS-FCC-0457", "simulation": "sim/adc1/cas_kt" } },
+{ "place": 1, "mapping": { "device": "ICD-DEV-0004", "signalId": "ICD-SIG-0612", "variable": "adc_in.mach", "type": "float32", "requirement": "" }, "changed": { "by": "A. Engineer", "at": "2026-01-15T09:30:00.000Z" } }
+] }
 ```
+
+Each variable has a line, sorted by signal and source, so two people who add variables to one device seldom touch the same line. Two who add them to different devices touch different files.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `place` | number | yes | Gives the order among the variables of all devices, as `place` does for [devices](#devices) |
+| `mapping` | [software mapping](#software-mapping) | yes | The variable. Its `device` has to be the one the file is named after |
+| `changed` | [last change](#last-change) | no | Who changed it last, and when. Absent in `committed/` |
+
+A software mapping says where one device keeps one signal, and which of its software requirements covers it. There is at most one for a device and signal, or for each source of that signal.
 
 ### Software mapping
 
@@ -1249,6 +1260,7 @@ A list. Each entry says where one device keeps one signal, and which of its soft
 | `signalId` | text, not empty | yes | ID of the signal |
 | `variable` | text | yes | Name of the variable. Empty while there is none |
 | `type` | text | yes | Its type in that software. Free text |
+| `unit` | text | no | What the variable is in, such as `m/s`. Without one it is in the unit of the signal. It has to be one that the unit of the signal can be converted to |
 | `requirement` | text | yes | ID of the software requirement. Empty while there is none |
 | `simulation` | text | no | Name of the signal in the simulation that stands in for the variable |
 | `subscriptionId` | text | no | ID of the [subscription](#subscription) that the variable is for, where the device receives the signal from several LRUs |
@@ -1351,7 +1363,7 @@ What was taken out of the project. An ID is never given out twice, and one that 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `ids` | object of text by ID | no | IDs of records, frames and channels that were removed, each with what it was. An entry such as `code/ICD-DEV-0009` holds the `code` of a device or bus that was removed |
-| `changed` | object of [last changes](#last-change) by record | no | Who removed a record that had a file of its own, as `devices/ICD-DEV-0009`. For a record of a list that is in [`people.json`](#peoplejson) |
+| `changed` | object of [last changes](#last-change) by record | no | Who removed a record that had a file of its own, as `devices/ICD-DEV-0009`, or a variable, as `mappings/ICD-DEV-0004|ICD-SIG-0611`. For a record of a list that is in [`people.json`](#peoplejson) |
 
 ```json
 {
@@ -1404,7 +1416,7 @@ A folder has no order that means anything. A commit comes after those it was mad
 | `rev` | text, not empty | yes | Label for people: `r` and a number, one higher than the last. Two people can both make an `r120`, so it does not identify the commit |
 | `id` | text, not empty | no | What identifies the commit. Absent on commits from before this was kept |
 | `parents` | list of text | no | IDs of the commits it was made on. Several when it is the first after two lines were combined |
-| `format` | number | no | The form that `changes` and `design` are about. 4: that of this page. 2: devices and buses are referred to by ID, and messages are as in a [design before format 4](#design). Absent on a commit from before, which names them. See [old names](#old-names) |
+| `format` | number | no | The form that `changes` and `design` are about. 4: that of this page, also in a folder of format 5, which only sorts the variables into other files. 2: devices and buses are referred to by ID, and messages are as in a [design before format 4](#design). Absent on a commit from before, which names them. See [old names](#old-names) |
 | `design` | text | no | SHA-256 of the committed design it left behind |
 | `message` | text | yes | What changed and why |
 | `author` | text | no | Who committed it: a recorded name, not proof of identity. Absent on old commits, which read "Not recorded" |
@@ -1474,7 +1486,7 @@ What `snapshot` of a baseline from before format 4 holds: the design by collecti
 | `buses` | as [`buses.json`](#busesjson) | yes | |
 | `realizations` | list of [realizations](#realization), with whole frames | yes | |
 | `roles` | object | yes | An entry for each message ID, and in it one for each device ID: `P` when the device publishes the message, `S` when it subscribes |
-| `mappings` | as [`software.json`](#softwarejson) | yes | |
+| `mappings` | list of [software mappings](#software-mapping) | yes | |
 | `discreteLinks` | as [`discretes.json`](#discretesjson) | yes | |
 | `connectors` | as in [`connectors.json`](#connectorsjson) | yes | |
 | `connectorTypes` | as in [`connectors.json`](#connectorsjson) | yes | |
@@ -1498,7 +1510,7 @@ Only in the snapshot of a baseline from before format 4. Now its [definition](#d
 
 ## `people.json`
 
-Who last changed each record of a list, and when. A record with a file of its own has this in the file, under `changed`. An object of [last changes](#last-change) by collection and key, such as `signals/ICD-SIG-0611` or `mappings/ICD-DEV-0004|ICD-SIG-0611`. A value that is not a list goes by its own name, such as `missingApprovals`. The file may be absent.
+Who last changed each record of a list, and when. A record with a file of its own has this in the file, under `changed`. An object of [last changes](#last-change) by collection and key, such as `signals/ICD-SIG-0611` or `buses/ICD-BUS-0001`. A value that is not a list goes by its own name, such as `missingApprovals`. The file may be absent.
 
 The workbench writes it on every save, and marks only what that save changed. There is one entry for each record, not a log, so the file does not grow with every save. Commits, releases and decisions hold a name of their own, in their own files and in `project.json`. The commit message being written is not marked.
 
@@ -1534,7 +1546,7 @@ A script need not write this file. When it changes a record, `content` no longer
 
 ## Format version
 
-`formatVersion`, at the top of `project.json`, is a whole number. This form is version **4**. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
+`formatVersion`, at the top of `project.json`, is a whole number. This form is version **5**. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
 
 A folder with a higher number than the extension knows is not opened, and nothing in it is written: no save, no recovery of an interrupted save, no lock file. The same goes for a number that makes no sense, and for a save that a newer version left unfinished.
 
@@ -1545,7 +1557,20 @@ The number goes up when an extension that knows only the version before would mi
 
 It stays the same for an added value that can be ignored. It also stays the same for a new choice of an existing value, such as the protocol `Analog` and the `channels` of a realization on it: version 0.0.17 and earlier report a protocol they do not know and do not open the folder, and later ones keep such a bus as it is and show it as an unknown bus type. Neither can do harm. `formatVersion` itself always stays where it is.
 
-Version 0.0.15 and earlier do not look at the number. They open a folder of version 1 or 2 if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. They do not open a folder of version 3 or 4, because `changes.json` is missing.
+Version 0.0.15 and earlier do not look at the number. They open a folder of version 1 or 2 if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. They do not open a folder of version 3 or later, because `changes.json` is missing.
+
+### Version 5
+
+Up to version 4 the flight software variables of all devices were one list, `software.json`, and who last changed one was in `people.json`. Two branches that each added a variable could stop Git at both. Now each device has a file of its own in [`software/`](#software), also in `committed/`, with who changed a variable beside it. And a variable can have a `unit`, which an older version would drop.
+
+- **Everybody who works on a project has to update at the same time.** Versions 0.0.24 to 0.0.27 refuse a folder of version 5, say that a newer version wrote it, and leave it alone. A folder of any earlier version goes to version 5 in one save, after one question. On no, nothing is written and the edits stay in the window.
+- **Merge open Git branches first, then convert.** What happens with a branch still in version 4 that is merged later depends on whether it changed a variable:
+  - It changed none: it merges as any other branch.
+  - It did: Git stops, because `software.json` or `committed/software.json` was changed on one side and is gone on the other. If that file is kept, the workbench does not open the folder, and names the file. Undo the merge (`git merge --abort`), open the older branch with this version and save it, then merge again. Git then stops at the files in `software/` and `committed/software/` that differ, at the lines that differ, as neither branch had them from the other. Never settle it with `git rm software.json`: what the branch changed is in no other file.
+- Nothing is a change to the design. The variables keep their order, so the checksum of the design is the same and approvals stand. Commits, releases and approvals are not written again, and verify as before. `format` in a commit or release stays 4, as the records in them have the same form.
+- Few files change: those of the variables, `people.json` and `project.json`. An interrupted conversion is finished, or taken back, by the next opening.
+- Unsaved edits that the editor kept from before the conversion can still be restored.
+- In a [database](database.md#units-of-flight-software-variables) nothing moves. Each variable had a row of its own before.
 
 ### Version 4
 

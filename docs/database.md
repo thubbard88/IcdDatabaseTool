@@ -173,4 +173,14 @@ After that, versions before this one do not open any project in the database. Th
 | 2 | The version after 0.0.18 | Adds the columns `name` and `code`, and the names in `routing`, `ports` and `frames`. No stored record is changed, and the rights that were given stay |
 | 3 | The version after 0.0.22 | Adds the tables `definition_revisions`, `interface_revisions` and `subscriptions`, with the rights that `messages` has, the view `published_messages`, and the columns `definition_revision` and `publisher` of `messages`. `routing`, `message_signals` and `frames` keep their columns. No stored record is changed. **From then on, older versions are shut out of every project in the database** |
 
+### Units of flight software variables
+
+A flight software variable can have a [`unit`](data-format.md#software-mapping). The tables do not change for it: `software_mappings` has it in `data`, to be read with `data ->> 'unit'`. But a version that does not know the unit would take such a variable to be in the unit of the ICD. So:
+
+- The first save of a project in which a variable, a commit or a release has such a unit asks first. On **Convert and save** the number of this one project goes from 4 to 5, and versions 0.0.27 and earlier refuse it from then on, and leave it alone. On no, nothing is written.
+- A project without such a unit stays at 4, and older versions go on opening it, as far as the tables let them.
+- The number does not go back when the unit is taken out again, as a commit or a release may hold it.
+
+### Format 4
+
 After the update, each project is brought to format 4 by its next save. There is no format 3 in a database: that one is about the files of a folder, and a commit and a release had a row each here before. Queries of your own that compare `device` or `bus` with a name have to use `device_name` or `bus_name` from then on.

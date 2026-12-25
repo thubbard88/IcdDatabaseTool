@@ -34,6 +34,8 @@ A file is made also when the ICD has gaps. They are listed in it.
 
 Records refer to each other by their permanent IDs. Names are there for people. [simulation.schema.json](simulation.schema.json) is the JSON schema.
 
+A software variable has a `unit` where it is in another unit than its signal, such as `m/s` for a signal in `kt`. Without one it is in the unit of the signal. This file does not say how to convert it: the [connection plan](connections.md) has the numbers, in `toIcd` and `fromIcd`.
+
 `formatVersion` goes up when a field is removed, renamed or changes its meaning. A new field does not change it, so ignore what you do not know.
 
 The same content and options give the same bytes with the same version of the workbench. There is no date in the file.

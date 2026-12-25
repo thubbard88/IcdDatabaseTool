@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **The project folder has a new form, format 5: everybody has to update.** The first save asks, and writes nothing on no. Each LRU has a file of its own for its flight software variables, so two Git branches that add variables to different LRUs merge. Merge open branches first. Commits, releases and approvals stay as they are. Versions 0.0.27 and earlier refuse the folder and leave it alone. See [the data format](docs/data-format.md#version-5) (#293).
+- **A flight software variable can have a unit of its own**, such as m/s where the ICD says kt. The connection plan converts it, and the requirements, the CSV file and the exports for simulation and Simulink name it where it differs. A project in a database asks before the first one, and is then closed to older versions (#293).
 - **Signal bindings can be filled in many at once** for one LRU and target: copied from a like LRU of the same interface, with a replacement of text in the paths, or suggested with the reason for each name. All are listed first, nothing that is there is changed, and one Undo takes them back (#294).
 - **Names in flight-test files.** A recorder keeps earlier names of each value, and the search finds them. Under **Manage targets** you export the catalogue of names, import it back, and test it against the channel list of a recording; `icd-workbench names export` and `names resolve` do the same (#292).
 - **Recorders.** A target that only records has its own column, is switched on in a configuration, and says for each value whether it reads the software variable or the wire, and how often. The page and the connection plan say what it records and what it cannot; that never changes whether the connections are ready (#291).

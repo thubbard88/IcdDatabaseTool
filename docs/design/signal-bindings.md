@@ -101,7 +101,7 @@ A flight software variable that names no source while its LRU has several keeps 
 
 | Record | Lives in | Checksum, approvals, Changes, commit, baseline | Saved by |
 |---|---|---|---|
-| Flight software variable, type, requirement, and the old simulation name | The design: `software.json`, as today | Yes, as today | Save, then commit |
+| Flight software variable, type, requirement, and the old simulation name | The design: a file for each LRU in `software/` | Yes, as today | Save, then commit |
 | Target, signal binding, configuration | Integration data: folder `integration/` | No | Save |
 | Configuration chosen on the page, hidden columns | View state | No | Not stored in the project |
 | Connection plan, name catalogue | Files that are exported | Name the design and the integration data by checksum | |
@@ -189,11 +189,11 @@ Two branches that bind the same value give two bindings after the merge. That is
 
 ### Flight software variable
 
-Unchanged: `{ device, signalId, variable, type, requirement, simulation?, subscriptionId? }` in `software.json`. Step 16 gives it a `unit` and a file for each LRU, as data format 5.
+`{ device, signalId, variable, type, unit?, requirement, simulation?, subscriptionId? }`, in `software/<ID of the LRU>.json`, with who changed it last beside it (step 16, data format 5). Without a `unit` it is in the unit of the ICD. A project in a database gets format 5 only once it holds such a unit, after the same question: its rows and tables do not change.
 
 ### Storage
 
-- `integration/integration.json` holds `{ "format": 1 }`. A version that knows less opens the design and shows the page as read-only with "made by a newer version". The design format stays 4.
+- `integration/integration.json` holds `{ "format": 1 }`. A version that knows less opens the design and shows the page as read-only with "made by a newer version". The design format is not raised for it.
 - PostgreSQL: one table `integration_records` (project, kind, id, data), a row for each target, configuration and binding, and one of kind `format`. It is step 4 of the tables, taken by the first save that needs it, or by Connect to Database, when a user agrees. Until then a database stays in form 3 and older versions open it. After it they refuse the whole database, so they cannot drop or overwrite the data. A format of integration data newer than known is neither read nor written, as in a folder.
 - An older version of the workbench does not know the folder and does not touch it. That is a test of step 4, not an assumption.
 - Size: 300 LRUs and four targets are at most 1,200 small files. A file for each binding would be near 100,000.
@@ -214,7 +214,7 @@ Three things meet, and they are kept apart.
 - A unit that the table does not know, on either side, is `unit-unknown`. Different quantities are `unit-incompatible`. Both are errors until the binding states a `conversion`, which then counts and is marked as stated by a person.
 - Boolean and enumeration signals have no unit and no conversion. An enumeration passes as its number.
 - The range of the signal, converted, must fit the type: `range-too-small`.
-- The flight software variable has no unit field until step 16. Until then its unit is the ICD unit, which is what today's data means.
+- The flight software variable has a `unit` since step 16. Without one it is in the ICD unit, which is what the data from before means. It has no stated `conversion`: a unit that cannot be converted has to be corrected.
 - Projects cannot add units yet. `conversion` covers the gap.
 
 ## 8. The resolver
@@ -411,15 +411,15 @@ An edit that replaces a thing moves no binding to where one of its target alread
 
 | | Change |
 |---|---|
-| Stored design | None until step 16. No migration, so nothing can be migrated twice |
+| Stored design | None until step 16, which sorts the variables into a file for each LRU. The records stay the same, and so do checksums, commits and releases |
 | Old baselines and commits | Not read differently, not written |
-| Requirement texts | None. Step 16 adds the unit to "shall store … in", only where a unit is set and differs from the ICD unit |
+| Requirement texts | None. Step 16 adds the unit to "shall store … in" and to "shall source … from", only where a unit is set and differs from the ICD unit. Without it the sender's requirement would tell software to send a value in the wrong unit |
 | Checks | The finding for LRUs with unbound flight software variables stays, under its ID |
 | CSV | A file without a `target` column is today's and means Flight software and Simulation. Fix: a column that is absent clears nothing. Rows that cannot be applied are listed with their numbers. Version 2 has a row for each binding: `lru, signal_id, signal, source, target, field, path, type, unit, requirement, alternates` |
-| Spreadsheet | The sheet Software stays, for the design. No sheet for integration data yet |
+| Spreadsheet | The sheet Software stays, for the design. It has no column for the unit, and keeps the one that is there. No sheet for integration data yet |
 | Command line | `simulation` unchanged. New: `connections`, `names export`, `names resolve` |
-| Simulink | `mappings` unchanged |
-| Simulation file | Unchanged, `formatVersion` 1 |
+| Simulink | `mappings` has a column `unit`, only in a file with a variable whose unit differs from the ICD unit. It is data: nothing generated connects or converts a variable |
+| Simulation file | A variable has a `unit`, only where one is set and differs from the ICD unit. The conversion is in the connection plan. `formatVersion` stays 1, and other files stay the same to the byte |
 | Supplier packages (#187) | Carry no variables, as today, and no bindings. An upgrade that drops an output sets its bindings aside |
 | Older versions | Open and save the design. They do not see integration data and leave it. What they remove sets bindings aside |
 | Step 16, format 5 | Asked on the next save. After it everyone updates, and open branches are merged first, as for format 4 |

@@ -201,11 +201,11 @@ If a `.icd-journal-unused-<time>.txt` stays behind, a save was interrupted and t
 
 ### Working on Git branches
 
-Each commit of the workbench, each release, and each LRU, message, definition and receiver has a file of its own, so two branches that each hold commits, or each add an LRU, merge with nothing to settle, also with the merge button of GitHub. The workbench then shows the commits of both, each version as its author left it. Two commits may have the same label; part of their ID tells them apart.
+Each commit of the workbench, each release, and each LRU, message, definition and receiver has a file of its own, and so have the flight software variables of each LRU. So two branches that each hold commits, or each add an LRU, or each add a variable to different LRUs, merge with nothing to settle, also with the merge button of GitHub. The workbench then shows the commits of both, each version as its author left it. Two commits may have the same label; part of their ID tells them apart.
 
 What a team does:
 
-1. **Update together.** This form of the folder is new (format 4). Earlier versions do not open it, and leave it alone.
+1. **Update together.** This form of the folder is new (format 5). Earlier versions do not open it, and leave it alone.
 2. **Merge the open branches first**, with the version you have. Then one person opens the project, saves, and agrees to convert it. A very large project takes a minute or more for that, once, and the editor shows how far it is. Commit that in Git and push it, and let everyone pull before they go on.
 3. Work on a branch, and commit in the workbench as well as in Git. Merge often: pull the main branch into yours before you add many records.
 4. **After every merge, open the project and look at Checks.** Git combines lines and knows nothing about the design. Two branches can each be right and together be wrong: both chose one CAN ID, or one removed a signal that the other sends. Checks reports that as an error. Nothing is repaired without you.

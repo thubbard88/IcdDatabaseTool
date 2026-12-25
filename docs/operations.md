@@ -26,12 +26,12 @@ Not verified, so not claimed:
 
 A newer version may store the data in a newer form, which older ones do not open: see [Data formats](install.md#data-formats). So everybody on a project upgrades at the same time.
 
-1. Have everybody save, and `git push` or close the workbench. Merge the open Git branches first, with the version you have: [the data format](data-format.md#version-4) says why.
+1. Have everybody save, and `git push` or close the workbench. Merge the open Git branches first, with the version you have: [the data format](data-format.md#version-5) says why.
 2. [Back up](#back-up).
 3. [Install](install.md#install) the new version on every computer, and reload the window.
 4. With a database only: one person, with the account that made the tables, runs **ICD Workbench: Connect to Database** and lets it bring the tables up to date.
 5. One person opens the project, and looks at **Checks**, **Changes** and **Baselines**. Opening does not write anything.
-6. The same person makes an edit and saves. The workbench asks, and that save writes the new form. It takes seconds, or a minute or more for a very large project. Leave the editor open until it is done. Then `git add --all .`, `git commit` and push, as most of the files are new.
+6. The same person makes an edit and saves. The workbench asks, and that save writes the new form. It takes seconds, or a minute or more for a very large project. Leave the editor open until it is done. Then `git add --all .`, `git commit` and push, as some of the files are new.
 7. Everybody else pulls, and goes on.
 
 | Written by | Format | Opened and upgraded by this version |
@@ -40,17 +40,19 @@ A newer version may store the data in a newer form, which older ones do not open
 | 0.0.15 | none | yes, with its commits and releases |
 | 0.0.16, 0.0.18 | 1 | yes, with its commits and releases |
 | 0.0.20 to 0.0.23 | 2 | yes, with its commits and releases |
+| 0.0.24 to 0.0.27 | 4 | yes, with its commits, releases and approvals, and with targets, bindings and configurations |
 
-Tried with folders that the code of 0.0.10, 0.0.12, 0.0.15, 0.0.16, 0.0.18, 0.0.20 and 0.0.22 wrote, and with the first save stopped at every file it writes or removes. Each time the next opening gave the whole old folder or the whole new one. The versions between them write the files with the same code as the one before. Versions before 0.0.10 have not been tried.
+Tried with folders that the code of 0.0.10, 0.0.12, 0.0.15, 0.0.16, 0.0.18, 0.0.20, 0.0.22, 0.0.24 and 0.0.27 wrote, and with the first save stopped at every file it writes or removes. Each time the next opening gave the whole old folder or the whole new one. The versions between them write the files with the same code as the one before. Versions before 0.0.10 have not been tried.
 
 ### What an older version does with upgraded data
 
-| Version | A folder in format 4, the present one | A folder in format 2 |
-|---|---|---|
-| 0.0.10 to 0.0.14 | Says that `messages.json` is missing, and writes nothing | Refuses it, and writes nothing |
-| **0.0.15** | Says that `messages.json` is missing, and writes nothing | **May open it, and damage it on save. Take this version off every computer** |
-| 0.0.16, 0.0.18 | Refuses it, names the format, and writes nothing | The same |
-| 0.0.20 to 0.0.23 | Refuses it, names the format, and writes nothing | Opens it |
+| Version | A folder in format 5, the present one | A folder in format 4 | A folder in format 2 |
+|---|---|---|---|
+| 0.0.10 to 0.0.14 | Says that `messages.json` is missing, and writes nothing | The same | Refuses it, and writes nothing |
+| **0.0.15** | Says that `messages.json` is missing, and writes nothing | The same | **May open it, and damage it on save. Take this version off every computer** |
+| 0.0.16, 0.0.18 | Refuses it, names the format, and writes nothing | The same | The same |
+| 0.0.20 to 0.0.23 | Refuses it, names the format, and writes nothing | The same | Opens it |
+| 0.0.24 to 0.0.27 | Refuses it, names the format, and writes nothing | Opens it | Opens it, and converts it on the next save, after asking |
 
 Versions from 0.0.15 on also write nothing when someone converts the folder while they have it open with edits. What was not saved then has to be entered again. Versions before that have not been tried in this case: close them first.
 
