@@ -56,7 +56,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
       <h3>Set for {who}</h3>
       <p className="secondary">
         {may.length ? `This changes ${revision.name} for ${who} only.` : `${who} takes every value from ${revision.name} ${revision.label}.`}
-        {refused.length > 0 && ` Its interface does not let it set its own ${list(refused.map((s) => WORD[s]))}. To permit that, change the interface, or make a new revision of it.`}
+        {refused.length > 0 && ` Its description does not let it set its own ${list(refused.map((s) => WORD[s]))}. To permit that, change the description, or make a new revision of it.`}
       </p>
       {!sent.length && <p className="warn">{who} does not send it on any bus yet.</p>}
       {sent.map((r) => {

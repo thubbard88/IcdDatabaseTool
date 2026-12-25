@@ -64,7 +64,7 @@ describe('the search over all LRUs', () => {
   it('finds by signal name, signal ID, path of any target and requirement ID', () => {
     const { p, id } = bound();
     const found = (s: string) => searchAll(p, s).map((h) => [h.what, h.where, h.col]);
-    expect(found('bench_cas')).toEqual([['Bench HIL path', 'FCC-2 from ADC-L', id]]);
+    expect(found('bench_cas')).toEqual([['Bench HIL name', 'FCC-2 from ADC-L', id]]);
     expect(found('br-1')).toEqual([['Bench HIL requirement', 'FCC-2 from ADC-L', id]]);
     expect(found('srs-7')[0]).toEqual(['Requirement', 'FCC-2 from ADC-L', 'fsw']);
     // Also where nothing is bound yet: a row of every LRU that has the signal.
@@ -86,7 +86,7 @@ describe('the search over all LRUs', () => {
     render(<ProjectProvider initial={several}><Software param="FCC-2" /></ProjectProvider>);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Unbound only' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find in all LRUs' }), { target: { value: 'zzz' } });
-    expect(screen.getByText(/Nothing matches “zzz” in any LRU\. Searched: signal names and IDs, variable paths/)).toBeTruthy();
+    expect(screen.getByText(/Nothing matches “zzz” in any LRU\. Searched: signal names and IDs, names in every target/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect((screen.getByRole('searchbox', { name: 'Find in all LRUs' }) as HTMLInputElement).value).toBe('');
     expect((screen.getByRole('checkbox', { name: 'Unbound only' }) as HTMLInputElement).checked).toBe(false);

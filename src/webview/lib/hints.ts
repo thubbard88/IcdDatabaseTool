@@ -71,7 +71,7 @@ export const HINTS = {
   },
   importCsv: {
     title: 'Import CSV',
-    text: 'Rows are matched by LRU, signal ID, source and target. A column that is not in the file changes nothing, an empty cell clears what was there, and an empty path removes the binding. What the file does not name stays.',
+    text: 'Rows are matched by LRU, signal ID, source and target. A column that is not in the file changes nothing, an empty cell clears what was there, and an empty name, which is the column path, removes the binding. What the file does not name stays.',
     more: 'You see what would change, and which rows are refused and why, before anything is applied. A file without a target column, from an earlier version, is read for flight software and simulation. Undo takes an import back.',
   },
   workingCopy: {

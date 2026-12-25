@@ -1,6 +1,8 @@
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { CatalogueToolbar } from '../components/CatalogueControls';
+import '../components/bindings/bindings.css';
+import { ChosenPaths } from '../components/bindings/ChosenPaths';
 import { EDITING } from '../components/inspector/RouteProperties';
 import { openPanel, useOwnRow } from '../components/inspector/rows';
 import { BulkRoles, ConfirmRole } from '../components/routing/EditBar';
@@ -417,6 +419,8 @@ export function Routing({ param, target }: ScreenProps) {
           )}
         </div>
       </section>
+
+      {at?.device && roleOf(project, at.messageId, at.device) === 'S' && <ChosenPaths key={cellKey({ messageId: at.messageId, device: at.device })} messageId={at.messageId} name={nameOf(at.messageId)} receiver={at.device} editing={editing} />}
 
       <section className="panel" aria-labelledby="routing-checks">
         <h2 id="routing-checks" style={{ marginBottom: 4 }}>Consistency checks</h2>

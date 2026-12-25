@@ -5,8 +5,9 @@ import { restoreQuestion } from '../src/extension/keptWords';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { addBinding, addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
-import { valuesOf } from '../src/webview/lib/bindings/follow';
+import { valuesOf, variablesAside } from '../src/webview/lib/bindings/follow';
 import { formOf, replaceSignal } from '../src/webview/lib/editSignal';
+import { plural } from '../src/webview/lib/routing';
 import { belongTo, navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -87,11 +88,11 @@ describe('messages that are no longer true', () => {
     const n = p.signalBindings!.length;
     open(p, 'ADC-1');
     act(() => now.update((x) => ({ ...x, devices: x.devices.filter((d) => d.id !== 'ADC-1') })));
-    expect(text()).toContain(`${n} signal bindings were set aside.`);
+    expect(text()).toContain(`${n} signal bindings and ${plural(variablesAside(now.project).length, 'software variable')} were set aside.`);
     act(() => now.update((x) => ({ ...x, signalBindings: x.signalBindings!.slice(1) })));
-    expect(text()).toContain(`${n - 1} signal bindings were set aside.`);
+    expect(text()).toContain(`${n - 1} signal bindings and ${plural(variablesAside(now.project).length, 'software variable')} were set aside.`);
     act(() => now.undo());
-    expect(text()).toContain(`${n} signal bindings were set aside.`);
+    expect(text()).toContain(`${n} signal bindings and ${plural(variablesAside(now.project).length, 'software variable')} were set aside.`);
   });
 });
 
@@ -125,21 +126,21 @@ describe('Move to, where nothing is offered to press', () => {
   });
 });
 
-describe('names without a value', () => {
-  it('stand under one heading, each with a sentence that says which names it holds', () => {
+describe('names that are set aside', () => {
+  it('stand in one list, those of flight software with those of targets, under a sentence that says what it is', () => {
     const { q } = replaced();
     const lost = { ...q, mappings: [...q.mappings, { device: 'ADC-1', signalId: 'ICD-SIG-9999', variable: 'was.here', type: '', requirement: '' }] };
     open(lost, 'ADC-1');
-    expect(screen.getByRole('heading', { name: 'Names without a value' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Variables without a source' }).textContent).toContain('Names of flight software and simulation, in the ICD,');
-    expect(aside().textContent).toContain('Names in the targets you added,');
+    expect(aside().textContent).toContain('Names of every LRU whose path is not in the design now.');
+    expect(within(aside()).getByText('was.here')).toBeTruthy();
+    expect(within(aside()).getByText('hil.ADC-1.0')).toBeTruthy();
   });
 });
 
 describe('a prefix typed in another column', () => {
   it('says visibly what it bound, shows a hidden column, and scrolls to the cell', async () => {
     const p = bound(sample(), []);
-    open(p, 'ADC-1');
+    open(p, 'FCC-A');
     const chip = () => within(screen.getByRole('group', { name: 'Columns' })).getByRole('button', { name: 'Bench HIL' });
     fireEvent.click(chip());
     const scrolled: Element[] = [];

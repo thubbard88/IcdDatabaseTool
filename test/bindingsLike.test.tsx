@@ -174,7 +174,7 @@ describe('on the page', () => {
     fireEvent.click(other);
     expect(panel.getByRole('alert').textContent).toContain('ADC_L_CFG');
     expect((panel.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(panel.getByLabelText('In the paths, replace'), { target: { value: '_L_' } });
+    fireEvent.change(panel.getByLabelText('In the names, replace'), { target: { value: '_L_' } });
     fireEvent.change(panel.getByLabelText('with'), { target: { value: '_C_' } });
     fireEvent.click(other);
     expect(within(panel.getByRole('table', { name: 'Bindings to make' })).getAllByRole('row')).toHaveLength(3);

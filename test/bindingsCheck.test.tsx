@@ -221,13 +221,13 @@ describe('where each finding is mended', () => {
 });
 
 describe('the preview', () => {
-  it('shows publisher, frame and receiver with what each runs as, and switches between paths', () => {
+  it('shows publisher, frame and receiver with what each runs as, and switches between receivers', () => {
     setup();
     expect(within(preview()).getByText('Choose or make a configuration.')).toBeTruthy();
     choose();
     act(() => cell('Calibrated Airspeed', 'Bench HIL').focus());
     expect(nodes()).toEqual(['Publisher · Bench HIL | ADAHRS_L_CAS | ADAHRS-L', 'CAN-A · ICD-PHY-0001-F1 | Address 0x100 · 50 Hz', 'Receiver · hardware | FCC-A · CAN1']);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Path' }), { target: { value: '1' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Receiver' }), { target: { value: '1' } });
     expect(nodes()[2]).toBe('Receiver · hardware | FCC-B · CAN1');
     act(() => cell('Static Air Temp', 'Bench HIL').focus());
     expect(nodes()[0]).toBe('Publisher · Bench HIL | Not bound | ADAHRS-L');

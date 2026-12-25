@@ -2,7 +2,7 @@ import type { Project, Signal, SignalBinding, SoftwareMapping, Target } from '..
 import { toCsv } from '../csv';
 import { deviceById, signalById } from '../lookup';
 import { mappingFor } from '../sources';
-import { atOdds, NOT_ASSIGNED, notAssignedNote, numbered, onlyPath, pathText, readMappings, setAsideNote, withVariables, type Change, type NoPath, type Refused, type VariableWrite } from '../softwareCsv';
+import { atOdds, NOT_ASSIGNED, notAssignedNote, numbered, onlyPath, pathForFile, readMappings, setAsideNote, withVariables, type Change, type NoPath, type Refused, type VariableWrite } from '../softwareCsv';
 import { bindingsAt, signalBindingsOf, valueOf } from './bound';
 import { allTargets, isBuiltIn, BUILT_IN_TARGETS } from './data';
 import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from './edit';
@@ -242,12 +242,12 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     if (frame) {
       const fit = paths.filter((x) => x.frameId === frame && (!port || isPort(x, port)));
       if (fit.length === 1) return onPath(fit[0]);
-      if (fit.length) return `${signalId} comes in the frame ${frame} at several ports. Say which: ${fit.map(pathText).join(' or ')}.`;
+      if (fit.length) return `${signalId} comes in the frame ${frame} at several ports. Say which: ${fit.map(pathForFile).join(' or ')}.`;
       const aside = off.find((x) => x.frameId === frame && (x.port ?? '') === port && sourceOk(x.subscriptionId));
       if (aside) return offPath(aside);
       // A name whose path is gone, as a file from another copy of the project has it.
       if (/^ICD-PHY-\d+-[FA]\d+$/.test(frame) && !source === !port) return made({ frameId: frame, ...(port ? { port } : {}) });
-      return `${at.id} has no path of ${signalId} in the frame ${frame}${port ? ` at the port ${port}` : ''}${source ? ` from ${source}` : ''}. ${paths.length ? `Its paths: ${paths.map(pathText).join(' or ')}.` : 'It has no path there.'}`;
+      return `${at.id} has no path of ${signalId} in the frame ${frame}${port ? ` at the port ${port}` : ''}${source ? ` from ${source}` : ''}. ${paths.length ? `Its paths: ${paths.map(pathForFile).join(' or ')}.` : 'It has no path there.'}`;
     }
 
     // A name from before, which goes out with no path and no mark, comes back as it is.

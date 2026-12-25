@@ -6,7 +6,7 @@ import { Shell } from '../src/webview/App';
 import { lruGuide } from '../src/webview/lib/addLruSession';
 import { endDraft } from '../src/webview/lib/addSignalSession';
 import { addBinding, addTarget } from '../src/webview/lib/bindings/edit';
-import { asideOf, bindingEffect, carried, setAside, valuesOf } from '../src/webview/lib/bindings/follow';
+import { asideOf, bindingEffect, carried, setAside, valuesOf, variablesAside } from '../src/webview/lib/bindings/follow';
 import { handOver, unsubscribe } from '../src/webview/lib/designEdits';
 import { addToMessage } from '../src/webview/lib/editMessage';
 import { replaceSignal, formOf } from '../src/webview/lib/editSignal';
@@ -120,7 +120,7 @@ describe('deleting a frame', () => {
     expect(lost.length).toBeGreaterThan(0);
     expect(said.join(' ')).toMatch(/\d+ signal bindings in 2 targets will be set aside: .*They are kept\./);
     go('software', 'FCC-A');
-    expect(aside().textContent).toContain(`The frame is gone, or no longer carries the signal (${lost.length})`);
+    expect(aside().textContent).toContain(`The frame is gone, or no longer carries the signal (${lost.length + variablesAside(now.project).filter((x) => x.reason === 'frame-gone').length})`);
     for (let i = 0; i < had; i += 1) act(() => now.undo());
     expect(now.project).toBe(p);
     expect(setAside(now.project)).toEqual([]);
@@ -215,6 +215,17 @@ describe('giving an input another source', () => {
     act(() => now.undo());
     expect(setAside(now.project)).toEqual([]);
   });
+
+  it('that takes a source off counts at once, and says afterwards how many it set aside', () => {
+    open(bound(redundantExample(), ['FCC-1', 'FCC-2']), 'devices', 'FCC-1');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Take .* off$/ })[0]);
+    expect(setAside(now.project)).toHaveLength(6);
+    expect(text()).toMatch(/3 [a-z ]+ were set aside: /);
+    expect(text()).toMatch(/3 software variables were set aside: air_1\.\S+ of FCC-1, .*\. They are kept\./);
+    expect(screen.getByRole('link', { name: 'Set aside' })).toBeTruthy();
+    act(() => now.undo());
+    expect(screen.queryByRole('link', { name: 'Set aside' })).toBeNull();
+  });
 });
 
 describe('a subscription that is removed', () => {
@@ -228,7 +239,7 @@ describe('a subscription that is removed', () => {
     expect(gone).toHaveLength(6);
     expect(gone.every((x) => x.binding.subscriptionId === first.id && (x.reason === 'taken'))).toBe(true);
     open(q, 'software', 'FCC-2');
-    expect(within(aside()).getByRole('heading', { name: 'Another binding is in its place (6)' })).toBeTruthy();
+    expect(within(aside()).getByRole('heading', { name: `Another name is in its place (${6 + variablesAside(q).length})` })).toBeTruthy();
   });
 
   it('offers the other source by name, and chooses none', () => {

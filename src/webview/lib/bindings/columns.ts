@@ -1,9 +1,12 @@
-import type { Project, SignalBinding, Target } from '../../model/types';
+import type { Project, SignalBinding, SoftwareMapping, Target } from '../../model/types';
 import { bindingsOf, valueOf } from './bound';
 import { allTargets, BUILT_IN_TARGETS } from './data';
 import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding, type Edited } from './edit';
 import type { Bound, Kind } from './resolve/convert';
-import { withMapping, type MappingField, type ValueRow } from './rows';
+import { portWithId } from './fixPaths';
+import { placeRecords } from './paths';
+import { isNoPath, withMapping, type MappingField, type PathRow, type ValueRow } from './rows';
+import { isBinding, waitingAt } from './waiting';
 
 /** The targets of Signal bindings, as columns: what each is called, and how a cell of it is read and written. */
 
@@ -40,10 +43,25 @@ export interface Column {
   bound: (p: Project, row: ValueRow) => { bound: Bound; kind: Kind; count: number } | undefined;
 }
 
+/** Why nothing is entered. The page has the way to where a path is made beside it. */
+export const NO_PATH = 'Nothing carries this signal here yet, so there is no path that a name could be for.';
+const SEVERAL = 'This signal has several paths, and it is not said which one the name is for. Enter it in the row of its path.';
+
 const ofMapping = {
   read: (_: Project, row: ValueRow, field: string) => row.mapping?.[field as MappingField] ?? '',
-  write: (p: Project, row: ValueRow, field: string, value: string): Written => ({ project: withMapping(p, row, field as MappingField, field === 'unit' ? value.trim() : value) }),
+  write: (p: Project, row: ValueRow, field: string, value: string): Written => {
+    if (isNoPath(row)) return { refused: NO_PATH };
+    const text = field === 'unit' ? value.trim() : value;
+    const project = withMapping(p, row, field as MappingField, text);
+    return project === p && text !== '' && text !== ofMapping.read(p, row, field) ? { refused: SEVERAL } : { project };
+  },
 };
+/** All variables of a path, the one that is shown first. Several only after a Git merge, or where an old one says no path. */
+export function mappingsOf(p: Project, row: ValueRow): SoftwareMapping[] {
+  const { mapping, path } = row;
+  if (!mapping) return [];
+  return [mapping, ...(path ? placeRecords(p, p.mappings).on.get(path.key) ?? [] : []).filter((m) => m !== mapping)];
+}
 
 const [FSW, SIM] = BUILT_IN_TARGETS;
 
@@ -53,7 +71,10 @@ export const FLIGHT_SOFTWARE: Column = {
   details: ['type', 'unit', 'requirement'],
   shown: () => true,
   ...ofMapping,
-  bound: (_, { mapping: m }) => (m?.variable ? { bound: { path: m.variable, type: m.type, unit: m.unit }, kind: 'flight', count: 1 } : undefined),
+  bound: (p, row) => {
+    const m = row.mapping;
+    return m?.variable ? { bound: { path: m.variable, type: m.type, unit: m.unit }, kind: 'flight', count: mappingsOf(p, row).length } : undefined;
+  },
 };
 
 export const SIMULATION: Column = {
@@ -67,17 +88,35 @@ export const SIMULATION: Column = {
 
 const written = (r: Edited): Written => (r.refused === undefined ? { project: r.project } : { refused: r.refused });
 
-/** One field of the binding a target has for a value. An empty path removes the binding; Undo brings it back. */
+/** The bindings that a target has for a row: those of its path, or where nothing carries the value, those that wait. */
+export const bindingsHere = (p: Project, target: string, row: ValueRow): SignalBinding[] =>
+  (isNoPath(row) ? waitingAt(p, (row as PathRow).value).flatMap((x) => (isBinding(x.record) && x.record.target === target ? [x.record] : [])) : bindingsOf(p, target, row));
+
+/** What a binding says of where it belongs, and the project in which its port has an ID. */
+function placed(p: Project, row: ValueRow): { project: Project; at: Partial<SignalBinding> } {
+  if (!row.path) return { project: p, at: {} };
+  const { project, port } = portWithId(p, row.path.device, row.path.port);
+  return { project, at: { frameId: row.path.frameId, port, unassigned: undefined, via: undefined } };
+}
+/** Fields of the binding of a row. Every edit of it says its path, also where it said none before. */
+export function changeHere(p: Project, row: ValueRow, id: string, patch: Partial<SignalBinding>): Edited {
+  const { project, at } = placed(p, row);
+  return changeBinding(project, id, { ...at, ...patch });
+}
+
+/** One field of the binding a target has for a row. An empty path removes the binding; Undo brings it back. */
 function withBinding(p: Project, target: string, row: ValueRow, field: string, value: string): Written {
+  if (isNoPath(row)) return { refused: NO_PATH };
   const had = bindingsOf(p, target, row)[0];
   const text = field === 'path' ? (value.trim() ? value : '') : value.trim();
   if (!had) {
     if (!text) return { project: p };
-    const first: Omit<SignalBinding, 'id'> = { target, ...valueOf(p, row), path: '', ...(isObserver(p, target) ? OBSERVED : {}) };
-    return written(addBinding(p, { ...first, ...patchOf(first, field, text) }));
+    const { project, at } = placed(p, row);
+    const first: Omit<SignalBinding, 'id'> = { target, ...valueOf(p, row), ...at, path: '', ...(isObserver(p, target) ? OBSERVED : {}) };
+    return written(addBinding(project, { ...first, ...patchOf(first, field, text) }));
   }
   if (field === 'path' && !text) return written(removeBinding(p, had.id));
-  return written(changeBinding(p, had.id, patchOf(had, field, text)));
+  return written(changeHere(p, row, had.id, patchOf(had, field, text)));
 }
 
 function patchOf(had: Omit<SignalBinding, 'id'>, field: string, text: string): Partial<SignalBinding> {
@@ -88,17 +127,17 @@ function patchOf(had: Omit<SignalBinding, 'id'>, field: string, text: string): P
 
 const targetColumn = (t: Target): Column => ({
   key: t.id, target: t.id, prefix: t.key ?? '', name: t.name ?? t.id, apart: true, needed: false,
-  fields: [{ key: 'path', label: 'Path' }, { key: 'type', label: 'Type' }, { key: 'unit', label: 'Unit' }, { key: 'requirement', label: 'Requirement' }, { key: 'note', label: 'Note' }],
+  fields: [{ key: 'path', label: 'Name' }, { key: 'type', label: 'Type' }, { key: 'unit', label: 'Unit' }, { key: 'requirement', label: 'Requirement' }, { key: 'note', label: 'Note' }],
   details: ['type', 'unit'],
   shown: () => true,
   read: (p, row, field) => {
-    const b = bindingsOf(p, t.id, row)[0];
+    const b = bindingsHere(p, t.id, row)[0];
     if (field === 'scale' || field === 'offset') return String(b?.conversion?.[field] ?? '');
     return (b?.[field as 'path' | 'type' | 'unit' | 'requirement' | 'note']) ?? '';
   },
   write: (p, row, field, value) => withBinding(p, t.id, row, field, value),
   bound: (p, row) => {
-    const all = bindingsOf(p, t.id, row);
+    const all = bindingsHere(p, t.id, row);
     return all[0] && { bound: all[0], kind: 'binding', count: all.length };
   },
 });
