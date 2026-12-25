@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Installing and wiring take one pass.** A port can get **New bus for this port** while you install, receivers you tick get their free port wired, and what a wired port is described to send goes on the bus unless you untick it (#370).
 - **Messages that say where to make a change name a page that can make it.** Several sent you to Routing, or to the LRU catalogue, for what is now changed on Messages, on the LRU or on Analog I/O. **Installed LRUs** has one name everywhere, a place is written “on CAN-A at CAN1” everywhere, and **Connect ports** of an analog link opens Analog I/O.
 - **Describe an LRU first.** An interface is now built in four steps: describe the LRU, install and connect it, subscribe, analyse. The first needs only the specification: no bus, no installed LRU and no receiver. Begin with **Describe an LRU** on the first page. **Use an existing description** and **Start with a signal** are beside it, and **Philosophy** shows the four steps with the screen of each (#307).
 - **The screens follow the steps**, in six workspaces: **Descriptions**, **Aircraft**, **Catalogue**, **Analysis**, **Software** and **Release**. "LRU types" and "Interfaces" are now one LRU description, and buses and connectors are one screen, **Connections**. Old addresses of screens still open the right place (#307).
