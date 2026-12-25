@@ -6,6 +6,7 @@ import type { Answer, BusView } from '../src/webview/lib/protocols';
 import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Frame, Project } from '../src/webview/model/types';
+import { inWords } from './formatAnswers';
 import { protocolAnswers } from './protocolAnswers';
 import before from './protocolAnswers.json';
 
@@ -21,7 +22,7 @@ describe('the protocols there were before the registry', () => {
   const HINT = 'Enter Classic CAN 2.0. CAN FD is a protocol of its own, so add a CAN FD bus for it.';
   const now = JSON.parse(JSON.stringify(protocolAnswers()).replaceAll(HINT, 'Enter Classic CAN 2.0 or CAN FD.').replaceAll('"code":"NEW-1",', '').replaceAll(',"code":"NEW-1"', '')) as Record<string, unknown>;
   it('are asked everything that was recorded', () => { expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort()); });
-  it.each(Object.keys(before))('give the same answers: %s', (part) => { expect([now[part]].flat()).toEqual((before as Record<string, unknown>)[part]); });
+  it.each(Object.keys(before))('give the same answers: %s', (part) => { expect([now[part]].flat()).toEqual((JSON.parse(inWords(JSON.stringify(before))) as Record<string, unknown>)[part]); });
   it('a discrete link has nothing to say, which is not the same as unknown', () => {
     const bus = busOf(sampleProject(), 'DISC-J4');
     for (const a of [registry.wireParts(bus, frame(5)), registry.loadOf(bus, []), registry.payloadLimit(bus), registry.addressProblem(bus, '1'), registry.packing(bus), registry.emptyLayout(bus, 1), registry.assumption(bus), registry.delayRule('Discrete')]) {
@@ -72,7 +73,7 @@ describe('a protocol the registry does not know, or knows only by name', () => {
     ['addressWords', () => registry.addressWords(bus).noun, 'frame ID'], ['frameId', () => registry.frameId(bus, f), { text: '0x1', name: undefined }], ['addressChange', () => registry.addressChange(bus, f, ' 7 '), { address: '7' }],
     ['addressesClash', () => [registry.addressesClash(bus, 'a', 'a'), registry.addressesClash(bus, 'a', 'b')], [true, false]], ['addressCode', () => registry.addressCode(bus, '7'), '7'], ['addressNormal', () => registry.addressNormal(bus, ' 7 '), '7'],
     ['payloadProblem', () => registry.payloadProblem(bus, 9000), undefined], ['wireBits', () => registry.wireBits(bus, f), NaN], ['sendMs', () => registry.sendMs(bus, [f]), NaN], ['loadText', () => registry.loadText('Made up'), undefined],
-    ['packingStyle', () => registry.packingStyle(bus), undefined], ['wholeWords', () => registry.wholeWords(bus), false], ['ownConvention', () => registry.ownConvention(bus, {} as never), undefined],
+    ['packingStyle', () => registry.packingStyle(bus), undefined], ['wholeWords', () => registry.wholeWords(bus), false], ['scheduleRule', () => registry.valueOf(registry.scheduleRule('Made up')), undefined], ['ownConvention', () => registry.ownConvention(bus, {} as never), undefined],
     ['portFits', () => [registry.portFits('Made up', { protocol: 'Made up' }), registry.portFits('Made up', { protocol: 'CAN' })], [true, false]],
     ['busProtocols', () => registry.busProtocols().includes('Made up'), false],
   ];

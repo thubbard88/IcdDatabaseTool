@@ -12,7 +12,7 @@ import { parsePercent } from './read';
 import { rs422 } from './rs422';
 import {
   known, none, unassessed, type AddressRule, type Answer, type BusView, type CompleteEntry, type Defaults, type DelayRule, type Drawing, type FrameId, type FrameView, type Load,
-  type LoadText, type PackingRule, type PayloadRule, type PortRule, type ProtocolEntry, type Rules, type SettingHelp, type WirePart,
+  type LoadText, type PackingRule, type PayloadRule, type PortRule, type ProtocolEntry, type Rules, type ScheduleRule, type SettingHelp, type WirePart,
 } from './types';
 
 export * from './types';
@@ -76,7 +76,7 @@ export const busProtocols = (): string[] => all().filter((e) => e.defaults).map(
 const TELLS: Record<keyof Rules, string> = {
   screen: 'where its buses are edited', carries: 'what it carries', defaults: 'what a new bus starts with', kind: 'how a bus is described', conflict: 'which settings contradict each other',
   address: 'how frames are addressed', payload: 'how much a frame carries', wire: 'how long a frame takes', load: 'how load is counted', loadText: 'how load is described', delay: 'in which order frames are sent',
-  assumption: 'what its figures assume', singleTransmitter: 'how many LRUs may transmit', packing: 'how signals are packed', drawing: 'how a frame is drawn', ports: 'which ports fit',
+  assumption: 'what its figures assume', singleTransmitter: 'how many LRUs may transmit', packing: 'how signals are packed', drawing: 'how a frame is drawn', schedule: 'how its frames are listed', ports: 'which ports fit',
 };
 
 /** One rule of a protocol. A key that is missing is unassessed; one set to undefined has nothing to say. */
@@ -259,6 +259,8 @@ export const loadOf = (bus: BusView, frames: Frame[]): Answer<Load> => then(rule
   }
   return known({ pct: secondsOf(parts) * 100, bitsPerSecond: bitsOf(parts), framesPerSecond });
 }));
+/** How the frames of a bus are listed one by one, where its protocol does so. */
+export const scheduleRule = (protocol: string): Answer<ScheduleRule> => rule(protocol, 'schedule');
 export const loadText = (protocol: string): LoadText | undefined => valueOf(rule(protocol, 'loadText'));
 
 /** What the load and delay figures take for granted. */

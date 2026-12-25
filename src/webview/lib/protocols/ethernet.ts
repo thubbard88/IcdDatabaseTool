@@ -100,6 +100,7 @@ export const ethernet: CompleteEntry = {
   delay: orderNotRecorded('Ethernet has no priority between frames unless switches are set up for it (VLAN priority, 0 to 7, highest first). That is not modelled here, so there is no priority to set.'),
   assumption,
   singleTransmitter: false,
+  schedule: undefined,
   packing: { style: 'bytes' },
   drawing: { layout },
   ports: {},

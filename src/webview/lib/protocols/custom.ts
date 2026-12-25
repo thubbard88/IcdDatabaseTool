@@ -124,6 +124,7 @@ export function entryOf(type: BusType, protocol: (name: string) => ProtocolEntry
     loadText: { row: sizeText, total: (bus, l) => `${kbit(l.bitsPerSecond)} of ${kbit(bus.bitRate!)} kbit/s, with ${type.overheadBits} overhead bits a frame` },
     assumption: () => `Assumes ${type.overheadBits} bits of overhead a frame and ${type.bitsPerByte} bits for each payload byte, as the bus type says.`,
     singleTransmitter: type.base === 'single-sender',
+    schedule: undefined,
     packing: { style: 'bits', note: `The bus type ${name} sets no byte order, so this proposal uses little-endian, with bit 0 the least significant bit of byte 0. Confirm it with every unit.` },
     drawing: { layout: bitLayout, orderOpen: true },
     ports: {},

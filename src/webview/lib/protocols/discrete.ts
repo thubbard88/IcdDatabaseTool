@@ -16,6 +16,7 @@ export const discrete: CompleteEntry = {
   delay: undefined,
   assumption: undefined,
   singleTransmitter: false,
+  schedule: undefined,
   packing: undefined,
   drawing: undefined,
   ports: {},
