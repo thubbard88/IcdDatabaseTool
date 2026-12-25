@@ -24,6 +24,7 @@ import { IMPORT_SHEETS } from '../lib/sheets/session';
 import { useProject } from '../model/store';
 import { useUnapplied } from '../components/Unapplied';
 import { UntilChecked } from '../components/UntilChecked';
+import { localDay } from '../lib/day';
 
 export function Baselines(props: ScreenProps) {
   if (props.param === FILES) return <Files />;
@@ -168,7 +169,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                   <div key={b.label}>
                     <dt>{b.label}</dt>
                     <dd>
-                      <span className={b.state === 'Released' ? 'ok' : undefined}>{b.state}, {b.date?.slice(0, 10) ?? 'date not recorded'}</span>
+                      <span className={b.state === 'Released' ? 'ok' : undefined}>{b.state}, {b.date ? localDay(b.date) : 'date not recorded'}</span>
                       {b.id && <div className="mono muted" style={{ overflowWrap: 'anywhere' }}>{b.id}</div>}
                       <div className="muted">Released by: {b.actor || NOT_RECORDED}</div>
                       {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} {b.validation.accepted === undefined ? 'warnings' : `open warnings, ${b.validation.accepted} accepted`}, {b.validation.unassessed ?? 0} not assessed</div>}
@@ -180,7 +181,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                           </ul>
                         </details>
                       )}
-                      {b.approvals?.given.map((a) => <div key={a.role} className="muted">{a.role}: {a.name} {NOT_VERIFIED}, {a.date.slice(0, 10)}</div>)}
+                      {b.approvals?.given.map((a) => <div key={a.role} className="muted">{a.role}: {a.name} {NOT_VERIFIED}, {localDay(a.date)}</div>)}
                       {!!b.approvals?.missing.length && <div className="warn">Released without {list(b.approvals.missing)}</div>}
                       {!b.snapshot && <div className="muted">Content not kept</div>}
                     </dd>

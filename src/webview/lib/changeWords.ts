@@ -4,6 +4,7 @@ import { diff, type Change } from './diff';
 import { FIELDS, wordsAlong, type Table } from './fieldWords';
 import type { DefinitionRevision, InstanceDesign, InterfaceRevision, PublishedMessage, Subscription, Transmission } from './instances/types';
 import { inputsOf } from './instances/values';
+import { localDay } from './day';
 
 /**
  * Stored changes in the words of whoever made them. Nothing here is stored: a row says which stored changes are behind
@@ -289,7 +290,7 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
           if (base && c.after !== undefined) revisionRows(collection, id, r, [c], contrast(base, r));
         } else if (known && (inside[0] === 'state' || inside[0] === 'released')) {
           const cs = [...at(collection, id, 'revisions', revision, 'state'), ...rest.filter((x) => overlap([collection, id, 'revisions', revision, 'released'], x.path) && x.path.length > 4)];
-          const state = (s: Side) => { const r = s.revisions.get(revision)?.r; return r && (r.released ? `released by ${r.released.by}, ${r.released.date.slice(0, 10)}` : r.state); };
+          const state = (s: Side) => { const r = s.revisions.get(revision)?.r; return r && (r.released ? `released by ${r.released.by}, ${localDay(r.released.date)}` : r.state); };
           take(cs, { collection, id, shared: true, field: `${known.r.label} · state`, change: valued([collection, id, 'revisions', revision, 'state'], state(was), state(is)) });
         } else if (known) revisionRows(collection, id, known.r, [c], [{ ...c, path: inside }]);
         else take([c], asIs(c));

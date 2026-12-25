@@ -32,6 +32,7 @@
 - **A wrong value in “ID on the bus” is no longer dropped without a word** when you leave the page. You are asked whether to discard it.
 - **An applied draft is no longer announced as a draft in other projects.** It is finished once its page is left, by Close or by the menu.
 - **A project with nothing in it opens on Philosophy**, where the ways to start are, and not on the screen of the project before.
+- **Dates of releases, approvals, accepted warnings, commits and saves are shown in your time zone**, not in UTC. They are stored in UTC as before. Reports from the command line and from a release still give UTC, and say so.
 
 ## 0.0.25
 

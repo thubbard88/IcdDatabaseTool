@@ -13,11 +13,12 @@ import { Ask } from '../logical/Ask';
 import { NameField, useYourName } from '../YourName';
 import './instances.css';
 import { useUnapplied } from '../Unapplied';
+import { localDay } from '../../lib/day';
 
 /** Working or released, by whom and when. */
 export function RevisionState({ revision: r }: { revision: AnyRevision }) {
   return r.state === 'working' ? <span className="warn">Working</span>
-    : <><span className="ok">Released</span>{r.released && <span className="muted"> by {r.released.by}, {r.released.date.slice(0, 10)}</span>}</>;
+    : <><span className="ok">Released</span>{r.released && <span className="muted"> by {r.released.by}, {localDay(r.released.date)}</span>}</>;
 }
 
 /** Why something was not done. */
