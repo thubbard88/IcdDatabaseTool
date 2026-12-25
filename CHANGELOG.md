@@ -10,6 +10,7 @@
 - **A very large project opens and saves faster again**: with 10,000 signals, in about half the time (#303).
 - **Philosophy** shows the signal setup workflow and the hardware decision, and says that sharing a bus does not make an LRU a receiver (#305).
 - **The page of a signal reads in order**: what it is, how it is sent and received, its **Signal bindings**, then the delay, with where each part of it is entered. **Transmission** is now **Transmission Time**. The table **Software variables** and **Map variables** are gone: names are set on Signal bindings (#306).
+- **An exported spreadsheet read straight back changes nothing**: a boolean without a range in words was a conflict, "differs in Range". **Import and export** no longer says that the software CSV is read without a preview.
 
 ## 0.0.28
 
