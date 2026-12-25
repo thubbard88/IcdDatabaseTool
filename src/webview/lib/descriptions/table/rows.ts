@@ -44,7 +44,7 @@ export interface TableRow {
 }
 
 /** What one frame of the table has in common, shown above it. */
-export interface TableSettings { bytes: string; byteOrder: 'little' | 'big'; message: MessagePick }
+export interface TableSettings { bytes: string; message: MessagePick }
 
 const protocolFrames = (p: Project, d: InstanceDesign, definition: string, encodings: string[], protocol: string): EncodingFrame[] => {
   const m = definitionRevision(d, definition);
@@ -317,7 +317,7 @@ export function enterRows(p: Project, d: InstanceDesign, place: Place, rows: Tab
       if (uneven) { tell(uneven.row.key, 'rate', `Frame ${head.cells.address} has one rate. The first row says ${head.cells.rate || 'none'}.`); continue; }
       got = enterFrame(project, design, at, {
         address: head.cells.address ?? '', rate: head.cells.rate ?? '', bytes: settings.bytes,
-        byteOrder: settings.byteOrder, message: pick,
+        byteOrder: 'little', message: pick,
         rows: group.map(({ row, cells }) => ({ signal: pickOf(row, cells), start: cells.start ?? '', width: cells.width ?? '', raw: signedRaw(row, cells), scale: cells.scale ?? '', offset: cells.offset ?? '' })),
       }, newId);
       for (const [field, text] of Object.entries(got.problems)) {

@@ -28,7 +28,7 @@ function tenOnCan(): Project {
   const d = designOfStored(kept(p));
   const at = { type: TYPE, port: TYPE.ports[0] };
   const rows: TableRow[] = NAMES.map((name, i) => ({ key: name, output: '', signalId: '', kind: 'add', given: { type: 'float', name, unit: 'kg', min: '0', max: '1000', scale: '0.5', rate: '10', address: `0x10${Math.floor(i / 4)}` } }));
-  const got = enterRows(p, d, at, rows, fill(p, d, at, rows, {}, () => true), { bytes: '8', byteOrder: 'little', message: { output: '', name: 'Fuel_status', subsystem: '+', newSubsystem: 'Fuel' } }, () => true, (kind, within) => `${within ? `${within}-` : 'ICD-'}${kind}-${++made}`);
+  const got = enterRows(p, d, at, rows, fill(p, d, at, rows, {}, () => true), { bytes: '8', message: { output: '', name: 'Fuel_status', subsystem: '+', newSubsystem: 'Fuel' } }, () => true, (kind, within) => `${within ? `${within}-` : 'ICD-'}${kind}-${++made}`);
   expect(got.problems).toEqual({});
   return projectWith(p, got.result.design);
 }
@@ -113,7 +113,7 @@ describe('J4 the other way round', () => {
     const d0 = designOfStored(kept(p0));
     const at = { type: TYPE, port: TYPE.ports[1] };
     const words: TableRow[] = NAMES.map((name, i) => ({ key: name, output: '', signalId: '', kind: 'add', given: { type: 'float', name, unit: 'kg', min: '-1000', max: '1000', scale: '0.5', rate: '10', label: (0o201 + i).toString(8) } }));
-    const got = enterRows(p0, d0, at, words, fill(p0, d0, at, words, {}, () => true), { bytes: '8', byteOrder: 'little', message: { output: '', name: 'Fuel_status', subsystem: '+', newSubsystem: 'Fuel' } }, () => true, (kind, within) => `${within ? `${within}-` : 'ICD-'}${kind}-${++made}`);
+    const got = enterRows(p0, d0, at, words, fill(p0, d0, at, words, {}, () => true), { bytes: '8', message: { output: '', name: 'Fuel_status', subsystem: '+', newSubsystem: 'Fuel' } }, () => true, (kind, within) => `${within ? `${within}-` : 'ICD-'}${kind}-${++made}`);
     expect(got.problems).toEqual({});
     open(projectWith(p0, got.result.design));
     const before = design();

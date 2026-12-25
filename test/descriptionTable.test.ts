@@ -19,7 +19,7 @@ const TYPE: DeviceType = { id: 'T-1', name: 'Air data computer', ports: [{ id: '
 const ids = trialIds();
 const port = (id: string) => TYPE.ports.find((x) => x.id === id)!;
 const message = { output: '', name: 'Air_data', subsystem: '+', newSubsystem: 'Air' };
-const settings: TableSettings = { bytes: '8', byteOrder: 'little', message };
+const settings: TableSettings = { bytes: '8', message };
 
 /** A description that sends two numbers and a flag on CAN, entered by the single forms. */
 function onCan(): { p: Project; d: InstanceDesign; revisionId: string } {

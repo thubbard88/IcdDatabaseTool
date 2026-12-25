@@ -1,6 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { created, takesWords, type Place } from '../../../lib/descriptions/entry';
-import { asksByteOrder } from '../../../lib/descriptions/frameEntry';
 import { countsFrom, hasBits, kinds, pastedRows, readPaste, type Kind } from '../../../lib/descriptions/table/paste';
 import { enterRows, fill, fromOtherPorts, rowsEdit, typeOfCell, type Cells, type Col, type TableRow, type TableSettings } from '../../../lib/descriptions/table/rows';
 import { NEW_SUBSYSTEM } from '../../../lib/editMessage';
@@ -53,7 +52,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
   const [settings, setSettings] = useState<TableSettings>(() => {
     const first = firstMessage({ view, place });
     const output = first.output || outputs.find((o) => o.ports.includes(place.port.id))?.id || outputs[0]?.id || '';
-    return { bytes: '8', byteOrder: 'little', message: { ...first, output, name: nameFrom(place.type.name) } };
+    return { bytes: '8', message: { ...first, output, name: nameFrom(place.type.name) } };
   });
   const elsewhere = useMemo(() => (revision ? fromOtherPorts(project, d, revision, place.port) : []), [project, d, revision, place.port]);
   const read = useMemo(() => {
@@ -163,12 +162,9 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
               <select value={from} onChange={(e) => setCounted(e.target.value === '0' ? 0 : 1)}><option value={0}>Bit 0</option><option value={1}>Bit 1</option></select>
             </label>
           )}
-          {!words && rows.length > 0 && <>
+          {!words && rows.length > 0 && (
             <label className="field"><span>Frame length (bytes)</span><input style={{ width: '6ch' }} value={settings.bytes} onChange={(e) => setSettings({ ...settings, bytes: e.target.value })} /></label>
-            {asksByteOrder(place.port) && <label className="field"><span>Byte order</span>
-              <select value={settings.byteOrder} onChange={(e) => setSettings({ ...settings, byteOrder: e.target.value as TableSettings['byteOrder'] })}><option value="little">Little-endian</option><option value="big">Big-endian</option></select>
-            </label>}
-          </>}
+          )}
           {(fresh || newMessage) && <>
             <label className="field"><span>New signals go into</span>
               <select value={settings.message.output} onChange={(e) => message({ output: e.target.value })}>

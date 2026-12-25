@@ -16,7 +16,7 @@ import type { DeviceType, Frame, Project } from '../src/webview/model/types';
 /* What the table of a port proposes is right on the wire, and what is pasted is never replaced by a proposal (#370). */
 
 const TYPE: DeviceType = { id: 'T-1', name: 'Air data computer', ports: [{ id: 'CAN1', protocol: 'CAN', direction: 'Transmit' }, { id: 'A1', protocol: 'ARINC 429', direction: 'Transmit' }] };
-const settings: TableSettings = { bytes: '8', byteOrder: 'little', message: { output: '', name: 'Air_data', subsystem: '+', newSubsystem: 'Air' } };
+const settings: TableSettings = { bytes: '8', message: { output: '', name: 'Air_data', subsystem: '+', newSubsystem: 'Air' } };
 const all = () => true;
 const start = () => { const p = saveType(emptyProject(), TYPE); return { p, d: designOfStored(kept(p)) }; };
 const place = (id: string, revisionId?: string): Place => ({ type: TYPE, port: TYPE.ports.find((x) => x.id === id)!, ...(revisionId ? { revisionId } : {}) });
