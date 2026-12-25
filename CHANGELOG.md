@@ -33,6 +33,7 @@
 - **A large folder shows its project at once, as it was last time**, and is read behind that. The bar at the top says so. You can look around and begin to edit, while save, commit, release and export wait until the folder has been read. For this a picture of the project is kept on your computer, not encrypted. See [docs/operations.md](docs/operations.md#a-large-folder-opens-in-two-steps).
 - Opening a large project holds up the editor for less time: the check of its commit history takes less than half as long.
 - **A signal can be found by its software variable, software requirement or simulation signal**, in the search on Signals and with Find Object. Software has a search over all LRUs.
+- **Variables whose source is gone are listed on Software**, where you clear them or give them another source. Before, they blocked a release and could not be reached.
 - **The Routing matrix shows more at one look**: a letter and a mark in each cell with a legend, and the filters in one row above it. The choice of a role is no longer cut off in the last row.
 - Rows and links on Checks, Routing and Properties name a message and its bus, with the ID beside it.
 - **An empty project offers to start with a signal**, on the first page and in the side bar. The ways to start can be hidden, and keep out of the way of a workflow that is open. Add signal lets you name the first LRU where it asks for a publisher.

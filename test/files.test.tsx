@@ -92,7 +92,7 @@ const PLACES: Record<string, string> = {
 };
 it('has every place that saves a file', () => {
   const dir = 'src/webview/';
-  const found = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx') && /\bsave(File|Bytes)\(/.test(readFileSync(dir + f, 'utf8')));
+  const found = readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.tsx') && /\bsave(File|Bytes)\(/.test(readFileSync(dir + f, 'utf8')));
   expect(found.sort()).toEqual(Object.keys(PLACES).sort());
   open();
   for (const name of new Set(Object.values(PLACES))) if (name) expect(way('Export', name)).toBeTruthy();

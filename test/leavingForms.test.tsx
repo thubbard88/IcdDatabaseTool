@@ -200,7 +200,7 @@ describe('the rule', () => {
     const src = join(__dirname, '../src/webview');
     // Steps of a guided workflow, which keep a draft.
     const guided = ['components/addSignal/Setup.tsx', 'components/guided/LruSetup.tsx'];
-    const files = readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.tsx') && !guided.includes(f));
+    const files = readdirSync(src, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.tsx') && !guided.includes(f));
     const forms = files.filter((f) => /<form|onSubmit=\{/.test(readFileSync(join(src, f), 'utf8')));
     expect(forms.length).toBeGreaterThan(25);
     expect(forms.filter((f) => !/useUnapplied\('/.test(readFileSync(join(src, f), 'utf8')) && !/useUnapplied\(key/.test(readFileSync(join(src, f), 'utf8')))).toEqual([]);
