@@ -68,6 +68,9 @@ export function Files() {
           <Way title="Software variables of one LRU" detail="CSV file, which can be filled in and imported again.">
             <Go to="software" target={{ show: 'files' }} className="btn">Choose the LRU on Signal bindings</Go>
           </Way>
+          <Way title="Connection plan" detail="JSON file for one configuration: which variable fills which field of which frame, how it is converted, and what is wrong.">
+            <Go to="software" className="btn">Choose the configuration on Signal bindings</Go>
+          </Way>
           <Way title="All files of a release" detail="A new baseline, with pin lists, requirements, the latency report, and the C and C++ headers that are ready, in one folder. It adds the baseline to the project.">
             <button type="button" className="btn" onClick={() => beginRelease(project, at, here)}>Prepare a release</button>
           </Way>

@@ -2,7 +2,7 @@
 .savebar { position: sticky; top: 0; z-index: 5; container-type: inline-size; padding: 4px 20px; background: var(--sidebar); border-bottom: 1px solid var(--line); font-size: 13px; }
 .savebar.dirty { border-bottom-color: var(--warn); }
 .savebar-row { display: flex; align-items: center; gap: 4px 14px; }
-.savebar-info { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px 12px; white-space: nowrap; }
+.savebar-info { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; white-space: nowrap; }
 .savebar .btn { min-height: 28px; padding: 3px 10px; white-space: nowrap; }
 .savebar-place { flex: 0 1 auto; min-width: 110px; display: flex; overflow: hidden; }
 .savebar-place strong { overflow: hidden; text-overflow: ellipsis; }
