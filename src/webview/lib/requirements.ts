@@ -1,6 +1,8 @@
-import { calledInIds, tag } from '../../storage/requirementCodes';
-import type { Message, Project, Signal } from '../model/types';
+import { calledInIds, codesToTellApart, tag } from '../../storage/requirementCodes';
+import type { Message, Project, Signal, SoftwareMapping } from '../model/types';
 import { ANALOG_FORMULAS, analogRequirements, isAnalogReceiver } from './analogRequirements';
+import { storedPort } from './bindings/fixPaths';
+import { variablesAt, variablesInText } from './bindings/pathVariables';
 import { toCsv, type Cell } from './csv';
 import { orderClause } from './byteOrder';
 import { forReading } from './designEdits';
@@ -14,8 +16,9 @@ import { deviceById, publishersOf, sourcesOf, subscribersOf } from './routing';
 import { methodOf } from './sampling';
 import { hasSeveralSources, interfaceOf, namesSource } from './interfaceNames';
 import { ownUnit } from './softwareUnit';
-import { definitionKey, mappingFor } from './sources';
-import { signalById } from './lookup';
+import { once } from './once';
+import { definitionKey } from './sources';
+import { messagesWith, signalById } from './lookup';
 import { scalingOf, signalTrace, type Implementation, type SignalTrace, type SoftwareUse } from './signalCatalogue';
 
 /**
@@ -41,6 +44,11 @@ import { scalingOf, signalTrace, type Implementation, type SignalTrace, type Sof
  *   LLR-0611-CAN-A_P0301-F1-010        in one frame, or analog channel, on a bus
  *   LLR-0611-CAN-A_P0301-F1_FCC-B-010  there, at one receiver
  *   LLR-0611-FCC-B_M0142-020           from one message, in the software of an LRU
+ *   LLR-0611-CAN-A_P0301-F1_FCC-B_P1-020  there, from one frame at one port
+ *   LLR-0611-CAN-A_P0301-F1_ADC-L-210     there, into one frame that it sends
+ *
+ * The last two are there only where the paths of a signal have software variables of their own. The requirement of the
+ * message then says so and stays, and they are below it. They have the same IDs in both ways of making them.
  *
  * M0142 is ICD-MSG-0142 and P0301-F1 is ICD-PHY-0301-F1, with as many digits as
  * they have. A bus and an LRU go by the code they were given once. An underscore
@@ -79,7 +87,9 @@ export interface SignalRequirement {
    */
   about: string[];
   /** The message, and its realization, that it is about. Absent when it is about the signal as a whole. */
-  of?: { message: string; realization?: string };
+  of?: { message: string; realization?: string; /** The frame or analog channel, for a software variable of that path alone. */ path?: string };
+  /** The software variable that the text names for a value, for what a screen says beside it. In no text and no export. */
+  names?: SoftwareMapping;
 }
 
 const TBD = '[TBD]';
@@ -143,13 +153,15 @@ function numberIn(id: string, prefix: string): string {
 export const signalNumber = (p: Pick<Project, 'requirementIds'>, id: string) => (p.requirementIds ? numberIn(id, 'ICD-SIG-') : id.replace(/^ICD-SIG-/, ''));
 const messagePart = (id: string | undefined) => 'M' + (id === undefined ? '' : numberIn(id, 'ICD-MSG-'));
 /** P0301-F1: the frame, or the analog channel, and the realization it is in. */
-function placePart({ realization: r, frame, channel }: Implementation): string {
-  const own = 'P' + numberIn(r.id, 'ICD-PHY-');
-  const id = channel?.id ?? frame?.id;
+function placePart(realization: string, id: string | undefined): string {
+  const own = 'P' + numberIn(realization, 'ICD-PHY-');
   if (id === undefined) return own;
-  const rest = id.startsWith(`${r.id}-`) ? id.slice(r.id.length + 1) : '';
+  const rest = id.startsWith(`${realization}-`) ? id.slice(realization.length + 1) : '';
   return `${own}-${/^[A-Z]\d+$/.test(rest) ? rest : numberIn(id, '')}`;
 }
+
+/** What the IDs of paths call LRUs and buses while the design numbers its others in the old way: as it will call them after the change, so that these stay. */
+const codesOfPaths = once((p: Project): Pick<Project, 'requirementIds'> => (p.requirementIds ? p : { requirementIds: { scheme: 2, codes: codesToTellApart(p) } as Project['requirementIds'] }));
 
 /** One for each frame or channel that carries the signal. The trace shows the first of them only. */
 function everyPlace(p: Project, signalId: string, i: Implementation): Implementation[] {
@@ -213,6 +225,8 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   const codeOf = (device: string) => { const d = deviceById(p, device); return fixed ? (d ? calledInIds(p, d) : numberIn(device, '')) : d?.code ?? device; };
   const idOf = (device: string) => deviceById(p, device)?.uid ?? device;
   const sections: Section[] = [];
+  /** The requirements of single paths, each with the one of the message that it is below. */
+  const below: [SignalRequirement, SignalRequirement][] = [];
   /** Instances of one definition count as one, so that an LRU more changes no text about the others. */
   const definitionsIn = (messages: Message[]) => new Set(messages.map((m) => definitionKey(p, m.id))).size;
   /** "from ADC-C", with the message where that LRU publishes the signal in several. */
@@ -226,7 +240,9 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const rows: Section['rows'] = [];
     sections.push({ names, rank, rows });
     return (seq: string, allocatedTo: string, text: string, traces: string[], verification: Verification) => {
-      rows.push({ seq, requirement: push('LLR', '', allocatedTo, text, traces, verification, about.map((x) => aboutIt(x, seq)), of) });
+      const requirement = push('LLR', '', allocatedTo, text, traces, verification, about.map((x) => aboutIt(x, seq)), of);
+      rows.push({ seq, requirement });
+      return requirement;
     };
   };
   /** A requirement on the signal in one message. */
@@ -296,7 +312,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   const real = trace.implementations.filter((x) => !x.realization.example);
   for (const i of fixed ? real.flatMap((x) => everyPlace(p, s.id, x)) : real) {
     const bus = fixed ? calledInIds(p, i.bus) : tag(i.bus.code ?? i.bus.name);
-    const place = `${bus}_${placePart(i)}`;
+    const place = `${bus}_${placePart(i.realization.id, i.channel?.id ?? i.frame?.id)}`;
     const onBus = `${bus}.${short(i.message.id)}`;
     const inRealization = `${onBus}.${short(i.realization.id)}`;
     const about = `${i.bus.id} ${i.channel?.id ?? i.frame?.id ?? i.realization.id}`;
@@ -349,28 +365,53 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const [m] = u.messages;
     const one = u.messages.length === 1;
     const llr = section(fixed ? [`${code}_${messagePart(m.id)}`] : [tag(code), `LRU.${code}`, ...(apart(all) ? [`LRU.${code}.${short(m.id)}`] : [])], [2, apart(all) && !fixed ? m.id : '', '', code], u.messages.map((x) => `${idOf(u.device)} ${x.id}`), one ? { message: m.id } : undefined);
-    const mapping = one ? mappingFor(p, u.device, s.id, m.id) : u.mapping;
+    const { one: mapping, each } = variablesInText(p, u.device, s.id, u.messages.map((x) => x.id));
     const from = apart(all) && definitionsIn(handled(u.device)) > 1 ? ` in logical message ${m.name}` : '';
-    const source = one && u.roles.includes('Receives') && (namesSource(p, m.id) || mapping?.subscriptionId !== undefined || u.subscriptionId !== undefined) ? ` received ${fromSource(m)}` : undefined;
-    const variable = mapping?.variable ? `${mapping.variable}${mapping.type ? ` of type ${mapping.type}` : ''}` : TBD;
-    const unit = mapping?.variable ? ownUnit(s, mapping) : undefined;
-    const inUnit = unit === undefined ? '' : ` in ${unit}`;
+    // A variable that has a path always has its source with it. That it got one is no reason to change a text.
+    const source = one && u.roles.includes('Receives') && (namesSource(p, m.id) || !!each || (mapping?.subscriptionId !== undefined && mapping.frameId === undefined) || u.subscriptionId !== undefined) ? ` received ${fromSource(m)}` : undefined;
+    const called = (x: SoftwareMapping | undefined) => (x?.variable ? `${x.variable}${x.type ? ` of type ${x.type}` : ''}` : TBD);
+    const inUnitOf = (x: SoftwareMapping | undefined) => { const unit = x?.variable ? ownUnit(s, x) : undefined; return unit === undefined ? '' : ` in ${unit}`; };
+    const variable = each ? 'a software variable of its own for each path' : `software variable ${called(mapping)}${inUnitOf(mapping)}`;
+    const named = (r: SignalRequirement) => { if (mapping?.variable) r.names = mapping; return r; };
     const parents = u.messages.map((m) => provision(m.id));
     const own = mapping?.requirement ? [mapping.requirement] : [];
+    const above: { source?: SignalRequirement; store?: SignalRequirement; stale?: SignalRequirement } = {};
     if (u.roles.includes('Publishes')) {
-      llr('010', u.device, `${u.device} software shall source the transmitted value of ${s.name}${from} from software variable ${variable}${inUnit}.`, [...parents, ...own], 'Test');
+      above.source = named(llr('010', u.device, `${u.device} software shall source the transmitted value of ${s.name}${from} from ${variable}.`, [...parents, ...own], 'Test'));
     }
     if (u.roles.includes('Receives')) {
       const device = deviceById(p, u.device);
       const method = methodOf(p, device);
-      llr('020', u.device, `${u.device} software shall store ${source ? `the value of ${s.name}${source}` : `the received value of ${s.name}${from}`} in software variable ${variable}${inUnit}.`, [...parents, ...own], 'Test');
+      above.store = named(llr('020', u.device, `${u.device} software shall store ${source ? `the value of ${s.name}${source}` : `the received value of ${s.name}${from}`} in ${variable}.`, [...parents, ...own], 'Test'));
       llr('030', u.device,
         `${u.device} software shall sample ${s.name}${source ?? from} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, s.endToEndMs === undefined ? parents : [hlr('065')], 'Analysis, Test');
-      llr('040', u.device, `${u.device} software shall apply the stale and invalid handling of ${loss(m.id, '080')} and ${loss(m.id, '090')} to software variable ${variable}.`, [loss(m.id, '080'), loss(m.id, '090')], 'Test');
+      above.stale = llr('040', u.device, `${u.device} software shall apply the stale and invalid handling of ${loss(m.id, '080')} and ${loss(m.id, '090')} to ${each ? 'the software variable of each path' : `software variable ${called(mapping)}`}.`, [loss(m.id, '080'), loss(m.id, '090')], 'Test');
     }
-    llr('050', 'Simulation', `The simulation shall exchange ${s.name}${source ?? from} with the ${u.device} model as simulation signal ${mapping?.simulation ?? TBD}.`, parents, 'Inspection');
+    const simulated = llr('050', 'Simulation', `The simulation shall exchange ${s.name}${source ?? from} with the ${u.device} model as ${each ? 'a simulation signal of its own for each path' : `simulation signal ${mapping?.simulation ?? TBD}`}.`, parents, 'Inspection');
+    for (const { path, mapping: x } of each ?? []) {
+      const device = deviceById(p, u.device);
+      const bus = p.buses.find((b) => b.name === path.bus);
+      const codes = codesOfPaths(p);
+      const sent = path.subscriptionId === undefined;
+      const port = path.port === undefined ? undefined : device ? storedPort(p, device, path.port) : path.port;
+      const place = [bus ? calledInIds(codes, bus) : numberIn(path.bus, ''), placePart(path.transmission, path.frameId), device ? calledInIds(codes, device) : numberIn(u.device, ''), ...(port === undefined ? [] : [/^P\d+$/.test(port) ? port : numberIn(port, '')])].join('_');
+      const about = [bus?.id ?? path.bus, path.frameId, idOf(u.device), ...(port === undefined ? [] : [port])].join(' ');
+      const own = x?.requirement ? [x.requirement] : [];
+      const add = (seq: string, parent: SignalRequirement | undefined, allocatedTo: string, text: string, verification: Verification, traces: string[] = []) => {
+        const made = push('LLR', `LLR-${numberIn(s.id, 'ICD-SIG-')}-${place}-${seq}`, allocatedTo, text, traces, verification, [aboutIt(about, seq)], { message: path.messageId, realization: path.transmission, path: path.frameId });
+        if (parent) below.push([made, parent]);
+      };
+      const at = `${sent ? 'sent' : 'received'} in ${path.channel ? 'analog channel' : 'frame'} ${path.frameId} on ${path.bus}${path.portName === undefined ? '' : ` at port ${path.portName}`}`;
+      if (sent) add('210', above.source, u.device, `${u.device} software shall source the value of ${s.name} ${at} from software variable ${called(x)}${inUnitOf(x)}.`, 'Test', own);
+      else {
+        add('020', above.store, u.device, `${u.device} software shall store the value of ${s.name} ${at} in software variable ${called(x)}${inUnitOf(x)}.`, 'Test', own);
+        add('040', above.stale, u.device, `${u.device} software shall apply the stale and invalid handling of ${loss(path.messageId, '080')} and ${loss(path.messageId, '090')} to software variable ${called(x)} for the value of ${s.name} ${at}.`, 'Test');
+      }
+      add(sent ? '250' : '050', simulated, 'Simulation', `The simulation shall exchange the value of ${s.name} ${at} with the ${u.device} model as simulation signal ${x?.simulation ?? TBD}.`, 'Inspection');
+    }
   }
   assignIds(p, n, sections);
+  for (const [r, parent] of below) r.traces = [...new Set([parent.id, ...r.traces])];
   return out;
 }
 
@@ -425,6 +466,8 @@ export interface RequirementFormula {
   template: string;
   /** Further alternatives, for messages that LRUs publish by an interface or that several publish. */
   bySource?: string;
+  /** Another alternative, where the paths of a signal have software variables of their own. */
+  byPath?: string;
   /** It names the unit of the variable, where that is not the one of the ICD. */
   unit?: true;
   source: string;
@@ -486,10 +529,12 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'LRUs and Connectors: the port attached to the bus and its connector' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-010', unit: true, kind: 'Source variable', per: 'publishing LRU', verification: 'Test',
     template: '<LRU> software shall source the transmitted value of <signal> from software variable <variable> of type <type>.',
+    byPath: '<LRU> software shall source the transmitted value of <signal> from a software variable of its own for each path.',
     source: 'Software mapping of that LRU' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-020', unit: true, kind: 'Destination variable', per: 'receiving LRU', verification: 'Test',
     template: '<LRU> software shall store the received value of <signal> in software variable <variable> of type <type>.',
     bySource: '<LRU> software shall store the value of <signal> received from <publisher> in software variable <variable> of type <type>.',
+    byPath: '<LRU> software shall store the value of <signal> received from <publisher> in a software variable of its own for each path.',
     source: 'Software mapping of that LRU' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-030', kind: 'Sampling', per: 'receiving LRU', verification: 'Analysis, Test',
     template: '<LRU> software shall sample <signal> at a rate of <sample rate> Hz using <sampling method>.',
@@ -497,26 +542,55 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'LRUs: the LRU\'s sample rate and sampling method' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-040', kind: 'Stale and invalid handling', per: 'receiving LRU', verification: 'Test',
     template: '<LRU> software shall apply the stale and invalid handling of <HLR-080> and <HLR-090> to software variable <variable> of type <type>.',
+    byPath: '<LRU> software shall apply the stale and invalid handling of <HLR-080> and <HLR-090> to the software variable of each path.',
     source: 'Software mapping of that LRU' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-050', kind: 'Simulation', per: 'LRU that handles the signal', verification: 'Inspection',
     template: 'The simulation shall exchange <signal> with the <LRU> model as simulation signal <simulation signal>.',
     bySource: 'The simulation shall exchange <signal> received from <publisher> with the <LRU> model as simulation signal <simulation signal>.',
+    byPath: 'The simulation shall exchange <signal> with the <LRU> model as a simulation signal of its own for each path.',
     source: 'Software mapping of that LRU: simulation signal' },
   ...ANALOG_FORMULAS,
 ];
 
+/** Those of single paths. */
+const SENT_AT = 'sent in <frame> on <bus>';
+const RECEIVED_AT = 'received in <frame> on <bus> at port <port>';
+const PATH_FORMULAS: RequirementFormula[] = [
+  { level: 'LLR', id: 'LLR-nnnn-BUS_Ppppp-Ff_LRU-210', unit: true, kind: 'Source variable of a path', per: 'publishing LRU, and frame it sends the signal in', verification: 'Test',
+    template: `<LRU> software shall source the value of <signal> ${SENT_AT} from software variable <variable> of type <type>.`,
+    source: 'Software mapping of that path' },
+  { level: 'LLR', id: 'LLR-nnnn-BUS_Ppppp-Ff_LRU-250', kind: 'Simulation of a path that is sent', per: 'publishing LRU, and frame it sends the signal in', verification: 'Inspection',
+    template: `The simulation shall exchange the value of <signal> ${SENT_AT} with the <LRU> model as simulation signal <simulation signal>.`,
+    source: 'Software mapping of that path: simulation signal' },
+  { level: 'LLR', id: 'LLR-nnnn-BUS_Ppppp-Ff_LRU_Pp-020', unit: true, kind: 'Destination variable of a path', per: 'receiving LRU, frame and port', verification: 'Test',
+    template: `<LRU> software shall store the value of <signal> ${RECEIVED_AT} in software variable <variable> of type <type>.`,
+    source: 'Software mapping of that path' },
+  { level: 'LLR', id: 'LLR-nnnn-BUS_Ppppp-Ff_LRU_Pp-040', kind: 'Stale and invalid handling of a path', per: 'receiving LRU, frame and port', verification: 'Test',
+    template: `<LRU> software shall apply the stale and invalid handling of <HLR-080> and <HLR-090> to software variable <variable> of type <type> for the value of <signal> ${RECEIVED_AT}.`,
+    source: 'Software mapping of that path' },
+  { level: 'LLR', id: 'LLR-nnnn-BUS_Ppppp-Ff_LRU_Pp-050', kind: 'Simulation of a path that is received', per: 'receiving LRU, frame and port', verification: 'Inspection',
+    template: `The simulation shall exchange the value of <signal> ${RECEIVED_AT} with the <LRU> model as simulation signal <simulation signal>.`,
+    source: 'Software mapping of that path: simulation signal' },
+];
+const isOfPath = (f: RequirementFormula) => PATH_FORMULAS.includes(f);
+/** Whether the paths of some signal have variables of their own. */
+const hasPathVariables = once((p: Project) => ({ some: p.mappings.some((m) => m.frameId !== undefined && messagesWith(p, m.signalId).some((x) => variablesAt(p, m.device, m.signalId, [x.id]).each)) }));
+/** The formulas that a project is written from. */
+export const formulasOf = (p: Project): RequirementFormula[] => (hasPathVariables(p).some ? [...REQUIREMENT_FORMULAS, ...PATH_FORMULAS] : REQUIREMENT_FORMULAS);
+
 /** The pattern of the IDs of this formula: mmmm is the number of the message, pppp-Ff those of the realization and its frame. */
-export const patternOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds ? f.id
+export const patternOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds || isOfPath(f) ? f.id
   : f.id.replace('-01x', '-Mmmmm-010').replace(/^(HLR-nnnn)(-0[89]0)$/, '$1-Mmmmm$2').replace('-BUS-LRU-', '-BUS_Ppppp-Ff_LRU-').replace('-BUS-', '-BUS_Ppppp-Ff-').replace('nnnn-LRU-', 'nnnn-LRU_Mmmmm-'));
 
 /** Every way it is worded in this project. */
-const sourced = (f: RequirementFormula, p: Project): string => (f.bySource && (p.messages.some((m) => namesSource(p, m.id)) || p.mappings.some((m) => m.subscriptionId !== undefined)) ? `${f.template} | ${f.bySource}` : f.template);
+const sourced = (f: RequirementFormula, p: Project): string => inWords(f, p) + (f.byPath && hasPathVariables(p).some ? ` | ${f.byPath}` : '');
+const inWords = (f: RequirementFormula, p: Project): string => (f.bySource && (p.messages.some((m) => namesSource(p, m.id)) || p.mappings.some((m) => m.subscriptionId !== undefined && m.frameId === undefined)) ? `${f.template} | ${f.bySource}` : f.template);
 /** With the unit of a variable only in a project that has one which is not that of the ICD. */
 export const templateOf = (f: RequirementFormula, p: Project): string => (f.unit && p.mappings.some((m) => { const s = signalById(p, m.signalId); return s && ownUnit(s, m); })
   ? sourced(f, p).replaceAll('of type <type>.', 'of type <type> in <unit>.') : sourced(f, p));
 
 /** What one requirement of this formula is written for. */
-export const perOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds ? f.per
+export const perOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds || isOfPath(f) ? f.per
   : /^HLR-nnnn-0[89]0$/.test(f.id) ? 'message that carries the signal' : f.id.startsWith('LLR-nnnn-LRU-') ? `${f.per}, and message`
     : f.per.replace('message and bus the signal is on', 'frame that carries the signal').replace('message and bus', 'frame').replace('message, bus and', 'frame and'));
 
@@ -524,6 +598,7 @@ export const perOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>)
 export function formulaFor(r: SignalRequirement): RequirementFormula | undefined {
   const seq = r.id.slice(r.id.lastIndexOf('-') + 1);
   const middle = r.id.split('-').slice(2, -1).join('-');
+  if (r.of?.path !== undefined) return PATH_FORMULAS.find((f) => f.id.endsWith(seq));
   return REQUIREMENT_FORMULAS.find((f) => {
     if (f.level !== r.level) return false;
     if (f.level === 'HLR') return f.id.endsWith('01x') ? /^01\d+$/.test(seq) : f.id.endsWith(seq);
