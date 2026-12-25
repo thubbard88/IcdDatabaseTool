@@ -121,7 +121,7 @@ export function forNeed(p: Project, d: InstanceDesign, device: string, input: In
   const scope = scopeOf(d, uid, input);
   const taken = inputIsTaken(d.subscriptions.filter((s) => s.device === uid && s.input === input.id));
   const tried = new Map<string, Project>();
-  return rows.filter((row) => scope.has(row.message.id)).map((row) => {
+  const seen = rows.filter((row) => scope.has(row.message.id)).map((row): ForNeed => {
     if (row.subscribed) return { row };
     if (taken) return { row, held: `${input.name} has a source already. Change it above.` };
     const x = { messageId: row.message.id, device: uid, input: input.id };
@@ -132,4 +132,7 @@ export function forNeed(p: Project, d: InstanceDesign, device: string, input: In
     if (!after) tried.set(m.id, (after = editRecords(p, (y) => subscribe(y, x)).project));
     return { row: { ...row, reasons: availability(after, device, m.id, row.realization?.id).reasons } };
   });
+  // Another path that works for the LRU need not work for this need. With none left, each path says why.
+  const works = new Set(seen.filter((x) => !x.row.reasons.length).map((x) => x.row.message.id));
+  return seen.map((x) => (x.row.unused && !works.has(x.row.message.id) ? { ...x, row: { ...x.row, unused: undefined } } : x));
 }

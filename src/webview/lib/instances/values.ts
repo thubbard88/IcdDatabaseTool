@@ -1,4 +1,4 @@
-import type { Frame } from '../../model/types';
+import type { Bus, Frame } from '../../model/types';
 import { addressWords } from '../protocols';
 import type { DefinitionRevision, EncodingFrame, FrameAssignment, InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, PublishedMessage, Setting, Subscription, Transmission } from './types';
 
@@ -27,13 +27,22 @@ export function revisionWithId(d: InstanceDesign, revisionId: string, messageId?
   return `revision ${revision?.label ?? revisionId}${address ? ` (${address})` : ''}`;
 }
 
-/** "ID 0x2A8" or "label 203": the first frame of the first encoding, by the protocol of a bus that carries the message. */
+const wordFor = (address: string, bus?: Bus) => `${bus ? addressWords(bus).noun : /^0x/i.test(address) ? 'ID' : 'label'} ${address}`;
+/**
+ * "ID 0x2A8" or "label 203": the first frame of each transmission of a message as it is sent, so with the ID of its own
+ * where the LRU has one. For another revision than that of the message, or without a transmission, what the definition says.
+ */
 export function addressIn(d: InstanceDesign, revisionId: string, messageId?: string): string | undefined {
-  const address = definitionRevision(d, revisionId)?.encodings.flatMap((e) => e.frames).map((f) => f.address?.trim()).find(Boolean);
-  if (!address) return undefined;
-  const carried = d.realizations.find((r) => r.messageId === messageId);
-  const bus = d.buses.find((b) => b.id === carried?.bus || b.name === carried?.bus);
-  return `${bus ? addressWords(bus).noun : /^0x/i.test(address) ? 'ID' : 'label'} ${address}`;
+  const own = messageId !== undefined && messageOf(d, messageId)?.definition === revisionId;
+  const encodings = definitionRevision(d, revisionId)?.encodings ?? [];
+  const firstOf = (frames: (Pick<Frame, 'address'> | undefined)[]) => frames.map((f) => f?.address?.trim()).find(Boolean);
+  const sent = d.realizations.filter((r) => r.messageId === messageId && !r.example).flatMap((r) => {
+    const address = firstOf(own ? r.frames.map((f) => effectiveFrame(d, r, f)) : encodings.find((e) => e.id === r.encodingId)?.frames ?? []);
+    return address ? [wordFor(address, d.buses.find((b) => b.id === r.bus || b.name === r.bus))] : [];
+  });
+  if (sent.length) return [...new Set(sent)].join(' and ');
+  const address = firstOf(encodings.flatMap((e) => e.frames));
+  return address && wordFor(address);
 }
 
 export function outputOf(d: InstanceDesign, m: PublishedMessage): InterfaceOutput | undefined {

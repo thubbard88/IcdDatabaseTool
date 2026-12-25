@@ -93,8 +93,8 @@ function Stored({ view, project, device }: Props) {
   // What cannot be chosen is listed for one need or a search, so that a large aircraft does not fill the page. It is always counted.
   const listsAll = !!chosen || words.length > 0;
   const matching = found.filter((r) => fits[filter](r.row));
-  const listed = matching.filter((r) => listsAll || r.row.subscribed || r.row.unused || !r.row.reasons.length).sort((a, b) => order(a.row) - order(b.row));
-  const held = matching.length - listed.length;
+  const listed = matching.filter((r) => listsAll || r.row.subscribed || !r.row.reasons.length).sort((a, b) => order(a.row) - order(b.row));
+  const held = matching.filter((r) => !r.row.unused && !listed.includes(r)).length;
   const count = (f: Filter) => found.filter((r) => fits[f](r.row)).length;
   // The row that a repair was started from, or the message it is of, should its path be another one now.
   const back = from === undefined ? undefined : all.find((r) => r.key === from) ?? all.find((r) => from.startsWith(`${r.message.id} `));
