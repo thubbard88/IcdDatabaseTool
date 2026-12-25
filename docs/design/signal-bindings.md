@@ -127,13 +127,16 @@ A record from 0.0.28 or older has no path. It is read by one rule:
 | One | Belongs to it. Nothing is written |
 | None | **Not assigned.** Kept and shown at the signal, with the way to where a path is made |
 | Several | **Not assigned.** Kept and shown above the rows it could belong to, with **Assign** |
+| One, and another that only a fault in the wiring takes away | **Not assigned**, as with several. The row says which one is missing and why |
+
+The last line is for a frame that has the signal, on a bus that the LRU has a port on, where the port does not fit the bus: ports for classic CAN on a bus that was made CAN FD. Such a path is no row, and Checks reports it. But the name may have been meant for it, so it goes to no other path by itself.
 
 Nobody is asked to convert, and nothing is rewritten for its own sake: a mass edit would change the checksum of every design and end its approvals. But a rule that is read anew each time would let a name slip to another bus when the only path is replaced. So the path is written at the edit that would change the answer:
 
 - **Each edit that changes the paths of a record without a path fixes it first.** With one path before the edit, that path is written into the record. With none or several, the record gets `"unassigned": true`. So one path that becomes another sets the name aside, one that becomes two leaves the name at the first, and none that becomes one, or two that become one, hands out nothing.
 - It is one function at the one place that every edit passes, the `settled` step of `model/store.tsx`, with the project before and after. Routing, wiring, layouts, imports, replacing an LRU and taking in the edits of others are all covered, and a new kind of edit is too.
 - It writes to the design only together with an edit that changes the design. No approval ends that would have stood.
-- The same function runs when a folder is opened, with the last commit as "before". That finds what a script, a Git merge or an older version changed since. A folder that is as it was committed gets nothing written. The result is an unsaved edit that the save bar names. The command line does it in memory.
+- The same function runs when a folder is opened, with the last commit as "before". The commit is read by names, as the project is (`named` in `storage/names.ts`): in its stored form a bus is not found by its ID, and a port that does not fit it goes unnoticed. That finds what a script, a Git merge or an older version changed since. A folder that is as it was committed gets nothing written. The result is an unsaved edit that the save bar names. The command line does it in memory.
 - Two branches that make the same edit write the same path.
 - Any edit of the record itself, and **Assign**, write the path too. New records always have one.
 
@@ -563,13 +566,13 @@ The sample project, counted with the program:
 | Records with a name (each has a variable and a simulation name) | 57 | 57 |
 | Carried over by themselves | 45 | 6 |
 | Not assigned, several paths | 12 | 0 |
-| Not assigned, one path now and two in the last commit | 0 | 12 |
+| Not assigned, one path and another that a fault in the wiring takes away | 0 | 12 |
 | Not assigned, no path | 0 | 9 |
 | Their LRU no longer sends or receives the signal: set aside, as today | 0 | 30 |
 
 The 12 are the six air data signals that ADC-1 sends on CAN-A and on A429-TX3, and the same six at EICAS, which gets both. Two clicks assign them. The example of redundant LRUs has 27 values, all with one path, and its 18 names all carry over.
 
-The working copy is in the middle of an edit. Its last commit has the same 12 names with two paths each, and since then CAN-A has lost the frame. Read by itself, the folder has one path left for each, and all 12 names would slip to A429-TX3 without a word. This is why the last commit is looked at on opening.
+In the working copy CAN-A was made CAN FD, while the ports of the LRUs on it are for classic CAN. So nothing on CAN-A counts as a path, and Checks reports each port. The frames are all there, and the last commit has the same fault: looking at it does not help here. Only the rule on faults in the wiring (section 4) keeps the 12 names from going to A429-TX3 without a word.
 
 | Case | Result |
 |---|---|
