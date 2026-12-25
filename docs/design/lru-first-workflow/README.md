@@ -5,8 +5,8 @@ Design pictures for issue #307, drawn with the sample project. They show intent,
 | Step | Picture | Shows |
 |---|---|---|
 | | `0-the-four-steps.png` | The four steps, where each thing is entered, and the order of the screens |
-| 1 | `1-describe-the-lru.png` | One LRU description: ports, signals in messages, packing per port, needs, and whether each message is ready |
+| 1 | `1-describe-the-lru.png` | One LRU description with no aircraft: words and frames by port, word-first entry, signals as specified, and whether each definition is complete |
 | 2 | `2-install-and-connect.png` | Installed LRUs and Connections: buses, links, ports and pins |
-| 2 | `2-installed-lru.png` | An installed LRU: what comes from the description, what is set here, and its names in software |
-| 3 | `3-subscribe.png` | Receives: the messages that reach an LRU, the hard block, and the names in the receiver |
-| 4 | `4-end-to-end.png` | One signal of one LRU from end to end |
+| 2 | `2-installed-lru.png` | An installed LRU: who owns each field, and one row of names for each physical path |
+| 3 | `3-subscribe.png` | Receives: needs, what is available, subscribed or unavailable and why, and the names on the path |
+| 4 | `4-end-to-end.png` | One path: required, specified and calculated, and the comparison of paths |
