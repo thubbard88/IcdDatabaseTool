@@ -26,7 +26,7 @@ export function releaseRefusal(stored: Rules, next: Rules): string | undefined {
   for (const b of next.baselines) {
     if (stored.baselines.some((x) => sameRelease(x, b))) continue;
     const missing = rolesWithout(rolesAsked(stored, next), b.approvals?.given ?? [], b.checksum, ...(b.format && b.snapshot ? sumsBefore(keptDesign(b.snapshot)) : []));
-    if (missing.length) return `Release ${b.label} cannot be stored: this project blocks a release while an approval is missing, and it lacks ${missing.join(', ')}. Withdraw the release on Baselines, then release again once they are given.`;
+    if (missing.length) return `Release ${b.label} cannot be stored: this project blocks a release while an approval is missing, and it lacks ${missing.join(', ')}. Release again once they are given.`;
   }
   return undefined;
 }

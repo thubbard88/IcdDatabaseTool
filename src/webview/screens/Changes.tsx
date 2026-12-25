@@ -86,11 +86,12 @@ export function Changes({ param }: ScreenProps) {
   };
   const commit = (all: string[]) => {
     const info = { message, author: cleanName(you.name), request, date: new Date().toISOString() };
+    // Before it is saved, or the editor asks for the name.
+    you.remember();
     settle({
       act: 'commit', seen: project, change: (p) => commitChanges(p, all, info),
       done: (how) => {
         if (!how.ok) return setError(how.why);
-        you.remember();
         setRequest('');
         const [made] = how.project.history;
         done(`Committed ${plural(rowsWith(new Set(all)), 'change')} as ${made.rev}, and saved.`, made.id);

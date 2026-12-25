@@ -5,6 +5,7 @@ import { withMarks } from './people';
 export type Act = 'commit' | 'release';
 /** "Nothing was committed." */
 export const NOT_DONE: Record<Act, string> = { commit: 'Nothing was committed.', release: 'Nothing was released.' };
+export const UNSURE: Record<Act, string> = { commit: 'It is not known whether the commit was stored.', release: 'It is not known whether the release was stored.' };
 
 /** An edited project that was made without knowing of a commit or a release, with what is stored now under it. The edits stay edits. */
 export function onTopOf(stored: Project, edited: Project): Project {

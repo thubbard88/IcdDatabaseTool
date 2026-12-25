@@ -75,7 +75,8 @@ export type ToWebview =
   | { type: 'user'; user?: string }
   /** Put back what was being added when the workbench was last closed. Comes after the project and its unsaved edits. */
   | { type: 'signalDraft'; session: number; text: string }
-  | { type: 'saveFailed'; session: number; version: number; message: string }
+  /** `unsure` says of a commit or a release that it may have been stored all the same. */
+  | { type: 'saveFailed'; session: number; version: number; message: string; unsure?: true }
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */
   | { type: 'conflict'; session: number; version: number; revision: string; project?: Sent }
   /** Show this screen, from the side bar. */

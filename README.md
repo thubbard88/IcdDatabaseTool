@@ -140,15 +140,17 @@ Not tested yet: Positron, Windows and Linux on ARM, a data folder on a network d
 
 ## Save, Commit and Git
 
-These are three separate steps.
+Saving and committing are two steps, and Git is a third, outside the workbench.
 
 | Step | Where | What it does |
 |---|---|---|
 | **Save** | The bar under the header | Writes your edits to the files. Until then they are only on screen: **Undo** steps back one edit, and **Discard changes** drops them all, after asking. The bar also shows the project, where Save writes, and any conflict or problem with the storage; **Details** has the rest |
-| **Commit** | The Changes screen | Records what changed, who changed it and why, as a revision such as r119 **inside the data files**. Baselines are made from committed changes only. It is an edit like any other, so save it |
+| **Commit** | The Changes screen | Records what changed, who changed it and why, as a revision such as r119 **inside the data files**. It saves the project at once, with every edit in it, so there is nothing to save afterwards. Neither **Undo** nor **Discard changes** takes a commit back. Baselines are made from committed changes only |
 | `git commit` | Git, outside the workbench | Records a version of the files themselves, for sharing and backup |
 
-A good order: save while you work, commit when a change is complete, save again, then `git commit` and push. The workbench never runs Git. With a [database](docs/database.md) there is no third step: Save shares your work with everyone who uses it.
+A good order: save while you work, commit when a change is complete, then `git commit` and push. The workbench never runs Git. With a [database](docs/database.md) there is no third step: Save shares your work with everyone who uses it.
+
+A **release** on Baselines is saved at once in the same way, and cannot be undone. When a commit or a release cannot be stored, there is none: your edits are still there, and the page says why. It also stops when somebody else has saved in the meantime. Their changes are then added to yours, for you to look at before you try again.
 
 ### Who changed what
 

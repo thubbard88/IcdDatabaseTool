@@ -10,7 +10,7 @@ import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE,
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { ConflictError, EMPTY, ReadOnlyError, type Progress, type ProjectRepository, type Stored as StoredAs } from './repository';
+import { ConflictError, EMPTY, ReadOnlyError, type Progress, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -336,7 +336,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       return await work();
     } finally {
       clearInterval(alive);
-      if ((await this.text(LOCK).catch(() => undefined)) === token) await patiently(() => fs.rm(this.at(LOCK), { force: true }));
+      // One that cannot be removed is not believed after a while. What became of the save is not to be hidden by that.
+      if ((await this.text(LOCK).catch(() => undefined)) === token) await patiently(() => fs.rm(this.at(LOCK), { force: true })).catch(() => {});
     }
   }
 
@@ -571,16 +572,20 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         await this.putAll(journal, 'forward', (name) => { writing = name; }, progress);
       } catch (e) {
         const why = `${writing} could not be written: ${(e as Error).message}.`;
+        let back = false;
         try {
           await replaceFile(this.at(JOURNAL), JSON.stringify({ ...journal, direction: 'back' }));
+          back = true;
           await this.putAll(journal, 'back');
           await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
         } catch {
-          throw new Error(`${why} The files already written could not be put back yet; that is finished the next time the folder is opened.`);
+          const e = new Error(`${why} The files already written could not be put back yet; that is finished the next time the folder is opened.`);
+          // The record still says forward, so the next opening goes on with the save.
+          throw back ? e : unsure(e, `${why} The save is finished the next time the folder can be read.`);
         }
         throw new Error(`${why} The stored files are as they were.`);
       }
-      await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
+      await patiently(() => fs.rm(this.at(JOURNAL), { force: true })).catch((e: Error) => { throw unsure(e, `All files were written, but ${JOURNAL} could not be removed: ${e.message}.`); });
       this.extras = extrasOf(target, this.layout);
       return (this.known = revisionOf(target));
     });

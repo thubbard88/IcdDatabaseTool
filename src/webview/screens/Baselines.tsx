@@ -58,11 +58,12 @@ function BaselinesScreen({ param, target }: ScreenProps) {
     const result = release(project, candidate!, label, cleanName(you.name), new Date().toISOString(), saved);
     if (result.error) return setProblem(result.error);
     setProblem('');
+    // Before it is saved, or the editor asks for the name.
+    you.remember();
     settle({
       act: 'release', seen: project, change: () => result.project,
       done: (how) => {
         if (!how.ok) return setProblem(how.why);
-        you.remember();
         setCandidate(undefined);
         setNotice({ text: `Released ${label.trim()} from ${candidate!.revision}, and saved.`, id: how.project.baselines[0].id });
       },

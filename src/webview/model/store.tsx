@@ -7,7 +7,7 @@ import { releasedChange } from '../lib/instances/edit';
 import { withWords, type ShownConflict } from '../lib/changes';
 import { conflictId, diff } from '../lib/diff';
 import { NUMBERS } from '../lib/newNumbers';
-import { NOT_DONE, onTopOf, type Act } from '../lib/lasting';
+import { NOT_DONE, onTopOf, UNSURE, type Act } from '../lib/lasting';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { ask } from '../lib/askedActions';
@@ -268,9 +268,9 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       if (!s.saving || s.saving.version !== m.version) return;
       const { project: sent, settling } = s.saving;
       /** Whatever has become of the edits, the commit or the release is not there. */
-      const stopped = (why: string) => {
+      const stopped = (why: string, unsure = false) => {
         if (!settling) return;
-        const text = `${NOT_DONE[settling.act]} ${why}`;
+        const text = unsure ? `${UNSURE[settling.act]} ${why} Look for it in the ${settling.act === 'commit' ? 'history' : 'list of baselines'} before you try again.` : `${NOT_DONE[settling.act]} ${why}`;
         // Also in the bar, as the screen that asked may be gone. After what was said about the stored files.
         setNotice((said) => [text, said].filter(Boolean).join(' '));
         settling.done({ ok: false, why: text });
@@ -296,7 +296,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const next: State = { ...s, saving: undefined, waiting: undefined, ...(settling ? {} : { failed: m.message }) };
         put(next);
         if (waiting) takeIn(next, waiting.disk, waiting.revision);
-        stopped(m.message);
+        stopped(m.message, m.unsure);
       } else if (m.project) {
         takeIn({ ...s, saving: undefined, waiting: undefined }, named(received(m.project)), m.revision);
         const again = settling?.act === 'commit' ? 'commit again' : 'release again';

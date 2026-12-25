@@ -2,10 +2,10 @@ import { copyProject, type Copied } from '../storage/copyProject';
 import type { PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { keptToShow, received } from '../storage/records';
-import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
+import { ConflictError, EMPTY, UnreachableError, whyUnsure, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
 import { diff } from '../webview/lib/diff';
-import { NOT_DONE, onTopOf, type Act } from '../webview/lib/lasting';
+import { NOT_DONE, onTopOf, UNSURE, type Act } from '../webview/lib/lasting';
 import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
@@ -582,7 +582,7 @@ export class SessionHost {
    */
   private async settleAct(s: Session, act: Act, answer: { session: number; version: number }, base: string, given: Project): Promise<void> {
     /** The page is told, or whoever has closed it. */
-    const refuse = (message: string, reply: ToWebview) => (this.active === s ? this.ui.post(reply) : this.ui.error(`${NOT_DONE[act]}${s.label ? ` It was for ${s.label}.` : ''} ${message}`));
+    const refuse = (message: string, reply: ToWebview, said = NOT_DONE[act]) => (this.active === s ? this.ui.post(reply) : this.ui.error(`${said}${s.label ? ` It was for ${s.label}.` : ''} ${message}`));
     try {
       if (!s.repository) throw new Error(NO_FOLDER);
       const { revision, project } = await this.store(s, given, base);
@@ -600,7 +600,11 @@ export class SessionHost {
       if (e instanceof ConflictError) {
         if (e.stored) this.remember(s, e.stored.revision, e.stored.project);
         refuse('The stored files changed meanwhile.', { type: 'conflict', ...answer, revision: e.stored?.revision ?? EMPTY, project: e.stored?.project });
-      } else refuse((e as Error).message, { type: 'saveFailed', ...answer, message: (e as Error).message });
+      } else {
+        const unsure = whyUnsure(e);
+        const message = unsure ?? (e as Error).message;
+        refuse(message, { type: 'saveFailed', ...answer, message, ...(unsure ? { unsure: true } : {}) }, unsure && UNSURE[act]);
+      }
     }
   }
 

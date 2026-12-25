@@ -138,6 +138,7 @@ The next time you open the project, you are asked:
 
 Good to know:
 
+- A commit and a release are never among them. Both are stored at once. When the window ends during that, the edits they were made on are offered, and the commit is there if it was stored.
 - They are in the storage that the editor has for the extension and this workspace, in a folder `unsaved`. They are never in the data folder, so Git does not see them. **They are on this computer only, and are not a backup.** Open the project in the same workspace to be asked.
 - Next to the edits is a copy of the project that they were made on, not encrypted, also when the project is in a database. The files hold no password, and no name of the server or its user. Both go when you save or discard.
 - A window does not offer what another open window is still working on.
@@ -158,6 +159,8 @@ Good to know:
 | "The data is in format ..., written by a newer version" | Someone has upgraded | Upgrade too. Nothing was written |
 | A file "is not valid JSON", or a field is not what was expected | The file is damaged, or a script wrote it wrongly | Mend the place that the message names, or restore |
 | The database cannot be reached | The network or the server is away | Your edits stay on screen. The workbench looks again by itself. Save when it is back. If the window closes before that, they are [offered again](#edits-that-are-not-saved) |
+| "Nothing was committed", or "Nothing was released" | It could not be stored, or somebody else saved in the meantime. The reason follows. There is no commit or release, and your edits are still there | Do what the reason says, look at what came in, and try again |
+| "It is not known whether the commit was stored", or the release | The connection was lost, or a file could not be written, at the very end | Open the project again, or wait until the database is back. Look for it in **Changes** or **Baselines** before you try again. It is never stored twice |
 | "The connection was lost while the save was being confirmed" | It is not known whether it was stored | Save again. If it was stored, nothing is written twice |
 
 If none of this helps: close the workbench, copy the whole folder with its `.icd-*` files, or make a database backup, **before** trying anything else.
