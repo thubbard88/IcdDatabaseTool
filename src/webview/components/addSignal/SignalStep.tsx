@@ -5,7 +5,7 @@ import { rangeText } from '../../lib/fieldDetails';
 import { nextRow } from '../../lib/newSignal';
 import { MAX_RATE_HELP } from '../../lib/hints';
 import { signalById } from '../../lib/routing';
-import { DELAY_LABEL } from '../../lib/endToEndDelay';
+import { DELAY_LABEL } from '../NewSignal';
 import { perSecond } from '../../lib/sampling';
 import type { Project, Signal } from '../../model/types';
 import { ChipGroup, KeyValue, Panel } from '../ui';

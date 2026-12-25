@@ -38,7 +38,7 @@ const defineSignal = () => {
   type('Bandwidth, Hz, optional', '2');
   type('Fastest change, A/s, optional', '50');
   type('Minimum update rate, Hz', '20');
-  type('Specified delay: longest wait at the source (ms), one period of the frame included, optional', '80');
+  type('Specified delay (ms): longest wait at the source, one period of the frame included, optional', '80');
   type('End-to-end limit, ms, optional', '100');
   type('Stale after, ms, optional', '150');
   type('Value on loss, optional', 'Mark invalid');
@@ -325,7 +325,7 @@ describe('apply', () => {
   it('proposes a rate that is often enough for the specified delay', () => {
     open(hardware());
     defineSignal();
-    type('Specified delay: longest wait at the source (ms), one period of the frame included, optional', '40');
+    type('Specified delay (ms): longest wait at the source, one period of the frame included, optional', '40');
     next(); defineMessage(); next(); onlyCanB(); next(); assign();
     expect((screen.getByLabelText('Transmit rate, Hz') as HTMLInputElement).value).toBe('25');
   });

@@ -35,7 +35,7 @@ const toRoutes = () => {
   open(emptyProject());
   fireEvent.click(screen.getAllByRole('button', { name: 'Add signal' })[0]);
   type('Name', 'Wheel Speed'); type(/^Lowest value/, '0'); type(/^Highest value/, '100'); type(/^Resolution/, '0.1');
-  type('Minimum update rate, Hz', '100'); type('Specified delay: longest wait at the source (ms), one period of the frame included, optional', '5'); type('End-to-end limit, ms, optional', '50');
+  type('Minimum update rate, Hz', '100'); type('Specified delay (ms): longest wait at the source, one period of the frame included, optional', '5'); type('End-to-end limit, ms, optional', '50');
   press('Continue');
   press('Create a message'); type('Message name', 'Wheel_Status'); type('Subsystem', NEW_SUBSYSTEM); type('Name of the new subsystem', 'Brakes');
   type('Short name of the LRU', 'IRS-1'); press('Add as publisher');

@@ -5,11 +5,14 @@ import { MAX_RATE_HELP } from '../lib/hints';
 import { perSecond } from '../lib/sampling';
 import type { Project, Signal } from '../model/types';
 import { Panel } from './ui';
-import { DELAY_LABEL, waitWarning } from '../lib/endToEndDelay';
+import { waitWarning } from '../lib/endToEndDelay';
 import './newSignal.css';
 import { useChanged, useUnapplied } from './Unapplied';
 import { applied } from '../lib/openEdits';
 import { Editing } from './readOnly/Editing';
+
+/** The label of the box in which the specified delay is typed, wherever there is one. */
+export const DELAY_LABEL = 'Specified delay (ms): longest wait at the source, one period of the frame included';
 
 const TYPES: { value: Signal['type']; label: string }[] = [
   { value: 'float', label: 'Float' }, { value: 'uint', label: 'Unsigned integer' }, { value: 'bool', label: 'Boolean' }, { value: 'enum', label: 'Enumeration' },

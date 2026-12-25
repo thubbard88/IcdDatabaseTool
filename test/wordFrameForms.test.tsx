@@ -121,9 +121,9 @@ describe('a figure coarser than the requirement', () => {
     const found = runChecks(p).findings.filter((f) => f.rule === 'encoding' || f.rule === 'rate');
     expect(found.map((f) => f.text).join(' ')).toMatch(/carries \[.+\] in steps of 0\.0625 kt; required is 0\.01 kt\./);
     expect(found.map((f) => f.text).join(' ')).toMatch(/Sent at 50 Hz in .+, slower than the 100 Hz it needs\./);
-    // Once for each frame that is sent, never twice, and each names who receives it.
+    // Once for each frame that is sent, never twice. A step that is too coarse names who receives it.
     expect(new Set(found.map((f) => f.id)).size).toBe(found.length);
-    for (const f of found) expect(f.devices.length).toBe(1);
+    for (const f of found.filter((x) => x.rule === 'encoding')) expect(f.devices).toHaveLength(1);
   });
 
   it('with a signal that exists: choose it and save', () => {

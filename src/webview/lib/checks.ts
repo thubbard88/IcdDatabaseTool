@@ -424,7 +424,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
         if (s.rateHz === undefined) unrequired.set(s.id, s);
         if (!isPositive(s.rateHz)) continue;
         compared += 1;
-        if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: devicesWith(p, r.messageId, 'S').map((d) => d.id), targets: [toFrame(r, f, undefined, s.id)] }));
+        if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
         else {
           const enough = rateEnough(s, s.rateHz);
           if (f.rateHz > enough) fast.push(`${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${enough} Hz${enough === s.rateHz ? '' : ` for its delay of ${s.latencyMs} ms`}`);

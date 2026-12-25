@@ -141,7 +141,7 @@ describe('editing in place', () => {
     const p = { ...base, signals: [...base.signals, { id: NEW, name: '[Probe Heat]', type: 'float' as const }] };
     open(p, NEW);
     press('Edit definition');
-    const values: [string, string][] = [['Name', 'Probe Temp'], ['Unit', '°C'], ['Minimum', '-55'], ['Maximum', '300'], ['Resolution', '0.5'], ['Update rate (Hz)', '10'], ['Specified delay: longest wait at the source (ms), one period of the frame included', '80'], ['End-to-end limit (ms)', '120'], ['Bandwidth (Hz)', '2'], ['Fastest change (°C/s)', '1.5'], ['Description', 'Heater temperature.']];
+    const values: [string, string][] = [['Name', 'Probe Temp'], ['Unit', '°C'], ['Minimum', '-55'], ['Maximum', '300'], ['Resolution', '0.5'], ['Update rate (Hz)', '10'], ['Specified delay (ms): longest wait at the source, one period of the frame included', '80'], ['End-to-end limit (ms)', '120'], ['Bandwidth (Hz)', '2'], ['Fastest change (°C/s)', '1.5'], ['Description', 'Heater temperature.']];
     values.forEach(([l, v]) => type(l, v));
     press('Apply');
     const want = { id: NEW, name: '[Probe Temp]', type: 'float', unit: '°C', range: '−55 to 300', min: -55, max: 300, resolution: '0.5', rateHz: 10, latencyMs: 80, endToEndMs: 120, bandwidthHz: 2, maxRate: 1.5, description: 'Heater temperature.' };

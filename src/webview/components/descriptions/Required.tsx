@@ -1,6 +1,7 @@
 import type { Wire } from '../../lib/descriptions/resembles';
 import { shortfall, shortText } from '../../lib/descriptions/shortfall';
-import { DELAY_LABEL, waitWarning } from '../../lib/endToEndDelay';
+import { waitWarning } from '../../lib/endToEndDelay';
+import { DELAY_LABEL } from '../NewSignal';
 import { isNumeric, readNumber, type Problems, type SignalForm } from '../../lib/newSignal';
 import { Editing } from '../readOnly/Editing';
 import { Field } from './Field';

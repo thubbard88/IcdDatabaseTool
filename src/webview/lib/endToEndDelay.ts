@@ -102,9 +102,6 @@ export const rateEnough = (s: Pick<Signal, 'latencyMs'>, rateHz: number): number
 /** The rate that a specified delay asks for, rounded up: "50 Hz". */
 export const rateForDelay = (specifiedMs: number) => `${Number((Math.ceil(100000 / specifiedMs - 1e-6) / 100).toFixed(2))} Hz`;
 
-/** The label of the box in which the specified delay is typed, wherever there is one. */
-export const DELAY_LABEL = 'Specified delay: longest wait at the source (ms), one period of the frame included';
-
 /** Said as soon as a delay is typed that a frame carrying the signal cannot meet. Empty where there is nothing to say. */
 export function waitWarning(typed: string, frames: { rateHz: number; bus?: string }[]): string {
   const ms = Number(typed.trim());
