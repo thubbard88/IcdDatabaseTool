@@ -55,14 +55,17 @@ export interface Offer {
   /** "RA-1 A429 TX1 is described with 4 words of RA_Height" */
   text: string;
 }
-/** What the described ports of these LRUs would send on a bus. */
-export function offersOn(p: Project, bus: string, devices: string[]): Offer[] {
+/** A port that is being wired: PortType.id, or its name. */
+export interface WiredPort { device: string; port: string }
+/** What these ports would send on a bus as they are described. A message that two of them can send goes once, by the first. */
+export function offersOn(p: Project, bus: string, wired: WiredPort[]): Offer[] {
   if (!p.records?.interfaces.length) return [];
   const d = keptDesign(p);
-  return [...new Set(devices)].flatMap((name) => {
+  const offers = [...new Set(wired.map((x) => x.device))].flatMap((name) => {
     const device = p.devices.find((x) => x.id === name);
     const id = device && (device.uid ?? device.id);
-    return !id ? [] : unsentOf(p, d, id).filter((x) => x.bus.name === bus).flatMap((x) => x.messages.flatMap((m): Offer[] => {
+    const own = deviceOf(d, id ?? '')?.ports.filter((q) => wired.some((x) => x.device === name && (x.port === q.portId || x.port === q.name)));
+    return !id ? [] : unsentOf(p, d, id).filter((x) => x.bus.name === bus && own?.some((q) => q.name === x.port)).flatMap((x) => x.messages.flatMap((m): Offer[] => {
       if (!m.way) return [];
       const revision = definitionRevision(d, d.messages.find((y) => y.id === m.id)!.definition);
       const frames = revision?.encodings.find((e) => e.id === m.way!.encodingId)?.frames.length ?? 0;
@@ -70,9 +73,10 @@ export function offersOn(p: Project, bus: string, devices: string[]): Offer[] {
       return [{ key: `${id} ${m.id}`, device: id, message: m.id, way: { bus: x.bus.id, ...m.way }, text: `${name} ${x.port} is described with ${what} of ${m.name}` }];
     }));
   });
+  return offers.filter((x, i) => offers.findIndex((y) => y.key === x.key) === i);
 }
 /** The project with the offered messages on the bus, but for those in `leftOff`, by their key. */
-export function withMessages(p: Project, bus: string, devices: string[], leftOff: string[] = []): Project {
-  return offersOn(p, bus, devices).filter((x) => !leftOff.includes(x.key))
+export function withMessages(p: Project, bus: string, wired: WiredPort[], leftOff: string[] = []): Project {
+  return offersOn(p, bus, wired).filter((x) => !leftOff.includes(x.key))
     .reduce((q, x) => editRecords(q, (d, newId) => transmit(d, x.message, x.way, newId)).project, p);
 }

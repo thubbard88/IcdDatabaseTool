@@ -214,9 +214,8 @@ export interface Connected {
 export function connected(p: Project, d: BusDraft, send = true): Connected {
   const wired = withStaged(p, editsOf(d)).project;
   const name = nameOfBus(d);
-  const devices = d.wires.map((w) => w.device);
-  const offers = send && busByName(wired, name) ? offersOn(wired, name, devices) : [];
-  const project = offers.length ? withMessages(wired, name, devices, d.leftOff) : wired;
+  const offers = send && busByName(wired, name) ? offersOn(wired, name, d.wires) : [];
+  const project = offers.length ? withMessages(wired, name, d.wires, d.leftOff) : wired;
   const bus = project.buses.find((b) => b.id === d.id) ?? busByName(project, name);
   return { project, bus, offers, ends: bus ? project.devices.flatMap((x) => endpointsOf(project, x)).filter((e) => e.bus === bus.name) : [] };
 }

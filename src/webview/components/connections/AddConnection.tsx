@@ -43,14 +43,13 @@ export function AddConnection({ start, onDone, onCancel }: { /** What a link cam
   // What the described ports would send once they are on it goes on it too, unless it is unticked.
   const [leftOff, setLeftOff] = useState<string[]>([]);
   const sentOn = bus?.name ?? name.trim();
-  const devices = ports.map((x) => x.device);
-  const offers = agreement?.project ? offersOn(agreement.project, sentOn, devices) : [];
+  const offers = agreement?.project ? offersOn(agreement.project, sentOn, ports) : [];
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
     if (!agreement || agreement.reason) return;
-    update((p) => withMessages(connect(p, ports, target), sentOn, devices, leftOff));
+    update((p) => withMessages(connect(p, ports, target), sentOn, ports, leftOff));
     onDone(sentOn);
   };
 
