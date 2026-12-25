@@ -265,7 +265,7 @@ export function Requirements({ param, target }: ScreenProps) {
           <li>An HLR traces up to the system requirements linked to its message. An LLR traces to the HLRs it satisfies, and to the LRU's own software requirement where one is mapped.</li>
           <li>A value the database does not hold is written [TBD] and the requirement is counted as incomplete. Fill it by completing the signal's definition, layout, software mapping or sampling.</li>
           <li>Verification is the proposed method: test, analysis or inspection.</li>
-          <li>These are drafts for review. They are not stored, approved or baselined by the tool.</li>
+          <li>These are proposed texts. The tool does not store, approve or baseline them.</li>
         </ul>
       </Panel>
     </Page>

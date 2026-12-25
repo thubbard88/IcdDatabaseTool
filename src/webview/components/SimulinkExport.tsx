@@ -56,7 +56,7 @@ function Choice() {
             </optgroup>
           ))}
         </select>
-        <UntilChecked><button type="button" className={file?.ready ? 'btn primary' : 'btn'} disabled={text === undefined} onClick={() => void save()}>{file?.ready ? 'Save MATLAB file' : 'Save incomplete draft'}</button></UntilChecked>
+        <UntilChecked><button type="button" className={file?.ready ? 'btn primary' : 'btn'} disabled={text === undefined} onClick={() => void save()}>{file?.ready ? 'Save MATLAB file' : 'Save incomplete copy'}</button></UntilChecked>
         <span role="status" className={said?.bad ? 'error' : 'secondary'} style={{ fontSize: 13 }}>{said?.text}</span>
       </div>
       {altered && <p className="callout error">{altered}</p>}

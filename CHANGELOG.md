@@ -24,6 +24,7 @@
 - On Timing, the tab is **End-to-end delay**. On Signals, the column and panel of the five stages are **Completeness**, not End to end.
 - The two modes of Routing are **View** and **Edit**. A finding that was opened and not settled says **Looked at, still open**.
 - A bus that is not settled is marked **Provisional**, not Draft.
+- A message with no frame says **Without a frame yet**, a copy of generated code that is not complete is an **incomplete copy**, and the texts on Requirements are **proposed texts**.
 
 ## 0.0.25
 

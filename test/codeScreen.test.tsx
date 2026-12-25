@@ -18,7 +18,7 @@ describe('Code screen', () => {
     expect(screen.getByText('icd_can_a.h')).toBeTruthy();
     expect(screen.getByLabelText('Generated header').textContent).toContain('#define CAN_A_AIRDATA_STATUS_ID 0x18Fu');
     expect((screen.getByLabelText('Template source') as HTMLTextAreaElement).readOnly).toBe(true);
-    expect(screen.getByRole('button', { name: 'Copy incomplete draft' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy incomplete header' })).toBeTruthy();
   });
 
   it('honours param and switches language and mode', () => {
@@ -52,6 +52,6 @@ describe('Code screen', () => {
     expect(screen.getByText(/needs −2000 ft but the lowest it can hold is 0 ft/, { selector: 'td' })).toBeTruthy();
     expect(screen.getByLabelText('Generated header').textContent).toMatch(/^\/\*\n \* DRAFT PREVIEW\. NOT FOR INTEGRATION\.[\s\S]*baro_altitude/);
     expect(screen.queryByRole('button', { name: 'Copy header' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Copy incomplete draft' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy incomplete header' })).toBeTruthy();
   });
 });

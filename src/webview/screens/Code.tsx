@@ -128,7 +128,7 @@ export function Code({ param, target }: ScreenProps) {
   const copy = () => {
     const no = () => say('Copy is blocked here. Select the header text instead.', true);
     try {
-      navigator.clipboard.writeText(output).then(() => say((ready ? 'Header copied.' : 'Draft copied. It is marked as not for integration.')), no);
+      navigator.clipboard.writeText(output).then(() => say((ready ? 'Header copied.' : 'Incomplete copy made. It is marked as not for integration.')), no);
     } catch {
       no();
     }
@@ -219,7 +219,7 @@ export function Code({ param, target }: ScreenProps) {
           </Panel>
         </div>
         <div style={{ flex: '1 1 480px', minWidth: 0 }}>
-          <Panel title="Generated header" actions={<UntilChecked><button type="button" className={ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{ready ? 'Copy header' : 'Copy incomplete draft'}</button></UntilChecked>}>
+          <Panel title="Generated header" actions={<UntilChecked><button type="button" className={ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{ready ? 'Copy header' : 'Copy incomplete header'}</button></UntilChecked>}>
             {parts.length ? (
               <div style={{ marginBottom: 8 }}>
                 <PickOne label="File" options={[headerFileName(bus, lang), ...parts.map((h) => h.file)]} value={part?.file ?? headerFileName(bus, lang)} onChange={(v) => { setFile(v); say(''); }} />
