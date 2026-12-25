@@ -625,7 +625,7 @@ export class SessionHost {
    * The only way from here to storage. Every save has a name, is held against
    * the rules of the project, and marks what it changes.
    */
-  private async store(s: Session, project: Project, base: string, unknown?: Stored['unknown'], overtaken = () => false): Promise<{ revision: string; project: Project; made: boolean }> {
+  private async store(s: Session, project: Project, base: string, unknown?: Stored['unknown'], overtaken = () => false): Promise<{ revision: string; project: Project; made: boolean; over: string[] }> {
     if (s.unchecked) {
       await s.unchecked;
       if (s.unchecked !== undefined) throw new Error(`Nothing was written, because ${s.label} could not be read since the workbench was opened. Your edits are still here.`);
@@ -661,11 +661,12 @@ export class SessionHost {
       let made: Stored | undefined;
       let { project: given } = ready;
       let [on, was] = [base, s.versions.get(base)];
+      const over: string[] = [];
       for (let again = 0; ; again++) {
         try {
           const revision = await s.repository!.save(given, on, unknown, notice?.report, (now) => { made = now; });
           this.knowGoverned(s, made);
-          return { revision, project: made?.project ?? given, made: !!made || again > 0 };
+          return { revision, project: made?.project ?? given, made: !!made || again > 0, over };
         } catch (e) {
           // An approval or a release by somebody else is nothing that these edits would have to be held against. The server
           // still ends the approval when the design is committed, and checks everything as before.
@@ -674,6 +675,7 @@ export class SessionHost {
           this.knowGoverned(s, now);
           given = withWrittenDown(now.project, was, given);
           [on, was] = [now.revision, now.project];
+          over.push(on);
         }
       }
     } finally { notice?.end(); }
@@ -701,14 +703,14 @@ export class SessionHost {
   private async saveDraft(d: Draft): Promise<string | undefined> {
     if (!d.session.repository) return NO_FOLDER;
     try {
-      const { revision, project, made } = await this.store(d.session, d.project, d.base);
+      const { revision, project, made, over } = await this.store(d.session, d.project, d.base);
       this.remember(d.session, revision, project);
       this.pictures?.keep(d.session.at, { project, revision });
       if (this.draft?.session === d.session && this.draft.version <= d.version) this.draft = undefined;
       // The same edits, wherever they are by now: they may have been put back on screen while this was running.
       if (this.pending?.project === d.project) this.draft = this.restoring = undefined;
       if (this.active === d.session) {
-        this.ui.post({ type: 'saved', session: d.session.id, version: d.version, revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}) });
+        this.ui.post({ type: 'saved', session: d.session.id, version: d.version, revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}), ...(over.length ? { over } : {}) });
         this.ui.show(project);
       }
       return undefined;
@@ -757,7 +759,7 @@ export class SessionHost {
       if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: given };
       if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
       try {
-        const { revision, project, made } = await this.store(s, given, m.base);
+        const { revision, project, made, over } = await this.store(s, given, m.base);
         this.remember(s, revision, project);
         this.pictures?.keep(s.at, { project, revision });
         if (this.draft?.session === s) {
@@ -768,7 +770,7 @@ export class SessionHost {
         if (this.active !== s) return;
         this.tell(s);
         this.ui.show(project);
-        this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}) });
+        this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}), ...(over.length ? { over } : {}) });
       } catch (e) {
         if (e instanceof UnreachableError) this.tell(s, e);
         if (e instanceof ConflictError) {
@@ -801,7 +803,7 @@ export class SessionHost {
     const refuse = (message: string, reply: ToWebview, said = NOT_DONE[act]) => (this.active === s ? this.ui.post(reply) : this.ui.error(`${said}${s.label ? ` It was for ${s.label}.` : ''} ${message}`));
     try {
       if (!s.repository) throw new Error(NO_FOLDER);
-      const { revision, project, made } = await this.store(s, given, base);
+      const { revision, project, made, over } = await this.store(s, given, base);
       this.remember(s, revision, project);
       this.pictures?.keep(s.at, { project, revision });
       for (const which of ['draft', 'restoring', 'leaving'] as const) {
@@ -811,7 +813,7 @@ export class SessionHost {
       if (!this.active || this.active === s) this.ui.show(project);
       if (this.active !== s) return;
       this.tell(s);
-      this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}) });
+      this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}), ...(over.length ? { over } : {}) });
     } catch (e) {
       if (e instanceof UnreachableError) this.tell(s, e);
       if (e instanceof ConflictError) {

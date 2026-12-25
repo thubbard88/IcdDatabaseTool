@@ -94,8 +94,8 @@ export type ToWebview =
   | { type: 'checked'; session: number }
   /** Put back unsaved edits, made on the project just loaded. */
   | { type: 'restore'; session: number; project: Sent }
-  /** Stored, with the marks of who changed what that the host put on it. `stored` is what is stored when the server of a governed project made something else of it. */
-  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged']; stored?: Sent }
+  /** Stored, with the marks of who changed what that the host put on it. `stored` is what is stored when the server of a governed project made something else of it. `over`: revisions by others that it went on from, which can have reached the page during the save and are older than this. */
+  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged']; stored?: Sent; over?: string[] }
   /**
    * The project that had no place was stored in `folder` as it was at `version`, and has its place there from now on. It is
    * the same opening, so what was edited since, the undo steps and what is being added stay.

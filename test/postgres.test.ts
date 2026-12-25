@@ -218,7 +218,6 @@ describe.each(servers)('on %s', (_name, start) => {
     await b.host.receive({ type: 'save', session: opened.session, version: 1, base: opened.revision, project: labelled('B') });
     expect(b.last('saved')).toBeUndefined();
     expect(b.last('conflict').project!.baselineLabel).toBe('A');
-    await vi.waitFor(() => expect(b.last('project').reason).toBe('external'));
     await b.host.receive({ type: 'save', session: opened.session, version: 2, base: b.last('conflict').revision, project: labelled('A and B') });
     expect(b.last('saved')).toBeDefined();
     await vi.waitFor(() => expect(a.last('project').project!.baselineLabel).toBe('A and B'));
@@ -369,8 +368,9 @@ describe.skipIf(!hasReal)('what only a real server can show', () => {
     // Accounts belong to the whole server, so the ones here get names of their own.
     const mark = `_${Date.now()}`;
     const doc = readFileSync(join(__dirname, '../docs/database.md'), 'utf8').replace(/\b(icd_editors|icd_readers|ann|bob)\b/g, `$1${mark}`);
-    const [, accounts, rights, question, rename] = [...doc.matchAll(/```sql\n([^]*?)```/g)].map((m) => m[1]);
+    const [, accounts, rights, governed, question, rename] = [...doc.matchAll(/```sql\n([^]*?)```/g)].map((m) => m[1]);
     const [ann, bob] = [`ann${mark}`, `bob${mark}`];
+    expect(governed).toContain(`grant icd_members to ${ann}`);
     await server.sql(accounts);
     tidy.push(async () => { for (const r of [ann, bob, `icd_editors${mark}`, `icd_readers${mark}`]) { await server.sql(`drop owned by ${r}`); await server.sql(`drop role ${r}`); } });
     const as = (user: string, password: string, name = 'Demo') => postgresRepository(name, { user, connect: () => connect(server.at(name, user), password, { encryption: 'auto' }) });

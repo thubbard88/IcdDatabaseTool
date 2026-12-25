@@ -233,6 +233,26 @@ describe('the page of a governed project', () => {
     expect(again).toHaveBeenCalledWith({ ok: true });
   });
 
+  it('shows no older version over a commit that an approval overtook, when the watch had found the approval first', async () => {
+    await mount();
+    edit(describeSignal('mine'));
+    let go!: () => void;
+    gate = new Promise((r) => { go = r; });
+    const done = commit();
+    const p = held.project;
+    put({ ...p, approvalRecords: [{ role: 'Systems', name: 'rita', date: THEN, ...candidateOf(p) }] });
+    act(() => tellChange!(stored()));
+    go();
+    await settled();
+    expect(done.mock.calls[0][0]).toMatchObject({ ok: true });
+    expect([now.project.history[0].message, descriptions(now.project)[0], now.dirty, now.notice]).toEqual(['why', 'mine', false, undefined]);
+    // What comes next rests on the commit.
+    edit(describeSignal('later'));
+    act(() => now.save());
+    await settled();
+    expect([now.dirty, now.notice, held.project.history[0].message]).toEqual([false, undefined, 'why']);
+  });
+
   it('takes in what others changed while it waited for the server', async () => {
     await mount();
     let go!: () => void;

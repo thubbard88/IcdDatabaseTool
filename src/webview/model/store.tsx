@@ -447,7 +447,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         setSource((src) => ({ ...src, stored: true }));
         put(next);
         settling?.done({ ok: true, project: next.working });
-        if (waiting && waiting.revision !== m.revision) takeIn(next, waiting.disk, waiting.revision);
+        if (waiting && waiting.revision !== m.revision && !m.over?.includes(waiting.revision)) takeIn(next, waiting.disk, waiting.revision);
       } else if (m.type === 'saveFailed') {
         const next: State = { ...s, saving: undefined, waiting: undefined, ...(settling ? {} : { failed: m.message }) };
         put(next);
