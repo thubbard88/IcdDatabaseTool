@@ -118,7 +118,7 @@ export function messagesFor(p: Project, d: InstanceDesign, from: string, to: str
   return [
     ...expected,
     { title: `${sender ? deviceName(d, from) : 'The sender'} sends or describes`, offers: offers(own) },
-...(near ? [{ title: `Others in ${near.name}`, offers: others((x) => x.subsystemId === near.id) }] : []),
+    ...(near ? [{ title: `Others in ${near.name}`, offers: others((x) => x.subsystemId === near.id) }] : []),
     { title: near ? 'The rest of the project' : 'Others in the project', offers: others() },
   ].filter((g) => g.offers.length);
 }
