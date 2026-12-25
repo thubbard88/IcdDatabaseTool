@@ -369,6 +369,9 @@ Rules that hold everywhere:
 - On `{ ok: false }` show `why` with `role="alert"` where the button is, and keep what was typed. The server can refuse what was on, for one thing because somebody wrote the change themselves. That is not known before.
 - A reason goes into a text box "Reason", with "It is recorded with your account and stays for good." below. Its button is off while `reasonProblem(text)` gives a text.
 - What is unsaved stays unsaved through all of this. Say nothing about it.
+- **An approval, a release, a right or a rule of somebody else is no change of the design.** The page takes it in without a word, with every step of Undo (`onlyWrittenDown` in `lasting.ts`), and a save or commit that it overtook goes on by itself, on the revision that is stored now (`store` in `session.ts`). The server checks the commit as before, and ends the approval. An act of the server is not repeated in this way: an approval is for what was on screen.
+- A commit, a release or a save that was not made stays named in the bar until the next try, also when more comes in.
+- Rights and rules say "changed here" while the server is away, and the page Protection asks again by itself once it is back.
 
 ### Names, on every screen
 
@@ -407,7 +410,7 @@ The question says: "This takes effect at once and cannot be withdrawn. A later r
 
 | Control | Call | Off |
 |---|---|---|
-| **Accept** | As now: an edit, stored with the next **Save**. Add `WITHDRAW_ENDS` below the reason | As now |
+| **Accept** | As now: an edit, stored with the next **Save**. Until then a release does not record it: `unsavedAccepted` says so on Baselines and in Prepare a release. Add `WITHDRAW_ENDS` below the reason | As now |
 | **Withdraw**, for one that is in `saved.dispositions`: with a reason | `govern({ kind: 'withdraw', finding, reason })`, and `WITHDRAW_ENDS` above the button | `withdrawBlocker(governed)` |
 | The same for one that is only in `project.dispositions` | `update((p) => withdrawDecision(p, finding))`, as now, without a reason: nothing was recorded yet | As now |
 
