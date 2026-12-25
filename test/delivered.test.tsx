@@ -72,7 +72,7 @@ describe('the two questions of the user, on AirData_Rates', () => {
     press('Edit [Airspeed Rate]');
     expect(needed().getByText(/Not committed yet/)).toBeTruthy();
     press('Change what is needed');
-    type('Update rate (Hz)', '200');
+    type('Required rate (Hz)', '200');
     type('Resolution', '0.01');
     press('Apply');
     expect(store.edits).toBe(1);
@@ -88,7 +88,7 @@ describe('the two questions of the user, on AirData_Rates', () => {
     press('Edit [Airspeed Rate]');
     expect(needed().getByText(/fixed, because it is in the committed design. A change makes a new signal and retires this one/)).toBeTruthy();
     press('Change what is needed');
-    type('Update rate (Hz)', '200');
+    type('Required rate (Hz)', '200');
     type('Resolution', '0.01');
     press('Review replacement');
     expect(store.edits).toBe(0);
@@ -110,7 +110,7 @@ describe('the two questions of the user, on AirData_Rates', () => {
     type('Resolution, one count (kt/s)', '0.01');
     press('Change the need to this instead');
     expect(store.edits).toBe(0);
-    expect((screen.getByLabelText('Update rate (Hz)') as HTMLInputElement).value).toBe('200');
+    expect((screen.getByLabelText('Required rate (Hz)') as HTMLInputElement).value).toBe('200');
     expect((screen.getByLabelText('Resolution') as HTMLInputElement).value).toBe('0.01');
     press('Review replacement');
     press(/^Create ICD-SIG-100000/);
@@ -132,7 +132,7 @@ describe('the message page', () => {
   it('sets one value on several signals as one step, each by its own rule', () => {
     const p = uncommitted();
     open(p);
-    press('Set rate or delay of several');
+    press('Set rate or delay of several signals');
     type('New value (Hz)', '200');
     expect(screen.getByText('Edited in place')).toBeTruthy();
     press('Review the change');

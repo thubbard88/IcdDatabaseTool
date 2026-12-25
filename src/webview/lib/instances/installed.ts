@@ -82,10 +82,10 @@ export function shownOf(d: InstanceDesign, r: Transmission, key: 'address' | 'ra
   return out;
 }
 
-/** "Frame ID", or for transmissions on buses of several kinds "Frame ID". */
+/** What the bus calls it, "Frame ID" or "Label", or for transmissions on buses of several kinds "ID". */
 export function addressTitle(buses: (Bus | undefined)[]): string {
   const words = new Set(buses.flatMap((b) => (b ? [addressWords(b).title] : [])));
-  return words.size === 1 ? [...words][0] : 'Frame ID';
+  return words.size === 1 ? [...words][0] : 'ID';
 }
 
 /** Says which input reads what an LRU subscribes to already. */

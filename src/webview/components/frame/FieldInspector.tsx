@@ -84,7 +84,7 @@ function Facts({ realization, layout, frame, item, signal: s, missing }: { reali
   if (e.codes) rows.push(['Codes with no value', e.codes]);
   if (e.holds) rows.push(['Can hold', e.holds]);
   if (s) {
-    rows.push(['Functional range', rangeText(s)]);
+    rows.push(['Required range', rangeText(s)]);
     if (s.type === 'float' || s.type === 'uint') rows.push(['Required resolution', s.resolution && s.resolution + (s.unit ? ' ' + s.unit : '')]);
     rows.push(['Required rate', rateText(s)]);
   }

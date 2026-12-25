@@ -99,7 +99,7 @@ export function AssignAll({ project: p, device, waiting, shown, onShow, onAct }:
         {here.length > 0 && elsewhere > 0 && `, and ${elsewhere} at other LRUs`}. A name is for one path: one signal in one frame at one port. Nobody has said yet which one these are for.
       </p>
       <div className="row">
-        <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>Assign waiting names…</button>
+        <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>Assign these names…</button>
         {here.length > 0 && !shown && <button type="button" className="btn" onClick={onShow}>Show only these</button>}
       </div>
       {open && (

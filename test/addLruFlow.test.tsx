@@ -140,7 +140,7 @@ describe('from LRUs', () => {
 describe('from a signal that names an LRU nobody has defined', () => {
   const nameIt = () => {
     press('Add signal');
-    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Minimum update rate, Hz', '20');
+    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     next();
     press('Create a message');
     type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Publisher', 'ADC-1');
@@ -216,7 +216,7 @@ describe('closing the workbench', () => {
   it('keeps both the signal and the LRU it waits for', async () => {
     await start(hardware());
     press('Add signal');
-    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Minimum update rate, Hz', '20');
+    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     next();
     press('Create a message');
     type('Short name of the LRU', 'HMU-1'); press('Add as receiver');

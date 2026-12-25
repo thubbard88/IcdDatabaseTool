@@ -66,7 +66,7 @@ const GROUPS: { value: GroupKey; label: string }[] = [
 const COLUMNS: { key: SortKey; label: string; width: string }[] = [
   { key: 'name', label: 'Signal', width: '21%' },
   { key: 'type', label: 'Type', width: '8%' },
-  { key: 'rate', label: 'Rate', width: '7%' },
+  { key: 'rate', label: 'Required rate', width: '7%' },
   { key: 'latency', label: 'Specified delay', width: '7%' },
   { key: 'usedBy', label: 'Used by', width: '15%' },
   { key: 'buses', label: 'On bus', width: '12%' },
@@ -295,10 +295,10 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
           </div>
           <div className="row" style={{ gap: 28 }}>
             <Stat label="Type" value={s.unit ? `${s.type} · ${s.unit}` : s.type} />
-            <Stat label="Functional range" value={s.range ?? 'Not set'} tone={s.range ? undefined : 'warn'} />
-            <Stat label="Resolution" value={s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')} />
+            <Stat label="Required range" value={s.range ?? 'Not set'} tone={s.range ? undefined : 'warn'} />
+            <Stat label="Required resolution" value={s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')} />
             {s.accuracy !== undefined && <Stat label="Accuracy" value={`±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`} />}
-            <Stat label="Update rate" value={rate(s) ?? NOT_STATED} />
+            <Stat label="Required rate" value={rate(s) ?? NOT_STATED} />
             <Stat label="Specified delay" value={num(s.latencyMs, 'ms') ?? '—'} />
             <Stat label="End-to-end limit" value={num(s.endToEndMs, 'ms') ?? '—'} />
             <Stat label="Status" value={trace.status} tone={tone} />
@@ -375,10 +375,10 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['ID', <span className="mono">{s.id}</span>],
                 ['Type', s.type],
                 ['Unit', s.unit ?? '—'],
-                ['Functional range', s.range],
-                ['Resolution', s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')],
+                ['Required range', s.range],
+                ['Required resolution', s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')],
                 ['Accuracy', s.accuracy === undefined ? '—' : `±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`],
-                ['Update rate', rate(s) ?? NOT_STATED],
+                ['Required rate', rate(s) ?? NOT_STATED],
                 ['Specified delay', num(s.latencyMs, 'ms') ?? '—'],
                 ['End-to-end limit', num(s.endToEndMs, 'ms') ?? 'Not set'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],

@@ -40,10 +40,10 @@ describe('what Changes says of a field', () => {
     const p = clean();
     const twin = { ...p.signals.find((s) => s.id === CAS)!, id: 'ICD-SIG-9001', name: '[New one]' };
     const own = lines({ ...p, signals: [...p.signals, twin] });
-    expect(own.map((l) => [l.label, l.after]).filter(([l]) => /rate|delay|Type|^Name/.test(l!))).toEqual([['Name', '[New one]'], ['Type', 'Float'], ['Update rate', '50 Hz'], ['Specified delay', expect.stringMatching(/ ms$/)]]);
+    expect(own.map((l) => [l.label, l.after]).filter(([l]) => /rate|delay|Type|^Name/.test(l!))).toEqual([['Name', '[New one]'], ['Type', 'Float'], ['Required rate', '50 Hz'], ['Specified delay', expect.stringMatching(/ ms$/)]]);
     expect(new Set(own.map((l) => l.kind))).toEqual(new Set(['Added']));
     expect(own.map((l) => l.span ?? 0)).toEqual([own.length, ...own.slice(1).map(() => 0)]);
-    expect(lines({ ...p, signals: p.signals.map((s) => ({ ...s, rateHz: s.id === CAS ? 100 : s.rateHz })) })).toMatchObject([{ label: 'Update rate', before: '50 Hz', after: '100 Hz', kind: 'Rate and timing' }]);
+    expect(lines({ ...p, signals: p.signals.map((s) => ({ ...s, rateHz: s.id === CAS ? 100 : s.rateHz })) })).toMatchObject([{ label: 'Required rate', before: '50 Hz', after: '100 Hz', kind: 'Rate and timing' }]);
   });
 
   it('says which of added and removed it is', () => {
@@ -88,7 +88,7 @@ describe('the Changes screen', () => {
   it('shows the names and values of the files when asked', () => {
     show(signal(clean(), { rateHz: 100 }));
     const main = () => screen.getAllByRole('table')[0];
-    expect(within(main()).getByRole('rowheader', { name: 'Update rate' })).toBeTruthy();
+    expect(within(main()).getByRole('rowheader', { name: 'Required rate' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show as stored' }));
     expect(within(main()).getByRole('rowheader', { name: 'rateHz' }).closest('tr')!.textContent).toBe('rateHzRate and timing50100');
   });
@@ -109,9 +109,9 @@ describe('the other lists of changes', () => {
   it('names what two people changed as the forms do', () => {
     const p = clean();
     const words = (path: string[], v: unknown) => { const x = clashWords(path, namesFrom(p.committed, p)); return [x.label, x.text(v)]; };
-    expect(words(['signals', '[Calibrated Airspeed]', 'rateHz'], 100)).toEqual(['Signal › [Calibrated Airspeed] › Update rate', '100 Hz']);
+    expect(words(['signals', '[Calibrated Airspeed]', 'rateHz'], 100)).toEqual(['Signal › [Calibrated Airspeed] › Required rate', '100 Hz']);
     // With the kind in words already, and a part of the design as it was committed.
-    expect(words(['Signal', '[Calibrated Airspeed]', 'rateHz'], 100)).toEqual(['Signal › [Calibrated Airspeed] › Update rate', '100 Hz']);
+    expect(words(['Signal', '[Calibrated Airspeed]', 'rateHz'], 100)).toEqual(['Signal › [Calibrated Airspeed] › Required rate', '100 Hz']);
     expect(words(['Committed', 'Signal', CAS, 'retiredBy'], 'ICD-SIG-0612')).toEqual([`Committed › Signal › ${CAS} › Replaced by`, '[Baro Altitude] (ICD-SIG-0612)']);
     expect(words(['Message definition', 'AirData_Status', '1.2 · Rate, for ADC-L'], '50 Hz')).toEqual(['Message definition › AirData_Status › 1.2 · Rate, for ADC-L', '50 Hz']);
     expect(words(['nextRelease'], '9.9')).toEqual(['Next release', '9.9']);
@@ -121,8 +121,8 @@ describe('the other lists of changes', () => {
   it('has the words of the forms in a review and in a comparison', () => {
     const q = signal(clean(), { rateHz: 100 });
     const items = pendingItems(q);
-    expect(render(<EditsPanel of={{ items, nameOf: namesFrom(q.committed, q) }} />).container.textContent).toContain('Update rate: 50 Hz becomes 100 Hz');
-    expect(render(<ComparedItems items={items} />).container.textContent).toMatch(/modifiedUpdate rate$/);
+    expect(render(<EditsPanel of={{ items, nameOf: namesFrom(q.committed, q) }} />).container.textContent).toContain('Required rate: 50 Hz becomes 100 Hz');
+    expect(render(<ComparedItems items={items} />).container.textContent).toMatch(/modifiedRequired rate$/);
     expect(render(<ComparedItems items={compareDesigns({ ...q, signals: q.signals.slice(1) }, q)} />).container.textContent).toMatch(/addedAll of it$/);
   });
 });

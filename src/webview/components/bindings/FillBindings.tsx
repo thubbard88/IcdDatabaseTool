@@ -258,7 +258,7 @@ function ByPattern({ column, device, listed, onDone }: Of & { listed: Set<string
     setEdits(Object.fromEntries([...Object.entries(edits), ...rows.slice(from, from + lines.length).map((x, i) => [x.row.key, { ...edits[x.row.key], path: lines[i] }])]));
   };
   return (
-    <section className="stack bd-csv" aria-label="Name these paths">
+    <section className="stack bd-csv" aria-label="Name by a pattern">
       <label className="field">Pattern<input ref={box} type="text" className="bd-in mono" value={pattern} onChange={(e) => { setOver(0); setEdits(Object.fromEntries(Object.entries(edits).map(([k, { path: _, ...kept }]) => [k, kept]))); setPattern(e.target.value); }} aria-describedby="bd-pattern-words" /></label>
       <p id="bd-pattern-words" className="muted" style={{ margin: 0 }}>{PLACEHOLDERS.map((x) => `{${x}}`).join(' ')}</p>
       {problem && <p role="alert" className="error" style={{ margin: 0 }}>{problem}</p>}

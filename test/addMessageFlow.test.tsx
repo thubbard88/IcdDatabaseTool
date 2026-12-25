@@ -192,7 +192,7 @@ describe('what is missing', () => {
     type('Name', 'Probe Heater On');
     press('Boolean');
     type('False means', 'Off'); type('True means', 'On');
-    type(/update rate/i, '20');
+    type(/required rate/i, '20');
     press('Continue to review');
     expect(title()).toBe('Review the definition');
     acceptErrors();

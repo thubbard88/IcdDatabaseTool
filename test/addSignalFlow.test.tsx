@@ -37,7 +37,7 @@ const defineSignal = () => {
   type(/^Resolution/, '0.1');
   type('Bandwidth, Hz, optional', '2');
   type('Fastest change, A/s, optional', '50');
-  type('Minimum update rate, Hz', '20');
+  type('Required rate, Hz', '20');
   type('Specified delay, ms, optional', '80');
   type('End-to-end limit, ms, optional', '100');
   type('Stale after, ms, optional', '150');

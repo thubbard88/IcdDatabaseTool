@@ -129,7 +129,7 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
     <div className="stack">
       <div className="scroll-x">
         <table className="t" aria-label="Signals" style={{ minWidth: 480 }}>
-          <thead><tr><th scope="col">Signal</th><th scope="col">Unit</th><th scope="col">Range</th><th scope="col">Rate needed</th></tr></thead>
+          <thead><tr><th scope="col">Signal</th><th scope="col">Unit</th><th scope="col">Required range</th><th scope="col">Required rate</th></tr></thead>
           <tbody>
             {r.signalIds.map((id) => {
               const s = d.signals.find((x) => x.id === id);

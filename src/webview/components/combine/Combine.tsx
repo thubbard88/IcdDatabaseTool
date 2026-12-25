@@ -30,7 +30,7 @@ export interface StepProps {
 }
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
-  1: ['Choose the LRUs', 'LRUs of one kind that were entered one by one. They become installations of one interface.'],
+  1: ['Choose the LRUs', 'LRUs of one kind that were entered one by one. They become installations of one description.'],
   2: ['Match the hardware', 'One LRU type for all of them, and which port of it each of their ports is.'],
   3: ['Match the messages', 'Which message of each LRU is the same as one of the first. Proposed from the signals and layouts, never from a name.'],
   4: ['Settle the differences', 'What the messages say differently, and what becomes of it.'],

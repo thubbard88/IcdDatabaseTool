@@ -102,7 +102,7 @@ describe('a replaced signal on Changes', () => {
     const [table] = screen.getAllByRole('table');
     const row = (name: string) => within(table).getByRole('rowheader', { name }).closest('tr')!.textContent;
     expect(row('Maximum')).toMatch(/512.*600/);
-    expect(row('Update rate')).toMatch(/50 Hz100 Hz$/);
+    expect(row('Required rate')).toMatch(/50 Hz100 Hz$/);
     const list = (await screen.findByRole('heading', { name: 'Needs attention afterwards' })).parentElement!;
     await within(list).findAllByRole('listitem');
     // The same list as the review had before the signal was replaced.
@@ -142,7 +142,7 @@ describe('a replaced signal in the other lists', () => {
   it('is one item in a comparison with a baseline, as on Changes', () => {
     render(<ComparedItems items={comparedOf(clean.committed, p)} />);
     const rows = screen.getAllByRole('row').map((x) => x.textContent!).filter((x) => x.startsWith('[Calibrated Airspeed]Signal'));
-    expect(rows).toEqual([expect.stringMatching(new RegExp(`Signal ${CAS} by ${NEW}replaced.*Update rate`))]);
+    expect(rows).toEqual([expect.stringMatching(new RegExp(`Signal ${CAS} by ${NEW}replaced.*Required rate`))]);
     expect(comparedOf(clean.committed, p)).toEqual(pendingOf(p));
     // In a narrow editor the rows are blocks, which are a table only by their roles.
     expect([...screen.getByRole('table').querySelectorAll('thead, tbody, tr, th, td')].filter((x) => !x.getAttribute('role'))).toEqual([]);

@@ -18,7 +18,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
   const [value, setValue] = useState('');
   const [off, setOff] = useState<string[]>([]);
   const [reviewing, setReviewing] = useState(false);
-  useUnapplied('many', 'Set rate or delay of several', useChanged([key, value, off]));
+  useUnapplied('many', 'Set rate or delay of several signals', useChanged([key, value, off]));
   const ids = useMemo(() => signals.map((s) => s.id).filter((id) => !off.includes(id)), [signals, off]);
   const change = useMemo(() => changeMany(p, ids, key, value), [p, ids, key, value]);
   const attention = useMemo(() => (reviewing ? manyAttention(p, ids, key, value) : []), [reviewing, p, ids, key, value]);
@@ -29,7 +29,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
   const set = (act: () => void) => { act(); setReviewing(false); };
   return (
     <form
-      className="values many" aria-label="Set rate or delay of several" noValidate onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      className="values many" aria-label="Set rate or delay of several signals" noValidate onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       onSubmit={(e) => {
         e.preventDefault();
         if (change.problem || !doing.length) return;

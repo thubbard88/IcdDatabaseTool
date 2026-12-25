@@ -97,8 +97,8 @@ type Kinds = Omit<InstanceDesign, 'messages' | 'requirementIds'> & { messages: (
 type Element<T> = NonNullable<T> extends readonly (infer X)[] ? X : never;
 export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> } & { requirementIds: Fields<NonNullable<Design['requirementIds']>> } = {
   signals: {
-    id: 'ID', name: 'Name', description: 'Description', type: { label: 'Type', choices: { float: 'Float', uint: 'Unsigned integer', bool: 'Boolean', enum: 'Enumeration' } }, unit: 'Unit', range: 'Functional range', resolution: 'Resolution', min: 'Minimum', max: 'Maximum',
-    accuracy: 'Accuracy, plus or minus', rateHz: ['Update rate', 'Hz'], onChange: 'Sent on change', latencyMs: ['Specified delay', 'ms'], endToEndMs: ['End-to-end limit', 'ms'], bandwidthHz: ['Bandwidth', 'Hz'], maxRate: ['Fastest change', 'per second'],
+    id: 'ID', name: 'Name', description: 'Description', type: { label: 'Type', choices: { float: 'Float', uint: 'Unsigned integer', bool: 'Boolean', enum: 'Enumeration' } }, unit: 'Unit', range: 'Required range', resolution: 'Resolution', min: 'Minimum', max: 'Maximum',
+    accuracy: 'Accuracy, plus or minus', rateHz: ['Required rate', 'Hz'], onChange: 'Sent on change', latencyMs: ['Specified delay', 'ms'], endToEndMs: ['End-to-end limit', 'ms'], bandwidthHz: ['Bandwidth', 'Hz'], maxRate: ['Fastest change', 'per second'],
     enumValues: { label: 'Enumeration values', one: 'Value', parts: { value: 'Raw value', name: 'Name', meaning: 'Meaning', reserved: 'Reserved' } },
     owner: 'Owner', validWhen: 'Valid when', staleAfter: 'Stale after', valueOnLoss: 'Value on loss', positiveDirection: 'Positive direction', requirements, retiredBy: 'Replaced by', replaces: 'Replaces', libraryIds: 'IDs in libraries',
   },
@@ -227,10 +227,10 @@ export function labelled([collection, , ...rest]: readonly string[]): { label: s
   return { label: labels.join(' › '), word: rest.length ? word : { label: '', parts: tableOf(collection) } };
 }
 
-/** The label with its unit, as a form has it: "Update rate (Hz)". */
+/** The label with its unit, as a form has it: "Required rate (Hz)". */
 export const labelWithUnit = (collection: keyof typeof FIELDS, key: string): string => { const w = wordOf(tableOf(collection), key); return w ? `${w.label}${w.unit ? ` (${w.unit})` : ''}` : key; };
 
-/** What a field is called within a sentence: "Update rate", in quotes, as some labels are a phrase of their own. */
+/** What a field is called within a sentence: "Required rate", in quotes, as some labels are a phrase of their own. */
 export const quoted = (table: Table | undefined, key: string): string => `"${wordOf(table, key)?.label ?? key}"`;
 
 /** What an ID in a field stands for. Undefined for one that is nothing's. */
