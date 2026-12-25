@@ -146,3 +146,4 @@
   .bd-grid thead .bd-role { font-size: 0; }
 }
 .bd-state.unneeded .bd-path { color: var(--muted); }
+.bd-fill { margin-bottom: 12px; }

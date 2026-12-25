@@ -7,7 +7,7 @@ import { resolvedFor } from '../../lib/bindings/resolved';
 import { rowKeyOf, type GridRow, type PathRow } from '../../lib/bindings/rows';
 import { targetOf, waitingNames, type Waiting } from '../../lib/bindings/waiting';
 import { cameBack, Go } from '../../lib/router';
-import { list } from '../../lib/routing';
+import { list, plural } from '../../lib/routing';
 import { givenSource, sourceOf, type OpenVariable } from '../../lib/sources';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
@@ -97,6 +97,29 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     setStatus('');
     setBound('');
   };
+  /** Names that were pasted, one for each row from the chosen cell down, as one edit. An empty line leaves its cell. */
+  const pasteColumn = (into: GridRow[], column: Column, values: string[]) => {
+    const written = (p: typeof project) => {
+      let next = p;
+      let done = 0;
+      let replaced = 0;
+      const left: string[] = [];
+      into.forEach((row, i) => {
+        if (!values[i]) return;
+        const x = column.write(next, row, column.fields[0].key, values[i]);
+        if (x.refused !== undefined) return left.push(`${values[i]}: ${x.refused}`);
+        if (x.project !== next) { done += 1; replaced += Number(!!column.read(next, row, column.fields[0].key)); }
+        next = x.project;
+      });
+      return { next, done, replaced, left };
+    };
+    const { done, replaced, left } = written(project);
+    const over = values.slice(into.length).filter(Boolean).length;
+    if (done) update((p) => written(p).next);
+    setRefused(left.length || over ? { row: into[0].key, text: [left.length ? `${plural(left.length, 'name')} not taken. ${left[0]}` : '', over ? `${plural(over, 'pasted name')} without a row.` : ''].filter(Boolean).join(' ') } : undefined);
+    setStatus(done ? `Pasted ${plural(done, 'name')}${replaced ? `, ${replaced} in place of another` : ''}. Undo takes ${done === 1 ? 'it' : 'them all'} back.` : '');
+    setBound('');
+  };
   const noPath = (row: PathRow) => setRefused({ row: row.key, text: NO_PATH, message: row.messages[0].id });
   const refusalOf = (row: GridRow, column: Column, field: string, value: string) => column.write(project, row, field, value).refused;
 
@@ -172,6 +195,7 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
       read={(r, c, f) => c.read(project, r, f)}
       chosen={chosen} onChoose={setChosen}
       onCommit={enter}
+      onPasteColumn={pasteColumn}
       refusalOf={(r, c, v) => enterCell(project, all, r, c, v).refused}
       onProperties={onProperties}
     />

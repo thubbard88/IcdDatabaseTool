@@ -31,3 +31,6 @@ export function enterCell(p: Project, columns: Column[], row: AnyRow, typed: Col
   }
   return { ...column.write(p, row, column.fields[0].key, path), column, path };
 }
+
+/** The first column of what was copied from a spreadsheet, one entry for each line. */
+export const columnOf = (text: string): string[] => text.replace(/\r?\n$/, '').split(/\r?\n/).map((line) => line.split('\t')[0].trim());

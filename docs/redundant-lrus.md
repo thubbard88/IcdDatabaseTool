@@ -107,8 +107,8 @@ There are two ways, for two different needs.
 
 **Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Upgrade LRUs**, and take the ticks off the other two. On the page of ADC-C, **Upgrade LRUs** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
 
-- "FCC-2 does not accept this revision of ADC-C.AirData_Status at Air data 2."
-- "FCC-3 does not accept this revision of ADC-C.AirData_Status at Air data 1."
+- "FCC-2 does not accept ADC-C.AirData_Status revision 1.3 (frame ID 0x18F) at Air data 2; it accepts revision 1.2 (frame ID 0x18F)."
+- "FCC-3 does not accept ADC-C.AirData_Status revision 1.3 (frame ID 0x18F) at Air data 1; it accepts revision 1.2 (frame ID 0x18F)."
 - As a warning, for as long as they differ: "The LRUs of ADC do not all have the same interface and hardware."
 
 ## Take an interface from a supplier

@@ -40,10 +40,10 @@ const FILTERS = ['all', 'available', 'subscribed', 'unavailable'] as const;
 type Filter = (typeof FILTERS)[number];
 const FILTER_NAMES: Record<Filter, string> = { all: 'All', available: 'Available', subscribed: 'Subscribed', unavailable: 'Unavailable' };
 const fits: Record<Filter, (r: ReceiveRow) => boolean> = {
-  all: () => true, available: (r) => !r.subscribed && !r.reasons.length, subscribed: (r) => r.subscribed, unavailable: (r) => r.reasons.length > 0,
+  all: () => true, available: (r) => !r.subscribed && !r.reasons.length, subscribed: (r) => r.subscribed, unavailable: (r) => r.reasons.length > 0 && !r.unused,
 };
 /** Subscribed first, then what can be chosen, each in the order of the project. */
-const order = (r: ReceiveRow) => (r.subscribed ? 0 : r.reasons.length ? 2 : 1);
+const order = (r: ReceiveRow) => (r.subscribed ? 0 : r.reasons.length && !r.unused ? 2 : 1);
 /** As many rows as are drawn at a time. */
 const MORE = 50;
 
@@ -95,7 +95,7 @@ function Stored({ view, project, device }: Props) {
   const listsAll = !!chosen || words.length > 0;
   const matching = found.filter((r) => fits[filter](r.row));
   const listed = matching.filter((r) => listsAll || r.row.subscribed || !r.row.reasons.length).sort((a, b) => order(a.row) - order(b.row));
-  const held = matching.length - listed.length;
+  const held = matching.filter((r) => !r.row.unused && !listed.includes(r)).length;
   const count = (f: Filter) => found.filter((r) => fits[f](r.row)).length;
   // The row that a repair was started from, or the message it is of, should its path be another one now.
   const back = from === undefined ? undefined : all.find((r) => r.key === from) ?? all.find((r) => from.startsWith(`${r.message.id} `));
@@ -136,7 +136,7 @@ function Stored({ view, project, device }: Props) {
       <SendButton view={view} device={device} way="receive" />
       <ul className="rcv-tiles" aria-label={`What ${name} receives`}>
         {own && <Tile value={`${required.filter((n) => n.sources.length).length} of ${required.length}`} text="required needs have a source" warn={required.some((n) => !n.sources.length)} />}
-        <Tile value={new Set(all.filter((r) => r.subscribed).map((r) => r.message.id)).size} text={`messages subscribed, on ${plural(all.filter((r) => r.subscribed).length, 'path')}`} />
+        <Tile value={new Set(all.filter((r) => r.subscribed).map((r) => r.message.id)).size} text={`messages subscribed, on ${plural(all.filter((r) => r.subscribed && !r.unused).length, 'path')}`} />
         <Tile value={count('unavailable')} text="unavailable paths, each with its reason" warn={count('unavailable') > 0} />
       </ul>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
@@ -193,11 +193,13 @@ function Stored({ view, project, device }: Props) {
                             {row.subscribed && <div><Go to="endtoend" param={name} target={pathTarget(project, name, row)} aria-label={`End to end: ${label}`}>End to end</Go></div>}
                           </td>
                           <td role="cell" data-label={`For ${name} it is`} id={why}>
+                            {row.unused ? <span className="muted">Not used here: {name} is not on {row.bus}</span> : <>
                             <span className={`badge${row.reasons.length ? ' warn' : row.subscribed ? ' ok' : ''}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
                             {reader && <span className={chosen && reader !== chosen ? 'warn' : 'muted'}> for {chosen && reader !== chosen ? 'another need, ' : ''}{reader.name}</span>}
                             {row.subscribed && row.reasons.length > 0 && <div className="warn">Unavailable on this path. Repair it, or untick to remove the subscription.</div>}
                             {row.reasons.length > 0 && <Why project={project} lru={name} reasons={row.reasons} bus={row.bus} what={label} back={{ label: `${name} › Receives`, row: row.key }} />}
                             {refused && <div className="muted">{refused}</div>}
+                            </>}
                           </td>
                         </tr>
                         {unfolded && <tr role="row"><td role="cell" colSpan={5}><BroughtSignals project={project} row={row} /></td></tr>}

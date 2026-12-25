@@ -1,7 +1,8 @@
 import { allRevisions, revisionSum } from './edit';
 import { arrivesAt, permits, sentOn, wrongPortText } from './inputPorts';
 import type { DefinitionContent, InstalledPort, InstanceDesign, PublishedMessage } from './types';
-import { notPermitted, setHere } from './values';
+import { notPermitted, revisionWithId, setHere } from './values';
+import { list } from '../routing';
 
 /**
  * The rules of section 5 of docs/design/redundancy.md. They judge what is stored, however it came there: a merge can put
@@ -137,7 +138,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
           say('Error', 'input', s.id, `${s.id}/port`, wrongPortText({ reader: nameOf(s.device), source: labelOf(m), input: input.name, named: input.ports, takes, at: there.map(seen) }), { ...at, known: true });
         }
       }
-      if (input && !input.accepts.includes(m.definition)) say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept this revision of ${labelOf(m)} at ${input.name}.`, at);
+      if (input && !input.accepts.includes(m.definition)) say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept ${labelOf(m)} ${revisionWithId(d, m.definition, m.id)} at ${input.name}; it accepts ${list(input.accepts.map((id) => revisionWithId(d, id, m.id))) || 'none'}.`, at);
     }
     for (const b of s.bindings ?? []) {
       const r = transmissions.get(s.messageId)?.find((x) => x.id === b.realizationId);

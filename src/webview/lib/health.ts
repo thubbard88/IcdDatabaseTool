@@ -4,7 +4,7 @@ import { analogChecks, figuresWith } from './analogChecks';
 import { busLoad, frameGap, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
 import type { CheckReport, Finding, ScreenId } from './checks';
-import { codegenBuses, generateHeader, type Definition } from './codegen';
+import { builtHeader, codegenBuses, type Definition } from './codegen';
 import type { Deliveries, DeliveryRoute, SignalDelivery } from './deliveries';
 import { sortFindings } from './dispositions';
 import { assessFrame } from './encoding';
@@ -333,7 +333,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     const kinds: Record<Definition['state'], Verdict> = { included: 'Verified', draft: 'Failed', blocked: 'Failed', omitted: 'Unassessed' };
     return codegenBuses(p).flatMap((b) => (['c', 'cpp'] as const).map((lang) => {
       // Structs of raw counts and of engineering values are the same frames, but can use other names.
-      const made = (['values', 'raw'] as const).map((mode) => generateHeader(p, b.name, lang, mode));
+      const made = (['values', 'raw'] as const).map((mode) => builtHeader(p, b.name, lang, mode));
       const parts = made.flatMap((h) => h.definitions.filter((d) => !d.example));
       const known: Known = {
         key: `${b.id || b.name}/${lang}`, name: b.name, detail: lang === 'c' ? 'C header' : 'C++ header', link: { label: 'Open in Code', screen: 'code', param: b.name },

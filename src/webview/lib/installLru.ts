@@ -14,6 +14,7 @@ import type { DefinitionRevision, Edited, Encoding, InstanceDesign, InterfaceInp
 import { permits } from './instances/inputPorts';
 import { definitionRevision, deviceName, inputsOf, interfaceRevision, messageLabel } from './instances/values';
 import { endpointsOf } from './ports';
+import { sharesName, sourceLabel } from './instances/installed';
 import { arrivalAt, sourceText, triedOut, wiresFor, type Arrival, type WireOffer } from './routeCause';
 import { addressWords, carriesFrames, portFits } from './protocols';
 import { draftId, usedIds } from './usedIds';
@@ -334,7 +335,7 @@ export function sourcesFor(at: Setup, x: InstallDraft, sent: Sent[], lru: LruFor
   const p = wiredUp(at, x, sent);
   const arrival = (messageId: string) => arrivalAt(p, messageId, nameIn(p, lru.id), input, nameOf(lru, x.lrus.indexOf(lru)));
   return reachedFirst([
-    ...d.messages.filter((m) => m.publisher !== undefined && input.accepts.includes(m.definition)).map((m) => choice(m.id, messageLabel(d, m), arrival(m.id))),
+    ...d.messages.filter((m) => m.publisher !== undefined && input.accepts.includes(m.definition)).map((m) => choice(m.id, sharesName(d, m) ? sourceLabel(d, m) : messageLabel(d, m), arrival(m.id))),
     ...x.lrus.filter((y) => y !== lru).flatMap((y) => (own?.outputs ?? []).filter((o) => isSent(y, o) && input.accepts.includes(o.definition)).map((o) =>
       choice(ownSource(y.id, o.id), `${nameOf(y, x.lrus.indexOf(y))}.${definitionRevision(d, o.definition)?.name ?? o.id}`, arrival(draftMessage(p, y.id, o.id))))),
   ]);

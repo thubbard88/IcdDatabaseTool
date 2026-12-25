@@ -312,7 +312,11 @@ export function Sends({ view, revision, type, place, sent, onAdd, onRevisions, o
     );
   };
   const entry = !!onAdd && ports.some((x) => takesWords(x) || takesFrames(x));
-  if (!sent.length && !entry) return <Panel title="Sends"><p className="muted">It sends nothing yet.</p></Panel>;
+  // A port that cannot send is named too, so that it is not looked for.
+  const receiveOnly = !narrowed && type && all.filter((x) => x.direction === 'Receive').map((port) => (
+    <p key={port.id} className="muted">{port.id} only receives.<Editing> <Go to="descriptions" target={{ type: type.id }}>Edit ports</Go> to send through it.</Editing></p>
+  ));
+  if (!sent.length && !entry) return <Panel title="Sends"><p className="muted">It sends nothing yet.</p>{receiveOnly}</Panel>;
   const nowhere = shown.filter((b) => !b.port);
   // The signals of what is shown, by message.
   const signalsShown = (s: Sent) => (narrowed ? new Set(shown.filter((b) => b.sent.message === s.message).flatMap((b) => (b.packings.some((p) => p.rows.length) ? rowsOf([b]).flatMap((r) => r.signalIds) : s.message!.signalIds))) : undefined);
@@ -359,6 +363,7 @@ export function Sends({ view, revision, type, place, sent, onAdd, onRevisions, o
               </section>
             );
           })}
+          {receiveOnly}
           {nowhere.length > 0 && <section aria-label="No port chosen" className="stack"><h3 className="desc-port">No port chosen</h3>{nowhere.map(message)}</section>}
           {narrowed && !shown.length && <p className="muted">Nothing answers the search and filters.</p>}
         </div>

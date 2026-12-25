@@ -7,7 +7,9 @@ import { frameAddress, frameName, frameWord } from './frames';
 import { subscriptionProblems, subscribe } from './instances/subscriptions';
 import type { InstanceDesign, InterfaceInput } from './instances/types';
 import { inputIsTaken } from './instances/values';
+import { lostPathsTo } from './lostPaths';
 import { busByName, deviceById, devicesWith, messageById, realizationsOf, roleOf, signalById } from './lookup';
+import { isAttached } from './routing';
 import type { Target } from './router';
 import { messageText } from './sources';
 
@@ -32,8 +34,23 @@ export interface ReceiveRow {
   subscribed: boolean;
   /** Why it is not available on this path. Empty: it is. */
   reasons: Reason[];
+  /** The receiver has no port on this bus and gets the message by another path, so nothing is wrong. */
+  unused?: true;
   /** What a search looks through, in lower case. */
   words: string;
+}
+
+/**
+ * The buses that bring a message nowhere near a receiver which gets it by another path, and was never to get it there:
+ * it has no port on them, and no record says that it was to (lib/lostPaths.ts). Nothing is wrong there.
+ */
+export function unusedBuses(p: Project, device: string, messageId: string): string[] {
+  const d = deviceById(p, device);
+  const sent = realizationsOf(p, messageId);
+  const off = sent.filter((r) => availability(p, device, messageId, r.id).reasons.length);
+  if (!d || off.length === sent.length) return [];
+  const lost = new Set(lostPathsTo(p, messageId, device).map((x) => x.realization.bus));
+  return off.map((r) => r.bus).filter((bus) => !isAttached(d, bus) && !lost.has(bus));
 }
 
 export function receiveRows(p: Project, device: string): ReceiveRow[] {
@@ -51,7 +68,7 @@ export function receiveRows(p: Project, device: string): ReceiveRow[] {
     const sent = realizationsOf(p, message.id);
     if (!sent.length) return [{ ...row, key: `${message.id} `, ports: [], silent: [], reasons: availability(p, device, message.id).reasons, words }];
     const paths = pathsBetween(p, message.id, sources, d);
-    return sent.map((r) => {
+    const each = sent.map((r): ReceiveRow => {
       const path = paths.find((x) => x.realization === r);
       return {
         ...row, key: `${message.id} ${r.id}`, realization: r, bus: r.bus,
@@ -61,6 +78,8 @@ export function receiveRows(p: Project, device: string): ReceiveRow[] {
         words: `${words} ${r.bus.toLowerCase()}`,
       };
     });
+    const unused = unusedBuses(p, device, message.id);
+    return each.map((x) => (unused.includes(x.bus!) ? { ...x, unused: true as const } : x));
   });
 }
 
@@ -102,7 +121,7 @@ export function forNeed(p: Project, d: InstanceDesign, device: string, input: In
   const scope = scopeOf(d, uid, input);
   const taken = inputIsTaken(d.subscriptions.filter((s) => s.device === uid && s.input === input.id));
   const tried = new Map<string, Project>();
-  return rows.filter((row) => scope.has(row.message.id)).map((row) => {
+  const seen = rows.filter((row) => scope.has(row.message.id)).map((row): ForNeed => {
     if (row.subscribed) return { row };
     if (taken) return { row, held: `${input.name} has a source already. Change it above.` };
     const x = { messageId: row.message.id, device: uid, input: input.id };
@@ -113,4 +132,7 @@ export function forNeed(p: Project, d: InstanceDesign, device: string, input: In
     if (!after) tried.set(m.id, (after = editRecords(p, (y) => subscribe(y, x)).project));
     return { row: { ...row, reasons: availability(after, device, m.id, row.realization?.id).reasons } };
   });
+  // Another path that works for the LRU need not work for this need. With none left, each path says why.
+  const works = new Set(seen.filter((x) => !x.row.reasons.length).map((x) => x.row.message.id));
+  return seen.map((x) => (x.row.unused && !works.has(x.row.message.id) ? { ...x, row: { ...x.row, unused: undefined } } : x));
 }

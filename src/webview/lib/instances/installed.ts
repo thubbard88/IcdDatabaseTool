@@ -5,7 +5,7 @@ import { isOnItsBus } from './inputPorts';
 import { moveFrames } from './settle';
 import { subscriptionProblems } from './subscriptions';
 import type { Edited, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceOutput, NewId, PublishedMessage, Subscription, Transmission } from './types';
-import { definitionRevision, deviceOf, effective, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type Effective } from './values';
+import { definitionRevision, deviceOf, effective, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type Effective, addressIn } from './values';
 
 /** What one installed LRU sends and needs, and the edits that its page offers beside those of the other files. */
 
@@ -120,8 +120,14 @@ export const setEncoding = (d: InstanceDesign, realizationId: string, encodingId
   moveFrames(next, r, to, newId, notes);
 });
 
-/** What a source is called in a list to choose from. */
-export const sourceLabel = (d: InstanceDesign, m: PublishedMessage) => `${messageLabel(d, m)} ${definitionRevision(d, m.definition)?.label ?? ''}`.trim();
+/** Whether another message is called the same, so that their names alone do not tell two sources apart. */
+export const sharesName = (d: InstanceDesign, m: PublishedMessage): boolean => d.messages.some((x) => x.id !== m.id && messageLabel(d, x) === messageLabel(d, m));
+/** What a source is called in a list to choose from. With the ID or label where another has the same name. */
+export const sourceLabel = (d: InstanceDesign, m: PublishedMessage): string => {
+  const said = `${messageLabel(d, m)} ${definitionRevision(d, m.definition)?.label ?? ''}`.trim();
+  const address = sharesName(d, m) ? addressIn(d, m.definition, m.id) : undefined;
+  return address ? `${said}, ${address}` : said;
+};
 export function encodingLabel(d: InstanceDesign, definition: string, id: string): string {
   const encodings = definitionRevision(d, definition)?.encodings ?? [];
   const at = encodings.findIndex((e) => e.id === id);
