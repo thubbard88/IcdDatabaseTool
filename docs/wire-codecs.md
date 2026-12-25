@@ -106,7 +106,7 @@ The word is a `uint32_t` with bit 1 in its least significant bit. How your inter
 
 - **Label.** The label is sent with its most significant digit first, so bit 1 is the *most* significant bit of the label. Label 206 (octal) is `0x86`, and the low byte of the word is `0x61`. Many interface cards turn the label round themselves. For those, choose the option **label as a number**, and the low byte is `0x86`.
 - **Parity.** Worked out over all 32 bits, as the `Parity` setting of the bus says. When received, it is checked before anything else. If your card uses bit 32 for something else, restore the bit first.
-- **SDI and SSM.** Passed on as the counts the layout defines. The design does not say which SSM means what, so the codec does not judge it: **a word whose SSM says "failure warning" or "no computed data" decodes with `ICD_WIRE_OK`**. Your software has to look at the SSM.
+- **SDI and SSM.** Passed on as the counts the layout defines. The design does not say which SSM means what, so the codec does not judge it: **a word whose SSM says "failure warning" or "no computed data" decodes with `ICD_WIRE_OK`**. Your software has to look at the SSM. The same holds for the SDI: the decoder of a word checks its label and not its SDI. **Where two words on a bus have one label and only the SDI tells them apart, the decoder of one also takes the other, with `ICD_WIRE_OK`.** A comment at their decode functions, and at the frame in the header, names the other word. Look at the SDI before you use what was decoded.
 - **Numbers.** Two's complement (BNR), with bit 29 as the sign. BCD is not covered.
 
 ## The code

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addedWord, addWord, wordProblems } from '../src/webview/lib/addWord';
 import { runChecks } from '../src/webview/lib/checks';
+import { generateHeader } from '../src/webview/lib/codegen';
+import { acceptWarning } from '../src/webview/lib/dispositions';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { attachDevice } from '../src/webview/lib/busEdit';
 import { arinc429 } from '../src/webview/lib/protocols/arinc429';
@@ -70,6 +72,22 @@ describe('the words of an ARINC 429 bus', () => {
     const q = onTx(p, (fs) => [fs[0], sdi('bits 9–10')({ ...fs[0], id: 'X-F9' })]);
     expect(runChecks(q).findings.find((f) => f.id === id)!.evidence).toMatch(/^Label 206: \S+ is already used by [^,]+\.$/);
     expect(list(q).rows.map((r) => r.twins)).toEqual([1, 1]);
+  });
+
+  it('are only perhaps twins when one records SDI 00, which is a warning that can be accepted (#277)', () => {
+    const p = sampleProject();
+    const sdi = (f: Frame, value: string, id = f.id): Frame => ({ ...f, id, layout: { ...f.layout!, fields: f.layout!.fields.map((x) => (x.tag === 'SDI' ? { ...x, detail: `bits 9–10 · ${value} = x` } : x)) } });
+    const q = onTx(p, (fs) => [sdi(fs[0], '00'), sdi(fs[0], '01', 'X-F9')]);
+    const of = (x: Project, id = 'X-F9') => runChecks(x).findings.find((f) => f.id === `address-reused:${id}`)!;
+    expect(of(q).level).toBe('Warning');
+    expect(of(q).text).toContain(', with SDI 00 beside 01. 00 can mean all receivers, so a receiver of 01 may take both. Accept this if 00 is a source of its own here.');
+    expect(of(acceptWarning(q, of(q), 'A source of its own', 'Ann', '2026-12-24T12:00:00Z')).id).toBe('address-reused:X-F9');
+    expect(list(q).rows.map((r) => r.twins)).toEqual([1, 1]);
+    const h = generateHeader(q, TX, 'c', 'values');
+    expect(h.definitions.find((d) => d.frameId === 'X-F9')!.notes.join(' ')).toContain('with SDI 00 beside 01. 00 can mean all receivers');
+    // One that clashes for certain is told before one that only may, whichever comes first.
+    const three = onTx(p, (fs) => [sdi(fs[0], '00'), sdi(fs[0], '01', 'X-F8'), sdi(fs[0], '01', 'X-F9')]);
+    expect([of(three).level, of(three).text.includes('with the same SDI 01.')]).toEqual(['Error', true]);
   });
 
   it('add up before anything is rounded: 360 words/s are 12.96 %', () => {
