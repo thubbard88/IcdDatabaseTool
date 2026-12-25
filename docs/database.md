@@ -39,7 +39,7 @@ grant insert, update, delete on all tables in schema icd_workbench to icd_editor
 revoke insert, update, delete on icd_workbench.meta from icd_editors;
 ```
 
-Someone who may only read can open a project and look at everything. The workbench asks the server what the account may do. Without the right to edit, the project opens to read only: search, exports and reports work, editing is off, and there is no **Save**, **Commit** or release. A right that is taken away while the project is open is noticed within seconds. Unsaved edits are kept, and can be saved once the right is back. A folder that cannot be written opens the same way.
+Someone who may only read can open a project and look at everything. The workbench asks the server what the account may do. Without the right to edit, the project opens to read only: search, exports and reports work, editing is off, and there is no **Save**, **Commit** or release. A right that is taken away while the project is open is noticed within seconds. Unsaved edits are kept, and can be saved once the right is back. A lost connection, or a password that is refused, turns off only approving and releasing until the database is back. A folder that cannot be written opens to read only too. On Windows this is not noticed for a folder that is closed by its access list: it opens for editing, the save fails, and the edits are kept.
 
 Rights are given for the whole database. When two groups must not see each other's projects, use two databases.
 
