@@ -450,6 +450,8 @@ A move shows the binding at its new place and can be undone. A recorder's bindin
 
 Each can be merged and released alone. S: clear enough for a small model. L: needs a strong one.
 
+Steps 1 to 18 are the sub-issues #278 to #295 of #276, in this order.
+
 | # | Step | Accepted when | Needs | |
 |---|---|---|---|---|
 | 1 | **The page, on today's data.** Software becomes Signal bindings: rows by value, columns Flight software and Simulation, filters, inspector without units, cell states, empty states | The sample shows the same variables as before. `software.json` is the same bytes after an edit is undone. Old links arrive. Keyboard: move, edit, Escape, Undo. No state is told by colour alone | | S |
