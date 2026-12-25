@@ -28,6 +28,8 @@ export interface Between {
   to: string[];
   /** Bus.id */
   bus: string;
+  /** Bus.id of each further bus that it goes out on. A receiver takes it on those of all these that it is on, and on `bus` where it is on none. */
+  more?: string[];
   what: What;
 }
 export interface Carried extends Edited {
@@ -82,20 +84,30 @@ export function portFor(p: Project, d: InstanceDesign, device: InstalledDevice, 
     if (other) return transmitterFault(bus, other);
   }
   const first = <T,>(all: T[], id: (x: T) => string | undefined) => all.find((x) => named.includes(id(x) ?? '')) ?? all[0];
-  const here = device.ports.filter((x) => x.bus === bus.id);
+  let here = device.ports.filter((x) => x.bus === bus.id);
+  const shown = p.devices.find((x) => (x.uid ?? x.id) === device.id);
+  const ends = shown ? endpointsOf(p, shown) : [];
+  // What is wrong with a port on the bus is told now, and not when everything is filled in.
+  const wrong = here.map((x) => ends.flatMap((e) => (e.bus === bus.name && e.name === x.name ? wiringFaults(p, e, bus.name) : []))[0]);
+  if (here.length && wrong.every((x) => x)) return wrong[0]!;
+  here = here.filter((_, i) => !wrong[i]);
   const ready = first(here.filter((x) => does(portTypeOf(d, device, x), x, way)), (x) => x.portId);
   if (ready) return { port: ready.id, name: ready.name, turn: false, wire: false };
   // On a bus with one transmitter, a port is for one direction.
   const turned = one ? undefined : first(here, (x) => x.portId);
   if (turned) return { port: turned.id, name: turned.name, turn: true, wire: false };
 
-  const shown = p.devices.find((x) => (x.uid ?? x.id) === device.id);
-  const free = !shown ? [] : endpointsOf(p, shown).filter((e) => !e.bus && !e.missing && e.type && portFits(bus.protocol, e.type) && !wiringFaults(p, { ...e, role: undefined }, bus.name).length);
+  const free = ends.filter((e) => !e.bus && !e.missing && e.type && portFits(bus.protocol, e.type) && !wiringFaults(p, { ...e, role: undefined }, bus.name).length);
   const own = (e: (typeof free)[number]) => (e.index === undefined ? undefined : device.ports[e.index]);
   const type = typeOf(d, device);
   const can = (e: (typeof free)[number]) => does(type?.ports.find((t) => t.id === e.portId), own(e) ?? {}, way);
   const fits = first(free.filter(can), (e) => e.portId) ?? (one ? undefined : first(free, (e) => e.portId));
   if (fits) return { port: own(fits)?.id, portId: fits.portId, name: fits.name, turn: !can(fits), wire: true };
+
+  // One that the hardware got a moment ago, for another LRU of it in the same edit.
+  const known = new Set(ends.map((e) => e.portId));
+  const added = type?.ports.find((t) => !known.has(t.id) && t.protocol === bus.protocol && does(t, {}, way) && !device.ports.some((x) => x.portId === t.id));
+  if (added) return { portId: added.id, name: added.id, turn: false, wire: true };
 
   const alike = (type?.ports ?? []).filter((x) => x.protocol === bus.protocol);
   const like = alike.filter((x) => x.direction !== against(way)).at(-1)?.id ?? (one ? `${bus.protocol.replace(/[^A-Za-z0-9]/g, '')} ${way === 'send' ? 'TX' : 'RX'}0` : alike.at(-1)?.id ?? `${bus.protocol.replace(/\s/g, '')}0`);
@@ -109,11 +121,13 @@ export function describedBy(d: InstanceDesign, device: InstalledDevice): Interfa
 }
 const OUTSIDE: Note['kind'][] = ['output gone', 'input gone', 'source not accepted', 'choose'];
 
-/** The packing of a definition for a bus of this protocol. */
-export const packingFor = (p: Project, d: InstanceDesign, definition: string, bus: Bus): Encoding | undefined => {
+/** The packing of a definition for a bus of this protocol. Of several, one that is in `first`. */
+export const packingFor = (p: Project, d: InstanceDesign, definition: string, bus: Bus, first: string[] = []): Encoding | undefined => {
   const r = definitionRevision(d, definition);
-  const all = (r?.encodings ?? []).filter((e) => e.frames.length);
-  return r && (all.find((e) => encodingProtocols(p, r, e).includes(bus.protocol))
+  const all = (r?.encodings ?? []).filter((e) => e.frames.length).sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id)));
+  const made = (protocol: string) => all.find((e) => encodingProtocols(p, r!, e).includes(protocol));
+  // A frame of classic CAN can go on a CAN FD bus.
+  return r && (made(bus.protocol) ?? (bus.protocol === 'CAN FD' ? made('CAN') : undefined)
     // One that names no protocol is judged by what it is sent on, and by nothing while it is not.
     ?? (all.length === 1 && !encodingProtocols(p, r, all[0]).length ? all[0] : undefined));
 };
@@ -153,7 +167,7 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
   };
 
   /** Makes the port ready, and gives its ID. */
-  const open = (device: string, way: Way, named: string[]): string => {
+  const open = (device: string, way: Way, named: string[], bus: Bus): string => {
     const at = deviceOf(d, device)!;
     // The project is that of before: an earlier step can only have wired or turned a port of another LRU, or this very one.
     const how = portFor(p, d, at, bus, way, named);
@@ -233,77 +247,103 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
   };
 
   const bus = p.buses.find((b) => b.id === x.bus)!;
+  const buses = [bus, ...(x.more ?? []).filter((id) => id !== x.bus).map((id) => p.buses.find((b) => b.id === id)!)];
   try {
     if (!deviceOf(d, x.from)) refuse('Choose the LRU that sends it.');
     if (x.to.some((id) => !deviceOf(d, id))) refuse('Choose the LRU that receives it.');
     if (x.to.includes(x.from)) refuse(`${deviceName(d, x.from)} cannot receive what it sends itself.`);
-    if (!bus) refuse('Choose the bus.');
+    if (buses.some((b) => !b)) refuse('Choose the bus.');
     const definition = enter();
     const revision = definitionRevision(d, definition)!;
     const title = x.what === 'new' ? NEW : `${revision.name} ${revision.label}`;
-    const packing = x.what === 'new' || !('definition' in x.what) ? revision.encodings[0] : packingFor(p, d, definition, bus);
-    if (!packing) return { ...refusedBy(`${title} has no ${bus.protocol} packing, so it cannot go on ${bus.name}. Add one under Descriptions, or choose another bus.`, before), definition };
 
-    // The sender.
+    // The sender, on each bus.
     const sender = deviceName(d, x.from);
     const offered = (r: InterfaceRevision | undefined) => r?.outputs.find((o) => o.definition === definition);
-    const out = open(x.from, 'send', offered(interfaceRevision(d, deviceOf(d, x.from)!.interfaceRevision) ?? describedBy(d, deviceOf(d, x.from)!))?.ports ?? []);
-    const outPort = deviceOf(d, x.from)!.ports.find((y) => y.id === out)!;
-    const portId = outPort.portId;
-    const says = specify(x.from,
-      (r) => { const o = offered(r); return !!o && o.encodings.includes(packing.id) && (portId === undefined || o.ports.includes(portId)); },
-      (c, alone) => {
-        const o = c.outputs.find((y) => y.definition === definition);
-        const more = <T,>(all: T[], y: T | undefined) => (y === undefined || all.includes(y) ? all : [...all, y]);
-        return { ...c, outputs: o ? c.outputs.map((y) => (y === o ? { ...o, ports: more(o.ports, portId), encodings: more(o.encodings, packing.id) } : y))
-          : [...c.outputs, { id: '', definition, required: alone, ports: more([], portId), encodings: [packing.id], configurable: [] }] };
-      },
-      (r, others) => `${r.name} ${r.label} sends ${title} through ${outPort.name}.${others}`);
-    const output = says ? offered(interfaceRevision(d, deviceOf(d, x.from)!.interfaceRevision))!.id : undefined;
-    const sent = () => d.messages.find((m) => m.publisher === x.from && (output === undefined ? m.definition === definition : m.output === output));
-    if (!sent()) run((y, give) => (output === undefined ? publishDefinition(y, x.from, definition, give) : publishOutput(y, x.from, output, give)));
+    const described = () => offered(interfaceRevision(d, deviceOf(d, x.from)!.interfaceRevision) ?? describedBy(d, deviceOf(d, x.from)!));
+    const sent = () => { const all = d.messages.filter((m) => m.publisher === x.from && m.definition === definition); return all.find((m) => m.output !== undefined && m.output === described()?.id) ?? all[0]; };
+    const fresh: Bus[] = [];
+    for (const on of buses) {
+      // What is there stays as it is.
+      if (d.realizations.some((r) => r.messageId === sent()?.id && r.bus === on.id)) { said.does.push(`${sender} sends ${title} on ${on.name} already.`); continue; }
+      const packing = x.what === 'new' || !('definition' in x.what) ? revision.encodings[0] : packingFor(p, d, definition, on, described()?.encodings);
+      if (!packing) return { ...refusedBy(`${title} has no ${on.protocol} packing, so it cannot go on ${on.name}. Add one under Descriptions, or choose another bus.`, before), definition };
+      const out = open(x.from, 'send', described()?.ports ?? [], on);
+      const outPort = deviceOf(d, x.from)!.ports.find((y) => y.id === out)!;
+      const portId = outPort.portId;
+      const says = specify(x.from,
+        (r) => { const o = offered(r); return !!o && o.encodings.includes(packing.id) && (portId === undefined || o.ports.includes(portId)); },
+        (c, alone) => {
+          const o = c.outputs.find((y) => y.definition === definition);
+          const more = <T,>(all: T[], y: T | undefined) => (y === undefined || all.includes(y) ? all : [...all, y]);
+          return { ...c, outputs: o ? c.outputs.map((y) => (y === o ? { ...o, ports: more(o.ports, portId), encodings: more(o.encodings, packing.id) } : y))
+            : [...c.outputs, { id: '', definition, required: alone, ports: more([], portId), encodings: [packing.id], configurable: [] }] };
+        },
+        (r, others) => `${r.name} ${r.label} sends ${title} through ${outPort.name}.${others}`);
+      if (!sent()) { const output = says ? described()!.id : undefined; run((y, give) => (output === undefined ? publishDefinition(y, x.from, definition, give) : publishOutput(y, x.from, output, give))); }
+      run((y, give) => transmit(y, sent()!.id, { bus: on.id, port: out, encodingId: packing.id }, give));
+      fresh.push(on);
+      said.does.push(`${sender} sends ${title} on ${on.name}, through ${outPort.name}.`);
+    }
     const message = sent()!;
-    const already = d.realizations.some((r) => r.messageId === message.id && r.bus === bus.id);
-    if (!already) run((y, give) => transmit(y, message.id, { bus: bus.id, port: out, encodingId: packing.id }, give));
-    said.does.push(already ? `${sender} sends ${title} on ${bus.name} already.` : `${sender} sends ${title} on ${bus.name}, through ${outPort.name}.`);
 
     // Each receiver. There can be none yet.
     if (!x.to.length) said.does.push('Nobody receives it yet.');
     for (const id of x.to) {
       const name = deviceName(d, id);
-      if (d.subscriptions.some((s) => s.device === id && s.messageId === message.id)) refuse(`${name} receives ${messageLabel(d, message)} already.`);
+      const has = d.subscriptions.find((s) => s.device === id && s.messageId === message.id);
+      if (has && !fresh.length) refuse(`${name} receives ${messageLabel(d, message)} already.`);
       const family = new Set(d.definitions.find((y) => y.revisions.some((r) => r.id === definition))!.revisions.map((r) => r.id));
-      const free = (i: InterfaceInput) => !inputIsTaken(d.subscriptions.filter((s) => s.device === id && s.input === i.id));
+      const free = (i: InterfaceInput) => (has ? i.id === has.input : !inputIsTaken(d.subscriptions.filter((s) => s.device === id && s.input === i.id)));
       const reads = (r: InterfaceRevision | undefined) => r?.inputs.filter((i) => i.accepts.includes(definition)) ?? [];
       const now = interfaceRevision(d, deviceOf(d, id)!.interfaceRevision) ?? describedBy(d, deviceOf(d, id)!);
       const taken = reads(now).find((i) => !free(i));
-      if (taken && !reads(now).some(free)) {
+      if (!has && taken && !reads(now).some(free)) {
         const source = d.messages.find((m) => m.id === d.subscriptions.find((s) => s.device === id && s.input === taken.id)?.messageId);
         refuse(`${taken.name} of ${name} has a source already${source ? `, ${messageLabel(d, source)}` : ''}. Change the source under Receives of ${name}.`);
       }
-      const at = open(id, 'receive', reads(now).filter(free).flatMap((i) => i.ports));
-      const port = deviceOf(d, id)!.ports.find((y) => y.id === at)!;
-      const arrives = (i: InterfaceInput) => !i.ports.length || port.portId === undefined || i.ports.includes(port.portId);
-      /** The input that is to read it: one that accepts it, else one that accepts another revision of it. */
-      const meant = (c: InterfaceContent) => { const all = c.inputs.filter(free); return all.find((i) => i.accepts.includes(definition) && arrives(i)) ?? all.find((i) => i.accepts.includes(definition)) ?? all.find((i) => i.accepts.some((a) => family.has(a))); };
-      let had: InterfaceInput | undefined;
-      const spec = specify(id,
-        (r) => { had = meant(r); return !!had && had.accepts.includes(definition) && arrives(had); },
-        (c, alone) => {
-          const i = meant(c);
-          if (i) return { ...c, inputs: c.inputs.map((y) => (y === i ? { ...i, accepts: [...new Set([...i.accepts, definition])], ports: arrives(i) ? i.ports : [...i.ports, port.portId!] } : y)) };
-          const called = (n: number): string => { const text = n > 1 ? `${revision.name} ${n}` : revision.name; return c.inputs.some((y) => y.name.trim().toLowerCase() === text.toLowerCase()) ? called(n + 1) : text; };
-          return { ...c, inputs: [...c.inputs, { id: '', name: called(1), accepts: [definition], required: alone, ports: port.portId === undefined ? [] : [port.portId] }] };
-        },
-        (r, others) => (had ? `Input ${had.name} of ${r.name} ${r.label} takes ${title} at ${port.name}.` : `${r.name} ${r.label} needs ${title} at ${port.name}.${others}`));
-      const input = spec ? meant(interfaceRevision(d, deviceOf(d, id)!.interfaceRevision)!) : undefined;
-      run((y) => subscribe(y, { messageId: message.id, device: id, ...(input ? { input: input.id } : {}) }));
-      said.does.push(`${name} receives it at ${port.name}${input && input.name !== revision.name ? `, for ${input.name}` : ''}.`);
+      const mine = buses.filter((b) => deviceOf(d, id)!.ports.some((y) => y.bus === b.id));
+      let input: InterfaceInput | undefined;
+      const at: string[] = [];
+      for (const on of mine.length ? mine : [bus]) {
+        const opened = open(id, 'receive', reads(now).filter(free).flatMap((i) => i.ports), on);
+        const port = deviceOf(d, id)!.ports.find((y) => y.id === opened)!;
+        const arrives = (i: InterfaceInput) => !i.ports.length || port.portId === undefined || i.ports.includes(port.portId);
+        /** The input that is to read it: the one of the bus before, else one that accepts it, else one that accepts another revision of it. */
+        const meant = (c: InterfaceContent) => {
+          const all = c.inputs.filter(free);
+          return all.find((i) => i.id === input?.id) ?? all.find((i) => i.accepts.includes(definition) && arrives(i)) ?? all.find((i) => i.accepts.includes(definition)) ?? all.find((i) => i.accepts.some((a) => family.has(a)));
+        };
+        let had: InterfaceInput | undefined;
+        const spec = specify(id,
+          (r) => { had = meant(r); return !!had && had.accepts.includes(definition) && arrives(had); },
+          (c, alone) => {
+            const i = meant(c);
+            if (i) return { ...c, inputs: c.inputs.map((y) => (y === i ? { ...i, accepts: [...new Set([...i.accepts, definition])], ports: arrives(i) ? i.ports : [...i.ports, port.portId!] } : y)) };
+            const called = (n: number): string => { const text = n > 1 ? `${revision.name} ${n}` : revision.name; return c.inputs.some((y) => y.name.trim().toLowerCase() === text.toLowerCase()) ? called(n + 1) : text; };
+            return { ...c, inputs: [...c.inputs, { id: '', name: called(1), accepts: [definition], required: alone, ports: port.portId === undefined ? [] : [port.portId] }] };
+          },
+          (r, others) => (had ? `Input ${had.name} of ${r.name} ${r.label} takes ${title} at ${port.name}.` : `${r.name} ${r.label} needs ${title} at ${port.name}.${others}`));
+        input = spec ? meant(interfaceRevision(d, deviceOf(d, id)!.interfaceRevision)!) : undefined;
+        at.push(port.name);
+      }
+      if (!has) run((y) => subscribe(y, { messageId: message.id, device: id, ...(input ? { input: input.id } : {}) }));
+      said.does.push(`${name} receives it at ${list(at)}${input && input.name !== revision.name ? `, for ${input.name}` : ''}.`);
     }
-    if (x.what !== 'new' && 'enter' in x.what && !already) {
+    if (x.what !== 'new' && 'enter' in x.what) {
       const { clashes } = ownEffect(before, d, message.id);
       if (clashes.length) refuse(clashes.join(' '));
     }
+    // What the steps did besides: nothing is applied that is not said.
+    for (const y of d.signals.filter((z) => !before.signals.some((b) => b.id === z.id))) also(`${y.name} is a new signal.`);
+    for (const y of d.subsystems.filter((z) => !before.subsystems.some((b) => b.id === z.id))) also(`${y.name} is a new subsystem.`);
+    for (const m of d.messages) {
+      const was = before.messages.find((y) => y.id === m.id);
+      const now = definitionRevision(d, m.definition);
+      if (!was && m.id !== message.id) also(`${messageLabel(d, m)} is a new message too, as the specification of ${deviceName(d, m.publisher!)} requires it. It is on no bus yet.`);
+      else if (was && was.definition !== m.definition) also(`${messageLabel(d, m)} moves from revision ${definitionRevision(before, was.definition)?.label} to ${now?.label}.`);
+    }
+    for (const n of notes) if (n.kind === 'value lost' || n.kind === 'encoding gone') also(n.text);
     return { design: d, problems: [], notes, ...said, definition };
   } catch (e) {
     if (e instanceof Refused) return refusedBy(e.message, before);

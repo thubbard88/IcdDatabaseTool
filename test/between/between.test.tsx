@@ -57,6 +57,7 @@ describe('J1: an LRU receives a new message on a port that only sends', () => {
     type('Name of the new message', 'RA_Test');
     // The subsystem is the only one, so nothing is asked.
     expect(follows()[0]).toBe('FCC-A sends RA_Test 1.0 on CAN-B, through CAN2.');
+    expect(follows()).toContain('[Radio Altimeter Test Command] is a new signal.');
     await waitFor(() => expect(within(form()).getByText('Open after this')).toBeTruthy());
     click('Apply', form());
     expect(clicks).toBe(4);
@@ -127,6 +128,33 @@ it('sends to several LRUs, also from one without a specification', () => {
   choose('Another receiver', 'RA-2');
   click('Apply', form());
   expect(design().subscriptions.map((s) => s.device)).toEqual([t.id('RA-1'), t.id('RA-2')]);
+});
+
+it('sends one message on CAN and on ARINC 429 in one go, with one more choice', () => {
+  const t = trial({ both: true });
+  open(t.p, 'devices', 'RA-1');
+  click('Send a new message');
+  choose('To LRU', 'FCC-A');
+  expect([chosen('Bus'), chosen('Message')]).toEqual(['CAN-B', 'RA_Height 1.0']);
+  choose('Another bus', 'A429-RA');
+  expect(within(form()).queryByLabelText('Another bus')).toBeNull();
+  click('Take out A429-RA', form());
+  choose('Another bus', 'A429-RA');
+  click('Apply', form());
+  expect(screen.getByText('RA-1 sends RA_Height 1.0 to FCC-A on CAN-B and A429-RA. Undo takes it back.')).toBeTruthy();
+  expect(design().realizations.map((r) => r.bus)).toEqual([t.bus('CAN-B'), t.bus('A429-RA')]);
+  act(() => now.undo());
+  expect(now.project).toBe(t.p);
+});
+
+it('lets another sender be chosen, also one that cannot send on the bus of the first', () => {
+  const t = trial();
+  open(t.p, 'devices', 'GPWC-1');
+  click('Receive a new message');
+  choose('From LRU', 'RA-1');
+  choose('From LRU', 'FCC-A');
+  expect(box('Bus').value).toBe('');
+  expect([...box('Bus').options].map((o) => o.textContent)).toContain('A429-RA: FCC-A is not on it. A429-RA already has a transmitter, RA-1 A429 TX1. An ARINC 429 bus takes one.');
 });
 
 describe('J8: LRUs that are installed without the specification of their hardware', () => {

@@ -60,22 +60,26 @@ export function lrusFor(p: Project, d: InstanceDesign, way: Way, others: string[
   ].filter((g) => g.offers.length);
 }
 
-/** The buses, those that all of them are on first. What fits a message that a receiver waits for goes before the rest. */
+/** The buses, those that all of them are on first, also one that cannot be used, so that its reason is seen. What fits a message that a receiver waits for goes before the rest. */
 export function busesFor(p: Project, d: InstanceDesign, from: string, to: string[]): (Offer & { on: number })[] {
   const all = [from, ...to].flatMap((id) => deviceOf(d, id) ?? []);
   const wanted = to.flatMap((id) => waiting(d, id).flatMap((i) => i.accepts));
   return p.buses.filter((b) => carriesFrames(b)).map((bus) => {
     const off = all.filter((x) => !x.ports.some((y) => y.bus === bus.id));
     const sender = deviceOf(d, from);
-    const why = sender ? atBus(p, d, sender, bus, 'send').why : undefined;
+    // Another receiver can be on another bus, but one that is on this one has to be able to use it.
+    const why = (sender && atBus(p, d, sender, bus, 'send').why) ?? to.flatMap((id) => { const x = deviceOf(d, id); return x && !off.includes(x) ? atBus(p, d, x, bus, 'receive').why ?? [] : []; })[0];
     const fits = wanted.some((id) => packingFor(p, d, id, bus));
     const turned = all.filter((x) => !off.includes(x) && atBus(p, d, x, bus, x.id === from ? 'send' : 'receive').note).length;
     return {
-      id: bus.id, on: all.length - off.length, order: [why ? 1 : 0, off.length, fits ? 0 : 1, turned],
+      id: bus.id, on: all.length - off.length, order: [off.length, why ? 1 : 0, fits ? 0 : 1, turned],
       label: `${bus.name}${off.length ? `: ${off.map((x) => deviceName(d, x.id)).join(', ')} ${off.length === 1 ? 'is' : 'are'} not on it` : ''}`, ...(why ? { why } : {}),
     };
   }).sort((a, b) => a.order.map((n, i) => n - b.order[i]).find((n) => n) ?? 0).map(({ order: _order, ...x }) => x);
 }
+/** The other buses that a message has a packing for. */
+export const moreBuses = <T extends Offer>(p: Project, d: InstanceDesign, definition: string, bus: Bus, all: T[]): T[] =>
+  all.filter((x) => { const other = p.buses.find((b) => b.id === x.id); return other && other.id !== bus.id && packingFor(p, d, definition, other); });
 /** The bus to begin with: one that a receiver is on too. Without a receiver, one that the sender is on. */
 export const firstBus = (offers: ReturnType<typeof busesFor>, to: string[]): string => offers.find((x) => !x.why && x.on > (to.length ? 1 : 0))?.id ?? '';
 
@@ -102,7 +106,7 @@ export function messagesFor(p: Project, d: InstanceDesign, from: string, to: str
 }
 export const NEW_MESSAGE = 'new';
 /**
- * What to begin with: the one message that the receivers wait for, else the one that the sender describes and does not send
+ * What to begin with: the one message that the receivers wait for, else the one that the sender describes and has on no bus
  * yet, else a new one. Several are for a person, and so is all of it without a receiver.
  */
 export function firstMessage(d: InstanceDesign, groups: Group[], from: string, to: string[], bus: Bus): string {
@@ -111,7 +115,7 @@ export function firstMessage(d: InstanceDesign, groups: Group[], from: string, t
   const only = (ids: string[]) => [...new Set(ids)].filter((id) => offered.has(id));
   const expected = only(to.flatMap((id) => waiting(d, id).flatMap((i) => i.accepts)));
   const sender = deviceOf(d, from);
-  const unsent = only((sender && specOf(d, sender)?.outputs.map((o) => o.definition)) ?? []).filter((id) => !d.messages.some((m) => m.publisher === from && m.definition === id));
+  const unsent = only((sender && specOf(d, sender)?.outputs.map((o) => o.definition)) ?? []).filter((id) => !d.messages.some((m) => m.publisher === from && m.definition === id && d.realizations.some((r) => r.messageId === m.id)));
   const all = expected.length ? expected : unsent;
   return all.length === 1 ? all[0] : all.length || !entersOn(bus) ? '' : NEW_MESSAGE;
 }

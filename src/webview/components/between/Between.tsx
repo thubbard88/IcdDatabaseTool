@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { busesFor, entersOn, firstBus, firstMessage, lrusFor, messagesFor, NEW_MESSAGE, type Group } from '../../lib/between/choices';
+import { busesFor, entersOn, firstBus, firstMessage, lrusFor, messagesFor, moreBuses, NEW_MESSAGE, type Group } from '../../lib/between/choices';
 import { betweenEdit, planBetween, portFor, type Between as Wanted, type Plan, type What } from '../../lib/between/plan';
 import type { Place } from '../../lib/descriptions/entry';
 import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
@@ -40,7 +40,7 @@ export function Between({ view, from: sender = '', to: receiver, onDone, onCance
   const [from, setFrom] = useState(sender);
   const [to, setTo] = useState<string[]>(receiver ? [receiver] : []);
   /** What a person chose. Until then the form proposes. */
-  const [chosen, setChosen] = useState<{ bus?: string; message?: string }>({});
+  const [chosen, setChosen] = useState<{ bus?: string; message?: string; more?: string[] }>({});
   const [entered, setEntered] = useState<{ edit: Edit }>();
   const onTyped = useCallback((edit: Edit | undefined) => setEntered(edit && { edit }), []);
   const [failed, setFailed] = useState<string[]>([]);
@@ -53,25 +53,30 @@ export function Between({ view, from: sender = '', to: receiver, onDone, onCance
   const offered = (id: string | undefined) => (id === NEW_MESSAGE ? !!entersOn(bus) : messages.some((g) => g.offers.some((x) => x.id === id)));
   const message = !bus ? '' : offered(chosen.message) ? chosen.message! : firstMessage(d, messages, from, to, bus);
   const enters = message === NEW_MESSAGE;
+  /** The other buses that it has a packing for. A new one is packed for one bus. */
+  const further = useMemo(() => (bus && message && !enters ? moreBuses(p, d, message, bus, buses) : []), [p, d, message, enters, bus, buses]);
+  const more = useMemo(() => (chosen.more ?? []).filter((id) => further.some((x) => x.id === id && !x.why)), [chosen.more, further]);
 
   const wanted = useMemo((): Wanted | undefined => {
     const what: What | undefined = !message ? undefined : !enters ? { definition: message } : entered ? { enter: entered.edit } : 'new';
-    return what && { from, to, bus: busId, what };
-  }, [from, to, busId, message, enters, entered]);
+    return what && { from, to, bus: busId, more, what };
+  }, [from, to, busId, more, message, enters, entered]);
   const plan = useMemo(() => wanted && planBetween(p, d, wanted), [p, d, wanted]);
 
-  const senders = useMemo(() => lrusFor(p, d, 'send', to, bus), [p, d, to, bus]);
+  // Not by the bus: that follows from the sender.
+  const senders = useMemo(() => (sender ? [] : lrusFor(p, d, 'send', to)), [p, d, sender, to]);
   const definition = message && !enters ? message : undefined;
   const readers = useMemo(() => (from ? lrusFor(p, d, 'receive', [from, ...to], bus, definition) : []), [p, d, from, to, bus, definition]);
   const name = (id: string) => deviceName(d, id);
+  const busName = (id: string) => p.buses.find((b) => b.id === id)?.name ?? id;
 
   /** Applies all of it, with what the form of the frame or word made. */
   const run = (what: What): Edited => {
-    const done = view.run(betweenEdit(p, { from, to, bus: busId, what }));
+    const done = view.run(betweenEdit(p, { from, to, bus: busId, more, what }));
     if (!done.problems.length) applied(BETWEEN_EDIT);
     return done;
   };
-  const finish = (definitionId: string, title: string) => onDone(`${name(from)} sends ${title}${to.length ? ` to ${list(to.map(name))}` : ''} on ${bus!.name}. Undo takes it back.`, { from, definition: definitionId });
+  const finish = (definitionId: string, title: string) => onDone(`${name(from)} sends ${title}${to.length ? ` to ${list(to.map(name))}` : ''} on ${list([bus!.id, ...more].map(busName))}. Undo takes it back.`, { from, definition: definitionId });
   const apply = () => {
     const done = run({ definition: message });
     setFailed(done.problems);
@@ -85,9 +90,9 @@ export function Between({ view, from: sender = '', to: receiver, onDone, onCance
       <Editing><div className="entry-fields">
         {!sender && (
           <Field label="From LRU">{(about) => (
-            <select {...about} autoFocus value={from} onChange={(e) => { setFrom(e.target.value); setTo(to.filter((x) => x !== e.target.value)); }}>
+            <select {...about} autoFocus value={from} onChange={(e) => { setFrom(e.target.value); setTo(to.filter((x) => x !== e.target.value)); setChosen({ message: chosen.message }); }}>
               <option value="">Choose the sender</option>
-              <Options groups={from ? senders : lrusFor(p, d, 'send', to)} />
+              <Options groups={senders} />
             </select>
           )}</Field>
         )}
@@ -116,10 +121,23 @@ export function Between({ view, from: sender = '', to: receiver, onDone, onCance
             </select>
           )}</Field>
         )}
+        {further.length > more.length && (
+          <Field label="Another bus">{(about) => (
+            <select {...about} value="" onChange={(e) => e.target.value && setChosen({ ...chosen, more: [...more, e.target.value] })}>
+              <option value="">None</option>
+              {further.filter((x) => !more.includes(x.id)).map((x) => <option key={x.id} value={x.id} disabled={!!x.why}>{x.label}{x.why ? `. ${x.why}` : ''}</option>)}
+            </select>
+          )}</Field>
+        )}
       </div></Editing>
       {to.length > 0 && !(receiver && to.length === 1) && (
         <div className="row">Received by {to.map((id) => (
           <span key={id}>{name(id)}{id !== receiver && <>{' '}<button type="button" className="btn inst-small" aria-label={`Take out ${name(id)}`} onClick={() => setTo(to.filter((x) => x !== id))}>Take out</button></>}</span>
+        ))}</div>
+      )}
+      {more.length > 0 && (
+        <div className="row">Sent on {busName(busId)} and {more.map((id) => (
+          <span key={id}>{busName(id)}{' '}<button type="button" className="btn inst-small" aria-label={`Take out ${busName(id)}`} onClick={() => setChosen({ ...chosen, more: more.filter((x) => x !== id) })}>Take out</button></span>
         ))}</div>
       )}
       {from && !buses.length && <p>There is no bus yet. <Go to="buses">Add one on Connections</Go></p>}

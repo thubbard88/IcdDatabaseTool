@@ -48,9 +48,11 @@ export interface Options {
   fccSends?: boolean;
   /** The bus A429-RA, with only the altimeter on it. Without, its receivers have their ports on it. */
   alone?: boolean;
+  /** RA_Height is packed for ARINC 429 too, and sent on no bus yet. */
+  both?: boolean;
 }
 
-export function trial({ altimeters = 1, released, fccDescribed, fccSends, alone }: Options = {}): Trial {
+export function trial({ altimeters = 1, released, fccDescribed, fccSends, alone, both }: Options = {}): Trial {
   const newId = giver(0);
   const old = sampleProject();
   const bus = (like: string, name: string, id: number, settings: Bus['settings']): Bus => ({ ...structuredClone(old.buses.find((b) => b.name === like)!), id: `ICD-BUS-000${id}`, name, code: name, diagram: { kind: 'bar', x: 80, y: 200 * id, w: 280 }, settings });
@@ -61,11 +63,11 @@ export function trial({ altimeters = 1, released, fccDescribed, fccSends, alone 
   } as unknown as InstanceDesign;
   delete (d as { roles?: unknown }).roles;
   const change = (x: Edited) => { d = done(x); };
-  const define = (name: string, frames: Frame[], protocol: string) => {
-    change(addDefinition(d, { name, subsystemId: 'nav', signalIds: [height.id], requirements: [], encodings: [{ id: '', name: protocol, frames }] }, '1.0', newId));
+  const define = (name: string, frames: Frame[], protocol: string, more: InstanceDesign['definitions'][number]['revisions'][number]['encodings'] = []) => {
+    change(addDefinition(d, { name, subsystemId: 'nav', signalIds: [height.id], requirements: [], encodings: [{ id: '', name: protocol, frames }, ...more] }, '1.0', newId));
     return d.definitions.at(-1)!.revisions[0];
   };
-  const sent = define('RA_Height', [frame('0x320')], 'CAN');
+  const sent = define('RA_Height', [frame('0x320')], 'CAN', both ? [{ id: '', name: 'ARINC 429', frames: [word('165')] }] : []);
   const expected = define('GPWC_RadioHeightIn', [word('164')], 'ARINC 429');
   const command = define('FCC_RA_Cmd', [frame('0x330')], 'CAN');
   const describe = (name: string, type: string, outputs: { r: typeof sent; ports: string[] }[], inputs: { name: string; r: typeof sent; ports: string[] }[]) => {
@@ -88,7 +90,7 @@ export function trial({ altimeters = 1, released, fccDescribed, fccSends, alone 
   };
   for (let i = 1; i <= altimeters; i++) {
     const x = put(`RA-${i}`, RA, ra, { CAN1: canB, ...(i === 1 ? { 'A429 TX1': line } : {}) });
-    if (i === 1) change(transmit(d, d.messages.find((m) => m.publisher === x.id)!.id, { bus: canB, port: 'P1' }, newId));
+    if (i === 1 && !both) change(transmit(d, d.messages.find((m) => m.publisher === x.id)!.id, { bus: canB, port: 'P1' }, newId));
   }
   put('GPWC-1', GPWC, gpwc, alone ? {} : { 'A429 RX1': line });
   for (const name of ['FCC-A', 'FCC-B']) {
