@@ -17,6 +17,8 @@ import { named, settled } from '../../storage/names';
 import { ChangedDirectlyError, keptToShow, received, toSend } from '../../storage/records';
 import type { Kept, PageAddress } from '../../storage/messages';
 import { numberProblems, refusal } from '../../storage/storable';
+import { CutOff } from '../components/CutOff';
+import { handoverLink, pageRun, watchHost } from './cutOff';
 import { host, onHostMessage } from './host';
 import { emptyProject } from './empty';
 import { exampleProject } from './sample';
@@ -109,6 +111,7 @@ export interface Review {
 /** For a component that gives the screens below it another `update`. */
 export const Ctx = createContext<Store | null>(null);
 const UNDO_LIMIT = 200;
+const CUT_OFF = 'This tab is cut off, so nothing more can be changed in it. See the top of the page.';
 
 interface State {
   /** The opening of the data folder this belongs to. */
@@ -168,6 +171,10 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const place = useRef<Place>({ opening });
   /** The page it opened on. */
   const began = useRef<string | undefined>(undefined);
+  // Once the host has gone nothing is changed any more, so that what the page hands over is all there is.
+  const [run] = useState(() => (link ? pageRun() : undefined));
+  const [cut, setCut] = useState<{ saving: boolean }>();
+  const isCut = useRef(false);
   const put = useCallback((next: State) => {
     if (next.working !== now.current?.working) NUMBERS.use(() => presentIds(next.working));
     exportsWait(!!next.unchecked);
@@ -302,6 +309,14 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     return stop;
   }, [link, put, takeIn]);
 
+  useEffect(() => run && watchHost(run, () => {
+    isCut.current = true;
+    const s = now.current;
+    setCut({ saving: !!s?.saving });
+    // No answer to a save is coming.
+    if (s?.saving) put({ ...s, saving: undefined, waiting: undefined });
+  }), [run, put]);
+
   // Tell the host about unsaved edits at once, so that it can ask before they are lost.
   const dirtyNow = !!state && state.working !== state.saved;
   const { session, version, base, working } = state ?? {};
@@ -334,6 +349,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const sameBox = typed !== null && typed === lastTyped.current;
     lastTyped.current = typed;
     const s = now.current;
+    if (isCut.current) { refused?.(CUT_OFF); return false; }
     if (!s) { refused?.('No project is open, so nothing was changed.'); return false; }
     const working = withBusTypes(s.working.busTypes, () => settled(change(s.working)));
     if (working === s.working) return true;
@@ -352,13 +368,13 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const undo = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
-    if (s?.past.length) put({ ...s, working: s.past[s.past.length - 1], past: s.past.slice(0, -1), version: s.version + 1 });
+    if (s?.past.length && !isCut.current) put({ ...s, working: s.past[s.past.length - 1], past: s.past.slice(0, -1), version: s.version + 1 });
   }, [put]);
 
   const discard = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
-    if (!s || s.saving) return;
+    if (!s || s.saving || isCut.current) return;
     setNotice(undefined);
     // With a conflict open, giving up the edits means taking what is stored.
     const to = s.conflict ? { project: s.conflict.disk, base: s.conflict.revision } : { project: s.saved, base: s.base };
@@ -377,7 +393,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const save = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
-    if (!s || s.working === s.saved || s.saving || s.conflict || s.unchecked) return;
+    if (!s || s.working === s.saved || s.saving || s.conflict || s.unchecked || isCut.current) return;
     setNotice(undefined);
     // Checked here as well as in storage: on the way to the host NaN would turn into null.
     const problems = numberProblems(s.working);
@@ -396,7 +412,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const resolve = useCallback((choices: Record<string, 'local' | 'disk'>) => {
     const s = now.current;
-    if (!s?.conflict) return;
+    if (!s?.conflict || isCut.current) return;
     const { disk, revision } = s.conflict;
     const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk, choices);
     if (conflicts.some((c) => !choices[conflictId(c)])) return;
@@ -415,23 +431,37 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     [state, source, update, take, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, resolve, review, opening, analyst],
   );
 
+  // Not before it is needed: it holds the whole of what is not saved.
+  const handover = useCallback(() => {
+    const s = now.current;
+    return s ? handoverLink(run!.run, { ...s, folder: source.folder, stored: source.stored }) : `command:icdWorkbench.takeOver`;
+  }, [run, source.folder, source.stored]);
+  const cutOff = cut && <CutOff link={handover} edits={state?.past.length ?? 0} unsaved={!!state && state.working !== state.saved} saving={cut.saving} />;
+
   if (!store) {
     return (
+      <>
+      {cutOff}
       <main className="page">
         <p className={error ? 'callout error' : 'muted'} role="status">
           {error ? `The project could not be loaded. ${error}` : 'Loading project…'}
         </p>
       </main>
+      </>
     );
   }
   return (
     <Ctx.Provider value={store}>
-      {error && (
-        <p className="callout error" role="alert" style={{ margin: '12px 28px 0' }}>
-          {error}
-        </p>
-      )}
-      {children}
+      {cutOff}
+      {/* Always there, so that nothing on screen is drawn anew, and lost, when the page is cut off. */}
+      <div style={{ display: 'contents' }} inert={!!cut}>
+        {error && (
+          <p className="callout error" role="alert" style={{ margin: '12px 28px 0' }}>
+            {error}
+          </p>
+        )}
+        {children}
+      </div>
     </Ctx.Provider>
   );
 }

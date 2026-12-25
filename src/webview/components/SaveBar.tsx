@@ -10,6 +10,8 @@ import { Stopped } from './Stopped';
 import { useProject, type Source } from '../model/store';
 import './saveBar.css';
 
+const SLOW_SAVE = 20_000;
+
 /** One of the three actions. It can be reached while it does nothing, so that the reason is read out too. */
 function Action({ name, why, tip, onDo, primary, children }: { name: string; why?: string; tip: string; onDo: () => void; primary?: boolean; children?: ReactNode }) {
   const id = useId();
@@ -39,6 +41,13 @@ export function SaveBar() {
   const id = useId();
   const bar = useRef<HTMLDivElement>(null);
   const homeless = !source.preview && !source.folder;
+  // So that a save that gets no answer does not stand there without a word. It is not taken to have failed.
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!saving) { setLong(false); return; }
+    const timer = setTimeout(() => setLong(true), SLOW_SAVE);
+    return () => clearTimeout(timer);
+  }, [saving]);
   // The question goes when what it asked about has: saved, undone, or another project opened.
   const asks = asking === opening && dirty && !saving;
   useEffect(() => { if (asking && !asks) setAsking(undefined); }, [asking, asks]);
@@ -111,6 +120,7 @@ export function SaveBar() {
             : <Action name="Save" primary why={unsavable} tip={source.preview ? 'Keeps the edits in this page only (Ctrl/Cmd+S)' : `Saves to ${source.folder} (Ctrl/Cmd+S)`} onDo={store} />}
         </div>
       </div>
+      {long && <p className="warn" role="status">There is no answer yet. A large project or a slow folder can take this long, and your edits stay here until it comes. If VS Code says that its extensions have stopped, restart them: this tab then says what to do.</p>}
       {failed && <p className="error" role="alert">Not saved. {failed}</p>}
       {notice && <p className="warn" role="alert">{notice}</p>}
       {asks && <Question name={source.name ?? source.folder ?? 'this project'} count={count} blocked={blocked} onKeep={closeQuestion} onDiscard={() => { discard(); closeQuestion(); }} />}
