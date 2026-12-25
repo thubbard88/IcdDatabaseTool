@@ -1,0 +1,99 @@
+import { useMemo, useState } from 'react';
+import { compareRevisions } from '../../lib/instances/revisionCompare';
+import { touchedBy, type TouchedLru } from '../../lib/instances/touched';
+import type { InstanceDesign } from '../../lib/instances/types';
+import { interfaceRevision } from '../../lib/instances/values';
+import { plural } from '../../lib/routing';
+import type { Project } from '../../model/types';
+import './touched.css';
+
+/** LRUs listed before "Show all", and lines of one kind shown of one LRU. */
+const LRUS = 40;
+const LINES = 100;
+
+const counted = (x: TouchedLru) => {
+  const flagged = x.paths.filter((y) => y.flagged).length;
+  const aside = x.bindings.filter((y) => y.aside).length;
+  return [
+    `${plural(x.paths.length, 'path')}${flagged ? `, ${flagged} flagged` : ''}`,
+    x.bindings.length ? `${plural(x.bindings.length, 'name')}${aside ? `, ${aside} set aside` : ''}` : '',
+    x.unavailable.length ? `${plural(x.unavailable.length, 'subscription')} no longer available` : '',
+  ].filter(Boolean).join(' · ');
+};
+
+function Lines<T>({ title, all, line }: { title: string; all: T[]; line: (x: T, i: number) => React.ReactNode }) {
+  if (!all.length) return null;
+  return (
+    <>
+      <h5>{title}</h5>
+      <ul className="edit-list">{all.slice(0, LINES).map(line)}</ul>
+      {all.length > LINES && <p className="muted">And {all.length - LINES} more.</p>}
+    </>
+  );
+}
+
+function Lru({ lru, start }: { lru: TouchedLru; start: boolean }) {
+  const [open, setOpen] = useState(start);
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary><strong>{lru.name}</strong> <span className="muted">{counted(lru)}</span></summary>
+      {/* Drawn only when it is unfolded: there can be hundreds of LRUs. */}
+      {open && (
+        <div className="touched-body">
+          <Lines title="No longer available" all={lru.unavailable} line={(x) => <li key={x} className="warn">{x}</li>} />
+          <Lines
+            title="Paths" all={lru.paths}
+            line={(x) => (
+              <li key={x.key}>
+                {x.flagged && <span className="warn">Flagged: </span>}{x.text}{x.state === 'goes' ? '. This path goes.' : x.state === 'new' ? '. A new path.' : ''}
+                {x.values.map((v) => <div key={v} className="muted">{v}</div>)}
+              </li>
+            )}
+          />
+          <Lines title="Signal bindings and software variables" all={lru.bindings} line={(x, i) => <li key={i} className={x.aside ? 'warn' : undefined}>{x.text}{x.aside ? ': would be set aside.' : ': stays.'}</li>} />
+          {!lru.paths.length && !lru.bindings.length && !lru.unavailable.length && <p className="muted">No path, name or subscription of it differs.</p>}
+        </div>
+      )}
+    </details>
+  );
+}
+
+/** The installed LRUs an edit touches, unfolded one at a time. `from` and `to` are the project before and after the very edit. */
+export function Touched({ from, to, also }: { from: Project; to: Project; also?: string[] }) {
+  const key = also?.join(' ') ?? '';
+  const all = useMemo(() => touchedBy(from, to, key ? key.split(' ') : []), [from, to, key]);
+  const [every, setEvery] = useState(false);
+  return (
+    <section className="touched" aria-label="Installed LRUs touched">
+      <h4>Installed LRUs touched: {all.length}</h4>
+      {all.length > 0 && <p className="muted">Before and after are given for what a frame delivers: rate, range, resolution, rounding error and position. End-to-end delay is not calculated in this list, and nothing else is.</p>}
+      {(every ? all : all.slice(0, LRUS)).map((x) => <Lru key={x.id} lru={x} start={all.length === 1} />)}
+      {!every && all.length > LRUS && <button type="button" className="btn" onClick={() => setEvery(true)}>Show all {all.length} LRUs</button>}
+    </section>
+  );
+}
+
+/** What differs between the revisions the chosen LRUs are on and the one they would go to, meaning apart from packing. */
+export function RevisionChanges({ design, from, to }: { design: InstanceDesign; from: string[]; to: string }) {
+  const target = interfaceRevision(design, to);
+  if (!target) return null;
+  return [...new Set(from)].map((id) => {
+    const old = interfaceRevision(design, id);
+    if (!old || old === target) return null;
+    const { revisions, meaning, packing } = compareRevisions(design, old, target);
+    return (
+      <section key={id} className="touched" aria-label={`Changes from ${old.label} to ${target.label}`}>
+        <h4>From {old.label} to {target.label}</h4>
+        {revisions.length > 0 && <ul className="edit-list">{revisions.slice(0, LINES).map((x) => <li key={x}>{x}</li>)}</ul>}
+        {([['Meaning', meaning], ['Packing', packing]] as const).map(([title, lines]) => (lines.length ? (
+          <div key={title}>
+            <h5>{title}: {lines.length}</h5>
+            <ul className="edit-list">{lines.slice(0, LINES).map((x, i) => <li key={i}>{x}</li>)}</ul>
+            {lines.length > LINES && <p className="muted">And {lines.length - LINES} more.</p>}
+          </div>
+        ) : <p key={title} className="muted">{title}: no change</p>))}
+        <p className="muted">A signal's unit, range, resolution and needed rate belong to the signal, not to a revision.</p>
+      </section>
+    );
+  });
+}

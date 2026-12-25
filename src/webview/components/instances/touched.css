@@ -1,0 +1,5 @@
+.touched { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.touched h4, .touched h5 { margin: 4px 0 0; }
+.touched summary { cursor: pointer; overflow-wrap: anywhere; }
+.touched li { overflow-wrap: anywhere; }
+.touched-body { padding: 2px 0 6px 14px; }

@@ -16,7 +16,7 @@ export function useSharedChange(base: Project, candidate: Project | undefined) {
     const { released, shared } = definitionChanges(before, after);
     return {
       ...(released.length ? { refused: `${namesOf(released)} ${released.length === 1 ? 'is' : 'are'} released and cannot be changed. Make a new revision first.` } : {}),
-      ...(shared.length ? { panel: <Panel title={`Changes ${namesOf(shared)} for everyone who sends it`}><SharedReach before={before} after={after} revisionIds={shared.map((x) => x.before.id)} /></Panel> } : {}),
+      ...(shared.length ? { panel: <Panel title={`Changes ${namesOf(shared)} for everyone who sends it`}><SharedReach before={before} after={after} revisionIds={shared.map((x) => x.before.id)} projects={{ from: base, to: candidate }} /></Panel> } : {}),
     };
   }, [base, candidate]);
 }
