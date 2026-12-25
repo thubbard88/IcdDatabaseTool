@@ -8,6 +8,7 @@ import { useEdit } from '../instances/SharedGate';
 import type { Project, Signal } from '../../model/types';
 import { useUnfinished } from '../inspector/unfinished';
 import { SignalDefinition } from '../NewSignal';
+import { frameSignals } from '../../lib/frames';
 import { Panel } from '../ui';
 import './logical.css';
 import { useUnapplied } from '../Unapplied';
@@ -48,10 +49,11 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
 
   const fixed = fixedIn(p, s.id);
   const open = openFields(p, s);
+  const inFrames = p.realizations.filter((r) => !r.example).flatMap((r) => r.frames.filter((f) => frameSignals(p, r, f).signalIds.includes(s.id)).map((f) => ({ rateHz: f.rateHz, bus: r.bus })));
   if (!fixed) {
     return (
       <SignalDefinition
-        title={`Edit ${s.name}`} note={<span className="mono">{s.id}</span>} initial={initial} fixedName={nameIsFixed(p, s) ? s.name : undefined}
+        title={`Edit ${s.name}`} frames={inFrames} note={<span className="mono">{s.id}</span>} initial={initial} fixedName={nameIsFixed(p, s) ? s.name : undefined}
         intro={<>{moved}Every message, layout and software mapping that uses it keeps pointing at it.{nameIsFixed(p, s) ? '' : ' A new name is also written into layouts and into texts that name it. Names in code and software variables stay as they are.'}</>}
         problemsOf={(f) => changeProblems(p, s, f)} submit="Apply" notYet="Not changed yet. Fix the marked fields first." onCancel={onClose}
         onSubmit={(f) => {
@@ -72,7 +74,7 @@ export function SignalChange({ signal: s, carried, onClose, onDone }: {
   }
   return (
     <SignalDefinition
-      title={`Replace ${s.name}`} note={<>The new signal will be <span className="mono">{nextSignalId(p)}</span></>} initial={initial} fixedName={s.name}
+      title={`Replace ${s.name}`} frames={inFrames} note={<>The new signal will be <span className="mono">{nextSignalId(p)}</span></>} initial={initial} fixedName={s.name}
       intro={<>{moved}{`Change what has to change. The next step shows what will follow the new signal and what needs attention. ${s.id} stays in the catalogue as retired.${open.length ? ` If only the ${open.join(' or the ')} is filled in, it is put on this signal and nothing is replaced.` : ''}`}</>}
       problemsOf={(f) => changeProblems(p, s, f)} submit="Review replacement" notYet="Fix the marked fields first." onCancel={onClose}
       onSubmit={(f) => {

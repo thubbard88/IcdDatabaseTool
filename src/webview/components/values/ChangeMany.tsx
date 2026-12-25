@@ -1,6 +1,7 @@
 import { BindingEffect } from '../bindings/BindingEffect';
 import { useMemo, useState } from 'react';
 import { changeMany, manyAttention, SHARED, type SharedKey } from '../../lib/editSignals';
+import { DELAY_HELP } from '../../lib/hints';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
@@ -48,7 +49,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
             <span>New value ({unit})</span>
             <input type="text" autoFocus autoComplete="off" value={value} aria-invalid={typed && !!change.problem} aria-describedby="many-problem" onChange={(e) => set(() => setValue(e.target.value))} />
           </label>
-          <span id="many-problem" className="error">{typed ? change.problem : ''}</span>
+          {typed && change.problem ? <span id="many-problem" className="error">{change.problem}</span> : <span id="many-problem" className="field-help muted">{key === 'latencyMs' ? DELAY_HELP : ''}</span>}
         </div>
       </div>
       <div className="scroll-x">

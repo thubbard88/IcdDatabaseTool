@@ -12,14 +12,14 @@ import { placeRecords } from './bindings/paths';
 import { bindingsInUse } from './bindings/follow';
 import { signalBindingsOf } from './bindings/bound';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
-import { assessFrame, boundsProblems } from './encoding';
+import { assessFrame, coarseStep, boundsProblems } from './encoding';
 import { addressTwins, beside00, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress, wordOn } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
-import { messagesAt, messagesWith } from './lookup';
+import { devicesWith, messagesAt, messagesWith } from './lookup';
 import { portLabel, transmitterConflicts } from './ports';
 import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes, type ScheduleId } from './protocols';
 import type { Target } from './router';
@@ -292,6 +292,11 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     const name = frameName(bus, f);
     return { r, f, bus, item: realizationText(p, r), name, at: name ? `${name[0].toUpperCase() + name.slice(1)}: ` : '' };
   }));
+  /** Who gets it by this path, as a sentence. The evidence of a finding does not hold it, so that a decision to accept stays. */
+  const readBy = (r: Realization): string => {
+    const readers = devicesWith(p, r.messageId, 'S').filter((d) => d.ports.some((x) => x.bus === r.bus)).map((d) => d.id);
+    return readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'receives' : 'receive'} it.` : '';
+  };
   const toFrame = (r: Realization, f: Frame, field?: string, signal?: string): FindingTarget => ({
     label: [signal && signalById(p, signal)?.name, frameName(busByName(p, r.bus), f) || realizationText(p, r)].filter(Boolean).join(' in '),
     action: field ? 'Locate field' : 'Open frame', screen: 'messages', param: r.messageId,
@@ -320,9 +325,12 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     }
     if (!r.example) unassessed.push(...orderGaps(bus, layout).map((text) => ({ item, record: r.id, about: `${r.id} on ${r.bus}`, text: at + text, where: 'messages' as const, param: r.messageId })));
     for (const { field, signal: s, got } of assessFrame(p, f)) {
+      const coarse = coarseStep(got);
+      const unfit = `${at}The field does not hold it: ${got.reasons.join('; ')}.`;
       if (got.status === 'unassessed') unassessed.push({ item: `${s.name} on ${r.bus}`, text: `${at}Range and resolution not checked: ${list(got.reasons)}.`, where: 'messages' });
       else judged += 1;
-      if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${at}The field does not hold it: ${got.reasons.join('; ')}.`, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
+      // A step that is only too coarse is a fact of what the unit sends, and matters to those who receive it.
+      if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: coarse ? `${messageById(p, r.messageId)?.name ?? item} carries ${s.name} in steps of ${coarse.step}; required is ${coarse.required}.${readBy(r)}` : unfit, evidence: unfit, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
     }
   }
   if (tooSmall.length) findings.push(...tooSmall);
@@ -401,7 +409,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     const mine = framesOf.get(r) ?? [];
     const seen = new Set<string>();
     let unclear = false;
-    const fast: string[] = [];
+    const fast: { is: string; why: string }[] = [];
     for (const { f, item, at, name } of mine) {
       const carried = frameSignals(p, r, f);
       if (carried.ambiguous) {
@@ -422,14 +430,14 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
         if (s.rateHz === undefined) unrequired.set(s.id, s);
         if (!isPositive(s.rateHz)) continue;
         compared += 1;
-        if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
+        if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz it needs.${readBy(r)}`, evidence: `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz it needs. | ${f.rateHz} Hz | ${s.rateHz} Hz or faster`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
         else {
           const enough = rateEnough(s, s.rateHz);
-          if (f.rateHz > enough) fast.push(`${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${enough} Hz`);
+          if (f.rateHz > enough) fast.push({ is: `${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${enough} Hz`, why: enough === s.rateHz ? '' : ` for its delay of ${s.latencyMs} ms` });
         }
       }
     }
-    if (fast.length) findings.push(finding('rate-faster', r.id, { item: realizationText(p, r), record: r.id, level: 'Info', text: `Sent faster than required: ${fast.join('; ')}.`, where: 'messages', devices: [], targets: mine.map((x) => toFrame(r, x.f)) }));
+    if (fast.length) findings.push(finding('rate-faster', r.id, { item: realizationText(p, r), record: r.id, level: 'Info', text: `Sent faster than required: ${fast.map((x) => x.is + x.why).join('; ')}.`, evidence: `Sent faster than required: ${fast.map((x) => x.is).join('; ')}.`, where: 'messages', devices: [], targets: mine.map((x) => toFrame(r, x.f)) }));
     const lost = unclear ? [] : (messageById(p, r.messageId)?.signalIds ?? []).filter((id) => !seen.has(id));
     if (lost.length && mine.length) findings.push(finding('not-carried', r.id, { item: realizationText(p, r), record: r.id, level: 'Warning', text: `No frame carries ${list(lost.map((id) => signalById(p, id)?.name ?? id))}.`, evidence: [...lost].sort().join(', '), where: 'messages', devices: [], targets: [{ label: realizationText(p, r), action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } }] }));
   }

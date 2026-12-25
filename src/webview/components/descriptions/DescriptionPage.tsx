@@ -48,7 +48,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
   const [editing, setEditing] = useState<Editing>();
   const [asked, setAsked] = useState<Target>();
   /** The word or frame being entered. `n` makes each one a form of its own. */
-  const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; n: number }>();
+  const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; keep?: EntryProps['keep']; n: number }>();
   const [added, setAdded] = useState('');
   const [using, setUsing] = useState(false);
   const [nowUsed, setNowUsed] = useState('');
@@ -161,8 +161,8 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
         {(r || entered) ? <Sends view={view} onTable={() => setWord(undefined)} revision={r} type={x.type} place={`descriptions/sends/${x.key}/${r?.id ?? ''}`} sent={sent} onAdd={x.type ? enter : undefined} onRevisions={() => to('revisions')} onDescribe={() => edit({ what: 'interface' })} /> : null}
         {word && wordPort && r?.state !== 'released' && (
           <Form
-            key={word.n} view={view} place={{ type: x.type!, port: wordPort, ...(r ? { revisionId: r.id } : {}) }} message={word.message} copy={word.copy} onClose={closeWord}
-            onAdded={({ output, another, said }) => { setAdded(said); if (another) setWord({ port: word.port, message: output, n: word.n + 1 }); else closeWord(); }}
+            key={word.n} view={view} place={{ type: x.type!, port: wordPort, ...(r ? { revisionId: r.id } : {}) }} message={word.message} copy={word.copy} keep={word.keep} onClose={closeWord}
+            onAdded={({ output, another, said, keep }) => { setAdded(said); if (another) setWord({ port: word.port, message: output, keep, n: word.n + 1 }); else closeWord(); }}
           />
         )}
         {r && <Complete sent={sent} />}

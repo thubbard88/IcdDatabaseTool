@@ -53,7 +53,7 @@ export function Resembles({ view: { design: d, project }, value, wire, onReuse, 
         <div className="row">
           <p>Reusing {chosen.name} <span className="mono muted">{chosen.id}</span>. The {wire.at.split(/[ ,]/)[0]} typed here is a packing of its own. {usedText(d, chosen.id)}</p>
           {comparer(chosen)}
-          <Editing><button type="button" className="btn" onClick={() => { setOpen(undefined); onNew(); }}>Define a new signal instead</button></Editing>
+          <Editing><button type="button" className="sig-link" onClick={() => { setOpen(undefined); onNew(); }}>Define a new signal instead</button></Editing>
         </div>
       )}
       {all.length > 0 && <>
