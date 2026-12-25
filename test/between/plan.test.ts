@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { keptDesign } from '../../src/storage/records';
 import { busesFor, firstBus, firstMessage, lrusFor, messagesFor, NEW_MESSAGE } from '../../src/webview/lib/between/choices';
-import { betweenEdit, planBetween, type Between } from '../../src/webview/lib/between/plan';
+import { betweenEdit, planBetween, portFor, type Between } from '../../src/webview/lib/between/plan';
 import { editRecords } from '../../src/webview/lib/editRecords';
 import { interfaceRevision } from '../../src/webview/lib/instances/values';
 import { carrierBuses } from '../../src/webview/lib/routing';
@@ -131,6 +131,17 @@ describe('ARINC 429', () => {
     const t = trial();
     expect(refusedFor(t, ask(t, 'FCC-A', ['GPWC-1'], 'A429-RA', t.expected))).toEqual(['A429-RA already has a transmitter, RA-1 A429 TX1. An ARINC 429 bus takes one.']);
   });
+});
+
+it('takes the port that the description names for the message, before another one on the bus', () => {
+  const t = trial({ fccDescribed: true });
+  const type = t.d.deviceTypes!.find((x) => x.id === FCC)!;
+  type.ports = ['CAN1', 'CAN2'].map((id) => ({ ...type.ports[0], id, direction: 'Bidirectional' as const }));
+  const device = t.d.devices.find((x) => x.name === 'FCC-A')!;
+  device.ports = ['CAN1', 'CAN2'].map((name, i) => ({ id: `P${i + 1}`, name, portId: name, bus: t.bus('CAN-B') }));
+  const bus = t.p.buses.find((b) => b.name === 'CAN-B')!;
+  expect(portFor(t.p, t.d, device, bus, 'send')).toMatchObject({ name: 'CAN1' });
+  expect(portFor(t.p, t.d, device, bus, 'send', ['CAN2'])).toMatchObject({ name: 'CAN2', turn: false, wire: false });
 });
 
 describe('what cannot be done says why, and changes nothing', () => {
