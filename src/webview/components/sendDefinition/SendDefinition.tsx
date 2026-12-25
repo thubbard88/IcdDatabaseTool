@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { expectedText } from '../../lib/expected/carriers';
 import { frameAddress } from '../../lib/frames';
 import type { Problem } from '../../lib/guided/steps';
 import { deviceName, messageLabel, messageOf } from '../../lib/instances/values';
@@ -61,7 +62,7 @@ function DefinitionStep({ at: { p, d, revision, device }, draft, edit, problems 
           <div className="as-form">
             <Pick field="revision" label="Definition" value={revision ? draft.revision : ''} onChange={(id) => choose({ revision: id })} problems={problems}>
               <option value="">Choose a definition</option>
-              {revisions.map((r) => <option key={r.id} value={r.id}>{r.name} {r.label}{r.state === 'working' ? ', working' : ''}</option>)}
+              {revisions.map((r) => <option key={r.id} value={r.id}>{r.name} {r.label}{r.state === 'working' ? ', working' : ''}{expectedText(d, r.id) ? `, ${expectedText(d, r.id)}` : ''}</option>)}
             </Pick>
             <Pick field="publisher" label="LRU that sends it" value={device ? draft.publisher : ''} onChange={(publisher) => choose({ publisher })} problems={problems}>
               <option value="">Choose an LRU</option>

@@ -54,6 +54,8 @@ describe('what an LRU expects', () => {
     // Nothing that nobody asked for.
     expect([d.devices, d.messages, d.buses, d.subscriptions]).toEqual([[], [], [], []]);
     expect(within(screen.getByRole('table', { name: 'Needs' })).getByText(/RadioHeight 1.0, nobody sends it yet/)).toBeTruthy();
+    act(() => navigate('messages'));
+    expect(screen.getByRole('navigation', { name: 'Project tree' }).textContent).toMatch(/RadioHeight · expected by .+, nobody sends it yet/);
     // Saved and reopened it is the same, and one Undo takes all of it back.
     expect(design(named(fromFiles(toFiles(store.project)))).interfaces).toEqual(d.interfaces);
     act(() => store.undo());

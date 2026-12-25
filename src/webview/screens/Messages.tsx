@@ -4,6 +4,7 @@ import type { ScreenProps } from '../App';
 import { focusHere } from '../components/useArrival';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { transmit } from '../lib/designEdits';
+import { expectedText } from '../lib/expected/carriers';
 import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
 import { findMessages } from '../lib/messageSearch';
@@ -82,6 +83,7 @@ function Sidebar({ view, selected, onPick }: { view: InstanceView; /** Entry.id 
   const box = useRef<HTMLInputElement>(null);
   const searching = search.trim() !== '';
   const nameOf = (x: Entry) => { const m = x.definition ? undefined : messageById(p, x.id); return m ? calledWithSource(p, m) : x.name; };
+  const expectedOf = (x: Entry) => { const revision = view.design.definitions.find((y) => y.id === x.definition)?.revisions[0]; return revision && expectedText(view.design, revision.id); };
   const all = useMemo(() => entriesOf(p.messages, view.design), [p.messages, view.design]);
   const hits = new Set(searching ? findMessages(p, search).map((m) => m.id) : []);
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -124,7 +126,7 @@ function Sidebar({ view, selected, onPick }: { view: InstanceView; /** Entry.id 
             {open &&
               msgs.map((m) => (
                 <button key={m.id} type="button" className="msg-tree leaf" aria-current={m.id === selected ? 'true' : undefined} onClick={() => onPick(m)}>
-                  {nameOf(m)}{m.definition && <span className="muted"> · {plural(m.messages.length, 'LRU')}</span>}
+                  {nameOf(m)}{m.definition && <span className="muted"> · {expectedOf(m) ?? plural(m.messages.length, 'LRU')}</span>}
                 </button>
               ))}
           </div>

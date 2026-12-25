@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { connectionsOf } from '../../lib/connections';
+import { expectedText } from '../../lib/expected/carriers';
 import { valuesOnPage } from '../../lib/editPlaces';
 import { frameAddress, frameName } from '../../lib/frames';
 import { adoptionOf } from '../../lib/instances/adoption';
@@ -13,6 +14,7 @@ import { Go, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { upgradable } from '../../lib/upgradeLrus';
 import { beginUpgrade } from '../../lib/upgradeLrusSession';
+import { capital } from '../../lib/protocols/read';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { leaving } from '../../lib/openEdits';
@@ -77,6 +79,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
   /** The two forms of this page take each other's place. */
   const leave = (go: () => void) => leaving(go, 'definition', 'installation');
   const editing = open?.what === 'all' && open.id === r.id && r.state === 'working';
+  const expected = expectedText(d, r.id);
   return (
     <div className="stack definition-page">
       <div>
@@ -110,7 +113,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
       >
         {open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}
         {behind.length > 0 && <p className="muted">{list(behind.map((m) => nameOf(d, m)))} can send a newer revision, by a revision of {behind.length === 1 ? 'its interface. Upgrade it' : 'their interfaces. Upgrade them'} on <Go to="devices">Installed LRUs</Go>.</p>}
-        {!installed.length ? <p className="muted">No LRU sends this revision.</p> : (
+        {!installed.length ? <p className="muted">{expected ? `${capital(expected)}.` : 'No LRU sends this revision.'}</p> : (
           <Installations project={view.project} d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => leave(() => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); })} />
         )}
         {open?.what === 'one' && installed.some((m) => m.id === open.id) && <InstallationValues key={open.id} view={view} messageId={open.id} onClose={() => setOpen(undefined)} />}
