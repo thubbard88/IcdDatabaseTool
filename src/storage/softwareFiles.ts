@@ -99,7 +99,7 @@ export const SOFTWARE: RecordsPlace = {
         if (!isObj(row)) throw new Error(`${where}: expected an object.`);
         if (typeof row.place !== 'number' || !Number.isFinite(row.place)) throw new Error(`${where}.place: expected a number, which gives the order.`);
         const m = row.mapping;
-        if (!isObj(m) || typeof m.device !== 'string') throw new Error(`${where} has no "mapping" with a "device".`);
+        if (!isObj(m) || typeof m.device !== 'string') throw new Error(`${where} has no "mapping" that names its LRU.`);
         if (`${FOLDER}/${nameOf(m.device)}.json` !== name) throw new Error(`${where} is a variable of ${m.device}, and does not belong in this file. The variables of an LRU are kept in the file with its ID as the name.`);
         const key = `mappings/${keyOf('mappings', m)}`;
         const when = (x: unknown) => String((x as Obj | undefined)?.at ?? '');
