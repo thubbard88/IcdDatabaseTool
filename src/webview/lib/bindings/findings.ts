@@ -35,6 +35,7 @@ export const LEADS: Record<Code, Where> = {
   'read-and-written': 'cell',
   'frame-not-received': 'routing',
   'several-paths': 'routing',
+  'frame-not-encoded': 'routing',
   'analog-not-encoded': 'routing',
   'set-aside': 'aside', // of a retired target, whose bindings are not listed: target
   'observers-not-worked-out': 'configuration',

@@ -118,7 +118,7 @@
       "type": "object",
       "required": ["code", "level", "record", "message"],
       "properties": {
-        "code": {"type": "string"},
+        "code": {"type": "string", "description": "What was found. frame-not-encoded and analog-not-encoded are warnings: the file for simulation has no encoding for that frame or channel."},
         "level": {"enum": ["error", "warning", "note", "not-checked"]},
         "record": {"$ref": "#/$defs/id"},
         "lru": {"$ref": "#/$defs/id"},

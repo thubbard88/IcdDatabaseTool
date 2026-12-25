@@ -244,8 +244,21 @@ describe('each diagnostic', () => {
   it('analog-not-encoded', () => {
     const q = analogProject();
     const r = resolve(q, { configurations: [config({}, { default: FSW })] }, 'ICD-CFG-9');
-    one(r, 'analog-not-encoded', 'note');
+    one(r, 'analog-not-encoded', 'warning');
     expect(r.frames.some((f) => f.channel)).toBe(true);
+  });
+  it('frame-not-encoded, once for each frame that software sends or receives, and it stays ready', () => {
+    const q = redo(p, (x) => ({ ...x, buses: x.buses.map((b) => ({ ...b, protocol: 'Ethernet' as const })) }));
+    const both = data({ [ADL]: HIL, [FCCA]: FSW, [FCCB]: FSW }, [cas(), sat()]);
+    const r = run(q, both);
+    expect(of(r, 'frame-not-encoded')).toMatchObject([{ level: 'warning', record: 'ICD-PHY-0001-F1', lru: ADL }]);
+    expect(of(r, 'frame-not-encoded')[0].message).toContain('Encodings are described for CAN, CAN FD and ARINC 429 only. Take its layout from the Messages screen.');
+    // Received alone in software it is said too, and between real hardware not at all.
+    expect(of(run(q, data({ [FCCA]: FSW })), 'frame-not-encoded')).toMatchObject([{ lru: FCCA }]);
+    expect(of(run(q, data({})), 'frame-not-encoded')).toEqual([]);
+    const mapped = redo(q, (x) => ({ ...x, mappings: [CAS, SAT].flatMap((signalId) => ['FCC-A', 'FCC-B'].map((device) => ({ device, signalId, variable: `${device}.${signalId}`, type: 'float32', requirement: '' }))) }));
+    const whole = run(mapped, both);
+    expect([errors(whole), whole.ready, of(whole, 'frame-not-encoded').length]).toEqual([[], true, 1]);
   });
   it('set-aside, with the reason', () => {
     const r = run(p, data({}, [

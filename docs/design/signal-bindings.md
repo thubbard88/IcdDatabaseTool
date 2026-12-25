@@ -229,11 +229,11 @@ One function, without side effects. **In:** a design (the working copy or a base
 6. **Work out the conversion** of section 7. Wire scale and offset are left to the encoding.
 7. **Find collisions** in each namespace: the LRU for `names: lru`, else the target. Two received values that write one path → `written-twice`, an error also when both come from one LRU. One exception: a flight software or simulation variable that is one record for two values is one variable when one LRU publishes both, with the note `several-paths`, because the ICD does not say which message the receiver takes. From two publishers it is `written-twice`. One path read and written → `read-and-written`, a warning.
 8. **Build the plan.**
-   - A software publisher: one entry for each frame, with the variable that fills each field. A frame is sent once, however many receivers it has. A frame is left out, with the note `frame-not-received`, when nobody live receives it.
+   - A software publisher: one entry for each frame, with the variable that fills each field. A frame is sent once, however many receivers it has. A frame is left out, with the note `frame-not-received`, when nobody live receives it. A frame that software sends or receives and that has no encoding in the simulation file → `frame-not-encoded`, a warning, once for each frame, with the reason of that file: the layout has to be taken from the Messages screen.
    - A software receiver: one delivery for each subscription and path, decoding the field and writing the variable of that subscription.
    - A hardware LRU: an **external connection** at its port, with bus and frame. No variable, no second sender.
    - Hardware to hardware: the route, marked physical.
-   - An analog channel: the same, with the channel and its scaling in place of a frame. → `analog-not-encoded` (a note).
+   - An analog channel: the same, with the channel and its scaling in place of a frame. → `analog-not-encoded` (a warning).
    - → `several-paths` (a note): a receiver has one variable and two paths, and the ICD does not say which it takes.
 9. **Observers** that the configuration lists. For each of their bindings:
    - `point: variable` reads the variable that the running software target has for that value. It needs the LRU to run as software and that target to have a binding. → `observer-no-source`. On a hardware LRU → `no-read-path`. Nothing is assumed about the inside of real hardware.

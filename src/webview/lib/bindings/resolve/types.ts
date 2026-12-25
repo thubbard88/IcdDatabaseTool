@@ -10,7 +10,7 @@ export type Code =
   | 'no-publisher' | 'no-path' | 'publisher-not-settled' | 'source-off'
   | 'unbound' | 'duplicate-binding' | 'source-not-named'
   | 'path-empty' | 'type-not-checked' | 'type-mismatch' | 'range-too-small' | 'unit-not-stated' | 'unit-unknown' | 'unit-incompatible'
-  | 'written-twice' | 'read-and-written' | 'frame-not-received' | 'several-paths' | 'analog-not-encoded' | 'set-aside'
+  | 'written-twice' | 'read-and-written' | 'frame-not-received' | 'several-paths' | 'frame-not-encoded' | 'analog-not-encoded' | 'set-aside'
   | 'observers-not-worked-out';
 
 /** Why a binding is set aside. */

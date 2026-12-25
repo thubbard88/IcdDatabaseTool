@@ -52,7 +52,9 @@ A variable that is read has `toIcd`: ICD value = variable × `scale` + `offset`.
 
 A field without `variable` has nothing that fills it. `writes` is empty at real hardware: `external` is true, and no variable is written. `physical` is true when the publisher is real hardware too, so the route is the wiring of the aircraft alone. A receiver with two deliveries of one subscription gets the value by two paths, and the ICD does not say which it takes.
 
-`channel` is true for an analog channel. It has no encoding in the file for simulation, and its scaling is in neither file.
+`channel` is true for an analog channel. It has no encoding in the file for simulation, and its scaling is in neither file: the warning `analog-not-encoded` says so.
+
+The file for simulation describes the encodings of CAN, CAN FD and ARINC 429 frames only, and of those only where the layout is complete. Its `encoding` is `null` for any other frame, so an adapter does not know which bits to fill. For each such frame that software sends or receives, the warning `frame-not-encoded` says why. Take its layout from the Messages screen of the workbench. These warnings do not change `ready`.
 
 ## The same bytes
 

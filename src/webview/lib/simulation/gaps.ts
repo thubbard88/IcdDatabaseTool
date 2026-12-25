@@ -40,6 +40,7 @@ const TEXT = {
 } as const satisfies Record<string, [Why, string]>;
 export type GapCode = keyof typeof TEXT;
 const CODES = Object.keys(TEXT) as GapCode[];
+export const gapText = (code: GapCode): string => TEXT[code][1];
 
 export class Gaps {
   private readonly found = new Map<GapCode, Map<string, GapItem>>();
