@@ -7,6 +7,7 @@ import { messageText, sourceOf } from '../../lib/sources';
 import type { Message, Project } from '../../model/types';
 import { Id, KeyValue } from '../ui';
 import { DraftInput } from './DraftInput';
+import { TargetBinding } from './TargetBinding';
 
 interface Props {
   project: Project;
@@ -16,14 +17,15 @@ interface Props {
   /** Whether the grid has a column for simulation signals. Where it has none, the box for one is here. */
   simulationShown: boolean;
   onCommit: (row: ValueRow, column: Column, field: string, value: string) => void;
+  refusalOf: (row: ValueRow, column: Column, field: string, value: string) => string | undefined;
   /** Back to the cell. */
   onLeave: () => void;
   onGive: (cell: Cell, source: Message) => void;
 }
 
 /** The selected cell: what the target calls the value, what the ICD says of it, and where it is sent. */
-export function BindingInspector({ project: p, row, column, cell, simulationShown, onCommit, onLeave, onGive }: Props) {
-  const fields = column.fields.map((f) => ({ of: column, ...f }));
+export function BindingInspector({ project: p, row, column, cell, simulationShown, onCommit, refusalOf, onLeave, onGive }: Props) {
+  const fields = column.apart ? [] : column.fields.map((f) => ({ of: column, ...f }));
   if (!simulationShown && column.key === 'fsw') fields.push(...SIMULATION.fields.map((f) => ({ of: SIMULATION, ...f })));
   const places = placesOf(p, row);
   const from = (m: Message) => sourceOf(p, m.id) ?? m.id;
@@ -38,7 +40,7 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
       {cell.note && (
         <div className="callout warn stack" role="status">
           <p>
-            {cell.open ? 'It does not say which source it is for.' : cell.state === 'unchecked' ? 'The software type is not stated.' : 'No frame carries it.'}
+            {cell.open ? 'It does not say which source it is for.' : cell.say ?? (cell.state === 'unchecked' ? 'The software type is not stated.' : 'No frame carries it.')}
           </p>
           {cell.open && (
             <div className="row">
@@ -48,6 +50,7 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
           {cell.note === 'no frame carries it' && <p><Go to="routing" param={row.messages[0].id}>Open Routing</Go></p>}
         </div>
       )}
+      {column.apart && <TargetBinding key={`${row.key}|${column.key}`} project={p} row={row} column={column} onCommit={onCommit} refusalOf={refusalOf} onLeave={onLeave} />}
       {fields.map((f) => (
         <label key={`${row.key}|${f.of.key}|${f.key}`} className="field">
           <span>{f.label}</span>

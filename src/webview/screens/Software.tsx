@@ -4,6 +4,8 @@ import { BindingInspector } from '../components/bindings/BindingInspector';
 import { BindingsGrid, type At } from '../components/bindings/BindingsGrid';
 import { SetAside } from '../components/bindings/SetAside';
 import { ConfigurationPicker } from '../components/bindings/ConfigurationPicker';
+import { KeyPicker, type Asked } from '../components/bindings/KeyPicker';
+import { TargetBar } from '../components/bindings/TargetBar';
 import '../components/bindings/bindings.css';
 import { useConfiguration } from '../components/bindings/useConfiguration';
 import { FindName } from '../components/FindName';
@@ -13,7 +15,8 @@ import { useArrival, focusHere } from '../components/useArrival';
 import { ChipGroup, Columns, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { cellsOf, type Cell } from '../lib/bindings/cells';
 import { columnMarks } from '../lib/bindings/configurations';
-import { COLUMNS, FLIGHT_SOFTWARE, SIMULATION, type Column } from '../lib/bindings/columns';
+import { columnsOf, FLIGHT_SOFTWARE, SIMULATION, type Column } from '../lib/bindings/columns';
+import { enterCell } from '../lib/bindings/quickEntry';
 import { valueRows, type ValueRow } from '../lib/bindings/rows';
 import { HINTS } from '../lib/hints';
 import { useNarrow } from '../lib/panel';
@@ -56,13 +59,16 @@ export function Software({ param, target }: ScreenProps) {
   const device = known ? picked : picked ? '' : project.devices[0]?.id ?? '';
 
   const rows = useMemo(() => valueRows(project, device), [project, device]);
+  const all = useMemo(() => columnsOf(project), [project]);
+  /** Columns that are hidden. It is how the page is looked at, and no part of the project. */
+  const [hidden, setHidden] = useView<string[]>('software/hidden', []);
   const columns = useMemo(
-    () => COLUMNS.filter((c) => c.shown(project) || (c === SIMULATION && chosen?.col === c.key)),
-    [project, chosen?.col],
+    () => all.filter((c) => !hidden.includes(c.key) && (c.shown(project) || (c.key === SIMULATION.key && chosen?.col === c.key))),
+    [all, hidden, project, chosen?.col],
   );
-  const cells = useMemo(() => cellsOf(project, device, rows, COLUMNS), [project, device, rows]);
-  const cellOf = (row: ValueRow, column: Column): Cell => cells.get(row.key)![COLUMNS.indexOf(column)];
-  const unbound = (row: ValueRow) => COLUMNS.some((c) => c.needed && cellOf(row, c).state === 'needed');
+  const cells = useMemo(() => cellsOf(project, device, rows, all), [project, device, rows, all]);
+  const cellOf = (row: ValueRow, column: Column): Cell => cells.get(row.key)![all.indexOf(column)];
+  const unbound = (row: ValueRow) => all.some((c) => c.needed && cellOf(row, c).state === 'needed');
   const listed = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.unbound || unbound(r) || r.key === kept));
 
   const [configuration] = useConfiguration();
@@ -86,9 +92,10 @@ export function Software({ param, target }: ScreenProps) {
     const at = { row: row.key, col: FLIGHT_SOFTWARE.key };
     setArrived(route);
     setFilter(ALL);
+    setHidden(hidden.filter((x) => x !== FLIGHT_SOFTWARE.key));
     setChosen(at);
     setToShow(at);
-  }, [route, device, paramDevice, focusSignal, target?.message, rows, arrived, setArrived, setFilter, setChosen]);
+  }, [route, device, paramDevice, focusSignal, target?.message, rows, arrived, setArrived, setFilter, setChosen, hidden, setHidden]);
   useEffect(() => {
     if (!toShow) return;
     const el = cellNode(toShow);
@@ -97,9 +104,30 @@ export function Software({ param, target }: ScreenProps) {
   }, [toShow]);
 
   const commit = (row: ValueRow, column: Column, field: string, value: string) => {
-    update((p) => column.write(p, row, field, value));
+    update((p) => column.write(p, row, field, value).project ?? p);
     setKept(row.key);
     setStatus('');
+  };
+  const refusalOf = (row: ValueRow, column: Column, field: string, value: string) => column.write(project, row, field, value).refused;
+
+  /** An entry in a cell that begins with a key no target has, until a target is chosen. */
+  const [asked, setAsked] = useState<Asked>();
+  const enter = (row: ValueRow, column: Column, text: string) => {
+    const entry = enterCell(project, all, row, column, text);
+    if (entry.unknown !== undefined) {
+      setAsked({ row, column, text, prefix: entry.unknown, path: entry.path });
+      return;
+    }
+    setAsked(undefined);
+    if (!entry.column) return;
+    commit(row, entry.column, entry.column.fields[0].key, entry.path);
+    if (entry.column !== column) setStatus(`${entry.path} is bound for ${entry.column.name}${columns.includes(entry.column) ? '' : ', whose column is hidden'}.`);
+  };
+  const answered = (to?: { column: Column; path: string }) => {
+    if (!asked) return;
+    setAsked(undefined);
+    if (to) commit(asked.row, to.column, to.column.fields[0].key, to.path);
+    cellNode({ row: asked.row.key, col: asked.column.key })?.focus();
   };
 
   const open = openVariables(project, device);
@@ -145,11 +173,12 @@ export function Software({ param, target }: ScreenProps) {
 
   // The inspector shows the cell of a target: that of flight software while the signal or role of a row is chosen.
   const row = listed.find((r) => r.key === chosen?.row);
-  const column = columns.find((c) => c.key === chosen?.col) ?? FLIGHT_SOFTWARE;
+  const column = columns.find((c) => c.key === chosen?.col) ?? columns[0] ?? all.find((c) => c.key === FLIGHT_SOFTWARE.key)!;
   const inspector = row ? (
     <BindingInspector
-      project={project} row={row} column={column} cell={cellOf(row, column)} simulationShown={columns.includes(SIMULATION)}
+      project={project} row={row} column={column} cell={cellOf(row, column)} simulationShown={columns.some((c) => c.key === SIMULATION.key)}
       onCommit={commit}
+      refusalOf={refusalOf}
       onLeave={() => { cellNode({ row: row.key, col: column.key })?.focus(); }}
       onGive={(cell, m) => give([cell.open!], m)}
     />
@@ -163,6 +192,7 @@ export function Software({ param, target }: ScreenProps) {
           <div className="row">{together.map((m) => <button key={m.id} type="button" className="btn" onClick={() => give(open, m)}>All are from {from(m)}</button>)}</div>
         </section>
       )}
+      {asked && <KeyPicker asked={asked} columns={all} onAnswer={answered} />}
       <Panel title={device} note={<span>{rows.length === 1 ? '1 value' : `${rows.length} values`}</span>}>
         {rows.length === 0 ? (
           <p>Nothing is routed to or from {device}. <Go to="routing">Open Routing</Go></p>
@@ -177,7 +207,8 @@ export function Software({ param, target }: ScreenProps) {
             openCount={(c) => rows.filter((r) => cellOf(r, c).state === 'needed').length}
             read={(r, c, f) => c.read(project, r, f)}
             chosen={chosen} onChoose={setChosen}
-            onCommit={(r, c, v) => commit(r, c, c.fields[0].key, v)}
+            onCommit={enter}
+            refusalOf={(r, c, v) => enterCell(project, all, r, c, v).refused}
           />
         )}
       </Panel>
@@ -219,6 +250,7 @@ export function Software({ param, target }: ScreenProps) {
         <label className="row"><input type="checkbox" checked={filter.unbound} onChange={(e) => { setKept(undefined); setFilter({ ...filter, unbound: e.target.checked }); }} /> Unbound only</label>
         {narrow && <button type="button" className="btn" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>Properties</button>}
         {status && <span role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
+        <TargetBar columns={all} hidden={hidden} onHidden={setHidden} />
       </div>
       <div ref={page}>
         {narrow ? (

@@ -14,6 +14,8 @@ export interface Cell {
   path: string;
   /** What is wrong with it, or what was not checked. */
   note?: string;
+  /** The same as a sentence, with what to do about it. */
+  say?: string;
   /** The variable names no source, and these are the ones it can be for. */
   open?: OpenVariable;
 }
@@ -29,6 +31,9 @@ export function cellsOf(p: Project, device: string, rows: ValueRow[], columns: C
       if (unnamed) return { state: 'problem', path, note: 'does not say which source', open: unnamed };
       carried ??= placesOf(p, row).length > 0;
       if (!carried) return { state: 'problem', path, note: 'no frame carries it' };
+      const found = c.check?.(p, row);
+      if (found) return { ...found, path };
+      if (c.check) return { state: 'bound', path };
       if (c.fields.some((f) => f.key === 'type') && !c.read(p, row, 'type')) return { state: 'unchecked', path, note: 'type not stated' };
       return { state: 'bound', path };
     })];
