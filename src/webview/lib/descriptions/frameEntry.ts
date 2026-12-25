@@ -47,7 +47,18 @@ export interface FrameEntry {
 export function enterFrame(p: Project, d: InstanceDesign, place: Place, x: FrameDraft, newId: NewId): FrameEntry {
   const problems: Problems = {};
   let frame: Frame | undefined;
-  const refused = (): FrameEntry => ({ problems, result: { design: d, problems: Object.values(problems), notes: [] }, frame });
+  const refused = (): FrameEntry => {
+    // Every empty box is told at once, also where the rules below stopped before it.
+    if (!x.address.trim()) problems.address ??= 'Give the frame its ID.';
+    if (!x.rate.trim()) problems.rate ??= 'Enter the transmit rate.';
+    x.rows.forEach((row, i) => {
+      const type = (row.signal.id ? p.signals.find((s) => s.id === row.signal.id)?.type : undefined) ?? row.signal.form.type;
+      if (!row.start.trim()) problems[`row${i}.start`] ??= 'Enter the first position.';
+      if (!row.width.trim() && type !== 'bool') problems[`row${i}.width`] ??= 'Enter the width.';
+      if (isNumeric(type) && !row.signal.id && !row.scale.trim()) problems[`row${i}.scale`] ??= 'Enter the scale.';
+    });
+    return { problems, result: { design: d, problems: Object.values(problems), notes: [] }, frame };
+  };
   const on = messageOn(p, d, place, x.message, problems);
   if (!on) return refused();
   const { output, message, encoding } = on;

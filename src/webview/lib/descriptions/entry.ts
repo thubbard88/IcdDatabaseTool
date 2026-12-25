@@ -147,18 +147,28 @@ export interface Entry {
   result: Edited;
 }
 
+const FIRST_BIT = 'Enter the first data bit, 11 or above.';
+
 export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDraft, newId: NewId): Entry {
   const problems: Problems = {};
-  const refused = (): Entry => ({ problems, result: { design: d, problems: Object.values(problems), notes: [] } });
+  const bnr = isNumeric((x.signal.id ? signalById(p, x.signal.id)?.type : undefined) ?? x.signal.form.type);
+  /** A word of this message with this label: flags can be added to it. */
+  let word: Frame | undefined;
+  const refused = (): Entry => {
+    // Every empty box is told at once, also where the rules above stopped before it.
+    if (!x.label.trim()) problems.label ??= 'Give the word a label.';
+    if (!x.rate.trim() && !(word && !bnr)) problems.rate ??= 'Enter the transmit rate.';
+    if (!x.first.trim()) problems.first ??= FIRST_BIT;
+    if (bnr && !x.signal.id && !x.scale.trim()) problems.scale ??= 'Enter the scale.';
+    return { problems, result: { design: d, problems: Object.values(problems), notes: [] } };
+  };
   const on = messageOn(p, d, place, x.message, problems);
   if (!on) return refused();
   const { output, message, encoding } = on;
 
   const bus = benchBus(place.port);
   const label = x.label.trim() ? addressNormal(bus, x.label) : '';
-  /** A word of this message with this label: flags can be added to it. */
-  const word = encoding?.frames.find((f) => label && addressesClash(bus, frameAddress(bus, f) ?? '', label)) as Frame | undefined;
-  const bnr = isNumeric((x.signal.id ? signalById(p, x.signal.id)?.type : undefined) ?? x.signal.form.type);
+  word = encoding?.frames.find((f) => label && addressesClash(bus, frameAddress(bus, f) ?? '', label)) as Frame | undefined;
   // A flag that joins a word is sent as often as the word is.
   const rate = word && !bnr ? String(word.rateHz) : x.rate.trim();
   const signal = chosenSignal(p, x.signal, x.scale, problems, newId);
@@ -178,7 +188,7 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
 
   const first = readNumber(x.first);
   const last = bnr ? 28 : x.last.trim() ? readNumber(x.last) : first;
-  if (first === undefined || !Number.isInteger(first)) problems.first ??= 'Enter the first data bit, 11 or above.';
+  if (first === undefined || !Number.isInteger(first)) problems.first ??= FIRST_BIT;
   if (!bnr && (last === undefined || !Number.isInteger(last) || (first !== undefined && last < first))) problems.last ??= 'Enter the last data bit, not before the first.';
   if (problems.first || problems.last) return refused();
   // A BNR value ends at bit 28 and has its sign in bit 29, so its width counts one more.

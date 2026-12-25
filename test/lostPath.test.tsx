@@ -234,7 +234,8 @@ describe('on the screens', () => {
     expect(picker().selectedOptions[0].textContent).toMatch(/A429-TX3.* at RX1, not delivered/);
     const result = within(screen.getByRole('heading', { name: 'Result' }).closest('section')!);
     expect(result.getByText(/Not delivered on this path\. AirData.* still arrives on CAN-A\./)).toBeTruthy();
-    expect(result.getByRole('link', { name: /^Connect ports/ })).toBeTruthy();
+    // It names the port that is to be wired again, as Receives does.
+    expect(result.getByRole('link', { name: /^Connect ports/ }).getAttribute('href')).toBe('#/buses/A429-TX3?device=FCC-A&port=RX1&show=connect');
     // The variable of the other path is not shown as that of this one.
     expect(within(screen.getByRole('heading', { name: 'The path' }).closest('section')!).queryByText('can.cas')).toBeNull();
   });
