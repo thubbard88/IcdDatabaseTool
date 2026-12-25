@@ -47,6 +47,7 @@ export function ExpectForm({ view, type, revisionId, ports, start, message, onPo
             </div>
             <label className="inst-tick"><input type="checkbox" checked={x.required} onChange={(e) => set({ required: e.target.checked })} /><span>Required</span></label>
             {!words && <label className="inst-tick"><input type="checkbox" checked={x.strapped} onChange={(e) => set({ strapped: e.target.checked })} /><span>ID set on each unit</span></label>}
+            <p className="muted">The step of a signal that is enough for this unit: under Edit, once the input is there.</p>
           </Editing>
         </details>
       )}

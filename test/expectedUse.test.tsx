@@ -4,6 +4,13 @@ import { designOfStored, kept } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
 import { runChecks } from '../src/webview/lib/checks';
 import { editRecords } from '../src/webview/lib/editRecords';
+import { signalBindingsOf } from '../src/webview/lib/bindings/bound';
+import { pathsAt, valuesOf } from '../src/webview/lib/bindings/resolve/values';
+import { generateHeader } from '../src/webview/lib/codegen';
+import { choicesOf, valueRowsOf } from '../src/webview/lib/endToEndPath';
+import { healthOf } from '../src/webview/lib/health';
+import { receiveRows } from '../src/webview/lib/receives';
+import { deliveriesOf, requirementsOf } from '../src/webview/lib/shared';
 import { availability } from '../src/webview/lib/eligibility';
 import { forSenderOnly, alsoExpected } from '../src/webview/lib/expected/ownCopy';
 import { edit } from '../src/webview/lib/instances/edit';
@@ -14,7 +21,7 @@ import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import { ADAHRS, twoPaths } from './lruFirstFixture';
+import { ADAHRS, CAS, twoPaths } from './lruFirstFixture';
 
 /* What an input expects, held against what comes, in lists, edits and Checks (issue #370). */
 
@@ -55,12 +62,32 @@ describe('a message that is the same on the wire', () => {
     expect(document.body.textContent).toContain('Same on the wire as Air data L expects');
   });
 
+  it('is followed like the one that is named: names in software, End to end, code, requirements and Health', () => {
+    const [named, same] = [twoPaths(), expecting(twoPaths())];
+    const read = (p: Project) => ({
+      paths: choicesOf(p, 'FCC-A', CAS).map((c) => [c.sender, c.receiver, c.route?.realization.id, valueRowsOf(p, c)]),
+      values: valuesOf(p).map((v) => [v.device.id, v.signal.id, pathsAt(p, v)]),
+      bindings: signalBindingsOf(p),
+      code: p.buses.map((b) => generateHeader(p, b.name, 'c', 'raw').definitions),
+      requirements: requirementsOf(p),
+      health: healthOf(p, runChecks(p), deliveriesOf(p)).rows,
+    });
+    expect(read(named).paths.length).toBeGreaterThan(1);
+    expect(read(same)).toEqual(read(named));
+  });
   it('is not where the places of the signals are not stated, as nobody can say it then', () => {
     const p = expecting(twoPaths(), (c) => { for (const e of c.encodings) for (const f of e.frames) delete f.layout; });
     expect(findings(p).every((f) => f.level === 'Error' && f.text.includes('does not accept this revision'))).toBe(true);
     expect(findings(p).length).toBeGreaterThan(0);
     const free = without(p, 'FCC-A');
     expect(availability(free, 'FCC-A', message(free)).reasons[0].text).toMatch(/^No input of FCC-A accepts AirData 1\.0\. Its interface is/);
+  });
+  it('is told for each path by what differs there', () => {
+    const p = without(expecting(twoPaths(), (c) => { c.encodings[0].frames[0].rateHz = 100; c.encodings[1].frames[0].address = '0x321'; }), 'FCC-A');
+    const why = (q: Project) => receiveRows(q, 'FCC-A').filter((r) => r.message.id === message(q)).map((r) => [r.bus, r.reasons.flatMap((x) => x.wire?.rows.filter((y) => !y.same).map((y) => y.label) ?? [])]);
+    expect(why(p)).toEqual([['A429-TX3', ['Rate']], ['CAN-A', ['ID']]]);
+    const one = without(expecting(twoPaths(), (c) => { c.encodings[1].frames[0].address = '0x321'; }), 'FCC-A');
+    expect(receiveRows(one, 'FCC-A')[0].reasons[0].text).toMatch(/expects on CAN-A\.$/);
   });
   it('is judged at the ports that the input takes, and not at others of the unit', () => {
     const p = change(expecting(twoPaths(), (c) => { c.encodings.find((e) => e.frames[0].address === '0x18F')!.frames[0].address = '0x500'; }), (d, newId) => editInterface(d, fccOf(d).id, (c) => ({ ...c, inputs: c.inputs.map((i) => ({ ...i, ports: ['RX1', 'RX2', 'RX3'] })) }), newId));

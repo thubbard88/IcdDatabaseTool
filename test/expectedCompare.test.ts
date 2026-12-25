@@ -61,7 +61,7 @@ describe('two frames on CAN', () => {
     expect(compareOnWire([small('big', 4, 4)], [small('little', 0, 4)], can).equal).toBe(true);
   });
   it('tell an ID of 29 bits, and take signals in another order as the same', () => {
-    const long = { bus: { ...asBus('CAN'), settings: [['Identifier', '29-bit']] } as typeof can.bus, signals };
+    const long = { bus: { ...asBus('CAN'), settings: [['Identifier length', '29-bit']] } as typeof can.bus, signals };
     expect(compareOnWire([frame({ address: '0x18FF0320' })], [frame({ address: '0x18ff0320' })], long).equal).toBe(true);
     expect(differsText(compareOnWire([frame({ address: '0x18FF0320' })], [frame()], long))).toBe('ID 0x18FF0320, expected 0x320.');
     const other = frame();

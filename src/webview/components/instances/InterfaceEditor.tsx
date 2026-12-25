@@ -226,7 +226,7 @@ export function InputForm({ design, at, value: x, ports, typeIds, onChange, onRe
       </div>
       {!ports.length && typeIds.length > 0 && <NoPort design={design} typeIds={typeIds} />}
       {(ports.length > 0 || !typeIds.length || x.ports.length > 0) && <Ticks legend="Ports it may arrive at" none="Choose the hardware first." options={portOptions(ports)} chosen={x.ports} onChange={(to) => onChange({ ...x, ports: to })} />}
-      <InputLimits design={design} value={x} onChange={onChange} />
+      <InputLimits design={design} value={x} ports={ports} onChange={onChange} />
     </div>
   );
 }

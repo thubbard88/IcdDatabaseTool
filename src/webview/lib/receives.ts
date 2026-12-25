@@ -51,15 +51,15 @@ export function receiveRows(p: Project, device: string): ReceiveRow[] {
     const from = sources.map((x) => x.id);
     const name = messageText(p, message);
     const words = [name, ...from, ...message.signalIds.map((id) => signalById(p, id)?.name ?? id)].join(' ').toLowerCase();
-    const wire = wireAt(p, device, message.id);
-    const row = { message, name, from, subscribed, ...(wire ? { wire } : {}) };
+    const row = { message, name, from, subscribed };
     const sent = realizationsOf(p, message.id);
     if (!sent.length) return [{ ...row, key: `${message.id} `, ports: [], silent: [], reasons: availability(p, device, message.id).reasons, words }];
     const paths = pathsBetween(p, message.id, sources, d);
     return sent.map((r) => {
       const path = paths.find((x) => x.realization === r);
+      const wire = wireAt(p, device, message.id, undefined, r.id);
       return {
-        ...row, key: `${message.id} ${r.id}`, realization: r, bus: r.bus,
+        ...row, ...(wire ? { wire } : {}), key: `${message.id} ${r.id}`, realization: r, bus: r.bus,
         ports: path ? [...new Set(path.to.map((e) => e.name))] : [],
         silent: path ? from.filter((x) => !path.from.some((e) => e.device === x)) : [],
         reasons: availability(p, device, message.id, r.id).reasons,
@@ -114,9 +114,9 @@ export function forNeed(p: Project, d: InstanceDesign, device: string, input: In
     const x = { messageId: row.message.id, device: uid, input: input.id };
     const [problem] = subscriptionProblems(d, x);
     const m = messageById(p, row.message.id)!;
-    const wire = wireAt(p, device, m.id, input.id);
+    const wire = wireAt(p, device, m.id, input.id, row.realization?.id);
     const others = row.reasons.filter((r) => r.kind !== 'revision');
-    if (problem && wire && !wire.accepted) return { row: { ...row, wire, reasons: [...others, { kind: 'revision' as const, text: `It differs from what ${input.name} expects.`, at: wire.expected, wire }] } };
+    if (problem && wire && !wire.accepted) return { row: { ...row, wire, reasons: [...others, { kind: 'revision' as const, text: `It differs from what ${input.name} expects${wire.on ? ` on ${wire.on}` : ''}.`, at: wire.expected, wire }] } };
     if (problem) return { row: { ...row, reasons: [...row.reasons, { kind: 'revision' as const, text: problem, at: { screen: 'messages' as const, param: m.id } }] } };
     let after = tried.get(m.id);
     if (!after) tried.set(m.id, (after = editRecords(p, (y) => subscribe(y, x)).project));

@@ -366,14 +366,14 @@ function incomplete(s: DefinitionState): Reason[] {
   return s.complete ? [] : [{ kind: 'incomplete', text: missingText(s.missing), at: s.missing[0].at, missing: s.missing }];
 }
 
-function revisionReason(p: Project, m: Message, d: Device): Reason[] {
+function revisionReason(p: Project, m: Message, d: Device, path?: string): Reason[] {
   const definition = records(p).definitions.get(m.id);
   const owner = d.interfaceRevision === undefined ? undefined : p.records?.interfaces.find((x) => x.revisions.some((r) => r.id === d.interfaceRevision));
   const own = owner?.revisions.find((r) => r.id === d.interfaceRevision);
   if (!definition || !own || own.inputs.some((i) => verdictIn(p, i, d, m.id).accepted)) return [];
   const revision = records(p).revisions.get(definition);
-  const wire = wireAt(p, d.id, m.id);
-  if (differs(wire)) return [{ kind: 'revision', text: `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}: it differs from what ${wire.input.name} expects.`, at: wire.expected, wire }];
+  const wire = wireAt(p, d.id, m.id, undefined, path);
+  if (differs(wire)) return [{ kind: 'revision', text: `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}: it differs from what ${wire.input.name} expects${wire.on ? ` on ${wire.on}` : ''}.`, at: wire.expected, wire }];
   return [{ kind: 'revision', text: `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}. Its interface is ${own.name} ${own.label}.`, at: { screen: 'descriptions', target: { interface: owner!.id, revision: own.id, tab: 'needs' } } }];
 }
 
@@ -439,7 +439,7 @@ export function availability(p: Project, receiver: string, messageId: string, pa
   const sources = devicesWith(p, messageId, 'P').filter((x) => x !== d);
   const all = pathsBetween(p, messageId, sources, d).map((x) => x.realization);
   const paths = all.filter((r) => sent.includes(r));
-  const revision = revisionReason(p, m, d);
+  const revision = revisionReason(p, m, d, path);
   if (paths.length) {
     const states = paths.map((r) => ({ r, ...onPath(p, m, r) }));
     const good = states.filter((s) => s.complete);
