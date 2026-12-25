@@ -57,9 +57,9 @@ FCC-1 is to read the new one at **Air data 2**, which is free. The interface tak
 3. **Sends and reads.** Its `AirData_Status` goes out on that bus, with the layout, the rate and the CAN ID of the definition. ADC-C sends the CAN ID 0x18F there already, so press **Use 0x190**. Then tick who receives it: FCC-1 at Air data 2. An FCC can be ticked only at an input that is free. Nobody reads a new LRU by itself.
 4. **Review.** Then apply it.
 
-Three warnings are left. Give the new ports their pins on **Connections**, under **Connectors and pins**, and give FCC-1 variables for the new source on **Signal bindings**: "3 of 6 signals are not mapped to software."
+Two warnings are left. Give the new ports their pins on **Connections**, under **Connectors and pins**, and give FCC-1 variables for the new source on **Signal bindings**: "3 of 6 signals are not mapped to software."
 
-The third is about the ID: "ADC-S.AirData_Status does not come as FCC-1 expects it at Air data 2. ID 0x190, expected 0x18F." If the ID is set on each FCC, tick **ID set on each unit** at that input under **Needs**, and enter the ID of FCC-1 as **ID this unit is strapped to**. Otherwise accept the warning with a reason.
+FCC-1 now has to read 0x190 at Air data 2. That is no finding, as ADC-C has the ID of the definition on that bus. If nobody sent the ID of the definition there, Checks would say that the message does not come as FCC-1 expects it. To have the ID itself checked, tick **ID set on each unit** at that input under **Needs**, and enter 0x190 as **ID this unit is strapped to**.
 
 If you keep an ID that is used twice, the review shows the error and asks you to tick **Apply with this error open**. Checks reports it until one of the two has another ID. An LRU can have an ID of its own only because the interface allows it. If it did not, you would need a new revision of the interface that does.
 

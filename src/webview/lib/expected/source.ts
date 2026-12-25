@@ -1,8 +1,10 @@
 import type { Bus, Device, Frame, Project, Signal } from '../../model/types';
-import type { DefinitionRevision, Encoding, InstalledDevice, InstanceDesign, InterfaceInput, PublishedMessage, Transmission } from '../instances/types';
+import type { DefinitionRevision, Encoding, FrameAssignment, InstalledDevice, InstanceDesign, InterfaceInput, PublishedMessage, Transmission } from '../instances/types';
 import { frameOver } from '../instances/values';
+import { permits } from '../instances/inputPorts';
 import { once as memo } from '../once';
-import { addressChange, addressWords, protocolNames } from '../protocols';
+import { frameAddress, isNumeric, layoutSignals, placeOf } from '../onWire';
+import { addressChange, addressesClash, addressWords, protocolNames } from '../protocols';
 import { compareOnWire, isCompared, type WireComparison } from './compare';
 
 /**
@@ -14,10 +16,12 @@ import { compareOnWire, isCompared, type WireComparison } from './compare';
 /** Of a design in stored form, or of the records of a project: buses are referred to by ID in both. */
 export type WireDesign = Pick<InstanceDesign, 'definitions' | 'messages' | 'realizations'> & { signals: readonly Signal[]; buses: readonly Bus[] };
 /** The receiver, with its ports by the ID of the bus. */
-export type Unit = Pick<InstalledDevice, 'strapped'> & { ports: readonly { bus: string }[] };
+export type Unit = Pick<InstalledDevice, 'strapped'> & { ports: readonly { bus: string; portId?: string }[] };
 
 /** One way that a message is sent, held against what the input expects. */
 export interface PathCompared {
+  /** The ID was not compared, as nobody has said which one this unit has. */
+  open: boolean;
   /** Transmission.id. Absent for a message that is on no bus. */
   realization?: string;
   bus: Bus;
@@ -37,35 +41,57 @@ export interface Lookup {
   message: (id: string) => PublishedMessage | undefined;
   revision: (id: string) => DefinitionRevision | undefined;
   sent: (messageId: string) => readonly Transmission[];
+  /** The messages that go on a bus with this shared frame. */
+  using: (frame: string, bus: string) => readonly { messageId: string; frame: FrameAssignment }[];
   /** Two revisions of one definition. */
   siblings: (a: string, b: string) => boolean;
 }
+const push = <T>(all: Map<string, T[]>, key: string, x: T) => { const own = all.get(key); if (own) own.push(x); else all.set(key, [x]); };
 export function lookupOf(d: WireDesign): Lookup {
   const messages = new Map(d.messages.map((m) => [m.id, m]));
   const revisions = new Map(d.definitions.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
   const owner = new Map(d.definitions.flatMap((x) => x.revisions.map((r) => [r.id, x.id] as const)));
   const sent = new Map<string, Transmission[]>();
-  for (const r of d.realizations) { const own = sent.get(r.messageId); if (own) own.push(r); else sent.set(r.messageId, [r]); }
-  return { message: (id) => messages.get(id), revision: (id) => revisions.get(id), sent: (id) => sent.get(id) ?? [], siblings: (a, b) => owner.get(a) === owner.get(b) };
+  let used: Map<string, { messageId: string; frame: FrameAssignment }[]> | undefined;
+  const uses = () => {
+    if (used) return used;
+    used = new Map();
+    for (const r of d.realizations) if (!r.example) for (const frame of r.frames) push(used, `${r.bus} ${frame.of}`, { messageId: r.messageId, frame });
+    return used;
+  };
+  for (const r of d.realizations) push(sent, r.messageId, r);
+  return { message: (id) => messages.get(id), revision: (id) => revisions.get(id), sent: (id) => sent.get(id) ?? [], using: (frame, bus) => uses().get(`${bus} ${frame}`) ?? [], siblings: (a, b) => owner.get(a) === owner.get(b) };
 }
 /** For one question, also about a design that is being edited: nothing is kept. */
 const once = (d: WireDesign): Lookup => ({
   message: (id) => d.messages.find((m) => m.id === id),
   revision: (id) => { for (const x of d.definitions) for (const r of x.revisions) if (r.id === id) return r; return undefined; },
   sent: (id) => d.realizations.filter((r) => r.messageId === id),
+  using: (of, bus) => d.realizations.filter((r) => !r.example && r.bus === bus).flatMap((r) => r.frames.filter((f) => f.of === of).map((frame) => ({ messageId: r.messageId, frame }))),
   siblings: (a, b) => d.definitions.some((x) => [a, b].every((id) => x.revisions.some((r) => r.id === id))),
 });
 
+/** Whether each unit has an ID of its own at the input. A label is the same for all of them. */
+const isStrapped = (input: InterfaceInput, bus: Bus) => !!input.configurable?.includes('address') && !addressWords(bus).isName;
+
 /** The frames that this unit expects: with the ID that it is strapped to, where each has its own. */
 function framesFor(input: InterfaceInput, unit: Unit | undefined, bus: Bus, frames: Frame[]): { frames: Frame[]; open: boolean } {
-  if (!input.configurable?.includes('address') || frames.length !== 1 || addressWords(bus).isName) return { frames, open: false };
+  if (!isStrapped(input, bus)) return { frames, open: false };
   const own = unit?.strapped?.find((x) => x.input === input.id)?.address;
-  return own?.trim() ? { frames: [{ ...frames[0], ...addressChange(bus, frames[0], own) }], open: false } : { frames, open: true };
+  // One ID does not say which of several frames it is of.
+  return own?.trim() && frames.length === 1 ? { frames: [{ ...frames[0], ...addressChange(bus, frames[0], own) }], open: false } : { frames, open: true };
 }
 
 /** The bus an encoding is made for, by its name or by where it is sent. Undefined where nothing says it. */
 const protocolOf = (d: WireDesign, e: Encoding): string | undefined =>
   protocolNames().find((x) => x.toLowerCase() === e.name?.trim().toLowerCase()) ?? d.buses.find((b) => d.realizations.some((r) => r.encodingId === e.id && r.bus === b.id))?.protocol;
+
+/** Whether the frames say where each signal is and how it is coded. Without that, nobody can say that another message is the same. */
+const isWhole = (d: WireDesign, r: DefinitionRevision, frames: Frame[]) => r.signalIds.every((id) => frames.some((f) => {
+  if (!f.layout || !layoutSignals(f.layout).includes(id)) return false;
+  const s = d.signals.find((x) => x.id === id);
+  return !s || !isNumeric(s.type) || !!placeOf(f.layout, id)?.code;
+}));
 
 const least = (all: PathCompared[]) => all.reduce((a, b) => (b.compared.rows.filter((x) => !x.same).length < a.compared.rows.filter((x) => !x.same).length ? b : a));
 
@@ -78,9 +104,23 @@ function comparedWith(d: WireDesign, input: InterfaceInput, unit: Unit | undefin
     const whole = compareOnWire(sent, frames, { bus, signals: d.signals, exactRate: only === undefined && look.siblings(own.id, expected.id) });
     // Nobody has said which ID this unit has, so none is wrong.
     const rows = open ? whole.rows.filter((x) => x.field !== 'address') : whole.rows;
-    return rows.length ? [{ bus, expected, compared: { rows, equal: rows.every((x) => x.same) } }] : [];
+    return rows.length ? [{ bus, expected, open, compared: { rows, equal: rows.every((x) => x.same) && (only !== undefined || isWhole(d, expected, frames)) } }] : [];
   }));
   return all.length ? least(all) : undefined;
+}
+
+/**
+ * An input that names the definition reads each LRU that sends it. Where another LRU has the ID of the definition on the
+ * same bus already, this one has to have its own, so that ID is what comes at the input, and not a mistake.
+ */
+function withOwnIds(e: Encoding | undefined, r: Transmission, bus: Bus, look: Lookup): Encoding | undefined {
+  const ids = (e?.frames ?? []).map((shared) => {
+    const own = r.frames.find((f) => f.of === shared.id)?.address;
+    const its = frameAddress(bus, shared) ?? '';
+    const taken = own !== undefined && look.using(shared.id, bus.id).some((x) => x.messageId !== r.messageId && (x.frame.address === undefined || addressesClash(bus, x.frame.address, its)));
+    return taken ? { ...shared, address: own } : shared;
+  });
+  return e && { ...e, frames: ids };
 }
 
 const wholeFrames = (r: Transmission, base: DefinitionRevision | undefined): Frame[] => {
@@ -102,10 +142,14 @@ export function verdictOn(d: WireDesign, input: InterfaceInput, unit: Unit | und
   if (!own) return { accepted: named, ...(named ? { by: 'name' as const } : {}), paths: [] };
   const expected = named ? [own] : input.accepts.flatMap((id) => look.revision(id) ?? []);
   if (!named && !expected.some((r) => r.signalIds.some((id) => own.signalIds.includes(id)))) return { accepted: false, paths: [] };
-  const here = all.filter((r) => unit?.ports.some((p) => p.bus === r.bus));
+  // What reaches ports that the input takes is what counts, then what reaches the unit at all.
+  const at = (ports: Unit['ports'] = []) => all.filter((r) => ports.some((p) => p.bus === r.bus));
+  const [fits, any] = [at(unit?.ports.filter((p) => permits(input, p))), at(unit?.ports)];
+  const here = fits.length ? fits : any;
   const paths = (here.length ? here : all).flatMap((r): PathCompared[] => {
     const bus = d.buses.find((b) => b.id === r.bus);
-    const x = bus && comparedWith(d, input, unit, bus, wholeFrames(r, own), expected, look, own, named ? r.encodingId : undefined);
+    const mine = named && bus && !strapped ? [{ ...own, encodings: own.encodings.flatMap((e) => (e.id === r.encodingId ? withOwnIds(e, r, bus, look) ?? [] : [])) }] : expected;
+    const x = bus && comparedWith(d, input, unit, bus, wholeFrames(r, own), mine, look, own, named ? r.encodingId : undefined);
     return x ? [{ ...x, realization: r.id }] : [];
   });
   if (named) return { accepted: true, by: 'name', paths };
@@ -140,6 +184,6 @@ export function verdictIn(p: Project, input: InterfaceInput, device: Device, mes
   const { d, look, ids, known } = onScreen(p);
   const key = JSON.stringify([device.id, device.interfaceRevision, input.id, messageId]);
   let v = known.get(key);
-  if (!v) known.set(key, (v = verdictOn(d, input, { strapped: device.strapped, ports: device.ports.map((x) => ({ bus: ids.get(x.bus) ?? '' })) }, messageId, look)));
+  if (!v) known.set(key, (v = verdictOn(d, input, { strapped: device.strapped, ports: device.ports.map((x) => ({ bus: ids.get(x.bus) ?? '', portId: x.portId })) }, messageId, look)));
   return v;
 }

@@ -79,7 +79,7 @@ describe('the guide to redundant LRUs', () => {
     expect(clash.some((x) => x.includes('0x18F'))).toBe(true);
     d = done(setValue(d, d.realizations.at(-1)!.frames[0].id, 'address', { address: '0x190' }));
     expect(errors(d)).toContain('Published on CAN-B but no LRU is a receiver of it.');
-    expect(errors(read(d)).sort()).toEqual(['2 ports have no connector pins yet.', '3 of 6 signals are not mapped to software.', 'ADC-S.AirData_Status does not come as FCC-1 expects it at Air data 2. ID 0x190, expected 0x18F.']);
+    expect(errors(read(d)).sort()).toEqual(['2 ports have no connector pins yet.', '3 of 6 signals are not mapped to software.']);
   });
   it('the message for all, receivers first', () => {
     const newId = giver();

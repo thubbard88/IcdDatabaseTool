@@ -1,10 +1,10 @@
 import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Project, Signal } from '../model/types';
 import { payloadLimit } from './framing';
-import { codeEntries, codeSpan, representable, UNIT } from './onWire';
+import { codeEntries, codeSpan, rangeOfCodes, representable, UNIT } from './onWire';
 import { payloadProblem, payloadRule, valueOf } from './protocols';
 import { signalById } from './routing';
 
-export { codeSpan, payloadLimit, representable };
+export { codeSpan, payloadLimit, rangeOfCodes, representable };
 
 /** Whether frames, layouts and encodings can hold what they are said to. */
 
@@ -45,8 +45,6 @@ export interface Assessment {
 }
 
 const show = (n: number) => String(Number(n.toPrecision(9))).replace('-', '−');
-
-export const rangeOfCodes = (r: CodeRange) => (r.from === r.to ? String(r.from) : `${r.from} to ${r.to}`);
 
 /** First and last raw count that stand for the signal's functional range. */
 export function validCounts(s: Signal, c: CodeField): CodeRange | undefined {

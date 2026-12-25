@@ -135,6 +135,9 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     const pins = new Map(design.interfaces.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
     const nameOf = new Map(p.devices.map((d) => [d.uid ?? d.id, d.id]));
     const found = (about: string) => { const f = byId.get(`instance-input:${about}`); return f && f.level !== 'Info' ? [failed(f)] : []; };
+    // One finding is of all who read the message.
+    const wires = report.findings.filter((f) => f.rule === 'instance-input' && f.id.endsWith('/wire'));
+    const astray = (messageId: string, receiver: string) => wires.filter((f) => f.id.startsWith(`instance-input:${messageId}/`) && f.devices.includes(receiver)).map((f) => failed(f));
     return design.devices.flatMap((d) => (pins.get(d.interfaceRevision ?? '')?.inputs ?? []).map((i): HealthItem => {
       const sources = design.subscriptions.filter((s) => s.device === d.id && s.input === i.id);
       const receiver = nameOf.get(d.id) ?? d.id;
@@ -147,7 +150,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       return itemOf(known, [
         ...found(`${d.id}/${i.id}`), ...found(`${d.id}/${i.id}/several`),
         ...sources.flatMap((s) => [
-          ...found(`${s.id}/revision`), ...found(`${s.id}/wire`), ...found(`${s.id}/twice`), ...(s.bindings ?? []).flatMap((b) => found(`${s.id}/${b.realizationId}/${b.port}`)),
+          ...found(`${s.id}/revision`), ...found(`${s.id}/wire`), ...astray(s.messageId, receiver), ...found(`${s.id}/twice`), ...(s.bindings ?? []).flatMap((b) => found(`${s.id}/${b.realizationId}/${b.port}`)),
           ...deliveries.signals.filter((x) => x.message.id === s.messageId && x.receiver === receiver && (x.state === 'disconnected' || x.state === 'not carried')).map(lost),
         ]),
       ], { verdict: 'Verified', text: 'It has a source that it accepts, and the source reaches it.' });

@@ -1,4 +1,4 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Signal } from '../model/types';
+import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Signal } from '../model/types';
 import { addressWords, frameId, scheduleRule, valueOf, wholeWords, type ScheduleId } from './protocols';
 
 /** Where a frame and a signal are on the wire, as one frame alone says it. It needs nothing of the project, so whatever finds out who can read what can stand on it. */
@@ -40,6 +40,8 @@ export const wordOn = (bus: Bus, f: Frame): ScheduleId | undefined => valueOf(sc
 
 /** Bits a code entry reads, from zero. */
 export const codeSpan = (l: Layout, f: LayoutField, c: CodeField) => ({ start: c.startBit ?? f.start * UNIT[l.unit], width: c.bitLength ?? f.len * UNIT[l.unit] });
+
+export const rangeOfCodes = (r: CodeRange) => (r.from === r.to ? String(r.from) : `${r.from} to ${r.to}`);
 
 /** Engineering values and step an integer or float encoding can hold. */
 export function representable(c: CodeField, width: number): { min: number; max: number; step: (at: number) => number } | undefined {

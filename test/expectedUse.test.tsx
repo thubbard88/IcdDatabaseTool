@@ -13,6 +13,7 @@ import type { DefinitionContent, Edited, InstanceDesign, NewId } from '../src/we
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
+import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ADAHRS, twoPaths } from './lruFirstFixture';
 
 /* What an input expects, held against what comes, in lists, edits and Checks (issue #370). */
@@ -54,6 +55,17 @@ describe('a message that is the same on the wire', () => {
     expect(document.body.textContent).toContain('Same on the wire as Air data L expects');
   });
 
+  it('is not where the places of the signals are not stated, as nobody can say it then', () => {
+    const p = expecting(twoPaths(), (c) => { for (const e of c.encodings) for (const f of e.frames) delete f.layout; });
+    expect(findings(p).every((f) => f.level === 'Error' && f.text.includes('does not accept this revision'))).toBe(true);
+    expect(findings(p).length).toBeGreaterThan(0);
+    const free = without(p, 'FCC-A');
+    expect(availability(free, 'FCC-A', message(free)).reasons[0].text).toMatch(/^No input of FCC-A accepts AirData 1\.0\. Its interface is/);
+  });
+  it('is judged at the ports that the input takes, and not at others of the unit', () => {
+    const p = change(expecting(twoPaths(), (c) => { c.encodings.find((e) => e.frames[0].address === '0x18F')!.frames[0].address = '0x500'; }), (d, newId) => editInterface(d, fccOf(d).id, (c) => ({ ...c, inputs: c.inputs.map((i) => ({ ...i, ports: ['RX1', 'RX2', 'RX3'] })) }), newId));
+    expect(findings(p)).toEqual([]);
+  });
   it('is not when one field differs, and every list says which, with both values and both ways', () => {
     const p = expecting(twoPaths(), (c) => { c.encodings[0].frames[0].layout!.fields.find((f) => f.signalId)!.code = { ...(c.encodings[0].frames[0].layout!.fields.find((f) => f.signalId)!.code as object), scale: 0.125 } as never; });
     const [f] = findings(p);
@@ -75,7 +87,19 @@ describe('an ID that one LRU has of its own', () => {
   it('is told where a receiver expects that of the definition', () => {
     expect(findings(twoPaths())).toEqual([]);
     const all = findings(own(twoPaths()));
-    expect(all).toMatchObject([{ level: 'Warning', devices: ['FCC-A'], text: 'ADAHRS-L.AirData does not come as FCC-A expects it at Air data L. ID 0x320, expected 0x18F.' }]);
+    // Nobody sends the ID that it waits for, so nothing arrives.
+    expect(all).toMatchObject([{ level: 'Error', devices: ['FCC-A'], text: 'ADAHRS-L.AirData does not come as FCC-A expects it at Air data L. ID 0x320, expected 0x18F.' }]);
+  });
+  it('is one finding for one cause, however many read it', () => {
+    const p = change(twoPaths(), (d) => edit(d, (next) => { next.realizations.find((r) => r.bus === next.buses.find((b) => b.name === 'A429-TX4')!.id)!.frames[0].rateHz = 20; }));
+    expect(findings(p)).toMatchObject([{ level: 'Warning', devices: ['FCC-A', 'FCC-B', 'FCC-C', 'FCC-D'], text: 'ADAHRS-C.AirData does not come as FCC-A, FCC-B, FCC-C and FCC-D expect it. label 206: Rate 20 Hz, expected 50 Hz.' }]);
+  });
+  it('is no finding where another LRU has the ID of the definition on the same bus', () => {
+    const p = redundantExample();
+    const second = change(p, (d) => edit(d, (next) => { next.realizations[1].bus = next.realizations[0].bus; next.realizations[1].frames[0].address = '0x190'; }));
+    expect(findings(second)).toEqual([]);
+    const alone = change(p, (d) => edit(d, (next) => { next.realizations[1].frames[0].address = '0x190'; }));
+    expect(findings(alone)).toMatchObject([{ level: 'Error', text: expect.stringContaining('ID 0x190, expected 0x18F.') }]);
   });
   it('is compared with the ID that the unit is strapped to, where each has its own', () => {
     const p = own(twoPaths());
