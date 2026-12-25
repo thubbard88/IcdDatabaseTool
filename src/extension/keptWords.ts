@@ -17,8 +17,8 @@ export function timeText(t: Date, now = new Date()): string {
 }
 
 /** Parts of a project that are not its design. */
-const BESIDE: Record<string, string> = { history: 'commits', committed: 'commits', baselines: 'releases', dispositions: 'accepted warnings', approvalRecords: 'approvals', approvals: 'approvals', commitDraft: 'the text of the next commit', library: 'the library' };
-const ITS_OWN = ['lastChanged', 'removedIds', 'oldNames'];
+const BESIDE: Record<string, string> = { history: 'commits', committed: 'commits', baselines: 'releases', dispositions: 'accepted warnings', approvalRecords: 'approvals', approvals: 'approvals', commitDraft: 'the text of the next commit', library: 'the library', targets: 'targets', signalBindings: 'signal bindings', configurations: 'configurations' };
+const ITS_OWN = ['lastChanged', 'removedIds', 'oldNames', 'integrationNewer'];
 
 /** One line for each record that was changed, and one for what else was. */
 export function changeLines({ stored = emptyProject(), project }: Unsaved): string[] {

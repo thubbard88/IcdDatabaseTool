@@ -24,6 +24,7 @@ const PARTS: Record<Exclude<keyof Project, 'records'>, 'required' | 'optional'> 
   roles: 'required', mappings: 'required', discreteLinks: 'required', connectors: 'required', connectorTypes: 'required',
   history: 'required', baselines: 'required',
   committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', requirementIds: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
+  targets: 'optional', signalBindings: 'optional', configurations: 'optional', integrationNewer: 'optional',
   lastChanged: 'optional', missingApprovals: 'optional', library: 'optional', oldNames: 'optional',
 };
 export const PROJECT_KEYS = Object.keys(PARTS) as (keyof typeof PARTS)[];

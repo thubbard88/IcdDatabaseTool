@@ -65,6 +65,10 @@ git push origin icd-2.4
 
 Approvals on the Baselines screen can still be used as notes. Where proof is needed, the review in the pull request is what counts.
 
+## Targets and signal bindings
+
+The folder `integration/` holds [integration data](data-format.md#integration), which a commit and a release of the workbench leave out: commit it with `git` like the rest. Bindings that two people enter for different LRUs or targets merge by themselves. Where both added to one place, Git stops and names the file: keep the lines of both, with a comma between them. If both bound the same value, both bindings are kept, and one of them is to be removed.
+
 ## What remains open
 
 - **Administrators of the repository** can change the rules, and GitHub itself is trusted. Keep a copy of the tags and the repository elsewhere if that matters.

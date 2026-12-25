@@ -18,10 +18,11 @@ const plain = ({ lastChanged, ...project }: Pick<Project, 'lastChanged'>, unknow
  * and baselines included, whatever backends keep them. Never writes over a
  * project. Reads the copy back and compares it before calling it done.
  */
-export async function copyProject<P extends Pick<Project, 'lastChanged'>>(from: ProjectRepository<P>, to: ProjectRepository<P>): Promise<Copied<P>> {
+export async function copyProject<P extends Pick<Project, 'lastChanged' | 'integrationNewer'>>(from: ProjectRepository<P>, to: ProjectRepository<P>): Promise<Copied<P>> {
   const stored = await from.load();
   if (!stored) throw new Error('Nothing is stored yet, so there is nothing to copy. Save the project first.');
   if (await to.load()) throw new Error(TAKEN);
+  if (stored.project.integrationNewer !== undefined) throw new Error('Nothing was copied. The project has integration data made by a newer version of ICD Workbench, which this version cannot read and so would leave out. Update the extension, or copy the whole folder.');
   const unknown = stored.unknown ?? {};
   try {
     await to.save(stored.project, EMPTY, unknown);

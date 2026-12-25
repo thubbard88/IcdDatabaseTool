@@ -5,6 +5,7 @@ import { clashWords, namesFrom } from '../lib/changeLines';
 import { plural } from '../lib/routing';
 import { WAITS } from '../lib/saveFile';
 import { Go } from '../lib/router';
+import { useIntegrationUnsaved } from './IntegrationUnsaved';
 import { NotCommitted, NotCommittedLink } from './NotCommitted';
 import { Stopped } from './Stopped';
 import { useProject, type Source } from '../model/store';
@@ -39,6 +40,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
   const [asking, setAsking] = useState<object>();
   const id = useId();
   const bar = useRef<HTMLDivElement>(null);
+  const integration = useIntegrationUnsaved();
   const homeless = !source.preview && !source.folder;
   // The question goes when what it asked about has: saved, undone, or another project opened.
   const asks = asking === opening && dirty && !saving;
@@ -94,6 +96,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
           <span role="status" className={dirty ? 'warn' : 'muted'}>
             {saving ? 'Saving…' : dirty ? `Unsaved changes${edits ? ` · ${plural(edits, 'edit')}` : ''}` : 'No unsaved changes'}
           </span>
+          {integration.button}
           {blocked && <button type="button" className="btn savebar-conflicts" onClick={toConflicts}>{plural(conflicts.length, 'conflict')} to settle</button>}
           {trouble && <span className="error" role="status">{trouble}</span>}
           {source.unchecked && !trouble && <span role="status" className="warn">Checking the folder<span className="long">. This is how it was last time</span></span>}
@@ -113,6 +116,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
             : <Action name="Save" primary why={unsavable} tip={source.preview ? 'Keeps the edits in this page only (Ctrl/Cmd+S)' : `Saves to ${source.folder} (Ctrl/Cmd+S)`} onDo={store} />}
         </div>
       </div>
+      {integration.list}
       {failed && <p className="error" role="alert">Not saved. {failed}</p>}
       {notice && <p className="warn" role="alert">{notice}</p>}
       {asks && <Question name={source.name ?? source.folder ?? 'this project'} count={count} blocked={blocked} onKeep={closeQuestion} onDiscard={() => { discard(); closeQuestion(); }} />}
@@ -127,6 +131,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
             <dt>Baseline</dt><dd>{project.baselineLabel}</dd>
             <dt>Unsaved edits</dt><dd>{edits}</dd>
             <dt>Conflicts</dt><dd>{conflicts.length}</dd>
+            {project.integrationNewer !== undefined && <><dt>Targets and signal bindings</dt><dd className="warn">Made by a newer version of ICD Workbench. They are not read here, and saving leaves them as they are. Update the extension to see them.</dd></>}
             {!source.preview && <><dt>Your name on changes</dt><dd>{who}. It is recorded as you gave it, and is not a login. <button type="button" className="btn" onClick={() => setName()}>Change it</button></dd></>}
           </dl>
         )}

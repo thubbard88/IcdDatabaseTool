@@ -1,4 +1,5 @@
 import type { StoredProject } from './storedProject';
+import { hasIntegration } from '../model/integration';
 import { checkFormat } from './jsonFiles';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
@@ -16,6 +17,9 @@ type Stored = StoredAs<StoredProject>;
  * database: so a change made with SQL, by a script or by hand, counts like any
  * other and is never written over unseen.
  */
+
+/** Said of a save that would drop integration data, which there is no table for. */
+export const NO_INTEGRATION = 'Nothing was written. A project that is kept in a database cannot hold targets, signal bindings or configurations yet. Keep the project in a folder, or take those edits back.';
 
 /** The part of a database driver that is used here. */
 export interface Connection {
@@ -240,6 +244,8 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
   }
 
   save(project: StoredProject, base: string, unknown?: Record<string, unknown>): Promise<string> {
+    // PostgreSQL has no table for it yet: docs/design/signal-bindings.md, step 5.
+    if (hasIntegration(project)) return Promise.reject(new Error(NO_INTEGRATION));
     // Taken now: what the caller does with the project later is not part of this save.
     const own = plain(project);
     return this.run(async (c) => {

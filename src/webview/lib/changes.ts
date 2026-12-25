@@ -1,3 +1,5 @@
+import { INTEGRATION_KEYS } from './bindings/data';
+import { KIND_WORD, recordName } from './bindings/words';
 import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
 import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from '../../storage/records';
 import { referenceProblems } from '../../storage/validate';
@@ -251,6 +253,11 @@ export function withWords(base: Project, c: Conflict, others: Project[]): ShownC
   // A choice about several records is only told as a whole.
   const whole = c.also ? { path, base: c.base, local: c.local, disk: c.disk } : shownConflict(base, c);
   const plain = { ...c, said: [{ ...whole, path: [['definitions', 'interfaces', 'subscriptions'].includes(whole.path[0]) ? kindLabel(whole.path[0] as Collection) : whole.path[0], ...whole.path.slice(1)] }] };
+  const integration = INTEGRATION_KEYS.find((k) => k === kind);
+  if (integration && record !== undefined) {
+    const name = recordName([base, ...others], integration, record);
+    return { ...plain, said: [{ ...whole, path: [KIND_WORD[integration], name, ...whole.path.slice(2)] }] };
+  }
   if (record === undefined || !(INSTANCE_KEYS as readonly string[]).includes(kind)) return plain;
   const s = keptToShow(base);
   const d = early ? knownHere(s.committed) : designOfStored(s);
