@@ -1,4 +1,12 @@
-import type { DeviceType, PortType, Signal } from '../../model/types';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { DeviceType, PortType, Project, Signal } from '../../model/types';
+import { copyOfFrame, copyOfWord } from '../../lib/descriptions/duplicate';
+import { blocksOf, countOf, EVERYTHING, fitsPort, look, narrows, rowsOf, unitOf, UNSTATED, type Block, type FrameRow, type Looking } from '../../lib/descriptions/find';
+import type { WordDraft } from '../../lib/descriptions/entry';
+import type { FrameDraft } from '../../lib/descriptions/frameEntry';
+import { useView } from '../../lib/useView';
+import { RowLeft } from '../ReturnBar';
+import type { EntryProps } from './EntryForm';
 import { lackingOn, portsOf, type Packing, type Sent } from '../../lib/descriptions/packings';
 import { asBus, type Missing } from '../../lib/eligibility';
 import { frameAddress, frameName, frameWord, placeOf } from '../../lib/frames';
@@ -20,8 +28,62 @@ import { MissingLinks } from './Complete';
 /** What a field's note says beside where it is. Its own bit numbers are dropped, as the position is given already. */
 const meaning = (detail = '') => detail.split(' · ').filter((x) => x && !/^bits? \d/.test(x)).map((x) => `, ${x}`).join('');
 
+/** A fold of one port, word or frame, as the view keeps it. */
+export interface Folds { has: (key: string) => boolean; turn: (key: string) => void }
+/** Begins a word or frame as a copy. Absent where the port is not entered from. */
+type Duplicate = (row: FrameRow, packing: Packing, signalId?: string) => void;
+
+/** Why a word cannot be copied as a whole. */
+const several = (row: FrameRow) => `It has ${row.signalIds.length} signals, and a word is entered with one. Duplicate each signal.`;
+
+const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplicate, released, inWords }: {
+  row: FrameRow; packing: Packing; project: Project; folded: boolean; onFold: (key: string) => void;
+  onDuplicate?: Duplicate; released: boolean; inWords: boolean;
+}) {
+  const f = row.frame;
+  const bus = packing.protocols.length === 1 ? asBus(packing.protocols[0]) : undefined;
+  const words = addressWords(bus);
+  const sized = !(bus && valueOf(payloadRule(bus.protocol))?.fixed);
+  const what = row.name;
+  const address = <SourcedValue figure={sharedFigure(f, 'address', true, bus)} mono />;
+  const other = f.layout?.fields.filter((x) => !x.signalId && !(Array.isArray(x.code) ? x.code : x.code ? [x.code] : []).some((c) => c.signalId)) ?? [];
+  const ids = [...new Set([...(f.signalIds ?? []), ...(f.layout?.fields.flatMap((x) => (x.signalId ? [x.signalId] : [])) ?? [])])];
+  const fold = <button type="button" className="btn fold inst-small" aria-expanded={!folded} aria-label={`Details of ${what}`} onClick={() => onFold(row.key)}>{plural(ids.length, 'signal')}</button>;
+  const why = `dup-why-${row.key}`.replace(/\s/g, '-');
+  const shared = inWords && row.signalIds.length > 1;
+  return (
+    <tr data-frame={f.id} data-row={row.key} tabIndex={-1}>
+      <th scope="row">{words.isName ? address : frameName(bus, f) || <span className="mono muted">{f.id}</span>}</th>
+      {!words.isName && <td>{address}</td>}
+      <td><SourcedValue figure={sharedFigure(f, 'rate', true, bus)} /></td>
+      {sized && <td>{f.payloadBytes === undefined ? <span className="muted">Not stated</span> : plural(f.payloadBytes, 'byte')}</td>}
+      <td>
+        {fold}
+        {!folded && ids.map((id) => {
+          const s = signalById(project, id);
+          const place = placeOf(f.layout, id);
+          const step = s && isNumeric(s.type) ? specifiedStep(s, f, true) : undefined;
+          return (
+            <div key={id}>
+              <Go to="signals" param={id}>{s?.name ?? id}</Go>{' '}
+              {place && f.layout ? <span className="muted">{position(f.layout, place.field)}</span> : <span className="warn">no bits</span>}
+              {step?.text !== undefined && <span className="desc-step"> <SourcedValue figure={step} label="step" /></span>}
+              {onDuplicate && row.signalIds.length > 1 && <button type="button" className="btn inst-small desc-dup" disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} aria-label={`Duplicate ${s?.name ?? id} of ${what}`} onClick={() => onDuplicate(row, packing, id)}>Duplicate signal</button>}
+            </div>
+          );
+        })}
+      </td>
+      <td>{folded ? <span className="muted">Folded</span> : other.length ? other.map((x) => <div key={x.tag}>{x.name} <span className="muted">{f.layout ? position(f.layout, x) : ''}{meaning(x.detail)}</span></div>) : <span className="muted">None</span>}</td>
+      {onDuplicate && <td>
+        <button type="button" className="btn inst-small" disabled={released || shared} aria-describedby={released ? 'desc-sends-released' : shared ? why : undefined} aria-label={`Duplicate ${what}`} onClick={() => onDuplicate(row, packing)}>Duplicate</button>
+        {shared && !released && <div id={why} className="muted desc-why">{several(row)}</div>}
+      </td>}
+    </tr>
+  );
+});
+
 /** What is packed, as rows of frames or words. */
-function Frames({ d, packing }: { d: InstanceDesign; packing: Packing }) {
+function Frames({ packing, rows, folds, onDuplicate, released }: { packing: Packing; rows: FrameRow[]; folds: Folds; onDuplicate?: Duplicate; released: boolean }) {
   const { project } = useProject();
   const protocol = packing.protocols.length === 1 ? packing.protocols[0] : undefined;
   const bus = protocol === undefined ? undefined : asBus(protocol);
@@ -35,37 +97,10 @@ function Frames({ d, packing }: { d: InstanceDesign; packing: Packing }) {
       <table className="t" aria-label={title} style={{ minWidth: 760 }}>
         <thead><tr>
           <th scope="col">{words.isName ? words.title : unit}</th>{!words.isName && <th scope="col">{words.title}</th>}
-          <th scope="col">Rate</th>{sized && <th scope="col">Payload</th>}<th scope="col">Signals and bits</th><th scope="col">Other bits</th>
+          <th scope="col">Rate</th>{sized && <th scope="col">Payload</th>}<th scope="col">Signals and bits</th><th scope="col">Other bits</th>{onDuplicate && <th scope="col">Copy</th>}
         </tr></thead>
         <tbody>
-          {packing.encoding.frames.map((f) => {
-            const other = f.layout?.fields.filter((x) => !x.signalId && !(Array.isArray(x.code) ? x.code : x.code ? [x.code] : []).some((c) => c.signalId)) ?? [];
-            const ids = [...new Set([...(f.signalIds ?? []), ...(f.layout?.fields.flatMap((x) => (x.signalId ? [x.signalId] : [])) ?? [])])];
-            const address = <SourcedValue figure={sharedFigure(f, 'address', true, bus)} mono />;
-            return (
-              <tr key={f.id} data-frame={f.id}>
-                <th scope="row">{words.isName ? address : frameName(bus, f) || <span className="mono muted">{f.id}</span>}</th>
-                {!words.isName && <td>{address}</td>}
-                <td><SourcedValue figure={sharedFigure(f, 'rate', true, bus)} /></td>
-                {sized && <td>{f.payloadBytes === undefined ? <span className="muted">Not stated</span> : plural(f.payloadBytes, 'byte')}</td>}
-                <td>
-                  {ids.map((id) => {
-                    const s = signalById(project, id);
-                    const place = placeOf(f.layout, id);
-                    const step = s && isNumeric(s.type) ? specifiedStep(s, f, true) : undefined;
-                    return (
-                      <div key={id}>
-                        <Go to="signals" param={id}>{s?.name ?? id}</Go>{' '}
-                        {place && f.layout ? <span className="muted">{position(f.layout, place.field)}</span> : <span className="warn">no bits</span>}
-                        {step?.text !== undefined && <span className="desc-step"> <SourcedValue figure={step} label="step" /></span>}
-                      </div>
-                    );
-                  })}
-                </td>
-                <td>{other.length ? other.map((x) => <div key={x.tag}>{x.name} <span className="muted">{f.layout ? position(f.layout, x) : ''}{meaning(x.detail)}</span></div>) : <span className="muted">None</span>}</td>
-              </tr>
-            );
-          })}
+          {rows.map((row) => <Row key={row.key} row={row} packing={packing} project={project} folded={folds.has(row.key)} onFold={folds.turn} onDuplicate={onDuplicate} released={released} inWords={unit === 'word'} />)}
         </tbody>
       </table>
     </div>
@@ -87,19 +122,20 @@ function OnTheWire({ sent, signalId }: { sent: Sent; signalId: string }) {
 }
 
 /** The logical layer of one message: what each signal is, with where each figure comes from. */
-function Signals({ sent }: { sent: Sent }) {
+function Signals({ sent, only }: { sent: Sent; only?: Set<string> }) {
   const { project } = useProject();
   const m = sent.message!;
+  const signalIds = only ? m.signalIds.filter((id) => only.has(id)) : m.signalIds;
   const figure = (s: Signal, x: 'rate' | 'range' | 'resolution') => (isNumeric(s.type) || x === 'rate' ? <SourcedValue figure={requiredFigure(s, x)} /> : <span className="muted">Not applicable</span>);
   return (
     <div>
       <h3>Signals of <Go to="messages" target={{ definition: ownerOf(project.records?.definitions, m.id), revision: m.id }}>{m.name} {m.label}</Go></h3>
-      {m.signalIds.length === 0 ? <p className="muted">It has no signals.</p> : (
+      {signalIds.length === 0 ? <p className="muted">{m.signalIds.length ? 'None of its signals is in what is shown.' : 'It has no signals.'}</p> : (
         <div className="scroll-x">
           <table className="t" aria-label={`Signals of ${m.name}`} style={{ minWidth: 900 }}>
             <thead><tr><th scope="col">Signal</th><th scope="col">Type, unit</th><th scope="col">Range</th><th scope="col">Resolution</th><th scope="col">Rate</th><th scope="col">Source delay</th><th scope="col">On the wire</th></tr></thead>
             <tbody>
-              {m.signalIds.map((id) => {
+              {signalIds.map((id) => {
                 const s = signalById(project, id);
                 if (!s) return <tr key={id}><th scope="row"><span className="error">{id} (does not exist)</span></th><td colSpan={6} /></tr>;
                 return (
@@ -124,67 +160,181 @@ function Signals({ sent }: { sent: Sent }) {
 
 const ownerOf = (definitions: InstanceDesign['definitions'] | undefined, revision: string) => definitions?.find((x) => x.revisions.some((r) => r.id === revision))?.id;
 
+/** The box that has the focus keeps it, and the page its place: only rows change. */
+function Finding({ looking, onChange, protocols, directions, said, children }: {
+  looking: Looking; onChange: (x: Looking) => void; protocols: string[]; directions: string[]; said: string; children: ReactNode;
+}) {
+  const set = (change: Partial<Looking>) => onChange({ ...looking, ...change });
+  return (
+    <div className="stack">
+      <div className="row desc-find">
+        <label className="field"><span>Search</span><input type="search" value={looking.search} placeholder="Label, frame ID or signal" onChange={(e) => set({ search: e.target.value })} /></label>
+        <label className="field"><span>Protocol</span>
+          <select value={looking.protocol} onChange={(e) => set({ protocol: e.target.value })}>
+            <option value="">Any</option>
+            {protocols.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        <label className="field"><span>Direction of the port</span>
+          <select value={looking.direction} onChange={(e) => set({ direction: e.target.value })}>
+            <option value="">Any</option>
+            {directions.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        <label className="desc-check"><input type="checkbox" checked={looking.incomplete} onChange={(e) => set({ incomplete: e.target.checked })} /> Incomplete only</label>
+        {narrows(looking) && <button type="button" className="btn" onClick={() => onChange(EVERYTHING)}>Show all</button>}
+      </div>
+      <div className="row">{children}</div>
+      <p role="status" className="muted">{said}</p>
+    </div>
+  );
+}
+
 /** What the unit sends: by port, then word or frame, then signal. */
-export function Sends({ d, revision, type, sent, onAdd, onRevisions, onDescribe }: {
+export function Sends({ d, revision, type, place, sent, onAdd, onRevisions, onDescribe }: {
   d: InstanceDesign;
   /** Absent while the description says only its ports. */
   revision?: InterfaceRevision;
   type?: DeviceType; sent: Sent[];
-  /** Opens the form of a word or a frame on a port. Absent without a part that has the ports. */
-  onAdd?: (port: string) => void;
+  /** Where the view keeps what is searched, filtered and folded. */
+  place: string;
+  /** Opens the form of a word or a frame on a port, empty or as a copy. Absent without a part that has the ports. */
+  onAdd?: (port: string, more?: { message: string; copy: EntryProps['copy'] }) => void;
   /** Opens the form of the whole specification, while there is none. */
   onDescribe: () => void;
   /** Leads to where a new revision is made. */
   onRevisions: () => void;
 }) {
   const { project } = useProject();
-  const all = revision ? portsOf(d, revision, type) : type?.ports ?? [];
-  const ports = all.filter((x) => x.direction !== 'Receive' && (x.direction === 'Transmit' || takesWords(x) || takesFrames(x) || sent.some((s) => s.ports.includes(x))));
+  const all = useMemo(() => (revision ? portsOf(d, revision, type) : type?.ports ?? []), [d, revision, type]);
+  const ports = useMemo(() => all.filter((x) => x.direction !== 'Receive' && (x.direction === 'Transmit' || takesWords(x) || takesFrames(x) || sent.some((s) => s.ports.includes(x)))), [all, sent]);
   const released = revision?.state === 'released';
-  const nowhere = sent.filter((s) => !s.ports.length);
-  const message = (s: Sent, port?: PortType) => {
-    const mine = port ? s.packings.filter((x) => x.ports.includes(port.id)) : s.packings;
+  const [looking, setLooking] = useView<Looking>(`${place}/looking`, EVERYTHING);
+  const [folded, setFolded] = useView<string[]>(`${place}/folded`, []);
+  const blocks = useMemo(() => blocksOf(project, ports, sent), [project, ports, sent]);
+  const shown = useMemo(() => look(blocks, looking), [blocks, looking]);
+  const narrowed = narrows(looking);
+
+  // Folds are turned by a function that stays the same, so that a row is drawn again only when it changes.
+  const latest = useRef({ folded, onAdd, project });
+  latest.current = { folded, onAdd, project };
+  const turn = useCallback((key: string) => setFolded(latest.current.folded.includes(key) ? latest.current.folded.filter((k) => k !== key) : [...latest.current.folded, key]), [setFolded]);
+  const closed = useMemo(() => new Set(folded), [folded]);
+  const folds: Folds = { has: (k) => closed.has(k), turn };
+
+  const duplicate = useCallback((row: FrameRow, packing: Packing, signalId?: string) => {
+    const { onAdd: add, project: p } = latest.current;
+    const port = ports.find((x) => x.id === row.port)!;
+    const words = takesWords(port);
+    const name = signalId ? signalById(p, signalId)?.name ?? signalId : row.name;
+    const made = words
+      ? copyOfWord(p, port, row.frame, signalId ?? row.signalIds[0], row.signalIds.length === 1)
+      : copyOfFrame(p, port, row.frame, signalId ? [signalId] : row.signalIds);
+    if ('why' in made) return setRefused(`${name} cannot be duplicated. ${made.why}`);
+    setRefused('');
+    add!(port.id, {
+      message: row.output,
+      copy: {
+        ...(words ? { word: made.draft as Partial<WordDraft> } : { frame: made.draft as Partial<FrameDraft> }),
+        note: `A copy of ${name}. Give it its own ${words ? 'label' : 'frame ID'}. Each signal is a new one that needs a name, or choose one that exists to share it. Only what is shown here is copied.`,
+      },
+    });
+  }, [ports]);
+  const [refused, setRefused] = useState('');
+
+  // A row that the search or a filter hides after an edit, or that an edit adds out of sight, is said. Kept in the view, as the edit may be made on another screen.
+  const [seen, setSeen] = useView<{ of: string; all: string[]; shown: string[] } | undefined>(`${place}/seen`, undefined);
+  const of = JSON.stringify(looking);
+  const keys = useMemo(() => rowsOf(blocks).map((r) => r.key), [blocks]);
+  const visible = useMemo(() => new Set(rowsOf(shown).map((r) => r.key)), [shown]);
+  const left = useMemo(() => {
+    if (!narrowed || seen?.of !== of) return undefined;
+    const had = new Set(seen.shown), known = new Set(seen.all);
+    return rowsOf(blocks).find((r) => !visible.has(r.key) && (had.has(r.key) || !known.has(r.key)));
+  }, [narrowed, seen, of, blocks, visible]);
+  useEffect(() => {
+    if (left) return;
+    const next = { of, all: keys, shown: [...visible] };
+    if (JSON.stringify(next) !== JSON.stringify(seen)) setSeen(next);
+  }, [left, of, keys, visible, seen, setSeen]);
+  const table = useRef<HTMLDivElement>(null);
+  const show = (row: FrameRow) => {
+    setLooking(EVERYTHING);
+    setFolded(folded.filter((k) => k !== row.key && k !== `port ${row.port}`));
+    // Drawn by then.
+    setTimeout(() => [...table.current?.querySelectorAll<HTMLElement>('[data-row]') ?? []].find((x) => x.dataset.row === row.key)?.focus(), 0);
+  };
+
+  const [one, many] = unitOf(blocks);
+  const total = useMemo(() => countOf(blocks), [blocks]);
+  const count = countOf(shown);
+  const said = !narrowed ? `${total} ${total === 1 ? one : many}.`
+    : `Showing ${count} of ${total} ${total === 1 ? one : many}. ${count < total ? 'The search and filters hide the others.' : 'Nothing is hidden.'}`;
+
+  const message = (b: Block) => {
+    const { sent: s, port } = b;
     const lacking: Missing[] = port ? lackingOn(project, s, port) : [];
+    const entered = !!onAdd && !!port && (takesWords(port) || takesFrames(port));
     return (
       <div key={s.output.id} className="desc-output">
         <h3>{s.message && port && !takesWords(port) && !takesFrames(port) ? <Go to="messages" target={{ definition: ownerOf(project.records?.definitions, s.message.id), revision: s.message.id }}>{s.message.name} {s.message.label}</Go> : s.message ? <>{s.message.name} {s.message.label}</> : <span className="error">{s.output.definition} (does not exist)</span>}{!s.output.required && <span className="muted"> optional</span>}</h3>
         {s.unknown.length > 0 && <p className="warn">It names {list(s.unknown)}, which {s.unknown.length === 1 ? 'is no port' : 'are no ports'} of this hardware.</p>}
-        {mine.map((x) => (
-          <div key={x.encoding.id}>
-            {x.protocols.length !== 1 && <p className="muted">No record says for which protocol {x.encoding.name ?? x.encoding.id} is.</p>}
-            <Frames d={d} packing={x} />
+        {b.packings.filter((x) => !narrowed || x.rows.length).map((x) => (
+          <div key={x.packing.encoding.id}>
+            {x.packing.protocols.length !== 1 && <p className="muted">No record says for which protocol {x.packing.encoding.name ?? x.packing.encoding.id} is.</p>}
+            <Frames packing={x.packing} rows={x.rows} folds={folds} onDuplicate={entered ? duplicate : undefined} released={released} />
           </div>
         ))}
-        {!mine.length && port && s.message && (port.protocol && lacking.length ? <p className="warn">No frame yet for this port: <MissingLinks missing={lacking} /></p> : <p className="muted">Its channel and scaling come with the installed LRU.</p>)}
-        {mine.length > 0 && lacking.length > 0 && <p className="warn">Missing: <MissingLinks missing={lacking} /></p>}
+        {!b.packings.length && port && s.message && (port.protocol && lacking.length ? <p className="warn">No frame yet for this port: <MissingLinks missing={lacking} /></p> : <p className="muted">Its channel and scaling come with the installed LRU.</p>)}
+        {b.packings.length > 0 && lacking.length > 0 && <p className="warn">Missing: <MissingLinks missing={lacking} /></p>}
       </div>
     );
   };
   const entry = !!onAdd && ports.some((x) => takesWords(x) || takesFrames(x));
   if (!sent.length && !entry) return <Panel title="Sends"><p className="muted">It sends nothing yet.</p></Panel>;
+  const nowhere = shown.filter((b) => !b.port);
+  // The signals of what is shown, by message.
+  const signalsShown = (s: Sent) => (narrowed ? new Set(shown.filter((b) => b.sent.message === s.message).flatMap((b) => (b.packings.some((p) => p.rows.length) ? rowsOf([b]).flatMap((r) => r.signalIds) : s.message!.signalIds))) : undefined);
+  const listed = sent.filter((s, i) => s.message && sent.findIndex((y) => y.message === s.message) === i && (!narrowed || shown.some((b) => b.sent.message === s.message)));
+  const listedSignals = listed.reduce((n, s) => n + (signalsShown(s)?.size ?? 0), 0);
+  const allSignals = sent.filter((s, i) => s.message && sent.findIndex((y) => y.message === s.message) === i).reduce((n, s) => n + s.message!.signalIds.length, 0);
   return (
     <>
       <Panel title="Sends" note="By port, then word or frame, then signal">
-        <div className="stack">
+        <div className="stack" ref={table}>
           {!revision && <p>So far only the part and its ports are described. <button type="button" className="sig-link" onClick={onDescribe}>Say what it sends and needs</button></p>}
           {entry && released && <p id="desc-sends-released" className="muted">Revision {revision.label} is released and cannot be changed. Make a new revision under Revisions. <button type="button" className="sig-link" onClick={onRevisions}>Open Revisions</button></p>}
+          {sent.length > 0 && (
+            <Finding looking={looking} onChange={setLooking} said={said} protocols={[...new Set(ports.map((x) => x.protocol))]} directions={[...new Set(ports.map((x) => x.direction ?? UNSTATED))]}>
+              <button type="button" className="btn" onClick={() => setFolded([...ports.map((x) => `port ${x.id}`), ...keys])}>Collapse all</button>
+              <button type="button" className="btn" onClick={() => setFolded([])}>Expand all</button>
+              <button type="button" className="btn" onClick={() => setFolded(keys)}>Collapse {many}</button>
+            </Finding>
+          )}
+          {left && <RowLeft action={`Show the ${left.unit}`} why={`${left.name[0].toUpperCase()}${left.name.slice(1)} is not shown: the search or a filter hides it.`} onShow={() => show(left)} />}
+          {refused && <p className="warn" role="alert">{refused}</p>}
           {ports.map((port) => {
-            const mine = sent.filter((s) => s.ports.includes(port));
+            const mine = shown.filter((b) => b.port === port);
+            // A port that a filter rules out is left out, and so is one with nothing that answers the search or is incomplete.
+            if (!fitsPort(port, looking) || ((looking.search.trim() || looking.incomplete) && !mine.length)) return null;
+            const key = `port ${port.id}`;
+            const open = !closed.has(key);
             return (
               <section key={port.id} aria-label={`Port ${port.id}`} className="stack">
                 <h3 className="desc-port">
-                  Port {port.id} <span className="muted">{speed(port)}</span>
+                  <button type="button" className="btn fold inst-small" aria-expanded={open} aria-label={`Contents of port ${port.id}`} onClick={() => turn(key)}>Port {port.id}</button> <span className="muted">{speed(port)}{!open && ` · ${countOf(mine)} ${unitOf(mine)[countOf(mine) === 1 ? 0 : 1]} folded`}</span>
                   {onAdd && (takesWords(port) || takesFrames(port)) && <button type="button" className="btn" aria-label={`Add ${takesWords(port) ? 'word' : 'frame'} on ${port.id}`} disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} onClick={() => onAdd(port.id)}>Add {takesWords(port) ? 'word' : 'frame'}</button>}
                 </h3>
-                {mine.length ? mine.map((s) => message(s, port)) : <p className="muted">Nothing is sent through it.</p>}
+                {open && (mine.length ? mine.map(message) : <p className="muted">Nothing is sent through it.</p>)}
               </section>
             );
           })}
-          {nowhere.length > 0 && <section aria-label="No port chosen" className="stack"><h3 className="desc-port">No port chosen</h3>{nowhere.map((s) => message(s))}</section>}
+          {nowhere.length > 0 && <section aria-label="No port chosen" className="stack"><h3 className="desc-port">No port chosen</h3>{nowhere.map(message)}</section>}
+          {narrowed && !shown.length && <p className="muted">Nothing answers the search and filters.</p>}
         </div>
       </Panel>
-      {sent.length > 0 && <Panel title="Signals" note="The logical layer, shared by every port">
-        <div className="stack">{sent.filter((s, i) => s.message && sent.findIndex((y) => y.message === s.message) === i).map((s) => <Signals key={s.output.id} sent={s} />)}</div>
+      {listed.length > 0 && <Panel title="Signals" note={narrowed ? `The logical layer. Showing ${listedSignals} of ${allSignals} signals` : 'The logical layer, shared by every port'}>
+        <div className="stack">{listed.map((s) => <Signals key={s.output.id} sent={s} only={signalsShown(s)} />)}</div>
       </Panel>}
     </>
   );

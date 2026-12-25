@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { created, type MessagePick, type Place } from '../../lib/descriptions/entry';
+import { created, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
+import type { FrameDraft } from '../../lib/descriptions/frameEntry';
 import { NEW_SUBSYSTEM } from '../../lib/editMessage';
 import { trialIds } from '../../lib/instances/sharedEdit';
 import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
@@ -22,6 +23,8 @@ export interface EntryProps {
   view: InstanceView; place: Place;
   /** InterfaceOutput.id to begin with: the message of the one before. */
   message?: string;
+  /** What a duplicate begins with, and what is said of it. */
+  copy?: { word?: Partial<WordDraft>; frame?: Partial<FrameDraft>; note: string };
   onAdded: (x: Added) => void; onClose: () => void;
 }
 
@@ -38,7 +41,7 @@ export function firstMessage({ view: { design: d, project }, place, message }: P
  * What the forms of a word and of a frame have in common: the message, the list of what will be created, and the three
  * buttons. The list is read from the very edit that is applied.
  */
-export function EntryForm({ view, place, onAdded, onClose, title, note, what, pick, onPick, typed, check, edit: make, about, footnote, children }: EntryProps & {
+export function EntryForm({ view, place, copy, onAdded, onClose, title, note, what, pick, onPick, typed, check, edit: make, about, footnote, children }: EntryProps & {
   title: string; note: string;
   /** "label 206", "frame 0x18F" */
   what: string;
@@ -90,6 +93,7 @@ export function EntryForm({ view, place, onAdded, onClose, title, note, what, pi
   return (
     <form ref={form} className="panel stack entry" aria-label={title} noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onClose(); }}>
       <div className="panel-head"><h2>{title}</h2><span className="note">{note}</span></div>
+      {copy && <p className="callout">{copy.note}</p>}
       {children(problems)}
       <div className="entry-fields">
         <Field label="Message it belongs to" problem={problems.message}>

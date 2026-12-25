@@ -20,11 +20,11 @@ export function ReturnBar({ label, to, route }: { label: string; to: number; rou
 }
 
 /** Where the row a repair was started from is no longer listed: why, and a way to it. Only the reader takes it. */
-export function RowLeft({ why, onShow }: { why: string; onShow: () => void }) {
+export function RowLeft({ why, onShow, action = 'Show repaired path' }: { why: string; onShow: () => void; action?: string }) {
   return (
     <div className="row callout" style={{ marginBottom: 10 }}>
       <p role="status">{why}</p>
-      <button type="button" className="btn" onClick={onShow}>Show repaired path</button>
+      <button type="button" className="btn" onClick={onShow}>{action}</button>
     </div>
   );
 }

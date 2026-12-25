@@ -9,7 +9,7 @@ import { SignalChoice } from './SignalChoice';
 export function WordForm(props: EntryProps) {
   const { view, place } = props;
   const { project } = view;
-  const [x, setX] = useState<WordDraft>(() => ({ label: '', rate: '', sdi: '', ssm: '', first: '', last: '', scale: '', signal: { id: '', form: emptyForm(), values: '' }, message: firstMessage(props) }));
+  const [x, setX] = useState<WordDraft>(() => ({ label: '', rate: '', sdi: '', ssm: '', first: '', last: '', scale: '', signal: { id: '', form: emptyForm(), values: '' }, message: firstMessage(props), ...props.copy?.word }));
   const set = (change: Partial<WordDraft>) => setX((y) => ({ ...y, ...change }));
   const signal = x.signal.id ? project.signals.find((s) => s.id === x.signal.id) : undefined;
   const numeric = isNumeric(signal?.type ?? x.signal.form.type);

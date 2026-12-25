@@ -62,7 +62,8 @@ export function enterFrame(p: Project, d: InstanceDesign, place: Place, x: Frame
   if (signals.some((s) => !s)) return refused();
   const all = signals as Signal[];
   all.forEach((s, i) => {
-    if (all.findIndex((y) => y.id === s.id || plainName(y.name) === plainName(s.name)) < i) problems[`row${i}.${x.rows[i].signal.id ? 'signal' : 'name'}`] = `${s.name} is in this frame already.`;
+    // Signals that have no name yet are not one signal.
+    if (all.findIndex((y) => y.id === s.id || (!!plainName(s.name) && plainName(y.name) === plainName(s.name))) < i) problems[`row${i}.${x.rows[i].signal.id ? 'signal' : 'name'}`] = `${s.name} is in this frame already.`;
     if (encoding?.frames.some((f) => placeOf(f.layout, s.id))) problems[`row${i}.signal`] = `${s.name} is in a frame of ${message!.name} already.`;
   });
   const bus = benchBus(place.port);
