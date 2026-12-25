@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- **A new bus type made while a bus is added keeps what you typed for the bus**, and is chosen in that form. Before, the form started afresh and the name was lost.
+
 ## 0.0.25
 
 - **Import and export has a page of its own**, one button away from Baselines, Signals, Messages, Devices and Buses. It lists every file that can go in or out, and starts it or leads to where it is made. The exports that were on Baselines and export are there now, and that screen is called Baselines.

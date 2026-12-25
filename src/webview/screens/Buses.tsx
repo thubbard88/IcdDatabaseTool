@@ -112,7 +112,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
 
       {adding && (
         <AddBus
-          key={made} first={made} onNewType={() => leaving(() => setTypes({ form: newType() }), 'busType')}
+          first={made} onNewType={() => leaving(() => setTypes({ form: newType() }), 'busType')}
           project={project}
           onCancel={() => setAdding(false)}
           onCreate={(name, protocol) => {
@@ -174,6 +174,17 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
   const [protocol, setProtocol] = useState(first !== undefined && busProtocols().includes(first) ? first : busProtocols()[0]);
   const [name, setName] = useState(() => suggestBusName(project, protocol));
   const [touched, setTouched] = useState(false);
+  const choose = (next: string) => {
+    // Follow the protocol with the suggested name unless the user has typed their own.
+    if (!touched || name === suggestBusName(project, protocol)) setName(suggestBusName(project, next));
+    setProtocol(next);
+  };
+  // A type made while the form is open is chosen in it, and what was typed stays.
+  const [seen, setSeen] = useState(first);
+  if (first !== seen) {
+    setSeen(first);
+    if (first !== undefined && busProtocols().includes(first)) choose(first);
+  }
   useUnapplied('bus', quickTitle('a bus or link'), useChanged([protocol, name]));
   const problem = busNameProblem(project, name);
   const submit = (e: FormEvent) => {
@@ -188,12 +199,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
           <span>Protocol</span>
           <select
             value={protocol}
-            onChange={(e) => {
-              const next = e.target.value;
-              // Follow the protocol with the suggested name unless the user has typed their own.
-              if (!touched || name === suggestBusName(project, protocol)) setName(suggestBusName(project, next));
-              setProtocol(next);
-            }}
+            onChange={(e) => choose(e.target.value)}
           >
             {busProtocols().map((x) => <option key={x}>{x}</option>)}
           </select>
