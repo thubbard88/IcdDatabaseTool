@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginLru } from '../../lib/addLruSession';
 import { looseOf, newest, sharing, targetOf, titleOf, type Description } from '../../lib/descriptions/list';
 import { sentBy } from '../../lib/descriptions/packings';
@@ -6,22 +6,24 @@ import { beginInstall } from '../../lib/installLruSession';
 import type { InstanceView } from '../../lib/instances/view';
 import { deleteType, nextTypeId } from '../../lib/interfaces';
 import { leaving } from '../../lib/openEdits';
-import { Go, INTERFACE_EDIT, select, type Target } from '../../lib/router';
+import { fromLink, INTERFACE_EDIT, select, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { InterfaceEditor, NEW_INTERFACE } from '../instances/InterfaceEditor';
+import { OneInterface } from '../instances/Interfaces';
 import { TypeEditor, type TypeDraft } from '../interfaces/TypePanel';
 import { ChipGroup, Panel, Stat } from '../ui';
 import { StepOf } from '../workflow/StepOf';
 import { Complete, completeText } from './Complete';
+import { NEED_EDIT, Needs } from './Needs';
 import { Overview } from './Overview';
 import { Ports } from './Ports';
 import { Sends } from './Sends';
 
-export type Section = 'overview' | 'ports' | 'sends';
-export const SECTIONS: Section[] = ['overview', 'ports', 'sends'];
+export type Section = 'overview' | 'ports' | 'sends' | 'needs' | 'revisions';
+export const SECTIONS: Section[] = ['overview', 'ports', 'sends', 'needs', 'revisions'];
 
-type Editing = { what: 'type'; draft: TypeDraft } | { what: 'interface'; revision?: string };
+type Editing = { what: 'type'; draft: TypeDraft } | { what: 'interface' };
 
 /** One LRU description: what stays in sight in every section, and the sections. */
 export function DescriptionPage({ view, all, description: x, revision, section, onOpen }: {
@@ -40,14 +42,33 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
   const loose = looseOf(d, x);
   const here = { screen: 'descriptions' as const, target: targetOf(x, r?.id) };
   const at = { opening, folder: source.folder };
-  const to = (tab: Section, id = r?.id) => select({ ...targetOf(x, id), tab });
-  const edit = (next: Editing) => leaving(() => setEditing(next), 'type', INTERFACE_EDIT, NEW_INTERFACE);
+  // A section is drawn when it is first looked at, and stays, so that its forms and folds are there on return.
+  const seen = useRef(new Set<Section>());
+  seen.current.add(section);
+  // Each section is returned to where it was left.
+  const scrolled = useRef(new Map<Section, number>());
+  const moved = useRef<Section>(undefined);
+  useLayoutEffect(() => {
+    const y = moved.current && moved.current !== section ? scrolled.current.get(section) : undefined;
+    if (y !== undefined) window.scrollTo?.(0, y);
+    moved.current = section;
+  }, [section]);
+  const to = (tab: Section, id = r?.id) => {
+    scrolled.current.set(section, window.scrollY);
+    select({ ...targetOf(x, id), tab });
+  };
+  const edit = (next: Editing) => leaving(() => setEditing(next), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT);
   const install = () => leaving(() => (r && x.type ? beginInstall(project, at, here, { revision: r.id }) : beginLru(project, at, here, x.type ? { typeId: x.type.id } : undefined)));
   const sends = sent.length;
   const complete = sent.filter((s) => s.complete).length;
   const copy = () => edit({ what: 'type', draft: { type: { ...x.type!, id: nextTypeId(project), revision: '' }, note: `A copy of ${x.type!.name}. Give it its own revision. No LRU uses it until you choose it for one.` } });
   const used = x.type ? project.devices.filter((y) => y.typeId === x.type!.id).length : 0;
-  const names: Record<Section, string> = { overview: 'Overview', ports: `Physical ports · ${x.type?.ports.length ?? 0}`, sends: `Sends · ${plural(sends, 'message')}` };
+  const names: Record<Section, string> = {
+    overview: 'Overview', ports: `Physical ports · ${x.type?.ports.length ?? 0}`, sends: `Sends · ${plural(sends, 'message')}`,
+    needs: `Needs · ${r?.inputs.length ?? 0}`, revisions: `Revisions · ${x.owner?.revisions.length ?? 0}`,
+  };
+  const drawn = (s: Section) => seen.current.has(s);
+  const none = (title: string) => <Panel title={title}><p>So far only the part and its ports are described. <button type="button" className="sig-link" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></p></Panel>;
   return (
     <div className="stack">
       <div className="page-head">
@@ -76,33 +97,39 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       )}
       {editing?.what === 'interface' && (
         <InterfaceEditor
-          key={editing.revision ?? 'new'} view={view} revisionId={editing.revision} initial={x.type && { name: x.type.name, typeIds: [x.type.id] }}
-          onCancel={() => setEditing(undefined)} onDone={(id, said) => { setEditing(undefined); onOpen({ ...(x.type ? { type: x.type.id } : {}), interface: id, ...(editing.revision ? { revision: editing.revision } : {}), tab: section }, said); }}
+          view={view} initial={x.type && { name: x.type.name, typeIds: [x.type.id] }}
+          onCancel={() => setEditing(undefined)} onDone={(id, said) => { setEditing(undefined); onOpen({ ...(x.type ? { type: x.type.id } : {}), interface: id, tab: section }, said); }}
         />
       )}
-      {/* Every section stays drawn, so that what was typed or unfolded in it is there on return. */}
-      <div hidden={section !== 'overview'}><div className="stack">
+      <div hidden={section !== 'overview'}>{drawn('overview') && <div className="stack">
         <div className="row">
           {x.type && <button type="button" className="btn" onClick={() => { to('ports'); edit({ what: 'type', draft: { type: x.type! } }); }}>Edit the part and its ports</button>}
-          {r ? <button type="button" className="btn" disabled={r.state !== 'working'} aria-describedby={r.state !== 'working' ? 'desc-released' : undefined} onClick={() => edit({ what: 'interface', revision: r.id })}>Edit what it sends and needs</button>
+          {r ? <button type="button" className="btn" onClick={() => to('revisions')}>Change the specification, under Revisions</button>
             : <button type="button" className="btn primary" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button>}
           {x.type && <button type="button" className="btn" onClick={copy}>Copy the part and ports</button>}
           {x.type && <button type="button" className="btn danger" disabled={used > 0} aria-describedby={used ? 'desc-delete-why' : undefined} onClick={() => leaving(() => { update((p) => deleteType(p, x.type!.id)); onOpen(x.owner ? { interface: x.owner.id } : undefined, `Deleted the part ${x.type!.name}. Undo brings it back.`); }, 'type')}>Delete the part and ports</button>}
-          {x.owner && <Go to="devices" target={{ interface: x.owner.id, revision: r!.id }} className="btn">Revisions, release and export</Go>}
         </div>
-        {r && r.state !== 'working' && <p id="desc-released" className="muted">Revision {r.label} is released, so what it sends and needs is not changed. Make a new revision to change it.</p>}
         {used > 0 && <p id="desc-delete-why" className="muted">The part cannot be deleted while {plural(used, 'LRU')} {used === 1 ? 'is' : 'are'} of it.</p>}
         <Overview description={x} revision={r} sent={sent} onRevision={(id) => to('overview', id)} />
-      </div></div>
-      <div hidden={section !== 'ports'}><div className="stack">
+      </div>}</div>
+      <div hidden={section !== 'ports'}>{drawn('ports') && <div className="stack">
         {x.type ? <>
           <div className="row"><button type="button" className="btn" onClick={() => edit({ what: 'type', draft: { type: x.type! } })}>Edit ports</button></div>
           <Ports type={x.type} />
         </> : <Panel title="Physical ports"><p>No part is named. Make an LRU type with its ports, then choose it under what it sends and needs.</p></Panel>}
-      </div></div>
-      <div hidden={section !== 'sends'}><div className="stack">
-        {r ? <><Sends d={d} revision={r} type={x.type} sent={sent} /><Complete sent={sent} /></> : <Panel title="Sends"><p className="muted">So far only the part and its ports are described.</p></Panel>}
-      </div></div>
+      </div>}</div>
+      <div hidden={section !== 'sends'}>{drawn('sends') && <div className="stack">
+        {r ? <><Sends d={d} revision={r} type={x.type} sent={sent} /><Complete sent={sent} /></> : none('Sends')}
+      </div>}</div>
+      <div hidden={section !== 'needs'}>{drawn('needs') && (r ? <Needs key={r.id} view={view} revision={r} /> : none('Needs'))}</div>
+      <div hidden={section !== 'revisions'}>{drawn('revisions') && (x.owner ? (
+        <Panel title="Revisions" note="Release, compare, upgrade LRUs, export for other projects, and every setting in one form">
+          <OneInterface
+            key={x.owner.id} view={view} owner={x.owner} revision={r!.id} arrive={fromLink()} onRevision={(id) => to('revisions', id)}
+            onGone={() => onOpen(x.type ? { type: x.type.id } : undefined, 'Removed the interface. Undo brings it back.')}
+          />
+        </Panel>
+      ) : none('Revisions'))}</div>
     </div>
   );
 }

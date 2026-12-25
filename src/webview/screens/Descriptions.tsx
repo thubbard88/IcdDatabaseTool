@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { DescriptionList } from '../components/descriptions/DescriptionList';
 import { DescriptionPage, SECTIONS } from '../components/descriptions/DescriptionPage';
+import { NEED_EDIT } from '../components/descriptions/Needs';
 import '../components/descriptions/descriptions.css';
 import { InterfaceEditor, NEW_INTERFACE } from '../components/instances/InterfaceEditor';
 import { TypeEditor } from '../components/interfaces/TypePanel';
@@ -22,16 +23,21 @@ export function Descriptions({ target }: ScreenProps) {
   const view = useInstances();
   const all = descriptionsOf(view.design);
   const named = target?.type !== undefined || target?.interface !== undefined;
-  const x = findDescription(all, target) ?? (named ? undefined : all[0]);
-  const section = SECTIONS.find((s) => s === target?.tab) ?? 'overview';
-  const [adding, setAdding] = useState<Adding>();
+  // An address of the parts "LRU types" and "Interfaces" names no record: the first that has that half.
+  const half = target?.show === 'types' ? all.find((y) => y.type) : target?.show === 'interfaces' ? all.find((y) => y.owner) : undefined;
+  const x = findDescription(all, target) ?? (named ? undefined : half ?? all[0]);
+  const section = SECTIONS.find((s) => s === target?.tab) ?? (target?.show === 'types' || (target?.type && !target.interface) ? 'ports' : target?.show === 'interfaces' || target?.interface ? 'revisions' : 'overview');
+  const [adding, setAdding] = useState<Adding | undefined>(target?.show === 'new' ? 'choose' : undefined);
+  // A link from another screen that asks for a way to add one.
+  useEffect(() => { if (target?.show === 'new') setAdding('choose'); }, [target]);
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
   // A link from elsewhere that names a description. What is chosen on the page itself leaves the focus alone.
-  const page = useArrival<HTMLDivElement>(target, fromLink() && named);
+  const page = useArrival<HTMLDivElement>(target, fromLink() && named && section !== 'revisions');
   const open = (t: Target | undefined, text = '') => { setSaid(text); setAdding(undefined); select(t); if (text) line.current?.focus(); };
-  const choose = (t: Target) => leaving(() => open(t), 'type', INTERFACE_EDIT, NEW_INTERFACE);
-  const add = (what: Adding | undefined) => leaving(() => setAdding(what), 'type', INTERFACE_EDIT, NEW_INTERFACE);
+  // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
+  const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT);
+  const add = (what: Adding | undefined) => leaving(() => setAdding(what), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT);
   return (
     <Page>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>

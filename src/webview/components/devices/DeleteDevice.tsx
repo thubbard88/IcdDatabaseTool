@@ -71,7 +71,7 @@ export const Lines = ({ title, lines }: { title: string; lines: Line[] }) => lin
   <div className="inst-open">
     <h4>{title}</h4>
     <ul className="edit-list">
-      {lines.slice(0, MOST).map((x) => <li key={x.text}>{x.text}{x.screen && <> <Go to={x.screen} param={x.param} target={x.target}>{x.target?.interface ? 'Open on Interfaces' : WHERE[x.screen]}</Go></>}</li>)}
+      {lines.slice(0, MOST).map((x) => <li key={x.text}>{x.text}{x.screen && <> <Go to={x.screen} param={x.param} target={x.target}>{x.target?.interface ? 'Open its description' : WHERE[x.screen]}</Go></>}</li>)}
       {lines.length > MOST && <li className="muted">And {lines.length - MOST} more.</li>}
     </ul>
   </div>

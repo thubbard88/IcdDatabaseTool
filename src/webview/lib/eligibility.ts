@@ -340,7 +340,7 @@ function revisionReason(p: Project, m: Message, d: Device): Reason[] {
   const own = owner?.revisions.find((r) => r.id === d.interfaceRevision);
   if (!definition || !own || own.inputs.some((i) => i.accepts.includes(definition))) return [];
   const revision = p.records!.definitions.flatMap((x) => x.revisions).find((r) => r.id === definition);
-  return [{ kind: 'revision', text: `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}. Its interface is ${own.name} ${own.label}.`, at: { screen: 'devices', target: { interface: owner!.id, revision: own.id } } }];
+  return [{ kind: 'revision', text: `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}. Its interface is ${own.name} ${own.label}.`, at: { screen: 'descriptions', target: { interface: owner!.id, revision: own.id, tab: 'needs' } } }];
 }
 
 /** Why the ports of the two cannot pass it on, on a bus that carries it and that both have a port on. */

@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { CONTENT, toContent } from '../lib/content';
 import { Go, placeIn, type Route } from '../lib/router';
-import { ABOUT, groupOf, GROUPS, partOf, type ScreenGroup } from '../lib/screens';
+import { ABOUT, groupOf, GROUPS, type ScreenGroup } from '../lib/screens';
 import { useProject } from '../model/store';
 import { Counts } from './Counts';
 import { FindBox } from './FindBox';
@@ -15,7 +15,6 @@ export function Header({ route }: { route: Route }) {
   const last = useRef<ScreenGroup>(GROUPS[0]);
   const group = mine ?? last.current;
   last.current = group;
-  const part = partOf(route);
   return (
     <header className="header">
       {/* Not followed as an address, which would be another screen. */}
@@ -30,8 +29,7 @@ export function Header({ route }: { route: Route }) {
       </div>
       <div className="header-row">
         <nav aria-label="Screens">
-          {group.screens.map((s) => <Go key={s.id} to={s.id} aria-current={s.id === route.screen && !part ? 'page' : undefined}>{s.label}</Go>)}
-          {group.parts?.map((x) => <Go key={x.show} to={x.screen} target={{ show: x.show }} className={group.screens.length ? 'part' : undefined} aria-current={x === part ? 'page' : undefined}>{x.label}</Go>)}
+          {group.screens.map((s) => <Go key={s.id} to={s.id} aria-current={s.id === route.screen ? 'page' : undefined}>{s.label}</Go>)}
         </nav>
         <Stopped what="The number of problems" of={[project]} instead={<Go to="checks">Checks</Go>}><Counts /></Stopped>
       </div>

@@ -1,17 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { designOfStored, kept } from '../../src/storage/records';
-import { Interfaces } from '../../src/webview/components/instances/Interfaces';
+import { Shell } from '../../src/webview/App';
 import { install, transmit, wire } from '../../src/webview/lib/instances/installations';
 import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { exportPackage, LIMITS } from '../../src/webview/lib/library/package';
-import { useInstances } from '../../src/webview/model/instances';
+import { navigate } from '../../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
 import type { Project } from '../../src/webview/model/types';
 import { copy, done, threeAdcs } from './fixtures';
 import { projectOf } from './project';
-import { useState } from 'react';
 
 /* The way of a supplier's interface through the screens of Devices. All of it is made up. */
 
@@ -19,14 +18,18 @@ const library = { namespace: 'example-avionics-482137', supplier: 'Example Avion
 let store: ReturnType<typeof useProject>;
 function Page() {
   store = useProject();
-  const view = useInstances();
-  const [[selected, revision], select] = useState<(string | undefined)[]>([]);
-  return <Interfaces view={view} selected={selected} revision={revision} onSelect={(...x) => select(x)} />;
+  return <Shell />;
 }
-const open = (p: Project) => render(<ProjectProvider initial={p}><Page /></ProjectProvider>);
+const open = (p: Project) => { act(() => navigate('descriptions')); return render(<ProjectProvider initial={p}><Page /></ProjectProvider>); };
 const design = () => designOfStored(kept(store.project));
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const choose = async (text: string, name = 'a.icdlib.json') => { await act(async () => { fireEvent.change(screen.getByLabelText('Library package to import'), { target: { files: [new File([text], name)] } }); await new Promise((r) => setTimeout(r, 30)); }); };
+/** By way of "Add a description", which stands open where there is none yet. */
+function importPackage() {
+  const add = screen.getByRole('button', { name: 'Add a description' });
+  if (add.getAttribute('aria-expanded') !== 'true') fireEvent.click(add);
+  press('Import package');
+}
 
 function versions() {
   const s = threeAdcs();
@@ -48,7 +51,7 @@ describe('a library package on LRUs', () => {
     const { s, v2 } = versions();
     open(bare(s.d));
     const before = store.project;
-    press('Import package');
+    importPackage();
     expect(screen.getByRole('button', { name: 'Import' })).toHaveProperty('disabled', true);
     await choose(v2);
     expect(store.project).toBe(before);
@@ -57,7 +60,7 @@ describe('a library package on LRUs', () => {
     expect(within(rows).getByText('ADC-500 air data 1.2')).toBeTruthy();
     // In a narrow editor the rows are blocks, which are a table only by their roles.
     expect([...rows.querySelectorAll('thead, tbody, tr, th, td')].filter((x) => !x.getAttribute('role'))).toEqual([]);
-    expect(screen.getByRole('status').textContent).toMatch(/^New: \d+$/);
+    expect(screen.getByText(/^New: \d+$/).getAttribute('role')).toBe('status');
     const edits = store.edits;
     press('Import');
     expect(store.edits).toBe(edits + 1);
@@ -71,7 +74,7 @@ describe('a library package on LRUs', () => {
   it('says what a newer version would do to the LRUs, and leaves the move to the upgrade review', async () => {
     const { s, v2, v3 } = versions();
     open(bare(s.d));
-    press('Import package');
+    importPackage();
     await choose(v2);
     press('Import');
     let d = design();
@@ -83,7 +86,7 @@ describe('a library package on LRUs', () => {
     }
     cleanup();
     open(projectOf(d));
-    press('Import package');
+    importPackage();
     await choose(v3);
     expect(screen.getByText('If the 3 LRUs on another revision moved to 1.3')).toBeTruthy();
     expect(screen.getByText('Generated files: 4')).toBeTruthy();
@@ -103,7 +106,7 @@ describe('a library package on LRUs', () => {
     const p = bare(s.d);
     const more = Array.from({ length: 1000 }, (_, i) => ({ id: `ICD-SIG-${300_000 + i}`, name: `[More ${i}]`, type: 'float' as const }));
     open({ ...p, signals: more });
-    press('Import package');
+    importPackage();
     await choose(v2);
     // As in every review, it waits for the findings.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Import' })).toHaveProperty('disabled', false), { timeout: 5000 });
@@ -114,7 +117,7 @@ describe('a library package on LRUs', () => {
     d = done(transmit(d, d.messages.at(-1)!.id, { bus: d.buses[0].id, port: 'P1' }, s.newId));
     cleanup();
     open(projectOf(d));
-    press('Import package');
+    importPackage();
     await choose(v3);
     expect(screen.getByText('Working it out…')).toBeTruthy();
     expect(screen.queryByText(/^Bus load/)).toBeNull();
@@ -126,7 +129,7 @@ describe('a library package on LRUs', () => {
     const { s, v2 } = versions();
     const own = { ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', rateHz: 1 };
     open(projectOf({ ...designOfStored(kept(bare(s.d))), signals: [own] }));
-    press('Import package');
+    importPackage();
     await choose('{}');
     expect(screen.getByRole('alert').textContent).toMatch(/not a library package/);
     await choose(v2.replace('"1.2"', '"1.9"'));
@@ -141,7 +144,7 @@ describe('a library package on LRUs', () => {
   it('is not read when it is too large', async () => {
     const { s } = versions();
     open(bare(s.d));
-    press('Import package');
+    importPackage();
     const big = new File(['x'], 'big.json');
     Object.defineProperty(big, 'size', { value: LIMITS.bytes + 1 });
     const read = vi.spyOn(big, 'text');
@@ -156,7 +159,7 @@ describe('a library package on LRUs', () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { saved = b; return 'blob:x'; }, revokeObjectURL: () => {} }));
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     open(projectOf(s.d));
-    fireEvent.click(screen.getByRole('button', { name: 'ADC-500 air data' }));
+    act(() => navigate('descriptions', undefined, { interface: s.d.interfaces[0].id, tab: 'revisions' }));
     press('Export 1.2');
     expect(screen.getByRole('button', { name: 'Save file' })).toHaveProperty('disabled', true);
     const box = screen.getByRole('checkbox', { name: /requirements/ });
