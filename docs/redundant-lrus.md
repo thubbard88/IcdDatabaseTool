@@ -52,11 +52,11 @@ Message IDs, frame IDs, buses, receivers and requirement IDs stay. The way back 
 
 On the **Installed LRUs** screen, press **Add LRU** and then **Install from an interface**. Several LRUs can be installed at once.
 
-FCC-1 is to read the new one at **Air data 2**, which is free. The interface takes that input at the port CAN2 only, and CAN2 of FCC-1 is not wired. So first open FCC-1 on the **Installed LRUs** screen and wire CAN2 to CAN-B. Then add the LRU:
+FCC-1 is to read the new one at **Air data 2**, which is free. The interface takes that input at the port CAN2 only, and CAN2 of FCC-1 is not wired. The wizard wires it to the new LRU's bus when you tick FCC-1, so nothing is needed first:
 
 1. **Interface and LRUs.** Choose ADC-500 air data 1.2, name the LRU ADC-S, and say what it is, such as "Air data computer, standby".
-2. **Wiring.** Wire its port CAN1 to CAN-B.
-3. **Sends and reads.** Its `AirData_Status` goes out on that bus, with the layout, the rate and the CAN ID of the definition. ADC-C sends the CAN ID 0x18F there already, so press **Use 0x190**. Then tick who receives it: FCC-1 at Air data 2. An FCC can be ticked only at an input that is free. Nobody reads a new LRU by itself.
+2. **Wiring.** Wire its port CAN1 to CAN-B. If the bus does not exist yet, choose **New bus for this port**.
+3. **Sends and reads.** Its `AirData_Status` goes out on that bus, with the layout, the rate and the CAN ID of the definition. ADC-C sends the CAN ID 0x18F there already, so press **Use 0x190**. Then tick who receives it: FCC-1 at Air data 2. **Wire CAN2 of FCC-1 to CAN-B as well** appears under it, ticked. An FCC can be ticked only at an input that is free. Nobody reads a new LRU by itself.
 4. **Review.** Then apply it.
 
 Two warnings are left. Give the new ports their pins on **Connections**, under **Connectors and pins**, and give FCC-1 variables for the new source on **Signal bindings**: "3 of 6 signals are not mapped to software."

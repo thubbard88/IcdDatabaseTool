@@ -1,4 +1,5 @@
-import { alsoWired, nameOf, sendOf, isSent, readersFor, sourcesFor, type InstallDraft, type InstallReview, type Setup, type StepId } from '../../lib/installLru';
+import { alsoWired, nameOf, sendOf, isSent, readersFor, sourcesFor, stagedEdits, type InstallDraft, type InstallReview, type Setup, type StepId } from '../../lib/installLru';
+import { editText } from '../../lib/guided/hardware';
 import { definitionRevision, deviceName } from '../../lib/instances/values';
 import { list, plural } from '../../lib/routing';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
@@ -7,6 +8,7 @@ import { Panel } from '../ui';
 export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }: { at: Setup; draft: InstallDraft; review: InstallReview; accepted?: string; onAccept: (evidence: string | undefined) => void; onStep: (s: StepId) => void }) {
   const { own, type } = at;
   const also = alsoWired(at, draft, r.sent);
+  const made = stagedEdits(draft);
   return (
     <div className="as-body two">
       <div className="as-main">
@@ -52,6 +54,7 @@ export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }:
             <ul className="as-list">{also.map((w) => { const d = at.d.devices.find((x) => x.id === w.device)!; return <li key={`${w.device} ${w.port}`}>{d.ports.find((q) => q.id === w.port)?.name} of {deviceName(at.d, w.device)}, to {at.bus(w.bus)?.name}</li>; })}</ul>
           </>}
         </Panel>
+        {made.length > 0 && <Panel title="Made for it"><ul className="as-list">{made.map((e, i) => <li key={i}>{editText(r.candidate, e)}</li>)}</ul></Panel>}
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />
       </div>
       <aside className="as-side" aria-label="About the change">

@@ -8,7 +8,6 @@ import { AllConnections } from '../components/connections/AllConnections';
 import { BusDetail } from '../components/connections/BusDetail';
 import { Pins } from '../components/connections/Pins';
 import { QuickBus } from '../components/connections/QuickBus';
-import { UnsentOn } from '../components/installed/Unsent';
 import '../components/connections/connections.css';
 import { ImportDbc } from '../components/dbc/ImportDbc';
 import { Page, PageHead, Panel } from '../components/ui';
@@ -70,8 +69,6 @@ function BusPart({ param, target }: ScreenProps) {
     setAsked(target);
     if (start) setJoining(true);
   }
-  /** The bus of the connection that was just added. */
-  const [added, setAdded] = useState<string>();
   /** Bus types are on show, and perhaps the form for one. */
   const [types, setTypes] = useState<{ form?: TypeForm }>();
   /** The type just made, which a new bus then starts with. */
@@ -128,8 +125,7 @@ function BusPart({ param, target }: ScreenProps) {
         />
       )}
 
-      {joining && <AddConnection key={`${start?.from.device} ${start?.from.port}`} start={start} onCancel={() => setJoining(false)} onDone={(n) => { setJoining(false); setAdded(n); pick(n); }} />}
-      {added && added === bus?.name && <UnsentOn bus={added} />}
+      {joining && <AddConnection key={`${start?.from.device} ${start?.from.port}`} start={start} onCancel={() => setJoining(false)} onDone={(n) => { setJoining(false); pick(n); }} />}
 
       <AllConnections selected={bus?.name} adding={joining} onAdd={() => leaving(() => setJoining(!joining), 'connection')} onPick={(n) => { if (n !== bus?.name) leaving(() => pick(n), 'attach', 'rename'); }} />
 

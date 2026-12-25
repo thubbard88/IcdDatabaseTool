@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
-import { applyInstall, installProblems, installStates, lookUp, reviewInstall, type InstallDraft, type LruForm, type Setup, type StepId } from '../../lib/installLru';
+import { applyInstall, installProblems, installStates, lookUp, reviewInstall, stagedEdits, type InstallDraft, type LruForm, type Setup, type StepId } from '../../lib/installLru';
 import { installGuide } from '../../lib/installLruSession';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
+import type { Project } from '../../model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
+import { LruSetup } from '../guided/LruSetup';
 import { KeyValue, Panel } from '../ui';
 import { LrusStep } from './LrusStep';
 import { ReviewStep } from './ReviewStep';
@@ -20,6 +22,8 @@ export interface StepProps {
   editLru: (id: string, change: (x: LruForm) => LruForm) => void;
   /** Problems to show: none until someone tried to go on. */
   problems: Problem[];
+  /** The project without what the draft has staged. */
+  base: Project;
 }
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
@@ -37,7 +41,7 @@ export function InstallLru({ target }: { target?: Target }) {
 }
 
 function Workflow() {
-  const { base, draft, step, confirmed, accepted, seen } = installGuide.use()!;
+  const { base, draft, step, confirmed, accepted, seen, setup } = installGuide.use()!;
   const at = useMemo(() => lookUp(base, draft), [base, draft]);
   const problems = useMemo(() => installProblems(base, draft), [base, draft]);
   const states = useMemo(() => installStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
@@ -46,9 +50,16 @@ function Workflow() {
     <Frame
       guide={installGuide} states={states} problems={problems} head={HEAD} review={review}
       apply={(live) => applyInstall(live === seen, base, draft, accepted)} made={() => ({ id: '', edits: [] })}
+      setup={setup && [`Add a port to ${setup.device}`, 'Only what the connection needs. The draft is kept as it is.']}
     >
       {(shown, go) => {
-        const props = { at, draft, edit: installGuide.edit, editLru, problems: shown };
+        const props = { base, at, draft, edit: installGuide.edit, editLru, problems: shown };
+        if (setup) {
+          return (
+            <LruSetup key={setup.device} device={setup.device} stored={base} hardware={at.p} use={{ sends: false, receives: true, protocols: [setup.protocol] }} onBack={() => installGuide.patch({ setup: undefined })}
+              onStage={(edits) => { installGuide.edit((d) => ({ ...d, staged: [...stagedEdits(d), ...edits] })); installGuide.patch({ setup: undefined }); }} />
+          );
+        }
         switch (step) {
           case 1: return <LrusStep {...props} />;
           case 2: return <WiresStep {...props} />;

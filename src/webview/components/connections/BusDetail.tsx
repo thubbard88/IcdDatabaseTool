@@ -8,6 +8,7 @@ import { ScheduleHead, WordSchedule } from '../buses/WordSchedule';
 import { SharedAddresses } from '../buses/SharedAddresses';
 import { ExportDbc } from '../dbc/ExportDbc';
 import { Hint } from '../Hint';
+import { UnsentOn } from '../installed/Unsent';
 import { Rename } from '../Rename';
 import { Panel } from '../ui';
 import { focusHere } from '../useArrival';
@@ -192,6 +193,8 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
       </Panel>
 
       {exporting && isDbcBus(bus) && <ExportDbc bus={bus} onClose={() => setExporting(false)} />}
+
+      <UnsentOn bus={bus.name} />
 
       <Panel title="Bus loading" hint={HINTS.load} actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
         <LoadFigure bus={bus} load={load} unverified={!!schedule?.problems.length} />
