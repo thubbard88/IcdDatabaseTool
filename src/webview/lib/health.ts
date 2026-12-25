@@ -122,7 +122,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       row('encoding', 'Encoding', 'signals in frames and analog channels', 'No frame or analog channel holds a signal.', encodings()),
       row('latency', 'Receiver latency', 'required deliveries, each to one receiver', 'No signal has a receiver, and there are no discretes.', latencies()),
       row('load', 'Bus utilization', 'buses that carry frames', 'No bus carries frames.', loads()),
-      row('headers', 'Header generation', 'headers, in C and in C++ for each bus or link', 'Nothing is put on a bus or an analog link, so there is no header to generate.', headers()),
+      row('headers', 'Header generation', 'headers, in C and in C++ for each bus', 'Nothing is put on a bus or an analog link, so there is no header to generate.', headers()),
     ],
     unlimited: deliveries.signals.filter((x) => x.signal.endToEndMs === undefined).length,
   };

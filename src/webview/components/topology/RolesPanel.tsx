@@ -73,7 +73,7 @@ export function RolesPanel({ project: p, devices, buses, flows, selected }: { pr
       {buses.length > 0 && (
         <div className="scroll-x" role="region" aria-label="Carried by bus" tabIndex={0} style={{ marginTop: 18 }}>
           <table className="t" style={{ minWidth: 560 }}>
-            <thead><tr><th scope="col" style={{ width: '16%' }}>Bus or link</th><th scope="col">Carries</th></tr></thead>
+            <thead><tr><th scope="col" style={{ width: '16%' }}>Bus</th><th scope="col">Carries</th></tr></thead>
             <tbody>
               {buses.map((b) => <BusRow key={b.name} project={p} bus={b} flows={flows} selected={selected === b.name} />)}
             </tbody>

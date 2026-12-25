@@ -51,7 +51,7 @@ function Choice() {
         </select>
         <select aria-label="Bus or LRU" value={file?.key ?? ''} disabled={!file} onChange={(e) => { setPick(e.target.value); setSaid(undefined); }} style={{ minHeight: 36 }}>
           {(['bus', 'lru'] as const).map((kind) => (
-            <optgroup key={kind} label={kind === 'bus' ? 'Buses and links' : 'LRUs'}>
+            <optgroup key={kind} label={kind === 'bus' ? 'Buses' : 'LRUs'}>
               {files.filter((f) => f.kind === kind).map((f) => <option key={f.key} value={f.key}>{f.of}{f.ready ? '' : ' (not ready)'}</option>)}
             </optgroup>
           ))}

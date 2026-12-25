@@ -125,13 +125,13 @@ describe('Routing', () => {
   });
   it('comes back to the cell, the filters and Review', () => {
     open('routing');
-    fireEvent.change(screen.getByLabelText('Bus or link'), { target: { value: 'CAN-A' } });
+    fireEvent.change(screen.getByLabelText('Bus'), { target: { value: 'CAN-A' } });
     press('Edit');
     fireEvent.click(cell(/^FCC-A is a receiver of AirData_Status/));
     fireEvent.click(shown().getByRole('link', { name: 'Ports of FCC-A' }));
     press('Go back');
     expect(title()).toBe('AirData_Status at FCC-A');
-    expect((screen.getByLabelText('Bus or link') as HTMLSelectElement).value).toBe('CAN-A');
+    expect((screen.getByLabelText('Bus') as HTMLSelectElement).value).toBe('CAN-A');
     expect(screen.getByRole('button', { name: 'View' }).getAttribute('aria-pressed')).toBe('true');
   });
   it('gives the focus back to the cell on Escape in the panel, and lets go of it on Escape in the matrix', () => {

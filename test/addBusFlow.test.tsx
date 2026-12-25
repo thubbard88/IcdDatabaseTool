@@ -91,7 +91,7 @@ describe('from Buses', () => {
     toReview();
     press('Cancel draft'); press('Discard the draft');
     expect([now.project === p, now.edits, busGuide.current()]).toEqual([true, 0, undefined]);
-    expect(title()).toBe('Physical layer · buses and links');
+    expect(title()).toBe('Physical layer · buses');
   });
   it('is not applied to a project that changed during the review until it was checked again', () => {
     open(free());

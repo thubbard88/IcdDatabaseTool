@@ -92,7 +92,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Physical layer · buses and links" lede={LEDE}>
+      <PageHead title="Physical layer · buses" lede={LEDE}>
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <button type="button" className="btn" aria-expanded={!!types} onClick={() => leaving(() => setTypes(types ? undefined : {}), 'busType')}>Bus types</button>
         <button type="button" className="btn" title="Messages and signals of a CAN bus, with a preview" onClick={() => beginImport(project, { opening, folder: source.folder }, { screen: 'buses', param }, bus?.name)}>Import DBC</button>
@@ -188,7 +188,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
     setSeen(first);
     if (first !== undefined && busProtocols().includes(first)) choose(first);
   }
-  useUnapplied('bus', quickTitle('a bus or link'), useChanged([protocol, name]));
+  useUnapplied('bus', quickTitle('a bus'), useChanged([protocol, name]));
   const problem = busNameProblem(project, name);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -196,7 +196,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
     if (!problem) onCreate(name, protocol);
   };
   return (
-    <Panel title={quickTitle('a bus or link')}>
+    <Panel title={quickTitle('a bus')}>
       <form onSubmit={submit} className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }} noValidate>
         <label className="field">
           <span>Protocol</span>

@@ -364,7 +364,7 @@ export function Routing({ param, target }: ScreenProps) {
               <span>Search LRUs</span>
               <input type="search" value={view.deviceSearch} placeholder="Name, title, type, bus or message" onChange={(e) => set({ deviceSearch: e.target.value })} />
             </label>
-            {choice('Bus or link', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
+            {choice('Bus', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
             {choice('Protocol', 'protocol', 'All protocols', protocols.map((value) => ({ value })))}
             {choice('Subsystem', 'subsystem', 'All subsystems', project.subsystems.map((x) => ({ value: x.id, label: x.name })))}
             {choice('LRU', 'device', 'All LRUs', project.devices.map((d) => ({ value: d.id })))}
