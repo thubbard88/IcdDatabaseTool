@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Choice } from '../../lib/endToEndPath';
-import { isResolved, recordingText, takesPart } from '../../lib/endToEndTakesPart';
+import { isResolved } from '../../lib/bindings/resolved';
+import { recordingText, takesPart } from '../../lib/endToEndTakesPart';
 import { Go } from '../../lib/router';
 import type { Configuration, Project } from '../../model/types';
 import { ConfigurationPicker } from '../bindings/ConfigurationPicker';

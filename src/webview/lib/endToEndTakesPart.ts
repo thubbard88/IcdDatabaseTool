@@ -1,6 +1,7 @@
 import type { Configuration, Project } from '../model/types';
 import { choiceName, runsAs } from './bindings/configurations';
-import { resolve, type Diagnostic, type Observation, type Resolved } from './bindings/resolve';
+import type { Diagnostic, Observation } from './bindings/resolve';
+import { resolvedFor } from './bindings/resolved';
 import type { Choice } from './endToEndPath';
 import { list } from './routing';
 import { subscriptionOf } from './sources';
@@ -28,19 +29,9 @@ export interface PartTaken {
   diagnostics: Diagnostic[];
 }
 
-/** The configuration resolved, once for a version of the project: another path asks the same result. */
-const known = new WeakMap<Project, Map<string, Resolved>>();
-export const isResolved = (p: Project, configuration: string): boolean => !!known.get(p)?.has(configuration);
-export function resolvedOf(p: Project, configuration: string): Resolved {
-  let all = known.get(p);
-  if (!all) known.set(p, (all = new Map()));
-  let found = all.get(configuration);
-  if (!found) all.set(configuration, (found = resolve(p, p, configuration)));
-  return found;
-}
-
 export function takesPart(p: Project, configuration: Configuration, c: Choice): PartTaken {
-  const resolved = resolvedOf(p, configuration.id);
+  // The kept result that Signal bindings asks too: whichever page asks first works it out for both.
+  const resolved = resolvedFor(p, configuration.id);
   const signal = c.signal.id;
   const frame = c.route?.frame?.id ?? c.route?.channel?.id ?? c.tx?.frameId;
   const port = c.rx?.port;

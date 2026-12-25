@@ -136,11 +136,15 @@ function PathOf({ project: p, row }: { project: Project; row: PathRow }) {
   return (
     <section className="stack" aria-label="Path">
       <h3>Path</h3>
-      <p className="muted bd-says">Where {row.device} {row.role === 'Sends' ? 'sends' : 'receives'} this signal. The route is changed on Routing, and the place in the frame in its layout.</p>
+      <p className="muted bd-says">Where {row.device} {row.role === 'Sends' ? 'sends' : 'receives'} this signal.{' '}
+        {row.path.channel ? 'The channel is changed on Analog I/O.'
+          : row.role === 'Sends' ? 'The buses it is sent on and the place in the frame are changed on Messages.'
+            : 'Which paths count is chosen on Routing, and the place in the frame is changed on Messages.'}</p>
       <KeyValue rows={rows} />
       <div className="row">
         <Go to="routing" param={row.path.messageId} target={{ ...at, [row.role === 'Sends' ? 'publisher' : 'receiver']: row.device }}>Route</Go>
         <Go to="messages" param={row.path.messageId} target={{ ...at, ...(row.path.channel ? {} : { frame: row.path.frameId }), signal: row.signal.id }}>Layout</Go>
+        {row.path.channel && <Go to="analog" param={row.path.bus}>Analog I/O</Go>}
       </div>
     </section>
   );

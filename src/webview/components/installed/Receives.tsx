@@ -191,7 +191,7 @@ function Stored({ view, project, device }: Props) {
                             <span className={`badge${row.reasons.length ? ' warn' : row.subscribed ? ' ok' : ''}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
                             {reader && <span className={chosen && reader !== chosen ? 'warn' : 'muted'}> for {chosen && reader !== chosen ? 'another need, ' : ''}{reader.name}</span>}
                             {row.subscribed && row.reasons.length > 0 && <div className="warn">Unavailable on this path. Repair it, or untick to remove the subscription.</div>}
-                            {row.reasons.length > 0 && <Why reasons={row.reasons} bus={row.bus} what={label} back={{ label: `${name} › Receives`, row: row.key }} />}
+                            {row.reasons.length > 0 && <Why project={project} reasons={row.reasons} bus={row.bus} what={label} back={{ label: `${name} › Receives`, row: row.key }} />}
                             {refused && <div className="muted">{refused}</div>}
                           </td>
                         </tr>

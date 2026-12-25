@@ -79,13 +79,13 @@ export function Devices({ param, target }: ScreenProps) {
   if (param !== undefined) {
     return (
       <Page>
-        <Panel title="No such LRU"><p className="muted" role="status">{param} is not an LRU in this project. Find it in the catalogue by its name, title or ID.</p></Panel>
+        <Panel title="No such LRU"><p className="muted" role="status">{param} is not an LRU in this project. Find it on Installed LRUs by its name, title or ID.</p></Panel>
       </Page>
     );
   }
   return (
     <Page>
-      <PageHead title="LRU catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open an LRU by its name to edit its ports, identity, sampling and power.">
+      <PageHead title="Installed LRUs" lede="Every installed LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open an LRU by its name to edit its ports, identity, sampling and power.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <AddButtons
           what="LRU" full="Its hardware, ports, wiring and sampling, step by step" quick="Only its name, title and LRU type, without wiring"
@@ -190,7 +190,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
             />
             {draft && <OneTypePanel draft={draft} onClose={() => setDraft(undefined)} />}
             {!pinned && device.uid && <WayBack view={instances} device={device.uid} said={apart} onSaid={setApart} />}
-            {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} apart={<WayBack bare view={instances} device={device.uid!} said={apart} onSaid={setApart} />} /> : <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
+            {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} apart={<WayBack bare view={instances} device={device.uid!} said={apart} onSaid={setApart} />} /> : <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
               {sent && <p style={{ marginBottom: 10, fontSize: 13 }}><Go to="devices" param={id}>Show those it receives too</Go></p>}
               <div ref={messages} tabIndex={-1} style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 640 }}>

@@ -339,7 +339,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
             <td role="cell" data-label="State">
               <div>{buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
               {broken.map(({ r, reasons }) => (
-                <div key={r?.id ?? ''} className="warn">Unavailable{r ? ` on ${r.bus}` : ''}:<Why reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
+                <div key={r?.id ?? ''} className="warn">Unavailable{r ? ` on ${r.bus}` : ''}:<Why project={project} reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
               ))}
             </td>
             <td role="cell">

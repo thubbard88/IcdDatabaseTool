@@ -98,7 +98,7 @@ describe('a role set on Routing', () => {
     }));
     const { container } = open('#/topology', unsent);
     const wiring = container.querySelectorAll('path[data-bus]').length;
-    fireEvent.click(screen.getByRole('link', { name: 'Set roles on Routing' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Roles on Routing' }));
     const before = project;
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: /^DCU no role AirData_Status/ }));
@@ -144,7 +144,7 @@ describe('a role set on Routing', () => {
     expect(within(screen.getByRole('region', { name: 'Not delivered from DCU to EICAS' })).getAllByRole('row')).toHaveLength(2);
     expect(screen.getByText('EICAS already gets it from ADC-1.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'List every route not delivered' }));
-    expect(screen.getByRole('heading', { name: 'On Routing, not delivered yet' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Not delivered yet' })).toBeTruthy();
   });
 
   it('says so when a link names something that is not there', () => {

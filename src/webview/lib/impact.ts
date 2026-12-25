@@ -12,7 +12,7 @@ import { once } from './once';
 import { carriesChannels, withBusTypes } from './protocols';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { checksum } from './sha256';
-import { signalTrace, byWords } from './signalCatalogue';
+import { signalTrace, onWords } from './signalCatalogue';
 import { calledWithSource, mappingFor } from './sources';
 import { tellsPaths } from './coverage';
 import { pathsByMessage } from './bindings/paths';
@@ -89,7 +89,7 @@ function variablesOn(p: Project, device: string, signalId: string, messageId: st
   const requirements = [...new Set(all.flatMap((x) => x.mapping?.requirement || []))];
   if (!all.some((x) => x.mapping)) return {};
   return {
-    variable: variables.size > 1 ? all.map((x) => `${x.mapping?.variable || 'not mapped'} by ${byWords(x.path)}`).join(', ') : [...variables][0],
+    variable: variables.size > 1 ? all.map((x) => `${x.mapping?.variable || 'not mapped'} ${onWords(x.path)}`).join(', ') : [...variables][0],
     requirement: requirements.join(', ') || undefined,
     ...(requirements.length > 1 ? { requirements } : {}),
     ...(variables.size > 1 && variables.has(undefined) ? { halfMapped: true } : {}),

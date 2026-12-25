@@ -61,7 +61,7 @@ const BusRow = memo(function BusRow({ project: p, bus, flows, selected }: RowPro
 /** What each device publishes and subscribes to on Routing, delivered or not, and what each bus carries. */
 export function RolesPanel({ project: p, devices, buses, flows, selected }: { project: Project; devices: Device[]; buses: Bus[]; flows: Flow[]; selected?: string }) {
   return (
-    <Panel title="Publishers and receivers" note="Roles come from Routing" actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
+    <Panel title="Publishers and receivers" note="Routing shows them all" actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
       <div className="scroll-x" role="region" aria-label="Publishers and receivers by LRU" tabIndex={0}>
         <table className="t" style={{ minWidth: 560 }}>
           <thead><tr><th scope="col" style={{ width: '16%' }}>LRU</th><th scope="col">Publishes</th><th scope="col">Receiver of</th></tr></thead>

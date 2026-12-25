@@ -115,7 +115,7 @@ describe('links to shared records', () => {
   it('are made from an ID, and say where they lead', () => {
     expect(addressOf(p, 'messages', 'ICD-DEF-0001-R1')).toEqual({ target: { definition: 'ICD-DEF-0001', revision: 'ICD-DEF-0001-R1' } });
     expect(addressOf(p, 'devices', 'ICD-IFC-0002')).toEqual({ target: { interface: 'ICD-IFC-0002' } });
-    expect(placeText(p, { screen: 'devices', target: { interface: 'ICD-IFC-0001' } })).toBe('LRU catalogue › ADC-500 air data 1.2');
+    expect(placeText(p, { screen: 'devices', target: { interface: 'ICD-IFC-0001' } })).toBe('Installed LRUs › ADC-500 air data 1.2');
     expect(placeText(p, { screen: 'messages', param: 'ICD-MSG-0203' })).toBe('Messages › ADC-R.AirData_Status');
   });
   it('name a message that nobody publishes by its ID', () => {
