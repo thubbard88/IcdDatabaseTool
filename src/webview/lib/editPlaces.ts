@@ -8,7 +8,8 @@ import type { Project, Role } from '../model/types';
 
 /**
  * Which edits of Signals, Messages and Routing are made on the page of an installed LRU instead (issue 307), record by
- * record. Where this says no, the edit stays where it was, so that none is out of reach and none is offered twice.
+ * record. Where this says no, the edit stays where it was, so that none is out of reach. Receivers are chosen on Receives
+ * of the LRU, and can also be set in the matrix of Routing, for many LRUs at once.
  */
 
 /** Whether Receives of an LRU, by the name that the project has for it, can make and remove its subscription to a message. */
@@ -27,11 +28,9 @@ export function publishOnPage(d: InstanceDesign, messageId: string, device: stri
     && sentOf(d, device).some((r) => !r.message && r.output!.definition === definition);
 }
 
-/** Why a role cannot be set in the matrix because it is set on the page of the LRU, or undefined where it is set there. */
+/** Why a role cannot be set in the matrix because it is set on the page of the LRU, or undefined where the matrix takes it. */
 export function setOnPage(p: Project, d: InstanceDesign, messageId: string, name: string, role: Role): string | undefined {
-  const now = roleOf(p, messageId, name);
-  if (now === role) return undefined;
-  if ((role === 'S' || (role === '' && now === 'S')) && receiverOnPage(p, d, messageId, name)) return `Receivers are chosen on Receives of ${name}.`;
+  if (roleOf(p, messageId, name) === role) return undefined;
   const uid = deviceById(p, name)?.uid;
   if (role === 'P' && uid && publishOnPage(d, messageId, uid)) return `${name} publishes it on its own page, as its description has the output.`;
   return undefined;

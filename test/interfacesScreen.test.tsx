@@ -91,11 +91,7 @@ describe('routing inspector', () => {
     press('Edit');
     press('DCU no role AirData_Status');
     press('Receive');
-    // The matrix leads to Receives (issue 307), and the reason is said there.
-    expect(screen.getByText('Receivers are chosen on Receives of DCU.')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('link', { name: 'Open DCU › Receives' })[0]);
-    expect(screen.getAllByText(/DCU is not connected to ADC-1|cannot be a receiver of AirData_Status|has no .*port/).length).toBeGreaterThan(0);
-    for (const box of screen.queryAllByRole('checkbox', { name: /^Subscribe to AirData_Status/ })) expect((box as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain('DCU cannot be a receiver of AirData_Status.');
     expect(store.project).toEqual(p);
   });
 });
