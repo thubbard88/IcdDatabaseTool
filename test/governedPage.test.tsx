@@ -270,6 +270,30 @@ describe('the page of a governed project', () => {
   });
 });
 
+describe('the host of a governed project, before the page answers', () => {
+  it.each(['save', 'commit', 'approve'] as const)('keeps later edits on top of what the server made of a %s', async (what) => {
+    const posts: ToWebview[] = [];
+    const host = new SessionHost(server, { post: (m) => void posts.push(m), ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {} }, { known: 'Typed Name', need: async () => 'Typed Name' }, undefined,
+      { hold: (of) => { kept = of; }, any: async () => false, find: async () => [], adopt: async () => true, drop: async () => {} });
+    await host.start({ kind: 'folder', path: '/a' });
+    const session = posts.find((m) => m.type === 'project')!.session;
+    const [warning] = runChecks(held.project).findings.filter((f) => f.level === 'Warning');
+    const mine = acceptWarning(describeSignal('mine')(held.project), warning, 'is meant so', 'Typed Name', NOW);
+    let go!: () => void;
+    gate = new Promise((r) => { go = r; });
+    const project = what === 'commit' ? commitChanges(mine, pendingChanges(mine).map(changeId), { message: 'why', author: 'Typed Name', date: NOW }) : mine;
+    const done = host.receive(what === 'approve' ? { type: 'govern', session, id: 1, base: 'v0', act: { kind: 'approve', role: 'Systems' } } : { type: 'save', session, version: 1, base: 'v0', project, ...(what === 'commit' ? { act: 'commit' as const } : {}) });
+    void host.receive({ type: 'draft', session, version: 2, base: 'v0', project: describeSignal('later', 1)(mine) });
+    go();
+    await done;
+    const { base, project: left } = kept()!;
+    expect([base, descriptions(left)]).toEqual(['v1', ['mine', 'later']]);
+    expect(left.dispositions).toMatchObject([{ reviewer: what === 'approve' ? 'Typed Name' : ACCOUNT }]);
+    if (what === 'commit') expect(left.history[0].author).toBe(ACCOUNT);
+    if (what === 'approve') expect(left.approvalRecords).toMatchObject([{ name: ACCOUNT }]);
+  });
+});
+
 describe('what the screens say', () => {
   const p = releasable();
   const g = (more: Partial<Governed> = {}): Governed => ({ account: 'ann', rights: [], rules: { number: 1, required: ['Systems', 'Safety'], selfApproval: false }, commits: 1, releases: 0, approvals: [], ...more });
