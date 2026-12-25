@@ -38,6 +38,15 @@ export const whyUnsure = (e: unknown): string | undefined => (e as { unsure?: st
 export class ReadOnlyError extends Error {}
 
 /**
+ * What the account in use may do with the project, as far as storage can find out before a save. `why` says why it cannot
+ * be edited, and what to do. Whoever can load it can read it.
+ */
+export type Access = { edit: true } | { edit: false; why: string };
+
+/** Said when storage gives no answer that can be used. Nothing is edited on a guess. */
+export const unknownAccess = (e: unknown): Access => ({ edit: false, why: `The workbench cannot tell what you may do with this project, so it is open to read only. Run "ICD Workbench: Refresh" to ask again. ${(e as Error).message}` });
+
+/**
  * Where a project is kept. The extension talks to storage only through this
  * interface. A new backend is a class that implements it, a kind in
  * location.ts and a case in `backend` in extension.ts. It need not check or
@@ -67,11 +76,17 @@ export interface ProjectRepository<P = Project> {
   save(project: P, base: string, unknown?: Record<string, unknown>, progress?: Progress): Promise<string>;
   /** What the next save does to what is stored beside storing the project, such as bringing it to a newer form, to tell people before it. Undefined when nothing. Absent where there is no such thing. */
   conversion?(project?: P): Promise<string | undefined>;
+  /**
+   * What may be done now. Rejects with UnreachableError when there is no way to ask. Absent where everything that can be
+   * read can be edited.
+   */
+  access?(): Promise<Access>;
   /** Names of what else is kept in the same place and is no part of a project, to tell people before a first save. Absent where there is no such thing. */
   others?(): Promise<string[]>;
   /**
    * Calls back when the stored project changes from outside, e.g. a script or a git checkout. `onFine`: storage was looked
-   * at and holds nothing new. `read` when its content was read for that, and is sound.
+   * at and holds nothing new. `read` when its content was read for that, and is sound. `onAccess`: what `access` would
+   * give, also while nothing else changes, so that a right taken away or given back is seen.
    */
-  watch?(onChange: (stored: Stored<P>) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void };
+  watch?(onChange: (stored: Stored<P>) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void, onAccess?: (access: Access) => void): { dispose(): void };
 }

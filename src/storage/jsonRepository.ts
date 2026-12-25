@@ -11,7 +11,7 @@ import { askOfMany, MANY, type Entry, type Look } from './manyFiles';
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { ConflictError, EMPTY, ReadOnlyError, type Progress, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
+import { ConflictError, EMPTY, ReadOnlyError, unknownAccess, type Access, type Progress, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -92,6 +92,8 @@ export interface RepositoryOptions {
   settleMs?: number;
   /** Another form of the folder than the one of today. For tests. */
   layout?: Layout;
+  /** How often to ask whether the folder can still be written. */
+  accessPollMs?: number;
   /** Rejects with ReadOnlyError in place of the lock, which every write here needs first. See readOnly.ts. */
   readOnly?: boolean;
   /** From how many files on they are read in threads of their own. For tests. */
@@ -674,7 +676,23 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     });
   }
 
-  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void): { dispose(): void } {
+  /** Whether the folder, and the folders in it, take new files. That is all a save needs of them, as it puts whole files in place. */
+  async access(): Promise<Access> {
+    if (this.options.readOnly) return { edit: false, why: 'This folder was opened to read only.' };
+    try {
+      const inside = await fs.readdir(this.folder, { withFileTypes: true });
+      const folders = [this.folder, ...inside.filter((x) => x.isDirectory() && !x.name.startsWith('.')).map((x) => this.at(x.name))];
+      await each(folders, (folder) => fs.access(folder, constants.W_OK));
+      return { edit: true };
+    } catch (e) {
+      // Not there yet: the first save makes it.
+      if (code(e) === 'ENOENT') return { edit: true };
+      if (['EACCES', 'EPERM', 'EROFS'].includes(code(e) ?? '')) return { edit: false, why: `The data folder cannot be written, so the project is open to read only. Ask for the right to write to ${this.folder}, or copy the folder to a place where you may.` };
+      return unknownAccess(e);
+    }
+  }
+
+  watch(onChange: (stored: Stored) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void, onAccess?: (access: Access) => void): { dispose(): void } {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -712,6 +730,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       clearTimeout(timer);
       timer = setTimeout(() => void check(), this.options.settleMs ?? 200);
     });
-    return { dispose: () => { stopped = true; clearTimeout(timer); clearTimeout(retry); watcher?.dispose(); } };
+    // Rights change without a change to any file, so they are asked for now and again.
+    const rights = onAccess && setInterval(() => void this.access().then((a) => { if (!stopped) onAccess(a); }), this.options.accessPollMs ?? 5000);
+    return { dispose: () => { stopped = true; clearTimeout(timer); clearTimeout(retry); clearInterval(rights); watcher?.dispose(); } };
   }
 }

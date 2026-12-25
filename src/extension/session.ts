@@ -2,8 +2,9 @@ import { copyProject, type Copied } from '../storage/copyProject';
 import type { Act, Handover, PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { withDelta, type Delta } from '../webview/lib/delta';
+import { RefusedError } from '../storage/postgresRepository';
 import { keptToShow, received, type Sent } from '../storage/records';
-import { ConflictError, EMPTY, UnreachableError, whyUnsure, type ProjectRepository, type Stored } from '../storage/repository';
+import { ConflictError, EMPTY, UnreachableError, unknownAccess, whyUnsure, type Access, type ProjectRepository, type Stored } from '../storage/repository';
 import { checkedHistory, historyWaits, stepHistory } from '../webview/lib/checks';
 import { diff } from '../webview/lib/diff';
 import { NOT_DONE, onTopOf, UNSURE } from '../webview/lib/lasting';
@@ -83,6 +84,8 @@ interface Session {
   watching?: { dispose(): void };
   /** What is wrong with the storage, as last told to the webview. */
   trouble?: { offline: boolean; message: string };
+  /** Why it cannot be edited, as last found out. */
+  readOnly?: string;
   /** What was last said about its commit history, so that it is not repeated on every reload. */
   warned?: string;
   /** What was last read, and is being held against its history. */
@@ -188,9 +191,35 @@ export class SessionHost {
     if (this.active === s) this.ui.post({ type: 'storage', session: s.id, trouble });
   }
 
+  /** Takes note of what may be done, and tells the page when that is another answer than before. */
+  private may(s: Session, access: Access) {
+    const why = access.edit ? undefined : access.why;
+    if (why === s.readOnly) return;
+    s.readOnly = why;
+    if (this.active === s && s.versions.size) this.ui.post({ type: 'access', session: s.id, readOnly: why });
+  }
+
+  /** Asks storage what may be done. Rejects when it cannot be reached. */
+  private async askAccess(s: Session): Promise<Access> {
+    let access: Access = { edit: true };
+    try {
+      access = (await s.repository?.access?.()) ?? access;
+    } catch (e) {
+      if (e instanceof UnreachableError) throw e;
+      access = unknownAccess(e);
+    }
+    this.may(s, access);
+    return access;
+  }
+
+  /** The same for a project that is being shown, where no answer means no edits. */
+  private lookAtAccess(s: Session): Promise<unknown> {
+    return this.askAccess(s).catch((e) => this.may(s, unknownAccess(e)));
+  }
+
   private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external', place?: PageAddress) {
     this.ui.show(stored?.project);
-    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(place ? { place } : {}) });
+    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(s.readOnly ? { readOnly: s.readOnly } : {}), ...(place ? { place } : {}) });
     if (!s.unchecked) this.remark(s, stored);
   }
 
@@ -258,6 +287,7 @@ export class SessionHost {
       },
       // An answer ends that it could not be reached. That it could not be used ends when it has been read.
       (read) => { if (read || s.trouble?.offline) this.tell(s); },
+      (access) => { if (this.active === s) this.may(s, access); },
     );
   }
 
@@ -364,6 +394,7 @@ export class SessionHost {
       this.ui.post({ type: 'error', message: `The data in ${s.label} was not loaded, and has not been changed. ${(e as Error).message}` });
       return;
     }
+    if (repository?.access && !overtaken()) await this.lookAtAccess(s);
     if (!overtaken()) await this.putBack(s, stored, overtaken);
     if (!overtaken()) this.activate(s, stored);
   }
@@ -376,7 +407,9 @@ export class SessionHost {
     const began = performance.now();
     // Not in the same moment, so that the page has the picture before the reading takes this process.
     const read = new Promise((done) => setTimeout(done)).then(() => s.repository!.load());
-    s.unchecked = read.then((stored) => {
+    s.unchecked = read.then(async (stored) => {
+      // Before it counts as checked, so that nothing is saved on a guess.
+      if (this.active === s && s.repository?.access) await this.lookAtAccess(s);
       if (this.active !== s) { s.unchecked = undefined; return; }
       if (stored) this.pictures?.keep(s.at, stored, performance.now() - began);
       s.unchecked = undefined;
@@ -393,6 +426,8 @@ export class SessionHost {
     }).catch((e: Error) => {
       if (this.active !== s) return;
       // It stays unchecked, so nothing can be stored from it. Keep watching: the data may be mended.
+      // Not asked again: a refused password that is tried over and over can lock the account.
+      if (e instanceof RefusedError) this.may(s, { edit: false, why: e.message });
       this.ui.error(`The data in ${s.label} was not loaded, and has not been changed. ${e.message} What is shown is how it was when it was last open here. Until the folder can be read, nothing can be saved, committed or exported.`);
       this.tell(s, e);
       this.watch(s);
@@ -481,6 +516,8 @@ export class SessionHost {
     }
     this.draft = undefined;
     this.restoring = undefined;
+    if (s!.repository?.access) await this.lookAtAccess(s!);
+    if (overtaken()) return false;
     await this.putBack(s!, stored, overtaken);
     if (overtaken()) return false;
     this.activate(s!, stored);
@@ -548,12 +585,15 @@ export class SessionHost {
     if (!s?.repository) return;
     try {
       const stored = await s.repository.load();
+      if (this.active !== s) return;
+      if (s.repository.access) await this.lookAtAccess(s);
       if (this.active !== s || !stored) return;
       this.tell(s);
       if (stored.revision === s.revision && s.versions.size && !s.unchecked) return;
       this.takeIn(s, stored);
     } catch (e) {
       if (this.active !== s) return;
+      if (e instanceof RefusedError) this.may(s, { edit: false, why: e.message });
       this.ui.error((e as Error).message);
       if (s.versions.size) this.tell(s, e as Error);
     }
@@ -567,6 +607,11 @@ export class SessionHost {
     if (s.unchecked) {
       await s.unchecked;
       if (s.unchecked !== undefined) throw new Error(`Nothing was written, because ${s.label} could not be read since the workbench was opened. Your edits are still here.`);
+    }
+    // Asked afresh, before any question: a right can have been taken away, or given back, since the last look.
+    if (s.repository?.access) {
+      const access = await this.askAccess(s);
+      if (!access.edit) throw new Error(`Nothing was written. ${access.why} Your edits are still here.`);
     }
     const before = this.names.known;
     const name = await this.names.need();
