@@ -2,12 +2,12 @@
 
 An ICD can leave the workbench as an Excel workbook or as CSV files, be changed in a spreadsheet program, and come back. A workbook that never came from here can be read too, with its own sheets and headings.
 
-**Import and export**, a button on Baselines, Signals, Messages, Installed LRUs and Connections, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, and on the first screen of an empty project.
+**Import and export**, a button on Baselines, Signals, Messages, Installed LRUs and Connections, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, on the first screen of an empty project, and under **Add a description** on Descriptions.
 
 Two rules hold throughout:
 
 - **Nothing is made up.** A cell that is missing or cannot be read is listed with its sheet, row and column. The value stays as the project has it, or stays open.
-- **Nothing happens before you apply it.** The import shows every row first: new, changed, in conflict, left out or without a change. Applying is all or nothing, and one Undo takes it back. Commits and baselines are not touched.
+- **Nothing happens before you apply it.** The import shows every row first: new, changed, in conflict, left out or without a change. Before you apply, it says once more which sheet and column is read as what, which rows are left out and why, and what is not taken over. Applying is all or nothing, and one Undo takes it back. Commits and baselines are not touched.
 
 Files to look at:
 

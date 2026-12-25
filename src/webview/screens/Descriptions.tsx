@@ -6,6 +6,7 @@ import { NEED_EDIT } from '../components/descriptions/Needs';
 import { ENTRY_EDIT } from '../components/descriptions/EntryForm';
 import '../components/descriptions/descriptions.css';
 import { InterfaceEditor, NEW_INTERFACE } from '../components/instances/InterfaceEditor';
+import { Ways, type Way } from '../components/descriptions/Ways';
 import { TypeEditor } from '../components/interfaces/TypePanel';
 import { ImportPackage } from '../components/library/ImportPackage';
 import { Page, Panel } from '../components/ui';
@@ -15,9 +16,11 @@ import { descriptionsOf, findDescription } from '../lib/descriptions/list';
 import { nextTypeId } from '../lib/interfaces';
 import { leaving } from '../lib/openEdits';
 import { fromLink, INTERFACE_EDIT, select, type Target } from '../lib/router';
+import { beginSheets } from '../lib/sheets/session';
 import { useInstances } from '../model/instances';
+import { useProject } from '../model/store';
 
-type Adding = 'choose' | 'type' | 'interface' | 'package';
+type Adding = 'choose' | Way;
 
 /** The way to add a description that a link asks for: the choice of them, the form of a part and its ports, or the package. */
 const wayIn = (t?: Target): Adding | undefined => (t?.show === 'new' ? 'choose' : t?.show === 'describe' ? 'type' : t?.show === 'package' ? 'package' : undefined);
@@ -25,6 +28,7 @@ const wayIn = (t?: Target): Adding | undefined => (t?.show === 'new' ? 'choose' 
 /** Step 1: an LRU type and its interface as one page, for each LRU description. */
 export function Descriptions({ target }: ScreenProps) {
   const view = useInstances();
+  const { opening, source } = useProject();
   const all = descriptionsOf(view.design);
   const named = target?.type !== undefined || target?.interface !== undefined;
   // An address of the parts "LRU types" and "Interfaces" names no record: the first that has that half.
@@ -57,13 +61,12 @@ export function Descriptions({ target }: ScreenProps) {
             <div className="stack">
               {!all.length && <div><StepOf step={1} /><h1>LRU descriptions</h1><p className="lede">What the specification of each LRU says, entered before anything is connected. No bus and no other LRU is needed.</p></div>}
               {named && !all.length && <Gone target={target!} />}
-              <Panel title="Add a description" note="By hand, or a supplier's package">
+              <Panel title="Add a description" note="What each way brings and needs">
                 <div className="stack">
-                  <div className="row">
-                    <button type="button" className="btn" aria-expanded={adding === 'type'} onClick={() => add(adding === 'type' ? 'choose' : 'type')}>Start with the part and its ports</button>
-                    <button type="button" className="btn" aria-expanded={adding === 'interface'} onClick={() => add(adding === 'interface' ? 'choose' : 'interface')}>Start with what it sends and needs</button>
-                    <button type="button" className="btn" aria-expanded={adding === 'package'} title="From another project or a supplier" onClick={() => add(adding === 'package' ? 'choose' : 'package')}>Import package</button>
-                  </div>
+                  <Ways
+                    open={adding} onForm={(way) => add(adding === way ? 'choose' : way)}
+                    onSheets={() => leaving(() => beginSheets(view.project, { opening, folder: source.folder }, { screen: 'descriptions' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT)}
+                  />
                   {adding === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => setAdding(undefined)} onApplied={(id) => open({ type: id, tab: 'ports' })} />}
                   {adding === 'interface' && <InterfaceEditor view={view} onCancel={() => setAdding(undefined)} onDone={(id, text) => open({ interface: id }, text)} />}
                   {adding === 'package' && <ImportPackage view={view} onCancel={() => setAdding(undefined)} onDone={(id, revision, text) => open({ interface: id, revision }, text)} />}

@@ -14,6 +14,11 @@
 .desc-step { font-size: 12px; }
 @media (max-width: 700px) { .desc-list { max-width: none; flex-basis: 100%; } }
 
+.desc-ways { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.desc-ways li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.desc-ways .btn { flex: 0 0 260px; max-width: 100%; }
+.desc-ways p { flex: 1 1 280px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+
 .desc-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border: 1px solid var(--accent); border-radius: 6px; }
 .desc-next p { flex: 1 1 320px; margin: 0; }
 

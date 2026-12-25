@@ -5,6 +5,7 @@ import { sheetGuide } from '../../lib/sheets/session';
 import type { Session } from '../../lib/guided/session';
 import type { Problem } from '../../lib/guided/steps';
 import { plural } from '../../lib/routing';
+import { ROWS_LEFT_OUT } from '../../lib/sheets/planner';
 import { navigate, type Target } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
@@ -14,6 +15,7 @@ import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { Panel } from '../ui';
 import { ColumnsStep } from './ColumnsStep';
 import { FilesStep } from './FilesStep';
+import { LeftOutRows, ReadAs } from './ReadAs';
 
 export interface StepProps {
   base: Project;
@@ -58,7 +60,9 @@ function Workflow({ session: s }: { session: Session<SheetDraft, StepId> }) {
               <div className="as-main">
                 <PreviewCounts rows={review.plan.rows} />
                 <ComeReleased released={review.plan.released} />
-                <PreviewNotes notes={review.plan.notes} none={NONE_LEFT} />
+                <ReadAs draft={draft} />
+                <LeftOutRows rows={review.plan.rows} />
+                <PreviewNotes notes={review.plan.notes.filter((n) => n.what !== ROWS_LEFT_OUT)} none={review.plan.rows.some((r) => r.state === 'out') ? 'No cell, column or sheet beside the rows above.' : NONE_LEFT} />
                 <FindingsPanel review={review} accepted={accepted} onAccept={(x) => sheetGuide.patch({ accepted: x })} onStep={go} />
               </div>
               <aside className="as-side" aria-label="About the change"><EditsPanel of={review} /><OneEdit /></aside>

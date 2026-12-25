@@ -78,6 +78,8 @@ Every record of the file is in one state. Any of the last three stops the import
 - **A label that is taken** by a revision of the project's own gets the supplier's name added. `origin` keeps the label of the library.
 - **A signal that replaces another** arrives beside the old one, which LRUs on the old revision still use. It is not retired by an import, and Checks does not report the two for having one name.
 
+**The preview** first names the interface revision, its release date, the revisions it was made from, and how many messages it sends and inputs it needs. Then it lists what the revision depends on, by name: message definitions, signals, LRU types, bus types and earlier revisions. An import needs no bus and no installed LRU, and makes neither.
+
 **The preview** also says what would change if the LRUs that use an older revision moved to the new one: routes, bus loads, delays, software variables, and generated headers and requirements. The upgrade review shows the same for the LRUs that are ticked.
 
 ## 4. Untrusted input
