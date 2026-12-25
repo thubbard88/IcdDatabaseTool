@@ -10,6 +10,7 @@ import { projectWith } from '../../lib/editRecords';
 import { ReceiversFirst } from './NextSteps';
 import { AffectedBy } from '../library/AffectedBy';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
+import { RevisionChanges, Touched } from './Touched';
 import './installation.css';
 
 /** Moves installations of one interface to another revision of it: what changes for each, what no longer fits, and what the person has to choose. One edit. */
@@ -76,6 +77,8 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
           ))}
         </fieldset>
       )}
+      {trial && <RevisionChanges design={design} from={chosen.flatMap((id) => design.devices.find((x) => x.id === id)?.interfaceRevision ?? [])} to={target} />}
+      {trial && !trial.problems.length && <Touched from={project} to={trial.project} also={chosen} />}
       {trial && <ReviewParts parts={trial.parts} picks={picks} onPicks={setPicks} />}
       {trial && <ReceiversFirst behind={trial.behind} />}
       {trial && !trial.problems.length && <AffectedBy before={design} after={trial.design} title="What else this affects" />}

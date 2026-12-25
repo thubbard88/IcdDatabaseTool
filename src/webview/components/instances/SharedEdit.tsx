@@ -7,12 +7,14 @@ import type { InstanceView } from '../../lib/instances/view';
 import { list, plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
+import type { Project } from '../../model/types';
 import { Findings } from './Findings';
+import { Touched } from './Touched';
 import { Problems } from './Revisions';
 import './instances.css';
 
 /** How much a change of shared revisions reaches: each transmission with the load of its bus, and what comes or goes with it, where the screen does not say that itself. */
-export function SharedReach({ before, after, revisionIds, notes = [], outcome }: { before: InstanceDesign; after: InstanceDesign; revisionIds: string[]; notes?: Note[]; outcome?: ReturnType<typeof useOutcome> }) {
+export function SharedReach({ before, after, revisionIds, notes = [], outcome, projects }: { before: InstanceDesign; after: InstanceDesign; revisionIds: string[]; notes?: Note[]; outcome?: ReturnType<typeof useOutcome>; /** The project before and after the edit, for the list of what it touches. */ projects: { from: Project; to: Project } }) {
   const p = useMemo(() => sharedPreview(before, after, revisionIds), [before, after, revisionIds]);
   const busName = (id: string) => after.buses.find((b) => b.id === id)?.name ?? id;
   return (
@@ -36,6 +38,7 @@ export function SharedReach({ before, after, revisionIds, notes = [], outcome }:
           </table>
         </div>
       )}
+      <Touched from={projects.from} to={projects.to} />
       {outcome && <Findings of={outcome} />}
       {notes.length > 0 && <div><h4>To settle afterwards</h4><ul className="edit-list">{notes.map((x) => <li key={x.record + x.text}>{x.text}</li>)}</ul></div>}
       <p className="muted">Wiring, values set on one LRU, and who listens to whom stay as they are.</p>
@@ -63,7 +66,8 @@ export function SharedEdit({ view, revisionId, edit, onApplied, onCancel }: {
 }) {
   const d = view.design;
   const tried = useMemo(() => edit(d, trialIds()), [d, edit]);
-  const outcome = useOutcome(view.project, useMemo(() => projectWith(view.project, tried.design), [view.project, tried]));
+  const next = useMemo(() => projectWith(view.project, tried.design), [view.project, tried]);
+  const outcome = useOutcome(view.project, next);
   const ids = useMemo(() => [revisionId], [revisionId]);
   const [failed, setFailed] = useState<string[]>([]);
   const head = useRef<HTMLHeadingElement>(null);
@@ -74,7 +78,7 @@ export function SharedEdit({ view, revisionId, edit, onApplied, onCancel }: {
     <section className="callout stack shared-edit" aria-label="Preview of the change" onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
       <h3 ref={head} tabIndex={-1}>Change {r?.name} {r?.label} ({r?.state})</h3>
       <Problems title="This cannot be done" problems={tried.problems} />
-      {can && <SharedReach before={d} after={tried.design} revisionIds={ids} notes={tried.notes} outcome={outcome} />}
+      {can && <SharedReach before={d} after={tried.design} revisionIds={ids} notes={tried.notes} outcome={outcome} projects={{ from: view.project, to: next }} />}
       <Problems title="Nothing was changed" problems={failed} />
       <div className="row">
         {can && <button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={() => { const done = view.run(edit); setFailed(done.problems); if (!done.problems.length) onApplied(done); }}>{changeAll(tried.design, ids)}</button>}

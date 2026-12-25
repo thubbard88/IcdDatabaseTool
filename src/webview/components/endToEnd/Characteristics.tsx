@@ -17,7 +17,7 @@ interface Row { name: string; required?: Figure; specified: Figure[]; calculated
 const MARK: Record<ValueRow['verdict'], [string, string]> = { meets: ['✓', 'ok'], fails: ['✕', 'error'], unknown: ['?', 'warn'] };
 const judged = (rows: ValueRow[]): ReactNode => (!rows.length ? <span className="warn">? Not known: nothing on a bus carries it</span>
   : rows.map((r) => <div key={r.label}><span className={MARK[r.verdict][1]} aria-hidden="true">{MARK[r.verdict][0]} </span>{r.text}</div>));
-const sentOf = (rows: ValueRow[]) => rows.map((r) => (r.label.includes(' at ') ? `${r.label.slice(r.label.indexOf(' at ') + 1)}: ` : '') + (r.sent ?? 'Not known')).join('; ') || undefined;
+export const sentOf = (rows: ValueRow[]) => rows.map((r) => (r.label.includes(' at ') ? `${r.label.slice(r.label.indexOf(' at ') + 1)}: ` : '') + (r.sent ?? 'Not known')).join('; ') || undefined;
 
 /** What the installed sender's description and settings say of its frame, by the words of origin.ts. */
 function specifiedOf(design: InstanceDesign, c: Choice) {
@@ -81,7 +81,7 @@ export function Characteristics({ project, design, choice, values }: { project: 
             <tr key={x.name}>
               <th scope="row">{x.name}</th>
               <td>{x.required ? <SourcedValue figure={x.required} /> : <span className="muted">{NOT_STATED}</span>}</td>
-              <td>{x.specified.map((f, i) => <div key={i}><SourcedValue figure={f} /></div>)}</td>
+              <td>{x.specified.map((f, i) => <div key={i}>{f.text === undefined ? <span className="muted">{NOT_STATED}</span> : <SourcedValue figure={f} />}</div>)}</td>
               <td>{x.calculated === undefined ? <span className="muted">Not known</span> : <SourcedValue figure={{ origin: 'Calculated', text: x.calculated }} />}</td>
               <td>{x.result}</td>
               <td>{x.links.map((link) => <div key={link.screen + (link.target?.field ?? link.param)}><Mend link={link} about={x.name} /></div>)}</td>

@@ -3,10 +3,12 @@ import type { ScreenProps } from '../App';
 import { Characteristics } from '../components/endToEnd/Characteristics';
 import { Delay } from '../components/endToEnd/Delay';
 import { Mend } from '../components/endToEnd/Mend';
+import { Compare } from '../components/endToEnd/Compare';
 import { PathBoxes } from '../components/endToEnd/PathBoxes';
+import { TakesPart } from '../components/endToEnd/TakesPart';
 import { Page, PageHead, Panel } from '../components/ui';
 import { StepOf } from '../components/workflow/StepOf';
-import { analogSlow, busOf, choicesOf, frameText, missingOf, signalsOfLru, valueRowsOf, verdictOf, type Choice } from '../lib/endToEndPath';
+import { analogSlow, busOf, choicesOf, frameText, missingOf, signalsOfLru, targetOf, valueRowsOf, verdictOf, type Choice } from '../lib/endToEndPath';
 import { Go, navigate, select, type Target } from '../lib/router';
 import { deviceById } from '../lib/routing';
 import { marginText } from '../lib/timing';
@@ -17,10 +19,6 @@ import type { Project } from '../model/types';
 import '../components/endToEnd/endToEnd.css';
 
 const LEDE = 'One signal on one path, from the variable in the LRU that sends it to the variable in the LRU that uses it. What is required stands beside what is specified and calculated. Nothing is entered here.';
-
-const carrier = (c: Choice) => c.route?.frame?.id ?? c.route?.channel?.id ?? c.tx?.frameId;
-/** The address of a path, so that a link, Back and the way back from a repair find it again. */
-const targetOf = (c: Choice): Target => ({ signal: c.signal.id, message: c.message.id, publisher: c.sender, receiver: c.receiver, frame: carrier(c), port: c.rx?.portName });
 
 /** "To FCC-A · CAN-A, 0x18F at CAN1" */
 function pathLabel(p: Project, c: Choice, lru: string): string {
@@ -104,7 +102,9 @@ export function EndToEnd({ param, target }: ScreenProps) {
               </ul>
             )}
           </Panel>
+          {choice.receiver && <Compare project={project} receiver={choice.receiver} signal={choice.signal} shown={choice.key} />}
           <Panel title="The path"><PathBoxes project={project} choice={choice} /></Panel>
+          <TakesPart project={project} choice={choice} />
           <Panel title="Delay" note={<Go to="timing" param={choice.signal.id} target={{ signal: choice.signal.id, receiver: choice.receiver, frame: choice.route?.frame?.id }}>Open in Timing</Go>}>
             <Delay project={project} choice={choice} />
           </Panel>

@@ -31,3 +31,9 @@
 .entry-preview ul { margin: 4px 0; padding-left: 20px; overflow-wrap: anywhere; }
 .desc-port .btn { margin-left: 8px; }
 .entry-row { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.desc-find { align-items: flex-end; flex-wrap: wrap; }
+.desc-find input[type='search'] { min-width: 0; width: 16em; max-width: 100%; }
+.desc-check { display: inline-flex; align-items: center; gap: 6px; }
+.desc-port .fold { font: inherit; }
+.desc-dup { margin-left: 8px; }
+.desc-why { font-size: 12px; max-width: 220px; }

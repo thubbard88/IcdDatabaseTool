@@ -2,6 +2,7 @@ import type { Message, Project, Signal } from '../model/types';
 import type { AnalogDelay } from './analogDelay';
 import { pathsByMessage, type SignalPath } from './bindings/paths';
 import type { ScreenId } from './checks';
+import { pathsTo } from './connections';
 import { DELIVERY_VERDICT, worstVerdict, type Verdict } from './verdict';
 import type { DeliveryRoute, DeliveryState } from './deliveries';
 import { deliveriesOf as signalRows, type ValueRow } from './delivered';
@@ -56,6 +57,11 @@ export interface Choice {
 const carrierOf = (r: DeliveryRoute) => (r.frame ?? r.channel)!.id;
 const keyOf = (c: Omit<Choice, 'key'>) => JSON.stringify([c.message.id, c.sender ?? '', c.receiver ?? '', c.route ? carrierOf(c.route) : c.tx?.frameId ?? '', c.rx?.portName ?? '']);
 
+/** The address of a path, so that a link, Back and the way back from a repair find it again. */
+export const targetOf = (c: Choice): Target => ({
+  signal: c.signal.id, message: c.message.id, publisher: c.sender, receiver: c.receiver, frame: c.route?.frame?.id ?? c.route?.channel?.id ?? c.tx?.frameId, port: c.rx?.portName,
+});
+
 /** Each way of one signal that begins or ends at this LRU. Two physical paths are two choices. */
 export function choicesOf(p: Project, device: string, signalId: string): Choice[] {
   const signal = p.signals.find((s) => s.id === signalId);
@@ -88,6 +94,13 @@ export function choicesOf(p: Project, device: string, signalId: string): Choice[
 
 /** The bus of a choice, by name. */
 export const busOf = (c: Choice): string | undefined => c.route?.bus.name ?? c.tx?.bus;
+
+/** The ports of the sender by which this path leaves it, as connections.ts has them. None where nothing brings it. */
+export function txPorts(p: Project, c: Choice): string {
+  if (!c.route || !c.receiver) return '';
+  const ends = pathsTo(p, c.message.id, c.receiver).find((x) => x.realization === c.route!.realization)?.from ?? [];
+  return [...new Set(ends.filter((e) => e.device === c.sender).map((e) => e.name))].join(' and ');
+}
 
 /** The frame or channel of a choice in words: "0x18F", "AirData · 0x18F". */
 export function frameText(p: Project, c: Choice): string {

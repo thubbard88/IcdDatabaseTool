@@ -3,7 +3,7 @@ import { setRolesAt, stepFor, type Step } from '../../lib/instances/roles';
 import { neededOf } from '../../lib/instances/installed';
 import { deviceName, deviceOf, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
-import { frameText, forNeed, receiveRows, type ForNeed, type ReceiveRow } from '../../lib/receives';
+import { frameText, forNeed, pathTarget, receiveRows, type ForNeed, type ReceiveRow } from '../../lib/receives';
 import { consequences } from '../../lib/roleEdit';
 import { arrivalAt } from '../../lib/routeCause';
 import { Go, useCameFrom, useRoute } from '../../lib/router';
@@ -185,6 +185,7 @@ function Stored({ view, project, device }: Props) {
                           <td role="cell" data-label={`Path to ${name}`}>
                             {row.bus ? <>{[row.ports.join(' and '), row.bus, text!.frames].filter(Boolean).join(' · ')}<div className="muted">{text!.rate}</div></> : <span className="muted">On no bus</span>}
                             {row.silent.length > 0 && <div className="warn">Nothing arrives this way from {list(row.silent)}</div>}
+                            {row.subscribed && <div><Go to="endtoend" param={name} target={pathTarget(project, name, row)} aria-label={`End to end: ${label}`}>End to end</Go></div>}
                           </td>
                           <td role="cell" data-label={`For ${name} it is`} id={why}>
                             <span className={`badge${row.reasons.length ? ' warn' : row.subscribed ? ' ok' : ''}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
