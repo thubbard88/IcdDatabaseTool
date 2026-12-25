@@ -52,6 +52,23 @@ export class RefusedError extends UnreachableError {}
  * database has a row for each commit and release anyway.
  */
 const FORMAT = 4;
+/**
+ * That of a project in which a flight software variable has a unit of its own. The rows are the same, and so are the
+ * tables, but a version that does not know the unit would take the variable to be in the unit of the ICD, so it is kept
+ * out of this one project. One without such a unit stays in the form before, which older versions open.
+ */
+const FORMAT_WITH_UNITS = 5;
+/** Asked before the save that is the first to store one. */
+export const NEW_UNITS = 'A flight software variable of this project now states a unit of its own. Versions of ICD Workbench that do not know such units would take the variable to be in the unit of the ICD, so after this save they no longer open this project. Everybody who works on it has to update. Other projects in the database stay as they are.';
+
+/** Whether any variable states a unit: in the design, as committed, in a release, or in a commit. */
+function holdsUnits(content: object): boolean {
+  const { mappings, committed, baselines, history } = content as Partial<StoredProject>;
+  const some = (d: unknown) => ((d as { mappings?: { unit?: string }[] } | undefined)?.mappings ?? []).some((m) => !!m.unit);
+  return some({ mappings }) || some(committed) || (baselines ?? []).some((b) => some(b.snapshot))
+    || (history ?? []).some((r) => (r.changes ?? []).some((c) => c.path[0] === 'mappings'
+      && (c.path[2] === 'unit' || [c.before, c.after].some((x) => !!(x as { unit?: string } | undefined | null)?.unit))));
+}
 
 const sqlState = (e: unknown) => (e as { code?: unknown }).code;
 const TABLE_NAMES = Object.values(TABLES).map((t) => t.table);
@@ -274,10 +291,16 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
 
   /** Says so before the save that changes the tables, which shuts older versions out. */
   conversion(project?: StoredProject): Promise<string | undefined> {
-    if (!project || !holdsIntegration(tidied(project))) return Promise.resolve(undefined);
+    if (!project) return Promise.resolve(undefined);
+    const [records, units] = [holdsIntegration(tidied(project)), holdsUnits(project)];
+    if (!records && !units) return Promise.resolve(undefined);
     return this.run(async (c) => {
       const format = await tablesFormat(c);
-      return format >= TABLES_NEEDED && format < TABLES_FORMAT ? NEW_TABLE : undefined;
+      if (format < TABLES_NEEDED) return undefined;
+      // Nobody has a project open that is not there yet.
+      const stored = units ? (await c.query(`select format from ${SCHEMA}.projects where name = $1`, [this.name])).rows[0]?.format as number | undefined : undefined;
+      const asked = [...(records && format < TABLES_FORMAT ? [NEW_TABLE] : []), ...(stored !== undefined && stored < FORMAT_WITH_UNITS ? [NEW_UNITS] : [])];
+      return asked.length ? asked.join('\n\n') : undefined;
     }).catch((e) => { throw this.explain(e, 'save'); });
   }
 
@@ -318,9 +341,11 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       if (current !== base) throw new ConflictError(held && this.give(held));
       if (held?.newer !== undefined ? holdsIntegration(target) : target.integrationNewer !== undefined) throw new Error('Nothing was written. This project has integration data made by a newer version of ICD Workbench, which was never read here, so it cannot be written again.');
       if (holdsIntegration(target) && !(await hasRecords(c))) throw new NoTable();
-      const id = held?.id ?? ((await c.query(`insert into ${SCHEMA}.projects (name, format) values ($1, $2) returning id`, [this.name, FORMAT])).rows[0].id as string);
+      // It never goes back: what was stored with a unit may still be asked for.
+      const format = Math.max(held?.format ?? FORMAT, FORMAT, holdsUnits(target) ? FORMAT_WITH_UNITS : 0);
+      const id = held?.id ?? ((await c.query(`insert into ${SCHEMA}.projects (name, format) values ($1, $2) returning id`, [this.name, format])).rows[0].id as string);
       await write(c, id, held ?? { parts: [], rows: {}, records: [], marks: {} }, target);
-      await c.query(`update ${SCHEMA}.projects set format = $2, saved_at = now(), saved_by = current_user where id = $1`, [id, FORMAT]);
+      await c.query(`update ${SCHEMA}.projects set format = $2, saved_at = now(), saved_by = current_user where id = $1`, [id, format]);
     }
     return { revision, stamp: await this.readStamp(c), extras: unknownIn(target) };
   }
