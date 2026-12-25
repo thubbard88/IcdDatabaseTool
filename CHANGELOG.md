@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 0.0.26
 
 - **A tab that stays open after VS Code restarts its extensions says that it is cut off**, takes no more edits, and opens the project again with every unsaved edit. Before, it looked alive, Save stayed at Saving… and what was edited in it was lost. A save that has no answer after 20 seconds now says so.
 - **A new bus type made while a bus is added keeps what you typed for the bus**, and is chosen in that form. Before, the form started afresh and the name was lost.
