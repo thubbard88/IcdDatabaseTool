@@ -1062,5 +1062,7 @@ export const PROTECTION_FORMAT = FORMS.length;
 /** Added to the form of a project when it is governed, so that a version which does not know governed projects leaves it alone. */
 export const GOVERNED_FROM = 1000;
 
+/** The same without its transaction, for a script that does more in one. */
+export const protectionForms = (): string => FORMS.join('\n');
 /** What an administrator runs, in one transaction, on a database whose tables are up to date. */
-export const protectionScript = (): string => `begin;\n\n${FORMS.join('\n')}\ncommit;\n`;
+export const protectionScript = (): string => `begin;\n\n${protectionForms()}\ncommit;\n`;
