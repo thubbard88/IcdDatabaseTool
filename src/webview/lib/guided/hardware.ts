@@ -31,7 +31,7 @@ export type StagedEdit =
   /** `uid` is the permanent ID it was promised. */
   | { kind: 'device'; id: string; title: string; typeId: string; uid?: string; subsystemId?: string; hardwarePart?: string }
   | { kind: 'install'; device: string; typeId: string }
-  /** A port that the hardware gets as none is free. `forBus` is what it was wanted for: Bus.id, and the LRUs of this hardware by permanent ID. */
+  /** A port that the hardware gets as none is free. `forBus` is what it was wanted for: Bus.id, and the LRUs, as the draft names them. */
   | { kind: 'port'; typeId: string; port: PortType; forBus?: { id: string; devices: string[] } }
   | { kind: 'sampling'; device: string; rateHz?: number; method: string }
   /** `uid` is the permanent ID it was promised. A setting that is `NOT_SET` is stored as not known. */
