@@ -68,17 +68,17 @@ describe('one installed LRU', () => {
     openLru(done(setValue(s.d, frame, 'address', { address: '0x190' })), s.adcs[1]);
     expect(screen.getByText('Interface ADC-500 air data 1.2')).toBeTruthy();
     expect(screen.getByText('Redundancy group ADC, channel C')).toBeTruthy();
-    expect(row('Sends', 'AirData_Status').textContent).toMatch(/CAN1.*CAN-B.*0x190 set here.*50 Hz from 1\.2.*FCC-2 and FCC-3/);
+    expect(row('Sends', 'AirData_Status').textContent).toMatch(/CAN1.*CAN-B.*0x190 set here Configured.*50 Hz · inherited Specified.*FCC-2 and FCC-3/);
     press(`Use 0x18F for ${frame}`);
     expect(shown.design).toEqual(s.d);
-    expect(row('Sends', 'AirData_Status').textContent).toMatch(/0x18F from 1\.2/);
+    expect(row('Sends', 'AirData_Status').textContent).toMatch(/0x18F · inherited Specified/);
   });
   it('marks a value that is not permitted, and keeps it', () => {
     const s = threeAdcs();
     const d = structuredClone(s.d);
     d.realizations[0].frames[0].rateHz = 10;
     openLru(d, s.adcs[0]);
-    expect(row('Sends', 'AirData_Status').textContent).toContain('10 Hz set here, not permitted');
+    expect(row('Sends', 'AirData_Status').textContent).toContain('10 Hz set here, not permitted Configured');
   });
   it('names a receiver that a cut wire leaves without it', () => {
     const s = threeAdcs();
@@ -96,7 +96,7 @@ describe('one installed LRU', () => {
     openLru(d, s.adcs[0]);
     const [, first, second] = within(screen.getByRole('table', { name: 'Sends' })).getAllByRole('row');
     expect(first.textContent).toMatch(/CAN-A.*FCC-1 and FCC-2$/);
-    expect(second.textContent).toMatch(/CAN2.*CAN-B.*from 1\.2FCC-2$/);
+    expect(second.textContent).toMatch(/CAN2.*CAN-B.*inherited SpecifiedFCC-2$/);
   });
   it('assigns a source to an input, changes it and takes it off, one source at a time', () => {
     const s = withConfiguration();

@@ -26,12 +26,12 @@ export const LAYERS: Layer[] = [
   {
     id: 'logical', name: 'Logical Layer', states: 'What must be true', question: 'What does the system need, whatever carries it?',
     text: 'Each signal, what it means, its range, how often it is needed and how late it may be, and which LRU provides it to which. No bus, bit or software appears here.',
-    screens: inGroup('define'),
+    screens: inGroup('catalogue'),
   },
   {
     id: 'physical', name: 'Physical Layer', states: 'What is true', question: 'What do the wires and frames actually do?',
     text: 'The buses, connectors and pins, the frame that carries each signal, its bits and scale, and the rate it is really sent at. It does not say whether that is good enough. The Logical Layer decides that.',
-    screens: inGroup('hardware'),
+    screens: inGroup('aircraft'),
   },
   {
     id: 'requirements', name: 'Requirements', states: 'What the software team thinks is needed', question: 'What did the team understand it has to build?',

@@ -237,7 +237,7 @@ export class Find {
   private async device(title: string, about: (p: Project) => (d: Project['devices'][number]) => string, place: (e: Entry) => Place): Promise<void> {
     const asked = await this.desk.shown();
     const p = named(asked.project);
-    if (!p.devices.length) return this.offer('There are no LRUs in this project yet.', 'Open LRUs', { screen: 'devices' });
+    if (!p.devices.length) return this.offer('There are no LRUs in this project yet.', 'Open Installed LRUs', { screen: 'devices' });
     const say = about(p);
     await this.choose(title, 'LRU', asked, p.devices.map((d) => ({ label: d.id, description: say(d), detail: d.title, icon: 'server', value: `device:${d.uid ?? d.id}` })), place);
   }

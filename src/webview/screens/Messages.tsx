@@ -793,7 +793,7 @@ function MessageScreen({ param, target }: ScreenProps) {
         )}
         {message ? <Editor key={message.id} message={message} target={chosen === from ? target : undefined} shared={shared} />
           : definition ? null
-          : project.messages.length === 0 && wanted === undefined ? <p className="muted">No messages in this project yet.</p>
+          : project.messages.length === 0 && wanted === undefined ? <><h1 style={{ margin: '4px 0 6px' }}>Messages</h1><p className="muted">No messages in this project yet.</p></>
           : <p className="callout warn" role="alert">{wanted ?? (named || asked)} is no longer in this project. Choose a message from the project tree.</p>}
       </main>
     </div>

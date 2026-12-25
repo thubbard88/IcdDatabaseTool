@@ -11,13 +11,13 @@ import { StartHere } from './components/StartHere';
 import { Stopped } from './components/Stopped';
 import type { ScreenId } from './lib/checks';
 import type { PageAddress } from '../storage/messages';
-import { CONTENT } from './lib/content';
+import { CONTENT, focusTitle } from './lib/content';
 import { currentRoute, pinnedRoute } from './lib/currentName';
 import { guideAt } from './lib/guided';
 import { endVisit } from './lib/intros';
 import { keepFocusInView } from './lib/focusInView';
 import { arrived } from './lib/returnSpot';
-import { belongTo, pinEntry, takeArrival, useRoute, type Route, type Target } from './lib/router';
+import { belongTo, pinEntry, takeArrival, useRoute, fromLink, type Route, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
 import type { Project } from './model/types';
 import { Baselines } from './screens/Baselines';
@@ -83,6 +83,9 @@ function Workbench() {
   const gone = useGone(route);
 
   useEffect(keepFocusInView, []);
+  // After what the screen does on arrival, as it may focus the row that a link was about.
+  const address = `${route.screen}/${route.param ?? ''}`;
+  useEffect(() => { if (fromLink()) focusTitle(); }, [address]);
   useEffect(() => pinEntry((r) => pinnedRoute(project, currentRoute(project, r))), [project, route]);
   // Not a guided workflow: its draft is offered on every page, and without it the address leads nowhere.
   const place = guideAt(route) ? undefined : JSON.stringify(pinnedRoute(project, route));

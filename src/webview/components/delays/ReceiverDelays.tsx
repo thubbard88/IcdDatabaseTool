@@ -129,7 +129,7 @@ export function ReceiverDelays({ delays, analog, selected, onSelect }: { delays:
       )}
       {rows.length > 0 && <p className="secondary" style={{ marginTop: 10, fontSize: 13 }}>From a new value at the publisher to its use at the receiver, at its slowest. Where the signal has an end-to-end limit, limit minus delay is the margin.</p>}
       <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-        Each LRU has one sampling method and rate, set on its <Go to="devices" target={review}>LRUs</Go> page. Where an LRU has several tasks, that setting stands for the one that uses the signal.
+        Each LRU has one sampling method and rate, set on its page under <Go to="devices" target={review}>Installed LRUs</Go>. Where an LRU has several tasks, that setting stands for the one that uses the signal.
       </p>
     </Panel>
   );

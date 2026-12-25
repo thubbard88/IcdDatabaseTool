@@ -70,7 +70,7 @@ const signalDraft = (p: Project, id: string, s = signalById(p, id)): Draft => {
 const screenDraft = ({ id, label }: ScreenEntry): Draft => ({ key: id, label, icon: ICON[id], open: { screen: id } });
 
 /** Where the design is reviewed: all that is not about its records. */
-const SPOT = GROUPS.filter((g) => g.id === 'analyse' || g.id === 'software' || g.id === 'release').flatMap((g) => g.screens);
+const SPOT = GROUPS.filter((g) => g.id === 'analysis' || g.id === 'software' || g.id === 'release').flatMap((g) => g.screens);
 
 const DIRECTION = { Transmit: ['sends', 'arrow-up'], Receive: ['receives', 'arrow-down'], Bidirectional: ['sends and receives', 'arrow-swap'] } as const;
 

@@ -307,7 +307,7 @@ function Subsystems({ onClose }: { onClose: () => void }) {
                             <>
                               <button type="button" className="btn" data-rename={s.id} aria-label={`Rename ${s.name}`} onClick={() => { setProblem(undefined); setEditing({ id: s.id, name: s.name }); }}>Rename</button>
                               <button
-                                type="button" className="btn" aria-label={`Delete ${s.name}`} disabled={messages + devices > 0} title={messages ? 'Move its messages to another subsystem first' : devices ? 'Give its LRUs another subsystem on the LRUs screen first' : undefined}
+                                type="button" className="btn" aria-label={`Delete ${s.name}`} disabled={messages + devices > 0} title={messages ? 'Move its messages to another subsystem first' : devices ? 'Give its LRUs another subsystem on Installed LRUs first' : undefined}
                                 onClick={() => { update((q) => deleteSubsystem(q, s.id)); box.current?.querySelector<HTMLElement>('form input')?.focus(); }}
                               >
                                 Delete
