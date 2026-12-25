@@ -105,7 +105,7 @@ export function messagesFor(p: Project, d: InstanceDesign, from: string, to: str
   const sender = deviceOf(d, from);
   const own = sendsOf(d, from);
   const expected = to.flatMap((id) => { const inputs = waiting(d, id); return [{
-    title: `${deviceName(d, id)} waits for`,
+    title: `${deviceName(d, id)} expects`,
     offers: [
       // What the sender has already goes first: nothing new is made for it.
       ...inputs.flatMap((i) => offers(alikeFor(d, id, i, own), () => `, the same on the wire as ${i.name} expects`)),

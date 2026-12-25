@@ -177,7 +177,7 @@ describe('what the form begins with', () => {
     const t = trial();
     const x = at(t, 'RA-1', ['GPWC-1']);
     expect(x).toMatchObject({ bus: 'A429-RA', message: t.expected });
-    expect(x.groups).toEqual([{ title: 'GPWC-1 waits for', offers: [{ id: t.expected, label: 'GPWC_RadioHeightIn 1.0, for Radio height' }] }]);
+    expect(x.groups).toEqual([{ title: 'GPWC-1 expects', offers: [{ id: t.expected, label: 'GPWC_RadioHeightIn 1.0, for Radio height' }] }]);
   });
   it('is else the message that the sender describes and does not send yet', () => {
     const t = trial({ fccDescribed: true });
