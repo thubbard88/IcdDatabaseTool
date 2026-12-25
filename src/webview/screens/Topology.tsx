@@ -177,7 +177,7 @@ export function Topology({ param, target }: ScreenProps) {
                       <input type="checkbox" checked={visible.has(bus.name)} onChange={(e) => toggle([bus.name], e.target.checked)} />
                       <span className="dot" style={{ background: shade(bus.color) }} aria-hidden="true" />
                       <span>{bus.name}</span>
-                      <span className="muted">{plural(devicesOn(project, bus.name).length, 'LRU')}{bus.draft ? ', draft' : ''}</span>
+                      <span className="muted">{plural(devicesOn(project, bus.name).length, 'LRU')}{bus.draft ? ', provisional' : ''}</span>
                     </label>
                   ))}
                 </fieldset>

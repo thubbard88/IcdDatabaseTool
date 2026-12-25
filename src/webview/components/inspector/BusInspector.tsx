@@ -27,7 +27,7 @@ export function BusInspector({ id }: InspectorProps) {
     <>
       <div>
         <h2 tabIndex={-1}>{b.name}</h2>
-        <p>{b.kind}{b.draft && <span className="warn"> · Draft</span>}</p>
+        <p>{b.kind}{b.draft && <span className="warn"> · Provisional</span>}</p>
         <p><Go to={busScreen(p, b.name)} param={b.name}>Open the page of {b.name}</Go></p>
       </div>
       <Section title="Bus">

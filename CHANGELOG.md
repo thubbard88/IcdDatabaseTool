@@ -23,6 +23,7 @@
 - A route that arrives is **Delivered**, not Realized, and one that does not yet is **Not delivered yet**.
 - On Timing, the tab is **End-to-end delay**. On Signals, the column and panel of the five stages are **Completeness**, not End to end.
 - The two modes of Routing are **View** and **Edit**. A finding that was opened and not settled says **Looked at, still open**.
+- A bus that is not settled is marked **Provisional**, not Draft.
 
 ## 0.0.25
 

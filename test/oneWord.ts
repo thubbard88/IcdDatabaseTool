@@ -1,4 +1,6 @@
 const SAID: [RegExp, string][] = [
+  [/· draft, /g, '· provisional, '],
+  [/, draft link\b/g, ', provisional link'],
   [/ subscribes to it\./g, ' is a receiver of it.'],
   [/ subscribe to it\./g, ' are receivers of it.'],
   [/\bNew realization\./g, 'New on this bus.'],

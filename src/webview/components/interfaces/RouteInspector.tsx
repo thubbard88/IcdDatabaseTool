@@ -253,7 +253,7 @@ function ConnectionPreview({ connection: c, editable, locked, apply, onDone }: {
   return (
     <div className="callout" role="group" aria-label="Preview of the connection" style={{ marginTop: 8 }}>
       <Lines items={[
-        ...(c.newBus ? [`New bus ${c.bus}, ${c.newBus.protocol}${c.newBus.bitRate ? ` at ${rateText(c.newBus.bitRate)}` : ''}, as a draft.`] : []),
+        ...(c.newBus ? [`New bus ${c.bus}, ${c.newBus.protocol}${c.newBus.bitRate ? ` at ${rateText(c.newBus.bitRate)}` : ''}, marked provisional.`] : []),
         ...wiring.map((x) => `${portLabel(x)} is wired to ${c.bus}.`),
         ...(preview.assignment?.realizations.map((r) => `${r.realization.id} is added on ${c.bus} with ${plural(r.frames.length, 'frame')}. Bus load goes from ${r.load.beforeText} to ${r.load.afterText}.`) ?? []),
       ]} />

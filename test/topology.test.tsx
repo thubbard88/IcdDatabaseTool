@@ -44,7 +44,7 @@ describe('topology geometry', () => {
   });
 
   it('draws a stub as a dashed box with a dashed line to its LRU', () => {
-    expect(g.boxes.find((x) => x.bus === 'RS422-M1')).toMatchObject({ kind: 'stub', x: 64, y: 512, w: 296, summary: 'RS-422 · draft, 1 LRU' });
+    expect(g.boxes.find((x) => x.bus === 'RS422-M1')).toMatchObject({ kind: 'stub', x: 64, y: 512, w: 296, summary: 'RS-422 · provisional, 1 LRU' });
     const [l] = lineFor('RS422-M1');
     expect(l).toMatchObject({ dashed: true, points: [[360, 532], [480, 532]] });
   });

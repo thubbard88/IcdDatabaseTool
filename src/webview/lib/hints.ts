@@ -29,14 +29,14 @@ export const MAX_RATE_HELP = 'The most it can change in one second. An airspeed 
 
 export const HINTS = {
   draft: {
-    title: 'Draft',
-    text: 'A reminder that this bus is not settled yet. New buses start as drafts. Clear the box when the bus is agreed.',
-    changes: 'Only the word "draft" beside its name on other screens. A draft bus counts in load, timing, checks, generated code and releases like any other. Changing it is an edit to commit.',
+    title: 'Provisional',
+    text: 'A reminder that this bus is not settled yet. New buses start as provisional. Clear the box when the bus is agreed.',
+    changes: 'Only the word "provisional" beside its name on other screens. A provisional bus counts in load, timing, checks, generated code and releases like any other. Changing it is an edit to commit.',
   },
   load: {
     title: 'Bus loading',
     text: 'The share of each second the bus spends sending. For every frame routed here it takes the time its bits need on the wire, overhead included, times its rate, and adds them up. On FlexRay it is the share of static slots in use instead.',
-    more: 'It rests on payload sizes, rates and those settings above whose hint names the load. Settings that are only recorded, and Draft, have no effect on it.',
+    more: 'It rests on payload sizes, rates and those settings above whose hint names the load. Settings that are only recorded, and Provisional, have no effect on it.',
   },
   suggestNames: {
     title: 'Suggest names',

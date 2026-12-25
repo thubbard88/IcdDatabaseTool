@@ -156,7 +156,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
                 </span>
                 <span className="secondary" style={{ fontSize: 13 }}>
                   {b.kind}
-                  {b.draft ? ' · draft' : ''}
+                  {b.draft ? ' · provisional' : ''}
                   {isKnownProtocol(b.protocol) ? '' : ' · unknown type'}
                 </span>
               </button>
@@ -216,7 +216,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </form>
       <p id="add-bus-help" className={touched && problem ? 'error' : 'muted'} role={touched && problem ? 'alert' : undefined} style={{ marginTop: 10, fontSize: 13 }}>
-        {touched && problem ? problem : 'It starts as a draft with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen, and analog links on Analog I/O.'}
+        {touched && problem ? problem : 'It starts as provisional, with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen, and analog links on Analog I/O.'}
       </p>
     </Panel>
   );
@@ -313,7 +313,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
             <span className="with-hint">
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                 <input type="checkbox" checked={!!bus.draft} onChange={(e) => update((p) => setBusDraft(p, bus.name, e.target.checked))} />
-                Draft
+                <span>Provisional</span>
               </label>
               <Hint of={HINTS.draft} />
             </span>

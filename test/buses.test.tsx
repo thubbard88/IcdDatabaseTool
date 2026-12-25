@@ -42,7 +42,7 @@ describe('Buses screen', () => {
     const names = within(group).getAllByRole('button').map((b) => b.textContent);
     expect(names).toHaveLength(4);
     expect(names.join(' ')).not.toContain('DISC-J4');
-    expect(names[3]).toContain('115200 baud · draft');
+    expect(names[3]).toContain('115200 baud · provisional');
   });
 
   it('selects CAN-A by default and shows LRU traffic', () => {

@@ -199,7 +199,7 @@ export function stubPoints(box: { x: number; y: number; w: number }, d: Device):
 
 export function busSummary(p: Project, bus: Bus): string {
   const n = devicesOn(p, bus.name).length;
-  if (bus.diagram.kind === 'stub') return `${bus.protocol} · ${bus.draft ? 'draft, ' : ''}${plural(n, 'LRU')}`;
+  if (bus.diagram.kind === 'stub') return `${bus.protocol} · ${bus.draft ? 'provisional, ' : ''}${plural(n, 'LRU')}`;
   return `${bus.kind} · ${plural(n, 'LRU')} · ${plural(realizationsOn(p, bus.name).length, 'message')}`;
 }
 
@@ -241,7 +241,7 @@ export function topology(p: Project, filter: TopologyFilter = {}): TopologyGeome
     } else if (g.kind === 'stub') {
       boxes.push({ ...base, kind: 'stub', x: g.x, y: g.y, w: g.w, fill: bus.fill, summary: busSummary(p, bus) });
       for (const d of attached)
-        lines.push({ ...base, points: stubPoints(g, d), arrow: false, dashed: true, label: `${dropLabel(d.id, bus.name)}${bus.draft ? ', draft link' : ''}` });
+        lines.push({ ...base, points: stubPoints(g, d), arrow: false, dashed: true, label: `${dropLabel(d.id, bus.name)}${bus.draft ? ', provisional link' : ''}` });
     } else {
       const { from, to } = linkEnds(p, bus);
       if (from && to) {

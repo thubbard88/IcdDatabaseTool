@@ -167,7 +167,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     const messages = levels ? [] : messagesOn(b.name);
     const empty = levels ? !discretes.length : !messages.length;
     return {
-      key: `bus:${b.id}`, label: b.name, description: empty ? `${b.kind}${b.draft ? ' · draft' : ''} · empty` : b.kind + (b.draft ? ' · draft' : ''), icon: 'git-commit', open: busOpen(b), ref: { kind: 'bus', id: b.id },
+      key: `bus:${b.id}`, label: b.name, description: empty ? `${b.kind}${b.draft ? ' · provisional' : ''} · empty` : b.kind + (b.draft ? ' · provisional' : ''), icon: 'git-commit', open: busOpen(b), ref: { kind: 'bus', id: b.id },
       kids: levels ? group(discretes.map(([d, l]) => discreteDraft(d, l))) : group(messages),
     };
   };

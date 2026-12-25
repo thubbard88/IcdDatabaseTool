@@ -131,7 +131,7 @@ function Sidebar({ view, selected, onPick }: { view: InstanceView; /** Entry.id 
       <div className="msg-grp">Buses and links</div>
       {p.buses.map((b) => (
         <Go key={b.name} to={screenOf(b.protocol)} param={b.name} className="msg-tree">
-          {b.name} <span className="muted">{b.kind}{b.draft ? ' · draft' : ''}</span>
+          {b.name} <span className="muted">{b.kind}{b.draft ? ' · provisional' : ''}</span>
         </Go>
       ))}
     </nav>
