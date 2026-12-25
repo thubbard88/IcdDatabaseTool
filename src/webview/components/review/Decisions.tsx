@@ -1,8 +1,9 @@
 import { signedBy, type Sorted } from '../../lib/dispositions';
 import { Panel } from '../ui';
+import { Withdraw } from '../governed/Withdraw';
 
 /** Warnings someone accepted: those that still apply, and those whose warning has since gone. Reopened ones are in the open list. */
-export function Decisions({ sorted, onWithdraw }: { sorted: Sorted; onWithdraw: (finding: string) => void }) {
+export function Decisions({ sorted, onWithdraw, onTaken }: { sorted: Sorted; onWithdraw: (finding: string) => void; onTaken: (finding: string) => void }) {
   const { accepted, resolved } = sorted;
   return (
     <>
@@ -14,7 +15,7 @@ export function Decisions({ sorted, onWithdraw }: { sorted: Sorted; onWithdraw: 
               {accepted.map(({ finding, decision }) => (
                 <li key={finding.id}>
                   <div><strong>{finding.item}</strong>: {finding.text}<div className="muted">{decision.reason} ({signedBy(decision)})</div></div>
-                  <button type="button" className="btn" aria-label={`Withdraw the decision on ${finding.item}`} onClick={() => onWithdraw(finding.id)}>Withdraw</button>
+                  <Withdraw finding={finding.id} item={finding.item} text="Withdraw" label={`Withdraw the decision on ${finding.item}`} onLocal={onWithdraw} onTaken={onTaken} />
                 </li>
               ))}
             </ul>
@@ -27,7 +28,7 @@ export function Decisions({ sorted, onWithdraw }: { sorted: Sorted; onWithdraw: 
             {resolved.map((d) => (
               <li key={d.finding}>
                 <div><strong>{d.item}</strong>: {d.text}<div className="muted">{d.reason} ({signedBy(d)})</div></div>
-                <button type="button" className="btn" aria-label={`Remove the decision on ${d.item}`} onClick={() => onWithdraw(d.finding)}>Remove</button>
+                <Withdraw finding={d.finding} item={d.item} text="Remove" label={`Remove the decision on ${d.item}`} onLocal={onWithdraw} onTaken={onTaken} />
               </li>
             ))}
           </ul>

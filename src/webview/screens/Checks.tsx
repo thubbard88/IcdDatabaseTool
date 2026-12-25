@@ -168,6 +168,9 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
   };
   const withdraw = (id: string) => {
     update((p) => withdrawDecision(p, id));
+    withdrawn(id);
+  };
+  const withdrawn = (id: string) => {
     const back = report.findings.find((f) => f.id === id);
     if (back) change({ selected: id });
     const hidden = back && ((filter !== 'all' && filter !== back.level) || (narrowed && !messagesOf(project, back).includes(message.id)));
@@ -259,12 +262,12 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
             )}
           </Panel>
         }
-        aside={<Inspector project={current} finding={selected} earlier={selected && earlier.get(selected.id)} reviewed={!!selected && isReviewed(selected)} onLeave={leave} onDrop={withdraw} />}
+        aside={<Inspector project={current} finding={selected} earlier={selected && earlier.get(selected.id)} reviewed={!!selected && isReviewed(selected)} onLeave={leave} onDrop={withdraw} onTaken={withdrawn} />}
       />
       <Columns
         main={
           <>
-            <Decisions sorted={sorted} onWithdraw={withdraw} />
+            <Decisions sorted={sorted} onWithdraw={withdraw} onTaken={withdrawn} />
             {report.unassessed.length > 0 && (
               <Panel title="Unassessed or estimated" note={plural(report.unassessed.length, 'item')}>
                 <p className="secondary" style={{ fontSize: 13, marginBottom: 8 }}>Neither passed nor failed: data is missing, or the figure is only an estimate.</p>

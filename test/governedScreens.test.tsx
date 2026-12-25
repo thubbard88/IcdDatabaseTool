@@ -8,6 +8,8 @@ import { UnreachableError, ConflictError, type Access, type ProjectRepository, t
 import { candidateOf } from '../src/webview/lib/baselines';
 import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
+import { acceptWarning } from '../src/webview/lib/dispositions';
+import { runChecks } from '../src/webview/lib/checks';
 import { ACCOUNT, BEFORE, RECORDED } from '../src/webview/lib/governed';
 import type { Project } from '../src/webview/model/types';
 import { releasable } from './releaseFixture';
@@ -428,5 +430,66 @@ describe('release', () => {
     await prepare();
     expect(screen.getByLabelText('Released by')).toBeTruthy();
     expect(page()).toContain('Not saved');
+  });
+});
+
+const checks = async () => (await import('../src/webview/screens/Checks')).Checks;
+const warnings = () => runChecks(held.project).findings.filter((f) => f.level === 'Warning');
+const checksScreen = async (more: Partial<typeof is> = {}) => {
+  Object.assign(is, more);
+  const [one] = warnings();
+  held.project = acceptWarning(held.project, one, 'is meant so', 'ann_account', THEN);
+  await open(checks);
+  await waitFor(() => expect(screen.getByRole('list', { name: 'Accepted warnings' })).toBeTruthy(), { timeout: 10_000 });
+  return one;
+};
+
+describe('accepted warnings', () => {
+  it('takes a stored one back at once, with a reason and what it cancels', async () => {
+    const one = await checksScreen();
+    act(() => void now.update(describeSignal('mine')));
+    await press(`Withdraw the decision on ${one.item}`);
+    expect(page()).toContain('Accepting a warning, or taking that back, cancels every approval that was given for the design as it is now.');
+    expect(document.activeElement).toBe(screen.getByLabelText('Reason'));
+    type('Reason', 'not so');
+    refusal = 'no';
+    await press('Withdraw');
+    expect([screen.getByRole('alert').textContent, (screen.getByLabelText('Reason') as HTMLTextAreaElement).value]).toEqual(['no', 'not so']);
+    refusal = undefined;
+    await press('Withdraw');
+    expect(acts[1]).toEqual({ kind: 'withdraw', finding: one.id, reason: 'not so' });
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Accepted warnings' })).toBeNull());
+    expect([now.dirty, now.edits]).toEqual([true, 1]);
+    expect(page()).toContain(`Decision withdrawn: ${one.item} is open`);
+  });
+
+  it('is off without the right to edit, with the reason', async () => {
+    const one = await checksScreen({ rights: [role('release')], readOnly: 'You can read this project.' });
+    expect(why(`Withdraw the decision on ${one.item}`)).toBe(`The account "${ME}" may not take back that a warning is accepted. Ask a project manager for the right.`);
+  });
+
+  it('accepts with the account, stored with the next save, and takes an unsaved one back as an edit', async () => {
+    await open(checks);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Accept warning/ }).length).toBeGreaterThan(0), { timeout: 10_000 });
+    fireEvent.click(screen.getAllByRole('button', { name: /^Accept warning/ })[0]);
+    expect(screen.queryByLabelText('Accepted by')).toBeNull();
+    expect(page()).toContain('Accepting a warning, or taking that back, cancels every approval');
+    expect(page()).toContain(`It is recorded with the account ${ME}.`);
+    type(/^Reason for accepting/, 'meant');
+    await press('Accept');
+    expect(now.project.dispositions).toMatchObject([{ reviewer: ME, reason: 'meant' }]);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Withdraw the decision/ })).toBeTruthy());
+    await press(/^Withdraw the decision/);
+    expect([now.project.dispositions, acts]).toEqual([[], []]);
+  });
+
+  it('leaves an ordinary project as it was', async () => {
+    const one = await checksScreen({ governed: false });
+    await press(`Withdraw the decision on ${one.item}`);
+    expect([screen.queryByLabelText('Reason'), now.project.dispositions, now.dirty]).toEqual([null, [], true]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Accept warning/ }).length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByRole('button', { name: /^Accept warning/ })[0]);
+    expect(screen.getByLabelText('Accepted by')).toBeTruthy();
+    expect(page()).not.toContain('cancels every approval');
   });
 });
