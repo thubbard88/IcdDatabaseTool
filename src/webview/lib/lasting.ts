@@ -1,5 +1,5 @@
 import type { Act } from '../../storage/messages';
-import type { Project } from '../model/types';
+import type { Disposition, Project } from '../model/types';
 import { editRecords } from './editRecords';
 import { allRevisions, type AnyRevision } from './instances/edit';
 import { withMarks } from './people';
@@ -35,4 +35,25 @@ function withReleases(stored: Project, edited: Project): Project {
 export function onTopOf(stored: Project, edited: Project): Project {
   const { committed, history, baselines, baseline, baselineLabel, nextRelease } = stored;
   return withMarks({ ...withReleases(stored, withoutUsed(stored, edited)), committed, history, baselines, baseline, baselineLabel, nextRelease }, stored.lastChanged);
+}
+
+const alike = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ?? null);
+/** Parts of which the server of a governed project writes one, and which can hold an edit in any other project. */
+const EITHER = ['approvals', 'approvalRecords', 'missingApprovals', 'nextRelease'] as const;
+
+/**
+ * An edited project that rests on `was`, with `stored` under it, which is `was` with what the server of a governed project
+ * made of it: another name and time for a commit, an approval, a release. Nobody else changed anything, so there is nothing
+ * to ask and nothing to say, and the edits stay edits.
+ */
+export function overServer(stored: Project, was: Project, edited: Project): Project {
+  const { committed, history, baselines, baseline, baselineLabel } = stored;
+  const next: Project = { ...edited, committed, history, baselines, baseline, baselineLabel };
+  for (const k of EITHER) if (alike(was[k], edited[k])) Object.assign(next, { [k]: stored[k] });
+  const by = (p: Project) => new Map((p.dispositions ?? []).map((d) => [d.finding, d]));
+  const [before, mine, now] = [by(was), by(edited), by(stored)];
+  const untouched = (finding: string) => alike(before.get(finding), mine.get(finding));
+  const decisions = [...new Set([...now.keys(), ...mine.keys()])].map((f) => (untouched(f) ? now : mine).get(f)).filter((d): d is Disposition => !!d);
+  if (!alike(decisions, edited.dispositions ?? [])) next.dispositions = decisions;
+  return withMarks(next, stored.lastChanged);
 }

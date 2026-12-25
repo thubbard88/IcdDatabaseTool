@@ -1,3 +1,4 @@
+import type { Answer, Governed, GovernedAct, GovernedEvent, HeldRight, Question, Refusal, Right } from '../model/governed';
 import { checksum } from '../model/keys';
 import type { InstanceDesign } from '../model/instances';
 import type { ApprovalRecord, Baseline } from '../model/types';
@@ -24,7 +25,16 @@ export interface Standing {
   policy: number;
   decisions: number;
   mayEdit: boolean;
+  account: string;
+  required: string[];
+  selfApproval: boolean;
+  /** The rights of this account that count. */
+  rights: Right[];
+  /** How many releases were made since the project is governed. */
+  releases: number;
   approvals: Given[];
+  /** From before it was governed. */
+  earlier: ApprovalRecord[];
 }
 
 /** The server did not do what was asked. `why` is its answer. */
@@ -63,6 +73,12 @@ export function asGoverned(content: Content, standing: Standing): Content {
   return { ...content, baselines: withStates((content.baselines ?? []) as Baseline[]), approvalRecords };
 }
 
+/** What the screens are told of it. */
+export const governedOf = (s: Standing): Governed => ({
+  account: s.account, rights: s.rights, rules: { number: s.policy, required: s.required, selfApproval: s.selfApproval }, commits: s.commit - 1, releases: s.releases,
+  approvals: [...s.approvals.map((a) => ({ ...a, verified: true })), ...s.earlier.map(({ role, name, date, revision, checksum: sum }) => ({ role, name, date, revision, checksum: sum, verified: false, counts: false }))],
+});
+
 /** What stands for the content beside the content: with it, whoever saved on other rules, decisions or commits finds that out. */
 export const numbersOf = (s: Standing) => [s.commit, s.policy, s.decisions];
 
@@ -70,42 +86,78 @@ export const numbersOf = (s: Standing) => [s.commit, s.policy, s.decisions];
 export const editsIn = (stored: Content, edit: Content): boolean => JSON.stringify(sorted(workingCopy(stored))) !== JSON.stringify(sorted(workingCopy(edit)));
 const sorted = (c: Content) => Object.entries(c).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1));
 
-/** Said in the events, where a reason has to be. */
-export const NO_REASON = 'ICD Workbench did not ask for a reason.';
+/** Calls one of the functions that people use. `index` is that of the act among those of a save. */
+async function call(c: Connection, index: number, f: string, ...values: unknown[]): Promise<void> {
+  const { ok, why } = (await c.query(`select ${GOVERNED}.${f}(${values.map((_, i) => `$${i + 1}`).join(', ')}) as answer`, values)).rows[0].answer as { ok: boolean; why?: string };
+  if (!ok) throw new ActRefused(index, why ?? 'The server refused it.');
+}
+
+/** Has the server carry out what is no part of a save. `committed` is the design that was on screen. */
+export async function carryOut(c: Connection, s: Standing, act: GovernedAct, committed: InstanceDesign): Promise<void> {
+  switch (act.kind) {
+    case 'approve': return call(c, 0, 'approve', s.project, s.commit, checksum(committed), s.policy, s.decisions, act.role);
+    case 'revoke': return call(c, 0, 'revoke_approval', s.project, act.event, act.reason);
+    case 'release': return call(c, 0, 'release', s.project, s.commit, checksum(committed), s.policy, act.release.label, JSON.stringify(act.release.validation ?? null), act.release.generator ?? null, act.next ?? null);
+    case 'withdraw': return call(c, 0, 'decide', s.project, act.finding, null, act.reason);
+    case 'right': return call(c, 0, 'set_right', s.project, act.account, act.right, act.role ?? '', act.give, act.reason);
+    case 'rules':
+      if (act.seen !== s.policy) throw new ActRefused(0, 'The rules were changed by somebody else meanwhile. Look at them, and change them again.');
+      return call(c, 0, 'set_policy', s.project, act.required, act.selfApproval, act.reason);
+  }
+}
+
+/** How many of a list are given at once. */
+const PAGE = 100;
+
+export async function answerTo(c: Connection, { project }: Standing, question: Question): Promise<Answer> {
+  const texts = async (sql: string) => (await c.query(sql, [project])).rows.map((r) => r.x as string);
+  /** The newest before a number, one more than are given, to see whether there are any. */
+  const page = async <T>(sql: string, before: number | undefined) => {
+    const list = (await c.query(`${sql} and ($2::bigint is null or number < $2) order by number desc limit ${PAGE + 1}`, [project, before ?? null])).rows.map((r) => r.x as T);
+    return { list: list.slice(0, PAGE), more: list.length > PAGE };
+  };
+  switch (question.about) {
+    case 'protection': return { about: 'protection', answer: { problems: await texts(`select ${GOVERNED}.problems($1) as x`), altered: await texts(`select ${GOVERNED}.verify($1) as x`) } };
+    case 'rights': return {
+      about: 'rights',
+      answer: (await c.query(`select json_build_object('account', r.login, 'right', r.what, 'role', r.role, 'holds', exists (select from pg_catalog.pg_roles a where a.rolname = r.login and a.oid = r.login_id)) as x
+        from ${GOVERNED}.rights r where project_id = $1 order by r.login, r.what, r.role`, [project])).rows.map((r) => r.x as HeldRight),
+    };
+    // What a warning said and how each earlier record was sealed is left out: a list is for reading.
+    case 'events': return {
+      about: 'events',
+      answer: await page<GovernedEvent>(`select json_strip_nulls(json_build_object('number', number, 'at', at, 'account', login, 'action', action, 'reason', data ->> 'reason', 'revision', data ->> 'revision',
+        'checksum', case when action <> 'decide' then coalesce(data ->> 'checksum', data ->> 'after') end, 'role', nullif(data ->> 'role', ''), 'approval', data -> 'approval', 'label', data ->> 'label', 'about', data ->> 'about', 'to', data ->> 'to', 'right', data ->> 'right',
+        'given', data -> 'given', 'required', data -> 'required', 'selfApproval', data -> 'selfApproval', 'manager', data ->> 'manager'))::jsonb
+        || case when action = 'decide' then jsonb_build_object('accepted', json_typeof(data -> 'after') = 'object') else '{}' end as x from ${GOVERNED}.events where project_id = $1`, question.before),
+    };
+    case 'refusals': return { about: 'refusals', answer: await page<Refusal>(`select json_build_object('number', number, 'at', at, 'account', login, 'tried', tried, 'why', why) as x from ${GOVERNED}.refused where project_id = $1`, question.before) };
+  }
+}
 
 /** Asks the server for one act after the other. The first that it refuses ends it. */
 export async function perform(c: Connection, standing: Standing, acts: Act[]): Promise<void> {
   // As seen by whoever saves. What this save does itself moves them on.
   let { commit, decisions } = standing;
   const { project, policy } = standing;
-  const call = async (index: number, f: string, ...values: unknown[]) => {
-    const { ok, why } = (await c.query(`select ${GOVERNED}.${f}(${values.map((_, i) => `$${i + 1}`).join(', ')}) as answer`, values)).rows[0].answer as { ok: boolean; why?: string };
-    if (!ok) throw new ActRefused(index, why ?? 'The server refused it.');
-  };
   for (const [i, act] of acts.entries()) {
     switch (act.kind) {
       case 'decide': {
         const { about, decision } = act;
-        await call(i, 'decide', project, about, decision && JSON.stringify(decision), decision?.reason ?? NO_REASON);
+        await call(c, i, 'decide', project, about, JSON.stringify(decision), decision.reason);
         decisions += 1;
         break;
       }
       case 'commit':
-        await call(i, 'commit', project, commit, JSON.stringify(act.record), JSON.stringify(act.design));
+        await call(c, i, 'commit', project, commit, JSON.stringify(act.record), JSON.stringify(act.design));
         commit += 1;
         break;
       case 'approve':
-        await call(i, 'approve', project, commit, act.approval.checksum, policy, decisions, act.approval.role);
+        await call(c, i, 'approve', project, commit, act.approval.checksum, policy, decisions, act.approval.role);
         break;
-      case 'revoke': {
-        const event = standing.approvals.find((a) => a.role === act.approval.role && a.checksum === act.approval.checksum && a.name === act.approval.name)?.event;
-        // One from before the project was governed is no approval to the server.
-        await call(i, 'revoke_approval', project, event ?? null, NO_REASON);
-        break;
-      }
       case 'release': {
         const { label, checksum: sum, validation, generator } = act.release;
-        await call(i, 'release', project, commit, sum ?? null, policy, label, JSON.stringify(validation ?? null), generator ?? null, typeof act.next === 'string' ? act.next : null);
+        await call(c, i, 'release', project, commit, sum ?? null, policy, label, JSON.stringify(validation ?? null), generator ?? null, typeof act.next === 'string' ? act.next : null);
       }
     }
   }

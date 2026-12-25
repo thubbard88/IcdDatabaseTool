@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { copyProject, type Copied } from '../storage/copyProject';
 import type { Act, Handover, PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
@@ -6,9 +7,10 @@ import { keptToShow, received, type Sent } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, unknownAccess, whyUnsure, type Access, type ProjectRepository, type Stored } from '../storage/repository';
 import { checkedHistory, historyWaits, stepHistory } from '../webview/lib/checks';
 import { diff } from '../webview/lib/diff';
-import { NOT_DONE, onTopOf, UNSURE } from '../webview/lib/lasting';
+import { NOT_DONE, onTopOf, overServer, UNSURE } from '../webview/lib/lasting';
 import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
+import type { Governed } from '../model/governed';
 import type { Project } from '../webview/model/types';
 import type { Found, Unsaved } from './keptEdits';
 import { placeIn } from './lastPlace';
@@ -85,6 +87,8 @@ interface Session {
   trouble?: { offline: boolean; message: string };
   /** Why it cannot be edited, as last found out. */
   readOnly?: string;
+  /** How it stands, when it is a governed project. */
+  governed?: Governed;
   /** What was last said about its commit history, so that it is not repeated on every reload. */
   warned?: string;
   /** What was last read, and is being held against its history. */
@@ -193,9 +197,15 @@ export class SessionHost {
   /** Takes note of what may be done, and tells the page when that is another answer than before. */
   private may(s: Session, access: Access) {
     const why = access.edit ? undefined : access.why;
-    if (why === s.readOnly) return;
+    if (why === s.readOnly && isDeepStrictEqual(access.governed, s.governed)) return;
     s.readOnly = why;
-    if (this.active === s && s.versions.size) this.ui.post({ type: 'access', session: s.id, readOnly: why });
+    s.governed = access.governed;
+    if (this.active === s && s.versions.size) this.ui.post({ type: 'access', session: s.id, readOnly: why, ...(s.governed ? { governed: s.governed } : {}) });
+  }
+
+  /** What the server made of an act says how the project stands now, before the next look does. */
+  private knowGoverned(s: Session, stored: Stored | undefined) {
+    if (stored?.governed) this.may(s, { ...(s.readOnly === undefined ? { edit: true } : { edit: false, why: s.readOnly }), governed: stored.governed });
   }
 
   /** Asks storage what may be done. Rejects when it cannot be reached. */
@@ -205,7 +215,7 @@ export class SessionHost {
       access = (await s.repository?.access?.()) ?? access;
     } catch (e) {
       if (e instanceof UnreachableError) throw e;
-      access = unknownAccess(e);
+      access = { ...unknownAccess(e), governed: s.governed };
     }
     this.may(s, access);
     return access;
@@ -218,7 +228,7 @@ export class SessionHost {
 
   private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external', place?: PageAddress) {
     this.ui.show(stored?.project);
-    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(s.readOnly ? { readOnly: s.readOnly } : {}), ...(place ? { place } : {}) });
+    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(s.readOnly ? { readOnly: s.readOnly } : {}), ...(s.governed ? { governed: s.governed } : {}), ...(place ? { place } : {}) });
     // The page starts afresh with a project, and this can be older than that.
     if (s.trouble) this.ui.post({ type: 'storage', session: s.id, trouble: s.trouble });
     if (!s.unchecked) this.remark(s, stored);
@@ -262,6 +272,7 @@ export class SessionHost {
   private takeIn(s: Session, stored: Stored) {
     this.tell(s);
     s.unchecked = undefined;
+    if (stored.governed) s.governed = stored.governed;
     const place = this.placeAfter(s, stored.project);
     if (s.versions.size === 0) {
       const asking = !!s.first;
@@ -601,7 +612,7 @@ export class SessionHost {
    * The only way from here to storage. Every save has a name, is held against
    * the rules of the project, and marks what it changes.
    */
-  private async store(s: Session, project: Project, base: string, unknown?: Stored['unknown'], overtaken = () => false): Promise<{ revision: string; project: Project }> {
+  private async store(s: Session, project: Project, base: string, unknown?: Stored['unknown'], overtaken = () => false): Promise<{ revision: string; project: Project; made: boolean }> {
     if (s.unchecked) {
       await s.unchecked;
       if (s.unchecked !== undefined) throw new Error(`Nothing was written, because ${s.label} could not be read since the workbench was opened. Your edits are still here.`);
@@ -634,7 +645,10 @@ export class SessionHost {
     if (overtaken()) throw new Error('Another place was chosen before anything was written.');
     const notice = this.ui.saving?.(conversion !== undefined);
     try {
-      return { revision: await s.repository!.save(ready.project, base, unknown, notice?.report), project: ready.project };
+      let made: Stored | undefined;
+      const revision = await s.repository!.save(ready.project, base, unknown, notice?.report, (now) => { made = now; });
+      this.knowGoverned(s, made);
+      return { revision, project: made?.project ?? ready.project, made: !!made };
     } finally { notice?.end(); }
   }
 
@@ -660,14 +674,14 @@ export class SessionHost {
   private async saveDraft(d: Draft): Promise<string | undefined> {
     if (!d.session.repository) return NO_FOLDER;
     try {
-      const { revision, project } = await this.store(d.session, d.project, d.base);
+      const { revision, project, made } = await this.store(d.session, d.project, d.base);
       this.remember(d.session, revision, project);
       this.pictures?.keep(d.session.at, { project, revision });
       if (this.draft?.session === d.session && this.draft.version <= d.version) this.draft = undefined;
       // The same edits, wherever they are by now: they may have been put back on screen while this was running.
       if (this.pending?.project === d.project) this.draft = this.restoring = undefined;
       if (this.active === d.session) {
-        this.ui.post({ type: 'saved', session: d.session.id, version: d.version, revision, lastChanged: project.lastChanged });
+        this.ui.post({ type: 'saved', session: d.session.id, version: d.version, revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}) });
         this.ui.show(project);
       }
       return undefined;
@@ -693,6 +707,16 @@ export class SessionHost {
       if (!s || s.id !== m.session) return;
       if (m.project) this.draft = { session: s, version: m.version, base: m.base, project: received(m.project) };
       else if (this.draft?.session === s && this.draft.version <= m.version) this.draft = undefined;
+    } else if (m.type === 'govern') {
+      const s = this.active;
+      if (!s || s.id !== m.session) return this.ui.post({ type: 'governed', session: m.session, id: m.id, why: 'Another project was opened before this was done, so nothing was done.' });
+      this.settling = this.govern(s, m).finally(() => { this.settling = undefined; });
+      return this.settling;
+    } else if (m.type === 'question') {
+      const s = this.active;
+      const reply = { type: 'answer' as const, session: m.session, id: m.id };
+      if (!s || s.id !== m.session || !s.repository?.ask) return this.ui.post({ ...reply, why: 'This project is not governed.' });
+      await s.repository.ask(m.question).then((answer) => this.ui.post({ ...reply, answer }), (e: Error) => { if (e instanceof UnreachableError) this.tell(s, e); this.ui.post({ ...reply, why: e.message }); });
     } else if (m.type === 'save') {
       const s = this.active;
       const answer = { session: m.session, version: m.version };
@@ -706,18 +730,18 @@ export class SessionHost {
       if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: given };
       if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
       try {
-        const { revision, project } = await this.store(s, given, m.base);
+        const { revision, project, made } = await this.store(s, given, m.base);
         this.remember(s, revision, project);
         this.pictures?.keep(s.at, { project, revision });
         if (this.draft?.session === s) {
           if (this.draft.version <= m.version) this.draft = undefined;
           // Edits made while the save was running now rest on what it stored.
-          else this.draft = { ...this.draft, base: revision, project: withMarks(this.draft.project, project.lastChanged) };
+          else this.draft = { ...this.draft, base: revision, project: made ? overServer(project, given, this.draft.project) : withMarks(this.draft.project, project.lastChanged) };
         }
         if (this.active !== s) return;
         this.tell(s);
         this.ui.show(project);
-        this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged });
+        this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}) });
       } catch (e) {
         if (e instanceof UnreachableError) this.tell(s, e);
         if (e instanceof ConflictError) {
@@ -750,17 +774,17 @@ export class SessionHost {
     const refuse = (message: string, reply: ToWebview, said = NOT_DONE[act]) => (this.active === s ? this.ui.post(reply) : this.ui.error(`${said}${s.label ? ` It was for ${s.label}.` : ''} ${message}`));
     try {
       if (!s.repository) throw new Error(NO_FOLDER);
-      const { revision, project } = await this.store(s, given, base);
+      const { revision, project, made } = await this.store(s, given, base);
       this.remember(s, revision, project);
       this.pictures?.keep(s.at, { project, revision });
       for (const which of ['draft', 'restoring', 'leaving'] as const) {
         const d = this.edits[which];
-        if (d?.session === s) this.change(which, d.version <= answer.version ? undefined : { ...d, base: revision, project: onTopOf(project, d.project) });
+        if (d?.session === s) this.change(which, d.version <= answer.version ? undefined : { ...d, base: revision, project: onTopOf(project, made ? overServer(project, given, d.project) : d.project) });
       }
       if (!this.active || this.active === s) this.ui.show(project);
       if (this.active !== s) return;
       this.tell(s);
-      this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged });
+      this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}) });
     } catch (e) {
       if (e instanceof UnreachableError) this.tell(s, e);
       if (e instanceof ConflictError) {
@@ -771,6 +795,45 @@ export class SessionHost {
         const message = unsure ?? (e as Error).message;
         refuse(message, { type: 'saveFailed', ...answer, message, ...(unsure ? { unsure: true } : {}) }, unsure && UNSURE[act]);
       }
+    }
+  }
+
+  /** Has the server carry out one act. No name is asked for, as the account counts, and the edits that are unsaved stay so. */
+  private async govern(s: Session, { id, base, act }: Extract<ToHost, { type: 'govern' }>): Promise<void> {
+    const reply = (how: Omit<Extract<ToWebview, { type: 'governed' }>, 'type' | 'session' | 'id'>) => {
+      if (this.active === s) this.ui.post({ type: 'governed', session: s.id, id, ...how });
+      else if (how.why) this.ui.error(`${s.label ? `It was for ${s.label}. ` : ''}${how.why}`);
+    };
+    try {
+      if (!s.repository?.act || !s.governed) throw new Error('This project is not governed.');
+      if (s.unchecked) throw new Error('The project is still being read. Try again once that is done.');
+      const stored = await s.repository.act(act, base);
+      if (!stored) {
+        // The watch brings the project. The rights and the rules are told at once.
+        await this.lookAtAccess(s);
+        return reply({});
+      }
+      const was = s.versions.get(base);
+      this.remember(s, stored.revision, stored.project);
+      this.pictures?.keep(s.at, stored);
+      for (const which of ['draft', 'restoring', 'leaving'] as const) {
+        const d = this.edits[which];
+        if (was && d?.session === s && d.base === base) this.change(which, { ...d, base: stored.revision, project: overServer(stored.project, was, d.project) });
+      }
+      if (!this.active || this.active === s) this.ui.show(stored.project);
+      this.tell(s);
+      this.knowGoverned(s, stored);
+      reply({ stored: { revision: stored.revision, project: stored.project } });
+    } catch (e) {
+      if (e instanceof UnreachableError) this.tell(s, e);
+      const now = e instanceof ConflictError ? e.stored as Stored | undefined : undefined;
+      if (now) {
+        this.remember(s, now.revision, now.project);
+        this.knowGoverned(s, now);
+        return reply({ why: 'Nothing was done. The project changed meanwhile. Look at what came in, and then try again.', stored: { revision: now.revision, project: now.project } });
+      }
+      const unsure = whyUnsure(e);
+      reply({ why: unsure ? `It is not known whether this was done. ${unsure} Look at the events before you try again.` : (e as Error).message, ...(unsure ? { unsure: true } : {}) });
     }
   }
 

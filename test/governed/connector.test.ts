@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareSave } from '../../src/extension/prepareSave';
 import { SessionHost } from '../../src/extension/session';
+import type { Answers, GovernedAct, Question } from '../../src/model/governed';
 import type { Project } from '../../src/model/types';
 import { copyProject } from '../../src/storage/copyProject';
 import { checkFormat } from '../../src/storage/jsonFiles';
@@ -12,7 +13,7 @@ import type { ToWebview } from '../../src/storage/messages';
 import { named } from '../../src/storage/names';
 import { setUpTables } from '../../src/storage/postgresRepository';
 import { SCHEMA, TABLES } from '../../src/storage/postgresTables';
-import { ConflictError, EMPTY } from '../../src/storage/repository';
+import { ConflictError, EMPTY, type Stored } from '../../src/storage/repository';
 import { approvalStates, approve, removeApproval } from '../../src/webview/lib/approvals';
 import { candidateOf, release, releaseBlockers } from '../../src/webview/lib/baselines';
 import { changeId } from '../../src/webview/lib/diff';
@@ -51,6 +52,10 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
     if ('refused' in ready) throw new Error(ready.refused);
     return open(who).save(ready.project, was.revision);
   };
+  /** What the server does at once, on what is stored now. */
+  const acts = async (who: Who, act: GovernedAct) => open(who).act!(act, (await load(who)).revision);
+  const asks = async <K extends keyof Answers>(who: Who, q: Extract<Question, { about: K }>) => (await open(who).ask!(q)).answer as Answers[K];
+  const eventOf = async (role: string) => (await open('eve').load())!.governed!.approvals.find((a) => a.role === role)!.event!;
   const refusals = async () => (await s.events(id, 'refused')).map((e) => [e.login, e.tried]);
   const content = async () => {
     const all: unknown[] = [];
@@ -217,18 +222,132 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
     expect(p.dispositions![0].date).not.toBe(NOW);
     expect(p.approvalRecords).toEqual([]);
     await does('rita', (q) => given(q, 'Systems'));
-    await does('ann', (q) => withdrawDecision(q, finding.id));
+    expect((await failure(does('ann', (q) => withdrawDecision(q, finding.id)))).message).toContain('taken back at once and with a reason');
+    expect((await failure(acts('ann', { kind: 'withdraw', finding: finding.id, reason: ' ' }))).message).toContain('and why');
+    expect((await failure(acts('rita', { kind: 'withdraw', finding: finding.id, reason: 'x' }))).message).toContain('may not edit');
+    expect((await acts('ann', { kind: 'withdraw', finding: finding.id, reason: 'it is wrong after all' }))!.project.dispositions).toEqual([]);
     p = (await load('eve')).project;
     expect([p.dispositions, p.approvalRecords]).toEqual([[], []]);
-    expect((await s.events(id, 'decide')).map((e) => [e.login, e.reason])).toEqual([[s.as('ann'), 'is meant so'], [s.as('ann'), 'ICD Workbench did not ask for a reason.']]);
+    expect((await s.events(id, 'decide')).map((e) => [e.login, e.reason])).toEqual([[s.as('ann'), 'is meant so'], [s.as('ann'), 'it is wrong after all']]);
   });
 
   it('takes an approval back, and keeps that it was given', async () => {
     await does('rita', (p) => given(p, 'Systems'));
-    expect((await failure(does('ann', (p) => removeApproval(p, p.approvalRecords![0])))).message).toContain('may not revoke');
-    await does('rita', (p) => removeApproval(p, p.approvalRecords![0]));
+    expect((await failure(does('rita', (p) => removeApproval(p, p.approvalRecords![0])))).message).toContain('taken back at once and with a reason');
+    const event = await eventOf('Systems');
+    expect((await failure(acts('ann', { kind: 'revoke', event, reason: 'x' }))).message).toContain('may not revoke');
+    expect((await failure(acts('rita', { kind: 'revoke', event, reason: '' }))).message).toContain('Give a reason');
+    await acts('rita', { kind: 'revoke', event, reason: 'looked at the wrong one' });
     expect((await load('eve')).project.approvalRecords).toEqual([]);
     expect([(await s.events(id, 'approve')).length, (await s.events(id, 'revoke')).length]).toEqual([1, 1]);
+  });
+
+  it('approves and releases at once, for people who may not edit, and tells how the project stands', async () => {
+    await does('ann', (p) => commit(described(p, 'by ann')));
+    const seen = (await load('rita')).revision;
+    const now = (await open('rita').act!({ kind: 'approve', role: 'Systems' }, seen))!;
+    expect(now.governed).toMatchObject({ account: s.as('rita'), rights: [{ right: 'review', role: 'Systems' }], rules: { number: 1, required: ['Systems', 'Safety'], selfApproval: false }, commits: 1, releases: 0, approvals: [{ role: 'Systems', name: s.as('rita'), verified: true, counts: true }] });
+    expect(now.revision).toBe((await load('rita')).revision);
+    // What was on screen was overtaken by that.
+    expect(await failure(open('rolf').act!({ kind: 'approve', role: 'Safety' }, seen))).toBeInstanceOf(ConflictError);
+    expect((await failure(acts('rita', { kind: 'approve', role: 'Safety' }))).message).toContain('may not give this approval');
+    await acts('rolf', { kind: 'approve', role: 'Safety' });
+    const p = (await load('max')).project;
+    const [b] = released(p, '9.1').baselines;
+    const act: GovernedAct = { kind: 'release', release: { label: '9.1', validation: b.validation, generator: b.generator }, next: '9.2' };
+    expect((await failure(acts('rolf', act))).message).toContain('may not release');
+    const done = (await acts('max', act))!;
+    expect([done.project.baselines[0].actor, done.project.nextRelease, done.governed!.releases]).toEqual([s.as('max'), '9.2', 1]);
+    // Once each, although each was asked on a connection that also answers questions.
+    expect(await refusals()).toEqual([[s.as('rita'), 'approve'], [s.as('rolf'), 'release']]);
+    expect(await s.rows('eve', 'select icd_governed.verify($1)', [id])).toEqual([]);
+  });
+
+  it('changes rights and rules, and answers what the screens ask', async () => {
+    const was = (await load('manager')).revision;
+    await does('ann', (p) => described(p, 'meanwhile'));
+    // About the account, so it does not matter what changed in the project. The rest is brought by the watch.
+    expect(await open('manager').act!({ kind: 'right', account: s.as('eve'), right: 'edit', give: true, reason: 'helps out' }, was)).toBeUndefined();
+    await does('eve', (p) => described(p, 'by eve'));
+    await acts('manager', { kind: 'right', account: s.as('eve'), right: 'edit', give: false, reason: 'done' });
+    expect((await failure(acts('ann', { kind: 'right', account: s.as('ann'), right: 'release', give: true, reason: 'x' }))).message).toContain('may not give or take rights');
+    await acts('rita', { kind: 'approve', role: 'Systems' });
+    const now = (await acts('manager', { kind: 'rules', seen: 1, required: ['Systems'], selfApproval: true, reason: 'two people only' }))!;
+    expect(now.governed).toMatchObject({ rules: { number: 2, required: ['Systems'], selfApproval: true }, approvals: [{ role: 'Systems', counts: false }] });
+    expect((await failure(acts('manager', { kind: 'rules', seen: 1, required: ['Safety'], selfApproval: true, reason: 'x' }))).message).toContain('changed by somebody else meanwhile');
+
+    expect(await asks('eve', { about: 'protection' })).toEqual({ problems: [], altered: [] });
+    const rights = await asks('eve', { about: 'rights' });
+    expect(rights).toContainEqual({ account: s.as('rita'), right: 'review', role: 'Systems', holds: true });
+    expect(rights).toHaveLength(7);
+    const { list, more } = await asks('eve', { about: 'events' });
+    expect([more, list[0].number, list.at(-1)]).toEqual([false, list.length, expect.objectContaining({ number: 1, action: 'governed', manager: s.as('manager'), required: ['Systems', 'Safety'], selfApproval: false })]);
+    expect(list.slice(0, 3)).toMatchObject([
+      { action: 'policy', account: s.as('manager'), required: ['Systems'], selfApproval: true, reason: 'two people only' },
+      { action: 'approve', account: s.as('rita'), role: 'Systems' }, { action: 'right', to: s.as('eve'), right: 'edit', given: false, reason: 'done' },
+    ]);
+    expect((await asks('eve', { about: 'events', before: list[2].number })).list).toEqual(list.slice(3));
+    expect((await asks('eve', { about: 'refusals' })).list).toMatchObject([{ account: s.as('ann'), tried: 'right', why: 'This account may not give or take rights.' }]);
+    // More than fit on a page.
+    for (let i = 0; i < 100; i++) await s.right(id, 'eve', 'edit', '', i % 2 === 0);
+    const first = await asks('eve', { about: 'events' });
+    expect([first.more, first.list.length]).toEqual([true, 100]);
+    expect((await asks('eve', { about: 'events', before: first.list.at(-1)!.number })).list).toHaveLength(list.length);
+
+    await s.server.sql('alter table icd_workbench.signals disable row level security');
+    try { expect((await asks('eve', { about: 'protection' })).problems.join()).toContain('signals has no row security'); } finally { await s.server.sql('alter table icd_workbench.signals enable row level security'); }
+    await expect(open('ann', (await s.project(releasable())).name).ask!({ about: 'rights' })).rejects.toThrow('not governed');
+  }, 60_000);
+
+  it('hands back what the server made of a commit, and the next save goes on from it', async () => {
+    const r = open('ann');
+    const was = (await r.load())!;
+    const told: Stored[] = [];
+    const next = commit(described(named(was.project), 'x'));
+    const revision = await r.save(next, was.revision, undefined, undefined, (x) => told.push(x));
+    expect(told).toHaveLength(1);
+    expect([told[0].revision, told[0].project.history[0].author, told[0].governed!.commits]).toEqual([revision, s.as('ann'), 1]);
+    expect((await load('eve')).revision).toBe(revision);
+    // Only the working copy, which is stored as it was handed in: there is nothing to tell.
+    await r.save(described(named(told[0].project), 'y', 1), revision, undefined, undefined, (x) => told.push(x));
+    expect(told).toHaveLength(1);
+  });
+
+  it('tells the page of one’s own commit and approvals without a word of changed files', async () => {
+    const posts: ToWebview[] = [];
+    const all = <T extends ToWebview['type']>(type: T) => posts.filter((m): m is Extract<ToWebview, { type: T }> => m.type === type);
+    const errors: string[] = [];
+    const host = (who: Who) => new SessionHost(() => open(who), { post: (m) => posts.push(m), ask: async () => undefined, error: (m) => errors.push(m), show: () => {}, reopen: () => {} }, { known: 'Typed Name', need: async () => 'Typed Name' });
+    const ann = host('ann');
+    await ann.start(s.server.at(name, s.as('ann')));
+    const { session, revision, governed } = all('project')[0];
+    expect(governed).toMatchObject({ account: s.as('ann'), commits: 0 });
+    const committed = commit(described((await load('ann')).project, 'x'));
+    await ann.receive({ type: 'save', session, version: 1, base: revision, project: committed, act: 'commit' });
+    const [saved] = all('saved');
+    expect((saved.stored as Project).history[0].author).toBe(s.as('ann'));
+    expect(all('access').at(-1)).toMatchObject({ governed: { commits: 1 } });
+    await ann.receive({ type: 'save', session, version: 2, base: saved.revision, project: described((await load('ann')).project, 'y', 1) });
+    expect([all('saved').length, all('conflict').length, all('project').length, errors]).toEqual([2, 0, 1, []]);
+    await ann.receive({ type: 'govern', session, id: 1, base: all('saved')[1].revision, act: { kind: 'approve', role: 'Systems' } });
+    expect(all('governed')).toEqual([{ type: 'governed', session, id: 1, why: expect.stringContaining('may not give this approval') }]);
+    await ann.closed();
+
+    posts.length = 0;
+    const rita = host('rita');
+    await rita.start(s.server.at(name, s.as('rita')));
+    const seen = all('project')[0];
+    expect(seen.readOnly).toContain('Editing needs the right to edit');
+    await rita.receive({ type: 'govern', session: seen.session, id: 2, base: seen.revision, act: { kind: 'approve', role: 'Systems' } });
+    expect((all('governed')[0].stored!.project as Project).approvalRecords).toMatchObject([{ role: 'Systems', name: s.as('rita') }]);
+    expect(all('access').at(-1)).toMatchObject({ readOnly: seen.readOnly, governed: { approvals: [{ counts: true }] } });
+    await rita.receive({ type: 'question', session: seen.session, id: 3, question: { about: 'rights' } });
+    expect(all('answer')[0]).toMatchObject({ id: 3, answer: { about: 'rights' } });
+    // Asked again on what was on screen before.
+    await rita.receive({ type: 'govern', session: seen.session, id: 4, base: seen.revision, act: { kind: 'approve', role: 'Systems' } });
+    expect(all('governed')[1]).toMatchObject({ id: 4, why: expect.stringContaining('changed meanwhile'), stored: { revision: all('governed')[0].stored!.revision } });
+    await rita.closed();
+    expect(errors).toEqual([]);
   });
 
   it('refuses an approval on rules that changed since it was opened, also when the project looks the same', async () => {

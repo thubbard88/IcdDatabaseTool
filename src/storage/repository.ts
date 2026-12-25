@@ -1,3 +1,4 @@
+import type { Answer, Governed, GovernedAct, Question } from '../model/governed';
 import type { Project } from '../model/types';
 
 /**
@@ -12,6 +13,8 @@ export interface Stored<P = Project> {
   warning?: string;
   /** Values stored beside the project that this version does not know. There for a copy to another place to take along. */
   unknown?: Record<string, unknown>;
+  /** How it stands for this account, when it is a governed project. */
+  governed?: Governed;
 }
 
 /** Revision of storage that holds nothing yet. */
@@ -39,9 +42,10 @@ export class ReadOnlyError extends Error {}
 
 /**
  * What the account in use may do with the project, as far as storage can find out before a save. `why` says why it cannot
- * be edited, and what to do. Whoever can load it can read it.
+ * be edited, and what to do. Whoever can load it can read it. `governed` of a governed project: it is edited by one right,
+ * and approved and released by others.
  */
-export type Access = { edit: true } | { edit: false; why: string };
+export type Access = ({ edit: true } | { edit: false; why: string }) & { governed?: Governed };
 
 /** Said when storage gives no answer that can be used. Nothing is edited on a guess. */
 export const unknownAccess = (e: unknown): Access => ({ edit: false, why: `The workbench cannot tell what you may do with this project, so it is open to read only. Run "ICD Workbench: Refresh" to ask again. ${(e as Error).message}` });
@@ -72,8 +76,12 @@ export interface ProjectRepository<P = Project> {
    * elsewhere to keep beside the project, as `load` gave them.
    *
    * `progress` is called where a save can take long.
+   *
+   * `made` is given what is stored when that is not what was handed in: the server of a governed project puts its own
+   * time, and the account for the name, into a commit. Whoever does not ask for it gets a revision that the next save
+   * finds overtaken.
    */
-  save(project: P, base: string, unknown?: Record<string, unknown>, progress?: Progress): Promise<string>;
+  save(project: P, base: string, unknown?: Record<string, unknown>, progress?: Progress, made?: (stored: Stored<P>) => void): Promise<string>;
   /** What the next save does to what is stored beside storing the project, such as bringing it to a newer form, to tell people before it. Undefined when nothing. Absent where there is no such thing. */
   conversion?(project?: P): Promise<string | undefined>;
   /**
@@ -81,6 +89,15 @@ export interface ProjectRepository<P = Project> {
    * read can be edited.
    */
   access?(): Promise<Access>;
+  /**
+   * Has the server of a governed project carry out one act, at once. `base` is the revision that was on screen: with
+   * another one stored, an approval, a release or a withdrawal rejects with ConflictError. Gives what is stored now, or
+   * nothing when others changed something as well, which `watch` then brings. Rejects with the reason when it is
+   * refused. Absent where no project is governed.
+   */
+  act?(act: GovernedAct, base: string): Promise<Stored<P> | undefined>;
+  /** Answers a question about a governed project. */
+  ask?(question: Question): Promise<Answer>;
   /** Names of what else is kept in the same place and is no part of a project, to tell people before a first save. Absent where there is no such thing. */
   others?(): Promise<string[]>;
   /**

@@ -1,3 +1,4 @@
+import type { Answer, Governed, GovernedAct, Question } from '../model/governed';
 import type { Project } from '../model/types';
 import type { Sent } from './records';
 
@@ -70,7 +71,11 @@ export type ToHost =
    */
   | { type: 'exportBytes'; id: number; name: string; base64: string; size: number; folder?: number }
   /** Ask for a folder that several files will go to. Answered by `exportFolder` with the same `id`. */
-  | { type: 'exportFolder'; id: number };
+  | { type: 'exportFolder'; id: number }
+  /** What the server of a governed project is to carry out at once. `base` is the stored revision on screen. Unsaved edits are no part of it. Answered by `governed` with the same `id`. */
+  | { type: 'govern'; session: number; id: number; base: string; act: GovernedAct }
+  /** Answered by `answer` with the same `id`. */
+  | { type: 'question'; session: number; id: number; question: Question };
 
 export type ToWebview =
   /**
@@ -80,17 +85,17 @@ export type ToWebview =
    * where it is kept, as text to show, whichever backend keeps it. `place`, the page that
    * was open last, comes with `load`, and once more when it is another one after a check. `unchecked`: it is how the folder was when it was last
    * open here, shown until the folder has been read. Then `checked` follows, or what is stored now as `external`.
-   * `readOnly`: the project cannot be edited, and why. Without it, it can.
+   * `readOnly`: the project cannot be edited, and why. Without it, it can. `governed`: it is a governed project, and how it stands.
    */
-  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress; readOnly?: string } & Kept)
-  /** Whether the open project can be edited has changed. `readOnly` as in `project`. */
-  | { type: 'access'; session: number; readOnly?: string }
+  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress; readOnly?: string; governed?: Governed } & Kept)
+  /** Whether the open project can be edited, or how it is governed, has changed. Both as in `project`. */
+  | { type: 'access'; session: number; readOnly?: string; governed?: Governed }
   /** What was shown `unchecked` is what is stored. */
   | { type: 'checked'; session: number }
   /** Put back unsaved edits, made on the project just loaded. */
   | { type: 'restore'; session: number; project: Sent }
-  /** Stored, with the marks of who changed what that the host put on it. */
-  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged'] }
+  /** Stored, with the marks of who changed what that the host put on it. `stored` is what is stored when the server of a governed project made something else of it. */
+  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged']; stored?: Sent }
   /**
    * The project that had no place was stored in `folder` as it was at `version`, and has its place there from now on. It is
    * the same opening, so what was edited since, the undo steps and what is being added stay.
@@ -114,4 +119,11 @@ export type ToWebview =
   | { type: 'exported'; id: number; outcome: 'saved' | 'cancelled' | 'failed'; message?: string }
   /** The folder that was chosen, as text to show. Without one it was dismissed. */
   | { type: 'exportFolder'; id: number; path?: string }
+  /**
+   * How a `govern` went. `stored`: what is stored now, when nobody else changed anything. Without it, that comes as
+   * `external`. With `why` it was refused, and `unsure` says that it may have been done all the same. With both, what was
+   * on screen had been overtaken, and this is what is stored.
+   */
+  | { type: 'governed'; session: number; id: number; why?: string; unsure?: true; stored?: { revision: string; project: Sent } }
+  | { type: 'answer'; session: number; id: number; answer?: Answer; why?: string }
   | { type: 'error'; message: string };

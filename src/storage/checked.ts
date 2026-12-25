@@ -1,3 +1,4 @@
+import type { GovernedAct, Question } from '../model/governed';
 import type { Project } from '../model/types';
 import { migrate } from './migrate';
 import { TwoFormsError } from './names';
@@ -81,26 +82,27 @@ export function assertStorable(project: Project | StoredProject): void {
 /** Puts the checks around a backend. Whoever opens one passes it through here, so that no backend has to remember them. */
 export function checked(repository: ProjectRepository<StoredProject>): ProjectRepository<StoredProject> {
   const accept = (stored: Stored<StoredProject>): Stored<StoredProject> => ({ ...stored, project: readProject(stored.project) });
+  const conflict = (e: unknown): never => {
+    if (!(e instanceof ConflictError) || !e.stored) throw e;
+    let stored: Stored<StoredProject>;
+    try {
+      stored = accept(e.stored as Stored<StoredProject>);
+    } catch (why) {
+      throw new Error(`Nothing was written, because what is stored has changed and cannot be read. ${(why as Error).message}`);
+    }
+    throw new ConflictError(stored);
+  };
   return {
     async load() {
       const stored = await repository.load();
       return stored && accept(stored);
     },
-    async save(project, base, unknown, progress) {
+    async save(project, base, unknown, progress, made) {
       assertStorable(project);
-      try {
-        return await repository.save(project, base, unknown, progress);
-      } catch (e) {
-        if (!(e instanceof ConflictError) || !e.stored) throw e;
-        let stored: Stored<StoredProject>;
-        try {
-          stored = accept(e.stored as Stored<StoredProject>);
-        } catch (why) {
-          throw new Error(`Nothing was written, because what is stored has changed and cannot be read. ${(why as Error).message}`);
-        }
-        throw new ConflictError(stored);
-      }
+      return repository.save(project, base, unknown, progress, made && ((stored) => made(accept(stored)))).catch(conflict);
     },
+    ...(repository.act && { act: async (act: GovernedAct, base: string) => { const stored = await repository.act!(act, base).catch(conflict); return stored && accept(stored); } }),
+    ...(repository.ask && { ask: (question: Question) => repository.ask!(question) }),
     ...(repository.conversion && { conversion: (project?: StoredProject) => repository.conversion!(project) }),
     ...(repository.others && { others: () => repository.others!() }),
     ...(repository.access && { access: () => repository.access!() }),

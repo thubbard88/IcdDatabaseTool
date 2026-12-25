@@ -13,9 +13,8 @@ import type { StoredProject } from './storedProject';
  */
 
 export type Act =
-  | { kind: 'decide'; about: string; decision: Disposition | null }
+  | { kind: 'decide'; about: string; decision: Disposition }
   | { kind: 'commit'; record: Revision; design: InstanceDesign }
-  | { kind: 'revoke'; approval: ApprovalRecord }
   | { kind: 'approve'; approval: ApprovalRecord }
   /** What a release holds is taken from what is stored, not from here. `next` is the label suggested for the one after it. */
   | { kind: 'release'; release: Baseline; next: unknown };
@@ -65,7 +64,7 @@ export function tooLong(act: Act, committed: unknown): string | undefined {
         ?? (design > LIMITS.design ? 'The design is larger than a governed project takes.' : undefined)
         ?? (record > LIMITS.changes + LIMITS.changesTimes * (design + size(committed)) ? 'The commit says far more about its changes than the design holds.' : undefined);
     }
-    case 'decide': return over('A reason', act.decision?.reason, LIMITS.reason) ?? (size(act.decision) > LIMITS.record ? 'What is said about the warning is longer than a governed project takes.' : undefined);
+    case 'decide': return over('A reason', act.decision.reason, LIMITS.reason) ?? (size(act.decision) > LIMITS.record ? 'What is said about the warning is longer than a governed project takes.' : undefined);
     case 'release': return over('The label of a release', act.release.label, LIMITS.name) ?? over('The label of a release', act.next, LIMITS.name);
     default: return undefined;
   }
@@ -120,16 +119,15 @@ function releasesIn(stored: Content, target: Content): Act[] {
 function approvalsIn(stored: Content, target: Content): Act[] {
   const all = beside(listOf<ApprovalRecord>(stored, 'approvalRecords'), listOf<ApprovalRecord>(target, 'approvalRecords'), (a) => `${a.role}|${a.checksum}`);
   if (all.some((x) => x.was.length && x.now.length && !same(x.was, x.now)) || all.some((x) => !x.was.length && x.now.length > 1)) refuse('An approval that is recorded cannot be changed. Take it back and give it again.');
-  return [
-    ...all.filter((x) => !x.now.length).flatMap((x) => x.was.map((approval): Act => ({ kind: 'revoke', approval }))),
-    ...all.filter((x) => !x.was.length).flatMap((x) => x.now.map((approval): Act => ({ kind: 'approve', approval }))),
-  ];
+  if (all.some((x) => !x.now.length)) refuse('An approval is taken back at once and with a reason, and not by a save.');
+  return all.filter((x) => !x.was.length).flatMap((x) => x.now.map((approval): Act => ({ kind: 'approve', approval })));
 }
 
 function decisionsIn(stored: Content, target: Content): Act[] {
   const changed = beside(listOf<Disposition>(stored, 'dispositions'), listOf<Disposition>(target, 'dispositions'), (d) => d.finding).filter((x) => !same(x.was, x.now));
   if (changed.some((x) => x.now.length > 1)) refuse('A warning can be accepted only once.');
-  return changed.map((x): Act => ({ kind: 'decide', about: x.key, decision: x.now[0] ?? null }));
+  if (changed.some((x) => !x.now.length)) refuse('That a warning is accepted is taken back at once and with a reason, and not by a save. Undo the edit that took it back.');
+  return changed.map((x): Act => ({ kind: 'decide', about: x.key, decision: x.now[0] }));
 }
 
 /** Marks of who changed what, without those that a save makes for the records. The events of the project say that, with the account. */

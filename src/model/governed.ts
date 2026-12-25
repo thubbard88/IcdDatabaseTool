@@ -1,0 +1,83 @@
+import type { ApprovalRecord, Baseline } from './types';
+
+/**
+ * A governed project as the workbench works with it: how it stands for the
+ * account that is signed in, what can be asked about it, and what somebody can
+ * do in it that the server has to carry out. See docs/design/governed-projects.md.
+ */
+
+export type RightName = 'read' | 'edit' | 'review' | 'release' | 'manage';
+/** `role` is the approval that a right to review is for, and empty for the others. */
+export interface Right { right: RightName; role: string }
+
+/** Which approvals a release needs, and whether people may approve their own work. `number` goes up with each change. */
+export interface Rules { number: number; required: string[]; selfApproval: boolean }
+
+/** `verified`: the server checked the account that gave it, and `event` is its number. Otherwise it is from before the project was governed, holds a recorded name and never counts. */
+export interface GivenApproval extends ApprovalRecord { event?: number; verified: boolean; counts: boolean }
+
+/** How a governed project stands for the account that is signed in. */
+export interface Governed {
+  account: string;
+  rights: Right[];
+  rules: Rules;
+  /** How many of the newest commits and releases were made since it is governed, and so hold an account and a time of the server. Those before hold recorded names. */
+  commits: number;
+  releases: number;
+  /** Newest first. Without those that were taken back, which the events have. */
+  approvals: GivenApproval[];
+}
+
+/** What the server carries out at once. No save and no Undo has to do with it. */
+export type GovernedAct =
+  | { kind: 'approve'; role: string }
+  | { kind: 'revoke'; event: number; reason: string }
+  | { kind: 'release'; release: Pick<Baseline, 'label' | 'validation' | 'generator'>; next?: string }
+  /** Takes back that a warning is accepted. */
+  | { kind: 'withdraw'; finding: string; reason: string }
+  | { kind: 'right'; account: string; right: RightName; role?: string; give: boolean; reason: string }
+  /** `seen` is the number of the rules that were changed, so that nobody writes over a change they did not see. */
+  | { kind: 'rules'; seen: number; required: string[]; selfApproval: boolean; reason: string };
+
+/** `before`: only what came before this number, for the next page of a list. */
+export type Question = { about: 'protection' } | { about: 'rights' } | { about: 'events'; before?: number } | { about: 'refusals'; before?: number };
+
+/** `holds` is false when the account is not there any more, or is another one of the same name. */
+export interface HeldRight extends Right { account: string; holds: boolean }
+
+/** One thing that was recorded. Which of the fields after `action` are there goes by the action. */
+export interface GovernedEvent {
+  number: number;
+  /** In UTC, of the server. */
+  at: string;
+  account: string;
+  action: 'governed' | 'protected' | 'commit' | 'approve' | 'revoke' | 'release' | 'decide' | 'policy' | 'right';
+  reason?: string;
+  revision?: string;
+  checksum?: string;
+  /** The approval that was given. For one that was taken back, `approval` is the number of its event. */
+  role?: string;
+  approval?: number;
+  label?: string;
+  /** The warning, and whether it was accepted or that was taken back. */
+  about?: string;
+  accepted?: boolean;
+  to?: string;
+  right?: RightName;
+  given?: boolean;
+  required?: string[];
+  selfApproval?: boolean;
+  manager?: string;
+}
+export interface Refusal { number: number; at: string; account: string; tried: string; why: string }
+
+/** What there is to answer each question. */
+export interface Answers {
+  /** `problems`: why the server refuses approvals and releases at the moment. `altered`: what is not as it was recorded. Both empty when all is well. */
+  protection: { problems: string[]; altered: string[] };
+  rights: HeldRight[];
+  /** Newest first. `more`: there are older ones. */
+  events: { list: GovernedEvent[]; more: boolean };
+  refusals: { list: Refusal[]; more: boolean };
+}
+export type Answer = { [K in keyof Answers]: { about: K; answer: Answers[K] } }[keyof Answers];

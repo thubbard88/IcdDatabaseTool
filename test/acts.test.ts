@@ -70,22 +70,22 @@ describe('what a save did, told from what it edits', () => {
     expect(told(base, silent).refused).toContain('do not say what each of them changed');
   });
 
-  it('tells an approval and its revocation, without a mark of who gave it', () => {
+  it('tells an approval, without a mark of who gave it, and leaves taking it back to the server', () => {
     const given = approved(base);
     expect(acts(base, given)).toEqual([{ kind: 'approve', approval: given.approvalRecords![0] }]);
-    expect(acts(given, removeApproval(given, given.approvalRecords![0]))).toEqual([{ kind: 'revoke', approval: given.approvalRecords![0] }]);
+    expect(told(given, removeApproval(given, given.approvalRecords![0])).refused).toContain('at once and with a reason');
     // Nothing is left for the working copy, so somebody who may only approve can save this.
     expect(edit(base, given)).toEqual(content(base));
   });
 
-  it('tells an accepted warning, another reason for it, and its withdrawal', () => {
+  it('tells an accepted warning and another reason for it, and leaves its withdrawal to the server', () => {
     const finding = runChecks(base).findings.find((f) => f.level === 'Warning')!;
     const accepted = acceptWarning(base, finding, 'is meant so', 'A. Engineer', NOW);
     const again = acceptWarning(accepted, finding, 'still is', 'A. Engineer', NOW);
     const decision = (p: Project) => (content(p).dispositions as object[])[0];
     expect(acts(base, accepted)).toEqual([{ kind: 'decide', about: finding.id, decision: decision(accepted) }]);
     expect(acts(accepted, again)).toEqual([{ kind: 'decide', about: finding.id, decision: decision(again) }]);
-    expect(acts(again, withdrawDecision(again, finding.id))).toEqual([{ kind: 'decide', about: finding.id, decision: null }]);
+    expect(told(again, withdrawDecision(again, finding.id)).refused).toContain('at once and with a reason');
     expect(edit(base, accepted)).toEqual(content(base));
   });
 
