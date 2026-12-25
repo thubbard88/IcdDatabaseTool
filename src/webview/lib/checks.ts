@@ -5,7 +5,7 @@ import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
-import { builtHeader, codegenBuses } from './codegen';
+import { builtHeader, codegenBuses, frameNames, sameInCode, sameInCodeText } from './codegen';
 import { codeNameFaults, enumClashes } from './codeNameChecks';
 import { historySteps, longHistory, type HistoryProblem } from './commits';
 import { countsPaths, coverage, pathCover } from './coverage';
@@ -203,35 +203,45 @@ function lostPath(p: Project, x: LostPath): Finding {
 }
 
 /** What only the header generator finds. A frame that is not complete, or a name or ID that is wrong, has a finding of its own. */
-const ONLY_HEADERS = /is already declared by|^Two fields are named|has two values with the same name|neither a basic type nor an enumeration|does not fit the enumeration's type/;
+const OF_FRAME = /is already declared by|^Two fields are named|neither a basic type nor an enumeration/;
+const OF_ENUM = /has two values with the same name|does not fit the enumeration's type/;
 
 /**
- * What keeps a frame or channel out of a generated header and no other rule says, such as a name that is declared
- * twice. An error where the C header cannot have it, a warning where only C++ cannot.
+ * What keeps a frame out of a generated header and no other rule says, such as a name that is declared twice. An error
+ * where the C header cannot have it, a warning where only C++ cannot. One for each frame, and one for an enumeration
+ * however many frames use it. And, to know, where two messages of one definition are told apart by the name in code.
  */
 function headerFaults(p: Project): Finding[] {
-  return codegenBuses(p).flatMap((bus) => {
-    const headers = (['c', 'cpp'] as const).map((lang) => ({ lang, header: builtHeader(p, bus.name, lang, 'values') }));
-    const out = new Map<string, { title: string; notes: string[]; inC: boolean }>();
-    for (const { lang, header } of headers) {
-      for (const d of header.definitions.filter((x) => x.state === 'blocked' && !x.example)) {
-        const notes = d.notes.filter((n) => ONLY_HEADERS.test(n));
-        if (!notes.length) continue;
-        const known = out.get(d.frameId) ?? { title: d.title, notes: [], inC: false };
-        known.notes.push(...notes.filter((n) => !known.notes.includes(n)));
+  const out = new Map<string, { item: string; why: string; inC: boolean; left: Set<string>; buses: Set<string> }>();
+  const pairs = new Map<string, Finding>();
+  const apart: Finding[] = [];
+  const toCode = (bus: string): FindingTarget => ({ label: bus, action: 'Open in Code', screen: 'code', param: bus });
+  for (const bus of codegenBuses(p)) {
+    for (const other of sameInCode(p, bus)) {
+      const key = [bus.id, other.id].sort().join('/');
+      if (!pairs.has(key)) pairs.set(key, finding('header', `${key}/name`, { item: bus.name, level: 'Error', text: sameInCodeText(bus, other), where: 'code', devices: [], targets: [toCode(bus.name)] }));
+    }
+    for (const lang of ['c', 'cpp'] as const) for (const d of builtHeader(p, bus.name, lang, 'values').definitions) {
+      if (d.state !== 'blocked' || d.example) continue;
+      const ofEnum = d.notes.filter((n) => OF_ENUM.test(n));
+      // One frame declares several names, and the first says it. Values of one name are declared twice for that reason alone.
+      const own = d.notes.find((n) => OF_FRAME.test(n) && !(ofEnum.length && n.endsWith('by this same frame.')));
+      for (const [about, item, why] of [...(own ? [[`${bus.id}/${d.frameId}`, `${d.title} on ${bus.name}`, own]] : []), ...ofEnum.map((n) => [`enum/${n}`, n.split(/:| has /)[0], n])]) {
+        const known = out.get(about) ?? { item, why, inC: false, left: new Set<string>(), buses: new Set<string>() };
         known.inC ||= lang === 'c';
-        out.set(d.frameId, known);
+        known.left.add(`${d.title} on ${bus.name}`);
+        known.buses.add(bus.name);
+        out.set(about, known);
       }
     }
-    const open: FindingTarget = { label: bus.name, action: 'Open in Code', screen: 'code', param: bus.name };
-    const twice = headers[0].header.problems.filter((x) => x.includes(' both become '));
-    return [
-      ...[...out].map(([id, x]) => finding('header', `${bus.id}/${id}`, {
-        item: `${x.title} on ${bus.name}`, level: x.inC ? 'Error' : 'Warning', text: `The ${x.inC ? '' : 'C++ '}header of ${bus.name} leaves out ${x.title}: ${x.notes.join(' ')}`, where: 'code', devices: [], targets: [open],
-      })),
-      ...twice.map((text) => finding('header', `${bus.id}/name`, { item: bus.name, level: 'Error', text, where: 'code', devices: [], targets: [open] })),
-    ];
-  });
+    const names = frameNames(p, bus.name);
+    for (const [id, { name, beside }] of names) if (beside) {
+      apart.push(finding('header', `${bus.id}/${id}/apart`, { item: `${name} on ${bus.name}`, level: 'Info', text: `Two messages of one definition are on ${bus.name}. In code, ${id} is ${name} and ${beside} is ${names.get(beside)!.name}.`, where: 'code', devices: [], targets: [toCode(bus.name)] }));
+    }
+  }
+  return [...pairs.values(), ...[...out].map(([about, x]) => finding('header', about, {
+    item: x.item, level: x.inC ? 'Error' : 'Warning', text: `${x.why} The ${x.inC ? '' : 'C++ '}header leaves out ${list([...x.left])}.`, where: 'code', devices: [], targets: [...x.buses].map(toCode),
+  })), ...apart];
 }
 
 /** The deliveries are given by a caller that has them for this project already. */
