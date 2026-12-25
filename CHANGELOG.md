@@ -4,6 +4,7 @@
 
 - **The introduction of a screen is whole on the first visit, and one sentence after that.** **More about this screen** shows the rest.
 - On Topology, the choice of buses is one line while all of them are shown. **Change** opens it.
+- On Timing, the sentence that explains the margin stands under the list of receivers, so that the list begins higher.
 - **Import and export has a page of its own**, one button away from Baselines, Signals, Messages, Devices and Buses. It lists every file that can go in or out, and starts it or leads to where it is made. The exports that were on Baselines and export are there now, and that screen is called Baselines.
 - **Spreadsheets hold message definitions, interfaces and their revisions**, so a project with shared records can be exported and imported as well. A file changes only working revisions. A released one stays as it is, and a file never marks a working revision that the project has as released. See [docs/spreadsheet.md](docs/spreadsheet.md#shared-definitions-and-interfaces).
 - **An import shows a cell that it does not take on the row of that cell**, and counts it in the summary. The row said No change before, and the reason was only at the end of the page. Rows without a change are no longer shown first. This holds for spreadsheets, and the order of the page for DBC files too.
