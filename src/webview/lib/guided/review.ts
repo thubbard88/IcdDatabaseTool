@@ -1,3 +1,4 @@
+import { bindingEffect } from '../bindings/follow';
 import type { Project } from '../../model/types';
 import { namesFrom } from '../changeLines';
 import { compareDesigns, type ChangedItem } from '../changes';
@@ -27,6 +28,8 @@ export interface Effect<S extends number> {
   /** Findings the project had already, that this does not change. */
   existing: number;
   unassessed: Unassessed[];
+  /** What it does to signal bindings. */
+  bindings: string[];
   /** Set when errors are left that someone has to accept knowingly. */
   evidence?: string;
 }
@@ -86,6 +89,7 @@ export function effectOf<S extends number>(base: Project, candidate: Project, st
     resolved: was.findings.filter((f) => !left.has(f.id) && !added.some((x) => x.was === f)),
     existing: now.findings.length - added.length,
     unassessed: newlyOpen(was.unassessed, now.unassessed, adding),
+    bindings: bindingEffect(base, candidate),
     ...(errors.length ? { evidence: JSON.stringify(errors.map((x) => [x.finding.id, x.finding.evidence])) } : {}),
   };
 }

@@ -377,9 +377,10 @@ One list, grouped by reason, so that forty rows of one deleted LRU are one line 
 | The signal is gone | Move to… (a picker of values of that LRU) | Remove |
 | The LRU no longer sends or receives it | Move to… | Remove |
 | The source is gone, and the LRU has other sources of the signal | Choose one of them, by name. Never chosen for the user | Remove |
-| The LRU is gone | **Remove all** | Move to another LRU |
+| The LRU is gone | **Remove all** | Move to another LRU: all at once, matched by signal and source. It says first how many find their value there and how many stay set aside. LRUs where most do are offered first |
+| Another binding of the target is where this one would be, named: "Another binding is in its place: ADAHRS_L_CAS" | Remove | **Use this one instead**, which swaps the two in one edit |
 
-A move shows the binding at its new place and can be undone. A recorder's binding keeps its ID and its alternates when it moves.
+An edit that replaces a thing moves no binding to where one of its target already is: that one stays set aside. A move shows the binding at its new place and can be undone. A recorder's binding keeps its ID and its alternates when it moves.
 
 ### Reach
 

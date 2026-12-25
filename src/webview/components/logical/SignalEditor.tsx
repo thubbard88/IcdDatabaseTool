@@ -1,3 +1,4 @@
+import { bindingsOfSignal } from '../../lib/bindings/follow';
 import { useRef, useState } from 'react';
 import { clearLeftovers, deleteSignal, fixedIn, leftoverMappings, signalReferences } from '../../lib/editSignal';
 import { navigate } from '../../lib/router';
@@ -51,6 +52,7 @@ export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', 
             onMoved();
           }}
         >
+          {bindingsOfSignal(p, s.id) && <p>{bindingsOfSignal(p, s.id)}</p>}
           {leftover > 0 ? (
             <div className="row">
               <button type="button" className="btn" onClick={() => update((q) => clearLeftovers(q, s.id))}>Clear {plural(leftover, 'software mapping')}</button>

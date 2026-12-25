@@ -1,4 +1,5 @@
 import type { useOutcome } from '../../model/analysis';
+import { BindingLines } from '../bindings/BindingEffect';
 import { Level } from '../ui';
 import './installation.css';
 
@@ -6,7 +7,11 @@ import './installation.css';
 const SHOWN = 20;
 
 /** What an edit that is not made yet brings and settles, of all that Checks shows. */
-export function Findings({ of: { state, outcome, error } }: { of: ReturnType<typeof useOutcome> }) {
+export function Findings({ of: { bindings, ...of } }: { of: ReturnType<typeof useOutcome> }) {
+  return <><BindingLines of={bindings} /><OfChecks {...of} /></>;
+}
+
+function OfChecks({ state, outcome, error }: Omit<ReturnType<typeof useOutcome>, 'bindings'>) {
   if (state === 'pending') return <p role="status">Working out the findings…</p>;
   if (!outcome) return <p role="status" className="error">The checks could not be run, so it is not known what is open after this: {error}</p>;
   const { comes, goes, open } = outcome;

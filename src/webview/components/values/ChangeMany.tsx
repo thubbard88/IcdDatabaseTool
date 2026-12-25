@@ -1,3 +1,4 @@
+import { BindingEffect } from '../bindings/BindingEffect';
 import { useMemo, useState } from 'react';
 import { changeMany, manyAttention, SHARED, type SharedKey } from '../../lib/editSignals';
 import { list, plural } from '../../lib/routing';
@@ -68,6 +69,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
       </div>
       {reviewing && (
         <div className="stack" role="group" aria-label="Review">
+          <BindingEffect before={p} after={change.project} />
           <h4 className={attention.length ? 'warn' : undefined}>Needs attention afterwards</h4>
           {attention.length === 0 ? <p className="muted">Nothing found.</p> : attention.map((a) => (
             <div key={a.name}><strong>{a.name}</strong><ul className="values-list">{a.lines.map((x) => <li key={x}>{x}</li>)}</ul></div>

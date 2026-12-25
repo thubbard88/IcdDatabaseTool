@@ -1,3 +1,4 @@
+import { BindingEffect } from '../bindings/BindingEffect';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cellKey, consequences, roleLabel, ROLES, setRoles, type BulkChange, type BulkRow, type RoleCellId } from '../../lib/roleEdit';
 import { list, messageById, plural } from '../../lib/routing';
@@ -89,6 +90,7 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pr
               </tbody>
             </table>
           </div>
+          <BindingEffect before={project} after={change.project} />
           <div className="row">
             <button type="button" className="btn primary" disabled={!change.changed} title={change.changed ? undefined : 'None of these cells can change to this role'} onClick={() => onApply(change, role)}>
               {role ? `Set ${plural(change.changed, 'cell')} to ${roleLabel(role)}` : `Remove ${plural(change.changed, 'role')}`}
