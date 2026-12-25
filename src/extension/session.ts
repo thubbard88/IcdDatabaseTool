@@ -1,7 +1,7 @@
 import { copyProject, type Copied } from '../storage/copyProject';
 import type { Handover, PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
-import { withDelta } from '../storage/delta';
+import { withDelta, type Delta } from '../webview/lib/delta';
 import { keptToShow, received, type Sent } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
@@ -658,7 +658,7 @@ export class SessionHost {
    * next starts, as those of one that was closed are. There must be none here already.
    */
   takeOver(at: Location | undefined, { base, stored, changes, adding }: Handover): void {
-    const project = changes && received(withDelta(stored ?? {}, changes) as Sent);
+    const project = changes === undefined ? undefined : received(withDelta(stored ?? {}, changes as Delta) as Sent);
     if (adding !== undefined) this.signalDraft?.set(adding);
     if (!project) return;
     const session = this.session(at, at && this.open(at));

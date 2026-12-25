@@ -9,7 +9,7 @@ import { opened, toSend } from '../storage/records';
 import type { StoredProject } from '../storage/storedProject';
 import { GENERATOR } from '../webview/lib/baselines';
 import type { Project } from '../webview/model/types';
-import { deltaOf, fromText, toText, withDelta, type Delta } from '../storage/delta';
+import { deltaOf, fromText, toText, withDelta, type Delta } from '../webview/lib/delta';
 
 /**
  * Edits that are not saved, on disk in the storage that the editor gives the extension, so that they outlive the window.

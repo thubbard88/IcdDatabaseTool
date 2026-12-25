@@ -5,7 +5,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { markRun } from '../src/extension/alive';
 import { SessionHost } from '../src/extension/session';
-import { fromText } from '../src/storage/delta';
+import { fromText } from '../src/webview/lib/delta';
 import type { Handover, ToHost, ToWebview } from '../src/storage/messages';
 import { received, toSend } from '../src/storage/records';
 import { handoverLink, watchHost } from '../src/webview/model/cutOff';

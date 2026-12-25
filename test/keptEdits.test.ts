@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, u
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { deltaOf, fromText, toText, withDelta } from '../src/storage/delta';
+import { deltaOf, fromText, toText, withDelta } from '../src/webview/lib/delta';
 import { KeptEdits, type KeptEditsOptions, type Unsaved } from '../src/extension/keptEdits';
 import { changeLines, timeText } from '../src/extension/keptWords';
 import { SessionHost } from '../src/extension/session';

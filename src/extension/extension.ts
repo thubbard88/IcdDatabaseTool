@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { Handover, ToHost, ToWebview } from '../storage/messages';
-import { fromText } from '../storage/delta';
+import { fromText } from '../webview/lib/delta';
 import { markRun, type Mark } from './alive';
 import { JsonRepository } from '../storage/jsonRepository';
 import { watchPattern } from '../storage/layout';

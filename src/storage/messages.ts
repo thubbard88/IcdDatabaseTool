@@ -1,5 +1,4 @@
 import type { Project } from '../model/types';
-import type { Delta } from './delta';
 import type { Sent } from './records';
 
 /** Where a project is kept, beside its whole label: the short name, and the kind of storage. */
@@ -35,7 +34,8 @@ export interface Handover {
   /** Revision that unsaved edits were made on, the project it is, and what differs from it. No `changes`: nothing unsaved. */
   base: string;
   stored?: Sent;
-  changes?: Delta;
+  /** A `Delta`, see lib/delta.ts. */
+  changes?: unknown;
   /** What a guided workflow was adding: as in `signalDraft`. */
   adding?: string;
 }

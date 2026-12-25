@@ -1,4 +1,4 @@
-import { keyOf } from '../webview/lib/diff';
+import { keyOf } from './diff';
 
 /**
  * What differs between two versions of a value, small when little does. Unlike the changes in lib/diff.ts, which are for
