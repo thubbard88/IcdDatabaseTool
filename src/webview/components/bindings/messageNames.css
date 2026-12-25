@@ -1,0 +1,5 @@
+/* The names of one message, on the page of an installed LRU. */
+.bd-message { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-weight: 400; }
+/* Under its row of Sends: as wide as what is seen of the table, wherever that is scrolled to. */
+.bd-holds-names { container-type: inline-size; }
+.bd-holds-names .bd-message { position: sticky; left: 0; box-sizing: border-box; width: calc(100cqw - 24px); }

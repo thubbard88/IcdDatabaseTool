@@ -1,5 +1,6 @@
-import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BindingEffect, useNamesAfterEdit } from '../bindings/BindingEffect';
+import { MessageNames, NamesElsewhere } from '../bindings/MessageNames';
 import { editRecords } from '../../lib/editRecords';
 import { connectionsOf } from '../../lib/connections';
 import { publishOutput, setValue } from '../../lib/instances/installations';
@@ -75,7 +76,8 @@ export function Installation({ view, project, device, target, apart }: { view: I
           {upgrading && owner && <UpgradeReview view={view} interfaceId={owner.id} devices={[device]} onCancel={() => setUpgrading(false)} onDone={(text) => { setUpgrading(false); tell(text); }} />}
         </div>
       </Panel>
-      {/* Receives (T11) takes the place of Needs, and signal bindings (T12) go under each message of Sends and of Receives. */}
+      <NamesElsewhere device={name} />
+      {/* Receives (T11) takes the place of Needs, and shows MessageNames for each subscription. */}
       <Sends view={view} project={project} device={device} run={run} target={target} />
       <Needs view={view} project={project} device={device} run={run} />
     </>
@@ -122,7 +124,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
   const [setting, setSetting] = useState<string>();
   return (
     <Panel title="Sends">
-      <div ref={arrival} tabIndex={-1} className="scroll-x">
+      <div ref={arrival} tabIndex={-1} className="scroll-x bd-holds-names">
         <table className="t" aria-label="Sends" style={{ minWidth: 640 }}>
           <thead><tr><th scope="col">Message<Owner by="inherited" /></th><th scope="col">Packing<Owner by="inherited" /></th><th scope="col">Port<Owner by="installation" /></th><th scope="col">Bus<Owner by="installation" /></th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
           <tbody>
@@ -143,8 +145,10 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
               const bus = busOf(r);
               const from = r?.port === undefined ? undefined : ports.find((p) => p.id === r.port)?.name ?? r.port;
               const wired = bus ? ports.filter((p) => p.bus === bus.id).map((p) => p.name) : [];
+              const last = rows[i + 1]?.message !== m;
               return (
-                <tr key={r?.id ?? m.id}>
+                <Fragment key={r?.id ?? m.id}>
+                <tr>
                   <th scope="row">
                     {again ? <span className="sr-only">{what?.name}</span> : <><Go to="messages" param={m.id}>{what?.name ?? m.id}</Go> <span className="muted">{what?.label}</span></>}
                     <div className="mono muted">{r?.id ?? m.id}</div>
@@ -168,6 +172,8 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
                   ) : <td colSpan={5} className="warn">On no bus yet. <Go to="messages" param={m.id}>Put it on one</Go></td>}
                   <td><Receivers project={project} messageId={m.id} transmission={r} /></td>
                 </tr>
+                {last && <tr aria-label="Names in software"><td colSpan={7}><MessageNames device={deviceName(design, device)} messageId={m.id} what={what?.name ?? m.id} /></td></tr>}
+                </Fragment>
               );
             })}
           </tbody>
@@ -238,6 +244,7 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
 
 function Needs({ view, project, device, run }: PartProps) {
   const rows = neededOf(view.design, device);
+  const read = [...new Set(rows.flatMap((x) => x.sources.map((s) => s.messageId)))].flatMap((id) => messageOf(view.design, id) ?? []);
   return (
     <Panel title="Needs">
       <div className="scroll-x">
@@ -249,6 +256,11 @@ function Needs({ view, project, device, run }: PartProps) {
           </tbody>
         </table>
       </div>
+      {read.length > 0 && (
+        <div className="stack" style={{ marginTop: 12 }}>
+          {read.map((m) => <MessageNames key={m.id} device={deviceName(view.design, device)} messageId={m.id} what={messageLabel(view.design, m)} />)}
+        </div>
+      )}
     </Panel>
   );
 }
