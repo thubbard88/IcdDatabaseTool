@@ -1,4 +1,5 @@
 import type { Message, Project, Realization } from '../model/types';
+import { pathsByMessage } from './bindings/paths';
 import { pathsBetween } from './connections';
 import { editRecords } from './editRecords';
 import { availability, type Reason } from './eligibility';
@@ -7,6 +8,7 @@ import { subscriptionProblems, subscribe } from './instances/subscriptions';
 import type { InstanceDesign, InterfaceInput } from './instances/types';
 import { inputIsTaken } from './instances/values';
 import { busByName, deviceById, devicesWith, messageById, realizationsOf, roleOf, signalById } from './lookup';
+import type { Target } from './router';
 import { messageText } from './sources';
 
 /**
@@ -60,6 +62,13 @@ export function receiveRows(p: Project, device: string): ReceiveRow[] {
       };
     });
   });
+}
+
+/** The address of this row on End to end: the first signal of the message, along this path where there is one. */
+export function pathTarget(p: Project, device: string, row: ReceiveRow): Target {
+  const signal = row.message.signalIds[0];
+  const path = row.realization && pathsByMessage(p, device, signal, row.message.id).find((x) => x.transmission === row.realization!.id);
+  return { signal, message: row.message.id, receiver: device, frame: path?.frameId, port: path?.portName };
 }
 
 /** "frame 0x18F" or "5 words", and how often it is sent. */
