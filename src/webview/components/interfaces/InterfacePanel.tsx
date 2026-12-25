@@ -92,7 +92,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
         <table className="t ports" aria-label={`Interfaces of ${device.id}`} style={{ minWidth: 500 }}>
           <thead>
             <tr>
-              <th scope="col">Port</th><th scope="col">Protocol, direction, rates{owned && <Owner by="inherited" />}</th>
+              <th scope="col">Port{owned && <Owner by="inherited" />}</th><th scope="col">Protocol, direction, rates{owned && <Owner by="inherited" />}</th>
               <th scope="col">Wired to{owned && <Owner by="installation" />}</th><th scope="col">Connector{owned && <Owner by="installation" />}</th><th scope="col">Carries</th><th scope="col" style={{ width: '26%' }}>{owned ? 'State' : 'Definition'}</th>
             </tr>
           </thead>
@@ -108,7 +108,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
               const buses = project.buses.filter((b) => !protocol || portFits(b.protocol, e.type ?? { protocol }) || b.name === e.bus);
               return (
                 <tr key={e.index ?? `type-${e.portId}`} {...(e.name === linked ? { ref: portRow, className: 'selected', tabIndex: -1 } : {})}>
-                  <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}</th>
+                  <th scope="row">{e.name}{e.portId && e.portId !== e.name && <div className="mono muted">{e.portId}</div>}{owned && !e.type && <div><Owner by="installation" /></div>}</th>
                   <td>{protocol ?? none}{e.type?.variant && <div className="muted">{e.type.variant}</div>}
                     <div>{direction ?? <span className="muted">Direction not defined</span>}</div>
                     {e.type?.rates?.length ? <div>{ratesText(e.type.rates)}</div> : !(protocol && !carriesFrames({ protocol })) && <div className="muted">Rates not defined</div>}

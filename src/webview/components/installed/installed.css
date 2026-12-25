@@ -4,3 +4,4 @@
 .owner.installation { color: var(--text); border-style: dashed; }
 th > .owner { display: table; margin-top: 2px; }
 .pinned { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; font-size: 13px; }
+.field > .owner { align-self: flex-start; }

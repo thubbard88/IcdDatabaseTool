@@ -42,10 +42,34 @@ describe('the page of an installed LRU', () => {
     expect(text).toContain('ADAHRS-C and ADAHRS-R share this revision.');
     expect(screen.getByRole('link', { name: 'View description' }).getAttribute('href')).toMatch(/^#\/devices\?interface=.*&revision=/);
     const head = (t: string) => within(table(t)).getAllByRole('columnheader').map((x) => x.textContent);
-    expect(head('Interfaces of ADAHRS-L')).toContain('Protocol, direction, ratesInherited');
+    expect(head('Interfaces of ADAHRS-L')).toEqual(expect.arrayContaining(['PortInherited', 'Protocol, direction, ratesInherited', 'ConnectorInstallation only']));
     expect(head('Interfaces of ADAHRS-L')).toContain('Wired toInstallation only');
-    expect(head('Sends')).toEqual(expect.arrayContaining(['PackingInherited', 'PortInstallation only', 'BusInstallation only']));
+    expect(head('Sends')).toEqual(expect.arrayContaining(['MessageInherited', 'PackingInherited', 'PortInstallation only', 'BusInstallation only']));
     expect(within(table('Sends')).getAllByText('Configurable here').length).toBe(2);
+  });
+
+  it('marks Supplier and Hardware part by what the LRU type states', () => {
+    const owner = (label: RegExp) => screen.getByText(label, { selector: '.field > span' }).parentElement!.querySelector('.owner')!.textContent;
+    open(opened(installed()), 'ADAHRS-L');
+    // Its type states a manufacturer and a part number.
+    expect(owner(/^Supplier, from the LRU type$/)).toBe('Inherited');
+    expect(owner(/^Hardware part, from the LRU type$/)).toBe('Inherited');
+    for (const l of [/^Name$/, /^Title$/, /^Software part$/]) expect(owner(l)).toBe('Installation only');
+    cleanup();
+    // The type of the FCC states no manufacturer, so the supplier is entered on the LRU.
+    open(opened(installed()), 'FCC-A');
+    expect(owner(/^Supplier$/)).toBe('Installation only');
+    expect(owner(/^Hardware part, from the LRU type$/)).toBe('Inherited');
+  });
+
+  it('has the inherited labels in one line, and says the pin once', () => {
+    open(opened(installed()), 'ADAHRS-L');
+    expect(within(table('Sends')).getByRole('row', { name: /AirData/ }).textContent).toContain('0206, 0203, 0205, 0213, 0270 · inherited Specified');
+    expect(document.body.textContent!.match(/ADAHRS-C and ADAHRS-R share/g)).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Shared interface' })).toBeNull();
+    expect(screen.queryByText(/has the interface/)).toBeNull();
+    press('Take the description off ADAHRS-L');
+    expect(document.activeElement!.textContent).toContain('has no description any more');
   });
 
   it('reads Unconnected on a port that is not wired, and on no other', () => {
@@ -88,7 +112,7 @@ describe('the page of an installed LRU', () => {
     open(opened(p), 'ADAHRS-L');
     expect(within(table('Sends')).queryByRole('button', { name: /^Set values/ })).toBeNull();
     expect(within(table('Sends')).queryByText('Configurable here')).toBeNull();
-    expect(within(table('Sends')).getAllByText('Inherited').length).toBe(3);
+    expect(within(table('Sends')).getAllByText('Inherited').length).toBe(4);
   });
 
   it('of a project without descriptions keeps what it had, with nothing marked as inherited', () => {

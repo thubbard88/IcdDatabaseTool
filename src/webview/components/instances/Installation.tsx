@@ -1,9 +1,9 @@
-import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BindingEffect } from '../bindings/BindingEffect';
 import { editRecords } from '../../lib/editRecords';
 import { connectionsOf } from '../../lib/connections';
 import { publishOutput, setValue } from '../../lib/instances/installations';
-import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent } from '../../lib/instances/installed';
+import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent, type Shown } from '../../lib/instances/installed';
 import { inTurn } from '../../lib/instances/sharedEdit';
 import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
@@ -30,7 +30,7 @@ import { useChanged, useUnapplied } from '../Unapplied';
 type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
 /** One installed LRU that has an interface: which revision, what it sends, and what it needs. `project` is what the design comes to, for wiring and deliveries. */
-export function Installation({ view, project, device, target }: { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string; /** What a link to the LRU was about. */ target?: Target }) {
+export function Installation({ view, project, device, target, apart }: { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string; /** What a link to the LRU was about. */ target?: Target; /** What it shares with others and the way out, for this panel. */ apart?: ReactNode }) {
   const { design } = view;
   const [upgrading, setUpgrading] = useState(false);
   const [labelling, setLabelling] = useState(false);
@@ -59,7 +59,7 @@ export function Installation({ view, project, device, target }: { view: Instance
       >
         <div className="stack">
           <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
-          {!own && <p className="error">{name} has the interface revision {x.interfaceRevision}, which does not exist.</p>}
+          {!own && <p className="error">{name} has the description revision {x.interfaceRevision}, which does not exist.</p>}
           {own?.state === 'working' && <p className="secondary">{own.label} is a working revision. An edit of it changes every LRU that uses it.</p>}
           <div className="row">
             <span>{x.redundancy ? <>Redundancy group {x.redundancy.group}, channel {x.redundancy.channel}</> : <span className="muted">In no redundancy group</span>}</span>
@@ -68,6 +68,7 @@ export function Installation({ view, project, device, target }: { view: Instance
           </div>
           {labelling && <GroupForm key={name} device={x} onCancel={() => setLabelling(false)} onSet={(to) => { if (run((d) => setRedundancy(d, device, to), 'Group changed.')) setLabelling(false); }} />}
           <Problems title="Nothing was changed" problems={failed} />
+          {apart}
           {upgrading && owner && <UpgradeReview view={view} interfaceId={owner.id} devices={[device]} onCancel={() => setUpgrading(false)} onDone={(text) => { setUpgrading(false); tell(text); }} />}
         </div>
       </Panel>
@@ -120,9 +121,9 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
     <Panel title="Sends">
       <div ref={arrival} tabIndex={-1} className="scroll-x">
         <table className="t" aria-label="Sends" style={{ minWidth: 640 }}>
-          <thead><tr><th scope="col">Message</th><th scope="col">Packing<Owner by="inherited" /></th><th scope="col">Port<Owner by="installation" /></th><th scope="col">Bus<Owner by="installation" /></th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
+          <thead><tr><th scope="col">Message<Owner by="inherited" /></th><th scope="col">Packing<Owner by="inherited" /></th><th scope="col">Port<Owner by="installation" /></th><th scope="col">Bus<Owner by="installation" /></th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={7} className="muted">Its interface has no outputs.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={7} className="muted">Its description has no outputs.</td></tr>}
             {rows.map(({ message: m, output, transmission: r }: Sent, i) => {
               if (!m) {
                 const what = definitionRevision(design, output!.definition)?.name ?? output!.definition;
@@ -146,7 +147,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
                     <div className="mono muted">{r?.id ?? m.id}</div>
                     {r && !again && configurable(design, m).some((c) => c !== 'layout') && <button type="button" className="btn inst-small" aria-label={`Set values of ${what?.name}`} aria-expanded={setting === m.id} onClick={() => leaving(() => setSetting(setting === m.id ? undefined : m.id), 'installation')}>Set values</button>}
                     {!output && !again && (
-                      <div className="row"><span className="error">Not an output of its interface</span>
+                      <div className="row"><span className="error">Not an output of its description</span>
                         {free.filter((o) => o.definition === m.definition || design.definitions.some((x) => [o.definition, m.definition].every((y) => x.revisions.some((z) => z.id === y)))).map((o) => (
                           <button key={o.id} type="button" className="btn" title={o.id} onClick={() => run((d, newId) => publishOutput(d, device, o.id, newId, m.id), `${what?.name} is now the output ${o.id}.`)}>Make it the output {definitionRevision(design, o.definition)?.name} {definitionRevision(design, o.definition)?.label}</button>
                         ))}
@@ -195,10 +196,17 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
   const frameOf = (id: string) => r.frames.find((f) => f.id === id)!;
   const named = (id: string) => { const whole = effectiveFrame(design, r, frameOf(id)); return (whole && frameName(bus, whole)) || id; };
   const refused = values.some((v) => v.from === 'installation') && !allowed;
+  /** Addresses that are not set here stand in one line, as they tell their frames apart by themselves. */
+  const together = setting === 'address' ? values.filter((v) => v.from !== 'installation' && v.value !== undefined) : [];
+  const figureOf = (v: Shown) => sentFigure(design, r, frameOf(v.frames[0]), setting, bus);
   return (
     <>
-      {values.map((v) => {
-        const figure = sentFigure(design, r, frameOf(v.frames[0]), setting, bus);
+      {[...new Set(together.map((v) => figureOf(v).origin))].map((origin) => {
+        const same = together.filter((v) => figureOf(v).origin === origin);
+        return <div key={origin}><SourcedValue figure={{ ...figureOf(same[0]), text: same.map((v) => v.value).join(', ') }} mono /></div>;
+      })}
+      {values.filter((v) => !together.includes(v)).map((v) => {
+        const figure = figureOf(v);
         const specified = specifiedFigure(design, r, frameOf(v.frames[0]), setting, bus);
         return (
           <div key={v.frames[0]}>
@@ -231,9 +239,9 @@ function Needs({ view, project, device, run }: PartProps) {
     <Panel title="Needs">
       <div className="scroll-x">
         <table className="t" aria-label="Needs" style={{ minWidth: 560 }}>
-          <thead><tr><th scope="col">Input</th><th scope="col">Source</th><th scope="col">Delivery</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
+          <thead><tr><th scope="col">Input<Owner by="inherited" /></th><th scope="col">Source<Owner by="installation" /></th><th scope="col">Delivery</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={4} className="muted">Its interface has no inputs.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={4} className="muted">Its description has no inputs.</td></tr>}
             {rows.map((x) => <NeedRow key={x.input?.id ?? x.sources[0].id} view={view} project={project} device={device} run={run} need={x} />)}
           </tbody>
         </table>
@@ -269,7 +277,7 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
   const accepts = input?.accepts.map((id) => { const r = definitionRevision(design, id); return r ? `${r.name} ${r.label}` : id; });
   const first = (
     <th scope="row" rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>
-      {input ? <>{input.name} <span className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</span></> : <span className="error">Its interface has no input for this</span>}
+      {input ? <>{input.name} <span className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</span></> : <span className="error">Its description has no input for this</span>}
       {accepts && <div className="muted">Accepts {list(accepts) || 'nothing'}</div>}
     </th>
   );

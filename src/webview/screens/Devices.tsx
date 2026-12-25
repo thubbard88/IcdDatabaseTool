@@ -3,7 +3,7 @@ import { AddButtons } from '../components/AddButtons';
 import type { ScreenProps } from '../App';
 import { AddLru } from '../components/addLru/AddLru';
 import { Combine } from '../components/combine/Combine';
-import { WayBack } from '../components/combine/WayBack';
+import { WayBack, type WayBackSaid } from '../components/combine/WayBack';
 import { InstallLru } from '../components/installLru/InstallLru';
 import { DeviceCatalogue } from '../components/devices/DeviceCatalogue';
 import { Connections } from '../components/devices/Connections';
@@ -122,6 +122,8 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
   const rate = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<TypeDraft>();
+  /** What taking it apart from others did. Kept here, as the panel that offers it changes with it. */
+  const [apart, setApart] = useState<WayBackSaid>();
   const [asking, setAsking] = useState<'delete' | 'rename'>();
   const ask = (what: 'delete' | 'rename') => leaving(() => { onDone(undefined); setAsking(asking === what ? undefined : what); }, 'rename');
   useEffect(() => { if (target?.show === 'delete') setAsking('delete'); }, [target]);
@@ -196,8 +198,8 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
               onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
             />
             {draft && <OneTypePanel draft={draft} onClose={() => setDraft(undefined)} />}
-            {device.uid && <WayBack view={instances} device={device.uid} />}
-            {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} /> : <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
+            {!pinned && device.uid && <WayBack view={instances} device={device.uid} said={apart} onSaid={setApart} />}
+            {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} apart={<WayBack bare view={instances} device={device.uid!} said={apart} onSaid={setApart} />} /> : <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Edit in routing matrix</Go>}>
               {sent && <p style={{ marginBottom: 10, fontSize: 13 }}><Go to="devices" param={id}>Show those it receives too</Go></p>}
               <div ref={messages} tabIndex={-1} style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 640 }}>
@@ -239,7 +241,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
         }
         aside={
           <>
-            <IdentityPanel key={`identity-${id}`} device={device} note={pinned && <Owner by="installation" />} />
+            <IdentityPanel key={`identity-${id}`} device={device} owned={pinned} />
             <Panel title="Sampling" note={pinned && <Owner by="installation" />}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <label className="field">
