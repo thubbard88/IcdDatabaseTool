@@ -8,6 +8,7 @@ import { allTargets, isBuiltIn, BUILT_IN_TARGETS } from './data';
 import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from './edit';
 import { givenPortIds } from './fixPaths';
 import { pathsOfLru, pathsOfValue, placeRecords, type SignalPath, type ValuePaths } from './paths';
+import { nameWhere, pathText } from './pathText';
 import { convert, wrongUnit } from './resolve/convert';
 import { idOf } from './resolve/values';
 import { valueRows, type MappingField, type ValueRow } from './rows';
@@ -295,6 +296,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
   let aside = 0;
   const changeOf = (r: Row, fields: Changed): Change => ({
     row: r.row, lru: r.lru, signalId: r.signal.id, source: r.source || undefined, target: r.target.name!,
+    where: r.path ? pathText(p, r.path) : nameWhere(p, r.variable ?? r.bindings[0] ?? { device: r.lru, signalId: r.signal.id, ...r.place }),
     fields: r.place ? [{ field: 'frame', was: '', now: r.place.frameId ?? NOT_ASSIGNED }, ...fields] : fields,
   });
   for (const r of one) {

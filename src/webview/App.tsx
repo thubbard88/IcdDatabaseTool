@@ -24,11 +24,10 @@ import type { Project } from './model/types';
 import { Baselines } from './screens/Baselines';
 import { Philosophy } from './screens/Philosophy';
 import { Requirements } from './screens/Requirements';
-import { Buses } from './screens/Buses';
+import { Connections } from './screens/Connections';
 import { Changes } from './screens/Changes';
 import { Checks } from './screens/Checks';
 import { Code } from './screens/Code';
-import { Connectors } from './screens/Connectors';
 import { Descriptions } from './screens/Descriptions';
 import { Devices } from './screens/Devices';
 import { Health } from './screens/Health';
@@ -51,8 +50,8 @@ export interface ScreenProps {
 }
 
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
-  philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Buses, discretes: Io, analog: Io,
-  connectors: Connectors, descriptions: Descriptions, topology: Topology, routing: Routing, timing: Timing, software: Software,
+  philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Connections, discretes: Io, analog: Io,
+  connectors: Connections, descriptions: Descriptions, topology: Topology, routing: Routing, timing: Timing, software: Software,
   code: Code, health: Health, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };
 

@@ -12,6 +12,8 @@ import { csvFiles, sheetsOf, template, xlsxFile } from '../src/webview/lib/sheet
 import { NOT_SUBSCRIBED, withoutUnavailable } from '../src/webview/lib/subscribeGuard';
 import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
+import { designOf } from '../src/storage/migrate';
+import { stored } from '../src/storage/names';
 import type { Project } from '../src/webview/model/types';
 import { storeProblems } from '../src/storage/storable';
 import { csvOf, legacyUses, plan, planCsv, sheetBytes, utf8 } from './sheetFixture';
@@ -344,4 +346,14 @@ describe('a large file', () => {
     // Generous, for a slow machine in CI. Locally it is a few seconds.
     expect(took).toBeLessThan(30_000);
   }, 120_000);
+});
+
+it('changes nothing with its own export of a fixed boolean that has no range in words', async () => {
+  const base = sampleProject();
+  const signals = base.signals.map((s) => (s.type === 'bool' ? (({ range: _range, ...rest }) => rest)(s) : s));
+  const bare = { ...base, signals };
+  const p = { ...bare, committed: designOf(stored(bare)) };
+  const got = plan(p, await book(p));
+  expect(got.conflicts).toEqual([]);
+  expect(got.project.signals).toEqual(p.signals);
 });

@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { CONTENT, toContent } from '../lib/content';
 import { Go, placeIn, type Route } from '../lib/router';
-import { ABOUT, groupOf, GROUPS, partOf, type ScreenGroup } from '../lib/screens';
+import { ABOUT, groupOf, GROUPS, partOf, shownAs, type ScreenGroup } from '../lib/screens';
 import { useProject } from '../model/store';
 import { Counts } from './Counts';
 import { FindBox } from './FindBox';
@@ -30,7 +30,7 @@ export function Header({ route }: { route: Route }) {
       </div>
       <div className="header-row">
         <nav aria-label="Screens">
-          {group.screens.map((s) => <Go key={s.id} to={s.id} aria-current={s.id === route.screen && !part ? 'page' : undefined}>{s.label}</Go>)}
+          {group.screens.map((s) => <Go key={s.id} to={s.id} aria-current={s.id === shownAs(route.screen) && !part ? 'page' : undefined}>{s.label}</Go>)}
           {group.parts?.map((x) => <Go key={x.show} to={x.screen} target={{ show: x.show }} className={group.screens.length ? 'part' : undefined} aria-current={x === part ? 'page' : undefined}>{x.label}</Go>)}
         </nav>
         <Stopped what="The number of problems" of={[project]} instead={<Go to="checks">Checks</Go>}><Counts /></Stopped>

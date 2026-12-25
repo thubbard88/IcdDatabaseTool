@@ -1,4 +1,5 @@
 import { bindingEffect } from './bindings/follow';
+import { nameWhere } from './bindings/pathText';
 import { freeCode } from '../../storage/requirementCodes';
 import type { Device, DeviceType, Port, PortType, Project } from '../model/types';
 import { copyOf, hasRates, keyed, NEW_TYPE, portProblems, typeOfDraft, typeProblemsOf, type LruDraft } from './addLru';
@@ -149,7 +150,7 @@ export interface Inventory {
   connections: Connection[];
   free: string[];
   messages: DeviceMessage[];
-  mappings: { signal: string; variable: string; requirement: string }[];
+  mappings: { signal: string; variable: string; requirement: string; where?: string }[];
   /** Requirements that its messages and its software mappings name. */
   requirements: string[];
   discretes: string[];
@@ -164,7 +165,7 @@ export function inventoryOf(p: Project, device: Device): Inventory {
   const mine = p.mappings.filter((m) => m.device === device.id);
   return {
     connections: connectionsOf(p, device), free: endpointsOf(p, device).filter((e) => !e.bus).map((e) => e.name), messages,
-    mappings: mine.map((m) => ({ signal: signalById(p, m.signalId)?.name ?? m.signalId, variable: m.variable, requirement: m.requirement })),
+    mappings: mine.map((m) => ({ signal: signalById(p, m.signalId)?.name ?? m.signalId, variable: m.variable, requirement: m.requirement, where: nameWhere(p, m) })),
     requirements: unique([...messages.flatMap((m) => m.message.requirements.map((r) => r.id)), ...mine.map((m) => m.requirement)].filter(Boolean)),
     discretes: p.discreteLinks.filter((l) => l.from === device.id || l.to === device.id).flatMap((l) => l.discretes.map((x) => `${x.name} on ${l.bus}`)),
     channels: analogItems(p).filter(({ channel: c }) => c.source.device === device.id || c.receivers.some((e) => e.device === device.id)).map((x) => `${x.signal?.name ?? x.channel.signalId} on ${x.realization.bus}`),

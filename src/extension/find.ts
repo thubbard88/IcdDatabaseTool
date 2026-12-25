@@ -195,8 +195,8 @@ export class Find {
     const unsure = loads.filter((x) => !x.load.over && (x.load.unassessed || x.load.understated)).length;
     const doubt = unsure ? ` The load of ${plural(unsure, 'other bus', 'other buses')} is not fully known.` : '';
     if (!over.length) {
-      if (!loads.length) return this.offer('There are no buses with a load in this project yet.', 'Open Buses', { screen: 'buses' });
-      return this.offer(unsure ? `No bus is known to be over its load limit, but the load of ${unsure} of ${loads.length} is not fully known.` : 'No bus is over its load limit.', 'Open Buses', { screen: 'buses' });
+      if (!loads.length) return this.offer('There are no buses with a load in this project yet.', 'Open Connections', { screen: 'buses' });
+      return this.offer(unsure ? `No bus is known to be over its load limit, but the load of ${unsure} of ${loads.length} is not fully known.` : 'No bus is over its load limit.', 'Open Connections', { screen: 'buses' });
     }
     await this.choose(`${plural(over.length, 'overloaded bus', 'overloaded buses')}.${doubt}`, 'Bus to open', asked,
       over.map(({ bus, load }) => ({ label: bus.name, description: `${load.text}, over ${limitText(bus, load)}`, detail: bus.kind, icon: 'warning', value: `bus:${bus.id}` })), (e) => e.place);

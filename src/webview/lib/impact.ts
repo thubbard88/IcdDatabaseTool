@@ -156,8 +156,11 @@ function touches(c: Change, item: ChangedItem, r: ImpactPath, versions: Project[
     case 'roles': return r.messageId === item.id && (c.path.length < 3 || c.path[2] === r.device);
     case 'realizations': return r.realizationId === item.id;
     case 'mappings': {
-      const { device, signalId: signal, source } = partsOfVariable(item.id);
+      const { device, signalId: signal, source, frame, port } = partsOfVariable(item.id);
       if (device !== r.device || signal !== r.signalId) return false;
+      // One that says its path counts for that path, and for no other transmission.
+      if (frame !== undefined && !versions.some((p) => withBusTypes(p.busTypes, () => pathsByMessage(p, r.device, r.signalId, r.messageId))
+        .some((x) => x.transmission === r.realizationId && x.frameId === frame && (x.port ?? '') === (port ?? '')))) return false;
       // One for a source counts for the message that comes from there.
       const from = source === undefined ? [] : versions.flatMap((p) => p.records?.subscriptions.filter((s) => s.id === source).map((s) => s.messageId) ?? []);
       return !from.length || from.includes(r.messageId);
@@ -212,7 +215,9 @@ export function impactOf(p: Project, changed: ChangedItem[], before: Design = p.
       const base = (b ?? a)!;
       const mine = item.changes.filter((c) => touches(c, item, base, versions));
       const prior = rows.get(key);
-      const natures = [...new Set([...(prior?.natures ?? []), ...mine.map(natureOf)])];
+      // A path can get or lose a variable by a change to the record of another, which says that one's path.
+      const software: Nature[] = a && b && (a.variable !== b.variable || a.requirement !== b.requirement) ? ['Software'] : [];
+      const natures = [...new Set([...(prior?.natures ?? []), ...mine.map(natureOf), ...software])];
       const unknown = !base.bus ? 'No bus joins this LRU to the message, so its route is not known.' : !base.variable ? 'Not mapped to software, so what uses it is not known.' : base.halfMapped ? 'Not mapped to software on every path, so what uses it is not known.' : undefined;
       const documentation = natures.length > 0 && natures.every((n) => n === 'Documentation');
       const work = route !== 'Retained' || (natures.length > 0 && !documentation);

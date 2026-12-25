@@ -335,7 +335,7 @@ describe('three sources to one FCC', () => {
     const q = airData({ sources: 2, mappings: [{ device: 'FCC-A', signalId: CAS, variable: 'adc.cas', type: 'float32', requirement: '' }] });
     const r = run(q, data({ [FCCA]: FSW }));
     expect(of(r, 'path-not-assigned').map((x) => [x.level, x.frame])).toEqual([['error', 'ICD-PHY-0001-F1'], ['error', 'ICD-PHY-0002-F1']]);
-    expect(of(r, 'path-not-assigned')[0].message).toContain('adc.cas of Flight software is not assigned to a path: ICD-PHY-0001-F1 on CAN-A at CAN1 or ICD-PHY-0002-F1 on CAN-A at CAN1. Assign it.');
+    expect(of(r, 'path-not-assigned')[0].message).toContain('adc.cas of Flight software is not assigned to a path, and could be for ICD-PHY-0001-F1 on CAN-A at CAN1 or ICD-PHY-0002-F1 on CAN-A at CAN1. Assign it.');
     expect(r.variables.filter((v) => v.path === 'adc.cas')).toEqual([]);
   });
   it('nor where one LRU sends it in two messages', () => {

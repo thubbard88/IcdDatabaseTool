@@ -135,7 +135,8 @@ export function signals(pl: Planner) {
       const [min, max] = m ? [m[1], m[2]].map((x) => Number(x.replace('−', '-'))) : [];
       if (m && max > min) { next = { ...next, min, max }; r.details.push({ text: `Minimum ${min} and maximum ${max}, read from the range.` }); }
     }
-    if (!said('range') && (!was || was.range === undefined || was.range === rangeText(was))) { const text = rangeText(next); if (text !== undefined && text !== next.range) next = { ...next, range: text }; }
+    // One without a range in words gets one only where the file changes what that is made from: a file as it was exported changes nothing.
+    if (!said('range') && (!was || (was.range === undefined ? rangeText(next) !== rangeText(was) : was.range === rangeText(was)))) { const text = rangeText(next); if (text !== undefined && text !== next.range) next = { ...next, range: text }; }
     if (next.type !== was?.type && next.enumValues && next.type !== 'enum') { const { enumValues: _values, ...rest } = next; next = rest; }
 
     const spec = was ? SPEC.filter((k) => !same(was[k], next[k])) : [];
