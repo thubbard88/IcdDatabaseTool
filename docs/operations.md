@@ -181,27 +181,27 @@ If none of this helps: close the workbench, copy the whole folder with its `.icd
 
 ## Size and speed
 
-An invented project of 10,000 signals in 10,000 messages, 300 LRUs, 60 buses and 1,000 commits: 34 MB in 80,814 files. Each step was done 20 times on 24 December 2026, on GitHub's Linux computer (4 threads of an Intel Xeon 6975P-C, 15 GB, Node 24). The first number is the median, the second the time that 95 % kept to.
+An invented project of 10,000 signals in 10,000 messages, 300 LRUs, 60 buses and 1,000 commits: 34 MB in 81,112 files. Each step was done 20 times on 25 December 2026, on GitHub's Linux computer (4 threads of an Intel Xeon 6975P-C, 15 GB, Node 24). The first number is the median, the second the time that 95 % kept to. GitHub has slower computers too, which take up to 1.75 times as long.
 
 | | Median | 95 % within |
 |---|---|---|
-| Open a folder | 5.1 s | 5.2 s |
-| Save one edit to a folder | 4.4 s | 4.6 s |
-| Open from PostgreSQL 17 | 0.62 s | 0.65 s |
-| Save one edit to PostgreSQL 17 | 1.2 s | 1.2 s |
-| All checks | 0.69 s | 0.89 s |
-| Commit | 0.80 s | 0.91 s |
-| Check that the history explains the design | 6.9 s | 6.9 s |
-| Draft of all requirements | 0.62 s | 0.87 s |
-| Save while four save without a pause, folder | 11 s | 117 s |
-| Save while four save without a pause, PostgreSQL | 3.9 s | 47 s |
+| Open a folder | 1.4 s | 1.5 s |
+| Save one edit to a folder | 1.4 s | 1.5 s |
+| Open from PostgreSQL 17 | 0.56 s | 0.61 s |
+| Save one edit to PostgreSQL 17 | 0.89 s | 0.95 s |
+| All checks | 0.88 s | 1.2 s |
+| Commit | 0.74 s | 0.76 s |
+| Check that the history explains the design | 2.1 s | 2.2 s |
+| Draft of all requirements | 0.75 s | 1.1 s |
+| Save while four save at the same moment, folder | 18 s | 28 s |
+| Save while four save at the same moment, PostgreSQL | 8.2 s | 12 s |
 
 A folder of this size was much faster up to version 0.0.23, which kept everything in 11 files: 0.4 s to open and 0.6 s to save. Most of the time goes into looking at the many files, so a smaller project is not affected as much: one with 6,500 files opened in 0.8 to 1.5 s and saved in 0.5 to 0.7 s on an Apple M4 Pro. A project that is too slow in a folder is faster in PostgreSQL.
 
-The open project took 22 MB of memory, and the program that measured used 2.8 GB at its highest.
+The open project took 27 MB of memory, and the program that measured used 3.8 GB at its highest.
 
-When several people save at the very same moment, one is let through and the others start again on what that one saved. No edit was lost, but one of four that do nothing but save can wait two minutes at this size. For a folder the workbench gives up after 2 seconds with "Another program is saving to this folder"; the measurement waited longer.
+When several people save at the very same moment, one is let through and the others start again on what that one saved. No edit was lost, but the last of four can wait half a minute at this size, all in one process. For a folder the workbench gives up after 2 seconds with "Another program is saving to this folder"; the measurement waited longer.
 
 This is storage and calculation only. The time the screens need to draw, the network between a computer and its database, and projects larger than this were not measured.
 
-`npm run benchmark` repeats it. CI does so for each change, and fails when a step takes longer than its limit in `scripts/benchmark.limits.json`. The three steps with a folder are over their limits now.
+`npm run benchmark` repeats it. CI does so for each change, and fails when a step takes longer than its limit in `scripts/benchmark.limits.json`. On the slowest of GitHub's computers, opening a folder can be over its limit.
