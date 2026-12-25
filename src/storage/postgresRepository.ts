@@ -98,7 +98,8 @@ async function needTables(c: Connection): Promise<void> {
 /** Runs work in a transaction that is undone as a whole when any of it fails. */
 async function transaction<T>(c: Connection, mode: string, work: () => Promise<T>): Promise<T> {
   // Someone who stops half way, or goes to sleep, does not keep the others out for long.
-  await c.query(`begin ${mode}; set local lock_timeout = '10s'; set local idle_in_transaction_session_timeout = '60s'`);
+  // The path is that of the connection (postgresDriver.ts) once more, whatever was set on it since.
+  await c.query(`begin ${mode}; set local search_path = pg_catalog, pg_temp; set local lock_timeout = '10s'; set local idle_in_transaction_session_timeout = '60s'`);
   let result: T;
   try {
     result = await work();

@@ -57,19 +57,45 @@ const ROW_READS = `icd_governed.readable(case t.form when 'map' then json_build_
 const INTEGRATION_READS = `case x.kind
         when 'format' then coalesce(x.data ->> 'format' ~ '^[1-9][0-9]{0,8}$' and json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::integer <= ${INTEGRATION_FORMAT}, false)
         else known -> 'integration' -> x.kind is null or x.data ->> 'id' is not distinct from x.id and icd_governed.readable(x.data, known -> 'integration' -> x.kind) end`;
+/**
+ * How a script for an administrator begins. Whoever made the tables may have left something in the database that runs as soon as an
+ * administrator names it, so names of the server are looked for in the server alone, and nothing is read or called before it is known
+ * whose it is. A policy of somebody else is an error and is not asked.
+ */
+export const BEGIN = `begin isolation level read committed;
+set local search_path = pg_catalog, pg_temp;
+set local row_security = off;`;
+/** The first line of such a script, before any name in it: the encoding is that of the file, whatever the console has. */
+export const ENCODING = `set client_encoding = 'UTF8';`;
+/** In a \`do\` block, with \`bad text\` declared: whoever belongs to icd_owner could have put anything where only the protection should be. */
+export const LOOK_AT_MEMBERS = `select string_agg(r.rolname, ', ' order by r.rolname) into bad from pg_catalog.pg_roles r
+    where not r.rolsuper and r.rolname not in ('icd_owner', current_user) and to_regrole('icd_owner') is not null and pg_has_role(r.oid, to_regrole('icd_owner')::oid, 'member');
+  if bad is not null then raise exception 'These accounts belong to icd_owner, and so could have changed all that the protection rests on: %. If that is another administrator, run this with that account. If not, the role was made or given by somebody who must not, and nothing that belongs to it can be trusted. Nothing was changed.', bad; end if;`;
+/** The same: whether the protection that is there, and the tables, are out of reach of everybody else. Looks at the catalogs of the server only. */
+export const LOOK_AT_OWNERS = `select format('%s belongs to %s', x.name, pg_get_userbyid(x.owner)) into bad from (
+      select 'the schema ' || nspname as name, nspowner as owner from pg_catalog.pg_namespace where nspname in ('icd_workbench', 'icd_governed')
+      union all select c.oid::regclass::text, c.relowner from pg_catalog.pg_class c where c.relnamespace in (to_regnamespace('icd_workbench'), to_regnamespace('icd_governed'))
+      union all select f.oid::regprocedure::text, f.proowner from pg_catalog.pg_proc f where f.pronamespace in (to_regnamespace('icd_workbench'), to_regnamespace('icd_governed'))) x
+    where pg_get_userbyid(x.owner) <> 'icd_owner' order by x.name not like 'the schema %', x.name limit 1;
+  if bad is not null then raise exception 'There is a schema icd_governed, but % instead of icd_owner. So this is not the protection as ICD Workbench makes it. Nothing in it was run. Find out who made it. Nothing was changed.', bad; end if;`;
+/** All that the tables of today consist of, to hold on to by name. */
+const HELD = ['meta', 'projects', 'project_parts', ...Object.values(TABLES).map((t) => t.table), 'integration_records', 'message_signals', 'routing', 'ports', 'frames', 'frame_fields', 'published_messages'].map((t) => `${SCHEMA}.${t}`).join(', ');
 /** What a refusal is called within the functions. */
 const REFUSED = 'ICD01';
 
 /** Form 1. As with the tables (postgresTables.ts), a form that a database holds already is never edited: the next one is one more entry below. */
-const FORM_1 = String.raw`-- Before anything is changed: whether this can be done here.
+const FORM_1 = String.raw`-- Before anything is changed: whether this can be done here. Until the tables were looked at further down, nothing in them is read, and
+-- nothing that somebody else made is called: whoever made them may have left something that runs with the rights of whoever reads.
 do $$
 declare
   x record;
+  bad text;
 begin
+  -- With an older view of the data than the locks give, something put in meanwhile would not be seen.
+  if current_setting('transaction_isolation') <> 'read committed' then raise exception 'Run this in a transaction with the isolation level "read committed". Nothing was changed.'; end if;
   if current_setting('server_version_num')::integer < 160000 then raise exception 'Governed projects need PostgreSQL 16 or newer. Nothing was changed.'; end if;
   if to_regclass('icd_workbench.meta') is null then raise exception 'This database has no tables for ICD Workbench. Nothing was changed.'; end if;
   if to_regclass('icd_workbench.integration_records') is null then raise exception 'The tables of ICD Workbench are of an older form. Bring them up to date first, with "ICD Workbench: Connect to Database". Nothing was changed.'; end if;
-  if (select format from icd_workbench.meta) <> ${TABLES_FORMAT} then raise exception 'This script is for form ${TABLES_FORMAT} of the tables of ICD Workbench, and these have another. Nothing was changed.'; end if;
   if current_setting('server_encoding') <> 'UTF8' then raise exception 'Governed projects need a database with the encoding UTF8. Nothing was changed.'; end if;
   if to_regnamespace('icd_expected') is not null then raise exception 'There is a schema icd_expected, which this script makes for a moment. Rename or remove that one first. Nothing was changed.'; end if;
   if to_regnamespace('icd_governed') is not null then raise exception 'This database has the protection already. Nothing was changed.'; end if;
@@ -81,21 +107,63 @@ begin
   if not exists (select from pg_catalog.pg_roles where rolname = 'icd_readers') then create role icd_readers nologin; end if;
   grant icd_readers to icd_members;
   if exists (select from pg_catalog.pg_roles where rolname = 'icd_owner' and (rolcanlogin or rolsuper or rolbypassrls or rolcreaterole)) then raise exception 'The role icd_owner can sign in, or has rights it must not have. Nothing was changed.'; end if;
+  ${LOOK_AT_MEMBERS}
   -- An administrator who is not a superuser can hand tables only to a role they belong to.
   if not (select rolsuper from pg_catalog.pg_roles where rolname = current_user) then execute format('grant icd_owner to %I with inherit true, set true', current_user); end if;
-  -- From here on nobody changes them, so that what is looked at below is what is protected.
-  for x in select c.oid::regclass as name from pg_catalog.pg_class c where c.relnamespace = 'icd_workbench'::regnamespace and c.relkind = 'r' order by c.relname loop
-    execute format('lock table %s in access exclusive mode', x.name);
-  end loop;
   -- The accounts that made the tables lose them below. They go on working as members.
   for x in select distinct r.rolname as name from pg_catalog.pg_class c join pg_catalog.pg_roles r on r.oid = c.relowner
     where c.relnamespace = 'icd_workbench'::regnamespace and not r.rolsuper and r.rolname not in ('icd_owner', current_user) loop
     execute format('grant icd_members to %I', x.name);
   end loop;
+  -- From here on nobody changes them, so that what is looked at below is what is protected. The schema first: whoever owns it could call
+  -- it something else at any moment, and put one of their own in its place.
+  alter schema icd_workbench owner to icd_owner;
+  begin
+    lock table ${HELD} in access exclusive mode;
+  exception when undefined_table or wrong_object_type then raise exception 'The tables are not as ICD Workbench makes them: %. Nothing was changed.', sqlerrm;
+  end;
 end $$;
 
 -- A schema of its own: "grant ... on all tables in schema icd_workbench" must not reach it.
 create schema icd_governed;
+
+-- What the tables of a schema are made of, a line for each thing. Whoever owned them may have left something on them that runs with the
+-- rights of the owner, shows rows of their own, or stops a change: so everything counts that is not part of ICD Workbench.
+create function icd_governed.structure(space text) returns setof text
+language sql stable security definer set search_path = pg_catalog, pg_temp set quote_all_identifiers = off as $$
+  with n as (select oid from pg_catalog.pg_namespace where nspname = space), c as (select * from pg_catalog.pg_class where relnamespace in (select oid from n)),
+  lines as (
+    select format('relation %s of kind %s %s %s %s', relname, relkind, relpersistence, relreplident, (select amname from pg_catalog.pg_am a where a.oid = relam)) || case when relforcerowsecurity then ', row security forced' else '' end || case when relispartition then ', a partition' else '' end as x from c
+    union all select format('column %s.%s %s %s%s%s %s %s', c.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attidentity, a.attgenerated, a.attcollation::regcollation, pg_get_expr(d.adbin, d.adrelid))
+      from c join pg_catalog.pg_attribute a on a.attrelid = c.oid left join pg_catalog.pg_attrdef d on d.adrelid = c.oid and d.adnum = a.attnum where c.relkind <> 'i' and a.attnum > 0 and not a.attisdropped
+    -- On either side: a key of another table can keep rows here from being removed. Those of the protection itself are left out.
+    union all select format('constraint %s of %s: %s', k.conname, k.conrelid::regclass, pg_get_constraintdef(k.oid)) from pg_catalog.pg_constraint k join pg_catalog.pg_class r on r.oid = k.conrelid
+      where (k.conrelid in (select oid from c) or k.confrelid in (select oid from c)) and k.contype <> 'n' and (r.relnamespace in (select oid from n) or r.relnamespace is distinct from to_regnamespace('icd_governed'))
+    union all select format('index %s %s', pg_get_indexdef(i.indexrelid), i.indisvalid) from pg_catalog.pg_index i where i.indrelid in (select oid from c)
+    union all select format('table %s that inherits from %s', i.inhrelid::regclass, i.inhparent::regclass) from pg_catalog.pg_inherits i where i.inhrelid in (select oid from c) or i.inhparent in (select oid from c)
+    union all select format('statistics %s', x.stxname) from pg_catalog.pg_statistic_ext x where x.stxrelid in (select oid from c)
+    union all select format('rule %s of %s', w.rulename, w.ev_class::regclass) from pg_catalog.pg_rewrite w where w.ev_class in (select oid from c) and w.rulename <> '_RETURN'
+    union all select format('view %s: %s', c.relname, pg_get_viewdef(c.oid)) from c where c.relkind in ('v', 'm')
+    union all select format('publication %s', b.pubname) from pg_catalog.pg_publication b where b.oid in (select prpubid from pg_catalog.pg_publication_rel where prrelid in (select oid from c) union select pnpubid from pg_catalog.pg_publication_namespace where pnnspid in (select oid from n))
+    union all select format('function %s', f.oid::regprocedure) from pg_catalog.pg_proc f where f.pronamespace in (select oid from n)
+    union all select format('type %s', y.typname) from pg_catalog.pg_type y where y.typnamespace in (select oid from n) and y.typrelid = 0 and y.typcategory <> 'A'
+    union all select format('operator %s', o.oid::regoperator) from pg_catalog.pg_operator o where o.oprnamespace in (select oid from n)
+    union all select format('operator class %s', o.opcname) from pg_catalog.pg_opclass o where o.opcnamespace in (select oid from n)
+    union all select format('collation %s', o.collname) from pg_catalog.pg_collation o where o.collnamespace in (select oid from n))
+  select replace(x, 'icd_expected', 'icd_workbench') from lines
+$$;
+
+-- The tables as ICD Workbench makes them, in a schema that is there for a moment, to compare with.
+${REFERENCE}
+do $$
+declare
+  x text;
+begin
+  select coalesce('there is ' || a.x, 'missing is ' || b.x) into x from icd_governed.structure('icd_workbench') a (x) full join icd_governed.structure('icd_expected') b (x) using (x) where a.x is null or b.x is null order by a.x is null, 1 limit 1;
+  if x is not null then raise exception 'The tables are not as ICD Workbench makes them: %. Somebody has changed them, and that could lead past the protection, or they are of a newer form than ${TABLES_FORMAT}, which this script is for. Take the change back first. Nothing was changed.', x; end if;
+  if (select format from icd_workbench.meta) is distinct from ${TABLES_FORMAT} then raise exception 'This script is for form ${TABLES_FORMAT} of the tables of ICD Workbench, and these have another. Nothing was changed.'; end if;
+end $$;
+drop schema icd_expected cascade;
 
 -- One row: the form of this protection, numbered by itself, and what protect() left, to see whether that was changed since.
 create table icd_governed.meta (
@@ -434,32 +502,6 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
     and icd_governed.holds(p, e.login::name, (e.data ->> 'loginId')::oid, 'review', e.data ->> 'role')
     and (s.self_approval or not icd_governed.is_author(p, (e.data ->> 'loginId')::oid))
     and not exists (select from icd_governed.events r where r.project_id = p and r.action = 'revoke' and (r.data ->> 'approval')::bigint = e.number)
-$$;
-
--- What the tables of a schema are made of, a line for each thing. Whoever owned them may have left something on them that runs with the
--- rights of the owner, shows rows of their own, or stops a change: so everything counts that is not part of ICD Workbench.
-create function icd_governed.structure(space text) returns setof text
-language sql stable security definer set search_path = pg_catalog, pg_temp set quote_all_identifiers = off as $$
-  with n as (select oid from pg_catalog.pg_namespace where nspname = space), c as (select * from pg_catalog.pg_class where relnamespace in (select oid from n)),
-  lines as (
-    select format('relation %s of kind %s %s %s %s', relname, relkind, relpersistence, relreplident, (select amname from pg_catalog.pg_am a where a.oid = relam)) || case when relforcerowsecurity then ', row security forced' else '' end || case when relispartition then ', a partition' else '' end as x from c
-    union all select format('column %s.%s %s %s%s%s %s %s', c.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attidentity, a.attgenerated, a.attcollation::regcollation, pg_get_expr(d.adbin, d.adrelid))
-      from c join pg_catalog.pg_attribute a on a.attrelid = c.oid left join pg_catalog.pg_attrdef d on d.adrelid = c.oid and d.adnum = a.attnum where c.relkind <> 'i' and a.attnum > 0 and not a.attisdropped
-    -- On either side: a key of another table can keep rows here from being removed. Those of the protection itself are left out.
-    union all select format('constraint %s of %s: %s', k.conname, k.conrelid::regclass, pg_get_constraintdef(k.oid)) from pg_catalog.pg_constraint k join pg_catalog.pg_class r on r.oid = k.conrelid
-      where (k.conrelid in (select oid from c) or k.confrelid in (select oid from c)) and k.contype <> 'n' and (r.relnamespace in (select oid from n) or r.relnamespace is distinct from to_regnamespace('icd_governed'))
-    union all select format('index %s %s', pg_get_indexdef(i.indexrelid), i.indisvalid) from pg_catalog.pg_index i where i.indrelid in (select oid from c)
-    union all select format('table %s that inherits from %s', i.inhrelid::regclass, i.inhparent::regclass) from pg_catalog.pg_inherits i where i.inhrelid in (select oid from c) or i.inhparent in (select oid from c)
-    union all select format('statistics %s', x.stxname) from pg_catalog.pg_statistic_ext x where x.stxrelid in (select oid from c)
-    union all select format('rule %s of %s', w.rulename, w.ev_class::regclass) from pg_catalog.pg_rewrite w where w.ev_class in (select oid from c) and w.rulename <> '_RETURN'
-    union all select format('view %s: %s', c.relname, pg_get_viewdef(c.oid)) from c where c.relkind in ('v', 'm')
-    union all select format('publication %s', b.pubname) from pg_catalog.pg_publication b where b.oid in (select prpubid from pg_catalog.pg_publication_rel where prrelid in (select oid from c) union select pnpubid from pg_catalog.pg_publication_namespace where pnnspid in (select oid from n))
-    union all select format('function %s', f.oid::regprocedure) from pg_catalog.pg_proc f where f.pronamespace in (select oid from n)
-    union all select format('type %s', y.typname) from pg_catalog.pg_type y where y.typnamespace in (select oid from n) and y.typrelid = 0 and y.typcategory <> 'A'
-    union all select format('operator %s', o.oid::regoperator) from pg_catalog.pg_operator o where o.oprnamespace in (select oid from n)
-    union all select format('operator class %s', o.opcname) from pg_catalog.pg_opclass o where o.opcnamespace in (select oid from n)
-    union all select format('collation %s', o.collname) from pg_catalog.pg_collation o where o.collnamespace in (select oid from n))
-  select replace(x, 'icd_expected', 'icd_workbench') from lines
 $$;
 
 -- All that the protection rests on, as one sum: the tables, triggers, rules, policies and functions, and who may call them.
@@ -1040,17 +1082,6 @@ begin
   end loop;
 end $$;
 
--- The tables as ICD Workbench makes them, in a schema that is there for a moment, to compare with.
-${REFERENCE}
-do $$
-declare
-  x text;
-begin
-  select coalesce('there is ' || a.x, 'missing is ' || b.x) into x from icd_governed.structure('icd_workbench') a (x) full join icd_governed.structure('icd_expected') b (x) using (x) where a.x is null or b.x is null order by a.x is null, 1 limit 1;
-  if x is not null then raise exception 'The tables are not as ICD Workbench makes them: %. Somebody has changed them, and that could lead past the protection. Take it back first. Nothing was changed.', x; end if;
-end $$;
-drop schema icd_expected cascade;
-
 select icd_governed.protect();
 `;
 
@@ -1065,4 +1096,4 @@ export const GOVERNED_FROM = 1000;
 /** The same without its transaction, for a script that does more in one. */
 export const protectionForms = (): string => FORMS.join('\n');
 /** What an administrator runs, in one transaction, on a database whose tables are up to date. */
-export const protectionScript = (): string => `begin;\n\n${protectionForms()}\ncommit;\n`;
+export const protectionScript = (): string => `${ENCODING}\n${BEGIN}\n\n${protectionForms()}\ncommit;\n`;
