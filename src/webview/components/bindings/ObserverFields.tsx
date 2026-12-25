@@ -33,7 +33,7 @@ export function ObserverFields({ project: p, row, binding: b }: { project: Proje
           </select>
         </label>
       )}
-      <div className="bd-pair">
+      <div className={rate === undefined ? undefined : 'bd-pair'}>
         <label className="field">
           <span>Sampled</span>
           <select aria-label={`Sampled, of ${of}`} value={rate === undefined ? 'update' : 'rate'} onChange={(e) => set({ sample: e.target.value === 'update' ? 'update' : { rateHz: paths.length ? 10 : 1 } })}>
@@ -53,7 +53,7 @@ export function ObserverFields({ project: p, row, binding: b }: { project: Proje
           </label>
         )}
       </div>
-      <label className="row"><input type="checkbox" checked={!!b.optional} onChange={(e) => set({ optional: e.target.checked || undefined })} /> Optional: where it cannot be recorded, that is a warning</label>
+      <label className="row bd-optional"><input type="checkbox" checked={!!b.optional} onChange={(e) => set({ optional: e.target.checked || undefined })} /> Optional: where it cannot be recorded, that is a warning</label>
     </>
   );
 }

@@ -98,3 +98,4 @@
 .bd-alternates { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 20px; }
 .bd-alternates li > span { margin-right: 8px; overflow-wrap: anywhere; }
 .bd-names-of { grid-column: 1 / -1; flex-basis: 100%; }
+.bd-optional { flex-wrap: nowrap; align-items: flex-start; }
