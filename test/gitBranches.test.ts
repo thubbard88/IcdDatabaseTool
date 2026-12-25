@@ -288,7 +288,7 @@ describe('a branch from before the change of format', () => {
     expect(failed).toMatch(/changes\.json|not finished/);
     // Git keeps the deleted file when the other side changed it. With the rest settled it still opens nothing.
     git('checkout', '--ours', '--', 'project.json'); git('checkout', '--theirs', '--', 'changes.json');
-    expect((await open()).failed).toMatch(/^.*changes\.json is from before each commit had a file of its own.*git merge --abort.*open the older branch with this version and save it, then merge again/);
+    expect((await open()).failed).toMatch(/^.*changes\.json is from before each commit had a file of its own.*git merge --abort.*open the older branch with this version, change any value and change it back.*press Save, then merge again/);
     // As the message says.
     git('merge', '--abort'); git('checkout', '-q', 'old');
     await work('Ann', words(1, 'by Ann'));
