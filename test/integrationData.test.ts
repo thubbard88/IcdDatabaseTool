@@ -129,13 +129,13 @@ describe('in a folder', () => {
 
   it('leaves integration data of a newer format as it is, and opens the design', async () => {
     await save(full);
-    writeFileSync(join(dir, 'integration/integration.json'), '{ "format": 2 }\n');
+    writeFileSync(join(dir, 'integration/integration.json'), '{ "format": 3 }\n');
     const name = Object.keys(integrationFiles()).find((n) => n.includes('/bindings/'))!;
     // In a later format a file may look like anything.
     writeFileSync(join(dir, name), '<<<<<<< a form of later\nnot JSON');
     const before = integrationFiles();
     const got = await load();
-    expect(got.project.integrationNewer).toBe(2);
+    expect(got.project.integrationNewer).toBe(3);
     expect(got.project.signalBindings).toBeUndefined();
     expect(addBinding(got.project, { target: 'ICD-TGT-1', device: lru(base, 0), signalId: 's', path: 'p' }).refused).toMatch(/newer version/);
     await repo().save({ ...got.project, nextRelease: '9' }, got.revision);

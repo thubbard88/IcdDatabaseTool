@@ -1,6 +1,7 @@
 import { designRead } from '../../storage/records';
 import type { Design } from '../model/types';
-import { diff, type Change } from './diff';
+import { diff, PATH_FIELDS, type Change } from './diff';
+import { pathName } from './pathWords';
 import { FIELDS, wordsAlong, type Table } from './fieldWords';
 import type { DefinitionRevision, InstanceDesign, InterfaceRevision, PublishedMessage, Subscription, Transmission } from './instances/types';
 import { inputsOf } from './instances/values';
@@ -113,11 +114,27 @@ export function inWords(designs: InstanceDesign[]): (text: string) => string {
   return (text) => text.replace(/ICD-[A-Z]+-[\w.-]*\w/g, (id) => names().get(id) || id);
 }
 
+type Variable = InstanceDesign['mappings'][number];
+const withoutPath = (v: Variable) => Object.fromEntries(Object.entries(v).filter(([k]) => !(PATH_FIELDS as readonly string[]).includes(k)));
+/**
+ * A variable that only got its path, or that no longer has one: its path is a value of it like any other, and so is what
+ * else was changed at the same time. Undefined for any other change.
+ */
+function pathGiven([was, is]: Sides, c: Change): Told[] | undefined {
+  if (c.path[0] !== 'mappings') return undefined;
+  const row = (field: string, before: unknown, after: unknown, at?: string[]): Told => ({ collection: 'mappings', id: c.path[1], ...(at ? { at: [...c.path, ...at] } : { shared: true }), field, change: valued([...c.path, field], before, after), from: [c] });
+  if (c.path.length === 3 && c.path[2] === 'unassigned') return [row('path', c.before && 'Not assigned', c.after && 'Not assigned')];
+  if (c.path.length !== 2 || c.before === undefined || c.after === undefined) return undefined;
+  const [a, b] = [c.before, c.after] as Variable[];
+  const [from, to] = [pathName(designRead(was), a), pathName(designRead(is), b)];
+  return [...(from === to ? [] : [row('path', from, to)]), ...diff(withoutPath(a), withoutPath(b)).map((x) => row(x.path.join('.'), x.before, x.after, x.path))];
+}
+
 /** `also` holds what the changes name and neither side has, such as a signal that somebody else added. */
 export function told(before: InstanceDesign, after: InstanceDesign, changes: Change[], also: InstanceDesign[] = []): Told[] {
   const sides: Sides = [before, after];
   const kinds = new Set(changes.map((c) => c.path[0]));
-  if (!['definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'unplaced', 'roles'].some((k) => kinds.has(k))) return changes.map((c) => asIs(c));
+  if (!['definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'unplaced', 'roles'].some((k) => kinds.has(k))) return changes.flatMap((c) => pathGiven(sides, c) ?? [asIs(c)]);
   const [was, is] = both(sides, (d) => new Side(d));
   const pair = [was, is] as const;
   let known: Map<string, string> | undefined;
@@ -231,7 +248,6 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
     }
 
     // A variable under another source is another record. What it says beside that is told on its own.
-    type Variable = InstanceDesign['mappings'][number];
     const [left, came] = (['before', 'after'] as const).map((side) => rest.filter((c) => c.path[0] === 'mappings' && c.path.length === 2 && c[side] !== undefined && c[side === 'before' ? 'after' : 'before'] === undefined));
     const moved = left.flatMap((c) => {
       const x = c.before as Variable;
@@ -267,10 +283,10 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
     for (const v of moved) {
       const path = v.pair[1].path;
       const row = (field: string, before: unknown, after: unknown, at?: string[]) => take(v.pair, { collection: 'mappings', id: path[1], shared: true, field, ...(at ? { at: [...path, ...at] } : {}), change: valued([...path, field], before, after) });
-      if (!done.has(v.pair[0])) row('source', sourceOfVariable(was, v.was), sourceOfVariable(is, v.is));
-      const { subscriptionId: _a, ...a } = v.was;
-      const { subscriptionId: _b, ...b } = v.is;
-      for (const c of diff(a, b)) row(c.path.join('.'), c.before, c.after, c.path);
+      if (!done.has(v.pair[0]) && v.was.subscriptionId !== v.is.subscriptionId) row('source', sourceOfVariable(was, v.was), sourceOfVariable(is, v.is));
+      const [from, to] = [pathName(designRead(was.d), v.was), pathName(designRead(is.d), v.is)];
+      if (from !== to) row('path', from, to);
+      for (const c of diff(withoutPath(v.was), withoutPath(v.is))) row(c.path.join('.'), c.before, c.after, c.path);
     }
 
     for (const c of rest) {
@@ -337,7 +353,9 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
         take([c], { ...asIs(c), change: { ...c, ...valued(c.path, mine(c.before), mine(c.after)) } });
         continue;
       }
-      take([c], asIs(c));
+      const given = pathGiven(sides, c);
+      if (given) for (const { from, ...x } of given) take(from, x);
+      else take([c], asIs(c));
     }
     return out;
   }

@@ -3,7 +3,7 @@ import { keptDesign } from '../../storage/records';
 import type { Bus, Design, Project } from '../model/types';
 import { notRead, readChanges } from './readChanges';
 import { kindLabel, natureOf, shownId, type ChangedItem, type Nature } from './changes';
-import type { Change } from './diff';
+import { partsOfVariable, type Change } from './diff';
 import { busLoad } from './busLoad';
 import { pathsTo, sentBy } from './connections';
 import { frameName } from './frames';
@@ -133,7 +133,7 @@ function touches(c: Change, item: ChangedItem, r: ImpactPath, versions: Project[
     case 'roles': return r.messageId === item.id && (c.path.length < 3 || c.path[2] === r.device);
     case 'realizations': return r.realizationId === item.id;
     case 'mappings': {
-      const [device, signal, source] = item.id.split('|');
+      const { device, signalId: signal, source } = partsOfVariable(item.id);
       if (device !== r.device || signal !== r.signalId) return false;
       // One for a source counts for the message that comes from there.
       const from = source === undefined ? [] : versions.flatMap((p) => p.records?.subscriptions.filter((s) => s.id === source).map((s) => s.messageId) ?? []);

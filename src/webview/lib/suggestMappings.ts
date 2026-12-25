@@ -1,4 +1,5 @@
 import type { Project, Signal, SoftwareMapping } from '../model/types';
+import { pathOf } from './bindings/data';
 import { signalById } from './lookup';
 import { list, publishersOf, sourcesOf } from './routing';
 import { softwareFor, type SoftwareUse } from './signalCatalogue';
@@ -106,7 +107,7 @@ export function fillMappings(p: Project, signalIds: string[] = p.signals.map((s)
       if (!cur && !s.variable && !s.simulation) continue;
       if (cur?.variable === s.variable && cur.type === s.type && (cur.simulation ?? '') === s.simulation) continue;
       const source = s.subscriptionId ?? cur?.subscriptionId;
-      const next: SoftwareMapping = { device: s.device, signalId: id, variable: s.variable, type: s.type, ...(cur?.unit ? { unit: cur.unit } : {}), requirement: cur?.requirement ?? '', ...(s.simulation ? { simulation: s.simulation } : {}), ...(source === undefined ? {} : { subscriptionId: source }) };
+      const next: SoftwareMapping = { device: s.device, signalId: id, variable: s.variable, type: s.type, ...(cur?.unit ? { unit: cur.unit } : {}), requirement: cur?.requirement ?? '', ...(s.simulation ? { simulation: s.simulation } : {}), ...(source === undefined ? {} : { subscriptionId: source }), ...pathOf(cur) };
       if (cur) filled.set(cur, next);
       else added.push(next);
     }

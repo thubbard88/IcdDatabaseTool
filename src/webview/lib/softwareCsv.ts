@@ -5,7 +5,7 @@ import { withOwnMapping } from './bindings/ofSource';
 import { separatorOf } from './sheets/files';
 import { softwareFor } from './signalCatalogue';
 import { otherSources, subscriptionOf } from './sources';
-import { allTargets, BUILT_IN_TARGETS } from './bindings/data';
+import { allTargets, BUILT_IN_TARGETS, pathOf } from './bindings/data';
 
 /**
  * The CSV of earlier versions: one LRU's software mappings, keyed by signal ID, and no column `target`. Where the
@@ -134,7 +134,7 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
     applied++;
     // What the row takes the place of, also when an earlier row of the file put it there.
     const source = use.subscriptionId ?? use.mapping?.subscriptionId;
-    const mine = (m: SoftwareMapping) => m.device === device && m.signalId === signalId && (m.subscriptionId === source || m === use.mapping);
+    const mine = (m: SoftwareMapping) => m.device === device && m.signalId === signalId && (m === use.mapping || (m.subscriptionId === source && m.frameId === use.mapping?.frameId && m.port === use.mapping?.port));
     const had = mappings.find(mine);
     const next: SoftwareMapping = {
       device, signalId,
@@ -145,6 +145,7 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
     // This form of the file has no column for it.
     if (had?.unit) next.unit = had.unit;
     if (source !== undefined) next.subscriptionId = source;
+    Object.assign(next, pathOf(had));
     const empty = !next.variable && !next.type && !next.requirement && !next.simulation && !next.unit;
     // A row that says what is there writes nothing, so that the list stays as it is.
     const same = had ? !empty && mappings.filter(mine).length === 1 && FIELDS.every((f) => (had[f] ?? '') === (next[f] ?? '')) && had.subscriptionId === next.subscriptionId : empty;

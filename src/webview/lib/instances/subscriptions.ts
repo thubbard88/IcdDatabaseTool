@@ -48,7 +48,8 @@ export function nameSources(next: InstanceDesign, device: string, messageId: str
   const own = next.messages.filter((m) => m.publisher === device || m.publishersToSettle?.includes(device)).flatMap((m) => signalsOf(next, m.id));
   const mine = next.subscriptions.filter((s) => s.device === device);
   next.mappings = next.mappings.flatMap((x) => {
-    if (x.device !== device || x.subscriptionId !== undefined || !coming.includes(x.signalId) || own.includes(x.signalId)) return [x];
+    // One with a path and no source is for what the device sends, and stays so.
+    if (x.device !== device || x.subscriptionId !== undefined || x.frameId !== undefined || !coming.includes(x.signalId) || own.includes(x.signalId)) return [x];
     const named = new Set(next.mappings.flatMap((y) => (y.device === device && y.signalId === x.signalId && y.subscriptionId !== undefined ? [y.subscriptionId] : [])));
     const was = mine.filter((s) => signalsOf(next, s.messageId).includes(x.signalId) && !named.has(s.id));
     const definitions = was.map((s) => definitionOf(s.messageId));

@@ -2,8 +2,9 @@
 
 ## Not released yet
 
-- **The project folder has a new form, format 5: everybody has to update.** The first save asks, and writes nothing on no. Each LRU has a file of its own for its flight software variables, so two Git branches that add variables to different LRUs merge. Merge open branches first. Commits, releases and approvals stay as they are. Versions 0.0.27 and earlier refuse the folder and leave it alone. See [the data format](docs/data-format.md#version-5) (#293).
+- **The project folder has a new form, format 5: everybody has to update.** The first save asks, and writes nothing on no. Each LRU has a file of its own for its flight software variables, so two Git branches that add variables to different LRUs merge. Merge open branches first. Commits, releases and approvals stay as they are. Versions 0.0.28 and earlier refuse the folder and leave it alone. See [the data format](docs/data-format.md#version-5) (#293).
 - **A flight software variable can have a unit of its own**, such as m/s where the ICD says kt. The connection plan converts it, and the requirements, the CSV file and the exports for simulation and Simulink name it where it differs. A project in a database asks before the first one, and is then closed to older versions (#293).
+- **The data can say which physical path a name is for**: the frame, and the port where it is received. Two paths of one signal can so have a flight software variable and a signal binding each, and **Changes** says "Path: CAN-A 0x18F". Nothing is converted: data without a path stays as it is. Version 0.0.28 shows no targets once a signal binding has a path, and leaves the files alone (#276).
 
 ## 0.0.28
 

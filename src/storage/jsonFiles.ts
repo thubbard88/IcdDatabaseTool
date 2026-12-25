@@ -43,7 +43,7 @@ export const FILES: Record<string, string[]> = Object.fromEntries(LAYOUT.places.
  * 2: devices have a permanent ID, and everything refers to devices and buses by ID and no longer by name.
  * 3: a file for each commit and each release, and the committed design split like the working files. The records are as in 2.
  * 4: what a message is stands once, in a definition, and each LRU that sends it has an instance. A file for each of these records and for each device.
- * 5: a file of flight software variables for each LRU, and a variable can state a unit of its own. A version that does not know the unit would take the variable to be in the ICD unit.
+ * 5: a file of flight software variables for each LRU, and a variable can state a unit of its own, its physical path, or that it has none. A version that does not know the unit would take the variable to be in the ICD unit, and one that does not know paths would take two variables for one.
  */
 export const FORMAT = LAYOUT.format;
 const FORMAT_KEY = 'formatVersion';

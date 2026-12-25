@@ -160,7 +160,9 @@ The folder is made with the first record. When the last one is removed, `integra
 
 ## `integration/integration.json`
 
-`{ "format": 1 }`. The format of the folder `integration`, apart from that of the project.
+`{ "format": 1 }` or `{ "format": 2 }`. The format of the folder `integration`, apart from that of the project.
+
+It is 2 once a signal binding has `frameId`, `port`, `unassigned` or `discreteId`, and 1 until then. The save that writes the first of these raises it, also where the file is there with a 1. It never goes back. Bindings of format 1 stay as they are, and are read as before. Version 0.0.28 and earlier know 1: they open the design, show no targets, and leave the files of format 2 as they are.
 
 ## `integration/targets/`
 
@@ -203,8 +205,12 @@ What one target calls one value at one LRU.
 | `id` | text | yes | `ICD-BND-` and six digits. Stays when the binding moves to another value |
 | `target` | ID | yes | The folder the file is in. It is not written in the line |
 | `device` | ID | yes | The LRU |
-| `signalId` | ID | yes | |
+| `signalId` | ID | yes | Left out only where there is a `discreteId` |
 | `subscriptionId` | ID | no | Which source, for a received value. Absent for a sent one |
+| `frameId` | text | no | ID of the frame, such as `ICD-PHY-0301-F1`, or of the analog channel, such as `ICD-PHY-0308-A1`, on which the value goes over the wire. Absent where the name was entered before there were paths: it is then for the LRU, signal and source |
+| `port` | text | no | ID of the [port](#port) at which the LRU receives that frame, such as `P1`. Needed for a received value with a `frameId`, and absent for a sent one |
+| `unassigned` | `true` | no | In place of `frameId`: the name belongs to no path until a person gives it one |
+| `discreteId` | ID | no | A [discrete](#discretesjson), in place of `signalId`, `subscriptionId` and the path. Kept, and not shown yet |
 | `field` | `value` | no | |
 | `path` | text, not empty | yes | What the target calls the value, to the letter |
 | `type` | text | no | Such as `float32` |
@@ -216,7 +222,7 @@ What one target calls one value at one LRU.
 | `note` | text | no | |
 | `optional` | true or false | no | Its absence is a warning, not an error |
 | `point` | `variable` or `wire` | no | Of an observer, and needed there |
-| `via` | realization ID | no | The path it reads from, where there are several |
+| `via` | realization ID | no | The transmission it reads from, where there are several and it has no `frameId` |
 | `sample` | `"update"` or `{ "rateHz": n }` | no | Of an observer, and needed there |
 | `alternates` | list of text | no | Earlier names, in order |
 
@@ -1242,7 +1248,7 @@ One file for each device that has flight software variables, named by the ID of 
 ] }
 ```
 
-Each variable has a line, sorted by signal and source, so two people who add variables to one device seldom touch the same line. Two who add them to different devices touch different files.
+Each variable has a line, sorted by signal, source and path, so two people who add variables to one device seldom touch the same line. Two who add them to different devices touch different files.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -1250,7 +1256,7 @@ Each variable has a line, sorted by signal and source, so two people who add var
 | `mapping` | [software mapping](#software-mapping) | yes | The variable. Its `device` has to be the one the file is named after |
 | `changed` | [last change](#last-change) | no | Who changed it last, and when. Absent in `committed/` |
 
-A software mapping says where one device keeps one signal, and which of its software requirements covers it. There is at most one for a device and signal, or for each source of that signal.
+A software mapping says where one device keeps one signal, and which of its software requirements covers it. There is at most one for a device, signal, source and path.
 
 ### Software mapping
 
@@ -1263,7 +1269,10 @@ A software mapping says where one device keeps one signal, and which of its soft
 | `unit` | text | no | What the variable is in, such as `m/s`. Without one it is in the unit of the signal. It has to be one that the unit of the signal can be converted to |
 | `requirement` | text | yes | ID of the software requirement. Empty while there is none |
 | `simulation` | text | no | Name of the signal in the simulation that stands in for the variable |
-| `subscriptionId` | text | no | ID of the [subscription](#subscription) that the variable is for, where the device receives the signal from several LRUs |
+| `subscriptionId` | text | no | ID of the [subscription](#subscription) that the variable is for, where the device receives the signal from several LRUs, and wherever a received one has a `frameId` |
+| `frameId` | text | no | ID of the frame, such as `ICD-PHY-0301-F1`, or of the analog channel, such as `ICD-PHY-0308-A1`, on which the value goes over the wire. Absent where the variable was entered before there were paths: it is then for the LRU, signal and source |
+| `port` | text | no | ID of the [port](#port) at which the LRU receives that frame, such as `P1`. Needed for a received value with a `frameId`, and absent for a sent one |
+| `unassigned` | `true` | no | In place of `frameId`: the variable belongs to no path until a person gives it one |
 
 ## `discretes.json`
 
@@ -1561,16 +1570,17 @@ Version 0.0.15 and earlier do not look at the number. They open a folder of vers
 
 ### Version 5
 
-Up to version 4 the flight software variables of all devices were one list, `software.json`, and who last changed one was in `people.json`. Two branches that each added a variable could stop Git at both. Now each device has a file of its own in [`software/`](#software), also in `committed/`, with who changed a variable beside it. And a variable can have a `unit`, which an older version would drop.
+Up to version 4 the flight software variables of all devices were one list, `software.json`, and who last changed one was in `people.json`. Two branches that each added a variable could stop Git at both. Now each device has a file of its own in [`software/`](#software), also in `committed/`, with who changed a variable beside it. And a variable can have a `unit`, a physical path (`frameId` and `port`), or the mark `unassigned`, which an older version would drop.
 
 - **Everybody who works on a project has to update at the same time.** Versions 0.0.24 to 0.0.28 refuse a folder of version 5, say that a newer version wrote it, and leave it alone. A folder of any earlier version goes to version 5 in one save, after one question. On no, nothing is written and the edits stay in the window.
 - **Merge open Git branches first, then convert.** What happens with a branch still in version 4 that is merged later depends on whether it changed a variable:
   - It changed none: it merges as any other branch.
   - It did: Git stops, because `software.json` or `committed/software.json` was changed on one side and is gone on the other. If that file is kept, the workbench does not open the folder, and names the file. Undo the merge (`git merge --abort`), open the older branch with this version and save it, then merge again. Git then stops at the files in `software/` and `committed/software/` that differ, at the lines that differ, as neither branch had them from the other. Never settle it with `git rm software.json`: what the branch changed is in no other file.
+- No variable gets a path by the conversion. One without a path is read as before.
 - Nothing is a change to the design. The variables keep their order, so the checksum of the design is the same and approvals stand. Commits, releases and approvals are not written again, and verify as before. `format` in a commit or release stays 4, as the records in them have the same form.
 - Few files change: those of the variables, `people.json` and `project.json`. An interrupted conversion is finished, or taken back, by the next opening.
 - Unsaved edits that the editor kept from before the conversion can still be restored.
-- In a [database](database.md#units-of-flight-software-variables) nothing moves. Each variable had a row of its own before.
+- In a [database](database.md#units-and-paths-of-flight-software-variables) nothing moves. Each variable had a row of its own before.
 
 ### Version 4
 

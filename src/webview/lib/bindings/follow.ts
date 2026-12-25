@@ -4,7 +4,7 @@ import type { Project, SignalBinding } from '../../model/types';
 import type { Subscription } from '../instances/types';
 import { once } from '../once';
 import { plural } from '../routing';
-import { allTargets, tidied } from './data';
+import { allTargets, ofSignals, tidied } from './data';
 import { viaGone } from './observed';
 import { keyOf as valueKey, valuesOfDevice } from './resolve/values';
 import type { ValueRow } from './rows';
@@ -52,7 +52,7 @@ export function valuesOf(p: Project, device: string): Map<string, Value> {
 export function bindingsInUse(p: Project): SignalBinding[] {
   if (!p.signalBindings?.length) return [];
   const shown = new Set(allTargets(p).filter((t) => !t.retired).map((t) => t.id));
-  return p.signalBindings.filter((b) => shown.has(b.target));
+  return ofSignals(p).filter((b) => shown.has(b.target));
 }
 
 const atPlace = once((p: Project) => new Map(bindingsInUse(p).map((b) => [placeOf(b.target, b), b])));
@@ -100,7 +100,7 @@ export const setAside = once((p: Project): Aside[] => bindingsInUse(p).flatMap((
 /** Those for a target that is not there, which only a merge leaves behind. They can only be removed. */
 export const untargeted = once((p: Project): Aside[] => {
   const known = new Set(allTargets(p).map((t) => t.id));
-  return (p.signalBindings ?? []).filter((b) => !known.has(b.target)).map((binding) => ({ binding, reason: 'target-gone', to: [], occupied: [] }));
+  return ofSignals(p).filter((b) => !known.has(b.target)).map((binding) => ({ binding, reason: 'target-gone', to: [], occupied: [] }));
 });
 
 // ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** A software variable has no ID of its own: it goes by the value it is for (softwareFiles.ts). */
 const idOf = (v: unknown) => (!isObj(v) ? undefined : typeof v.id === 'string' ? v.id
-  : isObj(v.mapping) ? JSON.stringify([v.mapping.device, v.mapping.signalId, v.mapping.subscriptionId]) : undefined);
+  : isObj(v.mapping) ? JSON.stringify([v.mapping.device, v.mapping.signalId, v.mapping.subscriptionId, v.mapping.frameId, v.mapping.port]) : undefined);
 
 /** The value, with the keys in it as they come in `old`, and new ones where they are given: behind the key that they follow. */
 export function likeStored(value: unknown, old: unknown): unknown {

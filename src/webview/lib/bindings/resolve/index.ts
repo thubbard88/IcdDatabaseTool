@@ -2,7 +2,7 @@ import { recordsBehind } from '../../../../storage/records';
 import type { Project, Target } from '../../../model/types';
 import { connectionsOf } from '../../connections';
 import { withBusTypes } from '../../protocols';
-import { allTargets, listsOf, type Integration } from '../data';
+import { allTargets, listsOf, ofSignals, type Integration } from '../data';
 import { lastName } from '../follow';
 import { findBinding, indexBindings, type Found } from './bind';
 import { collisions, type Use } from './collisions';
@@ -40,7 +40,8 @@ function byName(p: Project, d: Diagnostic): Diagnostic {
 
 function resolved(p: Project, data: Integration, configurationId: string): Resolved {
   const { add, list } = collector();
-  const { signalBindings, configurations } = listsOf(data);
+  const signalBindings = ofSignals(data);
+  const { configurations } = listsOf(data);
   const targets = allTargets(data);
   const values = valuesOf(p);
   setAside(p, signalBindings, values, targets, add);
