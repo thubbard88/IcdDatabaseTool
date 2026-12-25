@@ -336,7 +336,7 @@ export function Routing({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Routing: publish / subscribe matrix" lede={LEDE}>
+      <PageHead title="Routing: who sends and who receives" lede={LEDE}>
         <button type="button" className="btn primary" title="Its signals, its route and its frames, step by step" onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'routing' }, at?.device ? { publisher: at.device } : undefined)}>{at?.device ? `Add message from ${at.device}` : 'Add message'}</button>
         <Go to="topology" style={{ fontSize: 14 }}>See it on Topology</Go>
       </PageHead>

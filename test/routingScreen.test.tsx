@@ -37,7 +37,7 @@ const cell = (re: RegExp) => screen.getByRole('button', { name: re });
 describe('Routing screen', () => {
   it('has the name of its tab first', () => {
     renderScreen();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Routing: publish / subscribe matrix');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Routing: who sends and who receives');
   });
 
   it('announces and shows which of the two layouts are on', () => {

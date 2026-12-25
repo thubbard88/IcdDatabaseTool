@@ -18,7 +18,7 @@ const open = (p: Project, param?: string, target?: Target) => {
   act(() => navigate('routing', param, target));
   return render(<ProjectProvider initial={p}><Peek /><Shell /></ProjectProvider>);
 };
-const grid = () => screen.getByRole('grid', { name: 'Publish / subscribe matrix' });
+const grid = () => screen.getByRole('grid', { name: 'Who sends and who receives' });
 const button = (name: string | RegExp) => within(grid()).getByRole('button', { name });
 const key = (k: string, more = {}) => fireEvent.keyDown(document.activeElement!, { key: k, ...more });
 const focused = () => document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent;
