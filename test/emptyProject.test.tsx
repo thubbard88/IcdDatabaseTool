@@ -67,7 +67,7 @@ describe('an empty project', () => {
     unmount();
     for (const id of ['discretes', 'connectors', 'topology', 'routing', 'software']) {
       const { unmount: close } = open(`#/${id}`, emptyProject());
-      expect(within(start()!).getByRole('link', { name: 'LRUs' }).getAttribute('href')).toBe('#/devices');
+      expect(within(start()!).getByRole('link', { name: 'Installed LRUs' }).getAttribute('href')).toBe('#/devices');
       close();
     }
   });

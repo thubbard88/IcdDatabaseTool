@@ -18,6 +18,17 @@ const heading = () => screen.getAllByRole('heading', { level: 1 })[0].textConten
 const namesOf = (g: (typeof GROUPS)[number]) => [...g.screens, ...(g.parts ?? [])].map((x) => x.label);
 
 describe('the one list of screens', () => {
+  it('is the six workspaces, each with its screens', () => {
+    expect(GROUPS.map((g) => [g.label, namesOf(g)])).toEqual([
+      ['Descriptions', ['LRU types', 'Interfaces']],
+      ['Aircraft', ['Installed LRUs', 'Buses', 'Connectors', 'Discretes', 'Analog I/O', 'Topology']],
+      ['Catalogue', ['Signals', 'Messages', 'Routing']],
+      ['Analysis', ['Health', 'Checks', 'Timing']],
+      ['Software', ['Signal bindings', 'Requirements', 'Code']],
+      ['Release', ['Changes', 'Baselines']],
+    ]);
+  });
+
   it('holds every screen once', () => {
     expect(new Set(SCREENS.map((s) => s.id)).size).toBe(18);
     expect(SCREENS).toHaveLength(18);
@@ -42,11 +53,11 @@ describe('the one list of screens', () => {
 
   it('gives Philosophy the same, by layer', () => {
     const inGroups = (...ids: string[]) => GROUPS.filter((g) => ids.includes(g.id)).flatMap((g) => g.screens.map((s) => s.id));
-    expect(LAYERS.flatMap((l) => l.screens)).toEqual(inGroups('define', 'hardware', 'software'));
+    expect(LAYERS.flatMap((l) => l.screens)).toEqual([...inGroups('catalogue'), ...inGroups('aircraft'), ...inGroups('software')]);
   });
 
   it('is what the README says', () => {
-    const rows = [...readFileSync('README.md', 'utf8').matchAll(/^\| \*\*(\w+)\*\* \| ([^|]+) \| [^|]+ \|$/gm)].filter(([, name]) => GROUPS.some((g) => g.label === name)).map(([, name, screens]) => [name, screens.split(', ')]);
+    const rows = [...readFileSync('README.md', 'utf8').matchAll(/^\| \*\*([\w ]+)\*\* \| ([^|]+) \| [^|]+ \|$/gm)].filter(([, name]) => GROUPS.some((g) => g.label === name)).map(([, name, screens]) => [name, screens.split(', ')]);
     expect(rows).toEqual(GROUPS.map((g) => [g.label, namesOf(g)]));
   });
 });
@@ -56,9 +67,9 @@ describe('the bar', () => {
     open('#/signals');
     openScreen('Connectors');
     openScreen('Routing');
-    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Hardware' }));
+    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Aircraft' }));
     expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Connectors');
-    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Define' }));
+    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Catalogue' }));
     expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Routing');
   });
 
@@ -78,6 +89,7 @@ describe('the bar', () => {
 
   it('leads to Interfaces and LRU types by name', () => {
     open('#/buses');
+    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Descriptions' }));
     fireEvent.click(nav('Screens').getByRole('link', { name: 'LRU types' }));
     expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('LRU types');
     expect(screen.getByRole('button', { name: 'LRU types' }).getAttribute('aria-expanded')).toBe('true');

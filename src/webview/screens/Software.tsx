@@ -266,7 +266,7 @@ export function Software({ param, target }: ScreenProps) {
         {picked && <p className="callout warn" role="status">{picked} is not an LRU in this project.{project.devices.length > 0 && ' Choose one below.'}</p>}
         {project.devices.length > 0
           ? <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
-          : <Panel><p>Add an LRU first, on <Go to="devices">LRUs</Go>.</p></Panel>}
+          : <Panel><p>Add an LRU first, on <Go to="devices">Installed LRUs</Go>.</p></Panel>}
         <SetAside target={target} />
       </Page>
     );
