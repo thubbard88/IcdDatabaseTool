@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { loadTone } from '../LoadFigure';
+import { doubted, loadTone } from '../LoadFigure';
 import type { BusLoad } from '../../lib/busLoad';
 import { encodingOf, rangeText } from '../../lib/fieldDetails';
 import { frameItems, itemSignals, type FrameItem } from '../../lib/frameSelection';
@@ -117,7 +117,7 @@ export function WordSchedule({ bus, load, schedule: s, target, byMessage }: { bu
           <div><dt>Unique {ids}s</dt><dd>{s.ids}{s.doubtful > 0 && <span className="warn"> and {s.doubtful} not usable</span>}</dd></div>
           <div><dt>{messages.length === 1 ? 'Message' : 'Messages'}</dt><dd>{messages.length === 1 ? messages[0] : messages.length}</dd></div>
           <div><dt>Sent</dt><dd>{load.unassessed ? 'Unassessed' : `${round(s.perSecond)} ${unit}s/s`}</dd></div>
-          <div><dt>Bus load</dt><dd className={`mono ${loadTone(bus, load)}`}>{total}{load.understated ? ', and more' : ''}</dd></div>
+          <div><dt>Bus load</dt><dd className={`mono ${doubted(loadTone(bus, load), s.problems.length > 0)}`}>{total}{load.understated ? ', and more' : ''}</dd></div>
         </dl>
       )}
       {chosen && view === 'word' && <WordDetail bus={bus} schedule={s} row={chosen} onClose={() => { setClosed(asked); body.current?.querySelectorAll<HTMLElement>('.ws-pick')[s.rows.indexOf(chosen)]?.focus(); }} />}

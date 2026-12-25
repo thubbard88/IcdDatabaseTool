@@ -7,8 +7,8 @@
 .ws-table .num { white-space: nowrap; }
 .ws-detail td.mono { white-space: nowrap; }
 @media (max-width: 520px) {
-  .ws-table th, .ws-table td { padding-left: 4px; padding-right: 4px; font-size: 12px; }
-  .ws-table thead th { letter-spacing: 0; text-transform: none; }
+  .t.ws-table th, .t.ws-table td { padding-left: 4px; padding-right: 4px; font-size: 12px; }
+  .t.ws-table thead th { letter-spacing: 0; text-transform: none; }
   .ws-detail { padding: 4px 8px 10px; }
 }
 .ws-table tbody tr { cursor: pointer; }

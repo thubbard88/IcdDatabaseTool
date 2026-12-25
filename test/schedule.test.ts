@@ -170,3 +170,23 @@ describe('one more word', () => {
     expect(wrong({ messageId: '' }).message).toBeTruthy();
   });
 });
+
+describe('redundant LRUs that share one message', () => {
+  it('each send on the bus they are on, and only there', () => {
+    const p = sampleProject();
+    const adc = p.devices.find((d) => d.id === 'ADC-1')!;
+    const m = p.messages.find((x) => x.id === AIR)!;
+    const r = p.realizations.find((x) => x.id === 'ICD-PHY-0302')!;
+    // A second ADC with a message of its own, on a bus of its own, as the instances of one definition are (#164).
+    const q: Project = {
+      ...p, buses: [...p.buses, { ...bus(p), id: 'ICD-BUS-0099', name: 'A429-TX4', settings: bus(p).settings.map(([l, v]): [string, string] => [l, l === 'Transmitter' ? 'ADC-2' : v]) }],
+      devices: [...p.devices.map((d) => (d.id === 'EICAS' ? { ...d, ports: [...d.ports, { name: 'A429 RX2', bus: 'A429-TX4', role: 'Receiver' as const }] } : d)), { ...adc, id: 'ADC-2', uid: 'ICD-DEV-0099', ports: [{ name: 'A429 TX3', bus: 'A429-TX4', role: 'Transmitter' }] }],
+      messages: [...p.messages, { ...m, id: 'ICD-MSG-0990' }], roles: { ...p.roles, 'ICD-MSG-0990': { 'ADC-2': 'P', EICAS: 'S' } },
+      realizations: [...p.realizations, { ...r, id: 'ICD-PHY-0990', messageId: 'ICD-MSG-0990', bus: 'A429-TX4', frames: r.frames.map((f, i) => ({ ...f, id: `ICD-PHY-0990-F${i + 1}` })) }],
+    };
+    const [one, two] = [TX, 'A429-TX4'].map((name) => scheduleOf(q, q.buses.find((b) => b.name === name)!)!);
+    expect([one.senders, two.senders]).toEqual([['ADC-1'], ['ADC-2']]);
+    expect([one.receivers, two.receivers, one.problems, two.problems]).toEqual([['EICAS'], ['EICAS'], [], []]);
+    expect([one.rows.length, two.rows.length, one.perSecond, two.perSecond]).toEqual([4, 4, 130, 130]);
+  });
+});
