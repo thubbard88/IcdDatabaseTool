@@ -21,7 +21,8 @@ import { NEED_EDIT, Needs } from './Needs';
 import { Overview } from './Overview';
 import { Ports } from './Ports';
 import { Sends } from './Sends';
-import { ENTRY_EDIT, type EntryProps } from './EntryForm';
+import { EditPacked } from './EditPacked';
+import { ENTRY_EDIT, type Added, type EntryProps } from './EntryForm';
 import { FrameForm } from './FrameForm';
 import { UseFor } from './UseFor';
 import { WordForm } from './WordForm';
@@ -48,7 +49,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
   const [editing, setEditing] = useState<Editing>();
   const [asked, setAsked] = useState<Target>();
   /** The word or frame being entered. `n` makes each one a form of its own. */
-  const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; keep?: EntryProps['keep']; n: number }>();
+  const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; keep?: EntryProps['keep']; /** One that is there, to be changed. */ was?: { name: string; output: string; encoding: string; frame: string }; n: number }>();
   const [added, setAdded] = useState('');
   const [using, setUsing] = useState(false);
   const [nowUsed, setNowUsed] = useState('');
@@ -82,11 +83,24 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
     const from = document.activeElement as HTMLElement;
     leaving(() => { opener.current = from; setAdded(''); setWord({ port, ...more, n: (word?.n ?? 0) + 1 }); }, ENTRY_EDIT);
   };
+  const change = (port: string, name: string, at: { output: string; encoding: string; frame: string }) => {
+    const from = document.activeElement as HTMLElement;
+    leaving(() => { opener.current = from; setAdded(''); setWord({ port, was: { name, ...at }, n: (word?.n ?? 0) + 1 }); }, ENTRY_EDIT);
+  };
   const wordPort = word && x.type?.ports.find((y) => y.id === word.port);
   const entered = !!x.type?.ports.some((y) => takesWords(y) || takesFrames(y));
   const Form = wordPort && takesWords(wordPort) ? WordForm : FrameForm;
   // The button that opened the form gets the focus back.
   const closeWord = () => { setWord(undefined); opener.current?.focus(); };
+  const changing = word?.was && r?.outputs.find((o) => o.id === word.was!.output);
+  /** What is released has a new revision then, which is the one to look at. */
+  const changed = ({ said, design }: Added) => {
+    closeWord();
+    const now = r && newest(design.interfaces.find((y) => y.id === x.owner!.id)!);
+    if (!now || now.id === r.id || r.state !== 'released') return setAdded(said);
+    setAdded(`${said} It is in the new revision ${now.label}.${x.installed.length ? ` Installed LRUs stay as they are until they are upgraded, under Revisions.` : ''}`);
+    to('sends', now.id);
+  };
   const install = () => leaving(() => (r && x.type ? beginInstall(project, at, here, { revision: r.id }) : beginLru(project, at, here, x.type ? { typeId: x.type.id } : undefined)));
   const sends = sent.length;
   const complete = sent.filter((s) => s.complete).length;
@@ -158,8 +172,11 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       <div hidden={section !== 'sends'}>{drawn('sends') && <div className="stack">
         <p aria-live="polite" className={added ? 'ok' : 'sr-only'}>{added}</p>
         {!r && !entered && none('Sends')}
-        {(r || entered) ? <Sends view={view} onTable={() => setWord(undefined)} revision={r} type={x.type} place={`descriptions/sends/${x.key}/${r?.id ?? ''}`} sent={sent} onAdd={x.type ? enter : undefined} onRevisions={() => to('revisions')} onDescribe={() => edit({ what: 'interface' })} /> : null}
-        {word && wordPort && r?.state !== 'released' && (
+        {(r || entered) ? <Sends view={view} onTable={() => setWord(undefined)} revision={r} type={x.type} place={`descriptions/sends/${x.key}/${r?.id ?? ''}`} sent={sent} onAdd={x.type ? enter : undefined} onEdit={r && (r.state !== 'released' || r === newest(x.owner!)) ? change : undefined} onRevisions={() => to('revisions')} onDescribe={() => edit({ what: 'interface' })} /> : null}
+        {word?.was && wordPort && changing && (
+          <EditPacked key={word.n} view={view} name={word.was.name} at={{ definition: changing.definition, encoding: word.was.encoding, frame: word.was.frame, type: x.type!, port: wordPort, revisionId: r!.id }} onDone={changed} onClose={closeWord} />
+        )}
+        {word && !word.was && wordPort && r?.state !== 'released' && (
           <Form
             key={word.n} view={view} place={{ type: x.type!, port: wordPort, ...(r ? { revisionId: r.id } : {}) }} message={word.message} copy={word.copy} keep={word.keep} onClose={closeWord}
             onAdded={({ output, another, said, keep }) => { setAdded(said); if (another) setWord({ port: word.port, message: output, keep, n: word.n + 1 }); else closeWord(); }}

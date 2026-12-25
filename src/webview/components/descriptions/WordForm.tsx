@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { enterWord, fullCode, joinedWord, keptSsm, SDI_USUAL, ssmUsual, wordEdit, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
 import type { InstanceView } from '../../lib/instances/view';
 import { emptyForm, isNumeric, type Problems } from '../../lib/newSignal';
@@ -41,6 +41,16 @@ export function WordFields({ view, place, value: x, onChange, problems }: { view
         {code('ssm', 'SSM, bits 30–31', ssmUsual(numeric))}
         <Field label="First data bit" problem={problems.first}>{(about) => <input {...about} inputMode="numeric" placeholder="11" value={x.first} onChange={(e) => onChange({ first: e.target.value })} />}</Field>
         {!numeric && <Field label="Last data bit" problem={problems.last}>{(about) => <input {...about} inputMode="numeric" placeholder="The first" value={x.last} onChange={(e) => onChange({ last: e.target.value })} />}</Field>}
+        {x.others?.map((o, i) => {
+          const name = project.signals.find((s) => s.id === o.id)?.name ?? o.id;
+          const move = (change: Partial<typeof o>) => onChange({ others: x.others!.map((y) => (y === o ? { ...y, ...change } : y)) });
+          return (
+            <Fragment key={o.id}>
+              <Field label={`First data bit of ${name}`} problem={problems[`other${i}.first`]}>{(about) => <input {...about} inputMode="numeric" value={o.first} onChange={(e) => move({ first: e.target.value })} />}</Field>
+              <Field label={`Last data bit of ${name}`} problem={problems[`other${i}.last`]}>{(about) => <input {...about} inputMode="numeric" placeholder="The first" value={o.last} onChange={(e) => move({ last: e.target.value })} />}</Field>
+            </Fragment>
+          );
+        })}
         {numeric && <Field label="Scale, per count" problem={problems.scale}>{(about) => <input {...about} inputMode="decimal" placeholder={signal?.resolution ?? ''} value={x.scale} onChange={(e) => onChange({ scale: e.target.value })} />}</Field>}
       </div></Editing>
       <p className="muted">{numeric ? 'Encoding BNR: the data ends at bit 28, and bit 29 is the sign.' : 'Encoding discrete: bool and enum signals can share a word.'}</p>

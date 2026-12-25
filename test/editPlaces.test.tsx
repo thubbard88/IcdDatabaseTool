@@ -37,7 +37,6 @@ function open(p: Project, at: ScreenId, param?: string, target?: Target) {
 }
 const click = (role: 'button' | 'link' | 'checkbox', name: string | RegExp) => act(() => { fireEvent.click(screen.getAllByRole(role, { name })[0]); });
 const has = (role: 'button' | 'link' | 'checkbox' | 'textbox', name: string | RegExp) => screen.queryAllByRole(role, { name }).length > 0;
-const main = () => within(screen.getByRole('main'));
 
 function edited(p: Project, edit: (d: InstanceDesign) => Edited): Project {
   const { project, result } = editRecords(p, edit);
@@ -108,7 +107,6 @@ describe.each(PROJECTS)('%s', (_, make) => {
     const sent = p.realizations.find((r) => r.frames.some((f) => f.layout) && !r.example)!;
     open(p, 'messages', sent.messageId);
     for (const name of [/^Edit message/, /^Change signals/, /^Delete message/, /^Put on a bus$/, /^Take off /]) expect([String(name), has('button', name)]).toEqual([String(name), true]);
-    expect(main().getByText('A frame that exists is changed here, as an LRU description shows it but cannot change it.')).toBeTruthy();
     expect(has('textbox', /^ID on the bus of /)).toBe(true);
     const signal = p.messages.find((m) => m.id === sent.messageId)!.signalIds[0];
     open(p, 'signals');

@@ -63,7 +63,7 @@ export function SignalChoice({ legend = 'Signal in these bits', view, place, mes
       </div></Editing>
       {!value.id && <Required form={form} wire={wire} expected={!!place.expects} problems={problems} onChange={set} />}
       <p role="status" className={short?.step || short?.rate ? 'warn' : 'sr-only'}>{short && (short.step || short.rate) ? `As typed, the ${carrier} carries ${chosen!.name} with ${[short.rate && 'a rate', short.step && 'steps'].filter(Boolean).join(' and ')} short of what is required: ${[short.rate, short.step].filter(Boolean).join(', and ')}. It can be saved: Checks reports it.` : ''}</p>
-      <Resembles view={view} wire={wire} value={value} onReuse={pick} onNew={() => pick('')} onName={() => name.current?.focus()} />
+      {(!value.id || value.id !== value.was) && <Resembles view={view} wire={wire} value={value} onReuse={pick} onNew={() => pick('')} onName={() => name.current?.focus()} />}
     </fieldset>
   );
 }

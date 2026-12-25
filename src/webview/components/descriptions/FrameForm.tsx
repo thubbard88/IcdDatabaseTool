@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { RAW_LABEL, RAW_TYPES } from '../../lib/addSignalFrames';
 import { enterFrame, frameEdit, motorolaStart, type FrameDraft, type FrameRow } from '../../lib/descriptions/frameEntry';
+import { repack } from '../../lib/descriptions/repack';
 import { frameItems } from '../../lib/frameSelection';
 import { position } from '../../lib/layout';
 import { trialIds } from '../../lib/instances/sharedEdit';
 import { emptyForm, isNumeric, type Problems } from '../../lib/newSignal';
 import { signalById } from '../../lib/routing';
+import type { Frame } from '../../model/types';
 import { PayloadMap } from '../frame/PayloadMap';
 import '../frame/frame.css';
 import { EntryForm, firstMessage, type EntryAs, type EntryProps } from './EntryForm';
@@ -29,12 +31,12 @@ export const emptyFrame = (message: MessagePick, begin?: Partial<FrameDraft>): T
 };
 
 /** The boxes of one CAN or CAN FD frame and of the signals in it. It has no form of its own, so that any form can hold it. */
-export function FrameFields({ view, place, value: x, onChange, problems }: { view: InstanceView; place: Place; value: TypedFrame; onChange: (x: Partial<TypedFrame>) => void; problems: Problems }) {
+export function FrameFields({ view, place, value: x, onChange, problems, lay }: { view: InstanceView; place: Place; value: TypedFrame; onChange: (x: Partial<TypedFrame>) => void; problems: Problems; /** The frame for the picture, where it is not entered anew. */ lay?: (x: TypedFrame) => Frame | undefined }) {
   const { design: d, project } = view;
   const set = onChange;
   const big = x.byteOrder === 'big';
   const setRow = (i: number, change: Partial<FrameRow>) => set({ rows: x.rows.map((r, n) => (n === i ? { ...r, ...change } : r)) });
-  const layout = enterFrame(project, d, place, x, trialIds()).frame?.layout;
+  const layout = (lay ? lay(x) : enterFrame(project, d, place, x, trialIds()).frame)?.layout;
   return (
     <>
       <Editing><div className="entry-fields">
@@ -87,7 +89,7 @@ export function FrameFields({ view, place, value: x, onChange, problems }: { vie
 
 /** One CAN or CAN FD frame on a port: its ID, length and rate, the signals in its payload, and the message it belongs to. */
 export function FrameForm(props: EntryProps & { as?: EntryAs<TypedFrame> }) {
-  const { view, place, as } = props;
+  const { view, place, as, edits } = props;
   const { project } = view;
   const [x, setX] = useState<Typed>(() => emptyFrame(firstMessage(props), { ...props.keep?.frame, ...props.copy?.frame }));
   const set = (change: Partial<Typed>) => setX((y) => ({ ...y, ...change }));
@@ -103,7 +105,7 @@ export function FrameForm(props: EntryProps & { as?: EntryAs<TypedFrame> }) {
       keep={{ frame: { rate: x.rate, bytes: x.bytes, byteOrder: x.byteOrder, numbering: x.numbering } }}
       footnote={unstatedText(x.rows.flatMap((r) => (r.signal.id ? [] : [r.signal.form])))}
     >
-      {(problems) => <FrameFields view={view} place={place} value={x} onChange={set} problems={problems} />}
+      {(problems) => <FrameFields view={view} place={place} value={x} onChange={set} problems={problems} lay={edits && ((y) => repack(project, view.design, edits, { frame: y }, trialIds()).frame)} />}
     </EntryForm>
   );
 }

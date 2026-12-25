@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { connectionsOf } from '../../lib/connections';
 import { expectedText } from '../../lib/expected/carriers';
 import { valuesOnPage } from '../../lib/editPlaces';
-import { frameAddress, frameName } from '../../lib/frames';
+import { asBus, encodingProtocols } from '../../lib/eligibility';
+import { canRepack, type Packed } from '../../lib/descriptions/repack';
+import { frameAddress, frameName, frameWord } from '../../lib/frames';
 import { adoptionOf } from '../../lib/instances/adoption';
 import type { AnyRevision } from '../../lib/instances/edit';
 import { at as boxOf, ownValue, sampleOf } from '../../lib/instances/sharedEdit';
-import type { DefinitionRevision, FrameAssignment, InstanceDesign, MessageDefinition, PublishedMessage, Transmission } from '../../lib/instances/types';
+import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, MessageDefinition, PublishedMessage, Transmission } from '../../lib/instances/types';
 import { configurable, deviceName, deviceOf, effectiveFrame, notPermitted } from '../../lib/instances/values';
 import { byInterface, upgradeWaits } from '../../lib/instances/move';
 import type { InstanceView } from '../../lib/instances/view';
@@ -16,7 +18,9 @@ import { upgradable } from '../../lib/upgradeLrus';
 import { beginUpgrade } from '../../lib/upgradeLrusSession';
 import { capital } from '../../lib/protocols/read';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Frame, PortType, Project } from '../../model/types';
+import { EditPacked } from '../descriptions/EditPacked';
+import { ENTRY_EDIT } from '../descriptions/EntryForm';
 import { leaving } from '../../lib/openEdits';
 import { Panel } from '../ui';
 import { DefinitionForm } from './DefinitionForm';
@@ -49,7 +53,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
   const { project, opening, source } = useProject();
   const { revisions } = definition;
   const [picked, setPicked] = useState<string>();
-  const [open, setOpen] = useState<{ what: 'all' | 'one' | 'move'; id: string }>();
+  const [open, setOpen] = useState<{ what: 'all' | 'one' | 'move' | 'frame'; id: string }>();
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
   const asked = d.messages.find((m) => m.id === messageId)?.definition;
@@ -77,9 +81,10 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
     return <>{who.length > 8 ? plural(who.length, 'LRU') : list(who)}{interfaces.length > 0 && <div className="muted">{list(interfaces)}</div>}</>;
   };
   /** The two forms of this page take each other's place. */
-  const leave = (go: () => void) => leaving(go, 'definition', 'installation');
+  const leave = (go: () => void) => leaving(go, 'definition', 'installation', ENTRY_EDIT);
   const editing = open?.what === 'all' && open.id === r.id && r.state === 'working';
   const expected = expectedText(d, r.id);
+  const packed = open?.what === 'frame' ? packedAt(project, r, open.id) : undefined;
   return (
     <div className="stack definition-page">
       <div>
@@ -105,7 +110,12 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
       >
         {editing
           ? <DefinitionForm key={`${r.id} ${missing?.box ?? ''}`} view={view} revision={r} installations={installed.length} arrive={missing?.box && boxOf(...missing.box)} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} />
-          : <Content d={d} revision={r} />}
+          : <Content d={d} revision={r} onEdit={r.state === 'working' || r === revisions.at(-1) ? { can: (e) => !!portFor(project, r, e), open: (id) => leave(() => { setSaid(''); setOpen({ what: 'frame', id }); }) } : undefined} />}
+        {packed && <EditPacked key={open!.id} view={view} at={packed.at} name={packed.name} onClose={() => setOpen(undefined)} onDone={({ said: text, design }) => {
+          const now = design.definitions.find((x) => x.id === definition.id)!.revisions.at(-1)!;
+          if (r.state === 'released') select(now.id);
+          setOpen(undefined); setSaid(r.state === 'released' ? `${text} It is in the new revision ${now.label}.` : text); line.current?.focus();
+        }} />}
       </Panel>
       <Panel
         title="Sent by" note={plural(installed.length, 'installation')}
@@ -122,8 +132,23 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
   );
 }
 
+/** The port that a word or frame of a packing is entered on, where no unit names one. Undefined where there is no form for it. */
+function portFor(p: Project, r: DefinitionRevision, e: Encoding): PortType | undefined {
+  const [protocol, ...others] = encodingProtocols(p, r, e);
+  const port = protocol !== undefined && !others.length ? { id: protocol, protocol } : undefined;
+  return port && canRepack(port) ? port : undefined;
+}
+function packedAt(p: Project, r: DefinitionRevision, frame: string): { at: Packed; name: string } | undefined {
+  const e = r.encodings.find((x) => x.frames.some((f) => f.id === frame));
+  const port = e && portFor(p, r, e);
+  if (!port) return undefined;
+  const f = e.frames.find((x) => x.id === frame) as Frame;
+  const bus = asBus(port.protocol);
+  return { at: { definition: r.id, encoding: e.id, frame, type: { id: '', name: r.name, ports: [port] }, port }, name: frameName(bus, f) || `${frameWord(bus)} ${frameAddress(bus, f) ?? f.id}` };
+}
+
 /** The shared part: signals, requirements, and the frames with their values. */
-function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRevision }) {
+function Content({ d, revision: r, onEdit }: { d: InstanceDesign; revision: DefinitionRevision; /** Absent for a released revision that has a newer one. */ onEdit?: { can: (e: Encoding) => boolean; open: (frame: string) => void } }) {
   return (
     <div className="stack">
       <div className="scroll-x">
@@ -148,7 +173,7 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
       {r.encodings.length === 0 ? <p className="muted">No frames yet. Enter them from a port of an LRU description that sends this message, or they are made when it is put on a bus.</p> : (
         <div className="scroll-x">
           <table className="t" aria-label="Frames" style={{ minWidth: 480 }}>
-            <thead><tr><th scope="col">Sent as</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Layout</th></tr></thead>
+            <thead><tr><th scope="col">Sent as</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Layout</th>{onEdit && <th scope="col"><span className="sr-only">Edit</span></th>}</tr></thead>
             <tbody>
               {r.encodings.flatMap((e) => {
                 const bus = sampleOf(d, e.id)?.bus;
@@ -159,6 +184,7 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
                     <td>{f.rateHz} Hz</td>
                     <td>{f.payloadBytes === undefined ? '—' : plural(f.payloadBytes, 'byte')}</td>
                     <td>{f.layout ? 'Defined' : <span className="warn">Not defined</span>}</td>
+                    {onEdit && <td>{onEdit.can(e) && <Editing><button type="button" className="btn inst-small" aria-label={`Edit ${frameName(bus, f) || frameAddress(bus, f) || f.id} of ${e.name ?? bus?.protocol ?? e.id}`} onClick={() => onEdit.open(f.id)}>Edit</button></Editing>}</td>}
                   </tr>
                 ));
               })}

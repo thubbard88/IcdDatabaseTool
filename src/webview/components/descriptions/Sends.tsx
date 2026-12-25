@@ -39,13 +39,15 @@ const meaning = (detail = '') => detail.split(' · ').filter((x) => x && !/^bits
 export interface Folds { has: (key: string) => boolean; turn: (key: string) => void }
 /** Begins a word or frame as a copy. Absent where the port is not entered from. */
 type Duplicate = (row: FrameRow, packing: Packing, signalId?: string) => void;
+/** Opens the form of a word or frame that is there. */
+type Edit = (row: FrameRow, packing: Packing) => void;
 
 /** Why a word cannot be copied as a whole. */
 const several = (row: FrameRow) => `It has ${row.signalIds.length} signals, and a word is entered with one. Duplicate each signal.`;
 
-const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplicate, released, inWords }: {
+const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplicate, onEdit, released, inWords }: {
   row: FrameRow; packing: Packing; project: Project; folded: boolean; onFold: (key: string) => void;
-  onDuplicate?: Duplicate; released: boolean; inWords: boolean;
+  onDuplicate?: Duplicate; onEdit?: Edit; released: boolean; inWords: boolean;
 }) {
   const f = row.frame;
   const bus = packing.protocols.length === 1 ? asBus(packing.protocols[0]) : undefined;
@@ -82,7 +84,7 @@ const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplica
       </td>
       <td>{folded ? <span className="muted">Folded</span> : other.length ? other.map((x) => <div key={x.tag}>{x.name} <span className="muted">{f.layout ? position(f.layout, x) : ''}{meaning(x.detail)}</span></div>) : <span className="muted">None</span>}</td>
       {onDuplicate && <td>
-        <Editing><button type="button" className="btn inst-small" disabled={released || shared} aria-describedby={released ? 'desc-sends-released' : shared ? why : undefined} aria-label={`Duplicate ${what}`} onClick={() => onDuplicate(row, packing)}>Duplicate</button></Editing>
+        <Editing><button type="button" className="btn inst-small" disabled={!onEdit} aria-describedby={onEdit ? undefined : 'desc-sends-released'} aria-label={`Edit ${what}`} onClick={() => onEdit?.(row, packing)}>Edit</button> <button type="button" className="btn inst-small" disabled={released || shared} aria-describedby={released ? 'desc-sends-released' : shared ? why : undefined} aria-label={`Duplicate ${what}`} onClick={() => onDuplicate(row, packing)}>Duplicate</button></Editing>
         {shared && !released && <div id={why} className="muted desc-why">{several(row)}</div>}
       </td>}
     </tr>
@@ -90,7 +92,7 @@ const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplica
 });
 
 /** What is packed, as rows of frames or words. */
-function Frames({ packing, rows, folds, onDuplicate, released }: { packing: Packing; rows: FrameRow[]; folds: Folds; onDuplicate?: Duplicate; released: boolean }) {
+function Frames({ packing, rows, folds, onDuplicate, onEdit, released }: { packing: Packing; rows: FrameRow[]; folds: Folds; onDuplicate?: Duplicate; onEdit?: Edit; released: boolean }) {
   const { project } = useProject();
   const protocol = packing.protocols.length === 1 ? packing.protocols[0] : undefined;
   const bus = protocol === undefined ? undefined : asBus(protocol);
@@ -104,10 +106,10 @@ function Frames({ packing, rows, folds, onDuplicate, released }: { packing: Pack
       <table className="t" aria-label={title} style={{ minWidth: 760 }}>
         <thead><tr>
           <th scope="col">{words.isName ? words.title : unit}</th>{!words.isName && <th scope="col">{words.title}</th>}
-          <th scope="col">Rate</th>{sized && <th scope="col">Payload</th>}<th scope="col">Signals and bits</th><th scope="col">Other bits</th>{onDuplicate && <th scope="col">Copy</th>}
+          <th scope="col">Rate</th>{sized && <th scope="col">Payload</th>}<th scope="col">Signals and bits</th><th scope="col">Other bits</th>{onDuplicate && <th scope="col"><span className="sr-only">Edit or copy</span></th>}
         </tr></thead>
         <tbody>
-          {rows.map((row) => <Row key={row.key} row={row} packing={packing} project={project} folded={folds.has(row.key)} onFold={folds.turn} onDuplicate={onDuplicate} released={released} inWords={unit === 'word'} />)}
+          {rows.map((row) => <Row key={row.key} row={row} packing={packing} project={project} folded={folds.has(row.key)} onFold={folds.turn} onDuplicate={onDuplicate} onEdit={onEdit} released={released} inWords={unit === 'word'} />)}
         </tbody>
       </table>
     </div>
@@ -198,7 +200,7 @@ function Finding({ looking, onChange, protocols, directions, said, children }: {
 }
 
 /** What the unit sends: by port, then word or frame, then signal. */
-export function Sends({ view, revision, type, place, sent, onAdd, onRevisions, onDescribe, onTable }: {
+export function Sends({ view, revision, type, place, sent, onAdd, onEdit, onRevisions, onDescribe, onTable }: {
   view: InstanceView;
   /** Absent while the description says only its ports. */
   revision?: InterfaceRevision;
@@ -207,6 +209,8 @@ export function Sends({ view, revision, type, place, sent, onAdd, onRevisions, o
   place: string;
   /** Opens the form of a word or a frame on a port, empty or as a copy. Absent without a part that has the ports. */
   onAdd?: (port: string, more?: { message: string; copy: EntryProps['copy'] }) => void;
+  /** Opens the form of a word or frame that is there. Absent in a released revision that has a newer one. */
+  onEdit?: (port: string, name: string, at: { output: string; encoding: string; frame: string }) => void;
   /** Opens the form of the whole specification, while there is none. */
   onDescribe: () => void;
   /** Leads to where a new revision is made. */
@@ -226,8 +230,8 @@ export function Sends({ view, revision, type, place, sent, onAdd, onRevisions, o
   const narrowed = narrows(looking);
 
   // Folds are turned by a function that stays the same, so that a row is drawn again only when it changes.
-  const latest = useRef({ folded, onAdd, project });
-  latest.current = { folded, onAdd, project };
+  const latest = useRef({ folded, onAdd, onEdit, project });
+  latest.current = { folded, onAdd, onEdit, project };
   const turn = useCallback((key: string) => setFolded(latest.current.folded.includes(key) ? latest.current.folded.filter((k) => k !== key) : [...latest.current.folded, key]), [setFolded]);
   const closed = useMemo(() => new Set(folded), [folded]);
   const folds: Folds = { has: (k) => closed.has(k), turn };
@@ -250,6 +254,7 @@ export function Sends({ view, revision, type, place, sent, onAdd, onRevisions, o
       },
     });
   }, [ports]);
+  const change = useCallback((row: FrameRow, packing: Packing) => { setRefused(''); latest.current.onEdit!(row.port, row.name, { output: row.output, encoding: packing.encoding.id, frame: row.frame.id }); }, []);
   const [refused, setRefused] = useState('');
   /** The table that is open: of a port, or of what the signals require. */
   const [table, setTable] = useState<{ port: string; paste: boolean; n: number } | 'requirements'>();
@@ -303,7 +308,7 @@ export function Sends({ view, revision, type, place, sent, onAdd, onRevisions, o
         {b.packings.filter((x) => !narrowed || x.rows.length).map((x) => (
           <div key={x.packing.encoding.id}>
             {x.packing.protocols.length !== 1 && <p className="muted">No record says for which protocol {x.packing.encoding.name ?? x.packing.encoding.id} is.</p>}
-            <Frames packing={x.packing} rows={x.rows} folds={folds} onDuplicate={entered ? duplicate : undefined} released={released} />
+            <Frames packing={x.packing} rows={x.rows} folds={folds} onDuplicate={entered ? duplicate : undefined} onEdit={onEdit && change} released={released} />
           </div>
         ))}
         {!b.packings.length && port && s.message && (port.protocol && lacking.length ? <p className="warn">No frame yet for this port: <MissingLinks missing={lacking} /></p> : <p className="muted">Its channel and scaling come with the installed LRU.</p>)}

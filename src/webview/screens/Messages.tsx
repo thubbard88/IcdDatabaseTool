@@ -482,7 +482,6 @@ function PhysicalLayer({ message, target, onChange, shown }: {
       />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <h2>Physical layer · frames</h2>
-        <p className="muted" style={{ fontSize: 13, flexBasis: '100%', order: 1 }}>A frame that exists is changed here, as an LRU description shows it but cannot change it.</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Frames by bus">
           {realizations.map((r) => (
             <button key={r.id} type="button" className="msg-btn" aria-pressed={r.id === real?.id} onClick={() => want({ realization: r.id })}>
