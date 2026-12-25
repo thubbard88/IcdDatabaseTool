@@ -1,3 +1,4 @@
+import { devicePairs, flipped } from '../../../storage/names';
 import { recordsBehind } from '../../../storage/records';
 import type { Project, SignalBinding } from '../../model/types';
 import type { Subscription } from '../instances/types';
@@ -23,6 +24,12 @@ export interface Value extends ValueKey { row: ValueRow }
 
 export const keyOf = (x: ValueKey): string => valueKey(x.device, x.signalId, x.subscriptionId);
 const placeOf = (target: string, x: ValueKey) => `${target} ${keyOf(x)}`;
+
+/** What an LRU that is gone was last called: by the last commit, what was removed since, or the old names. */
+export function lastName(p: Project, id: string): string | undefined {
+  const was = new Map([...flipped(p.oldNames?.devices), ...Object.entries(p.removedIds ?? {}), ...devicePairs(p.committed)]).get(id);
+  return was === id ? undefined : was;
+}
 
 const known = once((_: Project) => new Map<string, Map<string, Value>>());
 /** The values of one LRU, by key. */

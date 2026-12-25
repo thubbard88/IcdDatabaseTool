@@ -13,6 +13,7 @@ import { KeyPicker, type Asked } from '../components/bindings/KeyPicker';
 import { TargetBar } from '../components/bindings/TargetBar';
 import '../components/bindings/bindings.css';
 import { useConfiguration } from '../components/bindings/useConfiguration';
+import { useSaid } from '../components/bindings/useSaid';
 import { FindName } from '../components/FindName';
 import { Hint } from '../components/Hint';
 import { UntilChecked } from '../components/UntilChecked';
@@ -23,6 +24,7 @@ import { columnMarks } from '../lib/bindings/configurations';
 import { columnsOf, FLIGHT_SOFTWARE, SIMULATION, type Column } from '../lib/bindings/columns';
 import { valueOf } from '../lib/bindings/bound';
 import { leadOf } from '../lib/bindings/findings';
+import { setAside, untargeted } from '../lib/bindings/follow';
 import { enterCell } from '../lib/bindings/quickEntry';
 import type { Diagnostic } from '../lib/bindings/resolve';
 import { resolvedFor } from '../lib/bindings/resolved';
@@ -33,7 +35,7 @@ import { Go, navigate, showRecord, useRoute, type Route } from '../lib/router';
 import { list } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
 import { applyCsv, mappingsToCsv } from '../lib/softwareCsv';
-import { givenSource, openVariables, sourceOf, type OpenVariable } from '../lib/sources';
+import { givenSource, lostVariables, openVariables, sourceOf, type OpenVariable } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import type { Message } from '../model/types';
@@ -91,7 +93,10 @@ export function Software({ param, target }: ScreenProps) {
 
   const narrow = useNarrow();
   const [drawer, setDrawer] = useState(false);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useSaid();
+  /** Where an entry was bound for another column than the one it was typed in. */
+  const [bound, setBound] = useSaid();
+  const [toScroll, setToScroll] = useState<At>();
   const fileRef = useRef<HTMLInputElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const cellNode = (at: At) => page.current?.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(at.row)}"] [data-col="${at.col}"]`);
@@ -131,6 +136,7 @@ export function Software({ param, target }: ScreenProps) {
     update((p) => column.write(p, row, field, value).project ?? p);
     setKept(row.key);
     setStatus('');
+    setBound('');
   };
   const refusalOf = (row: ValueRow, column: Column, field: string, value: string) => column.write(project, row, field, value).refused;
 
@@ -145,12 +151,27 @@ export function Software({ param, target }: ScreenProps) {
     setAsked(undefined);
     if (!entry.column) return;
     commit(row, entry.column, entry.column.fields[0].key, entry.path);
-    if (entry.column !== column) setStatus(`${entry.path} is bound for ${entry.column.name}${columns.includes(entry.column) ? '' : ', whose column is hidden'}.`);
+    if (entry.column !== column) boundElsewhere(row, entry.column, entry.path);
   };
+  const boundElsewhere = (row: ValueRow, column: Column, path: string) => {
+    const field = column.fields[0].key;
+    setBound(`Bound for ${column.name}: ${path}.`, (p) => column.read(p, row, field) === path);
+    setHidden(hidden.filter((x) => x !== column.key));
+    setToScroll({ row: row.key, col: column.key });
+  };
+  // After the focus is back in the cell that was typed in, which scrolls too.
+  useEffect(() => {
+    if (!toScroll) return;
+    const frame = requestAnimationFrame(() => cellNode(toScroll)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));
+    return () => cancelAnimationFrame(frame);
+  }, [toScroll]);
   const answered = (to?: { column: Column; path: string }) => {
     if (!asked) return;
     setAsked(undefined);
-    if (to) commit(asked.row, to.column, to.column.fields[0].key, to.path);
+    if (to) {
+      commit(asked.row, to.column, to.column.fields[0].key, to.path);
+      if (to.column !== asked.column) boundElsewhere(asked.row, to.column, to.path);
+    }
     cellNode({ row: asked.row.key, col: asked.column.key })?.focus();
   };
 
@@ -163,6 +184,14 @@ export function Software({ param, target }: ScreenProps) {
       const el = page.current?.querySelector<HTMLElement>('[aria-label="Set aside"]');
       el?.scrollIntoView?.({ block: 'nearest' });
       return el?.focus();
+    }
+    // A binding of this target that waits for the signal that took its signal's place keeps unit and conversion: there first.
+    const waiting = d.code === 'unbound' && setAside(project).find((x) => x.reason === 'replaced' && x.binding.device === d.lru
+      && x.binding.target === d.target && x.to.some((v) => v.signalId === d.signal && v.subscriptionId === d.subscription));
+    if (waiting) {
+      const el = page.current?.querySelector<HTMLElement>(`[data-binding="${waiting.binding.id}"]`);
+      el?.scrollIntoView?.({ block: 'center' });
+      return el?.querySelector('button')?.focus();
     }
     const of = project.devices.find((x) => (x.uid ?? x.id) === d.lru);
     const at = of && valueRows(project, of.id).find((r) => {
@@ -189,7 +218,7 @@ export function Software({ param, target }: ScreenProps) {
   const give = (of: OpenVariable[], m: Message) => {
     const at = of[0].mapping.signalId;
     update((p) => givenSource(p, device, of, m.id));
-    setStatus(`${list(of.map((x) => x.mapping.variable || 'A variable without a name'))} ${of.length === 1 ? 'is' : 'are'} from ${from(m)}. Undo takes it back.`);
+    setStatus(`${list(of.map((x) => x.mapping.variable || 'A variable without a name'))} ${of.length === 1 ? 'is' : 'are'} from ${from(m)}. Undo takes it back.`, (p) => of.every((x) => !p.mappings.includes(x.mapping)));
     // The button is gone, and the variable is in another row now.
     requestAnimationFrame(() => page.current?.querySelector<HTMLElement>(`tr[data-message~="${m.id}"][data-signal="${at}"] [data-col="fsw"]`)?.focus());
   };
@@ -198,8 +227,9 @@ export function Software({ param, target }: ScreenProps) {
 
   const importCsv = async (file: File) => {
     const r = applyCsv(project, device, await file.text());
+    const before = project.mappings;
     update((p) => ({ ...p, mappings: r.mappings }));
-    setStatus(`Imported ${r.applied} rows for ${device}${r.skipped ? `, skipped ${r.skipped}` : ''}. Save to keep them.`);
+    setStatus(`Imported ${r.applied} rows for ${device}${r.skipped ? `, skipped ${r.skipped}` : ''}. Save to keep them.`, (p) => p.mappings !== before);
   };
 
   const head = (
@@ -210,7 +240,7 @@ export function Software({ param, target }: ScreenProps) {
       <ConfigurationPicker device={device} editing={editing} onEditing={setEditing} />
       {device && (
         <div className="bd-actions">
-          <button type="button" className="btn primary" disabled={!resolved} aria-expanded={checking && !!resolved} onClick={() => (checking ? setChecking(false) : showList())}>Check connections</button>
+          <button type="button" className={'btn' + (resolved ? ' primary' : '')} disabled={!resolved} aria-expanded={checking && !!resolved} onClick={() => (checking ? setChecking(false) : showList())}>Check connections</button>
           <ExportPlan configuration={configuration} onSaid={setStatus} />
         </div>
       )}
@@ -274,8 +304,10 @@ export function Software({ param, target }: ScreenProps) {
             refusalOf={(r, c, v) => enterCell(project, all, r, c, v).refused}
           />
         )}
+        {bound && <p className="bd-bound" role="status">{bound}</p>}
       </Panel>
       <ConnectionPreview key={chosen?.row} project={project} resolved={resolved} configuration={configuration} row={row} />
+      {lostVariables(project, device).length + setAside(project).length + untargeted(project).length > 0 && <h2 className="bd-names">Names without a value</h2>}
       <LostVariables device={device} target={target} onSaid={setStatus} fallback={statusAt} />
       <SetAside target={target} />
       <div ref={files} tabIndex={-1}>

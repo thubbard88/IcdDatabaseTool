@@ -9,11 +9,12 @@ export function SetAsideLine() {
   const { project, opening } = useProject();
   const [last, setLast] = useState({ project, opening, ids: [] as string[] });
   if (last.project !== project || last.opening !== opening) {
-    const gone = last.opening === opening && project.signalBindings?.length ? new Set(setAside(project).map((x) => x.binding.id)) : new Set<string>();
-    const came = gone.size ? changedBindings(last.project, project).aside.map((b) => b.id) : [];
-    setLast({ project, opening, ids: [...new Set([...last.ids, ...came])].filter((id) => gone.has(id)) });
+    const came = last.opening === opening && project.signalBindings?.length ? changedBindings(last.project, project).aside.map((b) => b.id) : [];
+    // All that an edit set aside stays known: Undo of a removal sets one aside again.
+    setLast({ project, opening, ids: [...new Set([...(last.opening === opening ? last.ids : []), ...came])] });
   }
-  const n = last.ids.length;
+  const aside = new Set(last.ids.length ? setAside(project).map((x) => x.binding.id) : []);
+  const n = last.ids.filter((id) => aside.has(id)).length;
   if (!n) return null;
   return <p className="warn" role="status">{plural(n, 'signal binding')} {n === 1 ? 'was' : 'were'} set aside. <Go to="software" target={{ show: 'aside' }}>Show</Go></p>;
 }
