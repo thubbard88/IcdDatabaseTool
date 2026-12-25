@@ -23,7 +23,7 @@ The bar has six workspaces. The one that is open shows its screens in the row be
 
 | Workspace | Screens | For |
 |---|---|---|
-| **Descriptions** | LRU types, Interfaces | What LRUs of one kind are, send and need |
+| **Descriptions** | LRU descriptions, LRU types, Interfaces | What LRUs of one kind are, send and need |
 | **Aircraft** | Installed LRUs, Buses, Connectors, Discretes, Analog I/O, Topology | What is installed and wired |
 | **Catalogue** | Signals, Messages, Routing | What the system needs |
 | **Analysis** | Health, Checks, Timing | What does not add up |

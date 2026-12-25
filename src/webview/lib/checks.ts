@@ -42,7 +42,7 @@ function whyTwins(a: ScheduleId | undefined, b: ScheduleId | undefined): string 
 }
 
 export type ScreenId =
-  | 'philosophy' | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
+  | 'philosophy' | 'signals' | 'messages' | 'descriptions' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
   | 'routing' | 'timing' | 'software' | 'code' | 'health' | 'checks' | 'changes' | 'baselines' | 'requirements';
 
 /** One place to go to look at or fix a finding. */

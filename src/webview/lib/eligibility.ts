@@ -194,7 +194,7 @@ const revisionOf = (p: Project, m: Describable): DefinitionRevision | undefined 
 };
 const ownerOf = (p: Project, revision: string) => p.records?.definitions.find((d) => d.revisions.some((r) => r.id === revision));
 
-function definitionAt(p: Project, m: Describable, field?: Field, frame?: string): Address {
+export function definitionAt(p: Project, m: Describable, field?: Field, frame?: string): Address {
   const revision = revisionOf(p, m);
   const owner = revision && ownerOf(p, revision.id);
   if (!owner) return { screen: 'messages', param: m.id };
@@ -208,7 +208,8 @@ const offers = (p: Project, definition: string): { output: InterfaceOutput; prot
     protocols: (p.deviceTypes ?? []).filter((t) => r.typeIds.includes(t.id)).flatMap((t) => t.ports).filter((x) => output.ports.includes(x.id)).map((x) => x.protocol),
   })));
 
-const asBus = (protocol: string): Bus => ({ name: protocol, id: protocol, protocol, kind: protocol, settings: [], color: '', fill: '', diagram: { kind: 'link', route: 'straight' } });
+/** A protocol as a bus, for the rules that ask a bus for it, where a description has none. */
+export const asBus = (protocol: string): Bus => ({ name: protocol, id: protocol, protocol, kind: protocol, settings: [], color: '', fill: '', diagram: { kind: 'link', route: 'straight' } });
 const onlyChannels = (protocols: string[]) => protocols.length > 0 && protocols.every((x) => carriesChannels({ protocol: x }));
 
 /**
@@ -216,14 +217,22 @@ const onlyChannels = (protocols: string[]) => protocols.length > 0 && protocols.
  * else that of the ports it is offered on. Where those leave several, one under which it is complete is taken, as no
  * record says which of them it is for.
  */
-function encodingState(p: Project, revision: DefinitionRevision, e: Encoding): Found {
+function protocolsFor(p: Project, revision: DefinitionRevision, e: Encoding) {
   const mine = offers(p, revision.id).filter((x) => x.output.encodings.includes(e.id));
   const used = new Set(p.records?.realizations.filter((r) => r.encodingId === e.id).map((r) => r.bus));
   const carried = p.buses.find((b) => used.has(b.id))?.protocol;
   const named = protocolNames().find((x) => x.toLowerCase() === e.name?.trim().toLowerCase());
   const ports = [...new Set(mine.flatMap((x) => x.protocols))].filter((x) => !carriesChannels({ protocol: x }));
   const one = carried ?? named;
-  const candidates = one !== undefined ? [one] : ports.length ? ports : [undefined];
+  return { mine, candidates: one !== undefined ? [one] : ports };
+}
+
+/** The protocols that a packing of a description may be for. One: it is known. Several or none: no record says which. */
+export const encodingProtocols = (p: Project, revision: DefinitionRevision, e: Encoding): string[] => protocolsFor(p, revision, e).candidates;
+
+function encodingState(p: Project, revision: DefinitionRevision, e: Encoding): Found {
+  const { mine, candidates: known } = protocolsFor(p, revision, e);
+  const candidates = known.length ? known : [undefined];
   const open = new Set<string>(mine.length && mine.every((x) => x.output.configurable.includes('address')) ? ['address'] : []);
   const at: FrameAt = (field, f) => definitionAt(p, revision, field, f?.id ?? e.id);
   const judged = candidates.map((protocol): Found => ({ ...(protocol === undefined ? {} : { protocol }), ...framesState(p, [...new Set(revision.signalIds)], e.frames as Frame[], protocol === undefined ? undefined : asBus(protocol), at, open) }));
