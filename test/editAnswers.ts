@@ -20,6 +20,7 @@ import { remove } from '../src/webview/lib/removeRealization';
 import { rename } from '../src/webview/lib/rename';
 import { connectionsOf, newReplacement, replaced, withType } from '../src/webview/lib/replaceLru';
 import { addLink, removeLink } from '../src/webview/lib/requirementLinks';
+import { subscribe } from '../src/webview/lib/designEdits';
 import { setRole, setRoles } from '../src/webview/lib/roleEdit';
 import { withCandidate } from '../src/webview/lib/timingCandidate';
 import type { DeviceType, Project } from '../src/webview/model/types';
@@ -71,7 +72,8 @@ export const EDITS: Record<string, Edit> = {
   'a role for a device that had none': (p) => setRole(p, cell(AIR, 'DCU'), 'S'),
   'a second publisher': (p) => setRole(p, cell(AIR, 'FCC-A'), 'P'),
   'a role taken away': (p) => setRole(p, cell(AIR, 'FCC-B'), ''),
-  'many roles at once': (p) => setRoles(p, [cell(AIR, 'DCU'), cell(RATES, 'DCU'), cell(RATES, 'EICAS'), cell(AIR, 'FCC-A')], 'S').project,
+  // Not with setRoles, which refuses AirData_Rates since #307, as it is not defined.
+  'many roles at once': (p) => subscribe(p, [cell(AIR, 'DCU'), cell(RATES, 'DCU'), cell(RATES, 'EICAS')]),
   'many roles taken away': (p) => setRoles(p, [cell(AIR, 'FCC-B'), cell(RATES, 'FCC-B'), cell(RATES, 'ADC-1')], '').project,
   'a device removed after its role': after((p) => addDevice(p, 'SPARE-1', 'Spare'), (p) => setRole(p, cell(AIR, 'SPARE-1'), 'S'), (p) => setRole(p, cell(AIR, 'SPARE-1'), ''), (p) => removeDevice(p, 'SPARE-1')),
   'a device renamed': (p) => rename(p, 'devices', 'FCC-A', 'FCC-1'),

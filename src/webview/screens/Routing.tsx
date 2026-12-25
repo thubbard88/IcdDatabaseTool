@@ -28,6 +28,7 @@ import { useView } from '../lib/useView';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../model/types';
+import { refusal, whyNot } from '../lib/subscribeGuard';
 
 const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route.';
 
@@ -225,7 +226,8 @@ export function Routing({ param, target }: ScreenProps) {
   };
   const choose = (cell: RoleCellId, role: Role) => {
     if (roleOf(project, cell.messageId, cell.device) === role) return back(cell);
-    const step = stepFor(design, recordAt(cell), role);
+    const barred = role === 'S' ? whyNot(project, cell.messageId, cell.device) : undefined;
+    const step: Step = barred === undefined ? stepFor(design, recordAt(cell), role) : { kind: 'refused', why: refusal({ device: cell.device, name: nameOf(cell.messageId), why: barred }) };
     if (step.kind !== 'set') {
       setChoosing(undefined);
       return setAsking({ cell, role, step });

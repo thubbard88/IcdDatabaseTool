@@ -27,8 +27,9 @@ import { SourcedValue } from './SourcedValue';
 import { Owner } from '../installed/Owner';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { newUnavailable } from '../../lib/subscribeGuard';
 
-type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
+export type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
 /** One installed LRU that has an interface: which revision, what it sends, and what it needs. `project` is what the design comes to, for wiring and deliveries. */
 export function Installation({ view, project, device, target, apart }: { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string; /** What a link to the LRU was about. */ target?: Target; /** What it shares with others and the way out, for this panel. */ apart?: ReactNode }) {
@@ -242,11 +243,14 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
   );
 }
 
-function Needs({ view, project, device, run }: PartProps) {
+const Needs = (props: PartProps) => <Panel title="Needs"><NeedsTable {...props} /></Panel>;
+
+/** Each input of the interface with its source. Also on the page of what the LRU receives. */
+export function NeedsTable({ view, project, device, run }: PartProps) {
   const rows = neededOf(view.design, device);
   const read = [...new Set(rows.flatMap((x) => x.sources.map((s) => s.messageId)))].flatMap((id) => messageOf(view.design, id) ?? []);
   return (
-    <Panel title="Needs">
+    <>
       <div className="scroll-x">
         <table className="t" aria-label="Needs" style={{ minWidth: 560 }}>
           <thead><tr><th scope="col">Input<Owner by="inherited" /></th><th scope="col">Source<Owner by="installation" /></th><th scope="col">Delivery</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
@@ -261,7 +265,7 @@ function Needs({ view, project, device, run }: PartProps) {
           {read.map((m) => <MessageNames key={m.id} device={deviceName(view.design, device)} messageId={m.id} what={messageLabel(view.design, m)} />)}
         </div>
       )}
-    </Panel>
+    </>
   );
 }
 
@@ -277,9 +281,12 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
   // Each row has a form of its own.
   const key = `source${uid}`;
   useUnapplied(key, `Source of ${label}`, choosing !== undefined && picked !== '');
-  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined).map((m) => ({ m, arrival: arrivalAt(project, m.id, name, input) })) : [];
-  const near = options.filter((x) => x.arrival.by.length);
-  const far = options.filter((x) => !x.arrival.by.length);
+  // Asked of the edit itself, as the store asks it: it is this input that has to take the message.
+  const barredBy = (messageId: string) => newUnavailable(project, editRecords(project, (d) => (choosing ? changeSource(d, choosing, messageId) : subscribe(d, { messageId, device, input: input!.id }))).project)[0]?.why;
+  const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined).map((m) => ({ m, arrival: arrivalAt(project, m.id, name, input), barred: barredBy(m.id) })) : [];
+  const barred = options.filter((x) => x.barred !== undefined);
+  const near = options.filter((x) => x.barred === undefined && x.arrival.by.length);
+  const far = options.filter((x) => x.barred === undefined && !x.arrival.by.length);
   const missed = far.find((x) => x.m.id === picked)?.arrival;
   const option = ({ m, arrival }: (typeof options)[number]) => <option key={m.id} value={m.id}>{sourceText(sourceLabel(design, m), arrival)}</option>;
   const start = (id: string) => leaving(() => { setPicked(''); setChoosing(choosing === id ? undefined : id); }, key);
@@ -301,7 +308,7 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
       {sources.length === 0 && (
         <tr>
           {first}
-          <td>{input?.required ? <span className="error">No source assigned</span> : <span className="muted">Not used</span>}</td>
+          <td>{input?.required ? <span className="error">No source yet</span> : <span className="muted">Not used</span>}</td>
           <td className="muted">None</td>
           <td><button ref={button} type="button" className="btn" aria-label={`Assign ${label}`} aria-expanded={choosing === ''} onClick={() => start('')}>Assign</button></td>
         </tr>
@@ -342,10 +349,12 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
                   <option value="">Choose…</option>
                   {near.map(option)}
                   {far.length > 0 && <optgroup label="Cannot be delivered as it is wired">{far.map(option)}</optgroup>}
+                  {barred.length > 0 && <optgroup label="Not available, so it cannot be chosen" disabled>{barred.map(({ m, arrival }) => <option key={m.id} value={m.id} disabled>{sourceText(sourceLabel(design, m), arrival)}</option>)}</optgroup>}
                 </select>
                 <button type="button" className="btn primary" disabled={!picked} onClick={assign}>Use this source</button>
                 {choosing && picked && <ChangedSource project={project} id={choosing} messageId={picked} />}
                 <button type="button" className="btn" onClick={stop}>Cancel</button>
+                {barred.length > 0 && <ul className="as-list" style={{ flexBasis: '100%' }}>{barred.map(({ m, barred: why }) => <li key={m.id}>{sourceLabel(design, m)} cannot be chosen. {why}</li>)}</ul>}
                 {missed && <p className="warn" role="status" style={{ flexBasis: '100%' }}>It cannot be delivered: {missed.why}. {missed.detail}</p>}
               </div>
             )}
