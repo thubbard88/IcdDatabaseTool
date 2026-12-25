@@ -78,6 +78,9 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
     expect(b.approvals!.given.map((a) => a.name).sort()).toEqual([s.as('rita'), s.as('rolf')]);
     expect(checksum(b.snapshot)).toBe(b.checksum);
     expect([p.baseline, p.nextRelease, p.history[0].message]).toEqual(['9.1', '9.2', 'why']);
+    // Whatever name and date were typed for the commit.
+    expect(p.history[0].author).toBe(s.as('ann'));
+    expect(p.history[0].date).not.toBe(NOW);
     expect(older.every((x) => x.state === 'Superseded')).toBe(true);
     expect(historyProblems(p)).toEqual([]);
 
@@ -96,12 +99,28 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
   it('gives back the revision of what is stored, or lets the next look bring what the server made of it', async () => {
     const r = open('ann');
     const was = (await r.load())!;
-    const next = commit(described(named(was.project), 'x'));
-    const revision = await r.save(next, was.revision);
+    const edited = described(named(was.project), 'x');
+    const revision = await r.save(edited, was.revision);
     expect((await load('ann')).revision).toBe(revision);
-    // Saved again, it is there already, and nothing is recorded twice.
-    expect(await open('ann').save(next, was.revision)).toBe(revision);
+    // Saved again, it is there already.
+    expect(await open('ann').save(edited, was.revision)).toBe(revision);
+
+    // A commit gets the account and the time of the server. Whoever saves on it before the next look is told, and combines without a question.
+    const next = commit(edited);
+    const typed1 = await r.save(next, revision);
+    const e = await failure(open('ann').save(described(next, 'y', 1), typed1)) as ConflictError;
+    expect(e).toBeInstanceOf(ConflictError);
+    const { merged, conflicts } = mergeProjects(next, described(next, 'y', 1), named(e.stored!.project));
+    expect(conflicts).toEqual([]);
+    expect(merged.history[0]).toMatchObject({ message: 'why', author: s.as('ann') });
+    await open('ann').save(merged, e.stored!.revision);
+    // The same when the answer to the commit was lost, and it is saved again on what was there before.
+    const lost = await failure(open('ann').save(next, revision)) as ConflictError;
+    const again = mergeProjects(edited, next, named(lost.stored!.project));
+    expect([again.conflicts.length, again.merged.history.length]).toEqual([0, next.history.length]);
+    await open('ann').save(again.merged, lost.stored!.revision);
     expect(await s.events(id, 'commit')).toHaveLength(1);
+    await does('ann', (p) => commit(p, 'the rest'));
 
     const reviewer = open('rita');
     const before = (await reviewer.load())!;
@@ -194,7 +213,8 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
     await does('rita', (p) => given(p, 'Systems'));
     await does('ann', (p) => acceptWarning(p, finding, 'is meant so', 'Typed Name', NOW));
     let p = (await load('eve')).project;
-    expect(p.dispositions).toMatchObject([{ finding: finding.id, reason: 'is meant so' }]);
+    expect(p.dispositions).toMatchObject([{ finding: finding.id, reason: 'is meant so', reviewer: s.as('ann') }]);
+    expect(p.dispositions![0].date).not.toBe(NOW);
     expect(p.approvalRecords).toEqual([]);
     await does('rita', (q) => given(q, 'Systems'));
     await does('ann', (q) => withdrawDecision(q, finding.id));

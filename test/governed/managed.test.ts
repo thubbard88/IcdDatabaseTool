@@ -13,7 +13,7 @@ import { releasable } from '../releaseFixture';
 it.skipIf(!hasReal)('is set up by an administrator who is not a superuser', async () => {
   const run = randomBytes(4).toString('hex');
   const as = (name: string) => `${name}_${run}`;
-  const own = (sql: string) => sql.replace(/\bicd_(owner|members)\b/g, (x) => as(x));
+  const own = (sql: string) => sql.replace(/\bicd_(owner|members|readers)\b/g, (x) => as(x));
   const password = randomBytes(12).toString('hex');
   const server = await real();
   await server.sql(`create role ${as('dba')} login createrole password '${password}'`);
@@ -38,7 +38,7 @@ it.skipIf(!hasReal)('is set up by an administrator who is not a superuser', asyn
   } finally {
     dba.close();
     await server.sql(`reassign owned by ${as('dba')} to postgres`).catch(() => {});
-    const names = ['ann', 'icd_members', 'icd_owner', 'dba'].map(as);
+    const names = ['ann', 'icd_members', 'icd_readers', 'icd_owner', 'dba'].map(as);
     const there = (await server.sql('select rolname::text as n from pg_roles where rolname = any ($1::text[])', [names])).map((r) => r.n);
     await server.sql(`drop owned by ${there.join(', ')} cascade`);
     await server.sql(`drop role ${there.join(', ')}`);

@@ -29,13 +29,13 @@ export async function setting({ before = async (_c: Connection, _as: (name: stri
   const stop = async () => {
     for (const x of Object.values(at)) x.close();
     c.close();
-    const names = [...PEOPLE, 'icd_members', 'icd_owner'].map(as);
+    const names = [...PEOPLE, 'icd_members', 'icd_readers', 'icd_owner'].map(as);
     const there = (await server.sql('select rolname::text as n from pg_roles where rolname = any ($1::text[])', [names])).map((r) => r.n);
     if (there.length) { await server.sql(`drop owned by ${there.join(', ')} cascade`); await server.sql(`drop role ${there.join(', ')}`); }
     await server.stop();
   };
   // Accounts belong to the whole server, so each run has names of its own.
-  const own = (sql: string) => sql.replace(/\bicd_(owner|members)\b/g, (x) => as(x));
+  const own = (sql: string) => sql.replace(/\bicd_(owner|members|readers)\b/g, (x) => as(x));
   try {
     await setUpTables(c);
     await c.query(PEOPLE.map((x) => `create role ${as(x)} login password '${password}';`).join('\n'));

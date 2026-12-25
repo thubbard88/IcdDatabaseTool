@@ -134,7 +134,7 @@ describe.skipIf(!hasReal)('a governed project', () => {
   it('refuses a commit that is not on the newest, or whose checksum is not that of the design', async () => {
     const empty = Object.fromEntries(['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'subscriptions', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes'].map((k) => [k, []]));
     const design = JSON.stringify(empty);
-    const good = { id: 'x', rev: 'x', message: 'x', design: checksum(empty) };
+    const good = { id: 'x', rev: 'x', message: 'x', format: FORM, design: checksum(empty) };
     expect(await call('ann', 'commit', p, 7, JSON.stringify(good), design)).toMatchObject({ ok: false, why: 'Someone else committed first.' });
     expect(await call('ann', 'commit', p, 1, JSON.stringify({ ...good, design: checksum({}) }), design)).toMatchObject({ ok: false, why: expect.stringContaining('another checksum') });
     expect(await call('ann', 'commit', p, 1, null, null)).toMatchObject({ ok: false });
@@ -176,7 +176,7 @@ describe.skipIf(!hasReal)('a governed project', () => {
       const [{ value }] = await s.server.sql(`select value from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [p]);
       const was = (await state()).checksum;
       await commit('ann', 'c2');
-      expect(await call('ann', 'commit', p, (await state()).commit_no, JSON.stringify({ id: 'back', rev: 'back', message: 'back', design: was }), JSON.stringify(value))).toMatchObject({ ok: true });
+      expect(await call('ann', 'commit', p, (await state()).commit_no, JSON.stringify({ id: 'back', rev: 'back', format: FORM, message: 'back', design: was }), JSON.stringify(value))).toMatchObject({ ok: true });
       expect((await state()).checksum).toBe(was);
       expect(await release('max', '2.4')).toMatchObject({ ok: false, why: 'These approvals are missing: Systems, Safety.' });
     });
@@ -355,8 +355,8 @@ describe.skipIf(!hasReal)('a governed project', () => {
 
   it('refuses a record that the workbench could not read, as it would stay for good', async () => {
     const [{ value }] = await s.server.sql(`select value from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [p]);
-    const good = { id: 'x', rev: 'x', message: 'x', design: checksum(value) };
-    for (const wrong of [{ message: undefined }, { message: 7 }, { id: '' }, { rev: null }, { author: 1 }, { parents: [''] }, { parents: 'x' }, { items: [1] }, { changes: [{}] }, { changes: [{ path: [1] }] }, { format: '4' }]) {
+    const good = { id: 'x', rev: 'x', message: 'x', format: FORM, design: checksum(value) };
+    for (const wrong of [{ message: undefined }, { message: 7 }, { id: '' }, { rev: null }, { author: 1 }, { parents: [''] }, { parents: 'x' }, { items: [1] }, { changes: [{}] }, { changes: [{ path: [1] }] }, { format: '4' }, { format: undefined }, { format: 99 }, { format: 2 }, { format: 4.5 }]) {
       expect([wrong, await call('ann', 'commit', p, 1, JSON.stringify({ ...good, ...wrong }), JSON.stringify(value))]).toEqual([wrong, { ok: false, why: expect.stringContaining('not one that ICD Workbench can read') }]);
     }
     expect(await call('ann', 'commit', p, 1, JSON.stringify(good), JSON.stringify({ ...(value as object), buses: {} }))).toMatchObject({ ok: false, why: 'There is no design to commit.' });
@@ -372,14 +372,14 @@ describe.skipIf(!hasReal)('a governed project', () => {
 
   it('counts whoever moves a record in from another project as an author', async () => {
     await right('ann', 'review', 'Systems');
-    await s.server.sql(`insert into icd_workbench.signals (project_id, record, position, data) values ($1, 'moved', 999, '{"id":"moved"}')`, [free]);
+    await s.server.sql(`insert into icd_workbench.signals (project_id, record, position, data) values ($1, 'moved', 999, '{"id":"moved","name":"Moved","type":"float"}')`, [free]);
     expect(await attempt('ann', `update icd_workbench.signals set project_id = $1 where project_id = $2 and record = 'moved'`, [p, free])).toBe(1);
     await commit('bob', 'c1');
     expect(await approve('ann', 'Systems')).toMatchObject({ ok: false, why: 'Nobody approves their own work in this project.' });
   });
 
   it('does not count whoever writes only targets, bindings and marks, and holds those to the same rights', async () => {
-    const put = `insert into icd_workbench.integration_records (project_id, kind, id, data) values ($1, 'target', 'x', '{}')`;
+    const put = `insert into icd_workbench.integration_records (project_id, kind, id, data) values ($1, 'target', 'ICD-TGT-0001', '{"id":"ICD-TGT-0001"}')`;
     expect(await attempt('eve', put, [p])).toBe('denied');
     expect(await attempt('ann', put, [other])).toBe('denied');
     await right('ann', 'review', 'Systems');
@@ -431,7 +431,7 @@ describe.skipIf(!hasReal)('a governed project', () => {
       ['a way to an inner function', () => `grant execute on function icd_governed.record(bigint, text, json) to ${as('ann')}`, 'not as it was set up'],
       ['another rule for rows', () => 'create policy more on icd_workbench.history for all using (true)', 'not as it was set up'],
       ['a trigger that is off', () => 'alter table icd_workbench.history disable trigger keep', 'Trigger keep of history is switched off'],
-      ['a trigger that is gone', () => 'drop trigger contributed_new on icd_workbench.signals', 'not as it was set up'],
+      ['a trigger that is gone', () => 'drop trigger wrote_new on icd_workbench.signals', 'not as it was set up'],
       ['row security that is off', () => 'alter table icd_workbench.history disable row level security', 'Table history has no row security'],
       ['an owner who can sign in', () => `alter role ${as('icd_owner')} login`, 'can sign in as'],
       ['a table with another owner', () => `alter table icd_workbench.signals owner to ${as('ann')}`, 'does not belong to'],
@@ -463,8 +463,8 @@ describe.skipIf(!hasReal)('a governed project', () => {
     const c = await s.server.connect();
     try { await setUpTables(c); } finally { c.close(); }
     expect((await events('protected')).at(-1)).toMatchObject({ tables: 4 });
-    expect(await attempt('ann', `insert into icd_workbench.integration_records (project_id, kind, id, data) values ($1, 'target', 'x', '{}')`, [p])).toBe(1);
-    expect(await attempt('eve', `insert into icd_workbench.integration_records (project_id, kind, id, data) values ($1, 'target', 'y', '{}')`, [p])).toBe('denied');
+    expect(await attempt('ann', `insert into icd_workbench.integration_records (project_id, kind, id, data) values ($1, 'target', 'ICD-TGT-0001', '{"id":"ICD-TGT-0001"}')`, [p])).toBe(1);
+    expect(await attempt('eve', `insert into icd_workbench.integration_records (project_id, kind, id, data) values ($1, 'target', 'ICD-TGT-0002', '{"id":"ICD-TGT-0002"}')`, [p])).toBe('denied');
     expect(await rows('eve', 'select icd_governed.problems($1)', [p])).toEqual([]);
   });
 
