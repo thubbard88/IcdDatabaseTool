@@ -313,15 +313,19 @@ describe('a recorder with a name that is not assigned', () => {
     expect(cell.note).not.toBe('not assigned to a path');
     expect(waitingNames(q).map((x) => nameText(x.record))).toEqual(['REC_OPEN']);
   });
-  it('leads from the check to where it is assigned, also where it names no source', () => {
+  it('leads from the check to where it is assigned, and to Set aside where it names no source', () => {
     for (const more of [{ subscriptionId: sub(p) }, {}]) {
-      const open_ = { ...q, signalBindings: [bind(FTI, FCCA, CAS, 'REC_OPEN', { ...more, unassigned: true, point: 'wire' })] };
-      open(open_, 'FCC-B');
+      open({ ...q, signalBindings: [bind(FTI, FCCA, CAS, 'REC_OPEN', { ...more, unassigned: true, point: 'wire' })] }, 'FCC-B');
       fireEvent.change(screen.getByRole('combobox', { name: 'Configuration' }), { target: { value: 'ICD-CFG-9' } });
       press('Check connections');
       fireEvent.click(screen.getAllByRole('button', { name: /^Resolve: .*REC_OPEN/ })[0]);
-      expect(document.activeElement).toBe(cell('Recorder', 'CAN1'));
-      expect(within(screen.getByRole('region', { name: 'Not assigned to a path' })).getByRole('button', { name: 'Assign REC_OPEN to CAN2 · CAN-A · 0x100' })).toBeTruthy();
+      if (more.subscriptionId) {
+        expect(document.activeElement).toBe(cell('Recorder', 'CAN1'));
+        expect(within(screen.getByRole('region', { name: 'Not assigned to a path' })).getByRole('button', { name: 'Assign REC_OPEN to CAN2 · CAN-A · 0x100' })).toBeTruthy();
+      } else {
+        expect(document.activeElement).toBe(aside());
+        expect(aside().textContent).toContain('REC_OPEN');
+      }
       again();
     }
   });

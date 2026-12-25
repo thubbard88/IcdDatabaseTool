@@ -33,7 +33,7 @@ import { enterCell } from '../lib/bindings/quickEntry';
 import type { Diagnostic } from '../lib/bindings/resolve';
 import { resolvedFor } from '../lib/bindings/resolved';
 import { isNoPath, pathRows, rowKeyOf, type PathRow } from '../lib/bindings/rows';
-import { isBinding, targetOf, waitingNames } from '../lib/bindings/waiting';
+import { targetOf, waitingNames } from '../lib/bindings/waiting';
 import { HINTS } from '../lib/hints';
 import { useNarrow } from '../lib/panel';
 import { cameBack, Go, navigate, showRecord, useRoute, type Route } from '../lib/router';
@@ -240,11 +240,6 @@ export function Software({ param, target }: ScreenProps) {
       setChosen({ row, col: column.key });
       setToShow({ row, col: column.key });
     };
-    // A name that waits for a path is assigned at its signal, and is not among those set aside.
-    const waits = where === 'aside' && waiting.find((x) => isBinding(x.record) && x.record.id === d.record);
-    const first = waits && pathRows(project, waits.lru).find((r) => r.value === waits.value);
-    const its = waits && all.find((c) => c.target === targetOf(waits.record));
-    if (waits && first && its) return toCell(waits.lru, first.key, its);
     if (where === 'aside') {
       const el = page.current?.querySelector<HTMLElement>('[role="region"][aria-label="Set aside"]');
       el?.scrollIntoView?.({ block: 'nearest' });
