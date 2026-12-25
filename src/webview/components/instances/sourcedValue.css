@@ -1,3 +1,2 @@
-/* A figure and where it comes from. */
+/* A figure and its label. */
 .sourced-label { color: var(--muted); }
-.sourced-origin { display: inline-block; font-size: 11px; line-height: 1.4; padding: 0 5px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 4px; }

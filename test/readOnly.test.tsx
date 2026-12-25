@@ -116,7 +116,7 @@ const kind = (to: string, name: string) => `${to} ${name.replace(/\[[^\]]*\]|\d+
 const applies = () => document.querySelectorAll('.work form fieldset:disabled [type="submit"], .work form fieldset:disabled .btn.primary, .work .as fieldset:disabled .btn.primary').length;
 /** These show what would change, which is worth reading without the right to do it. */
 const PREVIEWS = /^button (Update supplier ICD|Upgrade LRUs)/;
-const LEAVE = /^(Cancel|Back|Close|Discard|Keep it|Do not change|Close the comparison)$/;
+const LEAVE = /^(Cancel|Back|Close|Discard|Keep it|Close the comparison)$/;
 const leaves = (e: Element) => e.tagName === 'BUTTON' && LEAVE.test(e.textContent!.trim());
 
 describe('an account that may only read', () => {
@@ -216,13 +216,13 @@ describe('an account that may only read', () => {
     fireEvent.click(b('Continue'));
     const second = heading();
     rights(WHY);
-    expect([off('Continue'), off('Back'), off('Cancel draft')]).toEqual([true, false, false]);
+    expect([off('Continue'), off('Back'), off('Discard draft')]).toEqual([true, false, false]);
     fireEvent.click(b('Back'));
     expect(heading()).not.toBe(second);
     // What was typed is asked about first, and that question works too.
-    fireEvent.click(b('Cancel draft'));
-    fireEvent.click(b('Discard the draft'));
-    expect(screen.queryByRole('button', { name: 'Cancel draft' })).toBeNull();
+    fireEvent.click(b('Discard draft'));
+    fireEvent.click(b('Discard draft'));
+    expect(screen.queryByRole('button', { name: 'Discard draft' })).toBeNull();
   });
 
   // Its form has all of it off, Cancel included, so it must not open.

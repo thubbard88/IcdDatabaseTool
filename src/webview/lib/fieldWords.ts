@@ -61,7 +61,7 @@ const layout = {
   },
 } as const;
 const frame = {
-  id: 'ID', label: 'Short name', address: 'ID on the bus', rateHz: ['Rate', 'Hz'], payloadBytes: ['Payload', 'bytes'], signalIds: 'Signals', layout, priority: 'Priority', jitterMs: ['Jitter', 'ms'],
+  id: 'ID', label: 'Short name', address: 'Frame ID', rateHz: ['Rate', 'Hz'], payloadBytes: ['Payload', 'bytes'], signalIds: 'Signals', layout, priority: 'Priority', jitterMs: ['Jitter', 'ms'],
   code: { label: 'In code', plain: true, parts: { name: 'Name in code', bytes: ['Size in code', 'bytes'], icdId: 'ID in code' } },
 } as const;
 const end = (impedance: string, filter: string) => ({
@@ -113,7 +113,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
       label: 'Revisions', one: 'Revision',
       parts: {
         ...head, name: 'Name', description: 'Description', typeIds: 'Hardware it runs on',
-        outputs: { label: 'Outputs', one: 'Output', parts: { id: 'ID', definition: 'Message', required: 'Required', ports: 'Ports it may be sent through', encodings: 'Encodings it may use', configurable: { label: 'Each LRU may set its own', choices: { address: 'ID on the bus and priority', rate: 'Rate and jitter', layout: 'Layout' } } } },
+        outputs: { label: 'Outputs', one: 'Output', parts: { id: 'ID', definition: 'Message', required: 'Required', ports: 'Ports it may be sent through', encodings: 'Encodings it may use', configurable: { label: 'Each LRU may set its own', choices: { address: 'Frame ID and priority', rate: 'Rate and jitter', layout: 'Layout' } } } },
         inputs: { label: 'Inputs', one: 'Input', parts: { id: 'ID', name: 'Name', accepts: 'Accepts', required: 'Required', ports: 'Ports it may arrive at', minRateHz: ['Slowest rate it needs', 'Hz'], timeoutMs: ['Times out after', 'ms'], resolution: { label: 'Steps that are enough for it', one: 'Step', parts: { signalId: 'Signal', value: 'Step' } }, configurable: { label: 'ID set on each unit', choices: { address: 'Yes' } } } },
       },
     },

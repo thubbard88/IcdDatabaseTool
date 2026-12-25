@@ -89,7 +89,7 @@ describe('from Buses', () => {
     const p = free();
     open(p);
     toReview();
-    press('Cancel draft'); press('Discard the draft');
+    press('Discard draft'); press('Discard draft');
     expect([now.project === p, now.edits, busGuide.current()]).toEqual([true, 0, undefined]);
     expect(title()).toBe('Connections');
   });
@@ -163,7 +163,7 @@ describe('with an LRU that is missing', () => {
     const p = free();
     open(p);
     start(); define();
-    press('Cancel draft'); press('Discard the draft');
+    press('Discard draft'); press('Discard draft');
     expect(title()).toBe('Connect the ports');
     expect(busGuide.current()!.draft).toMatchObject({ name: 'CAN-H', staged: [], wires: [{ device: 'ADC-1', port: 'CAN2' }] });
     expect(now.project).toBe(p);

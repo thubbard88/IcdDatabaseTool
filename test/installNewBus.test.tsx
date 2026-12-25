@@ -229,8 +229,8 @@ describe('a draft that is open', () => {
   it('does not come back once it was cancelled', () => {
     show(unwired(), 'buses', undefined);
     start(); rename();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel draft' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Discard the draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
     expect(busGuide.current()).toBeUndefined();
     start();
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).not.toBe('MINE');

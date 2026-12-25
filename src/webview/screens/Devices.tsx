@@ -14,7 +14,6 @@ import { Rename } from '../components/Rename';
 import { useArrival } from '../components/useArrival';
 import { Installation } from '../components/instances/Installation';
 import { Receives } from '../components/installed/Receives';
-import { Owner } from '../components/installed/Owner';
 import { SendButton } from '../components/between/SendButton';
 import { Pinned } from '../components/installed/Pinned';
 import { StepOf } from '../components/workflow/StepOf';
@@ -236,8 +235,8 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
         }
         aside={
           <>
-            <IdentityPanel key={`identity-${id}`} device={device} owned={pinned} />
-            <Panel title="Sampling" note={pinned && <Owner by="installation" />}>
+            <IdentityPanel key={`identity-${id}`} device={device} />
+            <Panel title="Sampling">
               <Editing><div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <label className="field">
                   <span>Sampling method</span>
@@ -267,7 +266,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
               <p className="muted" style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5 }}>One setting covers the whole LRU. If several tasks read received data at different rates, enter the rate of the task that uses the signal of interest: the others are not modelled.</p>
               <div style={{ marginTop: 8, fontSize: 13 }}><Go to="timing">End-to-end delay</Go></div>
             </Panel>
-            <PowerPanel key={`power-${id}`} device={device} note={pinned && <Owner by="installation" />} />
+            <PowerPanel key={`power-${id}`} device={device} />
             <Panel title="Status">
               <KeyValue
                 rows={[

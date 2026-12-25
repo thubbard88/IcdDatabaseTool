@@ -19,6 +19,7 @@ import { fromLink, INTERFACE_EDIT, select, type Target } from '../lib/router';
 import { beginSheets } from '../lib/sheets/session';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
+import { useDone } from '../components/useDone';
 
 type Adding = 'choose' | Way;
 
@@ -38,7 +39,7 @@ export function Descriptions({ target }: ScreenProps) {
   const [adding, setAdding] = useState<Adding | undefined>(() => wayIn(target));
   // A link from another screen that asks for a way to add one.
   useEffect(() => { const way = wayIn(target); if (way) setAdding(way); }, [target]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   // A link from elsewhere that names a description. What is chosen on the page itself leaves the focus alone.
   // Where the section asked for is not there, as under a project with no description, the page takes the focus instead.

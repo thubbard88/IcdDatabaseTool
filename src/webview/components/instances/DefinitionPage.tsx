@@ -28,6 +28,7 @@ import { Revisions, RevisionState } from './Revisions';
 import { ValueFrom } from './ValueFrom';
 import './instances.css';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 const nameOf = (d: InstanceDesign, m: PublishedMessage) => (m.publisher ? deviceName(d, m.publisher) : m.id);
 
@@ -50,7 +51,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
   const { revisions } = definition;
   const [picked, setPicked] = useState<string>();
   const [open, setOpen] = useState<{ what: 'all' | 'one' | 'move'; id: string }>();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   const asked = d.messages.find((m) => m.id === messageId)?.definition;
   const r = revisions.find((x) => x.id === (onRevision ? revisionId : picked)) ?? revisions.find((x) => x.id === asked) ?? revisions[revisions.length - 1];
@@ -148,7 +149,7 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
       {r.encodings.length === 0 ? <p className="muted">No frames yet. Enter them from a port of an LRU description that sends this message, or they are made when it is put on a bus.</p> : (
         <div className="scroll-x">
           <table className="t" aria-label="Frames" style={{ minWidth: 480 }}>
-            <thead><tr><th scope="col">Sent as</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Layout</th></tr></thead>
+            <thead><tr><th scope="col">Sent as</th><th scope="col">Frame ID</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Layout</th></tr></thead>
             <tbody>
               {r.encodings.flatMap((e) => {
                 const bus = sampleOf(d, e.id)?.bus;
@@ -174,7 +175,7 @@ function Installations({ project, d, revision, installed, selected, open, onInst
   return (
     <div className="scroll-x shared-rows">
       <table className="t" aria-label="Installations" style={{ minWidth: 720 }}>
-        <thead><tr><th scope="col">LRU</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Received by</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
+        <thead><tr><th scope="col">LRU</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">Frame ID</th><th scope="col">Rate</th><th scope="col">Received by</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
         <tbody>
           {installed.flatMap((m) => {
             const device = deviceOf(d, m.publisher);

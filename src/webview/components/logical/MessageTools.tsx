@@ -20,6 +20,7 @@ import { Ask } from './Ask';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { applied, leaving } from '../../lib/openEdits';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 type Open = 'new' | 'edit' | 'signals' | 'delete' | 'subsystems';
 
@@ -31,7 +32,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
   const { project: p, opening, source } = useProject();
   const edit = useEdit();
   const [shown, setShown] = useState<{ what: Open; for?: string }>();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   const asker = useRef<HTMLElement | null>(null);
   // Several LRUs can publish one of this name.
@@ -181,7 +182,7 @@ function MessageSignals({ message: m, called, onClose }: { message: Message; cal
   const edit = useEdit();
   const [find, setFind] = useState('');
   const [removing, setRemoving] = useState<string>();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   const asker = useRef<HTMLElement | null>(null);
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);

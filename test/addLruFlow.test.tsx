@@ -98,8 +98,8 @@ describe('from LRUs', () => {
     const p = hardware();
     open(p);
     toReview();
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect([now.project === p, now.edits, lruGuide.current()]).toEqual([true, 0, undefined]);
     expect(title()).toBe('Installed LRUs');
   });
@@ -187,8 +187,8 @@ describe('from a signal that names an LRU nobody has defined', () => {
     expect(screen.getByText('This draft waits for the LRU')).toBeTruthy();
     press('Go to the LRU');
     describeIt();
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect(title()).toBe('Choose the message');
     expect(currentDraft()!.draft.message).toMatchObject({ name: 'Probe_Health', receivers: ['HMU-1'] });
     expect(currentDraft()!.draft.staged).toEqual([]);

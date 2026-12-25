@@ -65,7 +65,7 @@ function Elsewhere({ guide }: { guide: AnyGuide }) {
   return (
     <Panel title="This draft belongs to another data folder">
       <p>{draftName(guide) || 'The draft'} was started in {s.folder ?? 'a project that is no longer open'}. It cannot be applied here. Open that folder again to go on with it.</p>
-      <div className="row as-gap"><button type="button" className="btn danger" onClick={() => { guide.end(); navigate(guide.rules.at.screen); }}>Discard the draft</button></div>
+      <div className="row as-gap"><button type="button" className="btn danger" onClick={() => { guide.end(); navigate(guide.rules.at.screen); }}>Discard draft</button></div>
     </Panel>
   );
 }
@@ -260,18 +260,18 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
       )}
       {refused && <p className="callout error" role="alert">{refused}</p>}
       {held && step === last && <p className="callout warn" role="status">{held}</p>}
-      {/* The question takes the place of the buttons, right where "Cancel draft" was pressed: below the page it could be missed, and the draft would stay. */}
+      {/* The question takes the place of the buttons, right where the button was pressed: below the page it could be missed, and the draft would stay. */}
       {leaving ? (
-        <div className="as-bar" role="alertdialog" aria-label="Discard the draft" onKeyDown={(e) => { if (e.key === 'Escape') setLeaving(false); }}>
+        <div className="as-bar" role="alertdialog" aria-label="Discard draft" onKeyDown={(e) => { if (e.key === 'Escape') setLeaving(false); }}>
           <p>Discard this draft{besides ? ` ${besides}` : ''}? {caller ? `The ${caller.rules.noun} it is for is kept as it is.` : 'The project is not affected.'}</p>
           <span className="spacer" />
-          <button type="button" className="btn danger" onClick={() => leave(any)}>Discard the draft</button>
+          <button type="button" className="btn danger" onClick={() => leave(any)}>Discard draft</button>
           <button type="button" className="btn" autoFocus onClick={() => setLeaving(false)}>Keep editing</button>
         </div>
       ) : (
         <div className="as-bar" role="group" aria-label="Draft">
           <button type="button" className="btn" disabled={at === 0 && !setup} onClick={() => (setup ? any.patch({ setup: undefined }) : go(steps[at - 1].id))}>Back</button>
-          <button type="button" className="btn" onClick={cancel}>Cancel draft</button>
+          <button type="button" className="btn" onClick={cancel}>Discard draft</button>
           <span className="as-hint">{promise ?? `Draft only. The project is not changed until you apply${caller ? ` the ${caller.rules.noun}` : ''}.`}</span>
           <span className="spacer" />
           <Changing>{!setup && (step === last

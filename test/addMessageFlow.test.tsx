@@ -74,20 +74,20 @@ describe('from start to end', () => {
     open(hardware(), ['messages', 'ICD-MSG-0143']);
     press('Add message');
     expect(title()).toBe('Name the message and choose its signals');
-    press('Cancel draft');
+    press('Discard draft');
     expect(parseHash(window.location.hash)).toMatchObject({ screen: 'messages', param: 'ICD-MSG-0143' });
     act(() => navigate('routing', 'ICD-MSG-0142', { publisher: 'ADC-1' }));
     press('Add message from ADC-1');
     expect(messageGuide.current()!.draft.publisher).toBe('ADC-1');
-    press('Cancel draft');
+    press('Discard draft');
     expect(parseHash(window.location.hash).screen).toBe('routing');
   });
   it('leaves the project as it is when it is given up, and asks first', () => {
     const p = hardware();
     fromBus(p);
     toReview();
-    press('Cancel draft');
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard the draft' }));
+    press('Discard draft');
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard draft' }));
     expect(now.project).toBe(p);
     expect(now.edits).toBe(0);
     expect(parseHash(window.location.hash)).toMatchObject({ screen: 'buses', param: 'CAN-B' });
@@ -213,7 +213,7 @@ describe('what is missing', () => {
     fromBus(hardware());
     content([/Mach/]);
     press('Define a new signal');
-    press('Cancel draft');
+    press('Discard draft');
     expect(title()).toBe('Name the message and choose its signals');
     expect(messageGuide.current()!.draft.signals).toHaveLength(1);
   });

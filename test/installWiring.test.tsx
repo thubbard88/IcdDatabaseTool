@@ -235,14 +235,14 @@ describe('on screen', () => {
 
   it('asks in the place of the buttons before a draft is given up', () => {
     start(alone());
-    press('Cancel draft');
-    const question = screen.getByRole('alertdialog', { name: 'Discard the draft' });
+    press('Discard draft');
+    const question = screen.getByRole('alertdialog', { name: 'Discard draft' });
     expect(question.className).toBe('as-bar');
     expect(document.querySelectorAll('.as-bar')).toHaveLength(1);
     fireEvent.keyDown(question, { key: 'Escape' });
     expect(installGuide.current()).toBeTruthy();
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect(installGuide.current()).toBeUndefined();
   });
 });

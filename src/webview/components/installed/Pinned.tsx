@@ -2,7 +2,6 @@ import { deviceName, interfaceRevision } from '../../lib/instances/values';
 import type { InstanceDesign } from '../../lib/instances/types';
 import { Go } from '../../lib/router';
 import { list } from '../../lib/routing';
-import { Owner } from './Owner';
 
 /** Under the title of an installed LRU: the revision of its description that it is pinned to, and who shares it. */
 export function Pinned({ design, device }: { design: InstanceDesign; /** InstalledDevice.id */ device: string }) {
@@ -19,9 +18,7 @@ export function Pinned({ design, device }: { design: InstanceDesign; /** Install
         <Go to="descriptions" target={{ interface: owner.id, revision: own.id }}>View description</Go>
       </p>
       <p>{shared.length ? `${list(shared)} ${shared.length === 1 ? 'shares' : 'share'} this revision.` : 'No other installed LRU shares this revision.'}</p>
-      <p className="muted">
-        <Owner by="inherited" /> from the description. <Owner by="configurable" /> where the description permits. <Owner by="installation" /> exists only on this LRU.
-      </p>
+      <p className="muted">A value marked <span className="value-here">set here</span> is of this LRU alone. The description gives the others.</p>
     </div>
   );
 }

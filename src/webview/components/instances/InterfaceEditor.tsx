@@ -19,7 +19,7 @@ import { Editing } from '../readOnly/Editing';
 /** The key of the form for a new interface. */
 export const NEW_INTERFACE = 'interface/new';
 
-export const SETTING_NAMES: Record<Setting, string> = { address: 'ID on the bus and priority', rate: 'Rate and jitter', layout: 'Layout' };
+export const SETTING_NAMES: Record<Setting, string> = { address: 'Frame ID and priority', rate: 'Rate and jitter', layout: 'Layout' };
 
 /** Makes an interface, or edits a working revision of one. With LRUs on it, what the edit does to them is shown before it is applied. */
 export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }: {

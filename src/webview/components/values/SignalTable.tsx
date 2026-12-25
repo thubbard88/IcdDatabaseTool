@@ -9,6 +9,7 @@ import type { Message, Signal } from '../../model/types';
 import { ChangeMany } from './ChangeMany';
 import './values.css';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 const TONE = { meets: 'ok', fails: 'error', unknown: 'muted' } as const;
 
@@ -16,7 +17,7 @@ const TONE = { meets: 'ok', fails: 'error', unknown: 'muted' } as const;
 export function SignalTable({ message, signals, open, onOpen, selected, onSelect }: { message: Message; signals: Signal[]; open?: string; onOpen: (id?: string) => void; /** The one whose properties are shown. */ selected?: string; onSelect: (id?: string) => void }) {
   const { project, opening, source } = useProject();
   const [many, setMany] = useState(false);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const { list, tab } = useRows({ screen: 'messages', selected, places: signals.map((s) => [s.id, s.id] as const), onSelect });
   const line = useRef<HTMLParagraphElement>(null);
   const pick = (id?: string) => {

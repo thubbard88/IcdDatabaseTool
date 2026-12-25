@@ -8,6 +8,7 @@ import { useInstances } from '../../model/instances';
 import type { Run } from '../instances/Installation';
 import { Problems } from '../instances/Revisions';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 /** That wiring alone sends nothing, for each wired port that stays silent, with what would be sent there. The reader decides. */
 export function Unsent({ view, device, run, bus, named }: { view: InstanceView; device: string; run: Run; /** Only on the bus of this name. */ bus?: string; /** The LRU is said, where the page is not its own. */ named?: boolean }) {
@@ -27,7 +28,7 @@ export function Unsent({ view, device, run, bus, named }: { view: InstanceView; 
 /** The same for every LRU on one bus, as after a connection was added. */
 export function UnsentOn({ bus }: { bus: string }) {
   const view = useInstances();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const [failed, setFailed] = useState<string[]>([]);
   const run: Run = (edit, text) => {
     const { problems } = view.run(edit);

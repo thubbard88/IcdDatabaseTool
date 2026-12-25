@@ -41,5 +41,4 @@
 .desc-find input[type='search'] { min-width: 0; width: 16em; max-width: 100%; }
 .desc-check { display: inline-flex; align-items: center; gap: 6px; }
 .desc-port .fold { font: inherit; }
-.desc-dup { margin-left: 8px; }
-.desc-why { font-size: 12px; max-width: 220px; }
+.desc-dup { max-width: 9em; }

@@ -131,7 +131,7 @@ describe('an edit made below the page', () => {
     fireEvent.change(box, { target: { value: '0x199' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(store.project).toBe(before);
-    press('Do not change', screen.getByRole('dialog'));
+    press('Back', screen.getByRole('dialog'));
     expect(box.value).toBe(old);
     fireEvent.change(box, { target: { value: '0x199' } });
     fireEvent.keyDown(box, { key: 'Enter' });
@@ -162,7 +162,7 @@ describe('an edit made below the page', () => {
     press('Change signals for all 3 LRUs');
     press('Add Extra_Signal');
     expect(screen.queryByText(/^Added Extra_Signal/)).toBeNull();
-    press('Do not change', screen.getByRole('dialog'));
+    press('Back', screen.getByRole('dialog'));
     expect(screen.queryByText(/^Added Extra_Signal/)).toBeNull();
     press('Add Extra_Signal');
     press('Change all 3', screen.getByRole('dialog'));
