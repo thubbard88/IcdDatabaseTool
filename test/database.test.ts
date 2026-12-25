@@ -138,3 +138,34 @@ it('offers to update tables of an older version, and shows only the SQL that the
     c.close();
   } finally { await older.stop(); }
 }, 60_000);
+
+it('offers to add the table for targets and bindings to tables that work without it, and goes on without', async () => {
+  const older = await embedded();
+  try {
+    const { host, port, database, user } = older.at('');
+    const c = await older.connect();
+    for (const step of STEPS.slice(0, 3)) await c.query(step);
+    const answers: Record<string, string> = { Server: host, Port: String(port), Database: database, 'User name': user, Password: 'pw', 'Name of the new project': 'First' };
+    const shown: string[] = [];
+    let button: string | undefined;
+    const ui: Questions = {
+      input: async ({ prompt }) => answers[Object.keys(answers).find((k) => prompt.startsWith(k))!],
+      pick: async (_title, choices) => choices[0],
+      ask: async (_m, detail, ...choices) => { expect(detail).toMatch(/targets, signal bindings.*has to update/); expect(choices).toEqual(['Update the tables', 'Show the SQL', 'Not now']); return button; },
+      showSql: async (sql) => shown.push(sql),
+    };
+    dial.mockImplementation(() => older.connect());
+    const ask = () => askForDatabase(ui, around, databaseLocation(undefined));
+    expect(await ask()).toBeUndefined();
+    button = 'Show the SQL';
+    expect(await ask()).toBeUndefined();
+    expect(shown).toEqual([setUpScript(3)]);
+    button = 'Not now';
+    expect((await ask())!.project).toBe('First');
+    expect(await tablesReady(c)).toBe(false);
+    button = 'Update the tables';
+    expect((await ask())!.project).toBe('First');
+    expect(await tablesReady(c)).toBe(true);
+    c.close();
+  } finally { await older.stop(); }
+}, 60_000);

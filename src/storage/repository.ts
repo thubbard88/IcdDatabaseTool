@@ -66,7 +66,7 @@ export interface ProjectRepository<P = Project> {
    */
   save(project: P, base: string, unknown?: Record<string, unknown>, progress?: Progress): Promise<string>;
   /** What the next save does to what is stored beside storing the project, such as bringing it to a newer form, to tell people before it. Undefined when nothing. Absent where there is no such thing. */
-  conversion?(): Promise<string | undefined>;
+  conversion?(project?: P): Promise<string | undefined>;
   /** Names of what else is kept in the same place and is no part of a project, to tell people before a first save. Absent where there is no such thing. */
   others?(): Promise<string[]>;
   /**

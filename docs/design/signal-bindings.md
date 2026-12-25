@@ -194,7 +194,7 @@ Unchanged: `{ device, signalId, variable, type, requirement, simulation?, subscr
 ### Storage
 
 - `integration/integration.json` holds `{ "format": 1 }`. A version that knows less opens the design and shows the page as read-only with "made by a newer version". The design format stays 4.
-- PostgreSQL: one table `integration_records` (project, kind, id, data), a row for each target, configuration and binding. It is a step for the tables, taken when a user agrees.
+- PostgreSQL: one table `integration_records` (project, kind, id, data), a row for each target, configuration and binding, and one of kind `format`. It is step 4 of the tables, taken by the first save that needs it, or by Connect to Database, when a user agrees. Until then a database stays in form 3 and older versions open it. After it they refuse the whole database, so they cannot drop or overwrite the data. A format of integration data newer than known is neither read nor written, as in a folder.
 - An older version of the workbench does not know the folder and does not touch it. That is a test of step 4, not an assumption.
 - Size: 300 LRUs and four targets are at most 1,200 small files. A file for each binding would be near 100,000.
 - Git: two people who edit different LRUs or targets touch different files. In one file, lines are sorted by random ID, so two added lines are seldom neighbours. Two edits of one binding conflict in one line, on purpose.
