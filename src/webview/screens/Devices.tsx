@@ -267,7 +267,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
             <Panel title="Status">
               <KeyValue
                 rows={[
-                  ['Signals mapped to software', <span style={cov.mapped < cov.total ? { color: 'var(--warn)' } : undefined}>{cov.mapped} of {cov.total}</span>],
+                  ['Paths with a variable', <span style={cov.mapped < cov.total ? { color: 'var(--warn)' } : undefined}>{cov.mapped} of {cov.total}</span>],
                   [
                     'Open checks',
                     <span style={checkTone ? { color: checkTone } : undefined}>
