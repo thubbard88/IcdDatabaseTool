@@ -77,6 +77,8 @@ function Stored({ view, project, device }: Props) {
   const needs = neededOf(design, device);
   const chosen = own?.inputs.find((i) => i.id === need);
   const required = needs.filter((n) => n.input?.required);
+  /** The need that a subscribed message is read for. */
+  const readFor = (messageId: string) => { const s = design.subscriptions.find((y) => y.device === device && y.messageId === messageId); return own?.inputs.find((i) => i.id === s?.input); };
 
   const all = useMemo(() => receiveRows(project, name), [project, name]);
   const scoped: ForNeed[] = useMemo(() => (chosen ? forNeed(project, design, name, chosen, all) : all.map((row) => ({ row }))), [project, design, name, chosen, all]);
@@ -150,6 +152,7 @@ function Stored({ view, project, device }: Props) {
             {chosen && <button type="button" className="btn" onClick={() => choose('')}>Show every need</button>}
           </div>
           {left && <RowLeft why={`${left.name}${left.bus ? ` on ${left.bus}` : ''} is now ${left.subscribed && !left.reasons.length ? 'Subscribed' : left.reasons.length ? 'Unavailable' : 'Available'}, and the list shows ${FILTER_NAMES[filter]}${words.length ? ` for "${search.trim()}"` : ''}.`} onShow={() => show(left)} />}
+          <p className="muted">A subscription is to the message, so it covers every path that the message arrives by.</p>
           {held > 0 && <p className="muted" role="status">{plural(held, 'unavailable path')} {held === 1 ? 'is' : 'are'} not listed. Choose a need or search to list {held === 1 ? 'it' : 'them'}.</p>}
           {shown.length === 0 ? <p className="muted">{chosen && !scoped.length ? `No LRU sends what ${chosen.name} accepts.` : all.length ? 'No message is listed.' : `No other LRU sends a message.`}</p> : (
             <div ref={table} className="rcv-table">
@@ -165,6 +168,7 @@ function Stored({ view, project, device }: Props) {
                     const unfolded = open.includes(row.key);
                     const text = row.realization && frameText(project, row.realization);
                     const m = messageOf(design, row.message.id);
+                    const reader = row.subscribed ? readFor(row.message.id) : undefined;
                     const firstOfNames = row.subscribed && !named.has(row.message.id) && !!named.add(row.message.id);
                     return (
                       <Fragment key={row.key}>
@@ -181,6 +185,7 @@ function Stored({ view, project, device }: Props) {
                           </td>
                           <td role="cell" data-label={`For ${name} it is`} id={why}>
                             <span className={`badge${row.reasons.length ? ' warn' : row.subscribed ? ' ok' : ''}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
+                            {reader && <span className={chosen && reader !== chosen ? 'warn' : 'muted'}> for {chosen && reader !== chosen ? 'another need, ' : ''}{reader.name}</span>}
                             {row.subscribed && row.reasons.length > 0 && <div className="warn">Unavailable on this path. Repair it, or untick to remove the subscription.</div>}
                             {row.reasons.length > 0 && <Why reasons={row.reasons} bus={row.bus} what={label} back={{ label: `${name} › Receives`, row: row.key }} />}
                             {refused && <div className="muted">{refused}</div>}

@@ -73,6 +73,16 @@ describe('Receives', () => {
     expect(subs().filter((x) => ADAHRS_NAMES.some((n) => x.device === uidOf(n)))).toHaveLength(0);
   });
 
+  it('says which need a subscribed message is read for, and marks one of another need in the list of a need', () => {
+    open(opened(installed()));
+    const row = (k: number) => within(messages()).getAllByRole('row').find((r) => r.textContent!.includes(`from ${ADAHRS_NAMES[k]}`) && within(r).queryByRole('checkbox'))!.textContent;
+    expect(row(1)).toContain('Subscribed for Air data C');
+    press('Show messages for Air data L');
+    expect(row(0)).toContain('Subscribed for Air data L');
+    expect(row(1)).toContain('Subscribed for another need, Air data C');
+    expect(screen.getByRole('region', { name: 'Receives' }).textContent).toContain('it covers every path that the message arrives by');
+  });
+
   it('shows a need with its arrival port, and links to the description to add one', () => {
     open(opened(installed()), 'ADAHRS-L');
     expect(needs().textContent).toContain('Arrives at CAN1');
