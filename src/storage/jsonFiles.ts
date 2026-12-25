@@ -321,12 +321,26 @@ function assertOneForm(files: FileSet, layout: Layout, newest: Layout): void {
 /** What the files hold, and what the user should know about how it was read. */
 export interface ReadFiles { project: StoredProject; warnings: string[]; values: ReadonlyMap<string, unknown> }
 
+/** A file that was parsed before all of them were there. `laid`: its text is as the workbench lays it out. */
+export interface Early { text: string; value: unknown; laid: boolean }
+/** Does with one file what `readFiles` begins with, while others are still being read. Undefined when something is wrong with it, which `readFiles` then says. */
+export function early(name: string, text: string): Early | undefined {
+  try {
+    const value = parse(name, text);
+    return { text, value, laid: isLaid(name, plainText(text), value) };
+  } catch {
+    return undefined;
+  }
+}
+/** Only a text that is not laid out as the workbench does it can have a key twice, and only that is worth the time to look. */
+const isLaid = (name: string, plain: string, value: unknown) => name === PEOPLE_FILE || plain.startsWith('{\n  "sum": ') || write(value) === plain;
+
 /**
  * Reads a project from its files: parse, then the checks that every backend
  * shares. Throws ProjectFileError naming the file and field when the result
- * would not be safe to show.
+ * would not be safe to show. `parsed` is what `early` gave.
  */
-export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
+export function readFiles(files: FileSet, newest: Layout = LAYOUT, parsed: ReadonlyMap<string, Early> = new Map()): ReadFiles {
   // A file Git left half merged cannot be read at all, not even for its format.
   const frozen = frozenIn(files, newest);
   const halfway = Object.keys(files).filter((name) => name !== PEOPLE_FILE && unmerged(files[name]) && isOwn(name, newest) && !frozen.has(name)).sort((a, b) => Number(a.includes('/')) - Number(b.includes('/')));
@@ -342,10 +356,10 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
   const values = new Map<string, unknown>();
   const valueOf = (name: string): unknown => {
     if (values.has(name)) return values.get(name);
-    const value = parse(name, files[name]);
-    const text = plainText(files[name]);
-    // Only a text that is not laid out as the workbench does it can have a key twice, and only that is worth the time to look.
-    if (name !== PEOPLE_FILE && !text.startsWith('{\n  "sum": ') && write(value) !== text) {
+    const before = parsed.get(name);
+    const had = before?.text === files[name] ? before : undefined;
+    const value = had ? had.value : parse(name, files[name]);
+    if (!(had ? had.laid : isLaid(name, plainText(files[name]), value))) {
       const twice = doubledKey(files[name]);
       if (twice) throw new ProjectFileError(`${name} has "${twice.key}" twice in one place, the second time on line ${twice.line}. A Git merge can put two versions of one thing, or two things, together like that. Keep what is right, then open the folder again.`);
     }
