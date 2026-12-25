@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { moveBindings, removeBindings, swapBindings, type Many } from '../../lib/bindings/edit';
 import { allTargets } from '../../lib/bindings/data';
-import { matchAt, occupantOf, setAside, valuesOf, keyOf, type Aside, type Value } from '../../lib/bindings/follow';
+import { matchAt, occupantOf, setAside, untargeted, valuesOf, keyOf, type Aside, type Value } from '../../lib/bindings/follow';
 import { rowText } from '../../lib/bindings/rows';
 import { list, plural } from '../../lib/routing';
+import { devicePairs, flipped } from '../../../storage/names';
 import type { Target } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
@@ -18,7 +19,13 @@ import { useArrival } from '../useArrival';
 
 const many = (n: number) => plural(n, 'signal binding');
 const signalName = (p: Project, id: string) => p.signals.find((s) => s.id === id)?.name ?? p.removedIds?.[id] ?? id;
-const lruName = (p: Project, id: string) => p.devices.find((d) => (d.uid ?? d.id) === id)?.id ?? p.removedIds?.[id] ?? id;
+/** An LRU that is gone is called by what it was last called, with its ID: by the last commit, what was removed since, or the old names. */
+function lruName(p: Project, id: string): string {
+  const here = p.devices.find((d) => (d.uid ?? d.id) === id)?.id;
+  if (here !== undefined) return here;
+  const was = new Map([...flipped(p.oldNames?.devices), ...Object.entries(p.removedIds ?? {}), ...devicePairs(p.committed)]).get(id);
+  return was && was !== id ? `${was} (${id})` : id;
+}
 const targetName = (p: Project, id: string) => allTargets(p).find((t) => t.id === id)?.name ?? id;
 const calledAs = (p: Project, x: Aside) => `${lruName(p, x.binding.device)} · ${signalName(p, x.binding.signalId)} · ${targetName(p, x.binding.target)}`;
 
@@ -27,7 +34,7 @@ interface Group {
   title: string;
   items: Aside[];
 }
-const ORDER = ['replaced', 'taken', 'source-gone', 'signal-gone', 'not-handled', 'lru-gone'] as const;
+const ORDER = ['replaced', 'taken', 'source-gone', 'signal-gone', 'not-handled', 'lru-gone', 'target-gone'] as const;
 /** One group for each reason, and for a replaced signal and a gone LRU one for each. */
 function groupsOf(p: Project, all: Aside[]): Group[] {
   const groups = new Map<string, Group>();
@@ -35,7 +42,7 @@ function groupsOf(p: Project, all: Aside[]): Group[] {
     const { device, signalId } = x.binding;
     const [key, title] = x.reason === 'replaced' ? [`replaced ${signalId}`, `${signalName(p, signalId)} was replaced by ${signalName(p, x.successor!)}`]
       : x.reason === 'lru-gone' ? [`lru ${device}`, `The LRU ${lruName(p, device)} is gone`]
-        : [x.reason, { taken: 'Another binding is in its place', 'source-gone': 'The source is gone, and the LRU has other sources of the signal', 'signal-gone': 'The signal is gone', 'not-handled': 'The LRU no longer sends or receives it' }[x.reason]];
+        : [x.reason, { taken: 'Another binding is in its place', 'source-gone': 'The source is gone, and the LRU has other sources of the signal', 'signal-gone': 'The signal is gone', 'not-handled': 'The LRU no longer sends or receives it', 'target-gone': 'Its target is not there' }[x.reason]];
     const group = groups.get(key) ?? { key, title, items: [] };
     group.items.push(x);
     groups.set(key, group);
@@ -49,7 +56,7 @@ type Act = (make: (p: Project) => Many, done: string) => void;
 export function SetAside({ target }: { target?: Target }) {
   const { project, update } = useProject();
   const at = useArrival<HTMLDivElement>(target, target?.show === 'aside');
-  const all = setAside(project);
+  const all = useMemo(() => [...setAside(project), ...untargeted(project)], [project]);
   const [asking, setAsking] = useState<Question>();
   const [status, setStatus] = useState('');
   if (!all.length && !status) return null;

@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
-import { bindingsOf, unitsOf, worked } from '../../lib/bindings/bound';
+import { bindingsOf, worked } from '../../lib/bindings/bound';
 import type { Column } from '../../lib/bindings/columns';
 import { removeBinding } from '../../lib/bindings/edit';
+import { convert } from '../../lib/bindings/resolve/convert';
 import { rowText, type ValueRow } from '../../lib/bindings/rows';
 import { standingOf, standingText } from '../../lib/people';
 import { useProject } from '../../model/store';
@@ -25,10 +26,10 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
   const { saved, update } = useProject();
   const [stating, setStating] = useState(false);
   const list = useId();
-  const b = bindingsOf(p, column.target, row)[0];
-  const units = b && unitsOf(row.signal, b);
+  const [b, ...others] = bindingsOf(p, column.target, row);
   const numeric = row.signal.type === 'float' || row.signal.type === 'uint';
-  const open = numeric && !!b && (stating || !!b.conversion || units!.kind === 'unknown' || units!.kind === 'incompatible');
+  const wrong = b && convert(row.signal, b, 'binding').problems.some((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible');
+  const open = numeric && !!b && (stating || !!b.conversion || wrong);
   const line = b && worked(row.signal, b, row.role);
 
   const box = (field: string, label: string, choices?: string) => (
@@ -51,7 +52,7 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
       </div>
       <datalist id={`${list}t`}>{TYPES.map((x) => <option key={x} value={x} />)}</datalist>
       <datalist id={`${list}u`}>{UNITS.map((x) => <option key={x} value={x} />)}</datalist>
-      {line && <p className="bd-worked"><span className="mono">{line}</span>, {units!.kind === 'stated' ? 'stated' : 'from the units'}</p>}
+      {line && <p className="bd-worked"><span className="mono">{line}</span>, {b.conversion ? 'stated' : 'from the units'}</p>}
       {numeric && b && !open && <div><button type="button" className="btn" onClick={() => setStating(true)}>State a conversion</button></div>}
       {open && (
         <fieldset className="bd-stated">
@@ -66,6 +67,17 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
       )}
       {box('requirement', 'Requirement')}
       {box('note', 'Note')}
+      {others.length > 0 && (
+        <section className="stack" aria-label="Other bindings of this value">
+          <h3>Other bindings of this value</h3>
+          {others.map((x) => (
+            <div key={x.id} className="row">
+              <span className="mono">{x.path}</span>
+              <button type="button" className="btn danger" aria-label={`Remove the binding ${x.path}`} onClick={() => { update((at) => removeBinding(at, x.id).project ?? at); onLeave(); }}>Remove</button>
+            </div>
+          ))}
+        </section>
+      )}
       {b && (
         <>
           <p className="muted">{standingText(standingOf(p, saved, ['signalBindings', b.id]))}</p>

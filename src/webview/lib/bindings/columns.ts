@@ -1,7 +1,8 @@
 import type { Project, SignalBinding, Target } from '../../model/types';
-import { bindingsOf, findingOf, valueOf, type Finding } from './bound';
+import { bindingsOf, valueOf } from './bound';
 import { allTargets, BUILT_IN_TARGETS } from './data';
 import { addBinding, changeBinding, removeBinding, type Edited } from './edit';
+import type { Bound, Kind } from './resolve/convert';
 import { withMapping, type MappingField, type ValueRow } from './rows';
 
 /** The targets of Signal bindings, as columns: what each is called, and how a cell of it is read and written. */
@@ -35,8 +36,8 @@ export interface Column {
   shown: (p: Project) => boolean;
   read: (p: Project, row: ValueRow, field: string) => string;
   write: (p: Project, row: ValueRow, field: string, value: string) => Written;
-  /** What is wrong with what is bound, or was not checked. */
-  check?: (p: Project, row: ValueRow) => Finding | undefined;
+  /** What is bound, as the resolver reads it (lib/bindings/resolve/convert.ts), and how many bindings there are. */
+  bound: (p: Project, row: ValueRow) => { bound: Bound; kind: Kind; count: number } | undefined;
 }
 
 const ofMapping = {
@@ -52,6 +53,7 @@ export const FLIGHT_SOFTWARE: Column = {
   details: ['type', 'requirement'],
   shown: () => true,
   ...ofMapping,
+  bound: (_, { mapping: m }) => (m?.variable ? { bound: { path: m.variable, type: m.type }, kind: 'flight', count: 1 } : undefined),
 };
 
 export const SIMULATION: Column = {
@@ -60,6 +62,7 @@ export const SIMULATION: Column = {
   details: [],
   shown: (p) => p.mappings.some((m) => m.simulation),
   ...ofMapping,
+  bound: (_, { mapping: m }) => (m?.simulation ? { bound: { path: m.simulation }, kind: 'simulation', count: 1 } : undefined),
 };
 
 const written = (r: Edited): Written => (r.refused === undefined ? { project: r.project } : { refused: r.refused });
@@ -94,10 +97,9 @@ const targetColumn = (t: Target): Column => ({
     return (b?.[field as 'path' | 'type' | 'unit' | 'requirement' | 'note']) ?? '';
   },
   write: (p, row, field, value) => withBinding(p, t.id, row, field, value),
-  check: (p, row) => {
-    const [b, second] = bindingsOf(p, t.id, row);
-    if (second) return { state: 'problem', note: 'bound more than once', say: 'It has several bindings, as after a Git merge. Remove all but one.' };
-    return b && findingOf(row.signal, b);
+  bound: (p, row) => {
+    const all = bindingsOf(p, t.id, row);
+    return all[0] && { bound: all[0], kind: 'binding', count: all.length };
   },
 });
 

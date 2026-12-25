@@ -4,7 +4,8 @@ import type { Subscription } from '../instances/types';
 import { once } from '../once';
 import { plural } from '../routing';
 import { allTargets, tidied } from './data';
-import { valueRows, type ValueRow } from './rows';
+import { keyOf as valueKey, valuesOfDevice } from './resolve/values';
+import type { ValueRow } from './rows';
 
 /**
  * Signal bindings beside edits of the design (docs/design/signal-bindings.md, sections 4 and 11). An edit that replaces
@@ -20,7 +21,7 @@ export interface ValueKey {
 }
 export interface Value extends ValueKey { row: ValueRow }
 
-export const keyOf = (x: ValueKey): string => JSON.stringify([x.device, x.signalId, x.subscriptionId ?? null]);
+export const keyOf = (x: ValueKey): string => valueKey(x.device, x.signalId, x.subscriptionId);
 const placeOf = (target: string, x: ValueKey) => `${target} ${keyOf(x)}`;
 
 const known = once((_: Project) => new Map<string, Map<string, Value>>());
@@ -29,14 +30,11 @@ export function valuesOf(p: Project, device: string): Map<string, Value> {
   const all = known(p);
   let mine = all.get(device);
   if (!mine) {
-    const name = p.devices.find((d) => (d.uid ?? d.id) === device)?.id;
-    mine = new Map();
-    for (const row of name === undefined ? [] : valueRows(p, name)) {
-      // A received value's row is keyed by its subscription (lib/bindings/rows.ts).
-      const subscriptionId = row.role === 'Receives' ? JSON.parse(row.key)[2] as string : undefined;
-      const x: Value = { device, signalId: row.signal.id, ...(subscriptionId === undefined ? {} : { subscriptionId }), row };
-      mine.set(keyOf(x), x);
-    }
+    const lru = p.devices.find((d) => (d.uid ?? d.id) === device);
+    mine = new Map((lru ? valuesOfDevice(p, lru) : []).map((v): [string, Value] => {
+      const x: Value = { device, signalId: v.signal.id, ...(v.subscription === undefined ? {} : { subscriptionId: v.subscription }), row: v.row };
+      return [keyOf(x), x];
+    }));
     all.set(device, mine);
   }
   return mine;
@@ -56,7 +54,7 @@ export const occupantOf = (p: Project, b: SignalBinding, at: ValueKey): SignalBi
   return x && x.id !== b.id ? x : undefined;
 };
 
-export type Reason = 'replaced' | 'taken' | 'source-gone' | 'signal-gone' | 'not-handled' | 'lru-gone';
+export type Reason = 'replaced' | 'taken' | 'source-gone' | 'signal-gone' | 'not-handled' | 'lru-gone' | 'target-gone';
 export interface Aside {
   binding: SignalBinding;
   reason: Reason;
@@ -90,6 +88,12 @@ export function asideOf(p: Project, b: SignalBinding): Aside | undefined {
 }
 
 export const setAside = once((p: Project): Aside[] => bindingsInUse(p).flatMap((b) => asideOf(p, b) ?? []));
+
+/** Those for a target that is not there, which only a merge leaves behind. They can only be removed. */
+export const untargeted = once((p: Project): Aside[] => {
+  const known = new Set(allTargets(p).map((t) => t.id));
+  return (p.signalBindings ?? []).filter((b) => !known.has(b.target)).map((binding) => ({ binding, reason: 'target-gone', to: [], occupied: [] }));
+});
 
 // ---------------------------------------------------------------------------
 // Replacing

@@ -163,7 +163,7 @@ describe('replacing an LRU', () => {
     expect(screen.getByRole('alertdialog', { name: 'Confirm discard' }).textContent).toContain(COUNTS(n));
     fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Confirm discard' })).getByRole('button', { name: 'Confirm discard' }));
     go('software', 'ADC-1');
-    expect(within(aside()).getByRole('heading', { name: `The LRU ADC-9 is gone (${n * 2})` })).toBeTruthy();
+    expect(within(aside()).getByRole('heading', { name: new RegExp(`^The LRU ADC-9 \\(ICD-DEV-\\d+\\) is gone \\(${n * 2}\\)$`) })).toBeTruthy();
     const select = within(aside()).getByLabelText('Move to another LRU') as HTMLSelectElement;
     expect(select.options[1].textContent).toBe(`ADC-1: ${n * 2} of ${n * 2}`);
     fireEvent.change(select, { target: { value: uid(now.project, 'ADC-1') } });
@@ -297,7 +297,7 @@ describe('a deleted LRU', () => {
     press('Confirm delete');
     expect(bindings()).toBe(p.signalBindings);
     go('software');
-    expect(within(aside()).getByRole('heading', { name: 'The LRU FCC-2 is gone (12)' })).toBeTruthy();
+    expect(within(aside()).getByRole('heading', { name: /^The LRU FCC-2 \(ICD-DEV-\d+\) is gone \(12\)$/ })).toBeTruthy();
     // FCC-3 reads from one of the two sources that FCC-2 read from.
     const select = within(aside()).getByLabelText('Move to another LRU') as HTMLSelectElement;
     expect(select.value).toBe('');
