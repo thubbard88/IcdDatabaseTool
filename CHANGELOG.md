@@ -12,6 +12,7 @@
 - **Requirements and exports name the variable of each path.** Where the paths of a signal have flight software variables of their own, the requirement says so and each path has requirements below it, under IDs of its own; no ID that exists changes. The file for simulation has them in `variablesByPath`, and the Simulink file with `frame` and `port`. Both list the variables that are not assigned to a path, and **Requirements** says so beside the text (#276).
 - **CSV files, the spreadsheet, search, copy, suggestions, coverage and the Signals page go by path.** The files have the frame and port, the software sheet the unit too, and a row from 0.0.28 applies where one path fits and is otherwise refused with the choices. Coverage counts paths, and Checks warns of names that are not assigned (#276).
 - **A very large project opens and saves faster again.** With 10,000 signals, which is some 80,000 files, opening and saving one edit take about half the time they did, and the editor is held up less meanwhile. What is checked and what is forced onto the disk stay as they were, and so does the folder (#303).
+- **A project that you may not edit opens to read only.** The workbench asks what the account may do in a database, or whether the folder can be written. Every screen, search, export and report works; what would edit is off and says why, and **Save**, **Commit** and releases are not offered. A right that is taken away, or a refused password, keeps your unsaved edits, and you can save a list of them (#181).
 
 ## 0.0.28
 
