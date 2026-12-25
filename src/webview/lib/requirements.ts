@@ -341,7 +341,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   }));
   // In the old way both are one requirement, unless texts have to say which source they mean.
   const handled = (device: string) => [...new Set(trace.software.flatMap((u) => (u.device === device ? u.messages : [])))];
-  const apart = (u: SoftwareUse) => { const at = handled(u.device); return fixed || (at.length > 1 && at.some((m) => namesSource(p, m.id))); };
+  const apart = (u: SoftwareUse) => { const at = handled(u.device); return fixed || (at.length > 1 && (at.some((m) => namesSource(p, m.id)) || trace.software.some((x) => x.device === u.device && x.subscriptionId !== undefined))); };
   for (const all of trace.software) for (const u of apart(all) ? eachMessage(all) : [all]) {
     const code = codeOf(u.device);
     const [m] = u.messages;
@@ -349,7 +349,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const llr = section(fixed ? [`${code}_${messagePart(m.id)}`] : [tag(code), `LRU.${code}`, ...(apart(all) ? [`LRU.${code}.${short(m.id)}`] : [])], [2, apart(all) && !fixed ? m.id : '', '', code], u.messages.map((x) => `${idOf(u.device)} ${x.id}`), one ? { message: m.id } : undefined);
     const mapping = one ? mappingFor(p, u.device, s.id, m.id) : u.mapping;
     const from = apart(all) && definitionsIn(handled(u.device)) > 1 ? ` in logical message ${m.name}` : '';
-    const source = one && u.roles.includes('Receives') && (namesSource(p, m.id) || mapping?.subscriptionId !== undefined) ? ` received ${fromSource(m)}` : undefined;
+    const source = one && u.roles.includes('Receives') && (namesSource(p, m.id) || mapping?.subscriptionId !== undefined || u.subscriptionId !== undefined) ? ` received ${fromSource(m)}` : undefined;
     const variable = mapping?.variable ? `${mapping.variable}${mapping.type ? ` of type ${mapping.type}` : ''}` : TBD;
     const parents = u.messages.map((m) => provision(m.id));
     const own = mapping?.requirement ? [mapping.requirement] : [];
@@ -504,7 +504,7 @@ export const patternOf = (f: RequirementFormula, p: Pick<Project, 'requirementId
   : f.id.replace('-01x', '-Mmmmm-010').replace(/^(HLR-nnnn)(-0[89]0)$/, '$1-Mmmmm$2').replace('-BUS-LRU-', '-BUS_Ppppp-Ff_LRU-').replace('-BUS-', '-BUS_Ppppp-Ff-').replace('nnnn-LRU-', 'nnnn-LRU_Mmmmm-'));
 
 /** Every way it is worded in this project. */
-export const templateOf = (f: RequirementFormula, p: Project): string => (f.bySource && p.messages.some((m) => namesSource(p, m.id)) ? `${f.template} | ${f.bySource}` : f.template);
+export const templateOf = (f: RequirementFormula, p: Project): string => (f.bySource && (p.messages.some((m) => namesSource(p, m.id)) || p.mappings.some((m) => m.subscriptionId !== undefined)) ? `${f.template} | ${f.bySource}` : f.template);
 
 /** What one requirement of this formula is written for. */
 export const perOf = (f: RequirementFormula, p: Pick<Project, 'requirementIds'>): string => (!p.requirementIds ? f.per

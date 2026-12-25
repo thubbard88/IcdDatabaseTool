@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A signal that an LRU gets from two LRUs in different messages can have a variable for each.** Naming one row of Signal bindings leaves the other as it was. Until then the two share the variable, as before.
 - **A project folder can hold targets, signal bindings and configurations**, in `integration/`, beside the design and no part of it. The save bar says how many are not saved and lists them. There is no screen to enter them yet. A database cannot hold them yet.
 - **A new bus type made while a bus is added keeps what you typed for the bus**, and is chosen in that form. Before, the form started afresh and the name was lost.
 - Forms, messages and checks say LRU where some said device. File names, spreadsheet headings and generated files stay as they are, and a warning accepted before stays accepted.
