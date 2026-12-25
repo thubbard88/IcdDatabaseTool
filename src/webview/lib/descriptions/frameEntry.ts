@@ -1,6 +1,6 @@
 import type { Frame, PortType, Project, Signal } from '../../model/types';
 import { buildPlan, type Plan } from '../addMessagePlan';
-import { emptyLayout } from '../dbc/bits';
+import { dbcBits, emptyLayout, sameBits } from '../dbc/bits';
 import { encodingBasis, type RawType } from '../addSignalFrames';
 import { placeOf } from '../frames';
 import type { Edited, InstanceDesign, NewId } from '../instances/types';
@@ -39,6 +39,21 @@ export interface FrameDraft {
 export function motorolaStart(x: Pick<FrameDraft, 'byteOrder' | 'numbering'>, typed: string): string {
   const n = readNumber(typed);
   return x.byteOrder !== 'big' || x.numbering === 'top' || n === undefined || !Number.isInteger(n) || n < 0 ? typed.trim() : String(n - (n % 8) + 7 - (n % 8));
+}
+
+/** The start bit that means the same bits of the frame when they are counted in another way. Empty where that order has no such place. */
+export function recounted(x: Pick<FrameDraft, 'byteOrder' | 'numbering'>, to: Pick<FrameDraft, 'byteOrder' | 'numbering'>, row: Pick<FrameRow, 'start' | 'width'>): string {
+  const [n, length] = [readNumber(row.start), readNumber(row.width)];
+  if (n === undefined || !Number.isInteger(n) || n < 0) return row.start;
+  // As a DBC file counts, and back: the two ways to count a Motorola frame turn each byte round.
+  const counted = (y: typeof x, start: number) => (y.byteOrder === 'big' && y.numbering === 'top' ? start - (start % 8) + 7 - (start % 8) : start);
+  const [from, into] = [x.byteOrder !== 'big', to.byteOrder !== 'big'];
+  const start = counted(x, n);
+  if (from === into) return String(counted(to, start));
+  if (!length || !Number.isInteger(length) || length < 0 || length > 4096) return '';
+  const bits = dbcBits({ start, length, intel: from }).sort((a, b) => a - b);
+  const next = into ? bits[0] : bits.filter((b) => Math.floor(b / 8) === Math.floor(bits[0] / 8)).at(-1)!;
+  return sameBits(dbcBits({ start: next, length, intel: into }).sort((a, b) => a - b), bits) ? String(counted(to, next)) : '';
 }
 
 export const takesFrames = (port: PortType): boolean => port.protocol === 'CAN' || port.protocol === 'CAN FD';

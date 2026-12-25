@@ -8,7 +8,7 @@ import { list, plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
 import type { Project } from '../../model/types';
-import { alsoExpected, forSenderOnly } from '../../lib/expected/ownCopy';
+import { alsoExpected, describedIn, forSenderOnly } from '../../lib/expected/ownCopy';
 import { followText, receiversAfter, wireChanges } from '../../lib/expected/wireChanges';
 import { AlsoExpected, OWN_COPY } from './AlsoExpected';
 import { Findings } from './Findings';
@@ -21,11 +21,13 @@ import { Editing } from '../readOnly/Editing';
 export function SharedReach({ before, after, revisionIds, notes = [], outcome, projects }: { before: InstanceDesign; after: InstanceDesign; revisionIds: string[]; notes?: Note[]; outcome?: ReturnType<typeof useOutcome>; /** The project before and after the edit, for the list of what it touches. */ projects: { from: Project; to: Project } }) {
   const p = useMemo(() => sharedPreview(before, after, revisionIds), [before, after, revisionIds]);
   const wire = useMemo(() => wireChanges(before, after), [before, after]);
+  const shared = useMemo(() => describedIn(before, after), [before, after]);
   const receivers = useMemo(() => receiversAfter(before, after), [before, after]);
   const busName = (id: string) => after.buses.find((b) => b.id === id)?.name ?? id;
   return (
     <>
       <p>This changes {plural(p.installations.length, 'installation')}, {plural(p.transmissions.length, 'message on a bus', 'messages on a bus')} and {plural(p.subscriptions.length, 'subscription')}.</p>
+      {shared.map((x) => <p key={x.name}><strong>{x.name} is described for {list(x.by)}.</strong> This changes {x.by.length > 1 ? 'all of them' : 'it there'}.</p>)}
       {wire.length > 0 && (
         <div className="scroll-x">
           <table className="t" aria-label="Before and after">

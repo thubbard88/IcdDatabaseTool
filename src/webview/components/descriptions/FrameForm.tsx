@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { RAW_LABEL, RAW_TYPES } from '../../lib/addSignalFrames';
-import { enterFrame, frameEdit, motorolaStart, type FrameDraft, type FrameRow } from '../../lib/descriptions/frameEntry';
+import { enterFrame, frameEdit, motorolaStart, recounted, type FrameDraft, type FrameRow } from '../../lib/descriptions/frameEntry';
 import { repack } from '../../lib/descriptions/repack';
 import { frameItems } from '../../lib/frameSelection';
 import { position } from '../../lib/layout';
@@ -36,6 +36,22 @@ export function FrameFields({ view, place, value: x, onChange, problems, lay }: 
   const set = onChange;
   const big = x.byteOrder === 'big';
   const setRow = (i: number, change: Partial<FrameRow>) => set({ rows: x.rows.map((r, n) => (n === i ? { ...r, ...change } : r)) });
+  /** Start bits that have no place in the order that was chosen, as they were. */
+  const left = useRef(new Map<number, { start: string; in: Pick<FrameDraft, 'byteOrder' | 'numbering'> }>());
+  /** The bits of a frame that exists stay where they are when they are counted in another way. What is typed for a new one stays as it is typed. */
+  const recount = (change: Pick<Partial<FrameDraft>, 'byteOrder' | 'numbering'>) => {
+    if (!lay) return set(change);
+    const [was, to] = [{ byteOrder: x.byteOrder, numbering: x.numbering }, { byteOrder: x.byteOrder, numbering: x.numbering, ...change }];
+    set({ ...change, rows: x.rows.map((r) => {
+      const old = left.current.get(r.key);
+      const type = (r.signal.id ? signalById(project, r.signal.id)?.type : undefined) ?? r.signal.form.type;
+      const width = r.width.trim() || (type === 'bool' ? '1' : '');
+      const start = !r.start.trim() && old ? recounted(old.in, to, { width, start: old.start }) : recounted(was, to, { width, start: r.start });
+      if (start.trim()) left.current.delete(r.key);
+      else if (r.start.trim()) left.current.set(r.key, { start: r.start, in: was });
+      return { ...r, start };
+    }) });
+  };
   const layout = (lay ? lay(x) : enterFrame(project, d, place, x, trialIds()).frame)?.layout;
   return (
     <>
@@ -44,11 +60,11 @@ export function FrameFields({ view, place, value: x, onChange, problems, lay }: 
         <Field label="Length (bytes)" problem={problems.bytes}>{(about) => <input {...about} inputMode="numeric" value={x.bytes} onChange={(e) => set({ bytes: e.target.value })} />}</Field>
         <Field label="Rate (Hz)" problem={problems.rate}>{(about) => <input {...about} inputMode="decimal" value={x.rate} onChange={(e) => set({ rate: e.target.value })} />}</Field>
         <Field label="Byte order" problem={problems.byteOrder}>
-          {(about) => <select {...about} value={x.byteOrder || 'little'} onChange={(e) => set({ byteOrder: e.target.value as FrameDraft['byteOrder'] })}><option value="little">Intel (little)</option><option value="big">Motorola (big)</option></select>}
+          {(about) => <select {...about} value={x.byteOrder || (x.orderOpen ? '' : 'little')} onChange={(e) => recount({ byteOrder: e.target.value as FrameDraft['byteOrder'] })}>{x.orderOpen && <option value="">Not stated</option>}<option value="little">Intel (little)</option><option value="big">Motorola (big)</option></select>}
         </Field>
         {big && (
           <Field label="Start bit counts">
-            {(about) => <select {...about} value={x.numbering ?? 'dbc'} onChange={(e) => set({ numbering: e.target.value as FrameDraft['numbering'] })}><option value="dbc">As in a DBC file (7 is the top bit of byte 0)</option><option value="top">From the top (0 is the top bit of byte 0)</option></select>}
+            {(about) => <select {...about} value={x.numbering ?? 'dbc'} onChange={(e) => recount({ numbering: e.target.value as FrameDraft['numbering'] })}><option value="dbc">As in a DBC file (7 is the top bit of byte 0)</option><option value="top">From the top (0 is the top bit of byte 0)</option></select>}
           </Field>
         )}
       </div></Editing>
@@ -68,7 +84,7 @@ export function FrameFields({ view, place, value: x, onChange, problems, lay }: 
             {/* Apart from what the aircraft requires, which stands above it. */}
             <h4 className="entry-heading">Where the frame carries it</h4>
             <Editing><div className="entry-fields">
-              <Field label={big ? 'Start bit (highest bit of the value)' : 'Start bit, from 0'} problem={own.start} hint={motorolaStart(x, row.start) === row.start.trim() ? undefined : `Bit ${motorolaStart(x, row.start)} in the picture`}>{(about) => <input {...about} inputMode="numeric" value={row.start} onChange={(e) => setRow(i, { start: e.target.value })} />}</Field>
+              <Field label={big ? 'Start bit (highest bit of the value)' : 'Start bit, from 0'} problem={own.start} hint={!row.start.trim() && left.current.has(row.key) ? `It was ${left.current.get(row.key)!.start}. These bits have no place in this byte order.` : motorolaStart(x, row.start) === row.start.trim() ? undefined : `Bit ${motorolaStart(x, row.start)} in the picture`}>{(about) => <input {...about} inputMode="numeric" value={row.start} onChange={(e) => setRow(i, { start: e.target.value })} />}</Field>
               <Field label="Length in bits" problem={own.width}>{(about) => <input {...about} inputMode="numeric" placeholder={type === 'bool' ? '1' : ''} value={row.width} onChange={(e) => setRow(i, { width: e.target.value })} />}</Field>
               <Field label="Raw value" problem={own.raw}>
                 {(about) => <select {...about} value={row.raw} onChange={(e) => setRow(i, { raw: e.target.value as FrameRow['raw'] })}><option value="">By length and range</option>{RAW_TYPES.map((t) => <option key={t} value={t}>{RAW_LABEL[t]}</option>)}</select>}

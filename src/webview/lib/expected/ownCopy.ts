@@ -1,4 +1,4 @@
-import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, NewId } from '../instances/types';
+import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, InterfaceRevision, NewId } from '../instances/types';
 import { edit } from '../instances/edit';
 import { addDefinition } from '../instances/revisions';
 import { canonical } from '../sha256';
@@ -26,6 +26,20 @@ export function alsoExpected(before: InstanceDesign, after: InstanceDesign): Als
     if (!senders.length && !before.messages.some((m) => m.definition === r.id)) return [];
     const by = before.interfaces.filter((x) => !senders.includes(x)).flatMap((x) => { const y = [...x.revisions].reverse().find((z) => z.inputs.some((i) => i.accepts.includes(r.id))); return y ? [titled(before, y)] : []; });
     return by.length ? [{ before: r, after: is, by: [...new Set(by)] }] : [];
+  });
+}
+
+/** The descriptions that a change of a working revision is for too: several that send it, and those that expect what none sends. */
+export function describedIn(before: InstanceDesign, after: InstanceDesign): { name: string; by: string[] }[] {
+  if (before.definitions === after.definitions) return [];
+  const now = new Map(after.definitions.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
+  return before.definitions.flatMap((x) => x.revisions).flatMap((r) => {
+    const is = now.get(r.id);
+    if (!is || is === r || onWire(r) === onWire(is)) return [];
+    const naming = (has: (y: InterfaceRevision) => boolean) => [...new Set(before.interfaces.flatMap((x) => { const y = [...x.revisions].reverse().find(has); return y ? [titled(before, y)] : []; }))];
+    const senders = naming((y) => y.outputs.some((o) => o.definition === r.id));
+    const by = senders.length ? (senders.length > 1 ? senders : []) : naming((y) => y.inputs.some((i) => i.accepts.includes(r.id)));
+    return by.length ? [{ name: `${r.name} ${r.label}`, by }] : [];
   });
 }
 

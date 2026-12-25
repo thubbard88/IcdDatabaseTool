@@ -114,7 +114,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
         {packed && <EditPacked key={open!.id} view={view} at={packed.at} name={packed.name} onClose={() => setOpen(undefined)} onDone={({ said: text, design }) => {
           const now = design.definitions.find((x) => x.id === definition.id)!.revisions.at(-1)!;
           if (r.state === 'released') select(now.id);
-          setOpen(undefined); setSaid(r.state === 'released' ? `${text} It is in the new revision ${now.label}.` : text); line.current?.focus();
+          setOpen(undefined); setSaid(r.state === 'released' ? `${text} It is in the new revision ${now.label}, which no LRU sends yet.` : text); line.current?.focus();
         }} />}
       </Panel>
       <Panel

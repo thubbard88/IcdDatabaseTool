@@ -4,21 +4,25 @@ import type { DefinitionRevision, InstanceDesign } from '../instances/types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, inputsOf, messageOf } from '../instances/values';
 import { protocolNames } from '../protocols';
 import { list } from '../routing';
-import { compareOnWire, differsText, isCompared, type WireRow } from './compare';
+import { compareOnWire, differsText, isCompared, type WireField, type WireRow } from './compare';
 import { verdictOn } from './source';
 
 /** What an edit changes on the wire, and who has to follow it (issue 370). */
 
 export interface WireChange { what: string; before: string; after: string }
 
+/** Fields that a comparison leaves out where the first side does not state them. */
+const UNSTATED: ReadonlySet<WireField> = new Set(['address', 'sdi', 'ssm', 'length', 'position']);
 /** One field after the other, as a receiver of the frames would notice it. */
 function changed(name: string, before: Frame[], after: Frame[], bus: Bus, signals: InstanceDesign['signals']): WireChange[] {
   if (!isCompared(bus)) return [];
   const at = { bus, signals, exactRate: true };
   const text = (r: WireRow) => `${name}${r.about ? ` · ${r.about}` : ''} · ${r.label}`;
-  const gone = compareOnWire(after, before, at).rows.filter((r) => !r.same).map((r) => ({ what: text(r), before: r.sent === 'not sent' ? 'sent' : r.expected, after: r.sent }));
+  const status = (r: WireRow) => r.field === 'ssm' && r.sent !== r.expected;
+  const gone = compareOnWire(after, before, at).rows.filter((r) => !r.same || status(r)).map((r) => ({ what: text(r), before: r.sent === 'not sent' ? 'sent' : r.expected, after: r.sent }));
   // What comes in addition is only seen from the other side.
-  const come = compareOnWire(before, after, at).rows.filter((r) => !r.same && r.sent === 'not sent').map((r) => ({ what: text(r), before: 'not sent', after: 'sent' }));
+  const come = compareOnWire(before, after, at).rows.flatMap((r) => (r.same ? [] : r.sent === 'not sent' ? [{ what: text(r), before: 'not sent', after: 'sent' }]
+    : r.sent === 'not stated' && UNSTATED.has(r.field) ? [{ what: text(r), before: r.sent, after: r.expected }] : []));
   return [...gone, ...come];
 }
 
@@ -53,9 +57,11 @@ export function wireChanges(before: InstanceDesign, after: InstanceDesign): Wire
 /** The message as an edit leaves it. */
 const fingerprint = (d: InstanceDesign, id: string) => JSON.stringify(d.realizations.filter((r) => r.messageId === id && !r.example).map((r) => [r.bus, r.frames.map((f) => { const { id: _id, code: _code, ...x } = effectiveFrame(d, r, f) ?? { id: '' }; return x; })]));
 
+/** Names, as long as a person reads them. */
+const some = (names: string[]) => (names.length > 8 ? `${names.length} LRUs` : list(names));
 /** Receivers for whom an edit makes a difference: those that will not accept what comes then, and those that say of no field what they expect. */
 export function receiversAfter(before: InstanceDesign, after: InstanceDesign): { refuse: string[]; follow: string[] } {
-  const refuse: string[] = [];
+  const refuse = new Map<string, Set<string>>();
   const follow = new Set<string>();
   const touched = new Map<string, boolean>();
   const isTouched = (id: string) => { let x = touched.get(id); if (x === undefined) touched.set(id, (x = fingerprint(before, id) !== fingerprint(after, id))); return x; };
@@ -69,11 +75,11 @@ export function receiversAfter(before: InstanceDesign, after: InstanceDesign): {
       return v.paths.filter((x) => !x.compared.equal).map((x) => differsText(x.compared)).filter(Boolean).join(' ');
     };
     const now = wrong(after);
-    if (now && now !== wrong(before)) refuse.push(`${name} will not accept it: ${now}`);
+    if (now && now !== wrong(before)) refuse.set(now, (refuse.get(now) ?? new Set()).add(name));
   }
-  return { refuse: [...new Set(refuse)], follow: [...follow] };
+  return { refuse: [...refuse].map(([why, names]) => `${some([...names])} will not accept it: ${why}`), follow: [...follow] };
 }
-export const followText = (names: string[]): string => `${list(names)} ${names.length === 1 ? 'states' : 'state'} no expectation; ${names.length === 1 ? 'its' : 'their'} software must follow.`;
+export const followText = (names: string[]): string => `${some(names)} ${names.length === 1 ? 'states' : 'state'} no expectation; ${names.length === 1 ? 'its' : 'their'} software must follow.`;
 
 /** "CPC_AltitudeIn_DCU": what the copy for one sender is called. A name of a message has to be one in code too. */
 export function copyName(d: InstanceDesign, r: DefinitionRevision, sender: string): string {

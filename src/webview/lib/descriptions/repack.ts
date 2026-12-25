@@ -1,7 +1,8 @@
-import type { CodeField, DeviceType, Frame, Layout, LayoutField, PortType, Project } from '../../model/types';
+import type { CodeField, DeviceType, Frame, Layout, LayoutField, PortType, Project, Signal } from '../../model/types';
 import { makeTag } from '../autoAssign';
-import { alsoExpected } from '../expected/ownCopy';
-import { codeEntries, frameAddress, frameLabel, isNumeric, layoutSignals, UNIT } from '../onWire';
+import { sameBits, wireBits } from '../dbc/bits';
+import { alsoExpected, describedIn } from '../expected/ownCopy';
+import { codeEntries, codeSpan, frameAddress, frameLabel, isNumeric, layoutSignals, representable, UNIT } from '../onWire';
 import { edit } from '../instances/edit';
 import { nextLabel } from '../instances/labels';
 import { reachOf } from '../instances/preview';
@@ -52,16 +53,20 @@ export function draftOf(p: Project, d: InstanceDesign, at: Packed): Draft | { wh
   const { frame: f, revision, encoding } = x;
   const ids = carries(revision, encoding, f);
   const bus = benchBus(at.port);
+  // What the form cannot show would be lost without a word.
+  const lost = [...new Set([...ids, ...layoutSignals(f.layout)])].filter((id) => !signalById(p, id));
+  if (lost.length) return { why: `It carries ${list(lost)}, which ${lost.length === 1 ? 'is' : 'are'} not in the project.` };
+  const unlisted = layoutSignals(f.layout).filter((id) => !ids.includes(id));
+  if (unlisted.length) return { why: `Its layout has ${list(unlisted.map((id) => signalById(p, id)!.name))}, which the message does not carry.` };
   if (!takesWords(at.port)) {
     const made = copyOfFrame(p, at.port, f, ids);
     if ('why' in made) return made;
-    const there = ids.filter((id) => signalById(p, id));
     const order = f.layout?.byteOrder;
     return { frame: {
       ...made.draft, address: frameAddress(bus, f) ?? '', byteOrder: order ?? '', ...(f.layout && !order ? { orderOpen: true } : {}),
       rows: made.draft.rows!.map((r, i): FrameRow => {
-        const code = f.layout?.fields.flatMap((y) => codeEntries(y).filter((c) => (c.signalId ?? y.signalId) === there[i]))[0];
-        return { ...r, signal: { ...r.signal, id: there[i], was: there[i] }, ...setAside(code) };
+        const code = f.layout?.fields.flatMap((y) => codeEntries(y).filter((c) => (c.signalId ?? y.signalId) === ids[i]))[0];
+        return { ...r, start: order === 'big' ? r.start : fromLowest(f.layout, r), signal: { ...r.signal, id: ids[i], was: ids[i] }, ...setAside(code) };
       }),
     } };
   }
@@ -74,6 +79,14 @@ export function draftOf(p: Project, d: InstanceDesign, at: Packed): Draft | { wh
     ...first.draft, label: frameLabel(bus, f) ?? '', signal: { ...first.draft.signal!, id: first.id, was: first.id },
     ...(others.length ? { others: others.map((o) => ({ id: o.id, first: o.draft.first ?? '', last: o.draft.last ?? '' })) } : {}),
   } };
+}
+/** The form counts from the lowest bit of each byte. Where the layout counts from the highest, the number is another one for the same bits. */
+function fromLowest(l: Layout | undefined, { start, width }: FrameRow): string {
+  if (l?.bitNumbering !== 'msb0' || !start) return start;
+  const [from, wide] = [Number(start), Number(width)];
+  if (from % 8 === 0 && wide % 8 === 0) return start;
+  const bits = wireBits(l, from, wide);
+  return bits && sameBits(bits, bits.map((_, i) => bits[0] + i)) ? String(bits[0]) : '';
 }
 /** Counts that a value never takes. The form has no box for them, and the rules have to know them. */
 const setAside = (c: CodeField | undefined): Pick<FrameRow, 'invalid' | 'reserved'> => ({
@@ -123,13 +136,17 @@ export function repack(p: Project, d: InstanceDesign, at: Packed, x: { word: Wor
       const next = enterWord(p, done.result.design, place, { ...x.word, rate: '', sdi: '', ssm: '', scale: '', first: o.first, last: o.last, signal: { ...x.word.signal, id: o.id }, message: pick }, give);
       done = { ...next, problems: Object.fromEntries(Object.entries(next.problems).map(([k, text]) => [k === 'word' ? k : `other${i}.${k === 'last' ? 'last' : 'first'}`, text])) };
     }
-  } else done = enterFrame(p, design, place, { ...x.frame, message: pick }, give);
+  } else {
+    // Counts that are set aside belong to the signal that had them.
+    const rows = x.frame.rows.map((r) => (r.signal.id && r.signal.id === r.signal.was ? r : { ...r, invalid: undefined, reserved: undefined }));
+    done = enterFrame(p, design, place, { ...x.frame, rows, message: pick }, give);
+  }
   if (Object.keys(done.problems).length) return refused(done.problems, done.frame);
 
   const kept = new Set(design.definitions.flatMap((o) => o.revisions).find((r) => r.id === at.definition)!.encodings.flatMap((e) => e.frames.map((f) => f.id)));
   const laid = definitionRevision(done.result.design, at.definition)!.encodings.flatMap((e) => e.frames).find((f) => !kept.has(f.id)) as Frame;
   const problems: Problems = {};
-  const frame = 'word' in x ? wordOver(at, was.frame, laid, x.word, (before as { word: Partial<WordDraft> }).word, problems)
+  const frame = 'word' in x ? wordOver(p, at, was.frame, laid, x.word, (before as { word: Partial<WordDraft> }).word, problems)
     : frameOver(p, at, was.frame, laid, x.frame, (before as { frame: Partial<FrameDraft> }).frame, problems);
   if (Object.keys(problems).length) return refused(problems, frame);
   const fresh = done.result.design.signals.filter((s) => !d.signals.some((o) => o.id === s.id));
@@ -171,7 +188,7 @@ export function reachedBy(d: InstanceDesign, after: InstanceDesign, at: Packed):
   const id = definitionRevision(d, at.definition)?.state === 'working' ? at.definition : at.revisionId;
   if (id === undefined || (id === at.revisionId && interfaceRevision(d, id)?.state === 'released')) return undefined;
   const { installations, transmissions, subscriptions } = reachOf(d, id);
-  return installations.length || transmissions.length || subscriptions.length || alsoExpected(d, after).length ? id : undefined;
+  return installations.length || transmissions.length || subscriptions.length || alsoExpected(d, after).length || describedIn(d, after).length ? id : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -181,8 +198,17 @@ const isData = (f: LayoutField) => layoutSignals({ fields: [f] } as unknown as L
 const WORD_PARTS = ['PAD', 'SGN'];
 const sameNumber = (a: string, b: string, empty: string) => readNumber(a.trim() || empty) === readNumber(b.trim() || empty);
 
+/** What a layout writes of a number by itself: "unsigned · 0.0625 kt/LSB · offset 0 kt". Anything else is what a person wrote. */
+const FIGURES = /^(BNR|(un)?signed|u?int\d+|float\d*|sign in bit \d+|offset [\d.−-]+.*|.*(\/| per )LSB.*)$/;
+/** The note of a field, with where it is and its figures as they are now, and the words of a person as they were. */
+function noteOf(now: LayoutField, from: LayoutField, s: Signal | undefined): string {
+  const [place, ...figures] = now.detail.split(' · ');
+  const said = from.detail.split(' · ').slice(1);
+  if (!s || !isNumeric(s.type)) return said.length ? [place, ...said].join(' · ') : now.detail;
+  return [place, ...figures, ...said.filter((x) => x !== s.unit && !FIGURES.test(x))].join(' · ');
+}
 /** A field that was laid out anew, called and coloured as before. How it is held in software only changes with what it holds. */
-function likeBefore(now: LayoutField, old: Layout | undefined, id: string, taken: Set<string>): LayoutField {
+function likeBefore(p: Project, now: LayoutField, old: Layout | undefined, id: string, taken: Set<string>): LayoutField {
   const from = old?.fields.find((f) => layoutSignals({ fields: [f] } as unknown as Layout).includes(id));
   const own = from && codeEntries(from).find((c) => (c.signalId ?? from.signalId) === id);
   const alone = from && layoutSignals({ fields: [from] } as unknown as Layout).length === 1;
@@ -190,9 +216,15 @@ function likeBefore(now: LayoutField, old: Layout | undefined, id: string, taken
   const tag = alone ? from.tag : makeTag(now.name, taken);
   taken.add(tag);
   if (!own || !code) return { ...now, tag };
+  const s = signalById(p, id);
+  // The form shows the raw value of a number only.
+  const raw = s && !isNumeric(s.type) && Number(/\d+$/.exec(own.raw)?.[0] ?? 0) >= now.len ? own.raw : code.raw;
   return {
-    ...now, tag, ...(alone ? { name: from.name, color: from.color } : {}),
-    code: { ...code, name: own.name, ...(own.unit === undefined ? {} : { unit: own.unit }), value: own.value === 'double' || (own.raw === code.raw && own.value !== own.raw) ? own.value : code.value },
+    ...now, tag, ...(alone ? { name: from.name, color: from.color, detail: noteOf(now, from, s) } : {}),
+    code: {
+      ...code, name: own.name, raw, ...(own.unit === undefined ? {} : { unit: own.unit }), value: own.value === 'double' || (own.raw === raw && own.value !== own.raw) ? own.value : code.value,
+      ...(own.invalid ? { invalid: own.invalid } : {}), ...(own.reserved ? { reserved: own.reserved } : {}),
+    },
   };
 }
 
@@ -209,7 +241,7 @@ function standing(l: Layout, others: LayoutField[], problems: Problems, field: (
   return { ...l, fields: [...data, ...left].sort((a, b) => a.start - b.start) };
 }
 
-function wordOver(at: Packed, was: Frame, laid: Frame, x: WordDraft, before: Partial<WordDraft>, problems: Problems): Frame {
+function wordOver(p: Project, at: Packed, was: Frame, laid: Frame, x: WordDraft, before: Partial<WordDraft>, problems: Problems): Frame {
   const bus = benchBus(at.port);
   const named = x.label.trim() === before.label ? was : { ...was, ...addressChange(bus, was, x.label) };
   const old = named.layout;
@@ -228,10 +260,16 @@ function wordOver(at: Packed, was: Frame, laid: Frame, x: WordDraft, before: Par
     ];
     const taken = new Set(others.map((f) => f.tag));
     const data = unmoved ? old.fields.filter(isData) : [
-      ...next.fields.filter(isData).map((f) => likeBefore(f, old, f.signalId!, taken)),
+      ...next.fields.filter(isData).map((f) => likeBefore(p, f, old, f.signalId!, taken)),
       ...next.fields.filter((f) => WORD_PARTS.includes(f.tag) && !isData(f)).map((f) => old.fields.find((o) => o.tag === f.tag && o.start === f.start && o.len === f.len) ?? f),
     ];
-    layout = standing({ ...old, fields: [...data, ...others] }, others, problems, (id) => { const i = mine.findIndex((f) => f.id === id); return i > 0 ? `other${i - 1}.first` : 'first'; });
+    const box = (id: string) => { const i = mine.findIndex((f) => f.id === id); return i > 0 ? `other${i - 1}.first` : 'first'; };
+    layout = standing({ ...old, fields: [...data, ...others] }, others, problems, box);
+    for (const f of unmoved ? [] : data.filter(isData)) for (const c of codeEntries(f)) {
+      const range = representable({ ...c, scale: 1, offset: 0 }, codeSpan(layout, f, c).width);
+      const over = [...(c.invalid ?? []), ...(c.reserved ?? []).flatMap((r) => [r.from, r.to])].filter((n) => range && (n < range.min || n > range.max));
+      if (over.length) problems[box(c.signalId ?? f.signalId!)] ??= `Count ${over[0]} is set aside, and does not fit in these bits.`;
+    }
   }
   return { ...named, rateHz: laid.rateHz, ...(was.signalIds ? { signalIds: laid.signalIds } : {}), layout, code: named.code ?? laid.code };
 }
@@ -261,7 +299,8 @@ function frameOver(p: Project, at: Packed, was: Frame, laid: Frame, x: FrameDraf
   } else {
     const stay = sameOrder && agrees(old, big);
     // Nobody has said the order, and the form was not asked to.
-    const { byteOrder: _o, bitNumbering: _n, ...unsaid } = next;
+    const { byteOrder: _o, bitNumbering: _n, ...open } = next;
+    const unsaid: Layout = old?.bitNumbering ? { ...open, bitNumbering: 'lsb0' } : open;
     const base: Layout = stay ? { ...old, total: total(old), ...(old.byteOrder && !old.bitNumbering ? { bitNumbering: next.bitNumbering } : {}) } : x.byteOrder || !x.orderOpen ? next : unsaid;
     const others = (old?.fields.filter((f) => !isData(f)) ?? []).flatMap((f): LayoutField[] => {
       const to = stay ? f : moved(old!, base, f);
@@ -274,7 +313,7 @@ function frameOver(p: Project, at: Packed, was: Frame, laid: Frame, x: FrameDraf
     const lost = (old?.fields ?? []).filter((f) => isData(f) && !untouched.has(f)).flatMap((f) => codeEntries(f).filter((c) => !c.signalId && !f.signalId).map((c) => c.name));
     if (lost.length) problems.frame = `${list(lost)} ${lost.length === 1 ? 'shares' : 'share'} a field with a signal, and the form cannot show that. Nothing was changed.`;
     const taken = new Set([...others, ...untouched].map((f) => f.tag));
-    const data = next.fields.filter((f) => isData(f) && !keeps.has(f.signalId!)).map((f) => likeBefore(f, old, f.signalId!, taken));
+    const data = next.fields.filter((f) => isData(f) && !keeps.has(f.signalId!)).map((f) => likeBefore(p, f, old, f.signalId!, taken));
     layout = standing({ ...base, fields: [...untouched, ...data, ...others] }, others, problems, (id) => `row${x.rows.findIndex((r) => (r.signal.id || '') === id)}.start`);
   }
   const address = x.address.trim() === before.address ? {} : addressChange(bus, was, x.address.trim());
