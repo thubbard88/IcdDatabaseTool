@@ -134,7 +134,7 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
         </table>
       </div>
       {r.requirements.length > 0 && <p className="secondary">System requirements: {list(r.requirements.map((x) => x.id))}</p>}
-      {r.encodings.length === 0 ? <p className="muted">No frames yet. They are made when it is put on a bus.</p> : (
+      {r.encodings.length === 0 ? <p className="muted">No frames yet. Enter them from a port of an LRU description that sends this message, or they are made when it is put on a bus.</p> : (
         <div className="scroll-x">
           <table className="t" aria-label="Frames" style={{ minWidth: 480 }}>
             <thead><tr><th scope="col">Sent as</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Layout</th></tr></thead>
