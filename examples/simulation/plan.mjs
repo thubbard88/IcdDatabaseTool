@@ -17,14 +17,27 @@ const ROUNDING = 1e-9;
 export function readPlan(planText, simulationBytes) {
   const plan = JSON.parse(planText);
   if (plan.format !== 'icd-workbench-connections') throw new Error('This is not a connection plan made by ICD Workbench.');
-  if (plan.formatVersion !== 2) throw new Error(`The plan has format version ${plan.formatVersion}, and this program reads version 2.`);
+  if (![2, 3].includes(plan.formatVersion)) throw new Error(`The plan has format version ${plan.formatVersion}, and this program reads versions 2 and 3.`);
   if (plan.ready !== true) throw new Error(`The plan is not ready, so it is not run:\n${plan.diagnostics.filter((d) => d.level === 'error' && !d.observer).map((d) => `- ${d.message}`).join('\n')}`);
   const file = readFile(Buffer.from(simulationBytes).toString('utf8'));
   const found = createHash('sha256').update(simulationBytes).digest('hex');
   const make = 'Make both from the same source with the same version, the file for simulation for the whole system.';
   if (found !== plan.simulationFile.sha256) throw new Error(`The plan goes with another file for simulation: it names ${plan.simulationFile.sha256.slice(0, 12)}, and this one is ${found.slice(0, 12)}. ${make}`);
   if (file.source.checksum !== plan.source.checksum) throw new Error(`The plan and the file for simulation are of different designs. ${make}`);
+  checkDiscretes(plan);
   return { file, plan };
+}
+
+/** A discrete names LRUs and targets of the plan, and one that is called complete has a variable at each end that is software. */
+function checkDiscretes(plan) {
+  const lrus = new Map(plan.lrus.map((l) => [l.id, l]));
+  const targets = new Set(plan.targets.map((t) => t.id));
+  for (const d of plan.discretes ?? []) {
+    const no = (why) => { throw new Error(`The discrete ${d.discrete} of the plan ${why}.`); };
+    if (!lrus.has(d.from) || !lrus.has(d.to)) no('joins an LRU that the plan does not have');
+    if ([...d.variables, ...d.observed].some((v) => !targets.has(v.target) || (v.lru !== d.from && v.lru !== d.to))) no('names a target or an LRU that is not its own');
+    if (d.complete && [d.from, d.to].some((id) => lrus.get(id).runs === 'off' || (lrus.get(id).runs === 'software' && !d.variables.some((v) => v.lru === id)))) no('is called complete, and an end of it has no variable');
+  }
 }
 
 /** The cells of one line of CSV. A cell in quotes may hold commas. */
@@ -99,6 +112,11 @@ function parts(file, plan) {
     else leftOut.add(`Delivery of ${who}: this program does not send that frame, so nothing is written from it.`);
   }
 
+  for (const d of plan.discretes ?? []) {
+    if (d.complete) continue;
+    const without = d.unnamed.map((x) => `the end at ${names.get(x.lru)} has no variable${x.reason === 'not-stored' ? ', and none can be stored for it yet' : ''}`);
+    leftOut.add(`Discrete ${d.discrete}, which is not complete: ${without.join(' and ') || 'see the diagnostics of the plan'}.`);
+  }
   if (plan.notInPlan?.discretes.length) leftOut.add(`Discretes, which are not in the plan: ${plan.notInPlan.discretes.join(', ')}.`);
   leftOut.add('Not checked: the targets and bindings behind the plan, whether the software has the variables, their types, and whether a recorder is wired to the bus it reads from.');
   return { sent, deliveries, leftOut: [...leftOut], key };
@@ -176,6 +194,28 @@ function records({ file, plan, events, sentLog, written, given, sent, key, until
 }
 
 /**
+ * What the discretes carry, each change as the table has it: a value is true or false and no wire is simulated, so it
+ * goes unchanged from the variable of the sender to that of the receiver and to what records it.
+ */
+function discreteRuns(plan, given) {
+  const names = new Map(plan.lrus.map((l) => [l.id, l.name]));
+  const targets = new Map(plan.targets.map((t) => [t.id, t.key]));
+  const writes = [];
+  const records = [];
+  for (const d of plan.discretes ?? []) {
+    const read = d.variables.find((v) => v.access === 'read');
+    const rows = (read && given.get(read.id)) ?? [];
+    const updates = rows.map((r) => ({ tMs: r.tMs, madeMs: r.tMs, value: r.value === null ? null : !!r.value }));
+    const write = d.variables.find((v) => v.access === 'write');
+    if (write) writes.push(...updates.map((u) => ({ tMs: u.tMs, lru: names.get(write.lru), variable: write.path, value: u.value, state: u.value === null ? 'invalid' : 'ok' })));
+    for (const o of d.observed) {
+      records.push(...samples(o, updates, null, rows.at(-1)?.tMs ?? 0).map((s) => ({ ...s, observation: o.id, target: targets.get(o.target), lru: names.get(o.lru), variable: o.path })));
+    }
+  }
+  return { writes, records };
+}
+
+/**
  * Runs the plan for some time. `rows` is the table of values. The options are those of `run` in harness.mjs, without
  * `values`. Gives `writes`, what would be written into the receivers' variables; `problems`, the values that could not
  * be sent; `sent`, the frames; `records`, the samples of what observers record; `leftOut`; and `assumptions`.
@@ -189,7 +229,7 @@ export function runPlan(file, plan, rows, options = {}) {
   for (const row of [...rows].sort((a, b) => a.tMs - b.tMs)) {
     const lru = plan.lrus.find((l) => l.id === row.lru || l.name === row.lru);
     // A variable that only a recorder reads can be given too.
-    const read = [...plan.variables.filter((v) => v.access === 'read'), ...plan.observations.filter((o) => o.reads && !o.subscription && !variables.has(o.reads.id)).map((o) => ({ ...o.reads, lru: o.lru }))];
+    const read = [...plan.variables.filter((v) => v.access === 'read'), ...(plan.discretes ?? []).flatMap((d) => d.variables.filter((v) => v.access === 'read')), ...plan.observations.filter((o) => o.reads && !o.subscription && !variables.has(o.reads.id)).map((o) => ({ ...o.reads, lru: o.lru }))];
     const meant = [...new Map(read.filter((v) => v.lru === lru?.id && (v.id === row.variable || v.path === row.variable)).map((v) => [v.id, v])).values()];
     if (!meant.length) throw new Error(`The table gives ${row.variable} of ${row.lru}, and the plan reads no such variable.`);
     for (const v of meant) given.set(v.id, [...(given.get(v.id) ?? []), row]);
@@ -276,9 +316,10 @@ export function runPlan(file, plan, rows, options = {}) {
   const unrecorded = [];
   const recorded = records({ file, plan, events, sentLog: result.sent, written, given, sent, key, untilMs: options.untilMs ?? 1000, freeze: options.freeze, leftOut: unrecorded });
 
+  const discrete = discreteRuns(plan, given);
   return {
-    records: recorded,
-    writes,
+    records: [...recorded, ...discrete.records],
+    writes: [...writes, ...discrete.writes],
     problems: [...problems.values()],
     sent: result.sent,
     leftOut: [...leftOut, ...new Set(unrecorded)],

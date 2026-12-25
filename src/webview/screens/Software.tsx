@@ -26,7 +26,8 @@ import { valueOf } from '../lib/bindings/bound';
 import { leadOf } from '../lib/bindings/findings';
 import { setAside } from '../lib/bindings/follow';
 import type { Diagnostic } from '../lib/bindings/resolve';
-import { isNoPath, pathRows, type PathRow } from '../lib/bindings/rows';
+import { discreteRows } from '../lib/bindings/discretes';
+import { isDiscrete, isNoPath, pathRows, subjectOf, type GridRow, type PathRow } from '../lib/bindings/rows';
 import { HINTS } from '../lib/hints';
 import { useNarrow } from '../lib/panel';
 import { Go, navigate, showRecord, useRoute, type Route } from '../lib/router';
@@ -51,14 +52,16 @@ interface Filter {
 const ALL: Filter = { role: 'All', unbound: false, bus: '', open: false };
 
 /** "6 paths of 4 signals", and how many have none. */
-function countOf(rows: PathRow[]): string {
+function countOf(all: GridRow[]): string {
+  const rows = all.filter((r): r is PathRow => !isDiscrete(r));
+  const discretes = all.length > rows.length ? plural(all.length - rows.length, 'discrete') : '';
   const [paths, none] = [rows.filter((r) => !isNoPath(r)), rows.filter(isNoPath)];
-  if (none.length && !paths.length) return `${plural(none.length, 'signal')} without a path yet`;
-  return [`${plural(paths.length, 'path')} of ${plural(new Set(paths.map((r) => r.value)).size, 'signal')}`, none.length ? `${none.length} without a path yet` : ''].filter(Boolean).join(', ');
+  if (none.length && !paths.length) return [`${plural(none.length, 'signal')} without a path yet`, discretes].filter(Boolean).join(', ');
+  return [rows.length ? `${plural(paths.length, 'path')} of ${plural(new Set(paths.map((r) => r.value)).size, 'signal')}` : '', none.length ? `${none.length} without a path yet` : '', discretes].filter(Boolean).join(', ');
 }
 /** Without groups, as they are on the wire: by bus, frame and port. Those without a path come last. */
-const byPath = (a: PathRow, b: PathRow) => {
-  const at = (r: PathRow) => (r.path ? [r.path.bus, r.path.frameId, r.where] : ['\uffff', '', '']);
+const byPath = (a: GridRow, b: GridRow) => {
+  const at = (r: GridRow) => (isDiscrete(r) ? [r.link, r.discrete.id, r.where] : r.path ? [r.path.bus, r.path.frameId, r.where] : ['\uffff', '', '']);
   const [x, y] = [at(a), at(b)];
   return x.map((v, i) => v.localeCompare(y[i], undefined, { numeric: true })).find((n) => n) ?? 0;
 };
@@ -89,16 +92,17 @@ export function Software({ param, target }: ScreenProps) {
   const device = known ? picked : picked ? '' : project.devices[0]?.id ?? '';
   useEffect(() => { if (device && device !== lastDevice) keepDevice(device); }, [device, lastDevice, keepDevice]);
 
-  const rows = useMemo(() => pathRows(project, device), [project, device]);
+  const rows = useMemo((): GridRow[] => [...pathRows(project, device), ...discreteRows(project, device)], [project, device]);
+  const busOf = (r: GridRow) => (isDiscrete(r) ? r.link : r.path?.bus);
   const {
     all, hidden, setHidden, configuration, resolved, cellOf, waiting, waitingAt, chosen, setChosen, kept, setKept, setToShow,
     drawer, setDrawer, status, setStatus, statusAt, drafts, page, cellNode, actOnNames, give, from, grid, said, inspector: inspectorOf, picker,
   } = useBindingEditing({ device, rows, view: 'software' });
-  const unbound = (row: PathRow) => all.some((c) => cellOf(row, c).state === 'needed');
-  const matching = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.bus || r.path?.bus === filter.bus)
+  const unbound = (row: GridRow) => all.some((c) => cellOf(row, c).state === 'needed');
+  const matching = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.bus || busOf(r) === filter.bus)
     && ((!filter.unbound || unbound(r)) && (!filter.open || waitingAt.get(r.value)!.length > 0) || r.key === kept));
   const listed = grouped ? matching : [...matching].sort(byPath);
-  const buses = [...new Set(rows.flatMap((r) => r.path?.bus ?? []))];
+  const buses = [...new Set(rows.flatMap((r) => busOf(r) ?? []))];
 
   const narrow = useNarrow();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -118,7 +122,7 @@ export function Software({ param, target }: ScreenProps) {
   };
   useEffect(() => {
     if (!focusSignal || device !== paramDevice || arrived === route) return;
-    const own = rows.filter((r) => r.signal.id === focusSignal);
+    const own = rows.filter((r) => subjectOf(r).id === focusSignal);
     const row = own.find((r) => r.path && r.path.frameId === target?.frame && (target?.port === undefined || r.path.port === target.port)) ?? own.find((r) => r.messages.some((m) => m.id === target?.message)) ?? own[0];
     if (!row) return;
     const at = { row: row.key, col: found.current ?? FLIGHT_SOFTWARE.key };
@@ -156,6 +160,10 @@ export function Software({ param, target }: ScreenProps) {
       return el?.querySelector('button')?.focus();
     }
     const of = project.devices.find((x) => (x.uid ?? x.id) === d.lru);
+    if (d.discrete !== undefined) {
+      const row = of && discreteRows(project, of.id).find((r) => r.discrete.id === d.discrete);
+      return where === 'cell' && row ? toCell(of.id, row.key, all.find((c) => c.target === d.target) ?? FLIGHT_SOFTWARE) : navigate('discretes', d.discrete);
+    }
     // Of several paths that it can be about, the one that has something wrong.
     const about = of ? pathRows(project, of.id).filter((r) => {
       const v = valueOf(project, r);
@@ -193,7 +201,7 @@ export function Software({ param, target }: ScreenProps) {
   const head = (
     <PageHead
       title="Signal bindings"
-      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths come from Routing and the layouts, and are changed there; the names are entered here."
+      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths come from Routing and the layouts, and are changed there; the names are entered here. Discretes have names for targets and recorders only."
     >
       <ConfigurationPicker device={device} editing={editing} onEditing={setEditing} />
       {device && (

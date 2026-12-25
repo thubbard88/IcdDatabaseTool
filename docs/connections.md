@@ -24,7 +24,7 @@ A plan is written also when something is wrong. Then `ready` is `false` and `dia
 
 | Part | Holds |
 |---|---|
-| `format`, `formatVersion` | `icd-workbench-connections` and 2 |
+| `format`, `formatVersion` | `icd-workbench-connections`, and 2 or 3 |
 | `generator` | The version of the workbench that made it |
 | `source` | As in the file for simulation: the baseline with its ID, revision and checksum, or the working copy with the checksum of its content |
 | `simulationFile`, `integration` | The SHA-256 of the file for simulation, and of the targets, signal bindings and configurations |
@@ -37,9 +37,10 @@ A plan is written also when something is wrong. Then `ready` is `false` and `dia
 | `frames` | A frame, or analog channel, that software sends: once, however many receive it, with the variable that fills each field |
 | `deliveries` | One subscription by one frame at one `port`, with its `publisher` and the variables to write from the decoded fields |
 | `external` | A port at which real hardware sends or receives. The bench has to connect it |
+| `discretes` | Each discrete with an end that is on, see [Discretes](#discretes) |
 | `observations` | What the recorders that the configuration has on take, see [Observations](#observations) |
 | `diagnostics` | What is wrong or unsure, see [Diagnostics](#diagnostics): each with `code`, `level` (`error`, `warning`, `note`, `not-checked`), the `record` it is about and a `message` for a person |
-| `notInPlan` | The discretes of the design, which the plan does not hold |
+| `notInPlan` | The discretes that are not in `discretes`: both ends are off, or an end is no LRU |
 
 Records refer to each other by their permanent IDs. [connections.schema.json](connections.schema.json) is the JSON schema. All lists are sorted.
 
@@ -56,6 +57,16 @@ A variable that is read has `toIcd`: ICD value = variable × `scale` + `offset`.
 A field without `variable` has nothing that fills it. `writes` is empty at real hardware: `external` is true, and no variable is written. `physical` is true when the publisher is real hardware too, so the route is the wiring of the aircraft alone. A receiver with two deliveries of one subscription gets the value by two paths, and has a variable for each. Do not write one from the other, also when one path is silent. How the software chooses between them is not in the plan.
 
 `publisher` is the LRU the value comes from. A publisher that is `off` in the configuration does not count: where Routing names several and all but one are off, the route is settled for this configuration, and `frames`, `deliveries` and `external` are those of that one. With several on, the plan has the error `publisher-not-settled` and the delivery names none.
+
+### Discretes
+
+A discrete is one wire between two LRUs, not a signal: it has no frame, type or unit, and is not in `variables`, `frames`, `deliveries` or `observations`. Where an entry has something in `variables` or `observed`, `formatVersion` is 3, so that a reader that does not know `discretes` refuses the plan instead of leaving them out without a word.
+
+Each entry has the `discrete`, its link (`bus`), who sets it (`from`) and who reads it (`to`), `activeState` and `unpoweredSource` of the wire, and `external` and `physical` as a delivery has them. In `variables` is what the adapter reads from the software that sets it (`access` is `read`) and writes into the software that reads it (`write`); the `id` is that of the signal binding. A value is true or false and passes unchanged.
+
+`complete` is `false` where an end is off, not wired, or software without a variable. `unnamed` lists those ends: `not-entered`, or `not-stored` for flight software and the simulation, of which no variable of a discrete can be stored yet. `observed` is what the recorders take, as [observations](#observations) have it, with `reads` the `id` of the variable for the point `variable`.
+
+A discrete that is not complete is a warning (`unbound`, `discrete-not-stored`, `discrete-not-wired`, `source-off`), and does not make the plan not ready.
 
 ### Analog channels
 
@@ -102,7 +113,7 @@ Only errors make a plan not ready. Warnings do not, and do not change the exit c
 
 ### What is not in the plan
 
-Discretes are not in the plan. `notInPlan.discretes` names those of the design by their IDs. Nor are symbols, how the software of a receiver chooses between the variables of two paths, and what the file for simulation lists as not modelled.
+`notInPlan.discretes` names by their IDs the discretes that the plan has no entry for. Not in the plan are symbols, how the software of a receiver chooses between the variables of two paths, and what the file for simulation lists as not modelled.
 
 The file for simulation describes the encodings of CAN, CAN FD and ARINC 429 frames only, and of those only where the layout is complete. Its `encoding` is `null` for any other frame, so an adapter does not know which bits to fill. For each such frame that software sends or receives, the warning `frame-not-encoded` says why. Take its layout from the Messages screen of the workbench. These warnings do not change `ready`.
 
@@ -116,3 +127,4 @@ The same design, targets, signal bindings, configuration and version of the work
 |---|---|
 | 1 | Up to 0.0.28. A variable for each LRU, signal and subscription |
 | 2 | From 0.0.29. A variable for each path: `frame` and `port` in `variables`, `observations` and `diagnostics`, and a delivery has one `port` in place of `ports`. A reader of 1 would find two variables where it expects one |
+| 3 | A plan with a variable or an observation in `discretes`, so that a reader of 2 refuses it instead of leaving that discrete out without a word. Any other plan is still 2 |

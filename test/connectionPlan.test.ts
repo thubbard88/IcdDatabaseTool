@@ -16,7 +16,8 @@ import type { ConnectionPlan } from '../src/webview/lib/bindings/plan/file';
 import { sha256 } from '../src/webview/lib/sha256';
 import type { SimulationFile } from '../src/webview/lib/simulation/file';
 import { simulationFiles } from '../src/webview/lib/simulation/files';
-import type { Project } from '../src/webview/model/types';
+import { sampleProject } from '../src/webview/model/sample';
+import type { Project, SignalBinding } from '../src/webview/model/types';
 import { analogProject } from './analogFixture';
 import { ADL, AIRCRAFT, airData, BENCH, bind, CAS, configurations, DESKTOP, FCCA, FSW, FTI, HIL, reference, SAT, SIL, sub } from './bindingsResolverFixture';
 import { folderOf, held, scratch } from './cliFolder';
@@ -55,6 +56,22 @@ function written(v: unknown, at = '$'): string[] {
 }
 const follows = (plan: ConnectionPlan) => faults(JSON.parse(JSON.stringify(plan)), schema as Record<string, unknown>);
 
+/** Plans with discretes: complete, incomplete, recorded both ways, with a name set aside and one of a link without both ends. */
+function discretePlans(): ConnectionPlan[] {
+  const s = sampleProject();
+  const [fcca, fccb, dsc] = ['ICD-DEV-0004', 'ICD-DEV-0005', 'ICD-DSC-0001'];
+  const own = (target: string, device: string, path: string, more: object = {}) => ({ id: `ICD-BND-${path}`, target, device, discreteId: dsc, path, ...more }) as unknown as SignalBinding;
+  const data: Integration = {
+    targets: [{ id: HIL, key: 'hil', name: 'Bench HIL', kind: 'software', names: 'target' }, { id: FTI, key: 'fti', name: 'Recorder', kind: 'observer', names: 'target' }],
+    signalBindings: [own(HIL, fcca, 'out'), own(HIL, fccb, 'in'), own(FTI, fcca, 'wire', { point: 'wire', sample: 'update' }), own(FTI, fccb, 'kept', { point: 'variable', sample: { rateHz: 10 }, optional: true })],
+    configurations: [{ id: 'ICD-CFG-7', name: 'Bench', default: HIL, lrus: {}, observers: [FTI] }, { id: 'ICD-CFG-6', name: 'Flight', default: FSW, lrus: {}, observers: [] }],
+  };
+  const p = { ...s, ...data };
+  const gone = { ...p, discreteLinks: p.discreteLinks.map((l) => ({ ...l, discretes: l.discretes.filter((d) => d.id !== dsc) })) };
+  const open = { ...p, discreteLinks: [...p.discreteLinks, { ...p.discreteLinks[0], bus: 'DISC-X', to: '', discretes: [{ ...p.discreteLinks[0].discretes[0], id: 'ICD-DSC-0009' }] }] };
+  return [connectionPlan(p, 'ICD-CFG-7').plan, connectionPlan(p, 'ICD-CFG-6').plan, connectionPlan(gone, 'ICD-CFG-7').plan, connectionPlan(open, 'ICD-CFG-7').plan];
+}
+
 /** Between them these have every field a plan can have. */
 function everyKind(): ConnectionPlan[] {
   const p = whole((d) => {
@@ -81,6 +98,7 @@ function everyKind(): ConnectionPlan[] {
     ...['ICD-CFG-9', 'ICD-CFG-8'].map((c) => connectionPlan({ ...analog, ...analogData }, c).plan),
     connectionPlan(out, DESKTOP, out.baselines.at(-1)).plan,
     connectionPlan({ ...out, baseline: '2.4' }, DESKTOP).plan,
+    ...discretePlans(),
   ];
 }
 

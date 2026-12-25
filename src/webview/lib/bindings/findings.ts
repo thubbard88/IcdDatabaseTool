@@ -45,6 +45,8 @@ export const LEADS: Record<Code, Where> = {
   'tap-not-shown': 'routing',
   'channel-twice': 'cell',
   'faster-than-source': 'cell',
+  'discrete-not-stored': 'cell',
+  'discrete-not-wired': 'routing', // Under Discretes
 };
 
 export function leadOf(p: Project, d: Diagnostic): Where {
@@ -80,6 +82,7 @@ export function noteOf(code: Code, typed: boolean): string {
     'no-read-path': 'cannot read inside hardware',
     'tap-not-shown': 'wiring not checked',
     'channel-twice': 'name used twice',
+    'discrete-not-wired': 'not wired',
   };
   return words[code] ?? '';
 }

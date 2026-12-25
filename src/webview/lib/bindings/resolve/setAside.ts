@@ -12,7 +12,7 @@ import { idOf, whereText, type Value } from './values';
  * For a recorder that is on, each is a value that is no longer recorded. Nothing else would say so, so it is an error.
  */
 
-const WHY: Record<SetAside, string> = {
+const WHY: Record<Exclude<SetAside, 'discrete-gone' | 'discrete-rewired'>, string> = {
   'lru-gone': 'the LRU is not in this design',
   'signal-gone': 'the signal is not in this design',
   'subscription-gone': 'the source it was for is gone',
@@ -90,11 +90,11 @@ export function setAside({ p, bindings, names, values, targets, runs, recording,
       add({ code: 'source-not-named', ...cell, message: `${who}, ${x.name}: the ${target} binding names no source. Move it to the source it is for.` });
       continue;
     }
-    const reason: SetAside = !devices.has(lru) ? 'lru-gone' : !signalById(p, signal) ? 'signal-gone'
+    const reason: Exclude<SetAside, 'discrete-gone' | 'discrete-rewired'> = !devices.has(lru) ? 'lru-gone' : !signalById(p, signal) ? 'signal-gone'
       : !isThere ? (of.subscriptionId === undefined ? (x.binding || of.frameId !== undefined ? 'not-sent' : 'not-handled') : subscriptionById(p, of.subscriptionId)?.device !== lru ? 'subscription-gone' : 'not-received')
         : !buses.has(of.frameId!) ? 'frame-gone' : goneBy(whyGone(p, { ...of, device: deviceById(p, of.device)?.uid ?? of.device, signalId: signal }));
     const was = of.frameId === undefined ? '' : ` was for ${oldPath(lru, of.frameId, of.port)}. It`;
     add({ code: 'set-aside', ...cell, reason, message: `${who}, ${x.name}: the ${target} ${x.binding ? 'binding' : 'variable'}${was} is set aside, because ${WHY[reason]}. ${reason === 'not-chosen' ? 'Choose the path again, assign the name to another, or remove it.' : 'Assign it to a path again, or remove it.'}` });
   }
 }
-const goneBy = (why: string): SetAside => (why === 'frame-gone' ? 'not-carried' : why === 'not-chosen' ? 'not-chosen' : 'port-gone');
+const goneBy = (why: string): 'not-carried' | 'not-chosen' | 'port-gone' => (why === 'frame-gone' ? 'not-carried' : why === 'not-chosen' ? 'not-chosen' : 'port-gone');

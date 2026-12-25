@@ -13,6 +13,8 @@ export type Code =
   | 'unbound' | 'duplicate-binding' | 'source-not-named' | 'path-not-assigned' | 'field-twice'
   | 'path-empty' | 'type-not-checked' | 'type-mismatch' | 'range-too-small' | 'unit-not-stated' | 'unit-unknown' | 'unit-incompatible' | 'signal-without-unit'
   | 'written-twice' | 'read-and-written' | 'frame-not-received' | 'frame-not-encoded' | 'analog-not-encoded' | 'set-aside'
+  // Of discretes.
+  | 'discrete-not-stored' | 'discrete-not-wired'
   // Step 9: of what observers record.
   | 'observer-no-source' | 'no-read-path' | 'tap-not-shown' | 'channel-twice' | 'faster-than-source';
 
@@ -21,7 +23,9 @@ export type SetAside = 'lru-gone' | 'signal-gone' | 'subscription-gone' | 'not-s
   // Of a variable of the design that does not say whether it is for a value that is sent or received.
   | 'not-handled'
   // The LRU has the value, but not by this path: its frame is gone, has the signal no longer, does not come by the port, or is not chosen.
-  | 'frame-gone' | 'not-carried' | 'port-gone' | 'not-chosen';
+  | 'frame-gone' | 'not-carried' | 'port-gone' | 'not-chosen'
+  // Of a name of a discrete.
+  | 'discrete-gone' | 'discrete-rewired';
 
 export interface Diagnostic {
   code: Code;
@@ -31,6 +35,8 @@ export interface Diagnostic {
   /** With `signal`, `subscription`, `frame`, `port` and `target`: the cell of the page. */
   lru?: string;
   signal?: string;
+  /** In place of `signal`, `subscription` and the path. */
+  discrete?: string;
   subscription?: string;
   /** The path that it is about. Absent where it is about the value, or a name that says no path. */
   frame?: string;
@@ -161,6 +167,28 @@ export interface Observation extends Analog {
   bus?: string;
 }
 
+/** One discrete of the design: who sets it and who reads it, and what the software at either end calls it. */
+export interface DiscreteConnection {
+  discrete: string;
+  /** The discrete link. */
+  bus: string;
+  from: string;
+  to: string;
+  activeState: 'Ground' | 'Open';
+  unpoweredSource: 'Ground' | 'Open';
+  /** Both ends are on and wired, and each that is software has its variable. */
+  complete: boolean;
+  /** The receiver is real hardware. */
+  external: boolean;
+  /** So is the one that sets it. */
+  physical: boolean;
+  /** `read` from the software that sets it, `write` into the software that reads it. */
+  variables: { id: string; lru: string; target: string; access: 'read' | 'write'; path: string }[];
+  /** The ends that are software and have no variable, each with why. */
+  unnamed: { lru: string; target: string; reason: 'not-entered' | 'not-stored' }[];
+  observed: { id: string; target: string; lru: string; path: string; point: 'variable' | 'wire'; sample: 'update' | { rateHz: number }; reads?: string; optional?: true }[];
+}
+
 export interface Resolved {
   configuration?: string;
   lrus: Lru[];
@@ -169,6 +197,7 @@ export interface Resolved {
   deliveries: Delivery[];
   external: External[];
   observations: Observation[];
+  discretes: DiscreteConnection[];
   /** The observers that the configuration has on, whether or not anything of theirs can be recorded. */
   recording: string[];
   diagnostics: Diagnostic[];

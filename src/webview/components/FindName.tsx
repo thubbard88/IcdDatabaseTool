@@ -45,7 +45,7 @@ export function FindName({ search, onSearch, onOpen, onClear }: {
                       <th scope="row"><button type="button" className="sig-link mono" title={n.handled ? 'Go to its row' : `The LRU does not handle this signal any more. ${n.screen === 'software' ? 'Goes to the names that are set aside' : 'Opens the signal'}`} onClick={() => open(n)}>{n.text}</button></th>
                       <td>{n.what}</td>
                       <td>{n.where}{!n.handled && <div className="warn">Not routed there any more</div>}</td>
-                      <td><Go to="signals" param={n.signal.id}>{n.signal.name}</Go></td>
+                      <td><Go to={n.signal.id.startsWith('ICD-DSC-') ? 'discretes' : 'signals'} param={n.signal.id}>{n.signal.name}</Go></td>
                     </tr>
                   ))}
                 </tbody>
