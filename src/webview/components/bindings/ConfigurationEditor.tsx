@@ -127,7 +127,7 @@ function One({ project, configuration: c, onChange, onRemove }: { project: Proje
   const selected = shown.filter((x) => !x.gone && picked.has(x.id)).map((x) => x.id);
   const able = shown.filter((x) => !x.gone);
   const unset = `Default (${choiceName(project, c.default)})`;
-  // Recorders cannot be switched on until their bindings are built (#291). What the files have on is kept and said.
+  // Recorders cannot be switched on until their bindings are built (issue 291). What the files have on is kept and said.
   const observers = observerEntries(project, c).filter((o) => o.on);
   const pick = (ids: string[], on: boolean) => setPicked((had) => {
     const next = new Set(had);

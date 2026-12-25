@@ -8,7 +8,7 @@ import type { Project, Target } from '../../model/types';
 import { useUnapplied } from '../Unapplied';
 import { DraftInput } from './DraftInput';
 
-/** Recorders are not offered until their bindings are built (#291). */
+/** Recorders are not offered until their bindings are built (issue 291). */
 const NEW = { name: '', key: '', names: 'lru' as 'lru' | 'target' };
 const LATER = 'Recorders come in a later version';
 const NAMES = { lru: 'One program per LRU', target: 'One program for all' };
