@@ -1,3 +1,10 @@
+import { RECORD_PARTS } from './acts';
+import { isOptional, STORED_KEYS } from './checked';
+import { INTEGRATION_FORMAT } from './integrationFiles';
+import { FORM } from './names';
+import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
+import { INSTANCE_KEYS, shapeOf, VALIDATION } from './validate';
+
 /**
  * The protection of governed projects (docs/design/governed-projects.md), as
  * SQL that an administrator reads and then runs once on a database. It changes
@@ -7,13 +14,6 @@
  * It protects against changes by users. The administrator of the database can
  * switch it off.
  */
-
-import { RECORD_PARTS } from './acts';
-import { isOptional, STORED_KEYS } from './checked';
-import { INTEGRATION_FORMAT } from './integrationFiles';
-import { FORM } from './names';
-import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
-import { INSTANCE_KEYS, shapeOf, VALIDATION } from './validate';
 
 /** The database schema it is in. */
 export const GOVERNED = 'icd_governed';

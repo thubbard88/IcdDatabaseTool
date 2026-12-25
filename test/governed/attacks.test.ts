@@ -140,6 +140,24 @@ describe.skipIf(!hasReal)('a governed project', () => {
       expect(await verifyAll(id)).toEqual([]);
     });
 
+    // The rules for rows go by what was so when the statement began, and it goes on once the project is governed.
+    it.each(ways.flatMap(([what, sql]) => [[what, 'without', sql], [what, 'with', sql]]))('%s, by a statement that began before, %s the right to edit', async (what, right, sql) => {
+      const { id } = await s.project(releasable());
+      const admin = await s.server.connect();
+      try {
+        await admin.query('begin');
+        await admin.query(`select icd_governed.govern($1, $2, '{Systems}', false, 'test')`, [id, as('manager')]);
+        if (right === 'with') await admin.query(`insert into icd_governed.rights select $1, rolname, oid, 'edit', '' from pg_roles where rolname = $2`, [id, as('ann')]);
+        const write = codeOf(s.at.ann.query(sql, [id]));
+        await new Promise((r) => { setTimeout(r, 60); });
+        await admin.query('commit');
+        const code = await write;
+        if (right === 'with' && what === 'an edit') expect(code).toBe('done');
+        else expect([what, code !== 'done' || what === 'the needed approvals']).toEqual([what, true]);
+      } finally { admin.close(); }
+      expect(await verifyAll(id)).toEqual([]);
+    });
+
     it('and waits for what is under way', async () => {
       const { id } = await s.project(releasable());
       await s.at.ann.query('begin');
@@ -191,6 +209,7 @@ describe.skipIf(!hasReal)('a governed project', () => {
       ['a target', `insert into icd_workbench.integration_records (project_id, kind, id, data) values ($1, 'target', 'x', '{"id":"x"}')`], ['a newer form of targets', `insert into icd_workbench.integration_records (project_id, kind, id, data) values ($1, 'format', 'integration', '{"format":99}')`],
     ];
     for (const [what, sql] of ways) expect([what, sql, await codeOf(s.at.ann.query(sql, [p]))]).toEqual([what, sql, what === 'form' ? '42501' : '22023']);
+    expect(await s.at.ann.query(`delete from icd_workbench.project_parts where project_id = $1 and name = 'signals'`, [p]).catch((e: Error) => e.message)).toContain('without its part signals');
     expect(await s.attempt('ann', 'update icd_workbench.projects set format = 1005 where id = $1', [p])).toBe(1);
     expect(await codeOf(s.at.ann.query('update icd_workbench.projects set format = 1004 where id = $1', [p]))).toBe('42501');
     expect(await loads()).toBe(true);
@@ -400,10 +419,10 @@ describe.skipIf(!hasReal)('what a former owner left on the tables', () => {
   it('stops it only then, and rights that lead past the rules are taken away', async () => {
     await db.query('begin');
     try {
-      await db.query(`set local role ${ann()}; grant update (format), references (format) on icd_workbench.meta to ${s.as('eve')}; grant select (name) on icd_workbench.projects to ${s.as('eve')}; grant all on all tables in schema icd_workbench to ${s.as('eve')} with grant option; reset role; grant all on all sequences in schema icd_workbench to ${s.as('eve')}`);
+      await db.query(`set local role ${ann()}; grant update (format), references (format) on icd_workbench.meta to ${s.as('rolf')}; grant select (name) on icd_workbench.projects to ${s.as('eve')}; grant all on all tables in schema icd_workbench to ${s.as('eve')} with grant option; reset role; grant all on all sequences in schema icd_workbench to ${s.as('eve')}`);
       await db.query(script());
       const left = (await db.query(`select c.relname::text as t, a.privilege_type as what from pg_class c cross join lateral aclexplode(c.relacl) a where c.relnamespace = 'icd_workbench'::regnamespace and a.grantee = '${s.as('eve')}'::regrole
-        union select c.relname::text || '.' || k.attname, a.privilege_type from pg_attribute k join pg_class c on c.oid = k.attrelid cross join lateral aclexplode(k.attacl) a where c.relnamespace = 'icd_workbench'::regnamespace and a.grantee = '${s.as('eve')}'::regrole`)).rows as { t: string; what: string }[];
+        union select c.relname::text || '.' || k.attname, a.privilege_type from pg_attribute k join pg_class c on c.oid = k.attrelid cross join lateral aclexplode(k.attacl) a where c.relnamespace = 'icd_workbench'::regnamespace and a.grantee in ('${s.as('eve')}'::regrole, '${s.as('rolf')}'::regrole)`)).rows as { t: string; what: string }[];
       expect(new Set(left.map((x) => x.what))).toEqual(new Set(['SELECT', 'INSERT', 'UPDATE', 'DELETE']));
       expect(left.filter((x) => x.t.startsWith('meta')).map((x) => x.what)).toEqual(['SELECT']);
       expect(left.filter((x) => x.t.includes('_seq'))).toEqual([]);

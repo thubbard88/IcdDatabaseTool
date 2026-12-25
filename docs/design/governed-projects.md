@@ -33,6 +33,9 @@ The security design for issues #181 (reviewers whose identity is checked, separa
 - **A database administrator**, or anyone with the disk of the server, its backups or the operating system account it runs under. They can switch off the rules, write what they like and work out all sums afresh. That can be *noticed*, but only by comparing with a sum that was kept somewhere they cannot reach (section 2.6). Nothing in this design is tamper-proof.
 - **Someone using another person's account**: a shared password, an unlocked computer. The server knows accounts, not people.
 - **Two accounts of one person**, or two people who agree to approve anything.
+- **Names and times inside the design and in marks.** "Last changed by" in the working copy, and who released a revision of a shared definition, are recorded names, as an editor can write any. Who committed them is proven.
+- **An editor who holds others up.** Whoever may write can lock the tables, change or remove every project in the database that is not governed, and fill the working copy with nonsense. Records are not affected.
+- **A wrong list of changes in a commit.** The server stores the design and checks its sum, and does not work out whether the changes named in the commit are those.
 - **A wrong statement about the checks.** The checks run in the workbench, not on the server. The server records the numbers of errors and warnings as the statement of the release manager's account. Anyone can run the checks on the release again.
 - **A changed workbench** on a reviewer's own computer, which shows one design and approves another. The approval names the checksum, so it can be found out afterwards.
 - **A folder of JSON files.** Whoever can write to it can change everything in it (section 3).
@@ -77,7 +80,7 @@ What can stay: rows, the format of each record, loading, looking for changes, th
 
 Two layers:
 
-1. **The database account** can sign in, and is in a group that may use the tables at all.
+1. **The database account** can sign in, and is in one of two groups. `icd_readers` may read the tables and call the functions, which is enough to approve, release and manage. `icd_members` may also write, and is for editors only: it can change and remove projects that are not governed. The guide will say so.
 2. **A right in a project**, one row each: `read`, `edit`, `review` for one named approval, `release`, `manage`. Any of them includes reading. One account can have several.
 
 - The account is `session_user`, which is who signed in. No setting and no `set role` changes it.
@@ -112,11 +115,14 @@ Each is a function that runs with the rights of the account nobody can sign in w
 and while it is not revoked.
 
 - The checksum is the one the workbench shows and prints. The server works it out itself from what is stored, and compares it with what the reviewer saw. For a design of 2.5 MB that takes 0.3 s.
-- **Self-approval.** The authors of a commit are who made it, and every account that wrote to the working copy since the commit before. Nobody in either group since the last release can approve, unless the rules of the project allow it.
-- **A release takes its content from the database**, not from the caller. It needs every approval, a label that was never used (capitals and spaces at the ends make no difference), and a design that still has its checksum.
+- **Self-approval.** The authors of a commit are who made it, and every account whose edits may be in it. An account that wrote to the working copy stays an author of each commit until one holds all that is in the working copy, so that nobody approves an edit of theirs that an earlier commit left out. That can also name somebody whose edit is not in the commit. Nobody who is an author of a commit since the last release can approve, unless the rules of the project allow it. Authors are kept by name and by number, so neither a new name nor an account made anew helps.
+- **An edit under way holds up a commit**, and one that began before the last commit, rule or right fails and starts over.
+- **Whoever accepts a warning may approve.** The events show both, with the same account. The owner is asked whether that should be refused.
+- **Names and times come from the server** in a commit, an accepted warning and a release, whatever the caller says. The accepted warnings in a release are copied from the records.
+- **A release takes its content from the database**, not from the caller. It needs every approval, a label that was never used (capitals, spaces and other forms of the same letters make no difference, and characters that cannot be seen are refused; letters of two alphabets that look alike are not found out), and a design that still has its checksum.
 - A next release adds a row. The one before stays as it is, to the letter.
 - The rules must name at least one approval, and a project always has a project manager.
-- A record that the workbench could not read is refused, as it would stay for good.
+- **What the server takes, the workbench opens.** The checks of the program on what it reads (`src/storage/validate.ts`) are part of the script as data, and the server holds commits, accepted warnings, releases and each row of the working copy to them. A version of the workbench that stores something new in a known field so needs a new form of the protection.
 - **One save, all or nothing.** The connector writes the edits and calls the functions in one transaction. When the server refuses one of them, nothing of that save is stored: the edits stay unsaved in the workbench, with the reason. The refusal is recorded when it was the first act of the save. When an earlier act of the same save went through, the refusal is undone with it.
 - Approving and releasing take effect at once, not with the next **Save**. A release cannot be withdrawn any more, only followed by another. The screens have to say so.
 
@@ -126,12 +132,13 @@ One table of events for each project. Rows are added, never changed. An event ho
 
 - Recorded: commit, approval, revocation, release, accepted warning and its withdrawal, rules, rights, moving over, and **refused attempts**.
 - Not recorded: reading, and each edit of the working copy. For those there are the commit and its changes.
+- An account without any right in a project leaves nothing in its events, and cannot hold it up.
 - **A refused attempt can stay out.** The refusal is part of a transaction, and a person with SQL can undo the transaction (tried). A direct write to a table that is refused leaves nothing in the events either. The second goes to the log of the server, which names the account when `log_line_prefix` holds `%u` (tried). And an update or a removal of rows that row security closes is no error in PostgreSQL: it changes nothing, says "0 rows", and is written down nowhere. The guide will say so.
 - Accounts in the events are personal data. They stay when a person leaves. How long a project's records are kept is up to the organisation: the workbench never removes any.
 
 ### 2.6 Noticing a change by an administrator
 
-`verify` works out all sums again and compares them with the events, the releases, the history and the committed design. It finds a changed or missing record. **It does not find a change by someone who worked out all sums again** (tried). For that, the number and the sum of one event have to be kept elsewhere. Given those, `verify` finds it.
+`verify` works out all sums again and compares them with the events, the releases, the history and the committed design. It finds a changed, added or missing record, accepted warnings included, and rules or a list of releases that are not the recorded ones. **It does not find a change by someone who worked out all sums again** (tried). For that, the number and the sum of one event have to be kept elsewhere. Given those, `verify` finds it.
 
 So the last number and sum go into the manifest of each exported release and into each export of the audit records. A copy in a Git repository, or with the customer, is outside the reach of the database administrator. The export can be checked without the database.
 
@@ -147,7 +154,8 @@ So the last number and sum go into the manifest of each exported release and int
 | PostgreSQL older than 16 | A project cannot be made governed. Others work as now |
 | An older version of the workbench | Is shut out of this project by its number: 1000 is added to the format of a governed project, which an older version takes for a newer form. The tables keep their version, so it goes on with the other projects in the database. With direct SQL it could do no more than anyone |
 | Rules in a newer form than this version knows | The project is left alone, and the message says to update |
-| A trigger, rule, right or function of the protection was changed or added | Approvals and releases are refused, and the reason names it, until an administrator runs `protect()` again |
+| A trigger, rule, right or function of the protection was changed or added | Approvals and releases are refused, and the reason names it, until an administrator has looked and runs `protect()` again. The same after an update of the server to a new main version, which may write its rules differently |
+| The tables are not as ICD Workbench makes them when the script is run: a condition, default, index, key, inheriting table, publication, view, function or type of somebody else | The script stops and names the first one. It makes the tables beside them for a moment and compares. An index that an administrator added has to go too |
 
 ### 2.8 Screens
 
@@ -181,7 +189,7 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 **Moving over** is one transaction, by an administrator:
 
 1. Back up. Ask everyone to save.
-2. Run the script that adds the protection to the database. It changes no record.
+2. Run the script that adds the protection to the database. It changes no record. Accounts that owned the tables lose them and become members of `icd_members`.
 3. Name the project, its first project manager, the approvals and the rule on self-approval. The project manager then gives the rights.
 
 - Every earlier commit, approval and release stays to the letter, and is sealed: a later change shows in `verify`. Sealing says "it was like this on that day", not that it was right.
@@ -209,6 +217,7 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 |---|---|
 | `governed.test.ts` | Each account, with the functions and with SQL of its own |
 | `connector.test.ts` | The same people through the connector and the session, from an edit to a release |
+| `attacks.test.ts`, `shapes.test.ts` | What a review found, and what the server takes |
 | `managed.test.ts` | Set up by an administrator who is not a superuser, but may create accounts and owns the database |
 
 Shown, with the functions and with SQL of the person's own:
@@ -221,17 +230,19 @@ Shown, with the functions and with SQL of the person's own:
 - An ordinary project beside a governed one is stored to the byte as in a database without the protection.
 - The other statements marked "tried" above.
 
-**Found on the way, and closed.** The prototype let an editor move a record from another project into this one without counting as an author. An account with today's `grant all` could empty a table, or add a trigger to it that then ran with the rights of the owner.
+`attacks.test.ts` holds what a review of step 4 found, and its relatives, each once possible and now refused: approving an edit that a commit left out, things a former owner left on the tables, changes from a transaction that began before the project was governed, records nobody could open, names of other people, labels that look alike, a last project manager who cannot sign in. `shapes.test.ts` changes single values in a project some thousands of times, and the server and the workbench have to give the same answer.
 
-55 faults were put into the script and the connector, one at a time. For 52 a test failed, for four of them only after a test was added. The other three:
+Faults were put into the script and the connector, one at a time. Of 55 before the review, tests caught 52. Of 46 in what the review changed, tests caught all, five of them only after a test was added or made sharper. What was left of the first round:
 
 | Fault | |
 |---|---|
 | The rule against removing a project | A second barrier held |
 | The number of the account in one of its two places | The other place held. With both gone a test fails |
-| The fixed search path of the functions | All names in them are written in full, so it is a second barrier. No test shows it |
+| The fixed search path of the functions | Now shown: a test takes it away and lets an account put catalogs of its own in front |
 
-Time in the prototype, for 1080 signals and a design of 2.5 MB, server on the same computer: commit 0.3 s, approve 3 ms, release 0.4 s, verify 0.3 s. A save of one change took 85 ms, against 73 ms without the protection. Not measured again since.
+All tables and catalogs are named in full in the functions. Functions, operators and types of the server are not, and rest on the fixed path alone. Two functions that are called for each value have no path of their own, and are called only by functions that have one.
+
+Time for 720 signals, server on the same computer and busy with other tests: a save of one change 0.1 s and a save with a commit 1.1 s, against 0.05 s and 0.2 s in an ordinary project. Approve 0.07 s, release 0.3 s, verify 0.2 s.
 
 **Not tried:** `pg_dump` and restore of a governed project (step 6). A managed service: only an administrator with fewer rights on a server of our own. The embedded engine of the other tests, which has no sign-in. Nobody outside has reviewed the rules. That should happen before the word "protected" appears in the product.
 
