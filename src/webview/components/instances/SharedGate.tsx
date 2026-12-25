@@ -163,7 +163,7 @@ function Asking({ gated, held, records, update, onRevised, onClose }: { gated: E
               </>
             )
             : <p>Nothing was changed. What the edit changes in {names} can go into {changes.length === 1 ? 'a new revision' : 'new revisions'}: {list(changes.map((x) => `${x.before.name} ${labelFor(x)}`))}. Nothing else of the edit is made, and no LRU uses {changes.length === 1 ? 'the new revision' : 'the new revisions'} until it is moved there.{newer.length > 0 && ` ${changes.length === 1 ? 'It' : 'They'} would not have what is new in ${list(newer)}.`}</p>
-          : <SharedReach before={held.before} after={held.after} revisionIds={ids} outcome={outcome} />}
+          : <SharedReach before={held.before} after={held.after} revisionIds={ids} outcome={outcome} projects={{ from: held.from, to: held.to }} />}
         {refused && working.map((x) => x?.why && <p key={x.revision.id}>{x.revision.label} is in work, but cannot take the change: {x.why}. To have both in {x.revision.label}, upgrade an LRU to it, and make the change at the message of that LRU.</p>)}
         {refused && held.own && <p>The interface of {held.own.lru} lets it have its own {held.own.what}. The other LRUs then stay as they are.</p>}
         <Problems title="Nothing was changed" problems={failed} />
