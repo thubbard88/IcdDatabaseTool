@@ -370,12 +370,18 @@ describe('opening', () => {
 
 it('takes 10,000 signals with 30,000 names without a delay that is felt', () => {
   const p = big();
-  const time = (what: string, work: () => Project): Project => {
-    let [best, out] = [Infinity, p];
+  const fastest = <T,>(work: () => T): [number, T] => {
+    let [best, out] = [Infinity, undefined as T];
     for (let i = 0; i < 5; i += 1) { const t = performance.now(); out = work(); best = Math.min(best, performance.now() - t); }
+    return [best, out];
+  };
+  // Held against something done with the same project in the same run, as the computers of CI are several times slower
+  // than others and busy. Each of these takes about ten times as long as this, or less.
+  const [unit] = fastest(() => JSON.parse(JSON.stringify(p)) as unknown);
+  const time = (what: string, work: () => Project): Project => {
+    const [best, out] = fastest(work);
     if (process.env.MEASURE) process.stderr.write(`${what}: ${best.toFixed(1)} ms\n`);
-    // Far above what it takes, as the computers of CI are slow and busy.
-    expect(best, what).toBeLessThan(1000);
+    expect(best / unit, `${what}: ${best.toFixed(0)} ms, against ${unit.toFixed(0)} ms to copy the project`).toBeLessThan(50);
     return out;
   };
   const text = { ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, description: 'x' })) };
