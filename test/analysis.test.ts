@@ -145,7 +145,7 @@ describe('rates (#6)', () => {
   it('catches a slow frame with no specified delay and no layout', () => {
     const found = about(at(1), 'Error');
     expect(found).toHaveLength(3);
-    expect(found[0].text).toBe('Sent at 1 Hz in AirData_Rates on CAN-A, slower than the 100 Hz it needs.');
+    expect(found[0].text).toBe('Sent at 1 Hz in AirData_Rates on CAN-A, slower than the 100 Hz it needs. FCC-A and FCC-B receive it.');
     expect(rateNote(at(1), at(1).realizations.find((r) => r.id === 'ICD-PHY-0303')!)!.ok).toBe(false);
   });
   it('equal is fine, faster is information', () => {
