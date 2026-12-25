@@ -33,7 +33,8 @@ export function Descriptions({ target }: ScreenProps) {
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
   // A link from elsewhere that names a description. What is chosen on the page itself leaves the focus alone.
-  const page = useArrival<HTMLDivElement>(target, fromLink() && named && section !== 'revisions');
+  // Where the section asked for is not there, as under a project with no description, the page takes the focus instead.
+  const page = useArrival<HTMLDivElement>(target, fromLink() && (section === 'revisions' ? !x?.owner : named || target?.show === 'new'));
   const open = (t: Target | undefined, text = '') => { setSaid(text); setAdding(undefined); select(t); if (text) line.current?.focus(); };
   // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
   const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT);
@@ -55,11 +56,11 @@ export function Descriptions({ target }: ScreenProps) {
               <Panel title="Add a description" note="By hand, or a supplier's package">
                 <div className="stack">
                   <div className="row">
-                    <button type="button" className="btn" aria-expanded={adding === 'type'} onClick={() => add('type')}>Start with the part and its ports</button>
-                    <button type="button" className="btn" aria-expanded={adding === 'interface'} onClick={() => add('interface')}>Start with what it sends and needs</button>
-                    <button type="button" className="btn" aria-expanded={adding === 'package'} title="From another project or a supplier" onClick={() => add('package')}>Import package</button>
+                    <button type="button" className="btn" aria-expanded={adding === 'type'} onClick={() => add(adding === 'type' ? 'choose' : 'type')}>Start with the part and its ports</button>
+                    <button type="button" className="btn" aria-expanded={adding === 'interface'} onClick={() => add(adding === 'interface' ? 'choose' : 'interface')}>Start with what it sends and needs</button>
+                    <button type="button" className="btn" aria-expanded={adding === 'package'} title="From another project or a supplier" onClick={() => add(adding === 'package' ? 'choose' : 'package')}>Import package</button>
                   </div>
-                  {adding === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => setAdding(undefined)} onApplied={(id) => open({ type: id })} />}
+                  {adding === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => setAdding(undefined)} onApplied={(id) => open({ type: id, tab: 'ports' })} />}
                   {adding === 'interface' && <InterfaceEditor view={view} onCancel={() => setAdding(undefined)} onDone={(id, text) => open({ interface: id }, text)} />}
                   {adding === 'package' && <ImportPackage view={view} onCancel={() => setAdding(undefined)} onDone={(id, revision, text) => open({ interface: id, revision }, text)} />}
                 </div>
@@ -67,7 +68,9 @@ export function Descriptions({ target }: ScreenProps) {
             </div>
           ) : x ? (
             <DescriptionPage key={x.key} view={view} all={all} description={x} section={section}
-              revision={x.owner?.revisions.some((r) => r.id === target?.revision) ? target?.revision : undefined} onOpen={open} />
+              revision={x.owner?.revisions.some((r) => r.id === target?.revision) ? target?.revision : undefined} onOpen={open}
+              // An address of the part "LRU types" that names one opened its editor, and still does.
+              editPorts={target?.type && !target.interface && !target.tab ? target : undefined} />
           ) : <Gone target={target!} />}
         </div>
       </div>

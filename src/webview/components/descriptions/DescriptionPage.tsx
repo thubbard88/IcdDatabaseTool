@@ -26,17 +26,24 @@ export const SECTIONS: Section[] = ['overview', 'ports', 'sends', 'needs', 'revi
 type Editing = { what: 'type'; draft: TypeDraft } | { what: 'interface' };
 
 /** One LRU description: what stays in sight in every section, and the sections. */
-export function DescriptionPage({ view, all, description: x, revision, section, onOpen }: {
+export function DescriptionPage({ view, all, description: x, revision, section, onOpen, editPorts }: {
   view: InstanceView; all: Description[]; description: Description;
   /** InterfaceRevision.id. Without one, the newest. */
   revision?: string;
   section: Section;
   onOpen: (t: Target | undefined, said?: string) => void;
+  /** A link that asks for the form of the ports. A new object for each link. */
+  editPorts?: Target;
 }) {
   const { design: d, project } = view;
   const { opening, source, update } = useProject();
   const r = x.owner && (x.owner.revisions.find((y) => y.id === revision) ?? newest(x.owner));
   const [editing, setEditing] = useState<Editing>();
+  const [asked, setAsked] = useState<Target>();
+  if (editPorts !== asked) {
+    setAsked(editPorts);
+    if (editPorts && x.type) setEditing({ what: 'type', draft: { type: x.type } });
+  }
   const sent = useMemo(() => (r ? sentBy(project, d, r, x.type) : []), [project, d, r, x.type]);
   const shared = sharing(all, x);
   const loose = looseOf(d, x);
@@ -92,7 +99,8 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       <ChipGroup label="Section" value={section} onChange={(tab) => to(tab)} options={SECTIONS.map((s) => ({ value: s, label: names[s] }))} />
       {editing?.what === 'type' && (
         <Panel title={x.type?.id === editing.draft.type.id ? 'Edit the part and its ports' : 'New LRU type'}>
-          <TypeEditor key={editing.draft.type.id} draft={editing.draft} onClose={() => setEditing(undefined)} onApplied={(id) => { if (id !== x.type?.id) onOpen({ type: id }); }} />
+          <TypeEditor key={editing.draft.type.id} draft={editing.draft} onClose={() => setEditing(undefined)} // A new part is another description, so what is typed elsewhere on this page is asked about.
+          onApplied={(id) => { if (id !== x.type?.id) leaving(() => onOpen({ type: id, tab: 'ports' }), INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT); }} />
         </Panel>
       )}
       {editing?.what === 'interface' && (
@@ -132,7 +140,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       ) : none('Revisions'))}</div>
       {sends > 0 && complete === sends && (
         <div className="desc-next">
-          <p><strong>Next: install and connect.</strong> {sends === 1 ? 'Its message is' : `All ${sends} messages are`} completely defined. Whether a receiver can subscribe depends on the aircraft, and shows on the receiver in step 3.</p>
+          <p><strong>Next: install and connect.</strong> {sends === 1 ? 'Its message is' : `All ${sends} messages are`} completely defined. Whether a receiver gets them depends on the aircraft, and shows on the receiver in step 3.</p>
           <button type="button" className="btn primary" onClick={install}>Install it and connect its ports</button>
         </div>
       )}

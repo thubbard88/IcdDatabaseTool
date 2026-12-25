@@ -38,11 +38,12 @@ export function Needs({ view, revision: r }: { view: InstanceView; revision: Int
     setFailed(result.problems);
     if (!result.problems.length) done(text);
   };
+  const adding = doing?.what === 'form' && doing.at === undefined;
   const named = (id: string) => { const x = definitionRevision(d, id); return x ? `${x.name} ${x.label}` : `${id} (does not exist)`; };
   return (
     <Panel
       title="Needs" note="What it must receive, and at which port. Who sends it comes with the aircraft."
-      actions={<button type="button" className="btn primary" disabled={!working} aria-describedby={working ? undefined : 'desc-needs-released'} onClick={() => open({ what: 'form' })}>Add an input</button>}
+      actions={<button type="button" className="btn primary" disabled={!working} aria-expanded={adding} aria-describedby={working ? undefined : 'desc-needs-released'} onClick={() => open(adding ? undefined : { what: 'form' })}>Add an input</button>}
     >
       <div className="stack">
         <p aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
@@ -88,7 +89,7 @@ function NeedForm({ view, revision: r, at, onSubmit, onCancel }: { view: Instanc
   const [x, setX] = useState<InterfaceInput>(() => structuredClone(r.inputs.find((y) => y.id === at) ?? newInput()));
   const [tried, setTried] = useState(false);
   const title = at ? 'Edit an input' : 'New input';
-  useUnapplied(NEED_EDIT, title, useChanged(x));
+  useUnapplied('description/need', title, useChanged(x));
   const name = x.name.trim();
   const problems = !name ? ['Give the input a name.'] : r.inputs.some((y) => y.id !== at && y.name.trim().toLowerCase() === name.toLowerCase()) ? [`There is an input ${name} already.`] : [];
   const submit = (e: FormEvent) => { e.preventDefault(); setTried(true); if (!problems.length) onSubmit({ ...x, name }); };

@@ -87,17 +87,6 @@ describe('the bar', () => {
     }
   });
 
-  it('leads to Interfaces and LRU types by name', () => {
-    open('#/buses');
-    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Descriptions' }));
-    fireEvent.click(nav('Screens').getByRole('link', { name: 'LRU types' }));
-    expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('LRU types');
-    expect(screen.getByRole('button', { name: 'LRU types' }).getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(nav('Screens').getByRole('link', { name: 'Interfaces' }));
-    expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Interfaces');
-    expect(screen.getByRole('button', { name: 'Interfaces' }).getAttribute('aria-expanded')).toBe('true');
-  });
-
   it('begins with a link past the bars, which leaves the address alone', () => {
     open('#/signals');
     const first = document.querySelector<HTMLElement>('a, button, input')!;

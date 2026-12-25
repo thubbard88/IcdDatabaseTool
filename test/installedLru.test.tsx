@@ -40,7 +40,7 @@ describe('the page of an installed LRU', () => {
     const text = document.body.textContent!;
     expect(text).toContain('Installed LRU of ADAHRS interface, revision 1.0');
     expect(text).toContain('ADAHRS-C and ADAHRS-R share this revision.');
-    expect(screen.getByRole('link', { name: 'View description' }).getAttribute('href')).toMatch(/^#\/devices\?interface=.*&revision=/);
+    expect(screen.getByRole('link', { name: 'View description' }).getAttribute('href')).toMatch(/^#\/descriptions\?interface=.*&revision=/);
     const head = (t: string) => within(table(t)).getAllByRole('columnheader').map((x) => x.textContent);
     expect(head('Interfaces of ADAHRS-L')).toEqual(expect.arrayContaining(['PortInherited', 'Protocol, direction, ratesInherited', 'ConnectorInstallation only']));
     expect(head('Interfaces of ADAHRS-L')).toContain('Wired toInstallation only');

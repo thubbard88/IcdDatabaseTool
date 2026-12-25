@@ -70,7 +70,7 @@ it('exports pin lists from a baseline that has them, and says why not from anoth
 it.each([
   ['Import', 'Software variables of one LRU', 'Signal bindings'], ['Export', 'Software variables of one LRU', 'Signal bindings'], ['Export', 'Generated requirements', 'Generated requirements'],
   ['Export', 'Latency report', '^Timing$'], ['Export', 'Checks report', 'Checks'], ['Export', 'C and C++ headers', 'Code generation'], ['Export', 'MATLAB files', 'Code generation'],
-  ['Export', 'Simulation file', 'Code generation'], ['Import', 'Interface package', 'LRU catalogue'], ['Export', 'Interface package', 'LRU catalogue'], ['Export', 'Connection plan', 'Signal bindings'], ['Export', 'Catalogue of names', 'Signal bindings'],
+  ['Export', 'Simulation file', 'Code generation'], ['Import', 'Interface package', 'LRU descriptions'], ['Export', 'Interface package', 'LRU descriptions'], ['Export', 'Connection plan', 'Signal bindings'], ['Export', 'Catalogue of names', 'Signal bindings'],
 ])('%s, %s: leads to its place', (panel, name, to) => {
   open();
   fireEvent.click(way(panel, name).getByRole('link'));
@@ -78,7 +78,8 @@ it.each([
   if (name === 'Latency report') expect(screen.getByRole('button', { name: 'Save PDF' })).toBeTruthy();
   if (/Software/.test(name)) expect(document.activeElement!.textContent).toMatch(/^Bulk edit/);
   if (/Simulation/.test(name)) expect(document.activeElement!.textContent).toMatch(/^Simulation, SIL and HIL/);
-  if (/package/.test(name)) expect(document.activeElement!.textContent).toMatch(/^Interfaces/);
+  // The sample has no description, so both lead to where one is added or imported.
+  if (/package/.test(name)) expect(document.activeElement!.textContent).toMatch(/LRU descriptions.*Import package/);
   if (/MATLAB/.test(name)) expect(document.activeElement!.textContent).toMatch(/^MATLAB and Simulink/);
 });
 
