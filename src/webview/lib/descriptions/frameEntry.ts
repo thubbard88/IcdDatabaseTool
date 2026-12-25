@@ -113,7 +113,8 @@ export function enterFrame(p: Project, d: InstanceDesign, place: Place, x: Frame
     const row = all.findIndex((s) => field?.startsWith(`${bus.name}-${s.id}-`));
     const key = field?.split('-').at(-1) ?? '';
     // The name of the frame or signal, with which each sentence begins, is said by where it stands.
-    const said = text.replace(/^[^:]*: /, '');
+    // Start bits typed as in a DBC file are not the numbers that the rules speak of.
+    const said = text.replace(/^[^:]*: /, '') + (x.byteOrder === 'big' && x.numbering !== 'top' && /\bbits? \d/.test(text) ? ' These are the bits of the picture.' : '');
     if (row >= 0) problems[`row${row}.${OF_ROW[key] ?? 'signal'}`] ??= said;
     else problems[OF_FRAME[key] ?? 'frame'] ??= said;
   }
