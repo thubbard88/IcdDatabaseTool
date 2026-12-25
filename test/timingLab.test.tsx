@@ -222,7 +222,7 @@ describe('links into the timing lab', () => {
   it.each<[string, Target, RegExp]>([
     ['frame', { ...REF, frame: 'gone' }, /Frame gone is not in R-CAS/],
     ['receiver', { ...REF, receiver: 'TX' }, /TX does not receive AirData on CAN-A/],
-    ['realization', { ...REF, realization: 'gone' }, /Realization gone is not in this project/],
+    ['realization', { ...REF, realization: 'gone' }, /gone is not on a bus in this project/],
     ['signal', { ...REF, signal: 'gone' }, /Signal gone is not in this project/],
   ])('explains a missing %s and offers valid paths with their margins', (_, target, reason) => {
     open(two(), target);

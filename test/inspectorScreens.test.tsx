@@ -227,7 +227,7 @@ describe('Messages', () => {
   it('follows a place chosen in the panel, and Back brings the field back', () => {
     open('messages', AIR, { realization: 'ICD-PHY-0301', signal: CAS });
     fireEvent.click(shown().getAllByRole('button').find((b) => /ICD-PHY-0302-F1/.test(b.textContent!))!);
-    expect(within(screen.getByRole('group', { name: 'Realizations' })).getByRole('button', { name: 'A429-TX3' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(screen.getByRole('group', { name: 'Frames by bus' })).getByRole('button', { name: 'A429-TX3' }).getAttribute('aria-pressed')).toBe('true');
     act(() => navigate('signals'));
     press('Go back');
     expect(title()).toBe('[Calibrated Airspeed]');

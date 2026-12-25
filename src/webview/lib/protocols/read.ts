@@ -86,7 +86,7 @@ export function parseAddress(text: string | undefined): number | undefined {
   return undefined;
 }
 
-const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+export const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** An address that is a plain number up to a largest one. */
 export function numberAddress(noun: string, placeholder: string, max: (bus: BusView) => number = () => 0xffffffff): AddressRule {

@@ -183,7 +183,7 @@ export function Requirements({ param, target }: ScreenProps) {
           </table>
         </div>
         <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-          {fixed ? 'In an ID, nnnn is the number of the signal, mmmm of the message, pppp of the realization and Ff of its frame. An analog channel has Aa in place of Ff. BUS and LRU are the names they had first. Where a signal is in several messages, the text names the message as well.'
+          {fixed ? 'In an ID, nnnn is the number of the signal, mmmm of the message, pppp of the message on its bus and Ff of the frame there. An analog channel has Aa in place of Ff. BUS and LRU are the names they had first. Where a signal is in several messages, the text names the message as well.'
             : 'In an ID, nnnn is the signal number and BUS and LRU are their names. If two requirements would get the same ID, the earliest message keeps it and the others name theirs, as in LLR-0611-CAN-A.MSG-0143-010.'} An optional clause is left out when its value does not apply, and a value the database does not hold is written [TBD].
         </p>
       </Panel>

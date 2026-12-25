@@ -164,7 +164,7 @@ describe('the three views', () => {
     open({ ...p, realizations: p.realizations.filter((r) => r.messageId !== MSG) }, `#/messages/${MSG}`);
     const timing = views().getByText('Timing');
     expect(timing.getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByText(/No realization yet, so there is no timing/)).toBeTruthy();
+    expect(screen.getByText(/It is on no bus yet, so there is no timing/)).toBeTruthy();
     tab('Checks');
     expect(route()).toEqual({ screen: 'checks', param: MSG });
   });

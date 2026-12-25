@@ -137,7 +137,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => {
     const readers = x.where === 'routing' ? readersOf(x.item) : [];
     return finding('reference', `${x.item}/${x.key ?? x.text}`, {
-      item: x.item, level: 'Error', ...(x.key === undefined ? {} : { evidence: x.key }), text: x.text + (readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'subscribes' : 'subscribe'} to it.` : ''), where: x.where, devices: readers,
+      item: x.item, level: 'Error', ...(x.key === undefined ? {} : { evidence: x.key }), text: x.text + (readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'is a receiver' : 'are receivers'} of it.` : ''), where: x.where, devices: readers,
       targets: [{ label: x.item, action: 'Open', screen: x.where, ...addressOf(p, x.where, x.item) }, ...readers.map((d) => ({ label: d, action: 'Open' as const, screen: 'devices' as const, param: d }))],
     });
   }));

@@ -12,7 +12,7 @@ A DBC file holds less than an ICD, and in some places other things. This page sa
 | In the DBC file | In the workbench |
 |---|---|
 | `BU_`, a node | An LRU with a port on the bus. Its comment is the title of the LRU |
-| `BO_`, a message | A message, and a realization of it on the bus with one frame. The ID is the address of the frame, and the length its payload. Bit 31 of the ID says that it has 29 bits |
+| `BO_`, a message | A message, put on the bus with one frame. The ID is the address of the frame, and the length its payload. Bit 31 of the ID says that it has 29 bits |
 | The sender in `BO_` | The LRU that publishes the message. `Vector__XXX` stands for nobody, and the publisher stays open |
 | Receivers in `SG_` | LRUs that are receivers of the message |
 | `SG_`, a signal | A signal in the catalogue, and a field in the layout of the frame with its raw type, scale and offset |

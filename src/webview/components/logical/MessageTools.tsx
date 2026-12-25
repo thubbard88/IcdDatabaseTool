@@ -105,7 +105,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
             });
           }}
         >
-          {messageReferences(p, m.id).length > 0 && sender && <p>To take {sender} out of the project as well, <Go to="devices" param={p.devices.find((d) => d.id === sender)?.uid ?? sender} target={{ show: 'delete' }}>delete {sender}</Go>. Its messages, their transmissions and routes go with it in one step, after a review.</p>}
+          {messageReferences(p, m.id).length > 0 && sender && <p>To take {sender} out of the project as well, <Go to="devices" param={p.devices.find((d) => d.id === sender)?.uid ?? sender} target={{ show: 'delete' }}>delete {sender}</Go>. Its messages, their frames and routes go with it in one step, after a review.</p>}
           {messageReferences(p, m.id).length === 0 && (
             <ul className="edit-list">
               <li>{m.signalIds.length ? `Its ${plural(m.signalIds.length, 'signal')} ${m.signalIds.length === 1 ? 'stays' : 'stay'} in the catalogue.` : 'It holds no signals.'}</li>

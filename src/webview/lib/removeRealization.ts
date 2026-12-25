@@ -2,7 +2,7 @@ import type { AnalogChannel, Frame, Message, Project, Realization } from '../mod
 import { channelsOf } from './analogPolicy';
 import { pathsTo, receiversOf, type Path } from './connections';
 import { editEncoding, stopTransmitting } from './designEdits';
-import { frameName, frameSignals, signalsOf } from './frames';
+import { frameName, frameSignals, frameWord, signalsOf } from './frames';
 import { busByName, busesOf, messageById, realizationsOf, signalById } from './routing';
 import { keepRemoved } from './usedIds';
 
@@ -22,10 +22,10 @@ function remaining(p: Project, r: Realization, frame: Frame): Frame[] {
 
 /** Why a frame cannot be removed on its own, or undefined when it can. */
 export function frameRemovalProblem(p: Project, r: Realization, frame: Frame): string | undefined {
-  if (r.frames.length < 2) return 'It is the only frame. Remove the whole realization instead.';
+  if (r.frames.length < 2) return `It is the only ${frameWord(busByName(p, r.bus))}. Take the message off ${r.bus} instead.`;
   const left = r.frames.filter((f) => f !== frame);
   if (left.length === 1 && frameSignals(p, r, left[0]).ambiguous) {
-    return `Only ${frameName(busByName(p, r.bus), left[0]) || left[0].id} would be left, and the data does not say which signals it carries. Remove the whole realization instead.`;
+    return `Only ${frameName(busByName(p, r.bus), left[0]) || left[0].id} would be left, and the data does not say which signals it carries. Take the message off ${r.bus} instead.`;
   }
   return undefined;
 }

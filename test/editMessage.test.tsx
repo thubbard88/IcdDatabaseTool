@@ -144,7 +144,7 @@ describe('deleting a message', () => {
     open(p, AIR);
     press('Delete message');
     const box = screen.getByRole('alertdialog', { name: 'AirData_Status cannot be deleted' });
-    for (const text of ['Realization ICD-PHY-0301 puts it on CAN-A', 'Realization EXAMPLE-ETH puts it on ETH-AV1 (example)', 'ADC-1 publishes it', 'EICAS is a receiver of it']) expect(within(box).getByRole('link', { name: text })).toBeTruthy();
+    for (const text of ['It is on CAN-A (ICD-PHY-0301)', 'It is on ETH-AV1 (EXAMPLE-ETH) (example)', 'ADC-1 publishes it', 'EICAS is a receiver of it']) expect(within(box).getByRole('link', { name: text })).toBeTruthy();
     expect(within(box).queryByRole('button', { name: 'Confirm deletion' })).toBeNull();
     expect(deleteMessage(p, AIR)).toBe(p);
   });

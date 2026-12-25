@@ -63,7 +63,7 @@ const FORMS: Form[] = [
   { name: 'Subsystems', at: ['messages'], open: () => press('Subsystems'), box: /New subsystem|Name of the new|Add a subsystem/i },
   { name: 'Link a requirement', at: ['messages'], open: () => press(/^Link a requirement|^Add link|^Add a link/), box: 'Requirement ID' },
   { name: 'Frame settings', at: ['messages'], open: () => undefined, box: /^Short name/ },
-  { name: 'Add realization', at: ['messages'], of: unsent, open: () => press(/^Add realization|^Add by hand/), box: /^Transmit rate/ , value: '7' },
+  { name: 'Put on a bus', at: ['messages'], of: unsent, open: () => press(/^Put on a bus|^Add by hand/), box: /^Transmit rate/ , value: '7' },
   { name: 'Change what is sent', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press(/^Change what is sent|^Change (on|here)/); }, box: /^Send rate/, value: '7' },
   { name: 'Change what is needed', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press('Change what is needed'); }, box: /^Unit/ },
   { name: 'Change several signals', at: ['messages'], open: () => press(/^Change several/), box: /^(New value|Value)/, value: '7' },

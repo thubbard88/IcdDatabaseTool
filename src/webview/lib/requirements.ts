@@ -468,7 +468,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
 
   { level: 'LLR', id: 'LLR-nnnn-BUS-010', kind: 'Transmission', per: 'message and bus the signal is on', verification: 'Test',
     template: '<publisher> shall transmit <signal> on <bus> in <frame> at a rate of <frame rate> Hz.',
-    source: 'Realization: bus, frame or label, and its transmit rate' },
+    source: 'Frame on a bus: bus, frame or label, and its transmit rate' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-020', kind: 'Position', per: 'message and bus the signal is on', verification: 'Test',
     template: '<publisher> shall place <signal> in <bit position> of <frame>, occupying <length> bits. | <publisher> shall place <signal> in <bit position> of <frame>, <byte order>, occupying <length> bits.',
     source: 'Layout: the bits that generated code reads for the signal, including any sign bit' },

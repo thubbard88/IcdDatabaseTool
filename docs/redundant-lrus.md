@@ -132,7 +132,7 @@ The hash of a package shows whether the file was damaged. It does not show who m
 On the **LRUs** screen, open ADC-C and set its port CAN1 to **Not wired**. Nothing arrives from ADC-C any more. ADC-L and ADC-R still send, and that does not hide the loss. Checks reports:
 
 - For the LRU: "ADC-C publishes but is on no bus that carries this message."
-- For its transmission: "ICD-PHY-0402 puts it on CAN-B, where ADC-C cannot transmit." and "ICD-PHY-0402 is sent through CAN1, which is not wired to its bus."
+- For its frame on CAN-B: "ICD-PHY-0402 puts it on CAN-B, where ADC-C cannot transmit." and "ICD-PHY-0402 is sent through CAN1, which is not wired to its bus."
 - For each receiver: "FCC-2 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B." and "FCC-3 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B."
 
 FCC-2 has lost **Air data 2** and still has **Air data 1** from ADC-L. FCC-3 has lost **Air data 1** and still has **Air data 2** from ADC-R. FCC-1 and FCC-4 do not read ADC-C, so nothing is said about them.

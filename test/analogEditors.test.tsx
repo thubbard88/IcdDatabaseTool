@@ -100,7 +100,7 @@ describe('deleting what an analog link uses', () => {
   });
 
   it('is refused for its message', () => {
-    expect(messageReferences(base, M).map((x) => x.text)).toContain(`Realization ${R} puts it on ANA-SPL`);
+    expect(messageReferences(base, M).map((x) => x.text)).toContain(`It is on ANA-SPL (${R})`);
     expect(deleteMessage(base, M)).toBe(base);
   });
 });

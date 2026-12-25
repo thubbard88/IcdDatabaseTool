@@ -75,14 +75,14 @@ export function resolveSelection(p: Project, m: Message, w: Wanted): Selection {
   let realization: Realization | undefined;
   if (w.realization) {
     realization = all.find((r) => r.id === w.realization);
-    if (!realization) return gone(`${w.realization} is no longer a realization of ${m.name}.`, all.map(toRealization));
+    if (!realization) return gone(`${m.name} is no longer on a bus as ${w.realization}.`, all.map(toRealization));
   } else if (w.frame) {
     realization = all.find((r) => r.frames.some((f) => f.id === w.frame));
     if (!realization) return gone(`Frame ${w.frame} is no longer in ${m.name}.`, all.map(toRealization));
   } else if (w.signal) {
     const having = all.filter((r) => !r.example && signalsOf(p, r).includes(w.signal!));
     if (having.length !== 1) {
-      return gone(having.length ? `${nameOf(p, w.signal)} is on several buses. Choose one.` : `No realization of ${m.name} carries ${nameOf(p, w.signal)}.`,
+      return gone(having.length ? `${nameOf(p, w.signal)} is on several buses. Choose one.` : `No frame of ${m.name} carries ${nameOf(p, w.signal)}.`,
         having.length ? having.map((r) => ({ ...toRealization(r), wanted: { ...w, realization: r.id } })) : all.map(toRealization));
     }
     [realization] = having;
@@ -164,9 +164,9 @@ export function timingChoice(p: Project, r: Realization, f: Frame, item: FrameIt
   if (!signalId) return no('This field carries several signals. Choose one first.');
   const s = signalById(p, signalId);
   if (!s) return no(`Signal ${signalId} is not in the catalogue.`);
-  if (r.example) return no('This realization is only an example. It is left out of timing.');
+  if (r.example) return no('This frame is only an example. It is left out of timing.');
   const m = messageById(p, r.messageId);
-  if (!m) return no('This realization belongs to no message.');
+  if (!m) return no('This frame belongs to no message.');
   if (!frameSignals(p, r, f).signalIds.includes(signalId)) return no(`The frame does not list ${s.name} among its signals.`);
   if (!publishersOf(p, m).length) return no(`No LRU publishes ${m.name}.`);
   const receivers = receiversOf(p, r);

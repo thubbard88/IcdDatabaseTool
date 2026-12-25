@@ -110,7 +110,7 @@ export function editMessage(p: Project, id: string, f: MessageForm): Project {
 /** Everything that refers to a message. It cannot be deleted while there is any. */
 export function messageReferences(p: Project, id: string): Reference[] {
   return [
-    ...p.realizations.filter((r) => r.messageId === id).map((r): Reference => ({ text: `Realization ${r.id} puts it on ${r.bus}${r.example ? ' (example)' : ''}`, screen: 'messages', param: id, target: { realization: r.id } })),
+    ...p.realizations.filter((r) => r.messageId === id).map((r): Reference => ({ text: `It is on ${r.bus} (${r.id})${r.example ? ' (example)' : ''}`, screen: 'messages', param: id, target: { realization: r.id } })),
     ...rolesOf(p, id).map(([device, role]): Reference => ({ text: `${device} ${role === 'P' ? 'publishes' : 'is a receiver of'} it`, screen: 'routing', param: id })),
   ];
 }

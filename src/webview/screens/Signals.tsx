@@ -325,7 +325,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
               </Panel>
             ))}
             <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
-              {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then give that message a realization.</p>}
+              {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then put that message on a bus.</p>}
               {real.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
             </Panel>
             {examples.length > 0 && (

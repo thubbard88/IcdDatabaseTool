@@ -179,10 +179,10 @@ describe('a message that is gone, and is still subscribed to', () => {
     const [gone] = d.messages;
     const p = withDesign(example, { ...d, messages: d.messages.slice(1), realizations: d.realizations.filter((r) => r.messageId !== gone.id) });
     const found = checksOf(p).findings.filter((f) => f.item === `Routing of ${gone.id}`);
-    expect(found.map((f) => [f.text, f.devices, f.targets.map((t) => t.label)])).toEqual([[`Refers to message ${gone.id}, which does not exist. FCC-1 and FCC-2 subscribe to it.`, ['FCC-1', 'FCC-2'], [`Routing of ${gone.id}`, 'FCC-1', 'FCC-2']]]);
+    expect(found.map((f) => [f.text, f.devices, f.targets.map((t) => t.label)])).toEqual([[`Refers to message ${gone.id}, which does not exist. FCC-1 and FCC-2 are receivers of it.`, ['FCC-1', 'FCC-2'], [`Routing of ${gone.id}`, 'FCC-1', 'FCC-2']]]);
     // It is the same finding when one of them no longer does.
     const less = withDesign(p, { ...designOf(p), subscriptions: designOf(p).subscriptions.filter((s) => s.messageId !== gone.id || s.device !== example.devices.find((x) => x.id === 'FCC-1')!.uid) });
-    expect(checksOf(less).findings.find((f) => f.item === `Routing of ${gone.id}`)).toMatchObject({ id: found[0].id, text: expect.stringContaining('FCC-2 is a receiver to it.') });
+    expect(checksOf(less).findings.find((f) => f.item === `Routing of ${gone.id}`)).toMatchObject({ id: found[0].id, text: expect.stringContaining('FCC-2 is a receiver of it.') });
   });
 });
 

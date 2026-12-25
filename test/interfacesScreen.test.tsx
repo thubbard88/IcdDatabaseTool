@@ -111,7 +111,7 @@ describe('links into the matrix', () => {
     ['a message', 'GONE', { receiver: 'EICAS' }, /Message GONE no longer exists/],
     ['an LRU', MODE, { receiver: 'GONE' }, /GONE is no longer an LRU/],
     ['a role', MODE, { receiver: 'DCU' }, /DCU is no longer a receiver of FCC_ModeCmd/],
-    ['a realization', MODE, { realization: 'GONE' }, /Realization GONE no longer exists/],
+    ['a realization', MODE, { realization: 'GONE' }, /GONE no longer exists/],
   ])('say so when %s has gone', (_, param, target, text) => {
     open(sampleProject(), 'routing', param, target);
     expect(screen.getByText(text)).toBeTruthy();

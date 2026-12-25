@@ -92,7 +92,7 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
           It needs exactly one publisher. Set the others to None on Routing, under Edit: {pubs.map((d, i) => <Fragment key={d}>{i > 0 && ', '}<Go to="routing" target={{ message: m.id, device: d }}>{d}</Go></Fragment>)}.
         </p>
       )}
-      <Part title="Realizations">
+      <Part title="Buses it is on">
         {real.length ? <Lines items={real.map((r) => {
           const to = receiversOf(project, r);
           return (

@@ -15,7 +15,7 @@ export function openTarget(p: Project, param: string | undefined, target: Target
   if (!target || !(target.message || target.device || target.publisher || target.receiver || target.realization)) return { notes: [] };
   const notes: string[] = [];
   const realization = p.realizations.find((r) => r.id === target.realization);
-  if (target.realization && !realization) notes.push(`Realization ${target.realization} no longer exists.`);
+  if (target.realization && !realization) notes.push(`${target.realization} no longer exists.`);
   const named = target.message ?? param;
   const m = messageById(p, named ?? realization?.messageId ?? '');
   if (!m) return { notes: [...notes, named ? `Message ${named} no longer exists. Choose another in the matrix.` : 'The message it belonged to is not known. Choose one in the matrix.'] };

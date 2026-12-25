@@ -1,4 +1,7 @@
 const SAID: [RegExp, string][] = [
+  [/ subscribes to it\./g, ' is a receiver of it.'],
+  [/ subscribe to it\./g, ' are receivers of it.'],
+  [/\bNew realization\./g, 'New on this bus.'],
   [/ subscribes but is on no bus that carries this message\./g, ' is a receiver of it, but is on no bus that carries this message.'],
   [/ subscribes but its port on (.+?) can only transmit\./g, ' is a receiver of it, but its port on $1 can only transmit.'],
   [/ subscribes, but none of the paths/g, ' is a receiver of it, but none of the paths'],

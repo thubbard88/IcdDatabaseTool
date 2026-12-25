@@ -53,10 +53,10 @@ export function missingParts(p: Project, { screen, param, target: t = {} }: Plac
   const realization = p.realizations.find((r) => r.id === t.realization);
   if (t.realization && !realization) gone('realization', t.realization);
   const about = kinds?.[0] === 'message' && param ? messageById(p, param) : undefined;
-  if (realization && about && realization.messageId !== about.id) moved('realization', realization.id, `Realization ${realization.id} no longer belongs to ${about.name}.`);
+  if (realization && about && realization.messageId !== about.id) moved('realization', realization.id, `${realization.id} no longer belongs to ${about.name}.`);
 
   if (t.message && !messageById(p, t.message)) gone('message', t.message);
-  else if (t.message && realization && realization.messageId !== t.message) moved('realization', realization.id, `Realization ${realization.id} no longer belongs to ${messageById(p, t.message)!.name}.`);
+  else if (t.message && realization && realization.messageId !== t.message) moved('realization', realization.id, `${realization.id} no longer belongs to ${messageById(p, t.message)!.name}.`);
   // Inside a realization that has gone, everything has: naming it once is enough.
   const within = t.realization ? (realization ? [realization] : []) : p.realizations;
   const home = t.frame ? within.find((r) => r.frames.some((f) => f.id === t.frame)) : undefined;

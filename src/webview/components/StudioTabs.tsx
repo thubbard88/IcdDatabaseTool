@@ -22,12 +22,12 @@ let followed = false;
 export function StudioTabs({ active, message, at, onLeave }: { active: StudioTab; message: Message; at: Target; onLeave?: (to: StudioTab) => void }) {
   const { project: p } = useProject();
   const real = realizationsOf(p, message.id, true);
-  // With one realization there is nothing to choose between.
+  // With one bus there is nothing to choose between.
   const only = real.length === 1 ? real[0].id : undefined;
   const target: Target = { ...at, ...(at.realization ?? only ? { realization: at.realization ?? only } : {}) };
   const on = real.find((r) => r.id === target.realization);
   // Without a realization the timing screen could only offer paths of other messages.
-  const untimed = on ? undefined : real.length ? 'Choose a realization in Messages to compare its timing.' : 'No realization yet, so there is no timing to compare.';
+  const untimed = on ? undefined : real.length ? 'Choose a bus in Messages to compare its timing.' : 'It is on no bus yet, so there is no timing to compare.';
 
   const current = useRef<HTMLAnchorElement>(null);
   useEffect(() => {

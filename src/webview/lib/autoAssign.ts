@@ -562,7 +562,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
 
   if (chosen.length === 0) {
     const why = covered.size === subs.length
-      ? `${m.name} already reaches every receiver on ${list(out.skipped.map((x) => x.bus).length ? out.skipped.map((x) => x.bus) : keptAll)}. Tick “Replace existing realizations” to redo ${keptAll.length === 1 ? 'it' : 'them'}.`
+      ? `${m.name} already reaches every receiver on ${list(out.skipped.map((x) => x.bus).length ? out.skipped.map((x) => x.bus) : keptAll)}. Tick “Replace the frames already on these buses” to redo ${keptAll.length === 1 ? 'it' : 'them'}.`
       : `No bus that ${publisher.id} transmits on reaches ${list(left)}.`;
     return { ...out, empty: why };
   }
@@ -599,7 +599,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
         ? chosen.length === 1 && left.length === 0 ? (covered.size ? ', every receiver not already served' : ', every receiver') : ''
         : `, which ${list(chosen.slice(0, index).map((c) => c.bus.name))} ${index === 1 ? 'does' : 'do'} not`) +
       '. ' +
-      (replaces.length ? `Replaces ${list(replaces)}.` : 'New realization.');
+      (replaces.length ? `Replaces ${list(replaces)}.` : 'New on this bus.');
     numberFrames(p, id, built.frames.map((f) => f.frame));
     const realization: Realization = {
       id,
