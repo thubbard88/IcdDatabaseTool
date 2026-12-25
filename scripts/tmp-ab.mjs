@@ -28,7 +28,7 @@ cut("    const c = await server.connect();", "    const folder = ()", '');
 cut("    const db = ()", "    await storage('Folder'", '');
 cut("    await together('Folder', folder);", "    const files = ", "    for (let k = 0; k < 2; k++) { await pausing('Folder', folder, 5, k); await pausing('Folder', folder, 1, k); }\n");
 s = s.replace('    await server.stop();\n', '').replace(/^.*(postgresServer|postgresRepository'|setUpTables|extension\/pictures|extension\/session).*$/gm, (l) => (l.includes('storage/postgresRepository') || l.includes('postgresServer') || l.includes('extension/') ? '' : l));
-if (s.includes('async function opening')) cut('/** What people wait for', '/** Each saves its own', '');
+if (s.includes('async function opening')) cut('/** What people wait for', s.includes('/** Each saves its own') ? '/** Each saves its own' : '/**\n * All press Save', '');
 fs.mkdirSync('build', { recursive: true });
 fs.writeFileSync('scripts/zz.ts', s);
 execFileSync('node_modules/.bin/esbuild', ['scripts/zz.ts', '--bundle', '--platform=node', '--format=cjs', '--packages=external', '--log-level=warning', '--outfile=build/zz.cjs'], { stdio: 'inherit' });
