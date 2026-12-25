@@ -179,9 +179,18 @@ describe('what the form begins with', () => {
     expect(x).toMatchObject({ bus: 'A429-RA', message: t.expected });
     expect(x.groups).toEqual([{ title: 'GPWC-1 expects', offers: [{ id: t.expected, label: 'GPWC_RadioHeightIn 1.0, for Radio height' }] }]);
   });
-  it('is else the message that the sender describes and does not send yet', () => {
+  it('is left to a person where the receiver expects nothing and the sender describes a message', () => {
     const t = trial({ fccDescribed: true });
-    expect(at(t, 'FCC-A', ['RA-1'])).toMatchObject({ bus: 'CAN-B', message: t.command });
+    expect(at(t, 'FCC-A', ['RA-1'])).toMatchObject({ bus: 'CAN-B', message: '' });
+  });
+  it('lists the other messages of the subsystem of the sender before the rest', () => {
+    const t = trial();
+    const d = design(t.p);
+    const other = (x: typeof d): typeof d => ({ ...x, subsystems: [...x.subsystems, { id: 'other', name: 'Other' }],
+      definitions: x.definitions.map((y) => (y.revisions[0].id === t.command ? { ...y, revisions: y.revisions.map((r) => ({ ...r, subsystemId: 'other' })) } : y)),
+      devices: x.devices.map((y) => (y.id === t.id('FCC-A') ? { ...y, subsystemId: 'nav' } : y)) });
+    const groups = messagesFor(t.p, other(d), t.id('FCC-A'), [], t.p.buses[0]);
+    expect(groups.map((g) => [g.title, g.offers.map((x) => x.id)])).toEqual([['Others in Navigation', [t.height]], ['The rest of the project', [t.command]]]);
   });
   it('says beside each LRU what it lacks', () => {
     const t = trial({ altimeters: 2 });

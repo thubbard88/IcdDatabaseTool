@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
+import { takeIn, takeInText } from '../../lib/descriptions/takeIn';
 import { projectWith } from '../../lib/editRecords';
 import { pinInterface } from '../../lib/instances/installations';
 import { inTurn, trialIds } from '../../lib/instances/sharedEdit';
-import type { InstalledDevice, InterfaceRevision } from '../../lib/instances/types';
+import type { Edited, InstalledDevice, InstanceDesign, InterfaceRevision, NewId } from '../../lib/instances/types';
 import type { InstanceView } from '../../lib/instances/view';
 import { list } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
@@ -20,7 +21,17 @@ export function UseFor({ view, revision, devices, onDone, onCancel }: {
   const box = useReviewBox();
   const chosen = devices.filter((x) => !off.includes(x.id));
   const key = chosen.map((x) => x.id).join(' ');
-  const edit = useMemo(() => inTurn((key ? key.split(' ') : []).map((id) => (d, newId) => pinInterface(d, id, revision.id, newId))), [key, revision.id]);
+  /** What they send and read now goes into the specification, unless that is not wanted: else each of it is an error. */
+  const [without, setWithout] = useState(false);
+  const lacks = useMemo(() => (key ? takeIn(design, revision.id, key.split(' '), trialIds()) : undefined), [design, revision.id, key]);
+  const adding = !without && !!lacks?.adds.length;
+  const edit = useMemo(() => (d: InstanceDesign, newId: NewId): Edited => {
+    const ids = key ? key.split(' ') : [];
+    const first = adding ? takeIn(d, revision.id, ids, newId) : { design: d, problems: [], notes: [], revision };
+    if (first.problems.length) return first;
+    const { problems, design: next, notes } = inTurn(ids.map((id) => (x, give) => pinInterface(x, id, first.revision.id, give)))(first.design, newId);
+    return problems.length ? { design: d, problems, notes: [] } : { design: next, problems, notes: [...first.notes, ...notes] };
+  }, [key, revision, adding]);
   const trial = useMemo(() => {
     if (!key) return undefined;
     const done = { ...edit(design, trialIds()), choices: [] };
@@ -28,11 +39,12 @@ export function UseFor({ view, revision, devices, onDone, onCancel }: {
   }, [design, project, key, edit]);
   const outcome = useOutcome(project, trial?.project);
   const title = `${revision.name} ${revision.label}`;
+  const gets = adding && lacks ? `${lacks.revision.name} ${lacks.revision.label}` : title;
   const names = list(chosen.map((x) => x.name ?? x.id));
   const apply = () => {
     const done = view.run(edit);
     setFailed(done.problems);
-    if (!done.problems.length) onDone(`${names} ${chosen.length === 1 ? 'has' : 'have'} ${title} now. Undo takes it back.`);
+    if (!done.problems.length) onDone(`${names} ${chosen.length === 1 ? 'has' : 'have'} ${gets} now. Undo takes it back.`);
   };
   return (
     <section ref={box} tabIndex={-1} className="callout stack" aria-label={`Use ${title} for`} onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
@@ -45,6 +57,12 @@ export function UseFor({ view, revision, devices, onDone, onCancel }: {
           </label>
         ))}
       </fieldset>
+      {lacks && lacks.adds.length > 0 && (
+        <div>
+          <label className="inst-tick"><input type="checkbox" checked={!without} onChange={(e) => setWithout(!e.target.checked)} /><span>{takeInText(design, revision, chosen.map((x) => x.id))}</span></label>
+          {adding && <ul className="edit-list" aria-label={`Added to ${gets}`}>{lacks.adds.map((x) => <li key={x}>{x}</li>)}</ul>}
+        </div>
+      )}
       {trial && <ReviewParts parts={trial.parts} picks={NO_PICKS} onPicks={() => {}} />}
       {trial && trial.notes.filter((n) => n.kind !== 'value lost').map((n) => <p key={`${n.kind} ${n.record}`} className="warn">{n.text}</p>)}
       <ReviewEnd

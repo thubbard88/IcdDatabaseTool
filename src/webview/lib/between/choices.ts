@@ -1,5 +1,5 @@
 import type { Bus, Project } from '../../model/types';
-import type { InstanceDesign, InstalledDevice, InterfaceInput, InterfaceRevision } from '../instances/types';
+import type { DefinitionRevision, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceRevision } from '../instances/types';
 import { definitionRevision, deviceName, deviceOf, inputIsTaken, interfaceRevision } from '../instances/values';
 import { expectedText } from '../expected/carriers';
 import { acceptsDefinition } from '../expected/source';
@@ -104,6 +104,9 @@ export function messagesFor(p: Project, d: InstanceDesign, from: string, to: str
   });
   const sender = deviceOf(d, from);
   const own = sendsOf(d, from);
+  const near = d.subsystems.find((x) => x.id === sender?.subsystemId);
+  const others = (which: (r: DefinitionRevision) => boolean = () => true) =>
+    offers(d.definitions.flatMap((x) => x.revisions.filter(which).map((r) => r.id)).sort((a, b) => label(a).localeCompare(label(b))), (id) => { const by = expectedText(d, id); return by ? `, ${by}` : ''; });
   const expected = to.flatMap((id) => { const inputs = waiting(d, id); return [{
     title: `${deviceName(d, id)} expects`,
     offers: [
@@ -115,13 +118,14 @@ export function messagesFor(p: Project, d: InstanceDesign, from: string, to: str
   return [
     ...expected,
     { title: `${sender ? deviceName(d, from) : 'The sender'} sends or describes`, offers: offers(own) },
-    { title: 'Others in the project', offers: offers(d.definitions.flatMap((x) => x.revisions.map((r) => r.id)).sort((a, b) => label(a).localeCompare(label(b))), (id) => { const by = expectedText(d, id); return by ? `, ${by}` : ''; }) },
+...(near ? [{ title: `Others in ${near.name}`, offers: others((x) => x.subsystemId === near.id) }] : []),
+    { title: near ? 'The rest of the project' : 'Others in the project', offers: others() },
   ].filter((g) => g.offers.length);
 }
 export const NEW_MESSAGE = 'new';
 /**
- * What to begin with: the one message that the receivers wait for, else the one that the sender describes and has on no bus
- * yet, else a new one. Several are for a person, and so is all of it without a receiver.
+ * What to begin with: the one message that the receivers wait for. Else what is sent is for a person to say, where the
+ * sender has something that is on no bus yet, and a new message where it has nothing. Without a receiver, nothing.
  */
 export function firstMessage(d: InstanceDesign, groups: Group[], from: string, to: string[], bus: Bus): string {
   if (!to.length) return '';
@@ -131,6 +135,23 @@ export function firstMessage(d: InstanceDesign, groups: Group[], from: string, t
   const expected = only(to.flatMap((id) => waiting(d, id).flatMap((i) => { const alike = alikeFor(d, id, i, own); return alike.length ? alike : i.accepts; })));
   const sender = deviceOf(d, from);
   const unsent = only((sender && specOf(d, sender)?.outputs.map((o) => o.definition)) ?? []).filter((id) => !d.messages.some((m) => m.publisher === from && m.definition === id && d.realizations.some((r) => r.messageId === m.id)));
-  const all = expected.length ? expected : unsent;
-  return all.length === 1 ? all[0] : all.length || !entersOn(bus) ? '' : NEW_MESSAGE;
+  return expected.length === 1 ? expected[0] : expected.length || unsent.length || !entersOn(bus) ? '' : NEW_MESSAGE;
+}
+
+/** The LRUs share no bus: which one to choose to connect them, and which LRUs are on a bus of each and could pass the message on. Undefined where they share one, or for several receivers. */
+export function noShared(p: Project, d: InstanceDesign, from: string, to: string[]): string | undefined {
+  const [a, b] = [deviceOf(d, from), deviceOf(d, to[0])];
+  if (!a || !b || to.length !== 1) return undefined;
+  const carried = new Set(p.buses.filter((x) => carriesFrames(x)).map((x) => x.id));
+  const on = (x: InstalledDevice) => new Set(x.ports.flatMap((y) => (y.bus && carried.has(y.bus) ? [y.bus] : [])));
+  const [mine, theirs] = [on(a), on(b)];
+  if ([...mine].some((x) => theirs.has(x))) return undefined;
+  const can = [...mine].filter((id) => { const bus = p.buses.find((x) => x.id === id)!; return !atBus(p, d, a, bus, 'send').why && !atBus(p, d, b, bus, 'receive').why; }).map((id) => p.buses.find((x) => x.id === id)!.name);
+  const between = d.devices.filter((x) => { const y = on(x); return x !== a && x !== b && [...mine].some((id) => y.has(id)) && [...theirs].some((id) => y.has(id)); }).map((x) => deviceName(d, x.id));
+  const some = (xs: string[]) => (xs.length > 3 ? `${xs.slice(0, 3).join(', ')} or ${xs.length - 3} more` : xs.join(' or '));
+  return [
+    `${deviceName(d, a.id)} and ${deviceName(d, b.id)} share no bus.`,
+    can.length ? `Choose ${some(can)}, and ${deviceName(d, b.id)} is connected to it.` : 'Choose the bus to connect them on.',
+    between.length ? `Or send it through an LRU that is on a bus of each: ${some(between)}.` : '',
+  ].filter(Boolean).join(' ');
 }

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { busesFor, entersOn, firstBus, firstMessage, lrusFor, messagesFor, moreBuses, NEW_MESSAGE, type Group } from '../../lib/between/choices';
+import { busesFor, entersOn, firstBus, firstMessage, lrusFor, messagesFor, moreBuses, NEW_MESSAGE, noShared, type Group } from '../../lib/between/choices';
 import { betweenEdit, planBetween, portFor, type Between as Wanted, type Plan, type What } from '../../lib/between/plan';
 import type { Place } from '../../lib/descriptions/entry';
 import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
@@ -49,6 +49,7 @@ export function Between({ view, from: sender = '', to: receiver, onDone, onCance
   const buses = useMemo(() => (from ? busesFor(p, d, from, to) : []), [p, d, from, to]);
   const busId = chosen.bus ?? firstBus(buses, to);
   const bus = from ? p.buses.find((b) => b.id === busId) : undefined;
+  const apart = useMemo(() => (from && buses.length ? noShared(p, d, from, to) : undefined), [p, d, from, to, buses]);
   const messages = useMemo(() => (bus ? messagesFor(p, d, from, to, bus) : []), [p, d, from, to, bus]);
   const offered = (id: string | undefined) => (id === NEW_MESSAGE ? !!entersOn(bus) : messages.some((g) => g.offers.some((x) => x.id === id)));
   const message = !bus ? '' : offered(chosen.message) ? chosen.message! : firstMessage(d, messages, from, to, bus);
@@ -140,6 +141,7 @@ export function Between({ view, from: sender = '', to: receiver, onDone, onCance
           <span key={id}>{busName(id)}{' '}<button type="button" className="btn inst-small" aria-label={`Take out ${busName(id)}`} onClick={() => setChosen({ ...chosen, more: more.filter((x) => x !== id) })}>Take out</button></span>
         ))}</div>
       )}
+      {!bus && apart && <p>{apart}</p>}
       {from && !buses.length && <p>There is no bus yet. <Go to="buses">Add one on Connections</Go></p>}
       {enters && bus ? (
         <Entered
