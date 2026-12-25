@@ -425,6 +425,20 @@ try {
   await until('the catalogue, as the device is gone', () => page.on(`return d.querySelector('h1')?.textContent.includes('Device catalogue')`));
   if (data() !== stored) throw new Error('The data folder was changed without a save');
   done('Discard gives them up, and nothing is offered after it');
+
+  // A commit is stored at once, also when the tab is closed right after it.
+  await page.click('header a, nav a', 'Changes');
+  await until('the commit form', () => page.on(`return type('Change message, required: what changed and why', 'SMOKE-COMMIT')`));
+  await until('the commit button', () => page.on(`const b = [...d.querySelectorAll('button')].find((x) => /^Commit \\d+ change/.test(x.textContent)); if (!b || b.disabled) return false; b.click(); return true;`));
+  await now.closeTab();
+  await until('the commit in the files', () => data().includes('SMOKE-COMMIT'));
+  await now.noDialog();
+  await now.reopen();
+  page = await now.page();
+  await page.has('No unsaved changes');
+  await page.has('SMOKE-COMMIT');
+  await now.shot('7-committed');
+  done('a commit is stored at once, with the tab closed right after it, and nothing is asked');
 } catch (e) {
   console.log('FAIL ' + e.message);
   for (const [name, read] of focusLogs) {
