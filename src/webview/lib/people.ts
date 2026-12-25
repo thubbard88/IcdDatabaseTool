@@ -5,6 +5,7 @@ import type { MessageDefinition } from './instances/types';
 import type { LastChange, Project } from '../model/types';
 import { diff, keyOf, same, valueAt } from './diff';
 import { checksum } from './sha256';
+import { localMinute } from './day';
 
 /**
  * Who changed what, and when. Every save marks each record it changes with the
@@ -115,7 +116,7 @@ function recordsOf(p: StoredProject): (path: string[]) => unknown {
 }
 
 export const NOT_RECORDED = 'Not recorded';
-export const moment = (iso: string) => iso.slice(0, 16).replace('T', ' ');
+export const moment = localMinute;
 const signed = (m: LastChange) => `${m.by || NOT_RECORDED}, ${moment(m.at)}`;
 
 /** "Last saved by A. Engineer, 2026-01-15 09:30" */

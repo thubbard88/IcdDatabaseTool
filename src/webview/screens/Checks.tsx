@@ -44,7 +44,7 @@ function outcomeText({ kind, finding, missing, caseFixed }: Outcome, item: strin
   if (kind === 'removed') return `${item} is no longer reported, because its record was removed. ${gone}`;
   if (kind === 'accepted') return `${item} is accepted with a reason, so it is not in the open list.`;
   const fixed = caseFixed ? ` ${label ?? 'The place you opened'} is no longer part of it.` : '';
-  return `Reviewed, still open: ${item}.${fixed}${gone ? ` ${gone}` : ''}${listed ? '' : ` The list is filtered and does not show it. It is ${finding!.level === 'Error' ? 'an error' : finding!.level === 'Warning' ? 'a warning' : 'a note'}.`}`;
+  return `Looked at, still open: ${item}.${fixed}${gone ? ` ${gone}` : ''}${listed ? '' : ` The list is filtered and does not show it. It is ${finding!.level === 'Error' ? 'an error' : finding!.level === 'Warning' ? 'a warning' : 'a note'}.`}`;
 }
 
 const TITLE = { title: 'Checks', lede: 'Every rule, run across the whole project after each edit. Errors block a release; warnings need a fix or a written reason.' };

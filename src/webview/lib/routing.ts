@@ -103,7 +103,7 @@ export function routingIssues(p: Project, messages: readonly Message[] = p.messa
     if (pubs.length > 0 && subs.length === 0) {
       const buses = busesOf(realizationsOf(p, m.id));
       const published = `Published${buses.length ? ' on ' + buses.join(' and ') : ''}`;
-      add('no-subscriber', '', 'Warning', 'Published but no LRU subscribes.', `${published} but no LRU subscribes.`, pubs, `${published} but no device subscribes.`);
+      add('no-subscriber', '', 'Warning', 'Published but no LRU is a receiver of it.', `${published} but no LRU is a receiver of it.`, pubs, `${published} but no device subscribes.`);
     }
     const real = realizationsOf(p, m.id);
     const on = busesOf(real);
@@ -130,12 +130,12 @@ export function routingIssues(p: Project, messages: readonly Message[] = p.messa
         out.push({ kind: 'undelivered', about: d, messageId: m.id, name: m.name, level: 'Error', text: `${d} does not take it at ${wrong.at.map((x) => x.name).join(' or ')}.`, detail: text, devices: [d, ...others], settled: true });
         continue;
       }
-      if (!near(d).length) add('undelivered', d, 'Error', `${d} is on no bus that carries this message.`, `${d} subscribes but is on no bus that carries this message.`, [d, ...others]);
-      else if (!receiving.length) add('undelivered', d, 'Error', `${d} can only transmit on ${list(near(d))}.`, `${d} subscribes but its port on ${list(near(d))} can only transmit.`, [d, ...others]);
-      else if (pubs.length && pathsNamed(p, m.id, deviceById(p, d)!)) add('undelivered', d, 'Error', `No path chosen for ${d} works.`, `${d} subscribes, but none of the paths chosen for it delivers this message.`, [d, ...others]);
+      if (!near(d).length) add('undelivered', d, 'Error', `${d} is on no bus that carries this message.`, `${d} is a receiver of it, but is on no bus that carries this message.`, [d, ...others]);
+      else if (!receiving.length) add('undelivered', d, 'Error', `${d} can only transmit on ${list(near(d))}.`, `${d} is a receiver of it, but its port on ${list(near(d))} can only transmit.`, [d, ...others]);
+      else if (pubs.length && pathsNamed(p, m.id, deviceById(p, d)!)) add('undelivered', d, 'Error', `No path chosen for ${d} works.`, `${d} is a receiver of it, but none of the paths chosen for it delivers this message.`, [d, ...others]);
       else if (pubs.length) {
         add('undelivered', d, 'Error', `${d} is not reached by ${list(pubs)}.`,
-          `${d} subscribes on ${list(receiving)}, but ${list(pubs)} ${sending.length ? `sends it only on ${list(sending)}` : 'cannot send it on any bus'}. No bus joins them.`, [d, ...others]);
+          `${d} can receive on ${list(receiving)}, but ${list(pubs)} ${sending.length ? `sends it only on ${list(sending)}` : 'cannot send it on any bus'}. No bus joins them.`, [d, ...others]);
       }
     }
     // A realization that delivers nothing, although the message may arrive another way.
@@ -143,7 +143,7 @@ export function routingIssues(p: Project, messages: readonly Message[] = p.messa
       for (const r of real) {
         if (!busByName(p, r.bus)) continue;
         if (!isSent(p, r)) add('no-sender', r.id, 'Warning', `It has no sender on ${r.bus}.`, `${r.id} puts it on ${r.bus}, where ${list(pubs)} cannot transmit.`, pubs);
-        else if (subs.length && !receiversOf(p, r).length) add('no-reach', r.id, 'Warning', `It reaches no subscriber on ${r.bus}.`, `${r.id} puts it on ${r.bus}, where no subscriber can receive it.`, pubs);
+        else if (subs.length && !receiversOf(p, r).length) add('no-reach', r.id, 'Warning', `It reaches no receiver on ${r.bus}.`, `${r.id} puts it on ${r.bus}, where none of its receivers can receive it.`, pubs, `${r.id} puts it on ${r.bus}, where no subscriber can receive it.`);
       }
     }
   }

@@ -65,7 +65,7 @@ const COLUMNS: { key: SortKey; label: string; width: string }[] = [
   { key: 'latency', label: 'Specified delay', width: '7%' },
   { key: 'usedBy', label: 'Used by', width: '15%' },
   { key: 'buses', label: 'On bus', width: '12%' },
-  { key: 'chain', label: 'End to end', width: '19%' },
+  { key: 'chain', label: 'Completeness', width: '19%' },
   { key: 'problems', label: 'Problems', width: '11%' },
 ];
 
@@ -121,7 +121,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
       <div className="page-head">
         <div>
           <h1>Signal catalogue</h1>
-          <Lede screen="Signal catalogue" text="Every signal, defined once and shared by every message, bus and device that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name." />
+          <Lede screen="Signal catalogue" text="Every signal, defined once and shared by every message, bus and LRU that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name." />
         </div>
         <div className="row">
           <button
@@ -232,7 +232,7 @@ function EndToEnd({ stages }: { stages: Stage[] }) {
   if (stages.every((x) => x.state === 'na')) return null;
   const done = stages.filter((x) => x.state === 'complete').length;
   return (
-    <Panel title="End to end" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
+    <Panel title="Completeness" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
       <ol className="sig-stages">
         {stages.map((x) => (
           <li key={x.key} className={'sig-stage ' + x.state}>
@@ -325,7 +325,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
               </Panel>
             ))}
             <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
-              {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then give that message a realization.</p>}
+              {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then put that message on a bus.</p>}
               {real.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
             </Panel>
             {examples.length > 0 && (

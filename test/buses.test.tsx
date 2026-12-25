@@ -42,14 +42,14 @@ describe('Buses screen', () => {
     const names = within(group).getAllByRole('button').map((b) => b.textContent);
     expect(names).toHaveLength(4);
     expect(names.join(' ')).not.toContain('DISC-J4');
-    expect(names[3]).toContain('115200 baud · draft');
+    expect(names[3]).toContain('115200 baud · provisional');
   });
 
   it('selects CAN-A by default and shows LRU traffic', () => {
     renderAt();
     expect(screen.getByRole('heading', { name: 'CAN-A · settings' })).toBeTruthy();
-    expect(screen.getByText('Publishes 1, subscribes to 4')).toBeTruthy();
-    expect(screen.getByText('Subscribes to 5')).toBeTruthy();
+    expect(screen.getByText('Publishes 1, receiver of 4')).toBeTruthy();
+    expect(screen.getByText('Receiver of 5')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'AirData_Status' }).getAttribute('href')).toBe('#/messages/ICD-MSG-0142');
     expect(screen.getByLabelText('Bit rate')).toHaveProperty('value', '500 kbit/s');
   });

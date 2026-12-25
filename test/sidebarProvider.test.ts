@@ -98,16 +98,16 @@ describe('side bar provider', () => {
       const top = await sidebar.getChildren();
       await vi.advanceTimersByTimeAsync(1000);
       expect((await sidebar.getChildren()).length).toBe(top.length);
-      const device = await down(sidebar, 'Physical architecture', 'Devices', 'ADC-1');
+      const device = await down(sidebar, 'Physical architecture', 'LRUs', 'ADC-1');
       expect((sidebar.getTreeItem(device) as unknown as { contextValue: string }).contextValue).toBe(' record kind-device unpinned ');
-      const heading = await down(sidebar, 'Physical architecture', 'Devices');
+      const heading = await down(sidebar, 'Physical architecture', 'LRUs');
       expect((sidebar.getTreeItem(heading) as unknown as { contextValue: string }).contextValue).toBe(' heading kind-device ');
     });
 
     it('pins, lists and unpins by record, and draws the tree again for a recent item', async () => {
       const memory = stored();
       const sidebar = new Sidebar(async () => sampleProject(), memory);
-      const device = await down(sidebar, 'Physical architecture', 'Devices', 'ADC-1');
+      const device = await down(sidebar, 'Physical architecture', 'LRUs', 'ADC-1');
       sidebar.pin(device.ref!);
       let tree = await sidebar.getChildren();
       expect(tree.find((n) => n.id === 'pinned')!.children!().map((n) => n.label)).toEqual(['ADC-1']);
@@ -214,10 +214,10 @@ describe('the menus in package.json', () => {
   it('offers each kind of item what the workbench can do for it, and nothing more', async () => {
     const sidebar = new Sidebar(async () => sampleProject());
     const item = async (...labels: string[]) => (sidebar.getTreeItem(await down(sidebar, ...labels)) as unknown as { contextValue: string }).contextValue;
-    expect(offered(await item('Physical architecture', 'Devices', 'ADC-1')).sort()).toEqual(['addRecord', 'deleteRecord', 'pin', 'quickRecord']);
+    expect(offered(await item('Physical architecture', 'LRUs', 'ADC-1')).sort()).toEqual(['addRecord', 'deleteRecord', 'pin', 'quickRecord']);
     expect(offered(await item('Physical architecture', 'Buses', 'CAN-A')).sort()).toEqual(['addRecord', 'pin', 'quickRecord']);
     expect(offered(await item('Logical architecture', 'Messages', 'Air data', 'AirData_Status')).sort()).toEqual(['addRecord', 'deleteRecord', 'editRecord', 'pin', 'quickRecord']);
-    expect(offered(await item('Physical architecture', 'Devices')).sort()).toEqual(['addRecord', 'quickRecord']);
+    expect(offered(await item('Physical architecture', 'LRUs')).sort()).toEqual(['addRecord', 'quickRecord']);
     expect(offered(await item('Screens', 'Define', 'Routing'))).toEqual([]);
     const mark = { ...sampleProject() };
     const pinned = new Sidebar(async () => mark, { read: () => ({ pinned: [{ kind: 'bus', id: sampleProject().buses[0].id }], recent: [{ kind: 'bus', id: sampleProject().buses[0].id }] }), write: () => undefined });

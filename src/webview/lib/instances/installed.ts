@@ -113,7 +113,7 @@ export const setEncoding = (d: InstanceDesign, realizationId: string, encodingId
   const r = next.realizations.find((x) => x.id === realizationId);
   const m = r && messageOf(next, r.messageId);
   const to = m && definitionRevision(next, m.definition);
-  if (!r || !m || !to) return [`There is no transmission ${realizationId}.`];
+  if (!r || !m || !to) return [`There is no frame ${realizationId}.`];
   if (!to.encodings.some((e) => e.id === encodingId)) return [`${to.name} ${to.label} has no encoding ${encodingId}.`];
   if (outputOf(next, m)?.encodings.includes(encodingId) === false) return ['The interface does not offer this encoding.'];
   r.encodingId = encodingId;

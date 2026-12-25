@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { BindingInspector } from '../components/bindings/BindingInspector';
 import { BindingsGrid, type At } from '../components/bindings/BindingsGrid';
+import { LostVariables } from '../components/bindings/LostVariables';
 import { SetAside } from '../components/bindings/SetAside';
 import { CheckList } from '../components/bindings/CheckList';
 import { ConnectionPreview } from '../components/bindings/ConnectionPreview';
@@ -48,6 +49,7 @@ const ALL: Filter = { role: 'All', unbound: false };
 
 export function Software({ param, target }: ScreenProps) {
   const files = useArrival<HTMLDivElement>(target, target?.show === 'files');
+  const statusAt = useRef<HTMLSpanElement>(null);
   const { project, update } = useProject();
   // The address is a device, or "device~signal" to arrive at one signal's row. `target` names the message where the LRU has the signal from several sources.
   const [paramDevice, focusSignal] = (param ?? '').split('~');
@@ -274,7 +276,7 @@ export function Software({ param, target }: ScreenProps) {
         )}
       </Panel>
       <ConnectionPreview key={chosen?.row} project={project} resolved={resolved} configuration={configuration} row={row} />
-      {/* Variables whose source is gone are listed here too, when that comes (lib/sources.ts lostVariables). */}
+      <LostVariables device={device} target={target} onSaid={setStatus} fallback={statusAt} />
       <SetAside target={target} />
       <div ref={files} tabIndex={-1}>
         <Panel title="Bulk edit">
@@ -311,7 +313,7 @@ export function Software({ param, target }: ScreenProps) {
         <ChipGroup label="Role" options={ROLES} value={filter.role} onChange={(role) => { setKept(undefined); setFilter({ ...filter, role }); }} />
         <label className="row"><input type="checkbox" checked={filter.unbound} onChange={(e) => { setKept(undefined); setFilter({ ...filter, unbound: e.target.checked }); }} /> Unbound only</label>
         {narrow && <button type="button" className="btn" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>Properties</button>}
-        {status && <span role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
+        {status && <span ref={statusAt} tabIndex={-1} role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
         <TargetBar columns={all} hidden={hidden} onHidden={setHidden} open={targets} onOpen={setTargets} />
       </div>
       {project.integrationNewer === undefined && <ResultLine diagnostics={resolved?.diagnostics} at={step} onStep={setStep} onResolve={resolveIt} onList={showList} />}

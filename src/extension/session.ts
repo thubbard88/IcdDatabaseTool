@@ -1,7 +1,8 @@
 import { copyProject, type Copied } from '../storage/copyProject';
-import type { Act, PageAddress, ToHost, ToWebview } from '../storage/messages';
+import type { Act, Handover, PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
-import { keptToShow, received } from '../storage/records';
+import { withDelta, type Delta } from '../webview/lib/delta';
+import { keptToShow, received, type Sent } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, whyUnsure, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
 import { diff } from '../webview/lib/diff';
@@ -661,6 +662,19 @@ export class SessionHost {
         } else this.ui.post({ type: 'saveFailed', ...answer, message: (e as Error).message });
       }
     }
+  }
+
+  /**
+   * Takes what a page hands over that an earlier run of the extension made. Unsaved edits are put back when the workbench
+   * next starts, as those of one that was closed are. There must be none here already.
+   */
+  takeOver(at: Location | undefined, { base, stored, changes, adding }: Handover): void {
+    const project = changes === undefined ? undefined : received(withDelta(stored ?? {}, changes as Delta) as Sent);
+    if (adding !== undefined) this.signalDraft?.set(adding);
+    if (!project) return;
+    const session = this.session(at, at && this.open(at));
+    session.versions.set(base, stored && received(stored));
+    this.restoring = { session, version: 0, base, project };
   }
 
   /**

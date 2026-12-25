@@ -51,13 +51,13 @@ describe('end-to-end completeness', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Incomplete 17$/ }));
     expect(screen.queryByText('ICD-SIG-0614')).toBeNull();
     expect(screen.getAllByLabelText('Software variable partly done').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: /End to end/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Completeness/ })).toBeTruthy();
   });
 
   it('the signal page shows the chain and it completes as variables are mapped', () => {
     window.location.hash = '#/signals/ICD-SIG-0613';
     render(<App />);
-    const panel = screen.getByRole('heading', { name: 'End to end' }).closest('section')!;
+    const panel = screen.getByRole('heading', { name: 'Completeness' }).closest('section')!;
     expect(within(panel).getByText('3 of 5 stages complete')).toBeTruthy();
     expect(within(panel).getByText('No software variable in FCC-B.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Map variables' }));

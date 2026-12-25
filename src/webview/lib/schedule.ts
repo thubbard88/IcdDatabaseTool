@@ -1,7 +1,7 @@
 import type { Bus, Frame, Message, Project, Realization } from '../model/types';
 import { frameGap, framesOf } from './busLoad';
 import { receiversOf, sendersOf } from './connections';
-import { frameSignals } from './frames';
+import { frameSignals, sourcesDiffer } from './frames';
 import { portLabel, transmittersOn } from './ports';
 import { loadOf, scheduleRule, valueOf, withBusTypes, type ScheduleId, type ScheduleRule } from './protocols';
 import { deviceById, list, messageById, publishersOf, realizationsOn, subscribersOf } from './routing';
@@ -70,12 +70,12 @@ export function senderProblems(p: Project, bus: Bus): SenderProblem[] {
   const out: SenderProblem[] = [];
   if (devices.length > 1 || ports.length > 1) {
     const named = [...ports.map(portLabel), ...devices.filter((d) => !ports.some((x) => x.device === d))];
-    out.push({ level: 'error', devices, text: `${list(named)} all transmit on ${bus.name}, which takes one transmitter.`.replace(' all ', named.length === 2 ? ' both ' : ' all '), todo: 'Make the others receivers, or detach them under Attached devices.' });
-  } else if (!devices.length) out.push({ level: 'warn', devices: [], text: `No transmitter of ${bus.name} is known.`, todo: 'Attach the LRU that sends here, as Transmitter, under Attached devices.' });
+    out.push({ level: 'error', devices, text: `${list(named)} all transmit on ${bus.name}, which takes one transmitter.`.replace(' all ', named.length === 2 ? ' both ' : ' all '), todo: 'Make the others receivers, or detach them under Attached LRUs.' });
+  } else if (!devices.length) out.push({ level: 'warn', devices: [], text: `No transmitter of ${bus.name} is known.`, todo: 'Attach the LRU that sends here, as Transmitter, under Attached LRUs.' });
   const told = bus.settings.find(([l]) => l === rule.senderSetting)?.[1].trim();
   const words = (s: string) => ` ${s.toLowerCase()} `;
   if (told && devices.length && !devices.some((d) => words(told).split(/[\s,;()/]+/).join(' ').includes(words(d)))) {
-    out.push({ level: 'warn', devices, text: `The setting ${rule.senderSetting} says ${told}, but the ports and messages say ${list(devices)}.`, todo: 'Correct the setting above, or the ports under Attached devices.' });
+    out.push({ level: 'warn', devices, text: `The setting ${rule.senderSetting} says ${told}, but the ports and messages say ${list(devices)}.`, todo: 'Correct the setting above, or the ports under Attached LRUs.' });
   }
   for (const r of on) {
     if (!devices.length || sendersHere(p, bus, r).length) continue;
@@ -106,11 +106,9 @@ export const scheduleOf = (p: Project, bus: Bus): Schedule | undefined => withBu
       };
     });
   });
-  const count = new Map<string, number>();
-  // Words with one label are told apart by the source in them, where that is recorded.
-  const key = ({ id }: ScheduleRow) => (!id.doubt && id.text ? `${id.text}/${id.source ?? ''}` : undefined);
-  for (const row of rows) { const k = key(row); if (k) count.set(k, (count.get(k) ?? 0) + 1); }
-  for (const row of rows) row.twins = (count.get(key(row) ?? '') ?? 1) - 1;
+  // Words with one label are told apart by the source in them, where both record one.
+  const readable = rows.filter((r) => !r.id.doubt && r.id.text);
+  for (const row of readable) row.twins = readable.filter((x) => x !== row && x.id.text === row.id.text && !sourcesDiffer(x.id, row.id)).length;
   // Those that cannot be read come last, in the order of the project.
   rows.sort((a, b) => (a.id.order ?? Infinity) - (b.id.order ?? Infinity) || (a.id.source ?? '').localeCompare(b.id.source ?? ''));
   return {

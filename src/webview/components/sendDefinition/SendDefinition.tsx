@@ -145,7 +145,7 @@ function Done() {
       actions={<button type="button" className="btn primary" onClick={() => { sendGuide.end(); navigate('messages', m.id); }}>Open the message</button>}
     >
       <Panel title="What was added">
-        <KeyValue rows={[['Message', <span className="mono">{m.id}</span>], ['Sent', plural(d.realizations.filter((r) => r.messageId === m.id).length, 'transmission')], ['Received', plural(d.subscriptions.filter((s) => s.messageId === m.id).length, 'subscription')]]} />
+        <KeyValue rows={[['Message', <span className="mono">{m.id}</span>], ['Sent', plural(d.realizations.filter((r) => r.messageId === m.id).length, 'message on a bus', 'messages on a bus')], ['Received', plural(d.subscriptions.filter((s) => s.messageId === m.id).length, 'subscription')]]} />
       </Panel>
     </Applied>
   );

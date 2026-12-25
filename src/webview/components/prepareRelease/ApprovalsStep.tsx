@@ -6,6 +6,7 @@ import { Go } from '../../lib/router';
 import { list } from '../../lib/routing';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
+import { localDay } from '../../lib/day';
 
 /** Who approved the candidate. An approval is recorded on Baselines, as always. */
 export function ApprovalsStep({ base, saved }: { base: Project; saved: Project }) {
@@ -37,7 +38,7 @@ export function ApprovalsStep({ base, saved }: { base: Project; saved: Project }
                       <tr key={role}>
                         <th scope="row">{role}{!base.approvals.includes(role) && <div className="muted" style={{ fontWeight: 400 }}>Taken off the list, but that is not saved yet</div>}</th>
                         <td>
-                          {s?.current ? <><span className="ok">Approved</span> by {s.current.name} {NOT_VERIFIED}, {s.current.date.slice(0, 10)}</> : <span className={strict ? 'error' : 'warn'}>Missing{strict ? ', blocks the release' : ', does not block'}</span>}
+                          {s?.current ? <><span className="ok">Approved</span> by {s.current.name} {NOT_VERIFIED}, {localDay(s.current.date)}</> : <span className={strict ? 'error' : 'warn'}>Missing{strict ? ', blocks the release' : ', does not block'}</span>}
                           {s?.earlier.map((r) => <div key={r.checksum} className="muted">{r.name} {NOT_VERIFIED} approved {approvedRevision(base, r)}, which is other content</div>)}
                         </td>
                       </tr>

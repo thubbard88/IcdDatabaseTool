@@ -19,7 +19,7 @@ export const GROUPS: ScreenGroup[] = [
   {
     id: 'hardware', label: 'Hardware',
     screens: [
-      { id: 'devices', label: 'Devices' }, { id: 'buses', label: 'Buses' }, { id: 'discretes', label: 'Discretes' }, { id: 'analog', label: 'Analog I/O' },
+      { id: 'devices', label: 'LRUs' }, { id: 'buses', label: 'Buses' }, { id: 'discretes', label: 'Discretes' }, { id: 'analog', label: 'Analog I/O' },
       { id: 'connectors', label: 'Connectors' }, { id: 'topology', label: 'Topology' },
     ],
     parts: [{ label: 'Interfaces', screen: 'devices', show: 'interfaces' }, { label: 'LRU types', screen: 'devices', show: 'types' }],

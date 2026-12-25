@@ -10,7 +10,7 @@ import { carrierBuses, list, plural, publishersOf, roleOf, subscribersOf } from 
  * allowed before any hardware can carry it, and it never wires anything.
  */
 
-export const ROLES: { value: Role; label: string }[] = [{ value: '', label: 'None' }, { value: 'P', label: 'Publish' }, { value: 'S', label: 'Subscribe' }];
+export const ROLES: { value: Role; label: string }[] = [{ value: '', label: 'None' }, { value: 'P', label: 'Publish' }, { value: 'S', label: 'Receive' }];
 export const roleLabel = (role: Role) => ROLES.find((r) => r.value === role)!.label;
 
 export type { RoleCellId };
@@ -33,11 +33,11 @@ export function consequences(p: Project, { messageId, device }: RoleCellId, role
   if (was === 'P') {
     const buses = carrierBuses(p, messageId, device);
     out.push(`${device} no longer publishes ${m.name}${buses.length ? ` on ${list(buses)}` : ''}.`);
-    if (!others.length) out.push(`It is the only publisher. ${m.name} then has none, and ${subscribers.length ? `${list(subscribers)} ${subscribers.length === 1 ? 'receives' : 'receive'} nothing.` : 'nobody subscribes to it either.'}`);
+    if (!others.length) out.push(`It is the only publisher. ${m.name} then has none, and ${subscribers.length ? `${list(subscribers)} ${subscribers.length === 1 ? 'receives' : 'receive'} nothing.` : 'it has no receiver either.'}`);
   }
   if (was === 'S') {
     const buses = carrierBuses(p, messageId, device);
-    out.push(buses.length ? `${device} no longer receives ${m.name}, which reaches it on ${list(buses)}.` : `${device} no longer subscribes to ${m.name}. Nothing delivers it yet.`);
+    out.push(buses.length ? `${device} no longer receives ${m.name}, which reaches it on ${list(buses)}.` : `${device} is no longer a receiver of ${m.name}. Nothing delivers it yet.`);
   }
   if (!out.length) return out;
   // The role is set on the project itself: a copy to calculate with is not to be edited.

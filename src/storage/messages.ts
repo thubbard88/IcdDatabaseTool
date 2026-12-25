@@ -8,7 +8,7 @@ export interface Kept {
 }
 
 /** What is stored at once, and is no edit. See lib/lasting.ts. */
-export type Act = 'commit' | 'release';
+export type Act = 'commit' | 'release' | 'revision';
 
 /** A page of the workbench. */
 export interface PageAddress {
@@ -25,9 +25,27 @@ export interface PageAddress {
  * be taken for one about that. `version` counts edits in the
  * webview; `base` is the stored revision they were made on.
  */
+/**
+ * What a page that is cut off from its extension host hands to the one that came after it. It cannot post to that one, so it
+ * goes in a command link, which the editor itself follows: see extension/alive.ts.
+ */
+export interface Handover {
+  /** The run of the extension that made the page. */
+  run: string;
+  /** Where the project is kept, as the page was told. */
+  folder?: string;
+  /** Revision that unsaved edits were made on, the project it is, and what differs from it. No `changes`: nothing unsaved. */
+  base: string;
+  stored?: Sent;
+  /** A `Delta`, see lib/delta.ts. */
+  changes?: unknown;
+  /** What a guided workflow was adding: as in `signalDraft`. */
+  adding?: string;
+}
+
 export type ToHost =
   | { type: 'ready' }
-  /** With `act` it holds a commit or a release on top of the edits. Until it is stored there is none, so only the edits are kept meanwhile. */
+  /** With `act` it holds a commit or a release (of the project, or of revisions) on top of the edits. Until it is stored there is none, so only the edits are kept meanwhile. */
   | { type: 'save'; session: number; version: number; base: string; project: Sent; act?: Act }
   /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
   | { type: 'draft'; session: number; version: number; base: string; project?: Sent }

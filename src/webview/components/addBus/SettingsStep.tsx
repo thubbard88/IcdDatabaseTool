@@ -32,7 +32,7 @@ export function SettingsStep({ base, draft, edit, problems }: StepProps) {
       <aside className="as-side" aria-label="About the settings">
         <Panel title="What each setting does">
           <div className="stack">{settings.map((s) => <details key={s.label}><summary>{s.label}</summary><p style={{ fontSize: 13 }}>{s.help.text}</p><p className="as-hint">{s.help.changes}</p></details>)}</div>
-          <p className="as-hint as-gap">{nameOfBus(draft) || 'The bus'} will be <span className="mono">{draft.id}</span>. It starts as a draft bus until you clear that on Buses.</p>
+          <p className="as-hint as-gap">{nameOfBus(draft) || 'The bus'} will be <span className="mono">{draft.id}</span>. It is marked provisional until you clear that on Buses.</p>
         </Panel>
       </aside>
     </div>

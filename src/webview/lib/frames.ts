@@ -2,7 +2,7 @@ import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, 
 import { channelsOf } from './analogPolicy';
 import { setFrame } from './designEdits';
 import { rateEnough } from './endToEndDelay';
-import { addressChange, addressesClash, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, valueOf } from './protocols';
+import { addressChange, addressesClash, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, scheduleRule, valueOf, type ScheduleId } from './protocols';
 import { extendedBus } from './protocols/can';
 import { numberAddress } from './protocols/read';
 import { busByName, list, messageById, signalById } from './routing';
@@ -46,6 +46,9 @@ export function placeOf(l: Layout | undefined, signalId: string): { field: Layou
 /** What to call a frame: its ARINC 429 label, or its short name. Undefined when it has none, or the label is in doubt. */
 export const frameLabel = (bus: Bus | undefined, f: Frame): string | undefined => frameId(bus, f).name;
 
+/** What one frame is called on a bus: a word on ARINC 429, a channel on an analog link. */
+export const frameWord = (bus: Pick<Bus, 'protocol'> | undefined): string => (!bus ? 'frame' : carriesChannels(bus) ? 'channel' : valueOf(scheduleRule(bus.protocol))?.unit ?? 'frame');
+
 /** "label 206", "Frame 2", or "" for an only frame with no name. */
 export function frameName(bus: Bus | undefined, f: Frame): string {
   const label = frameLabel(bus, f);
@@ -62,9 +65,15 @@ export const labelDoubt = (bus: Bus | undefined, f: Frame): string | undefined =
 /** Why a frame cannot be sent under the ID it has, or undefined when it can. */
 export const frameProblem = (bus: Bus | undefined, f: Frame): string | undefined => labelDoubt(bus, f) ?? addressProblem(bus, frameAddress(bus, f));
 
+/** A frame as the word schedule of its bus reads it. Nothing for a protocol that lists no words. */
+export const wordOn = (bus: Bus, f: Frame): ScheduleId | undefined => valueOf(scheduleRule(bus.protocol))?.idOf(f);
+
+/** Both record the source that their words are of, the SDI of ARINC 429, and the two differ. */
+export const sourcesDiffer = (a: ScheduleId | undefined, b: ScheduleId | undefined): boolean => a?.source !== undefined && b?.source !== undefined && a.source !== b.source;
+
 /** Those of the given frames of one bus that would collide with this one. The one place that decides it, for Checks and the headers. */
 export const addressTwins = <T extends { f: Frame }>(bus: Bus, frames: T[], f: Frame): T[] =>
-  frames.filter((x) => x.f !== f && addressesClash(bus, frameAddress(bus, x.f) ?? '', frameAddress(bus, f) ?? ''));
+  frames.filter((x) => x.f !== f && addressesClash(bus, frameAddress(bus, x.f) ?? '', frameAddress(bus, f) ?? '') && !sourcesDiffer(wordOn(bus, x.f), wordOn(bus, f)));
 
 /** Whether a CAN bus is set to 29-bit identifiers. */
 export const isExtended = (bus: Bus | undefined) => !!bus && extendedBus(bus);

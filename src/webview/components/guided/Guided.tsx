@@ -40,6 +40,11 @@ export function Guided<D, S extends number, H, X extends object>({ guide: own, f
   // The one it waits for can be given up.
   useDrafts();
   const waits = waitsFor(guide.rules.key);
+  // A draft that was applied is finished. Its page stays to say what was made and to take it back, and it goes with the page,
+  // whichever way that is left: kept, it would be announced again wherever what it made is not.
+  const finished = useRef<object | undefined>(undefined);
+  finished.current = s && guide.isApplied(s, project) ? s : undefined;
+  useEffect(() => () => { if (finished.current && guide.current() === finished.current) guide.end(); }, [guide]);
   const body = !s ? <p className="muted">Opening a draft…</p>
     : guide.isApplied(s, project) ? done
       : isElsewhere(s, place) ? <Elsewhere guide={guide} />
@@ -213,7 +218,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         </div>
       )}
       {s.notes.length > 0 && <div className="callout" role="status">{s.notes.map((n) => <p key={n}>{n}</p>)}<button type="button" className="sig-link" onClick={() => any.patch({ notes: [] })}>Dismiss</button></div>}
-      {changed.length > 0 && !setup && <p className="callout warn" role="status">Since you finished this step, {list(changed)} changed. Your entries are kept. Look them over and continue.</p>}
+      {changed.length > 0 && !setup && <p className="callout warn" role="status">Since you finished this step, {list(changed.map((x) => x.replace(/\bdevice\b/g, 'LRU')))} changed. Your entries are kept. Look them over and continue.</p>}
       {blockedAt && !review?.blocking.length && <p className="callout warn" role="status">Confirm step {blockedAt.id} again before you apply. <button type="button" className="sig-link" onClick={() => go(blockedAt.id)}>Go to step {blockedAt.id}</button></p>}
       {review && review.blocking.length > 0 && (
         <div className="callout error" role="alert">

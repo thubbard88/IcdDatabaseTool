@@ -105,7 +105,7 @@ describe('deleting a frame', () => {
     const frames = () => now.project.realizations.filter((r) => r.messageId === 'ICD-MSG-0142').length;
     const had = frames();
     for (let i = 0; i < had; i += 1) {
-      press('Remove realization');
+      press(/^Take off /);
       expect(screen.getByRole('alertdialog').textContent).not.toContain('signal binding');
       press(/^(Confirm removal|Remove frame)$/);
     }

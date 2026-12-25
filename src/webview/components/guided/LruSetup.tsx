@@ -121,10 +121,10 @@ export function LruSetup({ device, stored, hardware, use, onStage, onBack }: { d
         {impact && (asks || others.length > 0) && (
           <div className="callout" role="group" aria-label="Effect of the change" style={{ fontSize: 13 }}>
             {impact.removed.length > 0 && <p className="warn">Removes {list(impact.removed)}.</p>}
-            <p>Installations of this type:</p>
+            <p>LRUs of this type:</p>
             <ul className="as-list">{impact.installations.map((x) => <li key={x.device}><strong>{x.device}</strong>: {x.notes.length ? x.notes.join(' ') : 'its wiring still fits.'}</li>)}</ul>
             <RouteChanges changes={impact.routes} />
-            {asks && <Check field="type-accepted" checked={accepted === evidence} onChange={(on) => setAccepted(on ? evidence : undefined)}>I have reviewed what this does to every installation</Check>}
+            {asks && <Check field="type-accepted" checked={accepted === evidence} onChange={(on) => setAccepted(on ? evidence : undefined)}>I have reviewed what this does to every LRU of this type</Check>}
           </div>
         )}
       </Form>

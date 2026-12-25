@@ -490,7 +490,7 @@ export function removal(p: Project, bus: string, id?: string): Removal | undefin
     whole: true, discretes: link.discretes, pins: pinsWhere(p, mine),
     ports: [...new Set([link.from, link.to])].flatMap((dev) => (deviceById(p, dev)?.ports ?? []).filter((x) => x.bus === bus).map((x) => `${dev} ${x.name}`)),
     inUse: [
-      ...(carried.length ? [`${plural(carried.length, 'realization')} on it: ${carried.join(', ')}`] : []),
+      ...(carried.length ? [`${plural(carried.length, 'message')} on it: ${carried.join(', ')}`] : []),
       ...(others.length ? [`a port on ${others.join(', ')}`] : []),
       ...(pins.length ? [`${plural(pins.length, 'pin')} on other LRUs: ${pins.join(', ')}`] : []),
       ...(p.discreteLinks.filter((l) => l.bus === bus).length > 1 ? ['another link with the same name'] : []),

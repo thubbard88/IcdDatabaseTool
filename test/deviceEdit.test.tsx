@@ -114,7 +114,7 @@ describe('deleting an LRU', () => {
     open(start(), 'FCC-A');
     click('Delete FCC-A');
     const box = screen.getByRole('alertdialog', { name: 'FCC-A cannot be deleted yet' });
-    for (const text of ['It publishes FCC_ModeCmd', 'It subscribes to AirData_Status', 'Its port CAN1 is wired to CAN-A', 'Its connector J1 has 5 pins in use']) expect(within(box).queryByText(text)).toBeNull();
+    for (const text of ['It publishes FCC_ModeCmd', 'It is a receiver of AirData_Status', 'Its port CAN1 is wired to CAN-A', 'Its connector J1 has 5 pins in use']) expect(within(box).queryByText(text)).toBeNull();
     expect(within(box).getByRole('link', { name: /^Discrete link DISC-J4 runs from it to FCC-B\. Deleting the link/ }).getAttribute('href')).toBe('#/discretes/DISC-J4');
     expect(within(box).queryByRole('button', { name: /Confirm/ })).toBeNull();
     const p = now.project;

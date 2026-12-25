@@ -28,7 +28,7 @@ describe('side bar tree', () => {
   });
 
   it('opens LRUs, buses and signals on their own screens', () => {
-    expect(kids(section('Devices')).map((n) => n.open)).toContainEqual({ screen: 'devices', param: 'FCC-A' });
+    expect(kids(section('LRUs')).map((n) => n.open)).toContainEqual({ screen: 'devices', param: 'FCC-A' });
     expect(kids(section('Buses')).find((n) => n.label === 'CAN-A')!.open).toEqual({ screen: 'buses', param: 'CAN-A' });
     expect(kids(section('Buses')).find((n) => n.label === 'DISC-J4')!.open!.screen).toBe('discretes');
     expect(section('Signals').description).toBe('18');
@@ -68,7 +68,7 @@ describe('side bar tree', () => {
   });
 
   it('gives an LRU its ports, then the bus each is wired to, the messages it sends and receives there, and their signals', () => {
-    const devices = kids(section('Devices'));
+    const devices = kids(section('LRUs'));
     const fcc = named(devices, 'FCC-A');
     expect(kids(fcc).map((n) => n.label)).toEqual(['CAN1', 'DISC OUT', 'AOUT1']);
     const port = named(kids(fcc), 'CAN1');
@@ -86,15 +86,15 @@ describe('side bar tree', () => {
   });
 
   it('says which way a port works and that a port has no hardware type, and keeps it findable', () => {
-    const port = named(kids(named(kids(section('Devices')), 'ADC-1')), 'A429 TX3');
+    const port = named(kids(named(kids(section('LRUs')), 'ADC-1')), 'A429 TX3');
     expect(port.description).toBe('sends · to A429-TX3 · no hardware type');
     expect(port.icon).toBe('warning');
     expect(port.open).toEqual({ screen: 'devices', param: 'ADC-1', target: { port: 'A429 TX3' } });
-    expect(named(kids(named(kids(section('Devices')), 'ADC-1')), 'CAN1').description).toBe('direction not set · to CAN-A · no hardware type');
+    expect(named(kids(named(kids(section('LRUs')), 'ADC-1')), 'CAN1').description).toBe('direction not set · to CAN-A · no hardware type');
   });
 
   it('puts what an LRU handles on no bus under one "No bus" item', () => {
-    const none = named(kids(named(kids(section('Devices')), 'EICAS')), 'No bus');
+    const none = named(kids(named(kids(section('LRUs')), 'EICAS')), 'No bus');
     expect(kids(none).map((n) => n.label)).toEqual(['FCC_ModeCmd']);
     expect(kids(none)[0].description).toBe('receives');
     expect(kids(none)[0].open).toEqual({ screen: 'messages', param: 'ICD-MSG-0150' });
@@ -136,7 +136,7 @@ describe('side bar tree', () => {
     expect(big.signals.length).toBeGreaterThan(2000);
     const start = performance.now();
     const top = sidebarTree(big);
-    const first = kids(walkTop(top).find((n) => n.label === 'Devices')!);
+    const first = kids(walkTop(top).find((n) => n.label === 'LRUs')!);
     expect(first).toHaveLength(300);
     expect(performance.now() - start).toBeLessThan(1000);
     const again = performance.now();
@@ -155,7 +155,7 @@ describe('side bar tree', () => {
   it('says so when the data cannot be read, rather than showing an empty project', () => {
     const broken = sidebarTree(undefined);
     expect(broken.map((n) => n.label)).toEqual(['Screens', 'The data could not be read']);
-    expect(walkTop(sidebarTree(emptyProject())).find((n) => n.label === 'Devices')!.description).toBe('0');
-    expect(walkTop(sidebarTree(emptyProject())).find((n) => n.label === 'Devices')!.children).toBeUndefined();
+    expect(walkTop(sidebarTree(emptyProject())).find((n) => n.label === 'LRUs')!.description).toBe('0');
+    expect(walkTop(sidebarTree(emptyProject())).find((n) => n.label === 'LRUs')!.children).toBeUndefined();
   });
 });

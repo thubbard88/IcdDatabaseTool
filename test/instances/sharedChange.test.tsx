@@ -23,5 +23,5 @@ it('shows how far a change of a working one reaches', () => {
   const x = faster(false)!;
   expect(x.refused).toBeUndefined();
   render(x.panel!);
-  expect(screen.getByText('This changes 3 installations, 3 transmissions and 6 subscriptions.')).toBeTruthy();
+  expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
 });

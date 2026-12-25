@@ -296,7 +296,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, detailed, selec
     // Drawn within the same frame, or a fast scroll shows empty space.
     <div className="matrix-box" data-scroll="matrix" ref={box} onScroll={() => flushSync(look)} style={{ scrollPadding: `${HEAD}px 0 16px ${names}px` }}>
       <table
-        className="t matrix" role="grid" aria-label="Publish / subscribe matrix" aria-describedby={describedBy} data-compact={whole ? undefined : ''} data-dense={detailed ? undefined : ''}
+        className="t matrix" role="grid" aria-label="Who sends and who receives" aria-describedby={describedBy} data-compact={whole ? undefined : ''} data-dense={detailed ? undefined : ''}
         aria-readonly={!editing} aria-multiselectable={editing}
         aria-rowcount={(items.length || 1) + 1} aria-colcount={across.length + 1} style={{ width: names + across.length * COL + rest, minWidth: '100%' }} onKeyDown={onKeyDown} onFocus={onFocus}
       >

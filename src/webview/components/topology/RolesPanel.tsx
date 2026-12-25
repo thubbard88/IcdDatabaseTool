@@ -46,7 +46,7 @@ const BusRow = memo(function BusRow({ project: p, bus, flows, selected }: RowPro
       const senders = [...new Set(realizationsOn(p, bus.name).filter((r) => r.messageId === id).flatMap((r) => sendersOf(p, r)))];
       return [{
         key: id, text: <><Go to="topology" param={id}>{m.name}</Go>{here.length ? ` from ${list(from)} to ${list(to)}` : senders.length ? ` from ${list(senders)}` : pubs.length ? `, which ${list(pubs)} cannot send here` : ''}</>,
-        note: here.length ? undefined : 'assigned here, but reaches no subscriber',
+        note: here.length ? undefined : 'assigned here, but reaches no receiver',
       }];
     });
   };
@@ -61,10 +61,10 @@ const BusRow = memo(function BusRow({ project: p, bus, flows, selected }: RowPro
 /** What each device publishes and subscribes to on Routing, delivered or not, and what each bus carries. */
 export function RolesPanel({ project: p, devices, buses, flows, selected }: { project: Project; devices: Device[]; buses: Bus[]; flows: Flow[]; selected?: string }) {
   return (
-    <Panel title="Published and subscribed" note="Roles come from Routing" actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
-      <div className="scroll-x" role="region" aria-label="Published and subscribed by LRU" tabIndex={0}>
+    <Panel title="Publishers and receivers" note="Roles come from Routing" actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
+      <div className="scroll-x" role="region" aria-label="Publishers and receivers by LRU" tabIndex={0}>
         <table className="t" style={{ minWidth: 560 }}>
-          <thead><tr><th scope="col" style={{ width: '16%' }}>LRU</th><th scope="col">Publishes</th><th scope="col">Subscribes to</th></tr></thead>
+          <thead><tr><th scope="col" style={{ width: '16%' }}>LRU</th><th scope="col">Publishes</th><th scope="col">Receiver of</th></tr></thead>
           <tbody>
             {devices.map((d) => <DeviceRow key={d.id} project={p} device={d} flows={flows} selected={selected === d.id} />)}
           </tbody>
@@ -73,7 +73,7 @@ export function RolesPanel({ project: p, devices, buses, flows, selected }: { pr
       {buses.length > 0 && (
         <div className="scroll-x" role="region" aria-label="Carried by bus" tabIndex={0} style={{ marginTop: 18 }}>
           <table className="t" style={{ minWidth: 560 }}>
-            <thead><tr><th scope="col" style={{ width: '16%' }}>Bus or link</th><th scope="col">Carries</th></tr></thead>
+            <thead><tr><th scope="col" style={{ width: '16%' }}>Bus</th><th scope="col">Carries</th></tr></thead>
             <tbody>
               {buses.map((b) => <BusRow key={b.name} project={p} bus={b} flows={flows} selected={selected === b.name} />)}
             </tbody>

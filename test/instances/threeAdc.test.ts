@@ -34,7 +34,7 @@ describe('three air data computers of one kind', () => {
     const { signals } = requiredDeliveries(view(done(wire(s.d, s.adcs[1], 'P1', ''))));
     expect(new Set(signals.filter((x) => x.state === 'disconnected').map((x) => x.publishers.join()))).toEqual(new Set(['ADC-C']));
   });
-  it('are reached together by an edit of the definition: 3 installations, 3 transmissions, 6 subscriptions', () => {
+  it('are reached together by an edit of the definition: 3 installations, 3 messages on a bus, 6 subscriptions', () => {
     const { installations, transmissions, subscriptions } = reachOf(s.d, s.definition);
     expect([installations.length, transmissions.length, subscriptions.length]).toEqual([3, 3, 6]);
   });

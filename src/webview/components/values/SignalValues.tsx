@@ -61,7 +61,7 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
           <p className="muted">{wayText(p, s)}{fixed && !s.retiredBy && ' You enter the new values first, then see what follows before anything changes.'}</p>
         </div>
         <div className="values-sent">
-          {deliveries.length === 0 && <div className="values-side"><h4>Sent <span className="muted">· physical layer</span></h4><p className="secondary">No bus carries this signal in this message yet. Add a realization under Physical layer below.</p></div>}
+          {deliveries.length === 0 && <div className="values-side"><h4>Sent <span className="muted">· physical layer</span></h4><p className="secondary">No bus carries this signal in this message yet. Put the message on a bus under Physical layer below.</p></div>}
           {deliveries.map((d) => {
             const late = latencyRow(paths, s, d, untimedOf(p));
             const open = changing?.what === 'sent' && changing.key === d.key;

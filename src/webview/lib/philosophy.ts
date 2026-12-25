@@ -53,12 +53,13 @@ export const GAPS: { between: string; means: string; look: ScreenId[] }[] = [
   { between: 'Requirements and Code', means: 'The code does something other than its requirement. Tests are meant to find this. The workbench does not run them.', look: [] },
 ];
 
-/** The four words for LRUs of one kind, and when each is wanted. */
+/** The words for LRUs of one kind, and when each is wanted. */
 export const SHARED: { name: string; is: string; when: string }[] = [
   { name: 'Message definition', is: 'What a message is: its name, its signals, and how they are laid out in a frame. It is written once, however many LRUs send it.', when: 'Always. Every message has one. Change it to change the message for everyone who sends it.' },
   { name: 'Interface', is: 'What a kind of LRU sends and needs, and through which ports. It also says what each LRU may set for itself, such as its CAN ID.', when: 'When you install the same LRU more than once, or expect to. A single LRU does not need one.' },
   { name: 'Installation', is: 'One LRU in the aircraft, such as ADC-L. It has its own wiring, and sends its own copy of each message. It uses one revision of an interface.', when: 'For each unit that is fitted. Its wiring, its CAN ID and who listens to it are set here.' },
   { name: 'Source', is: 'The LRU that a receiver takes one input from. FCC-2 takes Air data 1 from ADC-L and Air data 2 from ADC-C.', when: 'For each input. If one source is lost, that input is lost. The workbench never counts another source in its place.' },
+  { name: 'Subscription', is: 'One LRU reading one message from one source. The LRU that reads is a receiver of the message.', when: 'It is what Routing records for each receiver. An LRU that reads a message from two sources has two.' },
 ];
 
 export const AROUND: { name: string; text: string; screen: ScreenId }[] = [

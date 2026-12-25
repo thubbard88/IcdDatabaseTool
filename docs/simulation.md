@@ -92,7 +92,7 @@ Other messages on the same buses are left out. `notModelled` says how many frame
 
 ## The example harness
 
-[`examples/simulation/`](../examples/simulation) in the repository has a small harness in plain Node, which needs nothing else. It is not part of the extension. It sends every frame at its rate, takes it to the LRUs that subscribe, and reads it at their rates, in simulated time:
+[`examples/simulation/`](../examples/simulation) in the repository has a small harness in plain Node, which needs nothing else. It is not part of the extension. It sends every frame at its rate, takes it to its receivers, and reads it at their rates, in simulated time:
 
 ```sh
 node examples/simulation/run.mjs simulation.json --until 2000

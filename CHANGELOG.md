@@ -2,15 +2,20 @@
 
 ## Not released yet
 
-- **Signal bindings says whether a configuration is ready.** A line gives the first reason why not, with **Resolve** to the place where it is mended; **Check connections** lists everything by LRU; a preview shows publisher, frame and receiver of the selected value; and **Export connection plan** saves the plan. With a configuration chosen, **+ Bind** and the count of unbound values are in the column of the target that runs.
-- **Signal bindings follow edits of the design.** They go along when an LRU is replaced or an input gets another source. When what they name is removed they are kept as **set aside**, listed below the grid on Signal bindings with a way to move or remove them, and previews say how many by target.
-- **The command line tool writes a connection plan** (`icd-workbench connections`): for one configuration, which variable fills which field of which frame, how it is converted, and what is wrong. It goes with the file for simulation.
-- **A signal that an LRU gets from two LRUs in different messages can have a variable for each.** Naming one row of Signal bindings leaves the other as it was. Until then the two share the variable, as before.
-- **A project folder can hold targets, signal bindings and configurations**, in `integration/`, beside the design and no part of it. The save bar says how many are not saved and lists them. A database cannot hold them yet.
-- **Configurations on Signal bindings.** **Edit configurations** says what each LRU runs as: flight software or another target, real hardware, or off, with a default for the others and the recorders that are on. Choosing a configuration in the head of the page marks the column that **Runs here** and writes nothing to the project.
-- **Targets can be added on Signal bindings**, such as a simulation or a bench, each with a column of its own and a key: `hil:ADAHRS_L_CAS` typed in a cell binds for the target `hil`. A binding holds a path, type, unit, requirement and note, with the conversion to the ICD unit shown.
+- **Software is now Signal bindings.** One row for each value an LRU sends or receives, with its source, and a column for each place that needs a name for it: flight software, simulation, and targets you add, such as a bench or a recorder. Type in a cell to bind it; the cell beside the grid holds type, unit, requirement and note, and shows the conversion to the ICD unit and where the value is sent. You can filter by role and see only what is unbound.
+- **Targets have a key.** `hil:ADAHRS_L_CAS` typed in any cell binds for the target `hil`.
+- **Configurations say what runs where.** **Edit configurations** sets each LRU to flight software or another target, real hardware, or off, and which recorders are on. Choosing one marks the column that **Runs here**, and changes nothing in the project.
+- **The page says whether a configuration is ready.** It gives the first reason why not, with **Resolve** to the place where it is mended, and **Check connections** lists everything by LRU. A preview shows publisher, frame and receiver of the selected value.
+- **Export connection plan** writes, for one configuration, which variable fills which field of which frame, how it is converted, and what is wrong. The command line tool writes the same with `icd-workbench connections`.
+- **Bindings follow your edits of the design.** They go along when an LRU is replaced or an input gets another source. When what they name is removed they are **set aside**: kept, listed below the grid, to be moved or removed there.
+- **A signal that an LRU gets from two LRUs in different messages can have a variable for each.** Until you name one of them, the two share the variable, as before.
+- **Targets, bindings and configurations are saved in the project folder**, in `integration/`. They are no part of the design: they need no commit and are in no baseline. The save bar says how many are not saved, lists them and takes them back one by one. A project in a database cannot hold them yet.
+
+## 0.0.26
+
+- **A tab that stays open after VS Code restarts its extensions says that it is cut off**, takes no more edits, and opens the project again with every unsaved edit. Before, it looked alive, Save stayed at Saving… and what was edited in it was lost. A save that has no answer after 20 seconds now says so.
 - **A new bus type made while a bus is added keeps what you typed for the bus**, and is chosen in that form. Before, the form started afresh and the name was lost.
-- Forms, messages and checks say LRU where some said device. File names, spreadsheet headings and generated files stay as they are, and a warning accepted before stays accepted.
+- **One word, LRU, for a box**, where the program said both LRU and device: the screen is now **LRUs** with its **LRU catalogue**, and the command is **Show Messages Published by LRU**. File names, spreadsheet headings, the latency report and generated files stay as they are, and a warning accepted before stays accepted.
 - **The 17 tabs are now five groups**: Define, Hardware, Analyse, Software and Release. The side bar has the same groups.
 - **The bar shows on every screen how much fails on Health and is open on Checks**, and has a search box that finds any record.
 - **Skip to content** is the first stop of the Tab key.
@@ -21,9 +26,28 @@
 - **Commit and Release save the project at once**, and neither can be undone. When one cannot be stored, nothing is committed or released, your edits are still there, and the page says why.
 - **If somebody else saved in the meantime, Commit and Release stop** and show you their changes first.
 - Baselines no longer offers the next release when nothing has changed since the last one.
-- **Software is now Signal bindings**: one row for each value an LRU sends or receives, with its source, and columns for flight software and simulation. Filters for role and unbound values, the selected cell beside the grid with where it is sent, and keyboard editing: Enter or leaving a box applies, Escape does not. The panel that counted coverage is gone; the column head counts what is unbound.
 - A name typed for the first commit is not asked for a second time.
 - A save is no longer reported as failed when only its lock file could not be removed.
+- Releasing a revision of a shared message or an interface saves the project at once and cannot be undone, as releasing a baseline.
+- "Installation" is said only of an LRU that uses an interface. An LRU of a type is "of this type".
+- **Receiver**, not subscriber: an LRU is a receiver of a message. A **subscription** is one LRU reading one message from one source. The latency report keeps its words.
+- **Frames, not realizations**: Messages says **Put on a bus** and **Take off CAN-A**, and calls a frame a word on ARINC 429 and a channel on an analog link.
+- A route that arrives is **Delivered**, not Realized, and one that does not yet is **Not delivered yet**.
+- On Timing, the tab is **End-to-end delay**. On Signals, the column and panel of the five stages are **Completeness**, not End to end.
+- The two modes of Routing are **View** and **Edit**. A finding that was opened and not settled says **Looked at, still open**.
+- A bus that is not settled is marked **Provisional**, not Draft.
+- A message with no frame says **Without a frame yet**, a copy of generated code that is not complete is an **incomplete copy**, and the texts on Requirements are **proposed texts**.
+- A button that opens the ports of an LRU says **Open the ports of**, and the command **Define Physical Interface** is now **Open Ports of LRU**.
+- The screens say **bus** and **buses**, not "bus or link"; "link" is kept for discretes and analog.
+- **A form on Buses or Baselines that was cancelled or discarded opens blank.** Attach LRU kept the typed port, and Release the typed name.
+- **A wrong value in “ID on the bus” is no longer dropped without a word** when you leave the page. You are asked whether to discard it.
+- **An applied draft is no longer announced as a draft in other projects.** It is finished once its page is left, by Close or by the menu.
+- **A project with nothing in it opens on Philosophy**, where the ways to start are, and not on the screen of the project before.
+- **Dates of releases, approvals, accepted warnings, commits and saves are shown in your time zone**, not in UTC. They are stored in UTC as before. Reports from the command line and from a release still give UTC, and say so.
+- **Step 3 of Add signal has one main button**, Continue. What mends a route is an ordinary button beside it.
+- **Clear and Give to are in sight in “Variables without a source”** on Software in a narrower window: they stand under the name of the signal.
+- **After an LRU is deleted, the links to what is left to do stay**, such as **Open on Software** for variables without a source.
+- **Two ARINC 429 words with one label and a different SDI are no longer reported as a duplicate**, by Checks or in the header. Where a word records no SDI, or uses bits 9 and 10 for data, the finding stays and says so.
 
 ## 0.0.25
 
@@ -40,6 +64,7 @@
 - **A large folder shows its project at once, as it was last time**, and is read behind that. The bar at the top says so. You can look around and begin to edit, while save, commit, release and export wait until the folder has been read. For this a picture of the project is kept on your computer, not encrypted. See [docs/operations.md](docs/operations.md#a-large-folder-opens-in-two-steps).
 - Opening a large project holds up the editor for less time: the check of its commit history takes less than half as long.
 - **A signal can be found by its software variable, software requirement or simulation signal**, in the search on Signals and with Find Object. Software has a search over all LRUs.
+- **Variables whose source is gone are listed on Software**, where you clear them or give them another source. Before, they blocked a release and could not be reached.
 - **The Routing matrix shows more at one look**: a letter and a mark in each cell with a legend, and the filters in one row above it. The choice of a role is no longer cut off in the last row.
 - Rows and links on Checks, Routing and Properties name a message and its bus, with the ID beside it.
 - **An empty project offers to start with a signal**, on the first page and in the side bar. The ways to start can be hidden, and keep out of the way of a workflow that is open. Add signal lets you name the first LRU where it asks for a publisher.

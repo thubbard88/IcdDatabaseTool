@@ -7,6 +7,7 @@ import { busByName } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 import { useEdit } from './instances/SharedGate';
+import { useUnapplied } from './Unapplied';
 
 /** Shows a frame's address on the bus, and lets it be set. Applied when the box is left or Enter is pressed. */
 export function FrameAddress({ frameId }: { frameId: string }) {
@@ -18,9 +19,11 @@ export function FrameAddress({ frameId }: { frameId: string }) {
   const saved = f ? frameAddress(bus, f) ?? '' : '';
   const [text, setText] = useState(saved);
   useEffect(() => setText(saved), [saved]);
+  const problem = f && text.trim() ? addressProblem(bus, text) : undefined;
+  // A value that cannot be applied is only in this box, so leaving it asks. One that can is applied as the box is left.
+  useUnapplied(`address:${frameId}`, `ID on the bus of ${frameId}`, !!problem && text !== saved);
   if (!r || !f) return null;
   const label = frameLabel(bus, f);
-  const problem = text.trim() ? addressProblem(bus, text) : undefined;
   // A stored label in doubt leaves the box empty, so it is only settled by typing one.
   const shown = problem ?? (text.trim() ? undefined : labelDoubt(bus, f));
   const apply = () => {

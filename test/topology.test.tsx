@@ -44,7 +44,7 @@ describe('topology geometry', () => {
   });
 
   it('draws a stub as a dashed box with a dashed line to its LRU', () => {
-    expect(g.boxes.find((x) => x.bus === 'RS422-M1')).toMatchObject({ kind: 'stub', x: 64, y: 512, w: 296, summary: 'RS-422 · draft, 1 LRU' });
+    expect(g.boxes.find((x) => x.bus === 'RS422-M1')).toMatchObject({ kind: 'stub', x: 64, y: 512, w: 296, summary: 'RS-422 · provisional, 1 LRU' });
     const [l] = lineFor('RS422-M1');
     expect(l).toMatchObject({ dashed: true, points: [[360, 532], [480, 532]] });
   });
@@ -113,7 +113,7 @@ describe('choosing which buses to draw', () => {
 
   it('is one line while every bus is shown, and opens to choose', () => {
     render(<ProjectProvider initial={sampleProject()}><Topology /></ProjectProvider>);
-    expect(screen.getByRole('status').textContent).toBe('7 of 7 buses shown, 7 devices');
+    expect(screen.getByRole('status').textContent).toBe('7 of 7 buses shown, 7 LRUs');
     expect(screen.queryByRole('checkbox')).toBeNull();
     const change = screen.getByRole('button', { name: 'Change' });
     expect(change.getAttribute('aria-expanded')).toBe('false');
@@ -130,7 +130,7 @@ describe('choosing which buses to draw', () => {
   it('does not fold while one of its checkboxes is changed', () => {
     render(<ProjectProvider initial={sampleProject()}><Topology /></ProjectProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
-    for (const name of [/^Hide devices/, /^Show messages that no wiring delivers/]) {
+    for (const name of [/^Hide LRUs/, /^Show messages that no wiring delivers/]) {
       fireEvent.click(screen.getByRole('checkbox', { name }));
       expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
       // Set back, so that it may be folded again.
@@ -148,15 +148,15 @@ describe('choosing which buses to draw', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /^CAN-A/ }));
     expect(lines('CAN-A')).toBe(0);
     expect(lines('ETH-AV1')).toBe(2);
-    expect(screen.getByRole('status').textContent).toBe('6 of 7 buses shown, 7 devices');
+    expect(screen.getByRole('status').textContent).toBe('6 of 7 buses shown, 7 LRUs');
     fireEvent.click(screen.getByRole('button', { name: 'Hide all' }));
     expect(container.querySelectorAll('path[data-bus]').length).toBe(0);
     fireEvent.click(screen.getByRole('checkbox', { name: 'All Ethernet' }));
     expect(lines('ETH-AV1')).toBe(2);
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Hide devices/ }));
-    expect(screen.getByRole('status').textContent).toBe('1 of 7 buses shown, 2 devices');
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Hide LRUs/ }));
+    expect(screen.getByRole('status').textContent).toBe('1 of 7 buses shown, 2 LRUs');
     fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
     expect(lines('CAN-A')).toBe(4);
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Hide devices/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Hide LRUs/ }));
   });
 });

@@ -18,7 +18,7 @@ const open = (p: Project, param?: string, target?: Target) => {
   act(() => navigate('routing', param, target));
   return render(<ProjectProvider initial={p}><Peek /><Shell /></ProjectProvider>);
 };
-const grid = () => screen.getByRole('grid', { name: 'Publish / subscribe matrix' });
+const grid = () => screen.getByRole('grid', { name: 'Who sends and who receives' });
 const button = (name: string | RegExp) => within(grid()).getByRole('button', { name });
 const key = (k: string, more = {}) => fireEvent.keyDown(document.activeElement!, { key: k, ...more });
 const focused = () => document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent;
@@ -114,21 +114,21 @@ describe('the matrix of a large project', () => {
     open(big);
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(button('ACE-1 no role Message_1'));
-    fireEvent.click(button('Subscribe'));
+    fireEvent.click(button('Receive'));
     expect(store.project.roles['ICD-MSG-0001']['ACE-1']).toBe('S');
-    expect(focused()).toMatch(/^ACE-1 subscribes Message_1, pending: no wiring carries it/);
+    expect(focused()).toMatch(/^ACE-1 is a receiver of Message_1, pending: no wiring carries it/);
   });
 
   it('opens a link on the cell, whatever is filtered', () => {
     const [receiver] = devicesWith(big, 'ICD-MSG-0903', 'S').map((d) => d.id);
     open(big);
     type('Search messages', 'message_12');
-    type('Search devices', 'zzz');
+    type('Search LRUs', 'zzz');
     act(() => navigate('routing', 'ICD-MSG-0903', { receiver }));
     expect(screen.getByRole('region', { name: `Message_903 at ${receiver}` })).toBeTruthy();
-    expect(focused()).toMatch(new RegExp(`^${receiver} subscribes Message_903 on `));
+    expect(focused()).toMatch(new RegExp(`^${receiver} is a receiver of Message_903 on `));
     fireEvent.click(screen.getByRole('button', { name: 'Collapse properties' }));
-    expect(focused()).toMatch(new RegExp(`^${receiver} subscribes Message_903 on `));
+    expect(focused()).toMatch(new RegExp(`^${receiver} is a receiver of Message_903 on `));
   });
 
   it('brings the row of a linked message into view without taking the focus', () => {
@@ -141,12 +141,12 @@ describe('the matrix of a large project', () => {
   it('narrows both sides and counts what is left', async () => {
     open(big);
     type('Search messages', 'message_1499');
-    expect(await screen.findByText('1 of 1500 messages, 400 devices.')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Only devices with a role in these messages'));
+    expect(await screen.findByText('1 of 1500 messages, 400 LRUs.')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Only LRUs with a role in these messages'));
     const used = Object.values(big.roles['ICD-MSG-1499']).length;
-    expect(await screen.findByText(`1 of 1500 messages, ${used} of 400 devices.`)).toBeTruthy();
+    expect(await screen.findByText(`1 of 1500 messages, ${used} of 400 LRUs.`)).toBeTruthy();
     expect([grid().getAttribute('aria-rowcount'), grid().getAttribute('aria-colcount')]).toEqual(['2', String(used + 1)]);
-    type('Search devices', 'zzz');
+    type('Search LRUs', 'zzz');
     await waitFor(() => expect(grid().getAttribute('aria-colcount')).toBe('1'));
     type('Search messages', 'zzz');
     expect(await screen.findByText('No messages match the filter.')).toBeTruthy();

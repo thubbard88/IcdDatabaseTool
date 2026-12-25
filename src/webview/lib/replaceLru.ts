@@ -364,7 +364,7 @@ function startProblems(p: Project, d: ReplaceDraft): Problem[] {
   if (!old) return [{ field: 'old', text: d.old ? 'The LRU to replace is no longer in the project. Choose another.' : 'Choose the LRU to replace.' }];
   const out = typeProblemsOf(p, d);
   if (!d.identity) out.push({ field: 'identity-keep', text: `Say whether ${old.id} stays the same LRU, or a new one takes its place.` });
-  if (d.identity === 'keep' && d.typeId && d.typeId === old.typeId) out.push({ field: 'typeId', text: `${old.id} is an installation of that type already. Choose another type, or let a new LRU take its place.` });
+  if (d.identity === 'keep' && d.typeId && d.typeId === old.typeId) out.push({ field: 'typeId', text: `${old.id} is of that type already. Choose another type, or let a new LRU take its place.` });
   if (d.identity === 'new') {
     const name = d.device.name.trim();
     const bad = name.toLowerCase() === old.id.toLowerCase() ? `Requirements and earlier releases mean the old LRU by ${old.id}. Give the new one a name of its own.` : deviceNameProblem(p, name) ?? renameProblem(p, 'devices', old.id, name);

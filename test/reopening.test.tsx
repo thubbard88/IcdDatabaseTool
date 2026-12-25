@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LastPlaces, placeIn } from '../src/extension/lastPlace';
 import type { Found, Unsaved } from '../src/extension/keptEdits';
@@ -8,6 +8,7 @@ import type { PageAddress, ToHost, ToWebview } from '../src/storage/messages';
 import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { hardware } from './addSignalFixture';
 import { largeProject } from './largeProject';
 import { checked } from './present';
 import { memoryStorage } from './storages';
@@ -139,6 +140,35 @@ describe('the page', () => {
     expect(router.currentRoute().screen).toBe('signals');
     load({ session: 4, folder: '/c' });
     expect(router.currentRoute().screen).toBe('signals');
+  });
+  it('goes to the first page for a project with nothing in it, where it says how to start (#297)', async () => {
+    await mount();
+    load();
+    act(() => router.navigate('buses'));
+    load({ session: 2, folder: '/empty', project: undefined });
+    expect(router.currentRoute().screen).toBe('philosophy');
+    expect(screen.getByRole('button', { name: 'Start with a signal' })).toBeTruthy();
+  });
+  it('does not take an applied draft into another project, also from the page that says it was applied (#297)', async () => {
+    await mount();
+    load({ project: hardware({ without: ['ADC-1', 'FCC-A', 'FCC-B'] }) });
+    const { busGuide } = await import('../src/webview/lib/addBusSession');
+    act(() => router.navigate('buses'));
+    const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+    press('Add bus');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'CAN-H' } });
+    press('Continue');
+    for (const lru of ['ADC-1', 'FCC-A']) fireEvent.click(within(screen.getByRole('group', { name: lru })).getByRole('checkbox', { name: /^CAN2/ }));
+    press('Continue');
+    press('Continue to review');
+    const box = screen.queryByRole('checkbox', { name: /^Apply with th/ });
+    if (box) fireEvent.click(box);
+    press('Apply to working copy');
+    expect(title()).toBe('CAN-H is in the working copy');
+    load({ session: 2, folder: '/b' });
+    act(() => router.navigate('signals'));
+    expect(busGuide.current()?.applied).toBeUndefined();
+    expect(screen.queryByRole('region', { name: 'Bus draft' })).toBeNull();
   });
   it('does not keep a guided workflow, which needs its draft', async () => {
     await mount();

@@ -126,7 +126,9 @@ export const start = (): Project => hardware();
 /** As the store makes an edit. */
 export const made = (p: Project, name: string): Project => withBusTypes(p.busTypes, () => settled(EDITS[name](p)));
 
-const sum = (v: unknown) => createHash('sha256').update(JSON.stringify(v) ?? '').digest('hex').slice(0, 12);
+/** The answers were recorded with the sample message in the words of before #261, so those are put back before comparing. */
+const asRecorded = (s: string) => s.replace('rate and specified delay, and each frame below', 'rate and latency requirement, and each realization below').replace('added by this frame', 'added by this realization');
+const sum = (v: unknown) => createHash('sha256').update(asRecorded(JSON.stringify(v) ?? '')).digest('hex').slice(0, 12);
 /** What became of messages, roles and transmissions, with the order in which it is written down. Only what differs, so that other changes to the sample leave it alone. */
 export function answer(p: Project, q: Project): string {
   const was = new Set([...p.messages, ...p.realizations].map((x) => JSON.stringify(x)));

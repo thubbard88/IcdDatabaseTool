@@ -44,7 +44,7 @@ describe('an edit of a definition that others share', () => {
     expect(edit(faster)).toBe(false);
     expect(store.project).toBe(p);
     const box = within(screen.getByRole('dialog', { name: 'Change AirData_Status 1.2 (working)' }));
-    expect(box.getByText('This changes 3 installations, 3 transmissions and 6 subscriptions.')).toBeTruthy();
+    expect(box.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
     expect(box.getAllByText('1.4% → 2.7%')).toHaveLength(3);
     press('Change all 3');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -177,7 +177,7 @@ describe('an edit of a released revision that has one in work after it', () => {
     screen.getByRole('button', { name: CHANGE }).focus();
     press(CHANGE);
     expect(store.project).toBe(p);
-    expect(within(screen.getByRole('dialog', { name: 'Change AirData_Status 1.3 (working)' })).getByText(/^This changes 1 installation, 1 transmission/)).toBeTruthy();
+    expect(within(screen.getByRole('dialog', { name: 'Change AirData_Status 1.3 (working)' })).getByText(/^This changes 1 installation, 1 message on a bus/)).toBeTruthy();
     // It is read out like the question before it.
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Change AirData_Status 1.3 (working)' }));
     press('Change');

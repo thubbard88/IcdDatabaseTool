@@ -178,6 +178,6 @@ The workbench is not a qualified tool, and the generated code is not certified f
 It is still for you to:
 
 - run the vectors with your own compiler, options and target
-- compare bytes with the real device or its documentation
+- compare bytes with the real LRU or its documentation
 - review the code and test it to the level your project asks for. If you take credit for the generator under DO-178C, DO-330 says what that needs
 - handle time-outs, stale data, counters, checksums and the SSM

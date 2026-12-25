@@ -198,7 +198,7 @@ export function Changes({ param }: ScreenProps) {
                     <textarea rows={3} value={message} aria-invalid={!!error} aria-describedby={error ? 'commit-error' : undefined}
                       onChange={(e) => { setMessage(e.target.value); if (error) setError(''); }} />
                   </label>
-                  <p className="muted" style={{ fontSize: 13 }}>What you type is kept as a draft when you save. It does not count as a change to the design.</p>
+                  <p className="muted" style={{ fontSize: 13 }}>What you type is kept when you save. It does not count as a change to the design.</p>
                   {error && <div id="commit-error" role="alert" className="error">{error}</div>}
                   <div className="row" style={{ gap: 14, alignItems: 'flex-end' }}>
                     <NameField label="Author, required" you={you} style={{ flex: '1 1 160px' }} onEdit={() => setError('')} />

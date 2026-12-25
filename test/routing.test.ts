@@ -101,7 +101,7 @@ describe('routingIssues', () => {
     expect(issues.map((i) => [i.name, i.level])).toEqual([['FCC_ModeCmd', 'Error'], ['Crew_Alerts', 'Warning']]);
     expect(issues[0].text).toBe('EICAS is on no bus that carries this message.');
     expect(issues[0].devices).toEqual(['EICAS', 'FCC-A']);
-    expect(issues[1].detail).toBe('Published on ETH-AV1 but no LRU subscribes.');
+    expect(issues[1].detail).toBe('Published on ETH-AV1 but no LRU is a receiver of it.');
     expect(issues[1].devices).toEqual(['EICAS']);
   });
   it('message with no publisher', () => {
@@ -135,7 +135,7 @@ describe('routingIssues', () => {
     p.messages.push({ id: 'X', name: 'X', subsystemId: 'air', signalIds: [], requirements: [] });
     p.roles.X = { 'ADC-1': 'P' };
     const i = routingIssues(p).filter((x) => x.name === 'X');
-    expect(i.find((x) => x.level === 'Warning')!.detail).toBe('Published but no LRU subscribes.');
+    expect(i.find((x) => x.level === 'Warning')!.detail).toBe('Published but no LRU is a receiver of it.');
   });
   it('empty project has no issues', () => {
     expect(routingIssues(empty())).toEqual([]);

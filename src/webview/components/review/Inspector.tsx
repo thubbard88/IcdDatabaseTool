@@ -55,7 +55,7 @@ export function Inspector({ project, finding: f, earlier, reviewed, onLeave, onD
   const several = f.targets.length > 1;
   return (
     <section aria-label="Finding details">
-      <Panel title="Finding details" note={reviewed ? 'Reviewed, still open' : 'Open'}>
+      <Panel title="Finding details" note={reviewed ? 'Looked at, still open' : 'Open'}>
         <div className="stack" style={{ fontSize: 13 }}>
           <div className="row"><Level level={f.level} /><strong style={{ overflowWrap: 'anywhere' }}>{f.item}</strong>{f.record && <span className="mono muted">{f.record}</span>}</div>
           <p>{f.text}</p>

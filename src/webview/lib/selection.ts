@@ -67,7 +67,7 @@ export function selectSignal(t: Target | undefined): void {
 }
 
 /** Screens that are a list while their address names no record, and what the list is called. */
-export const LISTS: Partial<Record<ScreenId, string>> = { signals: 'Signal catalogue', devices: 'Device catalogue' };
+export const LISTS: Partial<Record<ScreenId, string>> = { signals: 'Signal catalogue', devices: 'LRU catalogue' };
 
 export interface Crumb {
   label: string;

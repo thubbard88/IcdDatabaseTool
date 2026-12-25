@@ -167,7 +167,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     const messages = levels ? [] : messagesOn(b.name);
     const empty = levels ? !discretes.length : !messages.length;
     return {
-      key: `bus:${b.id}`, label: b.name, description: empty ? `${b.kind}${b.draft ? ' · draft' : ''} · empty` : b.kind + (b.draft ? ' · draft' : ''), icon: 'git-commit', open: busOpen(b), ref: { kind: 'bus', id: b.id },
+      key: `bus:${b.id}`, label: b.name, description: empty ? `${b.kind}${b.draft ? ' · provisional' : ''} · empty` : b.kind + (b.draft ? ' · provisional' : ''), icon: 'git-commit', open: busOpen(b), ref: { kind: 'bus', id: b.id },
       kids: levels ? group(discretes.map(([d, l]) => discreteDraft(d, l))) : group(messages),
     };
   };
@@ -228,7 +228,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
       key: `msg:${m.id}`, label: m.name, tooltip: `${m.name} · ${m.id} · ${talk(role, m).description}, on no bus`, ...talk(role, m),
       open: { screen: 'messages', param: m.id }, ref: { kind: 'message', id: m.id }, kids: signalsOnly([...new Set(m.signalIds)]),
     }));
-    if (none.length) drafts.push({ key: 'nobus', label: 'No bus', description: things(none.length, 'message'), tooltip: 'No bus · the messages this device handles that are on no bus', icon: 'circle-slash', kids: group(none) });
+    if (none.length) drafts.push({ key: 'nobus', label: 'No bus', description: things(none.length, 'message'), tooltip: 'No bus · the messages this LRU handles that are on no bus', icon: 'circle-slash', kids: group(none) });
     const unused = ends.filter((e) => !e.bus).map((e) => portDraft(d, e, undefined, handled));
     if (unused.length) drafts.push({ key: 'unconnected', label: 'Unconnected ports', description: things(unused.length, 'port'), tooltip: `Unconnected ports · ${things(unused.length, 'port')} of ${d.id} wired to no bus`, icon: 'debug-disconnect', kids: group(unused) });
     return drafts;
@@ -293,7 +293,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     });
   }, 'message', { expanded: true });
   const signals = section('signals', 'Signals', p.signals.length, () => p.signals.map((s) => signalDraft(p, s.id, s)), 'signal');
-  const devices = section('devices', 'Devices', p.devices.length, () => p.devices.map(deviceDraft), 'device');
+  const devices = section('devices', 'LRUs', p.devices.length, () => p.devices.map(deviceDraft), 'device');
   const buses = section('buses', 'Buses', p.buses.length, () => p.buses.map(busDraft), 'bus');
   const definitions = shared ? [section('definitions', 'Message definitions', shared.definitions.length, () => shared.definitions.map(definitionDraft), 'definition')] : [];
   const interfaces = shared ? [section('interfaces', 'Interfaces', shared.interfaces.length, () => shared.interfaces.map(interfaceDraft), 'interface')] : [];
@@ -305,7 +305,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     ...listed('pinned', 'Pinned', 'pinned', extras.pinned),
     ...listed('recent', 'Recent', 'history', extras.recent),
     { id: 'logical', group: true, label: 'Logical architecture', tooltip: 'Logical architecture · messages and signals', icon: 'symbol-namespace', expanded: true, children: () => [messages, ...definitions, signals] },
-    { id: 'physical', group: true, label: 'Physical architecture', tooltip: 'Physical architecture · devices, their ports and the buses', icon: 'circuit-board', expanded: true, children: () => [...interfaces, devices, buses] },
+    { id: 'physical', group: true, label: 'Physical architecture', tooltip: 'Physical architecture · LRUs, their ports and the buses', icon: 'circuit-board', expanded: true, children: () => [...interfaces, devices, buses] },
     {
       id: 'analysis', label: 'Analysis and review', icon: 'checklist',
       tooltip: 'Analysis and review', ...(total ? { description: countText(total), counts: total } : {}),

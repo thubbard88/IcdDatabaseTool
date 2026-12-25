@@ -7,7 +7,7 @@ import { WayBack } from '../components/combine/WayBack';
 import { InstallLru } from '../components/installLru/InstallLru';
 import { DeviceCatalogue } from '../components/devices/DeviceCatalogue';
 import { Connections } from '../components/devices/Connections';
-import { DeleteDevice } from '../components/devices/DeleteDevice';
+import { DeleteDevice, Lines } from '../components/devices/DeleteDevice';
 import { IdentityPanel, PowerPanel } from '../components/devices/DeviceFields';
 import { NewDevice } from '../components/devices/NewDevice';
 import { Rename } from '../components/Rename';
@@ -43,9 +43,10 @@ import { useProject } from '../model/store';
 import type { Device } from '../model/types';
 import { leaving } from '../lib/openEdits';
 import { NEW_INTERFACE } from '../components/instances/InterfaceEditor';
+import type { Line } from '../lib/deleteLru';
 
 /** What was just done to a device, said until it is undone or another page is opened. */
-interface Done { id: string; made: boolean; was?: string }
+interface Done { id: string; made: boolean; was?: string; /** What a deletion leaves to be done, with the way there. */ left?: Line[] }
 
 /** The catalogue, or one device in detail when the address names it. */
 export function Devices({ param, target }: ScreenProps) {
@@ -72,7 +73,7 @@ export function Devices({ param, target }: ScreenProps) {
   // Undo can take back what was just said.
   const holds = last && !!deviceById(project, last.id) === last.made;
   const notice = !holds ? '' : last.was ? `Renamed ${last.was} to ${last.id}.` : last.made ? `Created ${last.id}.` : `Deleted ${last.id}. Undo brings it back until you save.`;
-  const said = <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>;
+  const said = <><p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>{notice && last!.left && <Lines title="Left to do" lines={last!.left} />}</>;
 
   if (param === ADD_LRU) return <AddLru target={target} />;
   if (param === INSTALL_LRU) return <InstallLru target={target} />;
@@ -88,7 +89,7 @@ export function Devices({ param, target }: ScreenProps) {
   }
   return (
     <Page>
-      <PageHead title="LRU catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open a device by its name to edit its ports, identity, sampling and power.">
+      <PageHead title="LRU catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open an LRU by its name to edit its ports, identity, sampling and power.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <AddButtons
           what="LRU" full="Its hardware, ports, wiring and sampling, step by step" quick="Only its name, title and LRU type, without wiring"
@@ -178,7 +179,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
       </div>
       {said}
       {asking === 'rename' && <Rename kind="devices" name={id} onCancel={() => { setAsking(undefined); renameButton.current?.focus(); }} onRename={renamed} />}
-      {asking === 'delete' && <DeleteDevice view={instances} device={device} onCancel={() => setAsking(undefined)} onDeleted={() => { onDone({ id, made: false }); navigate('devices'); }} />}
+      {asking === 'delete' && <DeleteDevice view={instances} device={device} onCancel={() => setAsking(undefined)} onDeleted={(left) => { onDone({ id, made: false, left }); navigate('devices'); }} />}
       <Columns
         main={
           <>
@@ -221,7 +222,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                       );
                     })}
                     {rows.length === 0 && (
-                      <tr><td colSpan={5} className="muted">This LRU neither publishes nor subscribes to any message.</td></tr>
+                      <tr><td colSpan={5} className="muted">This LRU publishes no message and is a receiver of none.</td></tr>
                     )}
                   </tbody>
                 </table>

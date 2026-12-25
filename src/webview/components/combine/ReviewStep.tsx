@@ -24,7 +24,7 @@ export function ReviewStep({ d, draft, review: r, accepted, onAccept, onStep }: 
               ['Definitions', `${d.definitions.length} become ${after.definitions.length}`],
               ['Set for one LRU', here ? plural(here, 'value') : 'Nothing'],
               ['Names that change', plan.names.length ? <button type="button" className="sig-link" onClick={() => onStep(6)}>{plural(plan.names.length, 'name')}</button> : 'None'],
-              ['Stays', `Every ID, ${plural(r.transmissions, 'transmission')}, all subscriptions, all software variables and all wiring`],
+              ['Stays', `Every ID, ${plural(r.transmissions, 'message on a bus', 'messages on a bus')}, all subscriptions, all software variables and all wiring`],
             ]} />
             {plan.notes.length > 0 && <ul className="as-list as-gap">{plan.notes.map((n) => <li key={n.record + n.text}>{n.text}</li>)}</ul>}
           </Panel>

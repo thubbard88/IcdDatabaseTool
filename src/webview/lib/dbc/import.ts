@@ -320,7 +320,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       if (wrong) { row.state = 'out'; say(`It cannot be an LRU. ${wrong}`); continue; }
       q = addDevice(q, n.name, title ?? '', undefined, { uid: ids.devices() });
       device = n.name;
-      say(title ? `New device: ${title}` : 'New LRU. The file does not say what it is.');
+      say(title ? `New LRU: ${title}` : 'New LRU. The file does not say what it is.');
     } else {
       const was = deviceById(q, device)!.title;
       if (title && title !== safeText(was).trim().replace(/\s+/g, ' ')) { q = setDeviceTitle(q, device, title); say(`Its description becomes "${title}", from "${was}".`); }
@@ -631,7 +631,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       if (undecided.has(r)) open = true;
       else if (!devices.has(r)) say(m.signals.find((s) => s.receivers.includes(r))!.line, `Its receiver ${r} is not ${dbc.nodes.some((n) => n.name === r) ? 'taken over' : 'in the list of nodes'}.`);
       const some = m.signals.filter((s) => s.receivers.includes(r));
-      if (some.length < m.signals.length) notes.push({ line: some[0].line, what: 'Receiver of some signals only', text: `${r} receives ${some.length} of the ${m.signals.length} signals of ${m.name}. Here an LRU subscribes to the whole message.` });
+      if (some.length < m.signals.length) notes.push({ line: some[0].line, what: 'Receiver of some signals only', text: `${r} receives ${some.length} of the ${m.signals.length} signals of ${m.name}. Here an LRU is a receiver of the whole message.` });
     }
     const publishers = message ? publishersOf(q, message) : [];
     let publisher = sender;

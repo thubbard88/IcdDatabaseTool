@@ -152,6 +152,19 @@ export const givenSource = (p: Project, device: string, of: OpenVariable[], mess
 };
 
 /**
+ * The variables of a device that none of its tables shows: the source they are for is gone, or it no longer gets their
+ * signal at all. With each, the sources it receives that signal from now, and has no variable for.
+ */
+export function lostVariables(p: Project, device: string): OpenVariable[] {
+  const all = messagesAt(p, device).filter((m) => roleOf(p, m.id, device) !== '');
+  const uid = idOf(p, device);
+  const held = new Set(p.records?.subscriptions.filter((s) => s.device === uid).map((s) => s.id));
+  return p.mappings
+    .filter((m) => m.device === device && (m.subscriptionId ? !held.has(m.subscriptionId) : !all.some((x) => x.signalIds.includes(m.signalId))))
+    .map((mapping) => ({ mapping, sources: all.filter((x) => roleOf(p, x.id, device) === 'S' && x.signalIds.includes(mapping.signalId) && !mappingFor(p, device, mapping.signalId, x.id)) }));
+}
+
+/**
  * Whether a variable that names no source is for this one of several. It is for what the device publishes itself, or
  * else for the lowest subscription ID: the order of a list must not move it. `subscribe` writes the ID down when a
  * second source comes, so this only decides where that has not happened.

@@ -11,7 +11,7 @@ The workbench describes one system in layers, and each answers a different quest
 | Layer | States | Screens |
 |---|---|---|
 | **Logical Layer** | What must be true | Signals, Messages, Routing |
-| **Physical Layer** | What is true | Devices, Buses, Discretes, Analog I/O, Connectors, Topology |
+| **Physical Layer** | What is true | LRUs, Buses, Discretes, Analog I/O, Connectors, Topology |
 | **Requirements** | What the software team thinks is needed. This is not the Logical Layer: it can be wrong while the Logical Layer is right | Signal bindings, Requirements |
 | **Code** | What the software team thinks a requirement is, in a formal language | Code |
 
@@ -24,7 +24,7 @@ The bar has five groups. The one that is open shows its screens in the row below
 | Group | Screens | For |
 |---|---|---|
 | **Define** | Signals, Messages, Routing | What the system needs |
-| **Hardware** | Devices, Buses, Discretes, Analog I/O, Connectors, Topology, Interfaces, LRU types | What is installed and wired |
+| **Hardware** | LRUs, Buses, Discretes, Analog I/O, Connectors, Topology, Interfaces, LRU types | What is installed and wired |
 | **Analyse** | Health, Checks, Timing | What does not add up |
 | **Software** | Signal bindings, Requirements, Code | What the software teams work from |
 | **Release** | Changes, Baselines | Review, commit and freeze a version |
@@ -33,9 +33,9 @@ At the right of the bar, on every screen, are the number of items that failed on
 
 ### From an empty project to a release
 
-1. **Signals.** Press **Add signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, devices and buses that are missing are created on the way.
-2. **Buses, Devices, Discretes, Analog I/O, Connectors.** **Add LRU** on Devices takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on a device puts other hardware in its place and shows what that does to every connection first. **Add bus** on Buses does the same for a bus and the ports on it. **Quick add: basics only**, beside each Add button, makes a bare record that you complete later. LRUs that are there more than once can share one interface: **Combine LRUs** makes it from LRUs you have, and Add LRU installs more from it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Import DBC** on Buses compares a DBC file with a CAN or CAN FD bus and takes over what you choose, and **Export DBC** on a bus writes one: [docs/dbc.md](docs/dbc.md) says what such a file can hold. **Topology** draws the result.
-3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of its signals. Routing shows who publishes and subscribes, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
+1. **Signals.** Press **Add signal**. Five steps take you from what the value means, through the message that carries it and the LRUs that send and receive it, to its place in a frame on a bus. Messages, LRUs and buses that are missing are created on the way.
+2. **Buses, LRUs, Discretes, Analog I/O, Connectors.** **Add LRU** on the LRUs screen takes you through a new LRU in four steps: what it is, its ports, its sampling and wiring, and a review. **Replace** on an LRU puts other hardware in its place and shows what that does to every connection first. **Add bus** on Buses does the same for a bus and the ports on it. **Quick add: basics only**, beside each Add button, makes a bare record that you complete later. LRUs that are there more than once can share one interface: **Combine LRUs** makes it from LRUs you have, and Add LRU installs more from it. Then complete the hardware: bus settings, ports, single wires, signals carried as a voltage or a current, and pins. **Import DBC** on Buses compares a DBC file with a CAN or CAN FD bus and takes over what you choose, and **Export DBC** on a bus writes one: [docs/dbc.md](docs/dbc.md) says what such a file can hold. **Topology** draws the result.
+3. **Messages** and **Routing.** See each message bit by bit on every bus it is on. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of its signals. Routing shows who publishes each message, who is a receiver of it, and whether a bus joins them. It opens in Review, where nothing changes. Switch to Edit to choose roles, for one cell or several.
 4. **Signal bindings.** For each LRU, enter the variable and software requirement for every signal it handles, or import them as CSV.
 5. **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Each term opens to the numbers behind it and a link to change them. Try another rate in the Rate optimization tab before you apply it. **Change rate step by step**, there and on a signal, keeps the rate that a signal needs apart from the rate its frames are sent at, and compares every bus and receiver before anything changes. **Resolve step by step**, on Health, Checks and Timing, says what makes a delivery late or what is missing from it, compares what could mend it, and goes on to the next one. Fix each problem, or accept a warning with a written reason. **Health** counts what has been verified, what fails and what nobody can tell yet.
 6. **Changes.** Review every value that differs from the last commit, and commit it with a message.
@@ -65,13 +65,13 @@ npm run package
 
 This writes `icd-workbench-<version>.vsix`, to be installed in the same way.
 
-Then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, devices, buses and signals, and selecting one opens it. The button in the status bar opens the workbench too.
+Then click the **ICD Workbench** icon in the activity bar on the left. Its side bar lists the screens and the project's messages, LRUs, buses and signals, and selecting one opens it. The button in the status bar opens the workbench too.
 
 ### The side bar
 
-The side bar is a tree: the screens, what you pinned and opened lately, the logical architecture (messages and their signals), the physical architecture (devices and buses) and the places to review the design. Clicking an item opens its record and opens it in the tree; the arrow closes it.
+The side bar is a tree: the screens, what you pinned and opened lately, the logical architecture (messages and their signals), the physical architecture (LRUs and buses) and the places to review the design. Clicking an item opens its record and opens it in the tree; the arrow closes it.
 
-- **Devices** open to their ports, then the bus each port is wired to, then the messages the device sends and receives there, then their signals. A port says which way it works, and what is missing about it: no hardware type, not in its LRU type, capabilities not defined, wiring problems. Ports wired to nothing are together under **Unconnected ports**. Messages a device handles that are on no bus are under **No bus**.
+- **LRUs** open to their ports, then the bus each port is wired to, then the messages the LRU sends and receives there, then their signals. A port says which way it works, and what is missing about it: no hardware type, not in its LRU type, capabilities not defined, wiring problems. Ports wired to nothing are together under **Unconnected ports**. Messages an LRU handles that are on no bus are under **No bus**.
 - **Message definitions** and **Interfaces** are listed once the project has an interface, or a definition that several LRUs send. They open to their revisions, and these to the messages and LRUs that use them. Messages of one name then show who sends each.
 - **Buses** open to their messages, and these to the signals the bus carries; a discrete link shows its discretes. A bus with nothing on it says "empty".
 - **Pinned** and **Recent** are kept for each project, by where it is stored, in this workspace's storage on this computer. They are not part of the project's data and are never shown for another project. They refer to records by their permanent IDs, so a rename keeps them and a deleted record drops out. Right-click an item for **Pin** or **Unpin**; **Clear Recent** is on the Recent heading.
@@ -80,7 +80,7 @@ The side bar is a tree: the screens, what you pinned and opened lately, the logi
 
 The magnifying glass at the top of the side bar is **Find Object**: what you choose there is selected in the tree.
 
-The side bar shows what is stored: the project as last loaded or saved. Edits you have not saved are in the workbench only, so a new device, or a rename, appears in the tree after **Save**. Its badges follow the same saved revision.
+The side bar shows what is stored: the project as last loaded or saved. Edits you have not saved are in the workbench only, so a new LRU, or a rename, appears in the tree after **Save**. Its badges follow the same saved revision.
 
 
 ### Commands and settings
@@ -88,27 +88,27 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | Command | What it does |
 |---|---|
 | **ICD Workbench: Open** | Opens the workbench, or brings it forward |
-| **ICD Workbench: Find Object** | Finds a signal, message, definition, interface, device, bus, port, frame, discrete, requirement, software variable or simulation signal and opens it. See [Find anything](#find-anything) |
+| **ICD Workbench: Find Object** | Finds a signal, message, definition, interface, LRU, bus, port, frame, discrete, requirement, software variable or simulation signal and opens it. See [Find anything](#find-anything) |
 | **ICD Workbench: Choose Data Folder** | Picks the folder that holds the data, and opens it |
 | **ICD Workbench: Connect to Database** | Asks for a PostgreSQL database, the password and a project, and opens it |
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
 | **ICD Workbench: Refresh** | Reads the project again |
 | **ICD Workbench: Add Signal** | Starts the guided steps, or goes on with a signal that is not finished |
 | **ICD Workbench: Add Message** | The same for a message and the frames that carry it |
-| **ICD Workbench: Add LRU** | The same for a device and its ports |
+| **ICD Workbench: Add LRU** | The same for an LRU and its ports |
 | **ICD Workbench: Add Bus** | The same for a bus and the ports on it |
 | **ICD Workbench: Import DBC** | Compares a DBC file with a CAN or CAN FD bus, and takes over what you choose. See [docs/dbc.md](docs/dbc.md) |
 | **ICD Workbench: Import Spreadsheet** | Compares an Excel workbook or CSV files with the project, and takes over what you choose. See [docs/spreadsheet.md](docs/spreadsheet.md) |
-| **ICD Workbench: Replace LRU** | Asks for a device and starts the guided steps to give it other hardware |
-| **ICD Workbench: Combine LRUs** | Asks for a device and starts the guided steps to give it and others of its kind one interface |
+| **ICD Workbench: Replace LRU** | Asks for an LRU and starts the guided steps to give it other hardware |
+| **ICD Workbench: Combine LRUs** | Asks for an LRU and starts the guided steps to give it and others of its kind one interface |
 | **ICD Workbench: Change Signal Rate** | Asks for a signal and starts the guided steps to change its rate |
 | **ICD Workbench: Resolve Late or Unassessed Delivery** | Asks for a delivery that is over its end-to-end limit or cannot be judged, and starts the guided steps to correct it |
-| **ICD Workbench: Show Messages Published by Device** | Asks for a device and lists what it sends |
+| **ICD Workbench: Show Messages Published by LRU** | Asks for an LRU and lists what it sends |
 | **ICD Workbench: Show Overloaded Buses** | Lists the buses over their load limit, and says when the load of others is not fully known |
 | **ICD Workbench: Show Unassigned Signals** | Opens Signals on those that are in no message |
 | **ICD Workbench: Generate Latency Report** | Opens Timing with the report, to choose what it covers and save it |
 | **ICD Workbench: Compare with Baseline** | Asks for a baseline and compares the working copy with it |
-| **ICD Workbench: Define Physical Interface** | Asks for a device and opens its ports, where its LRU type is defined |
+| **ICD Workbench: Open Ports of LRU** | Asks for an LRU and opens its ports, where its LRU type is defined |
 | **ICD Workbench: Prepare Release** | Starts the guided release, or goes on with one that is not finished |
 
 Open, Choose Data Folder, Connect to Database and Refresh are also buttons at the top of the side bar. Copy Project is in the **...** menu there. All of them can be run while the workbench is closed.
@@ -164,7 +164,7 @@ Saving and committing are two steps, and Git is a third, outside the workbench.
 
 A good order: save while you work, commit when a change is complete, then `git commit` and push. The workbench never runs Git. With a [database](docs/database.md) there is no third step: Save shares your work with everyone who uses it.
 
-A **release** on Baselines is saved at once in the same way, and cannot be undone. When a commit or a release cannot be stored, there is none: your edits are still there, and the page says why. It also stops when somebody else has saved in the meantime. Their changes are then added to yours, for you to look at before you try again.
+A **release** on Baselines is saved at once in the same way, and cannot be undone. So is releasing a revision of a shared message definition or of an interface. When a commit or a release cannot be stored, there is none: your edits are still there, and the page says why. It also stops when somebody else has saved in the meantime. Their changes are then added to yours, for you to look at before you try again.
 
 ### Who changed what
 
@@ -201,7 +201,7 @@ If a `.icd-journal-unused-<time>.txt` stays behind, a save was interrupted and t
 
 ### Working on Git branches
 
-Each commit of the workbench, each release, and each device, message, definition and receiver has a file of its own, so two branches that each hold commits, or each add an LRU, merge with nothing to settle, also with the merge button of GitHub. The workbench then shows the commits of both, each version as its author left it. Two commits may have the same label; part of their ID tells them apart.
+Each commit of the workbench, each release, and each LRU, message, definition and receiver has a file of its own, so two branches that each hold commits, or each add an LRU, merge with nothing to settle, also with the merge button of GitHub. The workbench then shows the commits of both, each version as its author left it. Two commits may have the same label; part of their ID tells them apart.
 
 What a team does:
 

@@ -257,7 +257,7 @@ describe('deleting', () => {
       devices: p.devices.map((d) => (d.id === 'DCU' ? { ...d, ports: [...d.ports, { name: 'DI1', bus: 'DISC-J4' }] } : d)),
       connectors: [...p.connectors, { dev: 'DCU', ref: 'J1', type: 'DE-9', gender: 'pin', pins: { '1': ['X', 'DISC-J4', 'In', '', ''] } }],
     };
-    expect(removal(q, 'DISC-J4')!.inUse).toEqual(['1 realization on it: ICD-PHY-0900', 'a port on DCU', '1 pin on other LRUs: DCU J1-1']);
+    expect(removal(q, 'DISC-J4')!.inUse).toEqual(['1 message on it: ICD-PHY-0900', 'a port on DCU', '1 pin on other LRUs: DCU J1-1']);
     expect(removeDiscrete(q, 'DISC-J4')).toBe(q);
   });
 });

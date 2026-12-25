@@ -9,7 +9,7 @@ import { opened, toSend } from '../storage/records';
 import type { StoredProject } from '../storage/storedProject';
 import { GENERATOR } from '../webview/lib/baselines';
 import type { Project } from '../webview/model/types';
-import { deltaOf, fromText, toText, withDelta, type Delta } from './delta';
+import { deltaOf, fromText, toText, withDelta, type Delta } from '../webview/lib/delta';
 
 /**
  * Edits that are not saved, on disk in the storage that the editor gives the extension, so that they outlive the window.
@@ -70,7 +70,8 @@ function running(pid: number): boolean {
 }
 
 export class KeptEdits {
-  private readonly run = randomUUID().slice(0, 8);
+  /** Tells this run of the extension from every other. */
+  readonly run = randomUUID().slice(0, 8);
   private readonly o: Required<KeptEditsOptions>;
   private current?: () => Unsaved | undefined;
   private timer?: ReturnType<typeof setTimeout>;
@@ -275,6 +276,15 @@ export class KeptEdits {
     }
     if (before) this.working = this.working.then(() => this.remove(before.file, before.storedFile)).catch(() => {});
     return true;
+  }
+
+  /** Drops what an earlier run kept for a place, once its page has handed over all of it and that is held here. */
+  async dropRun(at: Location | undefined, run: string): Promise<void> {
+    if (run === this.run || !/^[0-9a-f]{8}$/.test(run)) return;
+    await this.flush();
+    if (this.failed) return;
+    const names = await fs.promises.readdir(this.dir).catch(() => [] as string[]);
+    for (const name of names.filter((n) => SET.test(n) && n.startsWith(`${keyOf(at)}-${run}-`))) await this.drop({ file: path.join(this.dir, name), time: new Date() });
   }
 
   async drop(f: Found): Promise<void> {

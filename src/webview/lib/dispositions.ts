@@ -2,6 +2,7 @@ import type { Disposition, Project } from '../model/types';
 import type { CheckReport, Finding } from './checks';
 import { toCsv } from './csv';
 import { screenLabel } from './screens';
+import { localDay } from './day';
 
 /** Decisions to live with a warning: what they apply to, and what became of them. */
 
@@ -64,14 +65,14 @@ export function withdrawDecision(p: Project, finding: string): Project {
 }
 
 /** "Taylor, 2026-05-06" */
-export const signedBy = (d: Disposition) => [d.reviewer || 'Not recorded', d.date.slice(0, 10)].filter(Boolean).join(', ');
+export const signedBy = (d: Disposition) => [d.reviewer || 'Not recorded', localDay(d.date)].filter(Boolean).join(', ');
 
 
 /** The whole project's report, whatever the screen is filtered to. */
 export function reportCsv(report: CheckReport, sorted: Sorted): string {
   const earlier = new Map(sorted.stale.map((s) => [s.finding.id, s.decision]));
   const rows: string[][] = [['Status', 'Item', 'Level', 'Problem', 'Fix in', 'Reason', 'Accepted on', 'Accepted by', 'Finding']];
-  const signed = (d: Disposition | undefined) => [d?.reason ?? '', d?.date.slice(0, 10) ?? '', d?.reviewer ?? ''];
+  const signed = (d: Disposition | undefined) => [d?.reason ?? '', d ? localDay(d.date) : '', d?.reviewer ?? ''];
   for (const f of sorted.open) rows.push([earlier.has(f.id) ? 'Reopened' : 'Open', f.item, f.level, f.text, screenLabel(f.where), ...signed(earlier.get(f.id)), f.id]);
   for (const { finding: f, decision } of sorted.accepted) rows.push(['Accepted', f.item, f.level, f.text, screenLabel(f.where), ...signed(decision), f.id]);
   for (const d of sorted.resolved) rows.push(['Resolved', d.item, '', d.text, '', ...signed(d), d.finding]);

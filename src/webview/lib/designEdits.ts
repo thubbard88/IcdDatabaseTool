@@ -54,7 +54,7 @@ function through(p: Project, work: (d: Records, by: ReturnType<typeof oneByOne>)
   const change: Partial<Plain> = {};
   const defined = next.definitions !== old.definitions || next.messages !== old.messages;
   if (defined) change.messages = carriedOver(p.messages, messagesRead(old), messagesRead(next), 'a message');
-  if (defined || next.realizations !== old.realizations) change.realizations = carriedOver(p.realizations, realizationsRead(old).map(by.named.realization), realizationsRead(next).map(by.named.realization), 'a realization');
+  if (defined || next.realizations !== old.realizations) change.realizations = carriedOver(p.realizations, realizationsRead(old).map(by.named.realization), realizationsRead(next).map(by.named.realization), 'a message on a bus');
   if (rows) change.roles = rows;
   return { ...put(p, change), records: next };
 }

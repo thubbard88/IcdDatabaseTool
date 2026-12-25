@@ -99,7 +99,7 @@ export function InventoryPanel({ base, device }: { base: Project; device: Device
     <Panel title={`What ${device.id} has now`} note={plural(v.connections.length, 'connection')}>
       <KeyValue rows={[
         ['Wired', orNone(v.connections.map((c) => `${c.end.name} to ${c.bus}`))], ['Free ports', orNone(v.free)],
-        ['Publishes', messages('P')], ['Subscribes to', messages('S')],
+        ['Publishes', messages('P')], ['Receiver of', messages('S')],
         ['Reads its inputs at', device.sampling?.rateHz ? `${device.sampling.rateHz} Hz` : <span className="warn">Not known</span>],
         ['Software mappings', v.mappings.length ? v.mappings.map((m) => `${m.signal} as ${m.variable}`).join(', ') : 'None'],
         ['Requirements', orNone(v.requirements)], ['Discretes', orNone(v.discretes)], ['Analog', orNone(v.channels)],

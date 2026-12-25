@@ -42,7 +42,7 @@ import { useChanged, useUnapplied } from '../components/Unapplied';
 import { leaving } from '../lib/openEdits';
 
 const LEDE =
-  'Define each bus, its electrical and protocol settings, and which device ports attach to it. Loading is computed from the messages assigned in Routing.';
+  'Define each bus, its electrical and protocol settings, and which LRU ports attach to it. Loading is computed from the messages assigned in Routing.';
 const ONE_DEVICE = 'Only one LRU is attached. A link needs at least two.';
 
 /** Buses that carry framed traffic, with or without a bit rate. Discrete and analog links have their own screens. */
@@ -57,9 +57,9 @@ export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
   const { published, subscribed } = trafficOn(p, d.id, bus);
   const pub = published.length;
   const sub = subscribed.length;
-  if (pub && sub) return `Publishes ${pub}, subscribes to ${sub}`;
+  if (pub && sub) return `Publishes ${pub}, receiver of ${sub}`;
   if (pub) return `Publishes ${plural(pub, 'message')}`;
-  if (sub) return `Subscribes to ${sub}`;
+  if (sub) return `Receiver of ${sub}`;
   return 'No messages yet';
 }
 
@@ -92,7 +92,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Physical layer · buses and links" lede={LEDE}>
+      <PageHead title="Physical layer · buses" lede={LEDE}>
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <button type="button" className="btn" aria-expanded={!!types} onClick={() => leaving(() => setTypes(types ? undefined : {}), 'busType')}>Bus types</button>
         <button type="button" className="btn" title="Messages and signals of a CAN bus, with a preview" onClick={() => beginImport(project, { opening, folder: source.folder }, { screen: 'buses', param }, bus?.name)}>Import DBC</button>
@@ -156,7 +156,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
                 </span>
                 <span className="secondary" style={{ fontSize: 13 }}>
                   {b.kind}
-                  {b.draft ? ' · draft' : ''}
+                  {b.draft ? ' · provisional' : ''}
                   {isKnownProtocol(b.protocol) ? '' : ' · unknown type'}
                 </span>
               </button>
@@ -188,7 +188,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
     setSeen(first);
     if (first !== undefined && busProtocols().includes(first)) choose(first);
   }
-  useUnapplied('bus', quickTitle('a bus or link'), useChanged([protocol, name]));
+  useUnapplied('bus', quickTitle('a bus'), useChanged([protocol, name]));
   const problem = busNameProblem(project, name);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -196,7 +196,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
     if (!problem) onCreate(name, protocol);
   };
   return (
-    <Panel title={quickTitle('a bus or link')}>
+    <Panel title={quickTitle('a bus')}>
       <form onSubmit={submit} className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }} noValidate>
         <label className="field">
           <span>Protocol</span>
@@ -216,7 +216,7 @@ function AddBus({ project, first, onNewType, onCreate, onCancel }: { project: Pr
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </form>
       <p id="add-bus-help" className={touched && problem ? 'error' : 'muted'} role={touched && problem ? 'alert' : undefined} style={{ marginTop: 10, fontSize: 13 }}>
-        {touched && problem ? problem : 'It starts as a draft with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen, and analog links on Analog I/O.'}
+        {touched && problem ? problem : 'It starts as provisional, with the usual settings for its protocol, which you can change below. Discrete links are added on the Discretes screen, and analog links on Analog I/O.'}
       </p>
     </Panel>
   );
@@ -257,6 +257,8 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
     return focusHere(attachTo.current);
   }, [attaching, target]);
   useUnapplied('attach', `Attach LRU to ${bus.name}`, useChanged(attaching ? [device, port, role] : undefined));
+  // Given up by either button that closes the form, so the next opening is blank.
+  const closeAttach = () => { setAttaching(false); setDevice(''); setPort(''); setRole('Receiver'); setTried(false); };
   const chosen = free.some((d) => d.id === device) ? device : free[0]?.id ?? '';
   const single = singleTransmitter(bus.protocol);
   const portIssue = portProblem(project, chosen, port, bus.name, single ? role : undefined);
@@ -265,9 +267,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
     setTried(true);
     if (portIssue) return;
     update((p) => attachDevice(p, bus.name, chosen, port, single ? role : undefined));
-    setPort('');
-    setTried(false);
-    setAttaching(false);
+    closeAttach();
   };
   const load = busLoad(project, bus);
   const schedule = scheduleOf(project, bus);
@@ -313,7 +313,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
             <span className="with-hint">
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                 <input type="checkbox" checked={!!bus.draft} onChange={(e) => update((p) => setBusDraft(p, bus.name, e.target.checked))} />
-                Draft
+                <span>Provisional</span>
               </label>
               <Hint of={HINTS.draft} />
             </span>
@@ -382,7 +382,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
           <button
             type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={attaching}
             disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no LRUs yet' : free.length === 0 ? 'Every LRU is already attached' : undefined}
-            onClick={() => leaving(() => setAttaching(!attaching), 'attach')}
+            onClick={() => leaving(() => (attaching ? closeAttach() : setAttaching(true)), 'attach')}
           >
             Attach LRU
           </button>
@@ -411,7 +411,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
                 </label>
               )}
               <button type="submit" className="btn primary">Attach</button>
-              <button type="button" className="btn" onClick={() => { setAttaching(false); setTried(false); }}>Cancel</button>
+              <button type="button" className="btn" onClick={closeAttach}>Cancel</button>
             </div>
             {tried && portIssue && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>{portIssue}</p>}
           </form>

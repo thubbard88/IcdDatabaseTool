@@ -117,7 +117,7 @@ Everything is in the schema `icd_workbench`. Each collection has a table with on
 | Table or view | Holds |
 |---|---|
 | `projects` | Name of each project, and who saved it last, and when |
-| `signals`, `subsystems`, `definition_revisions`, `interface_revisions`, `messages`, `subscriptions`, `published_messages`, `message_signals`, `routing` | The Logical Layer. `messages` has a row for each message of each LRU that publishes it, and `published_messages` adds its name and content. `subscriptions` has a row for each receiver, and `routing` one for each message and device, publishers too |
+| `signals`, `subsystems`, `definition_revisions`, `interface_revisions`, `messages`, `subscriptions`, `published_messages`, `message_signals`, `routing` | The Logical Layer. `messages` has a row for each message of each LRU that publishes it, and `published_messages` adds its name and content. `subscriptions` has a row for each receiver, and `routing` one for each message and LRU, publishers too |
 | `devices`, `device_types`, `ports`, `buses`, `bus_types`, `realizations`, `frames`, `frame_fields`, `discrete_links`, `connectors`, `connector_types` | The Physical Layer |
 | `software_mappings`, `sampling_methods` | Software variables, and the project's own sampling methods |
 | `history`, `baselines`, `dispositions`, `approval_records` | Commits, releases, accepted warnings, approvals |
@@ -131,7 +131,7 @@ In `definition_revisions` and `interface_revisions`, `data` holds the revision u
 
 In each table, `data` is the whole record, in the form that [the data format](data-format.md) describes. The columns after it are read out of `data` by the database, for the fields that are asked for most. Any other field can be read with `data ->> 'fieldName'`.
 
-Records refer to a device or a bus by its ID, such as `ICD-DEV-0004`, so that its name can change. `devices` and `buses` have both, and their `code`, which is what requirement IDs call them. How those IDs are made is the value `requirementIds` in `project_parts`. Of the views, `routing` has `device_name` beside `device`, `frames` has `bus_name` beside `bus`, and `ports` has both. A project that nobody has saved since the tables were updated still refers by name: the columns that end in `_name` are right for it too, but in `devices` its name is in `id`.
+Records refer to an LRU or a bus by its ID, such as `ICD-DEV-0004`, so that its name can change. `devices` and `buses` have both, and their `code`, which is what requirement IDs call them. How those IDs are made is the value `requirementIds` in `project_parts`. Of the views, `routing` has `device_name` beside `device`, `frames` has `bus_name` beside `bus`, and `ports` has both. A project that nobody has saved since the tables were updated still refers by name: the columns that end in `_name` are right for it too, but in `devices` its name is in `id`.
 
 Which signals reach FCC-A, on which bus, and how often:
 

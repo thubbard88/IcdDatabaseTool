@@ -146,7 +146,7 @@ export function Connectors({ param }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Connectors and pinout" lede="Give each device its connectors, choose a type from the library, then select a pin on the face to define it." />
+      <PageHead title="Connectors and pinout" lede="Give each LRU its connectors, choose a type from the library, then select a pin on the face to define it." />
 
       {lost && !project.devices.some((d) => d.id === lost) && <p className="callout warn" role="status">{lost} is not an LRU in this project.{dev && ` ${dev} is shown.`}</p>}
       <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={dev} onChange={pickDevice} />

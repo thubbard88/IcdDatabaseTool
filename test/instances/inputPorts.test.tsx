@@ -264,7 +264,7 @@ describe('random projects', () => {
 });
 
 describe('the page of the LRU', () => {
-  const page = (p: Project) => render(<Installation view={{ design: design(p), project: p, run: () => { throw new Error('Nothing is changed here.'); } }} project={p} device={idOf(p, 'FCC-1')} />);
+  const page = (p: Project) => render(<Installation view={{ design: design(p), project: p, release: () => {}, run: () => { throw new Error('Nothing is changed here.'); } }} project={p} device={idOf(p, 'FCC-1')} />);
   const row = () => within(screen.getByRole('table', { name: 'Needs' })).getByRole('row', { name: /Air data 2/ });
   it('says Not delivered under Needs, and Delivered after the wiring', () => {
     const { unmount } = page(reading());

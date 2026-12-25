@@ -92,7 +92,7 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
           It needs exactly one publisher. Set the others to None on Routing, under Edit: {pubs.map((d, i) => <Fragment key={d}>{i > 0 && ', '}<Go to="routing" target={{ message: m.id, device: d }}>{d}</Go></Fragment>)}.
         </p>
       )}
-      <Part title="Realizations">
+      <Part title="Buses it is on">
         {real.length ? <Lines items={real.map((r) => {
           const to = receiversOf(project, r);
           return (
@@ -102,7 +102,7 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
           );
         })} /> : <p className="muted">Not assigned to any bus yet.</p>}
       </Part>
-      <Part title="Subscribers">
+      <Part title="Receivers">
         {subs.length ? (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {subs.map((d) => (
@@ -112,7 +112,7 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
               </li>
             ))}
           </ul>
-        ) : <p className="muted">No LRU subscribes.</p>}
+        ) : <p className="muted">No LRU is a receiver of it.</p>}
       </Part>
     </>
   );
@@ -156,7 +156,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
     <Part title="Not defined">
       {plain && <p className="muted">This does not stand in the way, and defining it does not deliver the message.</p>}
       <Lines items={e.unknown} />
-      <div className="row" style={{ marginTop: 4 }}>{[...new Set([...e.publishers, receiver])].map((d) => <Go key={d} to="devices" param={d}>Define {d}</Go>)}</div>
+      <div className="row" style={{ marginTop: 4 }}>{[...new Set([...e.publishers, receiver])].map((d) => <Go key={d} to="devices" param={d}>Open the ports of {d}</Go>)}</div>
     </Part>
   );
   return (
@@ -166,7 +166,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
       <p className="secondary" style={{ ...small, margin: '8px 0' }}>{plain ? 'Nothing delivers it yet.' : STATUS_MEANING[e.status]}</p>
       <KeyValue rows={[
         ['Publisher', e.publishers.length ? list(e.publishers) : 'None chosen'],
-        ['Subscriber', receiver],
+        ['Receiver', receiver],
         ['Required rate', need.rateHz ? `${need.rateHz} Hz` : 'None stated'],
         ['Shortest specified delay', need.latencyMs !== undefined ? `${need.latencyMs} ms` : 'None stated'],
         ...(need.endToEndMs !== undefined ? [['Tightest end-to-end limit', `${need.endToEndMs} ms`] as [string, string]] : []),
@@ -253,7 +253,7 @@ function ConnectionPreview({ connection: c, editable, locked, apply, onDone }: {
   return (
     <div className="callout" role="group" aria-label="Preview of the connection" style={{ marginTop: 8 }}>
       <Lines items={[
-        ...(c.newBus ? [`New bus ${c.bus}, ${c.newBus.protocol}${c.newBus.bitRate ? ` at ${rateText(c.newBus.bitRate)}` : ''}, as a draft.`] : []),
+        ...(c.newBus ? [`New bus ${c.bus}, ${c.newBus.protocol}${c.newBus.bitRate ? ` at ${rateText(c.newBus.bitRate)}` : ''}, marked provisional.`] : []),
         ...wiring.map((x) => `${portLabel(x)} is wired to ${c.bus}.`),
         ...(preview.assignment?.realizations.map((r) => `${r.realization.id} is added on ${c.bus} with ${plural(r.frames.length, 'frame')}. Bus load goes from ${r.load.beforeText} to ${r.load.afterText}.`) ?? []),
       ]} />

@@ -38,9 +38,9 @@ icd-workbench validate <folder> [--baseline <label>]
 icd-workbench timing <folder> [--baseline <label>]
 ```
 
-`validate` runs every check, as the Checks screen does. `timing` lists the delay of every signal to every LRU that subscribes to it.
+`validate` runs every check, as the Checks screen does. `timing` lists the delay of every signal to each of its receivers.
 
-A **critical path** is the way of a signal that has an end-to-end limit to one LRU. Both commands give each a verdict, as Health does: `Verified`, `Failed`, `Estimated`, `Unassessed`. A path without a limit is `N/A`. A signal with a limit in a message that no LRU subscribes to is `Unassessed`.
+A **critical path** is the way of a signal that has an end-to-end limit to one LRU. Both commands give each a verdict, as Health does: `Verified`, `Failed`, `Estimated`, `Unassessed`. A path without a limit is `N/A`. A signal with a limit in a message that has no receiver is `Unassessed`.
 
 A baseline is checked with the warnings that were accepted when it was released.
 
@@ -61,7 +61,7 @@ icd-workbench impact <folder> [--from <label>] [--to <label>] [--against <folder
 
 `impact` says which LRUs, software and requirements the changes reach.
 
-Records are matched by their permanent IDs. A folder that was last saved by version 0.0.18 or earlier may have no permanent IDs for devices. They are then given in the order of the list each time it is read, so save both folders with a current version before you compare them.
+Records are matched by their permanent IDs. A folder that was last saved by version 0.0.18 or earlier may have no permanent IDs for LRUs. They are then given in the order of the list each time it is read, so save both folders with a current version before you compare them.
 
 ### Check that records were only added
 
@@ -80,7 +80,7 @@ A commit, a release and a released revision stay as they are for good. This comp
 | `release-altered` | Error | A new release does not hold what its checksum says |
 | `release-label-reused` | Error | A new release has a label that is there already |
 | `revision-removed`, `revision-changed` | Error | A released revision of a message definition or an interface is gone, is not released any more, or differs in any field |
-| `old-name-changed` | Error | A device or bus in commits and releases of data format 1 now means another one |
+| `old-name-changed` | Error | An LRU or bus in commits and releases of data format 1 now means another one |
 | `approval-removed`, `approval-changed` | Warning | An approval that was recorded is gone or different |
 
 What it allows:
@@ -239,7 +239,7 @@ This works for releases exported with a version that writes the source commit. A
 
 ### Keys
 
-Every result has a `key`. It is made of the rule and the permanent IDs of the records, and does not change with a rename, a reworded text or another order in the files. Devices and buses are written as in `project.json`, for example `lone-device:{ICD-BUS-0004}`. This is the same key that an accepted warning is stored under. The keys of a few rules hold more, such as the text of a reference that leads nowhere, and the key of something not assessed ends in a checksum of its reason.
+Every result has a `key`. It is made of the rule and the permanent IDs of the records, and does not change with a rename, a reworded text or another order in the files. LRUs and buses are written as in `project.json`, for example `lone-device:{ICD-BUS-0004}`. This is the same key that an accepted warning is stored under. The keys of a few rules hold more, such as the text of a reference that leads nowhere, and the key of something not assessed ends in a checksum of its reason.
 
 Lists are in a fixed order: findings by level and then by key, everything else by key or path.
 
@@ -248,12 +248,12 @@ Lists are in a fixed order: findings by level and then by key, everything else b
 | Field | What it is |
 |---|---|
 | `findings` | Each with `key`, `rule`, `level` (`Error`, `Warning`, `Info`), `status` (`open`, `accepted`, or `reopened` when it was accepted on other evidence), `item`, `realizations`, `text`, `actual`, `expected`, and the `reason` why it was accepted |
-| `records` | In a finding: the records it is about, each with `kind` and `id`. The kind `part` is a realization, frame or channel |
+| `records` | In a finding: the records it is about, each with `kind` and `id`. The kind `part` is a message on a bus, a frame or a channel |
 | `realizations` | In a finding, and in `unassessed`: the IDs of the messages on a bus that `item` names, such as `ICD-PHY-0302` for `AirData_Status on A429-TX3`. Empty when `item` names something else. Go by these or by `key`, since names can change |
 | `unassessed` | What could not be judged or rests on an estimate: `key`, `item`, `realizations`, `text`, and the `screen` where it is fixed |
 | `passing` | Rules with nothing to report |
 | `assumptions` | What the load and timing figures take for granted |
-| `paths` | Critical paths, and in `timing` all of them: `key`, `message`, `signal` and `receiver` with `id` and `name`, `critical`, `limitMs`, `state`, `verdict`, `reasons`, `routes`. `receiver` is null when nobody subscribes |
+| `paths` | Critical paths, and in `timing` all of them: `key`, `message`, `signal` and `receiver` with `id` and `name`, `critical`, `limitMs`, `state`, `verdict`, `reasons`, `routes`. `receiver` is null when there is none |
 | `routes` | Each way over a `bus`: `realization`, `frame` or `channel`, `state`. When it was timed also `delayMs`, `complete`, `marginMs`, and in words `delay` and `margin`. While `complete` is false, `delayMs` is only the part that is known, or null when there is no limit to it |
 | `summary` | `errors`, `warnings`, `accepted`, `reopened`, `unassessed`, and `paths` by verdict. In `timing`, `withoutLimit` counts the paths that have no limit |
 

@@ -255,7 +255,7 @@ describe('an older project', () => {
       'lone-device:RS422-M1', 'ports-without-pins:all', 'rate-faster:ICD-PHY-0301',
       'routing-no-subscriber:ICD-MSG-0170', 'routing-undelivered:ICD-MSG-0150/EICAS', 'unmapped:FCC-A', 'not-carried:ICD-PHY-0302',
     ].sort());
-    expect(findings.find((f) => f.id === 'routing-undelivered:ICD-MSG-0150/EICAS')!.text).toBe('EICAS subscribes but is on no bus that carries this message.');
+    expect(findings.find((f) => f.id === 'routing-undelivered:ICD-MSG-0150/EICAS')!.text).toBe('EICAS is a receiver of it, but is on no bus that carries this message.');
     for (const i of routingIssues(p)) expect(i.level === 'Error').toBe(i.kind === 'undelivered');
     const e = evaluateRoute(p, MSG, 'FCC-A');
     expect(e).toMatchObject({ status: 'Realized', confirmed: false });

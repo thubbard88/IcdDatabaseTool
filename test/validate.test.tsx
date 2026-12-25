@@ -67,7 +67,7 @@ describe('references', () => {
       return q;
     })()));
     const text = runChecks(p).findings.map((f) => `${f.level} ${f.item} ${f.text}`).join('\n');
-    for (const x of [/signal NO-SIGNAL, which does not exist/, /subsystem NO-SUBSYSTEM/, /bus NO-BUS/, /message NO-MESSAGE/, /rate of 0 Hz/, /rate of -1 Hz/, /device NO-DEVICE/]) expect(text).toMatch(x);
+    for (const x of [/signal NO-SIGNAL, which does not exist/, /subsystem NO-SUBSYSTEM/, /bus NO-BUS/, /message NO-MESSAGE/, /rate of 0 Hz/, /rate of -1 Hz/, /LRU NO-DEVICE/]) expect(text).toMatch(x);
     for (const s of SCREENS) {
       window.location.hash = `#/${s.id}`;
       expect(() => render(<ProjectProvider initial={p}><Shell /></ProjectProvider>), s.id).not.toThrow();

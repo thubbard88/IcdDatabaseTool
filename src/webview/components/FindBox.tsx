@@ -44,7 +44,7 @@ export function FindBox() {
     <div className="find" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       <input
         ref={box} type="search" role="combobox" aria-label="Find anything" aria-expanded={shows} aria-controls={`${id}l`} aria-autocomplete="list" aria-activedescendant={shows && rows.length ? `${id}${on}` : undefined}
-        placeholder="Find a name or ID" title="Name or ID of a signal, message, device, bus, frame, requirement or software variable" autoComplete="off" spellCheck={false}
+        placeholder="Find a name or ID" title="Name or ID of a signal, message, LRU, bus, frame, requirement or software variable" autoComplete="off" spellCheck={false}
         value={text} onChange={(e) => { setText(e.target.value); setAt(0); setOpen(true); }} onKeyDown={onKey} onFocus={() => setOpen(true)}
       />
       <div className="find-list" hidden={!shows}>
@@ -58,7 +58,7 @@ export function FindBox() {
           ))}
         </ul>
         <p role="status" className="muted">
-          {!found ? '' : !rows.length ? `Nothing matches “${asked.trim()}”. Try part of a name, an ID, or the device, bus or message it belongs to.`
+          {!found ? '' : !rows.length ? `Nothing matches “${asked.trim()}”. Try part of a name, an ID, or the LRU, bus or message it belongs to.`
             : found.partial ? 'Add the number or name of a signal to find its generated requirements.'
             : found.total > rows.length ? `${rows.length} of ${found.total} shown, type to narrow.` : `${rows.length} found.`}
         </p>

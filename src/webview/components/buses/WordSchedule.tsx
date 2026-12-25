@@ -165,7 +165,7 @@ function WordDetail({ bus, schedule: s, row: r, onClose }: { bus: Bus; schedule:
         <div><dt>Rate</dt><dd>{r.rateHz ? `${round(r.rateHz)} Hz, every ${round(1000 / r.rateHz)} ms` : <None>No valid rate</None>}</dd></div>
         <div><dt>Bus load</dt><dd>{r.pct !== undefined ? pct(r.pct) : <None>{r.gap}</None>}</dd></div>
         <div><dt>Logical message</dt><dd><Go to="messages" param={r.message.id}>{calledWithSource(p, r.message)}</Go></dd></div>
-        <div><dt>Realization</dt><dd className="mono">{r.realization.id}, {r.frame.id}</dd></div>
+        <div><dt>IDs</dt><dd className="mono">{r.realization.id}, {r.frame.id}</dd></div>
       </dl>
       {!layout && <p className="callout warn">No bit layout is defined for this {rule.unit}. The places below are the usual ones of {bus.protocol} and are not taken from this ICD.</p>}
       <div className="scroll-x" tabIndex={0} role="region" aria-label={`Bits of ${title}`}>
