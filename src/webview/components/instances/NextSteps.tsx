@@ -5,7 +5,7 @@ import { Go } from '../../lib/router';
 import { list } from '../../lib/routing';
 import './instances.css';
 
-const Open = ({ of, revision: r }: { of: Behind; revision: InterfaceRevision }) => <Go to="devices" target={{ interface: of.owner.id, revision: r.id }}>{r.name} {r.label}</Go>;
+const Open = ({ of, revision: r }: { of: Behind; revision: InterfaceRevision }) => <Go to="descriptions" target={{ interface: of.owner.id, revision: r.id }}>{r.name} {r.label}</Go>;
 
 /** What a new revision of a message still needs before LRUs send it, receivers first. Each step goes once it is done. */
 export function NextSteps({ design, revision: r, onGuide }: { design: InstanceDesign; revision: DefinitionRevision; /** Starts the workflow that does them all. */ onGuide?: () => void }) {

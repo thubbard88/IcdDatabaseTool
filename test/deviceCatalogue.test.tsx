@@ -161,13 +161,10 @@ describe('the LRUs screen', () => {
     expect(heading()).toBe('FCC-A');
   });
 
-  it('has the LRU types on the catalogue, and defines one from an LRU', () => {
+  it('leads to the descriptions, and defines a type from an LRU', () => {
     open('#/devices');
-    expect(screen.queryByRole('table', { name: 'LRU types' })).toBeNull();
-    press('LRU types');
-    expect(within(screen.getByRole('table', { name: 'LRU types' })).getByText('FCC-A and FCC-B')).toBeTruthy();
-    press('Edit Flight computer');
-    expect(screen.getByRole('form', { name: 'Edit Flight computer' })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'LRU descriptions' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('LRU description');
     go('#/devices/DCU');
     press('Define a type from these ports');
     expect(screen.getByRole('form', { name: 'New LRU type' })).toBeTruthy();

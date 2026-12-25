@@ -230,7 +230,7 @@ function Done() {
       {working.length > 0 && (
         <Panel title="Release comes later">
           <p>Nothing was released. When all is well in Checks, release the revisions of the interfaces. That releases the message as well, and is final.</p>
-          <div className="row as-gap">{working.map(({ owner: x, revision: y }) => <button key={y.id} type="button" className="btn" onClick={() => open(() => navigate('devices', undefined, { interface: x.id, revision: y.id }))}>Open {y.name} {y.label}</button>)}</div>
+          <div className="row as-gap">{working.map(({ owner: x, revision: y }) => <button key={y.id} type="button" className="btn" onClick={() => open(() => navigate('descriptions', undefined, { interface: x.id, revision: y.id }))}>Open {y.name} {y.label}</button>)}</div>
         </Panel>
       )}
     </Applied>

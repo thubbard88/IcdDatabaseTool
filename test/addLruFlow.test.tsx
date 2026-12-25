@@ -122,7 +122,7 @@ describe('from LRUs', () => {
     expect(title()).toBe('Name the LRU and its hardware');
     type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('Hardware it is', FCC.id); next();
     press('Change the type itself');
-    expect(parseHash(window.location.hash)).toEqual({ screen: 'devices', target: { type: FCC.id } });
+    expect(parseHash(window.location.hash)).toEqual({ screen: 'descriptions', target: { type: FCC.id } });
     expect(screen.getByRole('form', { name: `Edit ${FCC.name}` })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'LRU draft' }).textContent).toMatch(/Adding an LRU: FCC-C/);
     act(() => now.update((p) => saveType(p, { ...FCC, ports: [...FCC.ports, { id: 'CAN3', protocol: 'CAN' }] })));

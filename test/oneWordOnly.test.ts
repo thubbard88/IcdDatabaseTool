@@ -43,9 +43,14 @@ const SHEET = 'Names the sheet Transmissions of the spreadsheet, which is the fi
 const EVIDENCE = 'The words an accepted warning was accepted on. New words would reopen it.';
 const DRAFT = 'A guided flow that is not applied is a draft.';
 const KEY = 'A key that a kept draft holds. It is shown with "LRU".';
+const SCREEN = 'The name of the screen Analysis › End to end (issue 307), which follows a path. It is not the completeness of a signal.';
 
 /** Single texts: the word, the file ('' for any), the whole or a part of the text, and why it stays. */
 const KEPT: [word: string, file: string, part: string | RegExp, why: string][] = [
+  ['End to end', 'src/webview/lib/screens.ts', 'End to end', SCREEN],
+  ['End to end', 'src/webview/screens/EndToEnd.tsx', 'End to end', SCREEN],
+  ['End to end', 'src/webview/components/endToEnd/Mend.tsx', 'End to end', SCREEN],
+  ['End to end', 'src/webview/components/endToEnd/Delay.tsx', 'End to end', 'The row that is the whole delay of the path, on that screen.'],
   ['transmission', '', 'transmission time', DELAY],
   ['transmission', '', 'Transmission Time', DELAY],
   ['transmission', '', 'Bus access + transmission', DELAY],

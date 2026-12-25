@@ -46,7 +46,7 @@ export interface Extras { pinned?: Ref[]; recent?: Ref[]; findings?: FindingInde
 
 const ICON: Record<ScreenId, string> = {
   philosophy: 'book', descriptions: 'note', signals: 'symbol-variable', messages: 'mail', routing: 'table', devices: 'server', buses: 'git-commit', discretes: 'symbol-boolean', analog: 'pulse',
-  connectors: 'plug', topology: 'type-hierarchy', health: 'heart', checks: 'checklist', timing: 'watch', software: 'symbol-field', requirements: 'list-ordered', code: 'code',
+  connectors: 'plug', topology: 'type-hierarchy', health: 'heart', checks: 'checklist', endtoend: 'arrow-both', timing: 'watch', software: 'symbol-field', requirements: 'list-ordered', code: 'code',
   changes: 'diff', baselines: 'tag',
 };
 
@@ -106,7 +106,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
     id: 'screens', label: 'Screens', tooltip: 'Screens', expanded: true,
     children: () => items('screens', [screenDraft(ABOUT), ...GROUPS.map((g): Draft => ({
       key: `group:${g.id}`, label: g.label, icon: 'folder', expanded: true,
-      kids: () => [...g.screens.map(screenDraft), ...(g.parts ?? []).map((x): Draft => ({ key: x.show, label: x.label, icon: ICON[x.screen], open: { screen: x.screen, target: { show: x.show } } }))],
+      kids: () => g.screens.map(screenDraft),
     }))]),
   };
   if (!p) return [screens, { id: 'unreadable', label: 'The data could not be read', tooltip: 'The data could not be read. Open the workbench to see why.', description: 'Open the workbench to see why', icon: 'warning', open: { screen: 'checks' } }];
@@ -249,7 +249,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
 
   /** A definition or an interface, with its revisions under it, and under each what it holds and who uses it. */
   function revisedDraft<R extends DefinitionRevision | InterfaceRevision>(x: Revised<R>, kind: 'definition' | 'interface', uses: (r: R) => string, under: (r: R) => Draft[]): Draft {
-    const open = (revision?: string) => ({ screen: kind === 'definition' ? 'messages' : 'devices', target: { [kind]: x.id, ...(revision ? { revision } : {}) } });
+    const open = (revision?: string) => ({ screen: kind === 'definition' ? 'messages' : 'descriptions', target: { [kind]: x.id, ...(revision ? { revision } : {}) } });
     const name = x.revisions.length ? revisionIn(x).name : x.id;
     return {
       key: `${kind === 'definition' ? 'def' : 'ifc'}:${x.id}`, label: name, description: x.id, icon: kind === 'definition' ? 'symbol-structure' : 'symbol-interface', open: open(), ref: { kind, id: x.id },
@@ -265,7 +265,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
       const d = owner && revisionIn(owner, o.definition);
       return { key: `out:${o.id}`, label: d ? `${d.name} ${d.label}` : o.definition, description: o.required ? 'sends' : 'sends · optional', icon: 'arrow-up', open: { screen: 'messages', target: { ...(owner ? { definition: owner.id } : {}), revision: o.definition } } };
     }),
-    ...r.inputs.map((i): Draft => ({ key: `in:${i.id}`, label: i.name, description: i.required ? 'needs' : 'needs · optional', icon: 'arrow-down', open: { screen: 'devices', target: { interface: x.id, revision: r.id } } })),
+    ...r.inputs.map((i): Draft => ({ key: `in:${i.id}`, label: i.name, description: i.required ? 'needs' : 'needs · optional', icon: 'arrow-down', open: { screen: 'descriptions', target: { interface: x.id, revision: r.id, tab: 'needs' } } })),
     ...pinnedTo(r.id).map(deviceDraft),
   ]);
 

@@ -16,7 +16,7 @@ export function Pinned({ design, device }: { design: InstanceDesign; /** Install
     <div className="pinned">
       <p>
         Installed LRU of <strong>{own.name}, revision {own.label}</strong>{type && <span className="muted"> · {[type.name, type.partNumber].filter(Boolean).join(', ')}</span>}.{' '}
-        <Go to="devices" target={{ interface: owner.id, revision: own.id }}>View description</Go>
+        <Go to="descriptions" target={{ interface: owner.id, revision: own.id }}>View description</Go>
       </p>
       <p>{shared.length ? `${list(shared)} ${shared.length === 1 ? 'shares' : 'share'} this revision.` : 'No other installed LRU shares this revision.'}</p>
       <p className="muted">

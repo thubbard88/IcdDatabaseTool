@@ -15,23 +15,23 @@ const open = (hash: string) => { window.location.hash = hash; render(<ProjectPro
 const nav = (name: string) => within(screen.getByRole('navigation', { name }));
 const links = (name: string) => nav(name).getAllByRole('link').map((x) => x.textContent);
 const heading = () => screen.getAllByRole('heading', { level: 1 })[0].textContent;
-const namesOf = (g: (typeof GROUPS)[number]) => [...g.screens, ...(g.parts ?? [])].map((x) => x.label);
+const namesOf = (g: (typeof GROUPS)[number]) => g.screens.map((x) => x.label);
 
 describe('the one list of screens', () => {
   it('is the six workspaces, each with its screens', () => {
     expect(GROUPS.map((g) => [g.label, namesOf(g)])).toEqual([
-      ['Descriptions', ['LRU descriptions', 'LRU types', 'Interfaces']],
+      ['Descriptions', ['LRU descriptions']],
       ['Aircraft', ['Installed LRUs', 'Connections', 'Discretes', 'Analog I/O', 'Topology']],
       ['Catalogue', ['Signals', 'Messages', 'Routing']],
-      ['Analysis', ['Health', 'Checks', 'Timing']],
+      ['Analysis', ['End to end', 'Health', 'Checks', 'Timing']],
       ['Software', ['Signal bindings', 'Requirements', 'Code']],
       ['Release', ['Changes', 'Baselines']],
     ]);
   });
 
   it('holds every screen once', () => {
-    expect(new Set(SCREENS.map((s) => s.id)).size).toBe(19);
-    expect(SCREENS).toHaveLength(19);
+    expect(new Set(SCREENS.map((s) => s.id)).size).toBe(20);
+    expect(SCREENS).toHaveLength(20);
   });
 
   it('gives the bar its groups, order and names', () => {
@@ -85,17 +85,6 @@ describe('the bar', () => {
       expect(counts.getByRole('link', { name: `Health: ${failed} failed` })).toBeTruthy();
       cleanup();
     }
-  });
-
-  it('leads to Interfaces and LRU types by name', () => {
-    open('#/buses');
-    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Descriptions' }));
-    fireEvent.click(nav('Screens').getByRole('link', { name: 'LRU types' }));
-    expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('LRU types');
-    expect(screen.getByRole('button', { name: 'LRU types' }).getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(nav('Screens').getByRole('link', { name: 'Interfaces' }));
-    expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Interfaces');
-    expect(screen.getByRole('button', { name: 'Interfaces' }).getAttribute('aria-expanded')).toBe('true');
   });
 
   it('begins with a link past the bars, which leaves the address alone', () => {

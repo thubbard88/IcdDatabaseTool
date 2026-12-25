@@ -23,10 +23,10 @@ The bar has six workspaces. The one that is open shows its screens in the row be
 
 | Workspace | Screens | For |
 |---|---|---|
-| **Descriptions** | LRU descriptions, LRU types, Interfaces | What LRUs of one kind are, send and need |
+| **Descriptions** | LRU descriptions | What LRUs of one kind are, send and need: ports, words and frames, signals, inputs and revisions |
 | **Aircraft** | Installed LRUs, Connections, Discretes, Analog I/O, Topology | What is installed and wired |
 | **Catalogue** | Signals, Messages, Routing | What the system needs |
-| **Analysis** | Health, Checks, Timing | What does not add up |
+| **Analysis** | End to end, Health, Checks, Timing | What does not add up |
 | **Software** | Signal bindings, Requirements, Code | What the software teams work from |
 | **Release** | Changes, Baselines | Review, commit and freeze a version |
 
