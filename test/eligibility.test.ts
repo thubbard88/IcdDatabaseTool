@@ -200,6 +200,7 @@ describe('available to a receiver', () => {
   });
   it('gives an incomplete definition with what is missing and where', () => {
     const p = withSignal(unsubscribed(installed()), CAS, { resolution: undefined });
+    expect(paths(p)).toMatchObject({ available: false, paths: [] });
     const [reason] = paths(p).reasons;
     expect(reason).toMatchObject({ kind: 'incomplete', at: { screen: 'signals', param: CAS, target: { field: 'resolution' } } });
     expect(reason.text).toBe('Logical: [Calibrated Airspeed] has no resolution.');
@@ -207,6 +208,7 @@ describe('available to a receiver', () => {
   it('needs a connection', () => {
     const p = unsubscribed(installed());
     const q = { ...p, devices: p.devices.map((d) => (d.id === 'FCC-A' ? { ...d, ports: d.ports.map((x) => ({ ...x, bus: '' })) } : d)) };
+    expect(paths(q).available).toBe(false);
     expect(paths(q).reasons).toMatchObject([{ kind: 'connection', at: { screen: 'buses', param: 'A429-TX3' } }]);
     expect(paths({ ...p, realizations: [] }).reasons.map((x) => x.kind)).toContain('connection');
     expect(availability({ ...p, roles: {} }, 'FCC-A', air(p)).reasons).toMatchObject([{ kind: 'connection', at: { screen: 'routing' } }]);
