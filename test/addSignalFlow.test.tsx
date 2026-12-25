@@ -140,6 +140,8 @@ describe('hardware that is missing', () => {
     next();
     expect(title()).toBe('Check the physical route');
     expect(screen.getByText('One thing to mend')).toBeTruthy();
+    // One main button: what mends a route is beside it, not instead of it (#297).
+    expect([...document.querySelectorAll('main .btn.primary')].map((b) => b.textContent)).toEqual(['Continue']);
 
     fireEvent.click(route('FCC-B').getByRole('button', { name: 'Choose a connection' }));
     press('Back without staging');
