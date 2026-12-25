@@ -3,7 +3,7 @@ import type { PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { keptToShow, received } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
-import { historyProblems } from '../webview/lib/commits';
+import { checkedHistory, historyWaits, stepHistory } from '../webview/lib/checks';
 import { diff } from '../webview/lib/diff';
 import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
@@ -83,6 +83,8 @@ interface Session {
   trouble?: { offline: boolean; message: string };
   /** What was last said about its commit history, so that it is not repeated on every reload. */
   warned?: string;
+  /** What was last read, and is being held against its history. */
+  doubted?: Stored;
   /** The latest that was read, while a question about kept edits is open and nothing is shown yet. */
   first?: Stored;
   /** A picture is shown, and what is stored has not been read yet. Settles when that is done, or failed. */
@@ -191,7 +193,19 @@ export class SessionHost {
   /** Says what there is to say about what was read. */
   private remark(s: Session, stored: Stored | undefined) {
     if (stored?.warning) this.ui.error(stored.warning);
-    const doubt = stored ? historyProblems(stored.project).map((x) => x.text).join(' ') : '';
+    s.doubted = stored;
+    this.doubt(s, stored);
+  }
+
+  /** Whether the history explains the design. A long one is gone through in parts, so that the window can do other things in between. */
+  private doubt(s: Session, stored: Stored | undefined) {
+    if (stored && historyWaits(stored.project)) {
+      stepHistory(stored.project);
+      // Not for one that was closed, or read again since.
+      setTimeout(() => { if (this.active === s && s.doubted === stored) this.doubt(s, stored); });
+      return;
+    }
+    const doubt = stored ? checkedHistory(stored.project).map((x) => x.text).join(' ') : '';
     if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
     s.warned = doubt;
   }

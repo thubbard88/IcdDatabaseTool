@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { named } from '../storage/names';
+import { historyWaits, stepHistory } from '../webview/lib/checks';
 import type { Project } from '../webview/model/types';
 import { countText, indexFindings, keyOf, type FindingIndex, type Ref } from './explorerFindings';
 import { EMPTY, clearRecent, pin, touch, unpin, type Memory } from './explorerMemory';
@@ -98,9 +99,14 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
   private later(project: Project): void {
     if (this.checked?.project === project || this.scheduled?.project === project) return;
     if (this.scheduled) clearTimeout(this.scheduled.timer);
-    const timer = setTimeout(() => {
-      this.scheduled = undefined;
+    const work = () => {
       try {
+        if (historyWaits(project)) {
+          stepHistory(project);
+          this.scheduled = { project, timer: setTimeout(work) };
+          return;
+        }
+        this.scheduled = undefined;
         const index = this.check(project);
         this.checked = { project, index };
         const total = index.total.errors + index.total.warnings;
@@ -109,9 +115,10 @@ export class Sidebar implements vscode.TreeDataProvider<Node>, vscode.FileDecora
         this.decorated.fire(undefined);
       } catch {
         // The checks are an addition: a project they cannot read still shows its tree.
+        this.scheduled = undefined;
       }
-    }, AFTER_MS);
-    this.scheduled = { project, timer };
+    };
+    this.scheduled = { project, timer: setTimeout(work, AFTER_MS) };
   }
 
   getParent(node: Node): Node | undefined {
