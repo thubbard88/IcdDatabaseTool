@@ -304,9 +304,10 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
 
   private async publish(c: Connection, own: Content, base: string, unknown: Content | undefined, upgrade: boolean): Promise<{ revision: string; stamp: string; extras: Content }> {
     await needTables(c);
-    if (upgrade) await addSteps(c);
     // Locks the project, so that of two saves at once the second waits, and then finds itself overtaken.
     const held = await read(c, this.name, 'for update');
+    // After the project is locked: the new table locks out writers of every project, and one that had this row would wait for it in a circle.
+    if (upgrade) await addSteps(c);
     const extras = unknown ?? (held ? unknownIn(held.content) : this.extras);
     let target: Content = { ...plain(extras), ...own };
     // What is stored in a newer format is not part of what was read, and is not written.

@@ -11,13 +11,13 @@ import { NEW_TABLE, setUpTables, tablesReady, type Connection } from '../src/sto
 import { SCHEMA, STEPS } from '../src/storage/postgresTables';
 import { ConflictError, EMPTY } from '../src/storage/repository';
 import { integrationChecksum } from '../src/webview/lib/bindings/data';
-import { changeBinding } from '../src/webview/lib/bindings/edit';
+import { addBinding, addTarget, changeBinding } from '../src/webview/lib/bindings/edit';
 import { pendingChanges } from '../src/webview/lib/changes';
 import { mergeProjects } from '../src/webview/lib/commits';
 import { conflictId } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
-import { made, withIntegration } from './integrationFixture';
-import { servers, type Server } from './postgresServer';
+import { lru, made, seeded, withIntegration } from './integrationFixture';
+import { hasReal, real, servers, type Server } from './postgresServer';
 import { checked, jsonRepository, postgresRepository } from './present';
 
 /** Targets, signal bindings and configurations in a database: step 5 of docs/design/signal-bindings.md. */
@@ -206,4 +206,78 @@ describe.each(servers)('integration data in a database, on %s', (_name, start) =
     expect(await format()).toBe(3);
     expect((await open('old').load())!.revision).toBe(first);
   });
+});
+
+/** Two transactions at one time, which the embedded engine cannot show. */
+describe.skipIf(!hasReal)('a database of form 3 that two people save to at the same moment', () => {
+  const ROUNDS = 10;
+  let server: Server;
+  let c: Connection;
+  const base = sampleProject();
+  const open = (name: string) => checked(postgresRepository(name, { connect: () => server.connect(), user: 'me' }));
+  /** A target of one's own, and a first binding in it. */
+  const bound = (p: Project, key: string, start: number) => {
+    const n = seeded(start);
+    const target = made(addTarget(p, { key, name: key, kind: 'software', names: 'target' }, n));
+    return made(addBinding(target.project, { target: target.id, device: lru(p, 0), signalId: p.signals[0].id, path: `${key}_CAS` }, n)).project;
+  };
+  const form3 = async () => {
+    await c.query(`drop schema if exists ${SCHEMA} cascade`);
+    for (const step of STEPS.slice(0, 3)) await c.query(step);
+  };
+  const upgradedOnce = async () => {
+    expect(await server.sql(`select format from ${SCHEMA}.meta`)).toEqual([{ format: 4 }]);
+    expect(await server.sql(`select count(*)::int as tables from pg_tables where schemaname = '${SCHEMA}' and tablename = 'integration_records'`)).toEqual([{ tables: 1 }]);
+  };
+  /** Saves both at once, each on the version it loaded. Whoever is turned away combines and saves again, as the workbench does. Gives how many were. */
+  const race = async (saves: { name: string; change: (p: Project) => Project }[]) => {
+    const ready = await Promise.all(saves.map(async ({ name, change }) => {
+      const r = open(name);
+      const stored = (await r.load())!;
+      return { r, stored, mine: change(stored.project) };
+    }));
+    const results = await Promise.allSettled(ready.map((x) => x.r.save(x.mine, x.stored.revision)));
+    let turned = 0;
+    for (const [i, result] of results.entries()) {
+      if (result.status === 'fulfilled') continue;
+      expect(result.reason).toBeInstanceOf(ConflictError);
+      turned += 1;
+      const { stored: theirs } = result.reason as ConflictError<Project>;
+      const merged = mergeProjects(ready[i].stored.project, ready[i].mine, theirs!.project);
+      expect(merged.conflicts).toEqual([]);
+      await ready[i].r.save(merged.merged, theirs!.revision);
+    }
+    return turned;
+  };
+  const paths = async (name: string) => (await open(name).load())!.project.signalBindings?.map((b) => b.path).sort();
+
+  beforeAll(async () => { server = await real(); c = await server.connect(); }, 60_000);
+  afterAll(async () => { c?.close(); await server?.stop(); });
+
+  it('keeps both first bindings, and makes the table once', async () => {
+    for (let round = 0; round < ROUNDS; round++) {
+      await form3();
+      await open('p').save(base, EMPTY);
+      const turned = await race([{ name: 'p', change: (p) => bound(p, 'ann', 100) }, { name: 'p', change: (p) => bound(p, 'ben', 5000) }]);
+      expect(turned, `round ${round}`).toBeLessThanOrEqual(1);
+      expect(await paths('p'), `round ${round}`).toEqual(['ann_CAS', 'ben_CAS']);
+      await upgradedOnce();
+    }
+  }, 120_000);
+
+  it('loses neither an ordinary edit nor the save that makes the table beside it, in one project and in two', async () => {
+    for (let round = 0; round < ROUNDS * 2; round++) {
+      await form3();
+      const other = round % 2 ? 'q' : 'p';
+      await open('p').save(base, EMPTY);
+      if (other === 'q') await open('q').save(base, EMPTY);
+      const saves = [{ name: 'p', change: (p: Project) => bound(p, 'ann', 100) }, { name: other, change: (p: Project) => ({ ...p, baselineLabel: 'edited' }) }];
+      // Each of the two is asked first in turn.
+      const turned = await race(round % 4 < 2 ? saves : [...saves].reverse());
+      expect(turned, `round ${round}`).toBeLessThanOrEqual(other === 'q' ? 0 : 1);
+      expect(await paths('p'), `round ${round}`).toEqual(['ann_CAS']);
+      expect((await open(other).load())!.project.baselineLabel, `round ${round}`).toBe('edited');
+      await upgradedOnce();
+    }
+  }, 240_000);
 });
