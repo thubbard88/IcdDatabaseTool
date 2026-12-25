@@ -13,6 +13,7 @@ import { SheetExport } from '../sheets/SheetExport';
 import { Page, PageHead, Panel } from '../ui';
 import './files.css';
 import { Way } from './Way';
+import { UntilChecked } from '../UntilChecked';
 
 /** Every way into the project and out of it, at baselines/import:export. What needs a choice first is a link to where that is made. */
 export function Files() {
@@ -101,7 +102,7 @@ function PinLists() {
   return (
     <Way title="Pin lists" detail="CSV file with every connector, for the harness team. From a baseline, so that everybody builds from the same revision." said={cannot && <div className="warn" id="export-reason">{cannot}</div>}>
       {chosen && <label className="field"><span>Baseline</span><select value={chosen.label} onChange={(e) => setLabel(e.target.value)}>{baselines.map((b) => <option key={b.label}>{b.label}</option>)}</select></label>}
-      <button type="button" className="btn" disabled={!!cannot} aria-describedby={cannot ? 'export-reason' : undefined} onClick={() => saveFile(pinFileName(chosen.label), pinCsv(chosen))}>Export pin lists</button>
+      <UntilChecked><button type="button" className="btn" disabled={!!cannot} aria-describedby={cannot ? 'export-reason' : undefined} onClick={() => saveFile(pinFileName(chosen.label), pinCsv(chosen))}>Export pin lists</button></UntilChecked>
     </Way>
   );
 }

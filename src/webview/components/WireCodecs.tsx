@@ -7,6 +7,7 @@ import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
 import { Hint } from './Hint';
 import { ChipGroup, Panel } from './ui';
+import { UntilChecked } from './UntilChecked';
 
 const label: CSSProperties = { fontSize: 13, color: 'var(--muted)' };
 
@@ -72,8 +73,8 @@ function Files({ bus }: { bus: string }) {
         <>
           <div className="row">
             <ChipGroup label="File of the codec" options={files.map((f, i) => ({ value: String(i), label: f.name }))} value={String(pick)} onChange={(v) => setPick(Number(v))} />
-            <button type="button" className="btn" onClick={() => saveFile(file.name, file.text, file.type)}>Save file</button>
-            <button type="button" className="btn" onClick={copy}>{ready ? 'Copy file' : 'Copy incomplete file'}</button>
+            <UntilChecked><button type="button" className="btn" onClick={() => saveFile(file.name, file.text, file.type)}>Save file</button></UntilChecked>
+            <UntilChecked><button type="button" className="btn" onClick={copy}>{ready ? 'Copy file' : 'Copy incomplete file'}</button></UntilChecked>
             <span role="status" style={{ fontSize: 13 }}>{said}</span>
           </div>
           {!ready && <p className="warn" style={{ fontSize: 13 }}>Not ready for integration. The files say so at the top, and do not {language === 'c' ? 'compile unless ICD_WIRE_ALLOW_INCOMPLETE is defined' : 'load unless the environment has ICD_WIRE_ALLOW_INCOMPLETE'}.</p>}

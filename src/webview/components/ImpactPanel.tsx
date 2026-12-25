@@ -7,6 +7,7 @@ import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
 import type { Project } from '../model/types';
 import { Panel } from './ui';
+import { UntilChecked } from './UntilChecked';
 
 const TONE: Record<ImpactRow['action'], string> = { Update: 'warn', Unknown: 'error', 'Read only': '', None: '' };
 const LABEL: Record<ImpactRow['action'], string> = { Update: 'Needs update', Unknown: 'Unknown', 'Read only': 'Read only', None: 'No change here' };
@@ -28,7 +29,7 @@ export function ImpactPanel({ project, items, title }: { project: Project; items
   };
   const groups = (['Publisher', 'Subscriber'] as const).map((role) => ({ role, rows: impact.rows.filter((r) => r.role === role) })).filter((g) => g.rows.length);
   return (
-    <Panel title={title} actions={<button type="button" className="btn" onClick={copy}>Copy review summary</button>}>
+    <Panel title={title} actions={<UntilChecked><button type="button" className="btn" onClick={copy}>Copy review summary</button></UntilChecked>}>
       <div className="muted" style={{ fontSize: 13 }}>
         {project.history[0] ? `Changes since ${latestLabel(project.history)}.` : 'Not committed yet.'}
         <details><summary>Checksum of what is reviewed</summary><p>It names the exact content of the working copy: <span className="mono">{candidate}</span></p></details>

@@ -5,6 +5,7 @@ import { saveBytes } from '../lib/saveFile';
 import { simulinkFiles } from '../lib/simulink/files';
 import { useProject } from '../model/store';
 import { Panel } from './ui';
+import { UntilChecked } from './UntilChecked';
 
 const WORKING = '';
 
@@ -55,7 +56,7 @@ function Choice() {
             </optgroup>
           ))}
         </select>
-        <button type="button" className={file?.ready ? 'btn primary' : 'btn'} disabled={text === undefined} onClick={() => void save()}>{file?.ready ? 'Save MATLAB file' : 'Save incomplete draft'}</button>
+        <UntilChecked><button type="button" className={file?.ready ? 'btn primary' : 'btn'} disabled={text === undefined} onClick={() => void save()}>{file?.ready ? 'Save MATLAB file' : 'Save incomplete draft'}</button></UntilChecked>
         <span role="status" className={said?.bad ? 'error' : 'secondary'} style={{ fontSize: 13 }}>{said?.text}</span>
       </div>
       {altered && <p className="callout error">{altered}</p>}

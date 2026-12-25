@@ -23,6 +23,7 @@ import { list, plural } from '../lib/routing';
 import { IMPORT_SHEETS } from '../lib/sheets/session';
 import { useProject } from '../model/store';
 import { useUnapplied } from '../components/Unapplied';
+import { UntilChecked } from '../components/UntilChecked';
 
 export function Baselines(props: ScreenProps) {
   if (props.param === FILES) return <Files />;
@@ -94,7 +95,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                   <div className="row" style={{ alignItems: 'flex-end', marginTop: 10 }}>
                     <label className="field"><span>Label</span><input value={label} onChange={(e) => { setLabel(e.target.value); setProblem(''); }} /></label>
                     <NameField label="Released by" you={you} onEdit={() => setProblem('')} />
-                    <button type="submit" className="btn primary">Confirm release</button>
+                    <UntilChecked><button type="submit" className="btn primary">Confirm release</button></UntilChecked>
                     <button type="button" className="btn" onClick={() => setCandidate(undefined)}>Cancel</button>
                   </div>
                   {(problem || labelProblem(project, label)) && <p className="error" role="alert" style={{ marginTop: 8 }}>{problem || labelProblem(project, label)}</p>}

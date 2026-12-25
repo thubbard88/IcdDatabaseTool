@@ -6,6 +6,7 @@ import { csvFiles, fileStem, sheetsOf, template, tooLong, xlsxFile, type OutFile
 import { host } from '../../model/host';
 import { useProject } from '../../model/store';
 import { Way } from '../files/Way';
+import { UntilChecked } from '../UntilChecked';
 
 interface Said { text: string; bad?: boolean }
 const outcome = (name: string, got: SaveResult): Said | undefined => (got.outcome === 'failed' ? { text: `${name} was not saved. ${got.message}`, bad: true } : got.outcome === 'cancelled' ? undefined : { text: got.outcome === 'saved' ? `${name} was saved.` : `${name} was handed to the browser.` });
@@ -20,7 +21,7 @@ export function SaveTemplate() {
       setSaid(outcome(f.name, await saveBytes(f.name, bytesOf(f), f.type)));
     } catch (e) { setSaid(failure(e)); }
   };
-  return <><button type="button" className="btn" onClick={() => void save()}>Save an empty template</button><p role="status" className={said?.bad ? 'error' : 'ok'}>{said?.text}</p></>;
+  return <><UntilChecked><button type="button" className="btn" onClick={() => void save()}>Save an empty template</button></UntilChecked><p role="status" className={said?.bad ? 'error' : 'ok'}>{said?.text}</p></>;
 }
 
 /** The whole ICD as a workbook or as CSV files, from the working copy or a baseline. */
@@ -61,8 +62,8 @@ export function SheetExport() {
           {project.baselines.map((b) => { const bad = exportProblem(b); return <option key={b.label} value={b.label} disabled={!!bad}>Baseline {b.label}{bad ? ' (no usable copy)' : ''}</option>; })}
         </select>
       </label>
-      <button type="button" className="btn" disabled={busy || !!wrong} onClick={() => run(workbook)}>Export workbook</button>
-      <button type="button" className="btn" disabled={busy || !!wrong} onClick={() => run(csv)}>Export CSV files</button>
+      <UntilChecked><button type="button" className="btn" disabled={busy || !!wrong} onClick={() => run(workbook)}>Export workbook</button></UntilChecked>
+      <UntilChecked><button type="button" className="btn" disabled={busy || !!wrong} onClick={() => run(csv)}>Export CSV files</button></UntilChecked>
     </Way>
   );
 }

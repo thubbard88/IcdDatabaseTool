@@ -25,6 +25,7 @@ import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import type { Revision } from '../model/types';
 import { useUnapplied } from '../components/Unapplied';
+import { UntilChecked } from '../components/UntilChecked';
 
 export { nextRevision };
 
@@ -195,7 +196,7 @@ export function Changes({ param }: ScreenProps) {
                       <input className="mono" value={request} onChange={(e) => setRequest(e.target.value)} />
                     </label>
                     <button type="button" className="btn" disabled={!selected.length || !!asking} onClick={() => ask('discard')}>Discard selected</button>
-                    <button type="button" className="btn primary" disabled={!selected.length || !!asking} onClick={() => ask('commit')}>Commit {plural(count, 'change')}</button>
+                    <UntilChecked><button type="button" className="btn primary" disabled={!selected.length || !!asking} onClick={() => ask('commit')}>Commit {plural(count, 'change')}</button></UntilChecked>
                   </div>
                   <div className="muted" style={{ fontSize: 13 }}>{count === total ? total === 1 ? 'The one change is selected.' : `All ${total} changes selected.` : `${count} of ${total} changes selected.`}{others.length > 0 && ` Includes changes last saved by ${list(others)}.`}</div>
                   {asking && (
@@ -209,9 +210,9 @@ export function Changes({ param }: ScreenProps) {
                       )}
                       <p>{asking.how === 'commit' ? `Commit ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')}?` : `Put ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')} back to what was last committed? Undo brings them back until you save.`}</p>
                       <div className="row" style={{ marginTop: 8 }}>
-                        <button type="button" className={asking.how === 'commit' ? 'btn primary' : 'btn danger'} onClick={() => (asking.how === 'commit' ? commit : discard)([...selected, ...asking.coupling.extra])}>
+                        <UntilChecked><button type="button" className={asking.how === 'commit' ? 'btn primary' : 'btn danger'} onClick={() => (asking.how === 'commit' ? commit : discard)([...selected, ...asking.coupling.extra])}>
                           {asking.how === 'commit' ? 'Commit together' : 'Confirm discard'}
-                        </button>
+                        </button></UntilChecked>
                         <button type="button" className="btn" onClick={() => setAsking(undefined)}>Keep as they are</button>
                       </div>
                     </div>

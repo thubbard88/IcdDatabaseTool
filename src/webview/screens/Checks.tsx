@@ -20,6 +20,7 @@ import { checksOf } from '../lib/shared';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
 import { calledWithSource } from '../lib/sources';
+import { UntilChecked } from '../components/UntilChecked';
 
 const FILTERS: { value: Filter; label: string; noun: string }[] = [
   { value: 'all', label: 'All', noun: 'findings' }, { value: 'Error', label: 'Errors', noun: 'errors' },
@@ -204,7 +205,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
       )}
       <PageHead {...TITLE}>
         <Go to="health">What has been verified</Go>
-        <button type="button" className="btn" disabled={state === 'failed'} onClick={() => saveFile('icd-checks-report.csv', reportNow(current))}>Export report</button>
+        <UntilChecked><button type="button" className="btn" disabled={state === 'failed'} onClick={() => saveFile('icd-checks-report.csv', reportNow(current))}>Export report</button></UntilChecked>
       </PageHead>
       <AnalysisNote />
       <dl className="review-counts" aria-label="Whole project">
