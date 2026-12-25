@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import * as fs from 'node:fs/promises';
-import { constants, readFileSync, readlinkSync } from 'node:fs';
+import { constants, readFileSync, readlinkSync, stat, type BigIntStats } from 'node:fs';
 import { hostname, networkInterfaces } from 'node:os';
 import * as path from 'node:path';
 import type { StoredProject } from './storedProject';
@@ -205,15 +205,23 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   private saves = 0;
   /** Texts as last read, each with what `look` said before that. Reading thousands of files takes ten times as long as looking at them. */
   private seen = new Map<string, { look: string; text: string }>();
+  /** The files as last read or written here, in their order. A reading that finds the same gives this again, so what is known of it is not worked out again. Never changed. */
+  private last: FileSet | undefined;
+  /** What is known of files that were read without a fault, or written here. */
+  private about: { files: FileSet; revision: string; extras: Extras } | undefined;
   private readonly replace: (file: string, text: string) => Promise<void>;
   private readonly layout: Layout;
+  /** The folder, with what comes between it and a name. */
+  private readonly root: string;
 
   constructor(private readonly folder: string, private readonly options: RepositoryOptions = {}) {
+    this.root = path.join(folder, path.sep);
     this.replace = options.replace ?? replaceFile;
     this.layout = options.layout ?? LAYOUT;
   }
 
-  private at = (name: string) => path.join(this.folder, ...name.split('/'));
+  /** The names are the workbench's own, or come from a listing, so there is nothing in them to resolve. */
+  private at = (name: string) => (name ? this.root + (path.sep === '/' ? name : name.replaceAll('/', path.sep)) : this.folder);
 
   /** Text of a file, or undefined only when it does not exist. */
   private async text(name: string): Promise<string | undefined> {
@@ -231,15 +239,27 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
    * Undefined for a file that was changed a moment ago: the clock of a file system can stand still between two writes.
    */
   private async look(name: string): Promise<string | undefined> {
-    const s = await fs.stat(this.at(name), { bigint: true }).catch(() => undefined);
-    return s && Number(s.ctimeMs) < Date.now() - JUST_NOW_MS ? `${s.dev} ${s.ino} ${s.size} ${s.mtimeNs} ${s.ctimeNs}` : undefined;
+    // Not the one that gives a promise, which takes twice as long: this is asked of every file, twice.
+    const s = await new Promise<BigIntStats | undefined>((done) => { stat(this.at(name), { bigint: true }, (e, s) => done(e ? undefined : s)); });
+    return this.looked(s);
   }
+  private looked = (s: BigIntStats | undefined) => (s && Number(s.ctimeMs) < Date.now() - JUST_NOW_MS ? `${s.dev} ${s.ino} ${s.size} ${s.mtimeNs} ${s.ctimeNs}` : undefined);
 
   /** Names of the workbench's own files that are there, and of others beside them that look like data. */
   private async names(): Promise<{ own: string[]; strays: string[] }> {
     const places = allPlaces(this.layout);
     const own = new Set(places.flatMap((p) => (isFile(p) ? [p.file] : isRecords(p) ? p.files.map((f) => prefixOf(p) + f) : [])));
     const strays: string[] = [];
+    const within: string[] = [];
+    const sort = (folder: string, deeper: boolean, held: Dirent[]) => {
+      for (const e of held) {
+        const name = `${folder}/${e.name}`;
+        if (isOwn(name, this.layout)) own.add(name);
+        else if (e.name.startsWith('.')) continue;
+        else if (deeper && e.isDirectory()) within.push(name);
+        else if (name.endsWith('.json')) strays.push(name);
+      }
+    };
     const look = async (folder: string, deeper: boolean): Promise<void> => {
       let held: Dirent[];
       try {
@@ -248,37 +268,38 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') return;
         throw new Error(`${folder} could not be read: ${(e as Error).message}`);
       }
-      const within: string[] = [];
-      for (const e of held) {
-        const name = `${folder}/${e.name}`;
-        if (isOwn(name, this.layout)) own.add(name);
-        else if (e.name.startsWith('.')) continue;
-        else if (deeper && e.isDirectory()) within.push(name);
-        else if (name.endsWith('.json')) strays.push(name);
-      }
-      await each(within, (name) => look(name, false));
+      sort(folder, deeper, held);
     };
     const folders = new Set(places.flatMap((p) => (isFolder(p) ? [p.folder] : isRecords(p) ? p.folders.map((f) => prefixOf(p) + f) : [])));
     await each([...folders], (folder) => look(folder, true));
+    await each(within, (name) => look(name, false));
     return { own: [...own], strays: strays.sort() };
   }
 
   private async read(goOn = () => {}): Promise<{ files: FileSet | undefined; strays: string[] }> {
     const { own, strays } = await this.names();
     const texts = new Map<string, string>();
+    const take = (name: string, look: string | undefined, text: string | undefined) => {
+      if (text !== undefined) texts.set(name, text);
+      if (look && text !== undefined) this.seen.set(name, { look, text });
+      else this.seen.delete(name);
+    };
     await each(own, async (name) => {
       goOn();
       const look = await this.look(name);
       const seen = this.seen.get(name);
-      const text = look && seen?.look === look ? seen.text : await this.text(name);
-      if (text !== undefined) texts.set(name, text);
-      if (look && text !== undefined) this.seen.set(name, { look, text });
-      else this.seen.delete(name);
+      if (look && seen?.look === look) texts.set(name, seen.text);
+      else take(name, look, await this.text(name));
     });
     for (const name of this.seen.keys()) if (!texts.has(name)) this.seen.delete(name);
-    // In one order, whatever came first.
-    const files = Object.fromEntries([...texts].sort(([a], [b]) => (a < b ? -1 : 1)));
-    return { files: texts.size ? files : undefined, strays };
+    if (!texts.size) return { files: undefined, strays };
+    const { last } = this;
+    if (last && Object.keys(last).length === texts.size && Object.keys(last).every((name) => texts.get(name) === last[name])) return { files: last, strays };
+    return { files: (this.last = Object.fromEntries([...texts.keys()].sort().map((name) => [name, texts.get(name)!]))), strays };
+  }
+
+  private revision(files: FileSet | undefined): string {
+    return files && files === this.about?.files ? this.about.revision : revisionOf(files);
   }
 
   /** The project in the files, with everything to tell the user in one text. */
@@ -509,13 +530,14 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   async load(): Promise<Stored | undefined> {
     this.seen.clear();
     const { files, strays, warning } = await this.afterSaves();
-    const revision = revisionOf(files);
+    const revision = this.revision(files);
     // First, as it says best what is wrong with files that cannot be read.
     const got = files && this.open(files, strays, warning);
     const extras = files && extrasOf(files, this.layout, got?.values);
     this.known = revision;
     if (!got || !extras) return undefined;
     this.extras = extras;
+    this.about = { files, revision, extras };
     const unknown = Object.assign({}, ...Object.values(extras)) as Record<string, unknown>;
     const { values: _values, ...stored } = got;
     return { ...stored, revision, ...(Object.keys(unknown).length ? { unknown } : {}) };
@@ -545,21 +567,24 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   private async publish(project: StoredProject, base: string, unknown?: Record<string, unknown>, progress?: Progress): Promise<string> {
-    // Before anything is touched, whatever is wrong with it.
-    const plain = toFiles(project, this.layout);
+    // Before anything is touched, whatever is wrong with it. Made for the files as last seen, which are nearly always still there.
+    const { about } = this;
+    const expected = toFiles(project, this.layout, about?.files);
     await this.checkWritable();
     await patiently(() => fs.mkdir(this.folder, { recursive: true }));
     return this.withLock(async () => {
       await this.recover();
       const { files: disk } = await this.read();
-      const current = revisionOf(disk);
+      const current = this.revision(disk);
       // It was never read, so there is nothing to write it from.
       if (project.integrationNewer !== undefined && !disk?.['integration/integration.json']) throw new Error('Nothing was written. This project has integration data made by a newer version of ICD Workbench, which is not in the folder any more and was never read here, so it cannot be written again. Take the folder "integration" back, for example from Git.');
       let target: FileSet;
+      let there: Extras | undefined;
       try {
         // Which file a value not known here belongs in is not known either. project.json holds what belongs to the whole project.
-        const own = disk ? toFiles(project, this.layout, disk) : plain;
-        target = ontoStored(own, disk, unknown ? { [PROJECT_FILE]: unknown } : this.extras, this.layout);
+        const own = disk === about?.files ? expected : toFiles(project, this.layout, disk);
+        there = disk && extrasOf(disk, this.layout, undefined, about);
+        target = ontoStored(own, disk, unknown ? { [PROJECT_FILE]: unknown } : this.extras, this.layout, there);
       } catch (e) {
         throw new Error(`Nothing was written, because the stored files cannot be read. ${(e as Error).message}`);
       }
@@ -599,8 +624,11 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         throw new Error(`${why} The stored files are as they were.`);
       }
       await patiently(() => fs.rm(this.at(JOURNAL), { force: true })).catch((e: Error) => { throw unsure(e, `All files were written, but ${JOURNAL} could not be removed: ${e.message}.`); });
-      this.extras = extrasOf(target, this.layout);
-      return (this.known = revisionOf(target));
+      this.extras = extrasOf(target, this.layout, undefined, disk && there && { files: disk, extras: there });
+      this.known = revisionOf(target);
+      this.last = Object.fromEntries(Object.keys(target).sort().map((name) => [name, target[name]]));
+      this.about = { files: this.last, revision: this.known, extras: this.extras };
+      return this.known;
     });
   }
 
@@ -618,13 +646,14 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       try {
         const { files, strays, warning } = await this.afterSaves();
         // Nothing is waited for from here on, so no save comes between.
-        const revision = revisionOf(files);
+        const revision = this.revision(files);
         if (!stopped && revision === this.known) onFine?.(true);
         else if (!stopped) {
           if (!files) throw new Error('The data files are gone from the folder. What is on screen has been kept.');
           const { values, ...got } = this.open(files, strays, warning);
           this.known = revision;
           this.extras = extrasOf(files, this.layout, values);
+          this.about = { files, revision, extras: this.extras };
           onChange({ ...got, revision });
         }
       } catch (e) {
