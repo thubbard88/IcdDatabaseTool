@@ -233,7 +233,7 @@ describe('what is listed', () => {
 
   it('judges a step and a rate by whether what is typed serves what the signal asks', () => {
     const s = signal('X', { unit: 'kt', resolution: '0.5', rateHz: 20, min: 0, max: 10 });
-    const of = (rate: string, step: string) => meaningRows(s, { ...emptyForm(), unit: 'kt', min: '0', max: '10' }, '', rate, step).filter((x) => x.label === 'Resolution' || x.label === 'Rate').map((x) => [x.verdict, x.said]);
+    const of = (rate: string, step: string) => meaningRows(s, { ...emptyForm(), unit: 'kt', min: '0', max: '10' }, '', rate, step).filter((x) => x.label === 'Step sent' || x.label === 'Rate sent').map((x) => [x.verdict, x.said]);
     expect(of('40', '0.25')).toEqual([['same', 'Fine enough'], ['same', 'Fast enough']]);
     expect(of('10', '1')).toEqual([['differs', 'Differs: the step typed is coarser'], ['differs', 'Differs: too slow']]);
     expect(of('', '')).toEqual([['none', 'Not compared'], ['none', 'Not compared']]);

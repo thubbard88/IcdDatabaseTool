@@ -50,8 +50,11 @@ export function enumRows(text: string): SignalForm['enumValues'] {
   });
 }
 
-/** The signal as the draft has it. A new one gets its rate from the word, and as its resolution the scale of the word. */
-export function chosenSignal(p: Project, pick: SignalPick, rate: string, scale: string, out: Problems, newId: NewId): Signal | undefined {
+/**
+ * The signal as the draft has it. The rate and resolution of a new one are what the aircraft requires, as a person typed
+ * them, and stay out of it when nobody did: those of the word are what the LRU sends, and never become a requirement.
+ */
+export function chosenSignal(p: Project, pick: SignalPick, scale: string, out: Problems, newId: NewId): Signal | undefined {
   const { id, form, values } = pick;
   if (id) {
     const s = signalById(p, id);
@@ -59,16 +62,23 @@ export function chosenSignal(p: Project, pick: SignalPick, rate: string, scale: 
     return s;
   }
   const numeric = isNumeric(form.type);
-  const full: SignalForm = { ...form, rateHz: rate, update: 'periodic', resolution: numeric ? scale : '', enumValues: form.type === 'enum' ? enumRows(values) : [] };
+  const full: SignalForm = { ...form, update: 'periodic', enumValues: form.type === 'enum' ? enumRows(values) : [] };
   const wrong = formProblems(p, full);
-  // The word shows its own problems with the rate and the scale.
-  for (const [field, text] of Object.entries(wrong)) if (field !== 'rateHz' && field !== 'resolution') out[field.startsWith('enumValues') ? 'values' : field] ??= text;
+  for (const [field, text] of Object.entries(wrong)) out[field.startsWith('enumValues') ? 'values' : field] ??= text;
   if (numeric && !form.min.trim() && !form.max.trim()) out.min ??= 'Enter the range: the minimum and the maximum.';
   if (form.type === 'enum' && !full.enumValues.length) out.values ??= 'Enter the values, such as ADC1, ADC2.';
-  if (wrong.resolution) out.scale = wrong.resolution;
+  // The scale of the word is held to the same rules as a resolution, such as that it is not wider than the range.
+  const step = numeric ? formProblems(p, { ...full, resolution: scale }).resolution : undefined;
+  if (step) out.scale = step;
   // Refused or not, a signal is returned, so that what else is wrong with the word is told at the same time.
   return signalOf(full, newId('signal'));
 }
+
+/**
+ * A new signal as the word is judged with it: without what the aircraft requires. A word that falls short of that is still
+ * what the specification says, so it can be entered, and the shortfall is for Checks.
+ */
+export const unrequired = ({ rateHz: _rate, resolution: _resolution, ...rest }: Signal): Signal => rest;
 
 /** Names of messages count once for each definition, however many LRUs send it, and also while none does. */
 const byDefinition = (p: Project, d: InstanceDesign): Project =>
@@ -151,9 +161,9 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
   const bnr = isNumeric((x.signal.id ? signalById(p, x.signal.id)?.type : undefined) ?? x.signal.form.type);
   // A flag that joins a word is sent as often as the word is.
   const rate = word && !bnr ? String(word.rateHz) : x.rate.trim();
-  const signal = chosenSignal(p, x.signal, rate, x.scale, problems, newId);
+  const signal = chosenSignal(p, x.signal, x.scale, problems, newId);
   if (!signal) return refused();
-  const { project } = bench(p, d, place, { output: message ? output!.id : '', signals: [signal], name: x.message.name.trim() || 'New message' });
+  const { project } = bench(p, d, place, { output: message ? output!.id : '', signals: [x.signal.id ? signal : unrequired(signal)], name: x.message.name.trim() || 'New message' });
   if (!label) problems.label = 'Give the word a label.';
   const placed = encoding?.frames.find((f) => placeOf(f.layout, signal.id));
   if (placed) problems.signal = `${signal.name} is in label ${frameAddress(bus, placed as Frame)?.replace(/^0/, '') ?? placed.id} of ${message!.name} already.`;

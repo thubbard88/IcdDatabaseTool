@@ -30,14 +30,23 @@ describe('the logical layer', () => {
     ['a type', NUMBER, { type: undefined }, 'type'],
     ['a range, for a float', NUMBER, { min: undefined, max: undefined, range: undefined }, 'range'],
     ['a range, for an integer', COUNT, { min: undefined, max: undefined, range: ' ' }, 'range'],
-    ['a resolution, for a float', NUMBER, { resolution: undefined }, 'resolution'],
     ['a resolution above zero', COUNT, { resolution: '0' }, 'resolution'],
     ['the values of an enumeration', STATE, { enumValues: undefined }, 'values'],
     ['a value that is not reserved', STATE, { enumValues: [{ value: 0, name: 'Spare', meaning: '', reserved: true }] }, 'values'],
+    ['a rate above zero', NUMBER, { rateHz: 0 }, 'rate'],
+  ])('needs %s', (_what, id, change, field) => { expect(by(id, change)).toEqual([field]); });
+  // Before issue 361 each of these was missing, also where the frame said it.
+  it.each<[string, string, Partial<Signal>, string]>([
+    ['a resolution, for a float', NUMBER, { resolution: undefined }, 'resolution'],
     ['a rate, for a number', NUMBER, { rateHz: undefined }, 'rate'],
     ['a rate, for a bool', FLAG, { rateHz: undefined }, 'rate'],
     ['a rate, for an enumeration', STATE, { onChange: undefined }, 'rate'],
-  ])('needs %s', (_what, id, change, field) => { expect(by(id, change)).toEqual([field]); });
+  ])('takes %s from its frame, and needs it where there is no packing', (_what, id, change, field) => {
+    expect(by(id, change)).toEqual([]);
+    const p = withSignal(sent('CAN'), id, change);
+    expect(on(p).notApplicable).toContainEqual(expect.objectContaining({ layer: 'logical', field }));
+    expect(definitionState(p, message(p)).missing.filter((x) => x.layer === 'logical').map((x) => x.field)).toEqual([field]);
+  });
   it('takes "on change" as a rate and a range in words, and asks for no unit', () => {
     expect(by(NUMBER, { rateHz: undefined, onChange: true })).toEqual([]);
     expect(by(NUMBER, { min: undefined, max: undefined, range: 'as the sensor' })).toEqual([]);
@@ -199,11 +208,11 @@ describe('available to a receiver', () => {
     expect(paths(half, got.paths[0]).reasons.map((x) => x.kind)).toEqual(['incomplete']);
   });
   it('gives an incomplete definition with what is missing and where', () => {
-    const p = withSignal(unsubscribed(installed()), CAS, { resolution: undefined });
+    const p = withSignal(unsubscribed(installed()), CAS, { range: undefined, min: undefined, max: undefined });
     expect(paths(p)).toMatchObject({ available: false, paths: [] });
     const [reason] = paths(p).reasons;
-    expect(reason).toMatchObject({ kind: 'incomplete', at: { screen: 'signals', param: CAS, target: { field: 'resolution' } } });
-    expect(reason.text).toBe('Logical: [Calibrated Airspeed] has no resolution.');
+    expect(reason).toMatchObject({ kind: 'incomplete', at: { screen: 'signals', param: CAS, target: { field: 'range' } } });
+    expect(reason.text).toBe('Logical: [Calibrated Airspeed] has no range.');
   });
   it('needs a connection', () => {
     const p = unsubscribed(installed());

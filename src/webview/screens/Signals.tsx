@@ -18,6 +18,7 @@ import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
 import { beginRate, CHANGE_RATE } from '../lib/changeRateSession';
 import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
+import { NOT_STATED } from '../lib/origin';
 import { Go, navigate, select } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
@@ -295,9 +296,9 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
           <div className="row" style={{ gap: 28 }}>
             <Stat label="Type" value={s.unit ? `${s.type} · ${s.unit}` : s.type} />
             <Stat label="Functional range" value={s.range ?? 'Not set'} tone={s.range ? undefined : 'warn'} />
-            <Stat label="Resolution" value={s.resolution ?? '—'} />
+            <Stat label="Resolution" value={s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')} />
             {s.accuracy !== undefined && <Stat label="Accuracy" value={`±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`} />}
-            <Stat label="Update rate" value={rate(s) ?? '—'} />
+            <Stat label="Update rate" value={rate(s) ?? NOT_STATED} />
             <Stat label="Specified delay" value={num(s.latencyMs, 'ms') ?? '—'} />
             <Stat label="End-to-end limit" value={num(s.endToEndMs, 'ms') ?? '—'} />
             <Stat label="Status" value={trace.status} tone={tone} />
@@ -375,9 +376,9 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['Type', s.type],
                 ['Unit', s.unit ?? '—'],
                 ['Functional range', s.range],
-                ['Resolution', s.resolution ?? '—'],
+                ['Resolution', s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')],
                 ['Accuracy', s.accuracy === undefined ? '—' : `±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`],
-                ['Update rate', rate(s) ?? '—'],
+                ['Update rate', rate(s) ?? NOT_STATED],
                 ['Specified delay', num(s.latencyMs, 'ms') ?? '—'],
                 ['End-to-end limit', num(s.endToEndMs, 'ms') ?? 'Not set'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],
