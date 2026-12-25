@@ -4,7 +4,7 @@ The security design for issues #181 (reviewers whose identity is checked, separa
 
 **In short.** A project in a PostgreSQL database can be made *governed*. Everyone then has rights in that project by the account they sign in with, and the server checks them. Editors go on writing the working copy as now. Commits, approvals, releases, accepted warnings, rules and rights can only be changed through functions on the server, which check who is calling, write down what happened, and never change what was written before. A project in a folder cannot have this: there, protected branches in Git do part of it.
 
-- Section 8 holds the decisions for the owner.
+- Section 8 holds the decisions of the owner, of 2026-12-24.
 - Section 6 maps every acceptance line of both issues to a test.
 - Section 7 has the steps.
 
@@ -258,7 +258,7 @@ Each can be merged by itself. Until step 5 nobody sees a governed project.
 |---|---|---|
 | 1 | **Folders and Git.** The guide of section 3, and a command that checks that commits and releases were only added since another state. Names on screen are called recorded names | Nothing |
 | 2 | **Read-only.** The connector says what the account may do. The screens go by it. Useful at once with the readers of today | Format 4 on `main` |
-| 3 | **Records apart from the working copy.** The connector tells a new commit, approval, release or decision from an edit. The state of a release is worked out. Ordinary projects are stored as now | 2 |
+| 3 | **Built, and used from step 4 on** (`src/storage/acts.ts`). **Records apart from the working copy.** The connector tells a new commit, approval, release or decision from an edit. The state of a release is worked out. Ordinary projects are stored as now | 2 |
 | 4 | **The protection in the database**, from the prototype, as a script an administrator can read before running it. Its own version number. Tests on PostgreSQL 16, 17 and 18. The connector uses the functions | 3, decisions 1 to 4 |
 | 5 | **Moving a project over**, rights, rules and events on screen, earlier approvals marked | 4 |
 | 6 | **Audit export and check** in the workbench and the command line tool. The last sum in the release manifest. Backup and restore with their tests. Guide | 5 |
@@ -266,16 +266,18 @@ Each can be merged by itself. Until step 5 nobody sees a governed project.
 
 Beside this: a released revision of a shared message definition can be changed in the working copy with SQL. Commits and releases hold their own copy of it, and the workbench reports the changed checksum. Closing it on the server fits after step 4.
 
-## 8. Decisions for the owner
+## 8. Decisions of the owner
 
-**1. May people approve their own work?** Recommended: no, unless the project manager allows it for a project. *What follows:* a project needs at least two people to release. A very small team has to switch the rule, and the records show that it did.
+**Decided on 2026-12-24, all five as recommended.** What was asked and what follows is kept below.
 
-**2. May the person who sets the rules also approve or release?** Recommended: yes, but always shown. *What follows:* small teams can work. A project manager could lower the rules and then release, and everybody would see it in the records. Forbidding it needs one more person in each project.
+**1. May people approve their own work?** Decided: No, unless the project manager allows it for a project. *What follows:* a project needs at least two people to release. A very small team has to switch the rule, and the records show that it did.
 
-**3. Is it acceptable that this needs PostgreSQL 16 or newer (from 2023)?** Recommended: yes. *What follows:* only from that version can the database tell us that a person really proved who they are. Teams with an older server can go on as today, without governed projects, until their IT department updates it.
+**2. May the person who sets the rules also approve or release?** Decided: Yes, and it is always shown. *What follows:* small teams can work. A project manager could lower the rules and then release, and everybody would see it in the records. Forbidding it needs one more person in each project.
 
-**4. How strict is an approval?** Recommended: any new commit, any change to the accepted warnings and any change to the rules cancels all approvals, also when it seems not to matter. *What follows:* reviewers sometimes sign again for a small correction. In return, a release never holds something that a reviewer has not seen.
+**3. Is it acceptable that this needs PostgreSQL 16 or newer (from 2023)?** Decided: Yes. *What follows:* only from that version can the database tell us that a person really proved who they are. Teams with an older server can go on as today, without governed projects, until their IT department updates it.
 
-**5. Is protection against users enough for now, with the database administrator trusted?** Recommended: yes, with a control number printed in each exported release that shows later changes to anyone who kept it. *What follows:* we say "protected against changes by users" and never "tamper-proof". A customer who does not trust their own administrator needs an outside service that keeps the control numbers. That can be added later without changing the records.
+**4. How strict is an approval?** Decided: Any new commit, any change to the accepted warnings and any change to the rules cancels all approvals, also when it seems not to matter. *What follows:* reviewers sometimes sign again for a small correction. In return, a release never holds something that a reviewer has not seen.
+
+**5. Is protection against users enough for now, with the database administrator trusted?** Decided: Yes, with a control number printed in each exported release that shows later changes to anyone who kept it. The texts say "protected against changes by users", never "tamper-proof". *What follows:* a customer who does not trust their own administrator needs an outside service that keeps the control numbers. That can be added later without changing the records.
 
 Folders with Git stay without checked identities in all of these: a governed project needs the database.
