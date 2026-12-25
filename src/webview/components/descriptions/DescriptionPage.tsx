@@ -157,7 +157,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
         )}
         {r && <Complete sent={sent} />}
       </div>}</div>
-      <div hidden={section !== 'needs'}>{drawn('needs') && (r ? <Needs key={r.id} view={view} revision={r} /> : none('Needs'))}</div>
+      <div hidden={section !== 'needs'}>{drawn('needs') && (r || x.type ? <Needs key={`${x.type?.id ?? ''} ${revision ?? ''}`} view={view} revision={r} type={x.type} /> : none('Needs'))}</div>
       <div hidden={section !== 'revisions'}>{drawn('revisions') && (x.owner ? (
         <Panel title="Revisions" note="Release, compare, upgrade LRUs, export for other projects, and every setting in one form">
           <OneInterface

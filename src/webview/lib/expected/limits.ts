@@ -60,3 +60,9 @@ export function neededBy(p: Project, messageId: string, receivers: string[], s: 
   if (rates.some((x) => x.own) && rates.every((x) => x.hz !== undefined)) next.rateHz = Math.max(...rates.map((x) => x.hz!));
   return next.resolution === s.resolution && next.rateHz === s.rateHz ? s : next;
 }
+
+/** What is wrong with the figures of an input. */
+export function limitProblems(i: Limits & { name: string }): string[] {
+  const figures = [['The slowest rate', i.minRateHz], ['The time-out', i.timeoutMs], ...(i.resolution ?? []).map((x) => ['The step of a signal', x.value] as const)] as const;
+  return figures.flatMap(([what, x]) => (x !== undefined && !(x > 0) ? [`${what} of ${i.name.trim() || 'the input'} has to be above zero.`] : []));
+}

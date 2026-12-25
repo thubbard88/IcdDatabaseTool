@@ -18,6 +18,7 @@ import { arrivalAt, sourceText, triedOut, wiresFor, type Arrival, type WireOffer
 import { addressWords, carriesFrames, portFits } from './protocols';
 import { draftId, usedIds } from './usedIds';
 import { withoutUnavailable } from './subscribeGuard';
+import { acceptsDefinition, acceptsMessage } from './expected/source';
 
 /**
  * The draft behind "Install from an interface": one or more LRUs of one kind. The interface says what each sends and
@@ -324,7 +325,7 @@ export function readersIn(d: InstanceDesign, p: Project, definition: string, mes
       return choice(key, label, arrival, wires, before ? 'port' : 'away');
     };
     if (!interfaceRevision(d, dev.interfaceRevision)) return [one(readerKey(dev.id), name)];
-    return inputsOf(d, dev.id).filter((i) => i.accepts.includes(definition) && !inputIsTaken(d.subscriptions.filter((s) => s.device === dev.id && s.input === i.id)))
+    return inputsOf(d, dev.id).filter((i) => acceptsDefinition(d, i, dev, definition) && !inputIsTaken(d.subscriptions.filter((s) => s.device === dev.id && s.input === i.id)))
       .map((i) => one(readerKey(dev.id, i.id), `${name}, ${i.name}`, i));
   }));
 }
@@ -334,8 +335,8 @@ export function sourcesFor(at: Setup, x: InstallDraft, sent: Sent[], lru: LruFor
   const p = wiredUp(at, x, sent);
   const arrival = (messageId: string) => arrivalAt(p, messageId, nameIn(p, lru.id), input, nameOf(lru, x.lrus.indexOf(lru)));
   return reachedFirst([
-    ...d.messages.filter((m) => m.publisher !== undefined && input.accepts.includes(m.definition)).map((m) => choice(m.id, messageLabel(d, m), arrival(m.id))),
-    ...x.lrus.filter((y) => y !== lru).flatMap((y) => (own?.outputs ?? []).filter((o) => isSent(y, o) && input.accepts.includes(o.definition)).map((o) =>
+    ...d.messages.filter((m) => m.publisher !== undefined && acceptsMessage(d, input, undefined, m.id)).map((m) => choice(m.id, messageLabel(d, m), arrival(m.id))),
+    ...x.lrus.filter((y) => y !== lru).flatMap((y) => (own?.outputs ?? []).filter((o) => isSent(y, o) && acceptsDefinition(d, input, undefined, o.definition)).map((o) =>
       choice(ownSource(y.id, o.id), `${nameOf(y, x.lrus.indexOf(y))}.${definitionRevision(d, o.definition)?.name ?? o.id}`, arrival(draftMessage(p, y.id, o.id))))),
   ]);
 }

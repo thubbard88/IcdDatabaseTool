@@ -1,6 +1,7 @@
 import { byInterface } from './move';
 import type { InstanceDesign, InterfaceDefinition, InterfaceRevision, PublishedMessage } from './types';
 import { definitionRevision, deviceName, deviceOf, inputsOf } from './values';
+import { acceptsMessage } from '../expected/source';
 
 /** What is left to do until LRUs send a new revision of a message, in an order in which every receiver can read what it gets. */
 
@@ -22,7 +23,7 @@ function grouped(d: InstanceDesign, found: { device: string; fits: (r: Interface
 
 /** The receivers of these messages that do not accept the revision that the message has here. */
 export const receiversBehind = (d: InstanceDesign, messages: PublishedMessage[]): Behind[] => grouped(d, messages.flatMap((m) => d.subscriptions
-  .filter((s) => s.messageId === m.id && inputsOf(d, s.device).some((i) => i.id === s.input && !i.accepts.includes(m.definition)))
+  .filter((s) => s.messageId === m.id && inputsOf(d, s.device).some((i) => i.id === s.input && !acceptsMessage(d, i, d.devices.find((x) => x.id === s.device), m.id)))
   .map((s) => ({ device: s.device, fits: (r: InterfaceRevision) => r.inputs.some((i) => i.id === s.input && i.accepts.includes(m.definition)) }))));
 
 export interface Adoption {

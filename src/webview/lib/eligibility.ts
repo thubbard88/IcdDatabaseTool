@@ -13,6 +13,8 @@ import { endpointsOf, listenersOn, portLabel, portsDiffer, receives, wiringFault
 import { addressProblem, addressWords, carriesChannels, carriesLevels, packingStyle, payloadRule, protocolNames, scheduleRule, settingProblem, valueOf, wireParts, hasFraming } from './protocols';
 import type { Target } from './router';
 import { list } from './routing';
+import { wireAt, type Wire } from './expected/shown';
+import { verdictIn } from './expected/source';
 
 /**
  * The one place that decides whether a message is completely defined, and whether an LRU can subscribe to it on a path
@@ -338,6 +340,8 @@ export interface Reason {
   at: Address;
   /** For `incomplete`. */
   missing?: Missing[];
+  /** For `revision`: what is sent beside what is expected. */
+  wire?: Wire;
 }
 
 export interface Availability {
@@ -366,8 +370,10 @@ function revisionReason(p: Project, m: Message, d: Device): Reason[] {
   const definition = records(p).definitions.get(m.id);
   const owner = d.interfaceRevision === undefined ? undefined : p.records?.interfaces.find((x) => x.revisions.some((r) => r.id === d.interfaceRevision));
   const own = owner?.revisions.find((r) => r.id === d.interfaceRevision);
-  if (!definition || !own || own.inputs.some((i) => i.accepts.includes(definition))) return [];
+  if (!definition || !own || own.inputs.some((i) => verdictIn(p, i, d, m.id).accepted)) return [];
   const revision = records(p).revisions.get(definition);
+  const wire = wireAt(p, d.id, m.id);
+  if (wire) return [{ kind: 'revision', text: `It differs from what ${wire.input.name} expects.`, at: wire.expected, wire }];
   return [{ kind: 'revision', text: `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}. Its interface is ${own.name} ${own.label}.`, at: { screen: 'descriptions', target: { interface: owner!.id, revision: own.id, tab: 'needs' } } }];
 }
 

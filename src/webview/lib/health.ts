@@ -146,7 +146,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       return itemOf(known, [
         ...found(`${d.id}/${i.id}`), ...found(`${d.id}/${i.id}/several`),
         ...sources.flatMap((s) => [
-          ...found(`${s.id}/revision`), ...found(`${s.id}/twice`), ...(s.bindings ?? []).flatMap((b) => found(`${s.id}/${b.realizationId}/${b.port}`)),
+          ...found(`${s.id}/revision`), ...found(`${s.id}/wire`), ...found(`${s.id}/twice`), ...(s.bindings ?? []).flatMap((b) => found(`${s.id}/${b.realizationId}/${b.port}`)),
           ...deliveries.signals.filter((x) => x.message.id === s.messageId && x.receiver === receiver && (x.state === 'disconnected' || x.state === 'not carried')).map(lost),
         ]),
       ], { verdict: 'Verified', text: 'It has a source that it accepts, and the source reaches it.' });

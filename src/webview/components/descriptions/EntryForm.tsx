@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { created, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
 import type { FrameDraft } from '../../lib/descriptions/frameEntry';
+import { carriersAfter, carriersOf } from '../../lib/expected/carriers';
 import { NEW_SUBSYSTEM } from '../../lib/editMessage';
 import { trialIds } from '../../lib/instances/sharedEdit';
 import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
-import { definitionRevision, interfaceRevision } from '../../lib/instances/values';
+import { definitionRevision } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import type { Problems as FieldProblems } from '../../lib/newSignal';
 import { applied } from '../../lib/openEdits';
@@ -27,11 +28,13 @@ export interface EntryProps {
   /** What a duplicate begins with, and what is said of it. */
   copy?: { word?: Partial<WordDraft>; frame?: Partial<FrameDraft>; note: string };
   onAdded: (x: Added) => void; onClose: () => void;
+  /** Before the fields and after them, where the form is of something that the unit expects. */
+  head?: ReactNode; foot?: (problems: FieldProblems) => ReactNode;
 }
 
 /** The message to begin with: the one before, else the only one that goes through the port. */
 export function firstMessage({ view: { design: d, project }, place, message }: Pick<EntryProps, 'view' | 'place' | 'message'>): MessagePick {
-  const here = place.revisionId ? interfaceRevision(d, place.revisionId)?.outputs.filter((o) => o.ports.includes(place.port.id)) ?? [] : [];
+  const here = place.revisionId ? carriersOf(d, place).filter((o) => o.ports.includes(place.port.id)) : [];
   return {
     output: message ?? (here.length === 1 ? here[0].id : ''), name: '', newSubsystem: '',
     subsystem: project.subsystems.length === 1 ? project.subsystems[0].id : project.subsystems.length ? '' : NEW_SUBSYSTEM,
@@ -42,7 +45,7 @@ export function firstMessage({ view: { design: d, project }, place, message }: P
  * What the forms of a word and of a frame have in common: the message, the list of what will be created, and the three
  * buttons. The list is read from the very edit that is applied.
  */
-export function EntryForm({ view, place, copy, onAdded, onClose, title, note, what, pick, onPick, typed, check, edit: make, about, footnote, children }: EntryProps & {
+export function EntryForm({ view, place, copy, onAdded, onClose, head, foot, title: sends, note: said, what, pick, onPick, typed, check, edit: make, about, footnote, children }: EntryProps & {
   title: string; note: string;
   /** "label 206", "frame 0x18F" */
   what: string;
@@ -58,13 +61,16 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
   children: (problems: FieldProblems) => ReactNode;
 }) {
   const { design: d, project } = view;
-  const outputs = place.revisionId ? interfaceRevision(d, place.revisionId)?.outputs ?? [] : [];
+  const outputs = carriersOf(d, place);
+  const { expects } = place;
+  const title = expects ? `Enter what it expects on ${place.port.id}` : sends;
+  const note = expects ? 'As its specification says. Nobody has to send it yet.' : said;
   const [tried, setTried] = useState(0);
   const [preview, setPreview] = useState<{ of: string; at: typeof project; edit: ReturnType<typeof make>; another: boolean }>();
   const [failed, setFailed] = useState<{ of: string; why: string[] }>();
   const form = useRef<HTMLFormElement>(null);
-  const now = JSON.stringify(typed);
-  useUnapplied('description/entry', title, useChanged(typed));
+  const now = JSON.stringify([typed, expects]);
+  useUnapplied('description/entry', title, useChanged([typed, expects]));
   const tryOut = useMemo(() => check(d, trialIds()), [project, d, place.type, place.port, place.revisionId, now]);
   const problems = tried ? tryOut.problems : {};
   const list = tryOut.result.problems.length ? [] : created(d, tryOut.result.design);
@@ -88,7 +94,7 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
 
   const done = (result: Edited, another: boolean) => {
     applied(ENTRY_EDIT);
-    const after = result.design.interfaces.flatMap((i) => i.revisions).flatMap((y) => y.outputs);
+    const after = carriersAfter(result.design, place);
     const output = pick.output || after.find((o) => !outputs.some((y) => y.id === o.id) && definitionRevision(result.design, o.definition)?.name === pick.name.trim())?.id || '';
     onAdded({ output, another, said: `Added ${what} on ${place.port.id}. Undo takes it back.` });
   };
@@ -108,6 +114,7 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
     <form ref={form} className="panel stack entry" aria-label={title} noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onClose(); }}>
       <div className="panel-head"><h2>{title}</h2><span className="note">{note}</span></div>
       {copy && <p className="callout">{copy.note}</p>}
+      {head}
       {children(problems)}
       <Editing><div className="entry-fields">
         <Field label="Message it belongs to" problem={problems.message}>
@@ -134,6 +141,7 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
           {pick.subsystem === NEW_SUBSYSTEM && <Field label="Name of the new subsystem" problem={problems.newSubsystem}>{(x) => <input {...x} value={pick.newSubsystem} onChange={(e) => set({ newSubsystem: e.target.value })} />}</Field>}
         </>}
       </div></Editing>
+      {foot?.(problems)}
       {(problems.word || problems.frame) && <p className="error" role="alert">{problems.word ?? problems.frame}</p>}
       <div className="entry-preview" role="region" aria-label="What will be created">
         {list.length ? <><p><strong>Will be created:</strong></p><ul>{list.map((y) => <li key={y}>{y}</li>)}</ul></> : <p className="muted">What will be created is listed here once the {about} is complete.</p>}

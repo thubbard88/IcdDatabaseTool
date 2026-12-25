@@ -4,6 +4,7 @@ import { neededOf } from '../../lib/instances/installed';
 import { deviceName, deviceOf, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { frameText, forNeed, pathTarget, receiveRows, type ForNeed, type ReceiveRow } from '../../lib/receives';
+import { differs } from '../../lib/expected/shown';
 import { consequences } from '../../lib/roleEdit';
 import { arrivalAt } from '../../lib/routeCause';
 import { Go, useCameFrom, useRoute } from '../../lib/router';
@@ -23,6 +24,7 @@ import { ChipGroup, Panel } from '../ui';
 import { StepOf } from '../workflow/StepOf';
 import { BroughtSignals } from './BroughtSignals';
 import { Why } from './Why';
+import { WireTable } from './WireTable';
 import './receives.css';
 import { Editing } from '../readOnly/Editing';
 
@@ -193,6 +195,8 @@ function Stored({ view, project, device }: Props) {
                           <td role="cell" data-label={`For ${name} it is`} id={why}>
                             <span className={`badge${row.reasons.length ? ' warn' : row.subscribed ? ' ok' : ''}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
                             {reader && <span className={chosen && reader !== chosen ? 'warn' : 'muted'}> for {chosen && reader !== chosen ? 'another need, ' : ''}{reader.name}</span>}
+                            {row.wire?.same && <div className="muted">Same on the wire as {row.wire.input.name} expects</div>}
+                            {row.wire?.accepted && differs(row.wire) && <div><span className="warn">Not as {row.wire.input.name} expects</span><WireTable wire={row.wire} what={label} back={{ label: `${name} › Receives`, row: row.key }} /></div>}
                             {row.subscribed && row.reasons.length > 0 && <div className="warn">Unavailable on this path. Repair it, or untick to remove the subscription.</div>}
                             {row.reasons.length > 0 && <Why project={project} lru={name} reasons={row.reasons} bus={row.bus} what={label} back={{ label: `${name} › Receives`, row: row.key }} />}
                             {refused && <div className="muted">{refused}</div>}

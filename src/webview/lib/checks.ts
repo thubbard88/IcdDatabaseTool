@@ -1,4 +1,5 @@
 import { designOfStored, keptToShow } from '../../storage/records';
+import type { Wire } from './expected/shown';
 import { shownFindings, usesInstances } from './instances/shown';
 import type { Frame, Project, Realization, Signal } from '../model/types';
 import { referenceProblems, repeated } from '../../storage/validate';
@@ -65,6 +66,8 @@ export interface Finding {
   /** What the finding rests on. When this changes, a decision to accept it no longer holds. */
   evidence: string;
   targets: FindingTarget[];
+  /** What is sent beside what a receiver expects, field by field. */
+  wire?: Wire;
   /** The failing value and what it should be, where the rule compares two values. */
   actual?: string;
   expected?: string;

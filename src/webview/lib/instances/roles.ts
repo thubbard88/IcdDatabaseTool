@@ -1,4 +1,5 @@
 import type { Role } from '../../model/types';
+import { acceptsMessage } from '../expected/source';
 import { inputIsTaken } from './decisions';
 import { edit } from './edit';
 import { subscriptionId } from './form';
@@ -20,9 +21,8 @@ const nameOf = (d: InstanceDesign, messageId: string) => {
 
 /** The inputs of an LRU that a message can go to, or why there is none. */
 export function inputsFor(d: InstanceDesign, { messageId, device }: RoleAt): { free: InterfaceInput[]; why?: string } {
-  const definition = messageOf(d, messageId)?.definition ?? '';
   const name = deviceName(d, device);
-  const accepting = inputsOf(d, device).filter((i) => i.accepts.includes(definition));
+  const accepting = inputsOf(d, device).filter((i) => acceptsMessage(d, i, deviceOf(d, device), messageId));
   const sourcesOf = (i: InterfaceInput) => d.subscriptions.filter((s) => s.device === device && s.input === i.id);
   const reached = (i: InterfaceInput) => Number(isOnItsBus(d, deviceOf(d, device)!, i, messageId));
   const free = accepting.filter((i) => !inputIsTaken(sourcesOf(i))).sort((a, b) => reached(b) - reached(a));

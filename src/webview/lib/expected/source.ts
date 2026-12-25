@@ -1,6 +1,7 @@
-import type { Bus, Frame, Signal } from '../../model/types';
+import type { Bus, Device, Frame, Project, Signal } from '../../model/types';
 import type { DefinitionRevision, Encoding, InstalledDevice, InstanceDesign, InterfaceInput, PublishedMessage, Transmission } from '../instances/types';
 import { frameOver } from '../instances/values';
+import { once as memo } from '../once';
 import { addressChange, addressWords, protocolNames } from '../protocols';
 import { compareOnWire, isCompared, type WireComparison } from './compare';
 
@@ -124,3 +125,17 @@ export function definitionVerdict(d: WireDesign, input: InterfaceInput, unit: Un
 
 export const acceptsMessage = (d: WireDesign, input: InterfaceInput, unit: Unit | undefined, messageId: string, look?: Lookup): boolean => verdictOn(d, input, unit, messageId, look).accepted;
 export const acceptsDefinition = (d: WireDesign, input: InterfaceInput, unit: Unit | undefined, definition: string, look?: Lookup): boolean => definitionVerdict(d, input, unit, definition, look).accepted;
+
+/** The same questions of a project on screen, where LRUs and buses go by name. Worked out once for a version of it. */
+const onScreen = memo((p: Project) => {
+  const d: WireDesign = { definitions: p.records?.definitions ?? [], messages: p.records?.messages ?? [], realizations: p.records?.realizations ?? [], signals: p.signals, buses: p.buses };
+  const ids = new Map(p.buses.map((b) => [b.name, b.id]));
+  return { d, look: lookupOf(d), ids, known: new Map<string, Verdict>() };
+});
+export function verdictIn(p: Project, input: InterfaceInput, device: Device, messageId: string): Verdict {
+  const { d, look, ids, known } = onScreen(p);
+  const key = JSON.stringify([device.id, device.interfaceRevision, input.id, messageId]);
+  let v = known.get(key);
+  if (!v) known.set(key, (v = verdictOn(d, input, { strapped: device.strapped, ports: device.ports.map((x) => ({ bus: ids.get(x.bus) ?? '' })) }, messageId, look)));
+  return v;
+}

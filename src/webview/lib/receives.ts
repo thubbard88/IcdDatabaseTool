@@ -2,6 +2,8 @@ import type { Message, Project, Realization } from '../model/types';
 import { pathsByMessage } from './bindings/paths';
 import { pathsBetween } from './connections';
 import { editRecords } from './editRecords';
+import { wireAt, type Wire } from './expected/shown';
+import { verdictIn } from './expected/source';
 import { availability, type Reason } from './eligibility';
 import { frameAddress, frameName, frameWord } from './frames';
 import { subscriptionProblems, subscribe } from './instances/subscriptions';
@@ -30,6 +32,8 @@ export interface ReceiveRow {
   /** Senders that do not reach the receiver over this path, though others do. */
   silent: string[];
   subscribed: boolean;
+  /** What is sent beside what the input expects, where the two are not one record. */
+  wire?: Wire;
   /** Why it is not available on this path. Empty: it is. */
   reasons: Reason[];
   /** What a search looks through, in lower case. */
@@ -47,7 +51,8 @@ export function receiveRows(p: Project, device: string): ReceiveRow[] {
     const from = sources.map((x) => x.id);
     const name = messageText(p, message);
     const words = [name, ...from, ...message.signalIds.map((id) => signalById(p, id)?.name ?? id)].join(' ').toLowerCase();
-    const row = { message, name, from, subscribed };
+    const wire = wireAt(p, device, message.id);
+    const row = { message, name, from, subscribed, ...(wire ? { wire } : {}) };
     const sent = realizationsOf(p, message.id);
     if (!sent.length) return [{ ...row, key: `${message.id} `, ports: [], silent: [], reasons: availability(p, device, message.id).reasons, words }];
     const paths = pathsBetween(p, message.id, sources, d);
@@ -82,12 +87,12 @@ export function frameText(p: Project, r: Realization): { frames: string; rate: s
   return { frames, rate: rates.length ? `sent at ${rates.join(', ')} Hz` : '' };
 }
 
-/** The messages that are listed for one need: those of any revision of a definition that it accepts, and those it reads. */
-export function scopeOf(d: InstanceDesign, device: string, input: InterfaceInput): Set<string> {
+/** The messages that are listed for one need: those of any revision of a definition that it accepts, those that carry its signals (`near`), and those it reads. */
+export function scopeOf(d: InstanceDesign, device: string, input: InterfaceInput, near: (messageId: string) => boolean = () => false): Set<string> {
   const owner = new Map(d.definitions.flatMap((x) => x.revisions.map((r) => [r.id, x.id] as const)));
   const wanted = new Set(input.accepts.map((id) => owner.get(id) ?? id));
   const read = d.subscriptions.filter((s) => s.device === device && s.input === input.id).map((s) => s.messageId);
-  return new Set([...d.messages.filter((m) => wanted.has(owner.get(m.definition) ?? m.definition)).map((m) => m.id), ...read]);
+  return new Set([...d.messages.filter((m) => wanted.has(owner.get(m.definition) ?? m.definition) || near(m.id)).map((m) => m.id), ...read]);
 }
 
 /** A row as one need sees it. `held` says why it cannot be chosen for this need although nothing is wrong with the message. */
@@ -99,7 +104,8 @@ export interface ForNeed { row: ReceiveRow; held?: string }
  */
 export function forNeed(p: Project, d: InstanceDesign, device: string, input: InterfaceInput, rows: ReceiveRow[]): ForNeed[] {
   const uid = deviceById(p, device)?.uid ?? device;
-  const scope = scopeOf(d, uid, input);
+  const reader = deviceById(p, device);
+  const scope = scopeOf(d, uid, input, (id) => !!reader && verdictIn(p, input, reader, id).paths.length > 0);
   const taken = inputIsTaken(d.subscriptions.filter((s) => s.device === uid && s.input === input.id));
   const tried = new Map<string, Project>();
   return rows.filter((row) => scope.has(row.message.id)).map((row) => {
@@ -108,9 +114,12 @@ export function forNeed(p: Project, d: InstanceDesign, device: string, input: In
     const x = { messageId: row.message.id, device: uid, input: input.id };
     const [problem] = subscriptionProblems(d, x);
     const m = messageById(p, row.message.id)!;
+    const wire = wireAt(p, device, m.id, input.id);
+    const others = row.reasons.filter((r) => r.kind !== 'revision');
+    if (problem && wire && !wire.accepted) return { row: { ...row, wire, reasons: [...others, { kind: 'revision' as const, text: `It differs from what ${input.name} expects.`, at: wire.expected, wire }] } };
     if (problem) return { row: { ...row, reasons: [...row.reasons, { kind: 'revision' as const, text: problem, at: { screen: 'messages' as const, param: m.id } }] } };
     let after = tried.get(m.id);
     if (!after) tried.set(m.id, (after = editRecords(p, (y) => subscribe(y, x)).project));
-    return { row: { ...row, reasons: availability(after, device, m.id, row.realization?.id).reasons } };
+    return { row: { ...row, ...(wire ? { wire } : {}), reasons: availability(after, device, m.id, row.realization?.id).reasons } };
   });
 }

@@ -11,7 +11,9 @@ import { SharedEdit } from './SharedEdit';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { applied } from '../../lib/openEdits';
-import { INTERFACE_EDIT } from '../../lib/router';
+import { Go, INTERFACE_EDIT } from '../../lib/router';
+import { expectedText } from '../../lib/expected/carriers';
+import { InputLimits } from '../descriptions/InputLimits';
 import { Editing } from '../readOnly/Editing';
 
 /** The key of the form for a new interface. */
@@ -102,7 +104,7 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
 
         <h4>Inputs</h4>
         {x.inputs.length === 0 && <p className="muted">It needs nothing yet.</p>}
-        {x.inputs.map((y, i) => <InputForm key={keys.inputs[i]} design={design} at={i + 1} value={y} ports={receive} onChange={(to) => set('inputs', i, to)} onRemove={() => remove('inputs', i)} />)}
+        {x.inputs.map((y, i) => <InputForm key={keys.inputs[i]} design={design} at={i + 1} value={y} ports={receive} typeIds={x.typeIds} onChange={(to) => set('inputs', i, to)} onRemove={() => remove('inputs', i)} />)}
         <div><button type="button" className="btn" onClick={() => add('inputs')}>Add input</button></div></Editing>
 
         <Problems title="Nothing was changed" problems={tried && problems.length ? problems : failed} />
@@ -142,9 +144,9 @@ const portOptions = (ports: PortType[]) => ports.map((p) => ({ value: p.id, labe
 
 /** Every revision of every message definition, newest first within one. */
 function RevisionOptions({ design, without = [] }: { design: InstanceDesign; without?: string[] }) {
-  return design.definitions.map((x) => (
+  return design.definitions.map((x) => ({ x, expected: x.revisions.length ? expectedText(design, x.revisions[0].id) : undefined })).map(({ x, expected }) => (
     <optgroup key={x.id} label={`${x.revisions.at(-1)?.name ?? x.id}, ${x.id}`}>
-      {[...x.revisions].reverse().filter((r) => !without.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.name} {r.label}{r.state === 'working' ? ', working' : ''}</option>)}
+      {[...x.revisions].reverse().filter((r) => !without.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.name} {r.label}{r.state === 'working' ? ', working' : ''}{expected ? `, ${expected}` : ''}</option>)}
     </optgroup>
   ));
 }
@@ -194,7 +196,13 @@ function OutputForm({ design, at, value: o, ports, onChange, onRemove }: { desig
   );
 }
 
-export function InputForm({ design, at, value: x, ports, onChange, onRemove }: { design: InstanceDesign; at: number; value: InterfaceInput; ports: PortType[]; onChange: (x: InterfaceInput) => void; /** Absent where the form is of one need by itself. */ onRemove?: () => void }) {
+/** The hardware has no port at which anything can arrive, and where one is made. */
+export function NoPort({ design, typeIds }: { design: InstanceDesign; typeIds: string[] }) {
+  const types = typeIds.map((id) => design.deviceTypes?.find((t) => t.id === id)?.name ?? id);
+  return <p className="warn">No port of {types.join(' or ')} can receive. Make one bidirectional under <Go to="descriptions" target={{ type: typeIds[0], tab: 'ports' }}>Physical ports</Go>.</p>;
+}
+
+export function InputForm({ design, at, value: x, ports, typeIds, onChange, onRemove }: { design: InstanceDesign; at: number; value: InterfaceInput; ports: PortType[]; /** The hardware whose ports they are. */ typeIds: string[]; onChange: (x: InterfaceInput) => void; /** Absent where the form is of one need by itself. */ onRemove?: () => void }) {
   return (
     <div className="inst-part" role="group" aria-label={`Input ${at}`}>
       <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -216,7 +224,9 @@ export function InputForm({ design, at, value: x, ports, onChange, onRemove }: {
           </select>
         </label>
       </div>
-      <Ticks legend="Ports it may arrive at" none="Choose the hardware first." options={portOptions(ports)} chosen={x.ports} onChange={(to) => onChange({ ...x, ports: to })} />
+      {!ports.length && typeIds.length > 0 && <NoPort design={design} typeIds={typeIds} />}
+      {(ports.length > 0 || !typeIds.length || x.ports.length > 0) && <Ticks legend="Ports it may arrive at" none="Choose the hardware first." options={portOptions(ports)} chosen={x.ports} onChange={(to) => onChange({ ...x, ports: to })} />}
+      <InputLimits design={design} value={x} onChange={onChange} />
     </div>
   );
 }

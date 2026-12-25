@@ -7,6 +7,7 @@ import { availability } from '../../lib/eligibility';
 import { realizationsOf } from '../../lib/lookup';
 import { Receives } from '../installed/Receives';
 import { Why } from '../installed/Why';
+import { acceptsMessage } from '../../lib/expected/source';
 import { publishOutput, setValue } from '../../lib/instances/installations';
 import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent, type Shown } from '../../lib/instances/installed';
 import { inTurn } from '../../lib/instances/sharedEdit';
@@ -338,7 +339,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
             <td role="cell" data-label="Source">
               {m ? <Go to="messages" param={m.id}>{source}</Go> : <span className="error">{source} (does not exist)</span>}
               {m && <span className="muted"> {definitionRevision(design, m.definition)?.label}</span>}
-              {m && input && !input.accepts.includes(m.definition) && <div className="error">This need does not accept this revision</div>}
+              {m && input && !acceptsMessage(design, input, deviceOf(design, device), m.id) && <div className="error">This need does not accept this revision</div>}
               {i > 0 && <div className="error">A need takes one source</div>}
             </td>
             <td role="cell" data-label="State">

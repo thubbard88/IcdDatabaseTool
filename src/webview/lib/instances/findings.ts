@@ -1,6 +1,8 @@
 import { allRevisions, revisionSum } from './edit';
 import { arrivesAt, permits, sentOn, wrongPortText } from './inputPorts';
-import type { DefinitionContent, InstalledPort, InstanceDesign, PublishedMessage } from './types';
+import { differsText } from '../expected/compare';
+import { lookupOf, verdictOn } from '../expected/source';
+import type { DefinitionContent, InstalledDevice, InstalledPort, InstanceDesign, InterfaceInput, PublishedMessage, Subscription } from './types';
 import { notPermitted, setHere } from './values';
 
 /**
@@ -22,10 +24,12 @@ export interface InstanceFinding {
   message?: string;
   realization?: string;
   frame?: string;
+  /** The input and what differs there, for a list of both values. */
+  wire?: string;
   /** Checks says it already, of the messages and roles that are read. */
   known?: true;
 }
-type More = Pick<InstanceFinding, 'evidence' | 'devices' | 'message' | 'realization' | 'frame' | 'known'>;
+type More = Pick<InstanceFinding, 'evidence' | 'devices' | 'message' | 'realization' | 'frame' | 'known' | 'wire'>;
 
 /** Why the signals of a definition are not final. */
 export const signalProblems = (d: InstanceDesign, r: DefinitionContent): string[] => r.signalIds.flatMap((id) => {
@@ -114,6 +118,20 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     }
   }
 
+  const look = lookupOf(d);
+  /** What a source sends, against what the input expects: by the revision it names, or field by field. */
+  function expected(s: Subscription, device: InstalledDevice, input: InterfaceInput, m: PublishedMessage, at: More): void {
+    const v = verdictOn(d, input, device, m.id, look);
+    const wrong = v.paths.filter((x) => !x.compared.equal);
+    const words = [...new Set(wrong.map((x) => differsText(x.compared)))].join(' ');
+    const more: More = { ...at, ...(wrong.length ? { wire: input.id, evidence: words } : {}) };
+    if (!v.accepted) return say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept this revision of ${labelOf(m)} at ${input.name}.${words ? ` ${words}` : ''}`, more);
+    const own = input.configurable?.includes('address') ? device.strapped?.find((x) => x.input === input.id)?.address : undefined;
+    const strap = own !== undefined && wrong.some((x) => x.compared.rows.some((y) => y.field === 'address' && !y.same));
+    if (words) say(strap ? 'Error' : 'Warning', 'input', s.id, `${s.id}/wire`, `${labelOf(m)} does not come as ${nameOf(s.device)} expects it at ${input.name}${strap ? `, which is strapped to ${own}` : ''}. ${words}`, more);
+    if (input.configurable?.includes('address') && !own?.trim()) say('Information', 'input', s.id, `${s.id}/strap`, `The ID that ${nameOf(s.device)} is strapped to for ${input.name} is not stated, so the ID of its source is not checked.`, at);
+  }
+
   const pairs = new Set<string>();
   for (const s of d.subscriptions) {
     const m = messages.get(s.messageId);
@@ -137,7 +155,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
           say('Error', 'input', s.id, `${s.id}/port`, wrongPortText({ reader: nameOf(s.device), source: labelOf(m), input: input.name, named: input.ports, takes, at: there.map(seen) }), { ...at, known: true });
         }
       }
-      if (input && !input.accepts.includes(m.definition)) say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept this revision of ${labelOf(m)} at ${input.name}.`, at);
+      if (input) expected(s, device, input, m, at);
     }
     for (const b of s.bindings ?? []) {
       const r = transmissions.get(s.messageId)?.find((x) => x.id === b.realizationId);
