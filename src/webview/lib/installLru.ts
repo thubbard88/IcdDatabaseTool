@@ -17,6 +17,7 @@ import { endpointsOf } from './ports';
 import { arrivalAt, sourceText, triedOut, wiresFor, type Arrival, type WireOffer } from './routeCause';
 import { addressWords, carriesFrames, portFits } from './protocols';
 import { draftId, usedIds } from './usedIds';
+import { withoutUnavailable } from './subscribeGuard';
 
 /**
  * The draft behind "Install from an interface": one or more LRUs of one kind. The interface says what each sends and
@@ -455,8 +456,10 @@ export function reviewInstall(p: Project, x: InstallDraft): InstallReview {
     candidate = made.project;
     blocking.push(...made.result.problems.map((text) => ({ step: 3 as const, problem: { text } })));
   }
+  const { project, left } = withoutUnavailable(p, candidate);
+  candidate = project;
   const names = new Set(x.lrus.map((l) => l.name.trim()));
-  return { ...effectOf(p, candidate, (f: Finding) => (STEP_OF[f.rule] === 3 || f.devices.some((id) => names.has(id)) ? STEP_OF[f.rule] : undefined)), candidate, blocking, sent: sentBy(at, x) };
+  return { ...effectOf(p, candidate, (f: Finding) => (STEP_OF[f.rule] === 3 || f.devices.some((id) => names.has(id)) ? STEP_OF[f.rule] : undefined)), left, candidate, blocking, sent: sentBy(at, x) };
 }
 export const applyInstall = (same: boolean, p: Project, x: InstallDraft, accepted?: string): Applied => applyReviewed(same, () => reviewInstall(p, x), accepted);
 

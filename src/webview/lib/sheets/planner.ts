@@ -62,6 +62,8 @@ export class Planner {
   /** What can only be put in once it is known who sends and receives. */
   /** Which source took the place of another, by message and receiver. */
   readonly instead = new Map<string, string>();
+  /** The row that makes an LRU a receiver, by message and receiver. */
+  readonly joining = new Map<string, Rec>();
   readonly later = { outputs: new Map<string, string | undefined>(), inputs: new Map<string, { messageId: string; device: string; input: string | undefined }>() };
   /** Every ID the project ever had, and those the file gives. */
   readonly used: Set<string>;

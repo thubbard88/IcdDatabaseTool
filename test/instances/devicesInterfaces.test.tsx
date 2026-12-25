@@ -14,7 +14,7 @@ import type { InstanceView } from '../../src/webview/lib/instances/view';
 import { checksOf } from '../../src/webview/lib/shared';
 import { outcomeOf } from '../../src/webview/lib/guided/review';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import { done, threeAdcs, view as present, withConfiguration, type Scenario } from './fixtures';
+import { done, threeAdcs, view as present, withConfiguration, type Scenario, onEveryBus } from './fixtures';
 import { useLocalView } from './localView';
 import { inStore } from './withView';
 
@@ -105,7 +105,7 @@ describe('one installed LRU', () => {
   it('assigns a source to an input, changes it and takes it off, one source at a time', () => {
     const s = withConfiguration();
     openLru(s.d, s.adcs[2]);
-    expect(row('Needs', 'Configuration').textContent).toContain('No source assigned');
+    expect(row('Needs', 'Configuration').textContent).toContain('No source yet');
     expect(row('Needs', 'Maintenance').textContent).toContain('Not used');
     press('Assign Configuration');
     set('Source for Configuration', s.sources[1]);
@@ -334,7 +334,7 @@ describe('an upgrade', () => {
     expect(shown.design.realizations[0].frames[0]).not.toHaveProperty('address');
   });
   it('asks for the source of a new required input, and leaves it open when none is chosen', () => {
-    const s = releasedConfiguration();
+    const s = onEveryBus(releasedConfiguration());
     const { d, to } = next(s, (c) => ({ ...c, inputs: [...c.inputs, { id: '', name: 'Second configuration', accepts: [s.configuration], required: true, ports: ['CAN1'] }] }));
     const input = d.interfaces[0].revisions[1].inputs[2].id;
     const key = `needs:${s.adcs[0]}:${input}`;

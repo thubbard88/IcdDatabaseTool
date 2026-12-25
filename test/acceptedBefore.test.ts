@@ -14,11 +14,14 @@ import { put, scratch } from './cliFolder';
  * was accepted there, when rows, texts and messages were still named by an ID. Do not make it again with a newer version.
  */
 const FILES = JSON.parse(readFileSync(resolve('test/fixtures/accepted-warnings.json'), 'utf8')) as Record<string, string>;
+const LATER = 'subscription-unavailable';
 const open = async () => named((await inMemory(new JsonRepository(put(scratch(), FILES))).load())!.project);
 
 it('a warning that was accepted when it was named by an ID is still accepted, and is not called changed', async () => {
   const p = await open();
-  const report = runChecks(p);
+  // The rule on what is subscribed came later (#307), so nobody could accept it then.
+  const all = runChecks(p);
+  const report = { ...all, findings: all.findings.filter((f) => f.rule !== LATER) };
   const sorted = sortFindings(report, p.dispositions);
   expect(sorted.stale.map((x) => [x.finding.id, x.finding.evidence, x.decision.evidence])).toEqual([]);
   expect(sorted.resolved).toEqual([]);
@@ -34,7 +37,7 @@ it('a warning that was accepted when it was named by an ID is still accepted, an
 
 it('the command line tool calls them accepted too, and gives the ID beside the name', async () => {
   const v = validate({ p: await open(), mark: (x: string) => x } as never).data as { findings: { rule: string; level: string; status: string; item: string; realizations: string[] }[]; unassessed: { item: string; realizations: string[] }[] };
-  expect([...new Set(v.findings.filter((f) => f.level === 'Warning').map((f) => f.status))]).toEqual(['accepted']);
+  expect([...new Set(v.findings.filter((f) => f.level === 'Warning' && f.rule !== LATER).map((f) => f.status))]).toEqual(['accepted']);
   expect(v.findings.find((f) => f.rule === 'unassigned-layout')).toMatchObject({ item: 'AirData_Status on A429-TX3', realizations: ['ICD-PHY-0302'] });
   expect(v.findings.find((f) => f.rule === 'routing-no-subscriber')).toMatchObject({ item: 'Crew_Alerts', realizations: [] });
   expect(v.unassessed.find((u) => u.item === 'FCC_ModeCmd on CAN-A')!.realizations).toEqual(['ICD-PHY-0304']);

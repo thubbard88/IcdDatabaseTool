@@ -2,14 +2,15 @@ import type { AnalogChannel, Bus, Device, Frame, Message, Project, Realization, 
 import { channelsOf } from './analogPolicy';
 import { fieldRef } from './analogEdit';
 import type { ScreenId } from './checks';
-import { barred, connectionsOf, pathsBetween } from './connections';
+import { barred, connectionsOf, pathsBetween, wrongPort } from './connections';
 import { frameName, frameProblem, labelDoubt, frameAddress, placeOf } from './frames';
+import { wrongPortText } from './instances/inputPorts';
 import type { DefinitionRevision, Encoding, InterfaceOutput } from './instances/types';
 import { busByName, deviceById, devicesWith, messageById, realizationsOf, signalById } from './lookup';
 import { isNumeric } from './newSignal';
 import { once } from './once';
 import { endpointsOf, listenersOn, portLabel, portsDiffer, receives, wiringFaults, type Endpoint } from './ports';
-import { addressProblem, addressWords, carriesChannels, carriesLevels, payloadRule, protocolNames, scheduleRule, settingProblem, valueOf, wireParts } from './protocols';
+import { addressProblem, addressWords, carriesChannels, carriesLevels, payloadRule, protocolNames, scheduleRule, settingProblem, valueOf, wireParts, hasFraming } from './protocols';
 import type { Target } from './router';
 import { list } from './routing';
 
@@ -145,14 +146,15 @@ function framesState(p: Project, ids: string[], frames: Frame[], bus: Bus | unde
   // The settings of the bus that the frame format rests on, as of a serial byte.
   const garbled = bus?.settings.some(([label, text]) => settingProblem(bus, label, text));
   const framing = garbled ? wireParts(bus!, frames[0]) : undefined;
-  if (framing?.status === 'unassessed' && valueOf(payloadRule(bus!.protocol))) out.missing.push({ layer: 'physical', field: 'framing', about: '', lacks: `the framing of ${bus!.name} is not known: ${framing.reason.replace(/\.$/, '')}`, at: { screen: 'buses', param: bus!.name } });
+  if (framing?.status === 'unassessed' && hasFraming(bus!.protocol)) out.missing.push({ layer: 'physical', field: 'framing', about: '', lacks: `the framing of ${bus!.name} is not known: ${framing.reason.replace(/\.$/, '')}`, at: { screen: 'buses', param: bus!.name } });
   for (const id of ids) {
     const about = nameOf(p, id);
     const s = signalById(p, id);
     const places = frames.flatMap((f) => { const x = placeOf(f.layout, id); return x && (x.code?.bitLength ?? x.field.len) > 0 ? [{ ...x, f }] : []; });
     // With one frame it is that frame; otherwise the first one without a layout is where it can be put.
     const where = places[0]?.f ?? frames.find((f) => !f.layout) ?? frames[0];
-    if (!places.length) lacks('position', about, 'has no bits', where, id);
+    // A link cannot name a signal that the frame does not carry yet.
+    if (!places.length) lacks('position', about, 'has no bits', where);
     // The raw count of a bool or an enumeration is its value.
     else if (!s || !isNumeric(s.type)) not('scaling', about, 'its raw count is its value');
     else if (!places.some((x) => x.code && x.code.scale !== 0)) lacks('scaling', about, 'has no scaling', where, id);
@@ -187,11 +189,13 @@ function realizationState(p: Project, ids: string[], r: Realization): Found {
 // ---------------------------------------------------------------------------
 // Physical, in a description: a packing that no bus carries need not exist
 
-const revisionOf = (p: Project, m: Describable): DefinitionRevision | undefined => {
-  if ('encodings' in m) return m;
-  const definition = p.records?.messages.find((x) => x.id === m.id)?.definition;
-  return definition === undefined ? undefined : p.records!.definitions.flatMap((d) => d.revisions).find((r) => r.id === definition);
-};
+/** Looked up once for a version of the project: a list asks this for every message. */
+const records = once((p: Project) => ({
+  definitions: new Map(p.records?.messages.map((m) => [m.id, m.definition])),
+  revisions: new Map(p.records?.definitions.flatMap((d) => d.revisions.map((r) => [r.id, r] as const))),
+}));
+const revisionOf = (p: Project, m: Describable): DefinitionRevision | undefined =>
+  ('encodings' in m ? m : records(p).revisions.get(records(p).definitions.get(m.id) ?? ''));
 const ownerOf = (p: Project, revision: string) => p.records?.definitions.find((d) => d.revisions.some((r) => r.id === revision));
 
 export function definitionAt(p: Project, m: Describable, field?: Field, frame?: string): Address {
@@ -260,7 +264,7 @@ function physicalOf(p: Project, message: Describable, packing: PackingRef | unde
     const r = p.realizations.find((x) => x.id === packing.realization);
     if (r) return realizationState(p, ids, r);
   } else if (packing) {
-    const own = p.records?.definitions.flatMap((d) => d.revisions).find((r) => r.id === packing.definition);
+    const own = records(p).revisions.get(packing.definition);
     const e = own?.encodings.find((x) => x.id === packing.encoding);
     if (own && e) return encodingState(p, own, e);
   }
@@ -284,8 +288,15 @@ export const definitionState = (p: Project, message: Describable, packing?: Pack
 /** "Logical: [Mach] has no range. Physical: it has no frame ID." Signals that lack the same are told together. */
 export function missingText(missing: Missing[]): string {
   return (['logical', 'physical'] as const).flatMap((layer) => {
+    // Several things that one signal or frame has not got are told in one: "has no range or rate".
+    const each = new Map<string, string[]>();
+    for (const x of missing.filter((m) => m.layer === layer)) each.set(x.about, [...(each.get(x.about) ?? []), x.lacks]);
     const groups = new Map<string, string[]>();
-    for (const x of missing.filter((m) => m.layer === layer)) groups.set(x.lacks, [...(groups.get(x.lacks) ?? []), x.about]);
+    for (const [about, all] of each) {
+      const nouns = all.flatMap((x) => (x.startsWith('has no ') ? [x.slice(7)] : []));
+      const said = about && nouns.length > 1 ? [`has no ${nouns.slice(0, -1).join(', ')} or ${nouns.at(-1)}`, ...all.filter((x) => !x.startsWith('has no '))] : all;
+      for (const lacks of said) groups.set(lacks, [...(groups.get(lacks) ?? []), about]);
+    }
     const said = [...groups].map(([lacks, about]) => {
       const names = [...new Set(about.filter(Boolean))];
       if (!names.length) return lacks;
@@ -335,11 +346,11 @@ function incomplete(s: DefinitionState): Reason[] {
 }
 
 function revisionReason(p: Project, m: Message, d: Device): Reason[] {
-  const definition = p.records?.messages.find((x) => x.id === m.id)?.definition;
+  const definition = records(p).definitions.get(m.id);
   const owner = d.interfaceRevision === undefined ? undefined : p.records?.interfaces.find((x) => x.revisions.some((r) => r.id === d.interfaceRevision));
   const own = owner?.revisions.find((r) => r.id === d.interfaceRevision);
   if (!definition || !own || own.inputs.some((i) => i.accepts.includes(definition))) return [];
-  const revision = p.records!.definitions.flatMap((x) => x.revisions).find((r) => r.id === definition);
+  const revision = records(p).revisions.get(definition);
   return [{ kind: 'revision', text: `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}. Its interface is ${own.name} ${own.label}.`, at: { screen: 'descriptions', target: { interface: owner!.id, revision: own.id, tab: 'needs' } } }];
 }
 
@@ -368,7 +379,7 @@ function portReasons(p: Project, m: Message, d: Device, only: Realization[]): Re
     const from = sent.senders[0];
     const to = listening[0];
     const why = barred(p, m.id, from, to, r.bus);
-    if (why) return ports(`${why.reason} ${why.step}`, to);
+    if (why) return ports(`It would arrive at ${to.name}. ${why.reason} ${why.step}`, to);
     if (listening.every((x) => sent.senders.every((y) => portsDiffer(y, x)))) return ports(`${portLabel(to)} is ${to.type?.variant}, and ${portLabel(from)} sends ${from.type?.variant}.`, to);
   }
   return [];
@@ -406,6 +417,26 @@ export function availability(p: Project, receiver: string, messageId: string, pa
   const definition = packings.length ? nearest(packings) : definitionState(p, m);
   // That it is sent nowhere is a matter of the connection, not of a definition that lacks a frame.
   const own = state({ missing: definition.missing.filter((x) => packings.length || x.layer === 'logical'), notApplicable: [] }, { missing: [], notApplicable: [] });
-  const ports = portReasons(p, m, d, sent);
+  const wrong = wrongPort(p, messageId, receiver);
+  const ports: Reason[] = wrong
+    ? [{ kind: 'ports', text: wrongPortText({ ...wrong, reader: d.id, source: m.name }), at: { screen: 'devices', param: d.id, target: { port: (wrong.takes[0] ?? wrong.at[0]).name } } }]
+    : portReasons(p, m, d, sent);
   return { available: false, reasons: [...incomplete(own), ...revision, ...(ports.length ? ports : [connectionReason(p, m, d, sent)])], paths: [] };
+}
+
+/**
+ * Subscriptions that are there and not available, one entry for a message, whoever receives it. They are kept. `said` tells
+ * what is reported elsewhere, so that nothing is said twice.
+ */
+export function unavailableSubscriptions(p: Project, said: (messageId: string, receiver: string, kind: ReasonKind) => boolean = () => false): { message: Message; receivers: string[]; reasons: Reason[] }[] {
+  return p.messages.flatMap((message) => {
+    const receivers: string[] = [];
+    const reasons = new Map<string, Reason>();
+    for (const { id } of devicesWith(p, message.id, 'S')) {
+      const open = availability(p, id, message.id).reasons.filter((x) => !said(message.id, id, x.kind));
+      if (open.length) receivers.push(id);
+      for (const x of open) reasons.set(x.text, x);
+    }
+    return receivers.length ? [{ message, receivers, reasons: [...reasons.values()] }] : [];
+  });
 }

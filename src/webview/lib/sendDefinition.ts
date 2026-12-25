@@ -15,6 +15,7 @@ import { definitionRevision, deviceName, deviceOf, interfaceRevision } from './i
 import { carriesFrames } from './protocols';
 import { triedOut } from './routeCause';
 import { draftId, usedIds } from './usedIds';
+import { withoutUnavailable } from './subscribeGuard';
 
 /**
  * Add message with a definition that is there: one more LRU sends it, as a message of its own. Its signals, layout and
@@ -132,7 +133,8 @@ export function reviewSend(p: Project, x: SendDraft): SendReview {
     candidate = made.project;
     blocking.push(...made.result.problems.map((text) => ({ step: 2 as const, problem: { text } })));
   }
-  return { ...effectOf(p, candidate, (f: Finding) => STEP_OF[f.rule]), candidate, blocking };
+  const { project, left } = withoutUnavailable(p, candidate);
+  return { ...effectOf(p, project, (f: Finding) => STEP_OF[f.rule]), left, candidate: project, blocking };
 }
 export const applySend = (same: boolean, p: Project, x: SendDraft, accepted?: string): Applied => applyReviewed(same, () => reviewSend(p, x), accepted);
 

@@ -228,6 +228,17 @@ describe('available to a receiver', () => {
     const q = { ...p, records: { ...records, interfaces: records.interfaces.map((x) => ({ ...x, revisions: x.revisions.map((r) => ({ ...r, inputs: r.inputs.map((i) => ({ ...i, accepts: ['OTHER'] })) })) })) } };
     expect(paths(q).reasons.map((x) => x.kind)).toContain('revision');
   });
+  it('takes it only at the ports that an input names, and says which and where it arrives', () => {
+    const p = unsubscribed(installed());
+    // Every input takes it at RX2 only, and ADAHRS-L arrives at RX1.
+    const records = p.records!;
+    const port = p.deviceTypes!.find((t) => t.name === 'Flight Control Computer')!.ports.find((x) => x.id === 'RX2')!.id;
+    const q = { ...p, records: { ...records, interfaces: records.interfaces.map((x) => ({ ...x, revisions: x.revisions.map((r) => ({ ...r, inputs: r.inputs.map((i) => ({ ...i, ports: [port] })) })) })) } };
+    const got = paths(q);
+    expect(got.available).toBe(false);
+    expect(got.reasons).toMatchObject([{ kind: 'ports', at: { screen: 'devices', param: 'FCC-A', target: { port: 'RX2' } } }]);
+    expect(got.reasons[0].text).toMatch(/at RX2 only, and it would arrive at RX1/);
+  });
   it('does not mind that a requirement is not met', () => {
     const p = unsubscribed(installed());
     const slow = { ...p, realizations: p.realizations.map((r) => ({ ...r, frames: r.frames.map((f) => ({ ...f, rateHz: NEEDED_HZ - 15 })) })) };

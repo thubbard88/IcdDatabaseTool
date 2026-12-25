@@ -55,7 +55,7 @@ describe('the universal summaries', () => {
     const r = runChecks(p);
     expect(r.passing).not.toContain(PROVEN);
     expect(r.passing).not.toContain(FAST);
-    expect(r.findings.filter((f) => /Missing/.test(f.text)).map((f) => f.rule)).toEqual(['not-carried']);
+    expect(r.findings.filter((f) => /Missing/.test(f.text) && f.rule !== 'subscription-unavailable').map((f) => f.rule)).toEqual(['not-carried']);
     expect(r.unassessed.filter((u) => /Missing/.test(u.text))).toEqual([]);
   });
   it('A: both come back once a frame carries it in time', () => {
@@ -86,7 +86,7 @@ describe('the universal summaries', () => {
     expect(r.passing).not.toContain(PROVEN);
     // It is sent as often as it should be.
     expect(r.passing).toContain(FAST);
-    expect(r.findings.filter((f) => f.devices.includes('Other')).map((f) => f.rule)).toEqual(['routing-undelivered']);
+    expect(r.findings.filter((f) => f.devices.includes('Other') && f.rule !== 'subscription-unavailable').map((f) => f.rule)).toEqual(['routing-undelivered']);
   });
   it('B: it comes back once the subscriber is wired', () => {
     const p = unreached();

@@ -251,7 +251,8 @@ describe('an older project', () => {
   it('has the same findings as before but for the end-to-end limits it has none of, and delivers what it did, not confirmed', () => {
     const p = beforeAnalog();
     const { findings } = runChecks(p);
-    expect(findings.map((f) => f.id).sort()).toEqual([
+    // The subscriptions to messages that are not defined are told since #307.
+    expect(findings.filter((f) => f.rule !== 'subscription-unavailable').map((f) => f.id).sort()).toEqual([
       'lone-device:RS422-M1', 'ports-without-pins:all', 'rate-faster:ICD-PHY-0301',
       'routing-no-subscriber:ICD-MSG-0170', 'routing-undelivered:ICD-MSG-0150/EICAS', 'unmapped:FCC-A', 'not-carried:ICD-PHY-0302',
     ].sort());

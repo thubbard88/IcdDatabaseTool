@@ -15,6 +15,7 @@ import type { Made as HandedBack } from './guided/session';
 import { busByName, deviceById, messageById, signalById } from './routing';
 import { draftId, usedIds } from './usedIds';
 import { DELIVERY_VERDICT, worstVerdict, type Verdict } from './verdict';
+import { withoutUnavailable } from './subscribeGuard';
 
 /**
  * The draft behind Messages, Add message: a logical message, and
@@ -206,13 +207,15 @@ export function reviewMessage(base: Project, d: MessageDraft): MessageReview {
   const check = checkMessage(base, d);
   const mapped = mapMessage(d, check);
   const problems = problemsByStep(base, d, check, mapped);
-  const candidate = mapped.project;
+  const { project: candidate, left } = withoutUnavailable(base, mapped.project);
   const name = messageById(candidate, d.id)?.name;
   // The route of another message is not part of this draft, so no step mends it.
   const stepOf = (f: Finding): StepId | undefined => (f.rule.startsWith('routing-') ? (f.item === name ? 2 : undefined) : STEP_OF[f.rule]);
   const headers = new Map(check.buses.flatMap((b) => generateHeader(candidate, b, 'cpp', 'values').definitions.map((x) => [x.frameId, x] as const)));
   return {
-    ...effectOf(base, candidate, stepOf), candidate, check, mapping: mappingOf(candidate, d.id),
+    ...effectOf(base, candidate, stepOf), left, candidate, check,
+    // What arrives is asked for every receiver that was chosen, also one whose subscription is left out.
+    mapping: mappingOf(mapped.project, d.id),
     // A bus defined in the draft is there before too, with nothing on it.
     impact: impactOn(check.project, candidate, d.id),
     frames: mapped.frames.map((f) => ({ ...f, header: headers.get(f.plan.id) })),

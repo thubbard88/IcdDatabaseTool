@@ -8,7 +8,7 @@ import { mappingFor } from '../../src/webview/lib/sources';
 import { sampleProject } from '../../src/webview/model/sample';
 import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
 import { upgradeWith } from '../../src/webview/lib/instances/upgrade';
-import { copy, done, threeAdcs, withConfiguration } from './fixtures';
+import { copy, done, threeAdcs, withConfiguration, onEveryBus } from './fixtures';
 
 /** FCC-1 reads ADC-L alone, and has a variable that names no source, as in every project from before. */
 const s = threeAdcs();
@@ -99,7 +99,7 @@ describe('what a merge can put together', () => {
 
 describe('an upgrade that gives an input another source', () => {
   it.each([['with its path', { frameId: 'ICD-PHY-0001-F1', port: 'P1' }], ['without a path', {}]])('leaves a variable %s with the old one', (_what, path) => {
-    const c = withConfiguration();
+    const c = onEveryBus(withConfiguration());
     const [adc] = c.adcs;
     // The second unit sends the next revision, which is all that the next interface accepts.
     let d = c.d;

@@ -454,6 +454,13 @@ function PhysicalLayer({ message, target, onChange, shown }: {
     focusHere(el);
     el?.scrollIntoView?.({ block: 'center' });
   });
+  // A link to one box of a frame goes on to it.
+  useEffect(() => {
+    if (!target?.box || !byLink()) return;
+    const el = box.current?.querySelector<HTMLElement>(`[data-box="${target.box}:${target.frame}"]`);
+    el?.scrollIntoView?.({ block: 'center' });
+    return focusHere(el);
+  }, [target]);
 
   const said = useRef<HTMLParagraphElement>(null);
   const forgetOther = useForgetOther();

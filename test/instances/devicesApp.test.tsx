@@ -14,7 +14,7 @@ import { sampleProject } from '../../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
 import type { Project } from '../../src/webview/model/types';
 import { fromFiles, toFiles } from '../present';
-import { done, threeAdcs, withConfiguration, type Scenario } from './fixtures';
+import { done, threeAdcs, withConfiguration, type Scenario, onEveryBus } from './fixtures';
 
 /* Interfaces and installed LRUs in the workbench itself: each edit is made by hand, saved, opened again and undone. */
 
@@ -180,7 +180,7 @@ describe('edits of one installed LRU', () => {
     expect(ids()).toEqual(['0x18F', '0x18F', '0x18F']);
   });
   it('assign, change and take off a source, which routing follows', () => {
-    const s = withConfiguration();
+    const s = onEveryBus(withConfiguration());
     open(project(s.d), 'ADC-R');
     const reads = () => s.sources.map((m) => now.store.project.roles[m]?.['ADC-R']);
     const assign = (n: number) => { set('Source for Configuration', s.sources[n]); press('Use this source'); };

@@ -5,6 +5,7 @@ import type { PreviewConflict, PreviewNote, PreviewRow } from '../guided/importP
 import { withBusTypes } from '../protocols';
 import { recordsBehind } from '../../../storage/records';
 import { releasedChange } from '../instances/edit';
+import { NOT_SUBSCRIBED, refusal, withoutUnavailable, type LeftOut } from '../subscribeGuard';
 import type { FileRow } from './mapping';
 import { Planner, type Choices } from './planner';
 import { buses, lrus, members, messages, ports, requirements, routing, signals, software, subsystems, types } from './planLogic';
@@ -33,10 +34,29 @@ export const planImport = (p: Project, rows: FileRow[], choices: Choices): Plan 
   const pl = new Planner(p, rows, choices);
   // In the order in which one needs the other.
   for (const step of [subsystems, signals, types, definitions, interfaces, buses, lrus, ports, messages, members, requirements, routing, transmissions, frames, paths, analog, software, connectors, discretes]) step(pl);
-  const project = settled(p, pl.q);
+  // What a transmission of the file says of a message counts too, so this comes last.
+  const { project: allowed, left } = withoutUnavailable(p, pl.q);
+  const project = settled(p, allowed);
   const wrong = project === p ? undefined : releasedChange(recordsBehind(p), recordsBehind(p), recordsBehind(project));
-  return { project, rows: pl.told(), conflicts: pl.conflicts, notes: pl.notes, released: pl.released, kept: pl.kept, faults: [...pl.faults, ...(wrong ? [wrong] : []), ...(project === p ? [] : storeProblems(project))] };
+  return { project, rows: withLeftOut(pl, left), conflicts: pl.conflicts, notes: [...pl.notes, ...left.map((x) => ({ what: NOT_SUBSCRIBED, place: rowOf(pl, x)?.place ?? 'Routing', text: refusal(x) }))], released: pl.released, kept: pl.kept, faults: [...pl.faults, ...(wrong ? [wrong] : []), ...(project === p ? [] : storeProblems(project))] };
 });
+
+const rowOf = (pl: Planner, x: LeftOut) => pl.joining.get(`${x.messageId}|${x.device}`);
+
+/** The rows, where one that would make subscriptions says which are left out. */
+function withLeftOut(pl: Planner, left: LeftOut[]): PreviewRow[] {
+  if (!left.length) return pl.told();
+  const of = new Map<string, LeftOut[]>();
+  for (const x of left) { const key = rowOf(pl, x)?.key; if (key !== undefined) of.set(key, [...(of.get(key) ?? []), x]); }
+  const joining = [...pl.joining.values()];
+  return pl.told().map((r) => {
+    const mine = of.get(r.key);
+    if (!mine) return r;
+    // The others of the row are taken.
+    const all = mine.length === joining.filter((x) => x.key === r.key).length;
+    return { ...r, ...(all ? { state: 'out' as const } : {}), details: [...(all ? [] : r.details), ...mine.map((x) => ({ text: refusal(x) }))] };
+  });
+}
 
 /** The project itself when nothing in it changed, so that no Undo step is made of an import that does nothing. Records are worked out for a project that has none yet, which is no change. */
 function settled(before: Project, after: Project): Project {

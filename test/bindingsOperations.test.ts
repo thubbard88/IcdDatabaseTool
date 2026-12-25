@@ -45,17 +45,20 @@ const edited = (p: Project, e: (d: InstanceDesign, newId: NewId) => Edited): Pro
   return project;
 };
 
+/** A source can be chosen only where it arrives (#311), and Air data 1 takes it at CAN1 only. */
+const wired = (p: Project): Project => ({ ...p, devices: p.devices.map((d) => (d.id === 'FCC-1' ? { ...d, ports: d.ports.map((x) => (x.name === 'CAN1' ? { ...x, bus: 'CAN-C' } : x)) } : d)) });
+
 describe('a source changed by spreadsheet', () => {
   it('leaves the bindings with the source they were for, set aside, and offers the new one', async () => {
     const example = redundantExample();
-    const p = bound(example, (name) => name === 'FCC-1');
+    const p = wired(bound(example, (name) => name === 'FCC-1'));
     const right = example.messages.filter((m) => m.name.startsWith('AirData')).at(-1)!;
     const file = { Routing: `Message ID,LRU,Role,Interface input\n${right.id},FCC-1,Receives,Air data 1` };
     const asked = await planCsv(p, file);
     const got = await planCsv(p, file, { answers: { [asked.conflicts[0].key]: 'take' } });
     expect(got.project.signalBindings).toEqual(p.signalBindings);
     const aside = setAside(got.project);
-    expect(aside.map((x) => [x.reason, x.to.length])).toEqual(p.signalBindings!.map(() => ['source-gone', 0]));
+    expect(aside.map((x) => [x.reason, x.to.length])).toEqual(p.signalBindings!.map(() => ['source-gone', 1]));
   });
 });
 

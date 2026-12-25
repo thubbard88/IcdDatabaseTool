@@ -3,6 +3,7 @@ import { newImport, withFile } from '../src/webview/lib/dbc/draft';
 import { exportDbc } from '../src/webview/lib/dbc/export';
 import { planImport, type Choices, type Plan } from '../src/webview/lib/dbc/import';
 import { parseDbc } from '../src/webview/lib/dbc/parse';
+import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
 import { publishersOf, subscribersOf } from '../src/webview/lib/routing';
 import { runChecks } from '../src/webview/lib/checks';
 import type { Project } from '../src/webview/model/types';
@@ -40,7 +41,9 @@ describe('a file into a project without its records', () => {
     expect(p.devices.map((d) => [d.id, d.title])).toEqual([['ENGINE_1', 'Engine control unit'], ['DISPLAY_1', ''], ['LOGGER', '']]);
     const m = message(p, 'Engine_Speeds');
     expect(m.description).toBe('Speeds and state of the engine.\nOn two lines.');
-    expect([publishersOf(p, m), subscribersOf(p, m)]).toEqual([['ENGINE_1'], ['DISPLAY_1', 'LOGGER']]);
+    expect([publishersOf(p, m), subscribersOf(p, m)]).toEqual([['ENGINE_1'], []]);
+    // A DBC file gives a signal no rate, so no message is defined by it alone, and nobody receives one yet (#307).
+    expect(got.notes.filter((n) => n.what === NOT_SUBSCRIBED).map((n) => n.text)).toContainEqual(expect.stringMatching(/^LOGGER cannot be a receiver of Engine_Speeds\. It is not completely defined\. Logical: .* rate/));
     expect(frameOf(p, 'Engine_Speeds')).toMatchObject({ address: '0x100', payloadBytes: 8, rateHz: 50 });
     expect(signal(p, '[N1_Speed]')).toMatchObject({ type: 'float', unit: '%', min: 0, max: 130, description: 'Speed of the "low" spool' });
     expect(signal(p, '[Speeds_Valid]').type).toBe('bool');
