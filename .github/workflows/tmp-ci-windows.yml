@@ -5,13 +5,13 @@ on:
 permissions:
   contents: read
 jobs:
-  busy:
+  kill:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4]
+        n: [1, 2, 3, 4, 5]
     defaults:
       run:
         shell: bash
@@ -24,6 +24,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node scripts/tmp-hold.mjs
-      - run: |
-          for i in $(seq 10); do npx vitest run test/busyFolder.test.ts > out.txt 2>&1 || true; grep -E "(✓|×).*(waits|in turns)|Error: project" out.txt | cut -c1-200; done
+      - run: npm run package
+      - run: node scripts/tmp-kill.mjs stable "$(ls *.vsix)" "$RUNNER_TEMP/k"
