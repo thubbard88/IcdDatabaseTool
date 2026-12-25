@@ -147,11 +147,11 @@ describe('the CSV', () => {
     const into = two();
     expect(shown({ ...into, mappings: applyCsv(into, 'FCC-A', `${head}\n${own}\n`).mappings })).toEqual({ 'ADAHRS-L': 'adc.cas', 'ADAHRS-C': 'own' });
   });
-  it('from before, without sources, is read as it was', () => {
+  it('from before, without sources, is refused where the signal has two paths', () => {
     const into = two();
-    const { mappings, applied } = applyCsv(into, 'FCC-A', mappingsToCsv(into, 'FCC-A').replace(/adc\.cas/g, 'new'));
-    expect(applied).toBeGreaterThan(0);
-    expect(mappings.filter((m) => m.signalId === CAS)).toEqual([{ ...ONE, variable: 'new' }]);
+    const { mappings, skipped } = applyCsv(into, 'FCC-A', mappingsToCsv(into, 'FCC-A').replace(/adc\.cas/g, 'new'));
+    expect(skipped).toBeGreaterThan(0);
+    expect(mappings).toBe(into.mappings);
   });
 });
 
