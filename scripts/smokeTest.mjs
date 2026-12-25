@@ -428,7 +428,7 @@ try {
 
   // A commit is stored at once, also when the tab is closed right after it.
   await page.click('header a, nav a', 'Changes');
-  await until('the commit form', () => page.on(`return type('Change message, required: what changed and why', 'SMOKE-COMMIT')`));
+  await until('the commit form', () => page.on(`const t = [...d.querySelectorAll('label')].find((l) => l.textContent.startsWith('Change message'))?.querySelector('textarea'); if (!t) return false; Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(t, 'SMOKE-COMMIT'); t.dispatchEvent(new w.Event('input', { bubbles: true })); return true;`));
   await until('the commit button', () => page.on(`const b = [...d.querySelectorAll('button')].find((x) => /^Commit \\d+ change/.test(x.textContent)); if (!b || b.disabled) return false; b.click(); return true;`));
   await now.closeTab();
   await until('the commit in the files', () => data().includes('SMOKE-COMMIT'));

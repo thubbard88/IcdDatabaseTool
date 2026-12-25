@@ -1,8 +1,9 @@
+import type { Act } from '../../storage/messages';
 import type { Project } from '../model/types';
 import { withMarks } from './people';
 
-/** A commit and a release are stored at once, with the edits that are there, and are no edit themselves: Undo and Discard changes do not reach them. */
-export type Act = 'commit' | 'release';
+/* A commit and a release are stored at once, with the edits that are there, and are no edit themselves: Undo and Discard changes do not reach them. */
+
 /** "Nothing was committed." */
 export const NOT_DONE: Record<Act, string> = { commit: 'Nothing was committed.', release: 'Nothing was released.' };
 export const UNSURE: Record<Act, string> = { commit: 'It is not known whether the commit was stored.', release: 'It is not known whether the release was stored.' };

@@ -1,4 +1,3 @@
-import type { Act } from '../webview/lib/lasting';
 import type { Project } from '../model/types';
 import type { Sent } from './records';
 
@@ -7,6 +6,9 @@ export interface Kept {
   name?: string;
   kind?: 'folder' | 'postgres';
 }
+
+/** What is stored at once, and is no edit. See lib/lasting.ts. */
+export type Act = 'commit' | 'release';
 
 /** A page of the workbench. */
 export interface PageAddress {

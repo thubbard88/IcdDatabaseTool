@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { callerOf, handBack, isElsewhere, useDrafts, waitsFor, type AnyGuide, type Guide, type Made, type Session, type Start } from '../../lib/guided/session';
-import type { Act } from '../../lib/lasting';
+import type { Act } from '../../../storage/messages';
 import { lastStep, type Applied, type Problem, type StepState, type Verdict } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
 import { list } from '../../lib/routing';

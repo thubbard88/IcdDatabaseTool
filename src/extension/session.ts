@@ -1,11 +1,11 @@
 import { copyProject, type Copied } from '../storage/copyProject';
-import type { PageAddress, ToHost, ToWebview } from '../storage/messages';
+import type { Act, PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { keptToShow, received } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, whyUnsure, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
 import { diff } from '../webview/lib/diff';
-import { NOT_DONE, onTopOf, UNSURE, type Act } from '../webview/lib/lasting';
+import { NOT_DONE, onTopOf, UNSURE } from '../webview/lib/lasting';
 import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
