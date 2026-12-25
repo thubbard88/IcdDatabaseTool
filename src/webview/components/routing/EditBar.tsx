@@ -48,8 +48,12 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pl
   onApply: (change: BulkChange, role: Role) => void;
   onCancel: () => void;
 }) {
-  const [role, setRole] = useState<Role>();
+  const [chosen, setRole] = useState<Role>();
   const [inputs, setInputs] = useState<Record<string, string>>({});
+  // A message has one publisher, so two cells of one message cannot both be it.
+  const picked = [...cells, ...(withHidden ? hidden : [])];
+  const roles = new Set(picked.map((c) => c.messageId)).size < picked.length ? ROLES.filter((r) => r.value !== 'P') : ROLES;
+  const role = roles.some((r) => r.value === chosen) ? chosen : undefined;
   const change = useMemo(() => {
     const all = withHidden ? [...cells, ...hidden] : cells;
     return role === undefined ? undefined : plan(all, role, inputs);
@@ -58,9 +62,6 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pl
   const behind = useMemo(() => new Set(hidden.map(cellKey)), [hidden]);
   // What changes comes first, then what is refused.
   const rows = useMemo(() => [...(change?.rows ?? [])].sort((a, b) => rank(a) - rank(b)), [change]);
-  // A message has one publisher, so two cells of one message cannot both be it.
-  const picked = [...cells, ...(withHidden ? hidden : [])];
-  const roles = new Set(picked.map((c) => c.messageId)).size < picked.length ? ROLES.filter((r) => r.value !== 'P') : ROLES;
   return (
     <Bar label="Change several roles" onEscape={onCancel}>
       <div className="row" style={{ gap: '8px 16px' }}>

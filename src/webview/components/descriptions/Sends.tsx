@@ -57,7 +57,7 @@ const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplica
   const several = row.signalIds.length > 1;
   return (
     <tr data-frame={f.id} data-row={row.key} tabIndex={-1}>
-      {words.isName || !named ? <th scope="row">{address}</th> : <><th scope="row">{frameName(bus, f) || <span className="mono muted">{f.id}</span>}</th><td>{address}</td></>}
+      {words.isName || !named ? <th scope="row">{address}{frameAddress(bus, f) === undefined && <div className="mono muted">{f.id}</div>}</th> : <><th scope="row">{frameName(bus, f) || <span className="mono muted">{f.id}</span>}</th><td>{address}</td></>}
       <td><SourcedValue figure={sharedFigure(f, 'rate', true, bus)} /></td>
       {sized && <td>{f.payloadBytes === undefined ? <span className="muted">Not stated</span> : plural(f.payloadBytes, 'byte')}</td>}
       <td>
