@@ -25,10 +25,10 @@ import { SignalValues } from '../components/values/SignalValues';
 import { SignalTable } from '../components/values/SignalTable';
 import { AddMessage } from '../components/addMessage/AddMessage';
 import { ADD_MESSAGE } from '../lib/addMessageSession';
-import { SendDefinition } from '../components/sendDefinition/SendDefinition';
+import { SendPage } from '../components/between/SendPage';
 import { UpgradeLrus } from '../components/upgradeLrus/UpgradeLrus';
 import { UPGRADE_LRUS } from '../lib/upgradeLrusSession';
-import { SEND_DEFINITION } from '../lib/sendDefinitionSession';
+import { SEND_MESSAGE } from '../lib/between/choices';
 import { MessageTools, type SharedAs } from '../components/logical/MessageTools';
 import { pendingOf } from '../lib/shared';
 import { ChannelTable } from '../components/analog/ChannelTable';
@@ -739,7 +739,7 @@ function Editor({ message, target, shared }: { message: Message; target?: Target
 }
 
 export function Messages(props: ScreenProps) {
-  if (props.param === SEND_DEFINITION) return <SendDefinition target={props.target} />;
+  if (props.param === SEND_MESSAGE) return <SendPage target={props.target} />;
   if (props.param === UPGRADE_LRUS) return <UpgradeLrus target={props.target} />;
   return props.param === ADD_MESSAGE ? <AddMessage target={props.target} /> : <MessageScreen {...props} />;
 }

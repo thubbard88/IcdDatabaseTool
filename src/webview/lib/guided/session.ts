@@ -293,6 +293,9 @@ export function keptText(live: Project): string | undefined {
   return JSON.stringify({ ...more, drafts: Object.fromEntries(open.map((g) => [g.rules.key, g.kept(g.current()!)])) });
 }
 
+/** Workflows that are no more, by what their draft was of. One kept by an earlier version is named by that. */
+const GONE: Record<string, string> = { 'send-definition': 'message' };
+
 /** Opens what was kept again, and says what could not be read: "signal". */
 export function restoreDrafts(text: string, live: Project, at: Place): string[] {
   let drafts: Record<string, { caller?: Caller }>;
@@ -312,7 +315,7 @@ export function restoreDrafts(text: string, live: Project, at: Place): string[] 
     const caller = drafts[key].caller?.key;
     if (caller) restore(caller);
     const guide = guides.get(key);
-    if (!guide?.restore(drafts[key], live, at)) failed.push(guide?.rules.noun ?? key);
+    if (!guide?.restore(drafts[key], live, at)) failed.push(guide?.rules.noun ?? GONE[key] ?? 'record');
   };
   Object.keys(drafts).forEach(restore);
   return failed;

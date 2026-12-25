@@ -27,14 +27,29 @@ export interface EntryProps {
   /** What a duplicate begins with, and what is said of it. */
   copy?: { word?: Partial<WordDraft>; frame?: Partial<FrameDraft>; note: string };
   onAdded: (x: Added) => void; onClose: () => void;
+  within?: Within;
+}
+
+/** Set where the fields are a part of a larger form that applies more than the entry. It says itself what will be created. */
+export interface Within {
+  /** What the one button says. */
+  save: string;
+  /** Why there is nothing to apply yet is told in `follows`. */
+  blocked: boolean;
+  /** Subsystem.id to begin with. */
+  subsystem?: string;
+  /** What follows from the entry. */
+  follows: ReactNode;
+  /** Told the edit of what is typed whenever that is complete, and undefined while it is not. Has to stay the same function. */
+  onTyped: (edit: ((d: InstanceDesign, newId: NewId) => Edited) | undefined) => void;
 }
 
 /** The message to begin with: the one before, else the only one that goes through the port. */
-export function firstMessage({ view: { design: d, project }, place, message }: Pick<EntryProps, 'view' | 'place' | 'message'>): MessagePick {
+export function firstMessage({ view: { design: d, project }, place, message, within }: Pick<EntryProps, 'view' | 'place' | 'message' | 'within'>): MessagePick {
   const here = place.revisionId ? interfaceRevision(d, place.revisionId)?.outputs.filter((o) => o.ports.includes(place.port.id)) ?? [] : [];
   return {
     output: message ?? (here.length === 1 ? here[0].id : ''), name: '', newSubsystem: '',
-    subsystem: project.subsystems.length === 1 ? project.subsystems[0].id : project.subsystems.length ? '' : NEW_SUBSYSTEM,
+    subsystem: within?.subsystem ?? (project.subsystems.length === 1 ? project.subsystems[0].id : project.subsystems.length ? '' : NEW_SUBSYSTEM),
   };
 }
 
@@ -42,7 +57,7 @@ export function firstMessage({ view: { design: d, project }, place, message }: P
  * What the forms of a word and of a frame have in common: the message, the list of what will be created, and the three
  * buttons. The list is read from the very edit that is applied.
  */
-export function EntryForm({ view, place, copy, onAdded, onClose, title, note, what, pick, onPick, typed, check, edit: make, about, footnote, children }: EntryProps & {
+export function EntryForm({ view, place, copy, onAdded, onClose, within, title, note, what, pick, onPick, typed, check, edit: make, about, footnote, children }: EntryProps & {
   title: string; note: string;
   /** "label 206", "frame 0x18F" */
   what: string;
@@ -67,6 +82,9 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
   useUnapplied('description/entry', title, useChanged(typed));
   const tryOut = useMemo(() => check(d, trialIds()), [project, d, place.type, place.port, place.revisionId, now]);
   const problems = tried ? tryOut.problems : {};
+  const complete = !Object.keys(tryOut.problems).length && !tryOut.result.problems.length;
+  const onTyped = within?.onTyped;
+  useEffect(() => { onTyped?.(complete ? make() : undefined); }, [onTyped, tryOut]);
   const list = tryOut.result.problems.length ? [] : created(d, tryOut.result.design);
   const installed = d.devices.filter((y) => y.interfaceRevision !== undefined && y.interfaceRevision === place.revisionId).length;
   const set = (change: Partial<MessagePick>) => onPick({ ...pick, ...change });
@@ -105,19 +123,19 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
     if (!result.problems.length) done(result, another);
   };
   return (
-    <form ref={form} className="panel stack entry" aria-label={title} noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onClose(); }}>
-      <div className="panel-head"><h2>{title}</h2><span className="note">{note}</span></div>
+    <form ref={form} className={within ? 'stack' : 'panel stack entry'} aria-label={title} noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onClose(); }}>
+      {!within && <div className="panel-head"><h2>{title}</h2><span className="note">{note}</span></div>}
       {copy && <p className="callout">{copy.note}</p>}
       {children(problems)}
       <Editing><div className="entry-fields">
-        <Field label="Message it belongs to" problem={problems.message}>
+        {!within && <Field label="Message it belongs to" problem={problems.message}>
           {(x) => (
             <select {...x} value={pick.output} onChange={(e) => set({ output: e.target.value })}>
               <option value="">New message</option>
               {outputs.map((o) => <option key={o.id} value={o.id}>{definitionRevision(d, o.definition)?.name ?? o.definition}</option>)}
             </select>
           )}
-        </Field>
+        </Field>}
         {!pick.output && <>
           <Field label="Name of the new message" problem={problems.messageName}>{(x) => <input {...x} value={pick.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
           {project.subsystems.length > 0 && (
@@ -135,10 +153,10 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
         </>}
       </div></Editing>
       {(problems.word || problems.frame) && <p className="error" role="alert">{problems.word ?? problems.frame}</p>}
-      <div className="entry-preview" role="region" aria-label="What will be created">
+      {within ? within.follows : <div className="entry-preview" role="region" aria-label="What will be created">
         {list.length ? <><p><strong>Will be created:</strong></p><ul>{list.map((y) => <li key={y}>{y}</li>)}</ul></> : <p className="muted">What will be created is listed here once the {about} is complete.</p>}
         <p className="muted">Nothing is put on a bus.{footnote}</p>
-      </div>
+      </div>}
       {/* A change of the project takes it back too: the edit was made for the signals that were there. */}
       {preview?.of === now && preview.at === project && place.revisionId && <SharedEdit view={view} revisionId={place.revisionId} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
       <Problems title="Nothing was changed" problems={failed?.of === now ? failed.why : []} />
@@ -148,8 +166,8 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
         </p>
       )}
       <div className="row">
-        <Editing><button type="submit" className="btn primary">Save {about}</button>
-        <button type="submit" className="btn" value="another">Save and add another</button></Editing>
+        <Editing><button type="submit" className="btn primary" disabled={within?.blocked}>{within?.save ?? `Save ${about}`}</button>
+        {!within && <button type="submit" className="btn" value="another">Save and add another</button>}</Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
     </form>

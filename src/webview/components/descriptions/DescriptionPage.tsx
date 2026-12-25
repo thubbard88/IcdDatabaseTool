@@ -23,6 +23,7 @@ import { Ports } from './Ports';
 import { Sends } from './Sends';
 import { ENTRY_EDIT, type EntryProps } from './EntryForm';
 import { FrameForm } from './FrameForm';
+import { UseFor } from './UseFor';
 import { WordForm } from './WordForm';
 import { Editing as MayEdit } from '../readOnly/Editing';
 
@@ -49,6 +50,8 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
   /** The word or frame being entered. `n` makes each one a form of its own. */
   const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; n: number }>();
   const [added, setAdded] = useState('');
+  const [using, setUsing] = useState(false);
+  const [nowUsed, setNowUsed] = useState('');
   if (editPorts !== asked) {
     setAsked(editPorts);
     if (editPorts && x.type) setEditing({ what: 'type', draft: { type: x.type } });
@@ -114,7 +117,14 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       </div>
       {shared.traffic.length > 0 && <p className="muted">{list(shared.traffic.map(titleOf))} {shared.traffic.length === 1 ? 'has' : 'have'} the same specification, so what is changed in what it sends and needs is changed there too.</p>}
       {shared.ports.length > 0 && <p className="muted">{list(shared.ports.map((y) => (y.owner ? newest(y.owner).name : titleOf(y))))} {shared.ports.length === 1 ? 'uses' : 'use'} the same part, so a change of its ports is a change there too.</p>}
-      {loose.length > 0 && <p className="callout">{list(loose.map((y) => y.name ?? y.id))} {loose.length === 1 ? 'is' : 'are'} of this hardware, but installed without this specification.</p>}
+      <p aria-live="polite" className={nowUsed ? 'ok' : 'sr-only'}>{nowUsed}</p>
+      {loose.length > 0 && !using && (
+        <div className="callout row">
+          <span>{list(loose.map((y) => y.name ?? y.id))} {loose.length === 1 ? 'is' : 'are'} of this hardware, but installed without this specification.</span>
+          {r && <MayEdit><button type="button" className="btn" onClick={() => { setNowUsed(''); setUsing(true); }}>Use this specification for…</button></MayEdit>}
+        </div>
+      )}
+      {using && r && loose.length > 0 && <UseFor key={r.id} view={view} revision={r} devices={loose} onDone={(said) => { setUsing(false); setNowUsed(said); }} onCancel={() => setUsing(false)} />}
       <ChipGroup label="Section" value={section} onChange={(tab) => to(tab)} options={SECTIONS.map((s) => ({ value: s, label: names[s] }))} />
       {editing?.what === 'type' && (
         <Panel title={x.type?.id === editing.draft.type.id ? 'Edit the part and its ports' : 'New LRU type'}>

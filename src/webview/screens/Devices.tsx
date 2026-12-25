@@ -15,6 +15,7 @@ import { useArrival } from '../components/useArrival';
 import { Installation } from '../components/instances/Installation';
 import { Receives } from '../components/installed/Receives';
 import { Owner } from '../components/installed/Owner';
+import { SendButton } from '../components/between/SendButton';
 import { Pinned } from '../components/installed/Pinned';
 import { StepOf } from '../components/workflow/StepOf';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
@@ -192,6 +193,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
             {draft && <OneTypePanel draft={draft} onClose={() => setDraft(undefined)} />}
             {!pinned && device.uid && <WayBack view={instances} device={device.uid} said={apart} onSaid={setApart} />}
             {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} apart={<WayBack bare view={instances} device={device.uid!} said={apart} onSaid={setApart} />} /> : <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
+              {device.uid && <SendButton view={instances} device={device.uid} way="send" />}
               {sent && <p style={{ marginBottom: 10, fontSize: 13 }}><Go to="devices" param={id}>Show those it receives too</Go></p>}
               <div ref={messages} tabIndex={-1} style={{ overflowX: 'auto' }}>
                 <table className="t" style={{ minWidth: 640 }}>

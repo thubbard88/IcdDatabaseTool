@@ -16,6 +16,7 @@ import { MessageNames } from '../bindings/MessageNames';
 import { useNamesAfterEdit } from '../bindings/BindingEffect';
 import { NeedsTable, type Run } from '../instances/Installation';
 import { Problems } from '../instances/Revisions';
+import { SendButton } from '../between/SendButton';
 import { RowLeft } from '../ReturnBar';
 import { ConfirmRole } from '../routing/EditBar';
 import { SourceBar } from '../routing/SourceBar';
@@ -132,6 +133,7 @@ function Stored({ view, project, device }: Props) {
         <StepOf step={3} />
         <h2>Receives</h2>
       </div>
+      <SendButton view={view} device={device} way="receive" />
       <ul className="rcv-tiles" aria-label={`What ${name} receives`}>
         {own && <Tile value={`${required.filter((n) => n.sources.length).length} of ${required.length}`} text="required needs have a source" warn={required.some((n) => !n.sources.length)} />}
         <Tile value={new Set(all.filter((r) => r.subscribed).map((r) => r.message.id)).size} text={`messages subscribed, on ${plural(all.filter((r) => r.subscribed).length, 'path')}`} />
