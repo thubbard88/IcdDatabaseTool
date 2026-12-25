@@ -2,6 +2,7 @@ import { linesOf } from '../../lib/changeLines';
 import { kindLabel } from '../../lib/changes';
 import type { Effect, Followup } from '../../lib/guided/review';
 import { navigate } from '../../lib/router';
+import { BindingLines } from '../bindings/BindingEffect';
 import { Level, Panel } from '../ui';
 import { Check } from './fields';
 
@@ -15,6 +16,7 @@ export function FindingsPanel<S extends number>({ review: r, accepted, onAccept,
   const errors = r.added.filter((x) => x.finding.level === 'Error' && !x.was);
   return (
     <Panel title="Findings" note="The project as it would be, against the working copy now">
+      <BindingLines of={r.bindings} />
       <Findings title="New" none="No new findings." items={r.added.filter((x) => !x.was)} onStep={onStep} />
       {r.added.some((x) => x.was) && <Findings title="Already there, now for another reason" items={r.added.filter((x) => x.was)} onStep={onStep} />}
       {r.unassessed.length > 0 && <><h3 className="as-gap">Newly not judged</h3><ul className="as-list">{r.unassessed.slice(0, MANY).map((u, i) => <li key={i}>{u.item}: {u.text}</li>)}<More of={r.unassessed} /></ul></>}

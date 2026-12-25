@@ -1,3 +1,4 @@
+import { sourcesFollowed } from './bindings/follow';
 import { INTEGRATION_KEYS } from './bindings/data';
 import { KIND_WORD, recordName } from './bindings/words';
 import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
@@ -420,7 +421,7 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
 export function discardChanges(p: Project, ids: string[]): Project {
   const design = outcome(p, new Set(ids), 'discard');
   if (!standsAlone(p, design)) return p;
-  return keepRemoved(p, withDesign(p, design));
+  return sourcesFollowed(p, keepRemoved(p, withDesign(p, design)));
 }
 
 /**

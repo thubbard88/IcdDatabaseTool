@@ -62,6 +62,51 @@ export function removeBinding(p: Project, id: string): Edited {
   return p.signalBindings?.some((x) => x.id === id) ? put(p, 'signalBindings', id, undefined) : { refused: gone('signal binding') };
 }
 
+/* ---------- Many at once, for what is set aside (lib/bindings/follow.ts) ---------- */
+
+export type Many = { project: Project; done: number; refused?: string };
+
+/** Each to another value, keeping its ID. One whose new value has a binding of its target is left as it is. */
+export function moveBindings(p: Project, moves: { id: string; to: { device: string; signalId: string; subscriptionId?: string } }[]): Many {
+  let project = p;
+  let done = 0;
+  let refused: string | undefined;
+  for (const { id, to: { device, signalId, subscriptionId } } of moves) {
+    const b = project.signalBindings?.find((x) => x.id === id);
+    if (b && project.signalBindings!.some((x) => x.id !== id && x.target === b.target && x.device === device && x.signalId === signalId && x.subscriptionId === subscriptionId)) {
+      refused = 'Another binding of this target is there already.';
+      continue;
+    }
+    const made = changeBinding(project, id, { device, signalId, subscriptionId });
+    if (made.refused !== undefined) refused = made.refused;
+    else { project = made.project; done += 1; }
+  }
+  return { project, done, ...(refused ? { refused } : {}) };
+}
+
+/** The one takes the place of the other: each gets the value of the other. */
+export function swapBindings(p: Project, id: string, other: string): Many {
+  const [a, b] = [id, other].map((x) => p.signalBindings?.find((y) => y.id === x));
+  if (!a || !b) return { project: p, done: 0, refused: gone('signal binding') };
+  const place = ({ device, signalId, subscriptionId }: SignalBinding) => ({ device, signalId, subscriptionId });
+  const first = changeBinding(p, a.id, place(b));
+  if (first.refused !== undefined) return { project: p, done: 0, refused: first.refused };
+  const second = changeBinding(first.project, b.id, place(a));
+  return second.refused !== undefined ? { project: p, done: 0, refused: second.refused } : { project: second.project, done: 2 };
+}
+
+export function removeBindings(p: Project, ids: string[]): Many {
+  let project = p;
+  let done = 0;
+  let refused: string | undefined;
+  for (const id of ids) {
+    const made = removeBinding(project, id);
+    if (made.refused !== undefined) refused = made.refused;
+    else { project = made.project; done += 1; }
+  }
+  return { project, done, ...(refused ? { refused } : {}) };
+}
+
 /* ---------- Targets ---------- */
 
 /** Against the other targets: two columns are told apart by their heading, and quick entry by the key. */

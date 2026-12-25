@@ -1,3 +1,4 @@
+import { SetAsideLine } from './bindings/SetAsideLine';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { latestLabel } from '../lib/commits';
 import { conflictId } from '../lib/diff';
@@ -117,6 +118,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
         </div>
       </div>
       {integration.list}
+      <SetAsideLine />
       {failed && <p className="error" role="alert">Not saved. {failed}</p>}
       {notice && <p className="warn" role="alert">{notice}</p>}
       {asks && <Question name={source.name ?? source.folder ?? 'this project'} count={count} blocked={blocked} onKeep={closeQuestion} onDiscard={() => { discard(); closeQuestion(); }} />}

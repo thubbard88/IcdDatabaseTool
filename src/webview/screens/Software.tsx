@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { BindingInspector } from '../components/bindings/BindingInspector';
 import { BindingsGrid, type At } from '../components/bindings/BindingsGrid';
+import { SetAside } from '../components/bindings/SetAside';
 import '../components/bindings/bindings.css';
 import { FindName } from '../components/FindName';
 import { Hint } from '../components/Hint';
@@ -129,6 +130,7 @@ export function Software({ param, target }: ScreenProps) {
         {project.devices.length > 0
           ? <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
           : <Panel><p>Add an LRU first, on <Go to="devices">LRUs</Go>.</p></Panel>}
+        <SetAside target={target} />
       </Page>
     );
   }
@@ -171,7 +173,8 @@ export function Software({ param, target }: ScreenProps) {
           />
         )}
       </Panel>
-      {/* Set-aside values and variables whose source is gone are listed here, below the grid. */}
+      {/* Variables whose source is gone are listed here too, when that comes (lib/sources.ts lostVariables). */}
+      <SetAside target={target} />
       <div ref={files} tabIndex={-1}>
         <Panel title="Bulk edit">
           <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
