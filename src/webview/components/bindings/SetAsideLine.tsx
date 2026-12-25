@@ -4,9 +4,16 @@ import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { SoftwareMapping } from '../../model/types';
+import { Stopped } from '../Stopped';
 
-/** Under the save bar after an edit that set names aside. It goes when they are attached again, by Undo or a fix. */
+/** Under the save bar after an edit that set names aside. A project that it cannot read must not take Save away with it. */
 export function SetAsideLine() {
+  const { project } = useProject();
+  return <Stopped what="The names that were set aside" of={[project]} instead={<p className="warn">Whether names were set aside could not be worked out.</p>}><Line /></Stopped>;
+}
+
+/** It goes when they are attached again, by Undo or a fix. */
+function Line() {
   const { project, opening } = useProject();
   const [last, setLast] = useState({ project, opening, ids: [] as string[], variables: [] as SoftwareMapping[] });
   if (last.project !== project || last.opening !== opening) {

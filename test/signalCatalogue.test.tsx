@@ -186,7 +186,7 @@ describe('Signals screen', () => {
     fireEvent.click(within(panel).getByRole('link', { name: 'adc_in.cas_kt' }));
     expect(screen.getByRole('link', { name: 'Signal bindings', current: 'page' })).toBeTruthy();
     const row = screen.getByLabelText(/^Flight software for \[Calibrated Airspeed\] from ADC-1: /).closest('tr')!;
-    expect(row.className).toBe('selected');
+    expect(row.classList.contains('selected')).toBe(true);
     expect(screen.getByLabelText(/^Simulation for \[Calibrated Airspeed\] from ADC-1: /).textContent).toContain('sim/adc1/cas_kt');
   });
 
