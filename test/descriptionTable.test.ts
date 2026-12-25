@@ -162,4 +162,31 @@ describe('requirements of several signals', () => {
     const committed = { ...p, committed: { ...p.committed, signals: p.signals } };
     expect(changeRequirements(committed, { [a]: { latencyMs: '40' } }).replaced).toEqual(['[Altitude]']);
   });
+
+  it('replace a committed signal with all that uses it, but never in a released message', () => {
+    const { p, d } = onCan();
+    const [a, b] = p.signals.map((s) => s.id);
+    const signals = p.signals.map((s) => (s.id === a ? { ...s, requirements: [{ id: 'REQ-1', text: 'Altitude is sent.' }] } : s)) as Project['signals'];
+    const now: Project = { ...p, signals, mappings: [{ signalId: a, device: 'DU-1', variable: 'alt_ft' }] as Project['mappings'], committed: { ...p.committed, signals } };
+    const got = changeRequirements(now, { [a]: { latencyMs: '40' }, [b]: { rateHz: '10' } });
+    expect(got.problems).toEqual({});
+    expect(got.replaced).toEqual(['[Altitude]', '[Speed]']);
+    const old = got.project.signals.find((s) => s.id === a)!;
+    const next = got.project.signals.find((s) => s.id === old.retiredBy)!;
+    expect(next).toMatchObject({ name: '[Altitude]', latencyMs: 40, replaces: a, requirements: [{ id: 'REQ-1' }] });
+    const m = designOfStored(kept(got.project)).definitions[0].revisions[0];
+    expect(m.signalIds).toContain(next.id);
+    expect(m.signalIds).not.toContain(a);
+    expect(m.encodings[0].frames[0].layout!.fields.map((f) => f.signalId)).toContain(next.id);
+    expect(got.project.mappings[0]).toMatchObject({ signalId: next.id, variable: 'alt_ft' });
+
+    // The words that describe it are no part of what is fixed.
+    const said = changeRequirements(now, { [a]: { description: 'Pressure altitude' } });
+    expect([said.changed, said.replaced]).toEqual([['[Altitude]'], []]);
+    expect(said.project.signals[0]).toMatchObject({ id: a, description: 'Pressure altitude' });
+
+    const released = projectWith(now, { ...d, signals, definitions: d.definitions.map((x) => ({ ...x, revisions: x.revisions.map((r) => ({ ...r, state: 'released' as const })) })) });
+    const no = changeRequirements({ ...released, committed: now.committed }, { [a]: { latencyMs: '40' } });
+    expect(no.problems[a].latencyMs).toMatch(/released/);
+  });
 });

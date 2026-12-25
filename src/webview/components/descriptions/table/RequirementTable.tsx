@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import type { Signal } from '../../../model/types';
 import { changeRequirements, REQUIREMENTS, stored, without, type ReqCells, type ReqKey } from '../../../lib/descriptions/table/requirements';
 import { applied } from '../../../lib/openEdits';
-import { list, plural, signalById } from '../../../lib/routing';
+import { plural, signalById } from '../../../lib/routing';
 import { useProject } from '../../../model/store';
+import { BindingEffect } from '../../bindings/BindingEffect';
 import { Editing } from '../../readOnly/Editing';
 import { useUnapplied } from '../../Unapplied';
 import { ENTRY_EDIT } from '../EntryForm';
@@ -32,7 +33,7 @@ export function RequirementTable({ signalIds, onClose, onDone }: { signalIds: st
       <Editing>
         <Grid
           label="Requirements of the signals" first="Signal" columns={columns}
-          rows={signals.map((s) => ({ key: s.id, name: s.name }))}
+          rows={signals.map((s) => ({ key: s.id, name: s.name, ...(change.replaced.includes(s.name) ? { note: 'Will be replaced' } : {}) }))}
           cell={(row, col) => {
             const s = signalById(project, row.key)!;
             const why = without(s, col);
@@ -41,7 +42,10 @@ export function RequirementTable({ signalIds, onClose, onDone }: { signalIds: st
           onChange={(edits) => setTyped((was) => edits.reduce((next, e) => ({ ...next, [e.row]: { ...next[e.row], [e.col]: e.value } }), was))}
         />
       </Editing>
-      {change.replaced.length > 0 && <p className="warn">{list(change.replaced)} {change.replaced.length === 1 ? 'is' : 'are'} committed. A new signal takes {change.replaced.length === 1 ? 'its' : 'the'} place, and everything that used the old one uses the new one.</p>}
+      {change.replaced.length > 0 && <div className="callout warn">
+        <p>{change.replaced.length === 1 ? '1 signal is' : `${change.replaced.length} signals are`} committed, so a new signal takes the place of each, as on its own page. Messages, receivers, names in software and requirements go to the new one. The old one is retired.</p>
+        <BindingEffect before={project} after={change.project} />
+      </div>}
       {bad > 0 && <p className="error" role="status">{plural(bad, 'row has', 'rows have')} a problem.</p>}
       <div className="row">
         <Editing><button type="button" className="btn primary" disabled={bad > 0 || !change.changed.length} onClick={apply}>Apply to {plural(change.changed.length, 'signal')}</button></Editing>

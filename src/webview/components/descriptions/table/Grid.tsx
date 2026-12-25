@@ -29,6 +29,8 @@ export interface GridRow {
   on?: boolean;
   /** What no column stands for. */
   problem?: string;
+  /** What is good to know of it, and stops nothing. */
+  note?: string;
 }
 export interface GridEdit<K> { row: string; col: K; value: string }
 
@@ -98,7 +100,7 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
 
   return (
     <>
-      <div className="scroll-x">
+      <div className="tbl-box">
         <table className="t tbl" aria-label={label}>
           <thead><tr>
             {onTick && <th scope="col"><input type="checkbox" aria-label="All rows" checked={rows.every((x) => x.on)} onChange={(e) => rows.forEach((x) => onTick(x.key, e.target.checked))} /></th>}
@@ -109,7 +111,7 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
             {rows.map((row, r) => (
               <tr key={row.key} data-row={row.key} className={row.on === false ? 'tbl-off' : undefined}>
                 {onTick && <td><input type="checkbox" aria-label={`Include ${row.name}`} checked={!!row.on} onChange={(e) => onTick(row.key, e.target.checked)} /></td>}
-                <th scope="row">{row.head ?? row.name}{row.problem && <div className="error" role="alert">{row.problem}</div>}</th>
+                <th scope="row">{row.head ?? row.name}{row.note && <div className="muted tbl-why">{row.note}</div>}{row.problem && <div className="error tbl-why" role="alert">{row.problem}</div>}</th>
                 {columns.map((col, c) => {
                   const x = cell(row, col.key);
                   if (x.text !== undefined) return <td key={col.key} data-col={col.key} className={taken(r, c) ? 'tbl-taken' : undefined}><span className="muted">{x.text}</span></td>;

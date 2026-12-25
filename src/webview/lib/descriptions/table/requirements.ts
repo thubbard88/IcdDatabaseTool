@@ -1,5 +1,7 @@
 import type { Project, Signal } from '../../../model/types';
+import { recordsBehind } from '../../../../storage/records';
 import { changeProblems, editSignal, fixedFor, formOf, replaceSignal } from '../../editSignal';
+import { releasedChange } from '../../instances/edit';
 import { isNumeric, type Problems } from '../../newSignal';
 import { signalById } from '../../routing';
 
@@ -19,6 +21,10 @@ export function without(s: Signal, key: ReqKey): string | undefined {
   return undefined;
 }
 export const stored = (s: Signal, key: ReqKey): string => formOf(s)[key];
+
+const described = (p: Project, id: string, text: string): Project => ({
+  ...p, signals: p.signals.map((s) => { if (s.id !== id) return s; const { description: _was, ...rest } = s; return text ? { ...rest, description: text } : rest; }),
+});
 
 export interface ReqChange {
   project: Project;
@@ -42,8 +48,15 @@ export function changeRequirements(p: Project, typed: Record<string, ReqCells>):
     const form = { ...formOf(s), ...Object.fromEntries(differ.map(([k, v]) => [k, v.trim()])) };
     const wrong = changeProblems(project, s, form);
     if (Object.keys(wrong).length) { problems[id] = wrong; continue; }
-    const fixed = !!fixedFor(project, id, form);
-    const next = fixed ? replaceSignal(project, id, form) : editSignal(project, id, form);
+    // The description is no part of what is fixed, so it is changed where it is.
+    const words = differ.every(([k]) => k === 'description');
+    const fixed = !words && !!fixedFor(project, id, form);
+    const next = words ? described(project, id, form.description) : fixed ? replaceSignal(project, id, form) : editSignal(project, id, form);
+    // A released message names the signal, and cannot name another.
+    const before = recordsBehind(project);
+    const held = fixed ? before.definitions.map((x) => x.revisions.at(-1)!).find((r) => r.state === 'released' && r.signalIds.includes(id)) : undefined;
+    const no = held ? `${held.name} ${held.label} is released and has this signal. Make a new revision of it first.` : fixed ? releasedChange(before, before, recordsBehind(next)) : undefined;
+    if (no) { problems[id] = { [differ.find(([k]) => k !== 'description')![0]]: no }; continue; }
     if (next === project) continue;
     project = next;
     changed.push(s.name);

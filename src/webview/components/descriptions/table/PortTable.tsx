@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { created, takesWords, type Place } from '../../../lib/descriptions/entry';
 import { asksByteOrder } from '../../../lib/descriptions/frameEntry';
-import { kinds, pastedRows, readPaste, type Kind } from '../../../lib/descriptions/table/paste';
+import { countsFrom, hasBits, kinds, pastedRows, readPaste, type Kind } from '../../../lib/descriptions/table/paste';
 import { enterRows, fill, fromOtherPorts, rowsEdit, typeOfCell, type Cells, type Col, type TableRow, type TableSettings } from '../../../lib/descriptions/table/rows';
 import { NEW_SUBSYSTEM } from '../../../lib/editMessage';
 import { trialIds } from '../../../lib/instances/sharedEdit';
@@ -43,6 +43,8 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
   const [off, setOff] = useState<string[]>([]);
   const [text, setText] = useState('');
   const [mapped, setMapped] = useState<Record<number, Kind>>({});
+  /** Whether the bits of the pasted table count from 0 or 1, where a person said so. */
+  const [counted, setCounted] = useState<0 | 1>();
   const [box, setBox] = useState(pasting);
   const [tried, setTried] = useState(false);
   const [preview, setPreview] = useState<{ of: string; at: typeof project; edit: (d: InstanceDesign, newId: NewId) => Edited }>();
@@ -58,12 +60,13 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
     const got = readPaste(text, words);
     return { ...got, columns: got.columns.map((k, i) => mapped[i] ?? k) };
   }, [text, words, mapped]);
+  const from = counted ?? countsFrom(read);
   const rows = useMemo<TableRow[]>(() => {
-    const all = text ? pastedRows(project, read, elsewhere, '') : elsewhere;
+    const all = text ? pastedRows(project, read, elsewhere, '', from) : elsewhere;
     // A new signal goes into the chosen message, and so does one that the description does not send yet.
     const sentBy = (id: string) => outputs.find((o) => definitionRevision(d, o.definition)?.signalIds.includes(id))?.id;
     return (pasting ? all.filter((x) => x.given) : all).map((x) => (x.key.startsWith('paste') ? { ...x, output: (x.signalId && sentBy(x.signalId)) || settings.message.output } : x));
-  }, [project, d, read, text, elsewhere, pasting, outputs, settings.message.output]);
+  }, [project, d, read, from, text, elsewhere, pasting, outputs, settings.message.output]);
   const on = (key: string) => !off.includes(key);
   const filled = useMemo(() => fill(project, d, place, rows, typed, on), [project, d, place, rows, typed, off]);
   // Judged behind the typing, which a long table would otherwise hold up.
@@ -79,7 +82,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
   const installed = d.devices.filter((y) => y.interfaceRevision !== undefined && y.interfaceRevision === place.revisionId).length;
   const at = new Map(rows.map((x, i) => [x.key, i]));
   const columns: GridColumn<Col>[] = [...(fresh ? NEW : []), ...(words ? WORD : FRAME)].map(([key, label, width]) => ({ key, label, width, ...(key === 'type' ? { options: TYPES } : {}) }));
-  const shownProblem = (row: TableRow, col: Col, value: string) => (tried || value !== '' ? trial.problems[row.key]?.[col] : undefined);
+  const shownProblem = (row: TableRow, col: Col, value: string) => (tried || value !== '' || row.empty?.includes(col) ? trial.problems[row.key]?.[col] : undefined);
   const cell = (g: { key: string }, col: Col): GridCell => {
     const i = at.get(g.key)!;
     const row = rows[i];
@@ -88,7 +91,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
     const type = s?.type ?? typeOfCell(cells.type);
     const value = cells[col] ?? (col === 'type' ? type : '');
     const none = (why: string) => ({ value: '', text: why });
-    if (row.kind === 'send') return none(col === (words ? 'label' : 'address') ? 'Sent in a word already' : '');
+    if (row.kind === 'send') return none(col === (words ? 'label' : 'address') ? `Sent in a ${words ? 'word' : 'frame'} already` : '');
     if (s && NEW.some(([k]) => k === col)) return none('');
     if (!isNumeric(type) && ['unit', 'min', 'max', 'scale', 'offset'].includes(col)) return none('');
     if (type !== 'enum' && col === 'values') return none('');
@@ -102,9 +105,11 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
     // What has no box of its own is said at the head of the row.
     const unplaced = Object.entries(trial.problems[row.key] ?? {}).filter(([k]) => !columns.some((c) => c.key === k) || cell(row, k as Col).text !== undefined).map(([, v]) => v).join(' ');
     return {
-      key: row.key, name: signal?.name ?? filled[i].cells.name ?? 'the new signal', on: on(row.key),
-      head: signal ? signal.name : <span className="muted">New signal</span>,
-      ...(tried && unplaced ? { problem: unplaced } : {}),
+      key: row.key, name: signal?.name ?? (filled[i].cells.name || `new signal ${i + 1}`), on: on(row.key),
+      head: signal ? signal.name : <>{filled[i].cells.name} <span className="muted">New signal</span></>,
+      ...(row.note ? { note: row.note } : {}),
+      // What was pasted wrong is told at once. What is only empty waits for Save.
+      ...(on(row.key) && unplaced && (tried || filled[i].doubts.row) ? { problem: unplaced } : {}),
     };
   });
 
@@ -118,7 +123,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
     if (!result.problems.length) done();
   };
   const done = () => { applied(ENTRY_EDIT); onDone(`Added ${plural(ticked.length, 'signal')} on ${place.port.id}. Undo takes it back.`); };
-  const now = JSON.stringify([typed, off, text, mapped, settings]);
+  const now = JSON.stringify([typed, off, text, mapped, counted, settings]);
   const will = trial.result.problems.length ? [] : created(d, trial.result.design);
   const bad = Object.keys(trial.problems);
   const message = (change: Partial<TableSettings['message']>) => setSettings({ ...settings, message: { ...settings.message, ...change } });
@@ -129,7 +134,11 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
       <Editing><div className="stack">
         {box ? (
           <label className="field tbl-paste"><span>Paste rows from a spreadsheet or a PDF</span>
-            <textarea rows={text ? 2 : 6} autoFocus value={text} onChange={(e) => { setText(e.target.value); setMapped({}); }} />
+            <textarea rows={text ? 2 : 6} autoFocus value={text} onChange={(e) => {
+              // A line that is mended keeps the columns as they were set.
+              if (e.target.value.split('\n')[0] !== text.split('\n')[0]) { setMapped({}); setCounted(undefined); }
+              setText(e.target.value);
+            }} />
           </label>
         ) : <div className="row"><button type="button" className="btn" onClick={() => setBox(true)}>Paste rows</button></div>}
         {read.rows.length > 0 && (
@@ -147,6 +156,11 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
               </tr></tbody>
             </table>
           </div>
+        )}
+        {hasBits(read) && (
+          <div className="row"><label className="field"><span>First bit in the pasted table is</span>
+            <select value={from} onChange={(e) => setCounted(e.target.value === '0' ? 0 : 1)}><option value={0}>Bit 0</option><option value={1}>Bit 1</option></select>
+          </label></div>
         )}
         {!words && rows.length > 0 && (
           <div className="row">
@@ -181,7 +195,12 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
           <Grid
             label={title} first="Signal" columns={columns} rows={gridRows} cell={cell}
             onChange={(edits) => setTyped((was) => edits.reduce((next, e) => ({ ...next, [e.row]: { ...next[e.row], [e.col]: e.value } }), was))}
-            onTick={(key, keep) => setOff((was) => (keep ? was.filter((x) => x !== key) : [...new Set([...was, key])]))}
+            onTick={(key, keep) => setOff((was) => {
+              // What a message sends in words or frames already goes through the port as a whole.
+              const row = rows[at.get(key)!];
+              const keys = row.kind === 'send' ? rows.filter((x) => x.kind === 'send' && x.output === row.output).map((x) => x.key) : [key];
+              return keep ? was.filter((x) => !keys.includes(x)) : [...new Set([...was, ...keys])];
+            })}
             // A label of three digits is complete, so the next row follows.
             done={(col, value, was) => col === 'label' && value.length === 3 && was.length === 2}
           />

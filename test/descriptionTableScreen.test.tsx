@@ -107,6 +107,29 @@ describe('J4 where an LRU is installed', () => {
   }, 60_000);
 });
 
+describe('J4 the other way round', () => {
+  it('puts ten words into frames of CAN: an ID for each, and Save', () => {
+    const p0 = saveType(emptyProject(), TYPE);
+    const d0 = designOfStored(kept(p0));
+    const at = { type: TYPE, port: TYPE.ports[1] };
+    const words: TableRow[] = NAMES.map((name, i) => ({ key: name, output: '', signalId: '', kind: 'add', given: { type: 'float', name, unit: 'kg', min: '-1000', max: '1000', scale: '0.5', rate: '10', label: (0o201 + i).toString(8) } }));
+    const got = enterRows(p0, d0, at, words, fill(p0, d0, at, words, {}, () => true), { bytes: '8', byteOrder: 'little', message: { output: '', name: 'Fuel_status', subsystem: '+', newSubsystem: 'Fuel' } }, () => true, (kind, within) => `${within ? `${within}-` : 'ICD-'}${kind}-${++made}`);
+    expect(got.problems).toEqual({});
+    open(projectWith(p0, got.result.design));
+    const before = design();
+    press('Add from another port on CAN1');
+    NAMES.forEach((n, i) => type(`ID of [${n}]`, `0x20${Math.floor(i / 4)}`));
+    // Twelve bits and the sign, one behind the other.
+    expect(NAMES.slice(0, 5).map((n) => ['Start bit', 'Length'].map((c) => (screen.getByRole('textbox', { name: `${c} of [${n}]` }) as HTMLInputElement).value))).toEqual([['0', '16'], ['16', '16'], ['32', '16'], ['48', '16'], ['0', '16']]);
+    press('Save 10 signals');
+    expect(clicks).toBe(2);
+    const frames = design().definitions[0].revisions.at(-1)!.encodings.find((e) => e.name === 'CAN')!.frames;
+    expect(frames.map((f) => [f.address, f.payloadBytes, f.signalIds!.length])).toEqual([['0x200', 8, 4], ['0x201', 8, 4], ['0x202', 8, 2]]);
+    act(() => { store.undo(); });
+    expect(design().definitions).toEqual(before.definitions);
+  }, 60_000);
+});
+
 describe('J7: what ten signals require', () => {
   it('is one row typed, filled down and applied, in one step that Undo takes back', () => {
     open(tenOnCan());
@@ -129,6 +152,25 @@ describe('J7: what ten signals require', () => {
 });
 
 describe('a pasted table', () => {
+  it('shows what was pasted and what is wrong with it before Save', () => {
+    open(tenOnCan());
+    press('Paste rows on A1');
+    fireEvent.change(screen.getByRole('textbox', { name: /Paste rows/ }), {
+      target: { value: 'Label\tName\tSDI\tBits\tResolution\tRate\n203\tLeft\t01\t11-28\t0.5\t10\n204\tRight\tany\t11-20\t0,5 lb\t10' },
+    });
+    const box = (n: string) => screen.getByRole('textbox', { name: n }) as HTMLInputElement;
+    expect(box('SDI of [Left]').value).toBe('01 = unit 1');
+    expect([box('SDI of [Right]').value, box('Scale of [Right]').value]).toEqual(['any', '0.5']);
+    expect(['SDI', 'First bit', 'Scale'].map((c) => box(`${c} of [Right]`).getAttribute('aria-invalid'))).toEqual(['true', 'true', 'true']);
+    // Typing settles it.
+    type('Scale of [Right]', '0.25');
+    expect(box('Scale of [Right]').getAttribute('aria-invalid')).toBe('false');
+    // Every box and list of the table has a name of its own.
+    const names = [...screen.getByRole('table', { name: 'Words on A1' }).querySelectorAll('input, select')].map((x) => x.getAttribute('aria-label'));
+    expect(names.every(Boolean)).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
+  }, 60_000);
+
   it('is read, shows its columns, and makes known and new signals on Save', () => {
     open(tenOnCan());
     press('Paste rows on A1');
