@@ -21,7 +21,7 @@ export function openTarget(p: Project, param: string | undefined, target: Target
   if (!m) return { notes: [...notes, named ? `Message ${named} no longer exists. Choose another in the matrix.` : 'The message it belonged to is not known. Choose one in the matrix.'] };
   const cell = (id: string | undefined, role?: Role, verb?: string) => {
     if (!id) return undefined;
-    if (!deviceById(p, id)) notes.push(`${id} is no longer a device in this project.`);
+    if (!deviceById(p, id)) notes.push(`${id} is no longer an LRU in this project.`);
     else if (role && roleOf(p, m.id, id) !== role) notes.push(`${id} no longer ${verb} ${m.name}.`);
     return deviceById(p, id)?.id;
   };

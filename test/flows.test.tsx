@@ -65,7 +65,7 @@ describe('flows', () => {
     expect(whyOpen(p, f)).toMatchObject({ status: 'Incompatible', text: expect.stringContaining('but CAN-A is CAN FD') });
   });
 
-  it('are drawn one line to a pair of devices, inside the canvas and clear of the cards', () => {
+  it('are drawn one line to a pair of LRUs, inside the canvas and clear of the cards', () => {
     const p = { ...withDcu(), realizations: [] };
     const g = topology(p);
     const drawn = flowLines(g, flowsOf(p));
@@ -115,9 +115,9 @@ describe('a role set on Routing', () => {
     expect(edits).toBe(1);
   });
 
-  it('is listed for the device even with the lines switched off', () => {
+  it('is listed for the LRU even with the lines switched off', () => {
     const { container } = open('#/topology', withDcu());
-    const roles = within(screen.getByRole('region', { name: 'Published and subscribed by device' }));
+    const roles = within(screen.getByRole('region', { name: 'Published and subscribed by LRU' }));
     const row = roles.getAllByRole('row').find((r) => r.textContent!.startsWith('DCU'))!;
     expect(row.textContent).toMatch(/AirData_Status \(not delivered[^)]*EICAS\)/);
     expect(lines(container)).toContain('DCU to EICAS');

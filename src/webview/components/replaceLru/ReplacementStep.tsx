@@ -35,8 +35,8 @@ export function ReplacementStep({ base, draft, edit, problems }: StepProps) {
       <div className="as-main">
         <Panel title="Hardware">
           <div className="as-form">
-            <Pick field="old" label="Device to replace" value={old ? draft.old : ''} onChange={(uid) => edit((d) => withDevice(d, uid))} problems={problems}>
-              <option value="">Choose a device</option>
+            <Pick field="old" label="LRU to replace" value={old ? draft.old : ''} onChange={(uid) => edit((d) => withDevice(d, uid))} problems={problems}>
+              <option value="">Choose an LRU</option>
               {base.devices.filter((d) => d.uid).map((d) => <option key={d.uid} value={d.uid}>{d.id}</option>)}
             </Pick>
             <Pick field="typeId" label="Replacement hardware" value={draft.typeId} onChange={(typeId) => edit((d) => withType(d, typeId))} problems={problems}>
@@ -52,18 +52,18 @@ export function ReplacementStep({ base, draft, edit, problems }: StepProps) {
         </Panel>
         {old && fit && type && <InterfacePanel fit={fit} device={old.id} />}
         {old && (
-          <Panel title="Is it still the same device?">
+          <Panel title="Is it still the same LRU?">
             <fieldset aria-describedby={wrong.length ? controlId('identity-keep') + '-error' : undefined}>
               <legend>What the design calls {old.id}, {old.uid}</legend>
               <div className="stack">
                 <Way {...way} value="keep" title={`Yes, ${old.id} gets other hardware`}>Its name, permanent ID, history and requirement IDs stay. Choose this for a new revision or another supplier in the same position.</Way>
-                <Way {...way} value="new" title="No, a new device takes its place">It gets its own name, permanent ID and requirement IDs, and takes over the routing, mappings and wiring. The old device leaves the working copy. Releases and commits keep it.</Way>
+                <Way {...way} value="new" title="No, a new LRU takes its place">It gets its own name, permanent ID and requirement IDs, and takes over the routing, mappings and wiring. The old LRU leaves the working copy. Releases and commits keep it.</Way>
               </div>
             </fieldset>
             {wrong.length > 0 && <span id={controlId('identity-keep') + '-error'} className="as-error">{wrong.join(' ')}</span>}
             {draft.identity === 'new' && (
               <div className="as-form as-gap">
-                <Text field="name" label="Name of the new device" value={draft.device.name} onChange={(name) => setDevice({ name })} problems={problems} hint={`It will be ${draft.ids.device}`} />
+                <Text field="name" label="Name of the new LRU" value={draft.device.name} onChange={(name) => setDevice({ name })} problems={problems} hint={`It will be ${draft.ids.device}`} />
                 <Text field="title" label="What it is" value={draft.device.title} placeholder={old.title} onChange={(title) => setDevice({ title })} problems={problems} hint="Blank keeps the title of the old one" />
               </div>
             )}

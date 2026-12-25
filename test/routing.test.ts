@@ -41,7 +41,7 @@ describe('routing matrix', () => {
   it('has the initial roles from the mockup', () => {
     expect(p.messages.map((m) => devices.map((d) => sym(roleOf(p, m.id, d))))).toEqual(expected);
   });
-  it('roleOf is empty for unknown message or device', () => {
+  it('roleOf is empty for unknown message or LRU', () => {
     expect(roleOf(p, 'nope', 'ADC-1')).toBe('');
     expect(roleOf(p, STATUS, 'nope')).toBe('');
   });
@@ -64,7 +64,7 @@ describe('buses and carriers', () => {
     expect(realizationsOn(p, 'ETH-AV1').map((r) => r.id)).toEqual(['ICD-PHY-0307']);
     expect(realizationsOn(p, 'RS422-M1')).toEqual([]);
   });
-  it('unknown device has no carriers', () => {
+  it('unknown LRU has no carriers', () => {
     expect(carrierBuses(p, STATUS, 'nope')).toEqual([]);
   });
   it('de-duplicates when two realizations use the same bus', () => {
@@ -101,7 +101,7 @@ describe('routingIssues', () => {
     expect(issues.map((i) => [i.name, i.level])).toEqual([['FCC_ModeCmd', 'Error'], ['Crew_Alerts', 'Warning']]);
     expect(issues[0].text).toBe('EICAS is on no bus that carries this message.');
     expect(issues[0].devices).toEqual(['EICAS', 'FCC-A']);
-    expect(issues[1].detail).toBe('Published on ETH-AV1 but no device subscribes.');
+    expect(issues[1].detail).toBe('Published on ETH-AV1 but no LRU subscribes.');
     expect(issues[1].devices).toEqual(['EICAS']);
   });
   it('message with no publisher', () => {
@@ -135,7 +135,7 @@ describe('routingIssues', () => {
     p.messages.push({ id: 'X', name: 'X', subsystemId: 'air', signalIds: [], requirements: [] });
     p.roles.X = { 'ADC-1': 'P' };
     const i = routingIssues(p).filter((x) => x.name === 'X');
-    expect(i.find((x) => x.level === 'Warning')!.detail).toBe('Published but no device subscribes.');
+    expect(i.find((x) => x.level === 'Warning')!.detail).toBe('Published but no LRU subscribes.');
   });
   it('empty project has no issues', () => {
     expect(routingIssues(empty())).toEqual([]);

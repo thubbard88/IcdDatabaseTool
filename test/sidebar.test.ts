@@ -33,7 +33,7 @@ describe('side bar tree', () => {
     expect(kids(section('Messages')).find((n) => n.label === 'Engine control (EEC)')!.expanded).toBe(false);
   });
 
-  it('opens devices, buses and signals on their own screens', () => {
+  it('opens LRUs, buses and signals on their own screens', () => {
     expect(kids(section('Devices')).map((n) => n.open)).toContainEqual({ screen: 'devices', param: 'FCC-A' });
     expect(kids(section('Buses')).find((n) => n.label === 'CAN-A')!.open).toEqual({ screen: 'buses', param: 'CAN-A' });
     expect(kids(section('Buses')).find((n) => n.label === 'DISC-J4')!.open!.screen).toBe('discretes');
@@ -73,7 +73,7 @@ describe('side bar tree', () => {
     expect(named(kids(walkTop(tree).find((n) => n.label === 'Buses')!), 'RS422-M1').children).toBeUndefined();
   });
 
-  it('gives a device its ports, then the bus each is wired to, the messages it sends and receives there, and their signals', () => {
+  it('gives an LRU its ports, then the bus each is wired to, the messages it sends and receives there, and their signals', () => {
     const devices = kids(section('Devices'));
     const fcc = named(devices, 'FCC-A');
     expect(kids(fcc).map((n) => n.label)).toEqual(['CAN1', 'DISC OUT', 'AOUT1']);
@@ -99,7 +99,7 @@ describe('side bar tree', () => {
     expect(named(kids(named(kids(section('Devices')), 'ADC-1')), 'CAN1').description).toBe('direction not set · to CAN-A · no hardware type');
   });
 
-  it('puts what a device handles on no bus under one "No bus" item', () => {
+  it('puts what an LRU handles on no bus under one "No bus" item', () => {
     const none = named(kids(named(kids(section('Devices')), 'EICAS')), 'No bus');
     expect(kids(none).map((n) => n.label)).toEqual(['FCC_ModeCmd']);
     expect(kids(none)[0].description).toBe('receives');
@@ -115,7 +115,7 @@ describe('side bar tree', () => {
     expect(every.filter((id) => id.endsWith('/sig:ICD-SIG-0611')).length).toBeGreaterThan(3);
   });
 
-  it('keeps an ID when the project is saved with other changes, and when a device is renamed', () => {
+  it('keeps an ID when the project is saved with other changes, and when an LRU is renamed', () => {
     const p = sampleProject();
     const ids = (x: Project) => walk(sidebarTree(x)).map((n) => n.node.id);
     const before = ids(p);
@@ -134,7 +134,7 @@ describe('side bar tree', () => {
     for (const { node } of walk(tree)) expect(node.tooltip, node.id).toContain(node.label);
   });
 
-  it('builds the children of an item only when asked, so 300 devices and 2000 signals load at once', () => {
+  it('builds the children of an item only when asked, so 300 LRUs and 2000 signals load at once', () => {
     const base = largeProject(120);
     const devices = Array.from({ length: 300 }, (_, i) => ({ ...base.devices[i % base.devices.length], id: `DEV-${i}`, uid: `ICD-DEV-${1000 + i}` }));
     const roles = Object.fromEntries(base.messages.map((m, i) => [m.id, { [devices[i % 300].id]: 'P' as const, [devices[(i + 1) % 300].id]: 'S' as const }]));

@@ -53,7 +53,7 @@ describe('ports in the side bar', () => {
     expect(kids(kids(top(tree, 'Devices')).find((n) => n.label === 'DCU')!).some((n) => n.label === 'Unconnected ports')).toBe(false);
   });
 
-  it('keeps a bus that travels with no port of the device findable', () => {
+  it('keeps a bus that travels with no port of the LRU findable', () => {
     const p = sampleProject();
     const loose = { ...p, devices: p.devices.map((d) => (d.id === 'FCC-A' ? { ...d, ports: d.ports.filter((x) => x.bus !== 'DISC-J4') } : d)) };
     const fcc = kids(top(sidebarTree(loose), 'Devices')).find((n) => n.label === 'FCC-A')!;

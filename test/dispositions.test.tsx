@@ -140,7 +140,7 @@ describe('on screen', () => {
   const go = (name: string) => fireEvent.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name }));
   const acceptLone = () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accept warning for RS422-M1' }));
-    fireEvent.change(screen.getByLabelText('Reason for accepting RS422-M1'), { target: { value: 'Second device later' } });
+    fireEvent.change(screen.getByLabelText('Reason for accepting RS422-M1'), { target: { value: 'Second LRU later' } });
     fireEvent.change(screen.getByLabelText('Accepted by'), { target: { value: 'someone' } });
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
   };
@@ -153,7 +153,7 @@ describe('on screen', () => {
     expect(screen.getByText(/Unsaved changes · 1 edit/)).toBeTruthy();
     go('Messages');
     go('Checks');
-    expect(acceptedHere()).toMatch(/Second device later \(someone, /);
+    expect(acceptedHere()).toMatch(/Second LRU later \(someone, /);
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(acceptedHere()).toBe('');
     acceptLone();

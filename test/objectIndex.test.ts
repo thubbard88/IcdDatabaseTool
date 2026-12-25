@@ -70,7 +70,7 @@ describe('the object index', () => {
     expect(two.get(`signal:${p.signals[0].id}`)).toBe('shared');
   });
 
-  it('finds a renamed device and bus under the same key, and under the new name only', () => {
+  it('finds a renamed LRU and bus under the same key, and under the new name only', () => {
     const adc = first('ADC-1');
     const after = objectIndex(rename(rename(p, 'devices', 'ADC-1', 'ADC-X'), 'buses', 'CAN-A', 'CAN-X'));
     expect(after.get(adc.key)).toMatchObject({ name: 'ADC-X', place: { screen: 'devices', param: 'ADC-X' } });

@@ -40,7 +40,7 @@ import { leaving } from '../lib/openEdits';
 
 const LEDE =
   'Define each bus, its electrical and protocol settings, and which device ports attach to it. Loading is computed from the messages assigned in Routing.';
-const ONE_DEVICE = 'Only one device is attached. A link needs at least two.';
+const ONE_DEVICE = 'Only one LRU is attached. A link needs at least two.';
 
 /** Buses that carry framed traffic, with or without a bit rate. Discrete and analog links have their own screens. */
 export const loadableBuses = (p: Project) => p.buses.filter(carriesFrames);
@@ -252,7 +252,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
     attachTo.current?.scrollIntoView?.({ block: 'center' });
     return focusHere(attachTo.current);
   }, [attaching, target]);
-  useUnapplied('attach', `Attach device to ${bus.name}`, useChanged(attaching ? [device, port, role] : undefined));
+  useUnapplied('attach', `Attach LRU to ${bus.name}`, useChanged(attaching ? [device, port, role] : undefined));
   const chosen = free.some((d) => d.id === device) ? device : free[0]?.id ?? '';
   const single = singleTransmitter(bus.protocol);
   const portIssue = portProblem(project, chosen, port, bus.name, single ? role : undefined);
@@ -363,14 +363,14 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
       <SharedAddresses key={bus.id} bus={bus} instances={instances} />
 
       <Panel
-        title="Attached devices"
+        title="Attached LRUs"
         actions={
           <button
             type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={attaching}
-            disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no devices yet' : free.length === 0 ? 'Every device is already attached' : undefined}
+            disabled={free.length === 0} title={project.devices.length === 0 ? 'There are no LRUs yet' : free.length === 0 ? 'Every LRU is already attached' : undefined}
             onClick={() => leaving(() => setAttaching(!attaching), 'attach')}
           >
-            Attach device
+            Attach LRU
           </button>
         }
       >
@@ -378,13 +378,13 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
           <form onSubmit={attach} noValidate style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
             <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
               <label className="field">
-                <span>Device</span>
+                <span>LRU</span>
                 <select value={chosen} onChange={(e) => setDevice(e.target.value)}>
                   {free.map((d) => <option key={d.id} value={d.id}>{d.id}</option>)}
                 </select>
               </label>
               <label className="field" style={{ flex: '0 1 180px' }}>
-                <span>Port on the device</span>
+                <span>Port on the LRU</span>
                 <input ref={attachTo} value={port} placeholder="e.g. CAN2" onChange={(e) => setPort(e.target.value)} aria-invalid={tried && !!portIssue} autoFocus />
               </label>
               {single && (
@@ -418,7 +418,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
         </ul>
         {devices.length < 2 && (
           <p className="warn" style={{ marginTop: 12, fontSize: 13 }}>
-            {devices.length === 0 ? 'No devices are attached. A link needs at least two.' : ONE_DEVICE}
+            {devices.length === 0 ? 'No LRUs are attached. A link needs at least two.' : ONE_DEVICE}
           </p>
         )}
         <p style={{ marginTop: 14, fontSize: 13 }}>

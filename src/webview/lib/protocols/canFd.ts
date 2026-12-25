@@ -61,7 +61,7 @@ export const canFd: CompleteEntry = {
     settings: [
       { label: 'Bit rate', initial: '500 kbit/s', reader: speed('Enter a speed, for example 500 kbit/s.'),
         help: {
-          text: 'The speed of the start and end of every frame, where the devices decide who sends next.',
+          text: 'The speed of the start and end of every frame, where the LRUs decide who sends next.',
           affects: LOAD,
           changes: 'Load and transmission time, together with the data bit rate. Checks compare it with the rates each connected port supports.',
         },

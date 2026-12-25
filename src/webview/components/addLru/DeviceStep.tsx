@@ -50,7 +50,7 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
             <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => install()}>Install from an interface</button>
           </div>
         )}
-        <Panel title="This device">
+        <Panel title="This LRU">
           <div className="as-form">
             <Text field="name" label="Name" value={f.name} onChange={(name) => set({ name })} problems={problems} hint="For example ADC-2" />
             <Text field="title" label="What it is" value={f.title} onChange={(title) => set({ title })} problems={problems} hint="For example: air data computer, right side" />
@@ -80,7 +80,7 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
               </div>
             )}
             {isNew && <TypeFields type={draft.type} onChange={setType} problems={problems} />}
-            {type && !type.partNumber && <Text field="hardwarePart" label="Part number of this device, if known" value={f.hardwarePart} onChange={(hardwarePart) => set({ hardwarePart })} problems={problems} hint="The type gives none. It is kept on this device only" />}
+            {type && !type.partNumber && <Text field="hardwarePart" label="Part number of this LRU, if known" value={f.hardwarePart} onChange={(hardwarePart) => set({ hardwarePart })} problems={problems} hint="The type gives none. It is kept on this LRU only" />}
           </div>
         </Panel>
       </div>
@@ -91,12 +91,12 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
               ['ID', <span className="mono">{type.id}</span>], ['Manufacturer', type.manufacturer], ['Part number', type.partNumber], ['Revision', type.revision],
               ['Ports', plural(type.ports.length, 'port')], ['Installed as', someOf(installed) || 'None yet'],
             ]} />
-            <p className="as-hint as-gap">Used as it is. {installed.length ? 'The devices listed here do not change.' : 'Nothing about it changes.'}</p>
+            <p className="as-hint as-gap">Used as it is. {installed.length ? 'The LRUs listed here do not change.' : 'Nothing about it changes.'}</p>
           </Panel>
         )}
-        <Panel title="Device and type">
-          <p style={{ fontSize: 13 }}>The type says what the hardware is and what its ports can do. The device is one of them in this aircraft, with its own name, wiring and sampling.</p>
-          <p className="as-hint as-gap">The device will be <span className="mono">{draft.ids.device}</span>{isNew && <>, and the new type <span className="mono">{draft.ids.type}</span></>}. These IDs stay when a name changes.</p>
+        <Panel title="LRU and type">
+          <p style={{ fontSize: 13 }}>The type says what the hardware is and what its ports can do. The LRU is one of them in this aircraft, with its own name, wiring and sampling.</p>
+          <p className="as-hint as-gap">The LRU will be <span className="mono">{draft.ids.device}</span>{isNew && <>, and the new type <span className="mono">{draft.ids.type}</span></>}. These IDs stay when a name changes.</p>
         </Panel>
       </aside>
     </div>

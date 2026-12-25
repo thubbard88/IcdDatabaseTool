@@ -108,7 +108,7 @@ describe('from Buses', () => {
     expect(now.project.buses.slice(-2).map((b) => b.name)).toEqual(['CAN-H', 'CAN-J']);
     expect(new Set(now.project.buses.map((b) => b.id)).size).toBe(now.project.buses.length);
   });
-  it('defines the ports of a device inside the draft', () => {
+  it('defines the ports of an LRU inside the draft', () => {
     const p = free();
     open(p, ['buses', ADD_BUS]);
     next();

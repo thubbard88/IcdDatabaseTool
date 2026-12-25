@@ -6,8 +6,11 @@ import type { Answer, BusView } from '../src/webview/lib/protocols';
 import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Frame, Project } from '../src/webview/model/types';
+import { inWordsOfToday } from './oneWord';
 import { protocolAnswers } from './protocolAnswers';
-import before from './protocolAnswers.json';
+import recorded from './protocolAnswers.json';
+
+const before = inWordsOfToday(recorded);
 
 /** The registry of protocols (#46). CAN FD and FlexRay have their figures checked in protocolTiming.test.ts. */
 

@@ -114,8 +114,8 @@ export const arinc429: CompleteEntry = {
       { label: 'Load limit', initial: '80%', help: limitHelp },
     ],
     alsoKept: [
-      { label: 'Transmitter', help: recorded('The one device that sends on this link.', 'Nothing. This text is only recorded. The sender that the tool uses comes from Routing and from the ports of the attached devices.') },
-      { label: 'Receivers', help: recorded('How many devices listen, out of the most allowed.', 'Nothing. This text is only recorded and is not counted for you. The attached devices are listed below.') },
+      { label: 'Transmitter', help: recorded('The one LRU that sends on this link.', 'Nothing. This text is only recorded. The sender that the tool uses comes from Routing and from the ports of the attached LRUs.') },
+      { label: 'Receivers', help: recorded('How many LRUs listen, out of the most allowed.', 'Nothing. This text is only recorded and is not counted for you. The attached LRUs are listed below.') },
     ],
   },
   kind: (bus) => (bus.bitRate ? `ARINC 429, ${isLowSpeed(bus.bitRate) ? 'low' : 'high'} speed` : 'ARINC 429'),

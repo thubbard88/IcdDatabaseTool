@@ -83,7 +83,7 @@ function Sidebar({ view, selected, onPick, search, onSearch }: { view: InstanceV
   const found = searching ? all.filter((x) => x.messages.some((id) => hits.has(id)) || (x.definition && words.every((w) => `${x.name} ${x.id}`.toLowerCase().includes(w)))) : all;
   return (
     <nav className="msg-side" aria-label="Project tree">
-      <div className="msg-grp">Devices</div>
+      <div className="msg-grp">LRUs</div>
       <div className="msg-some fills">
         {p.devices.map((d) => (
           <Go key={d.id} to="devices" param={d.id} className="msg-tree">

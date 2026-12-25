@@ -502,7 +502,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
 
   const pubs = publishersOf(p, m);
   if (pubs.length === 0) {
-    out.warnings.push('No publisher: no device publishes this message.');
+    out.warnings.push('No publisher: no LRU publishes this message.');
     return { ...out, empty: `${m.name} has no publisher. Choose one in the routing matrix first.` };
   }
   if (pubs.length > 1) {

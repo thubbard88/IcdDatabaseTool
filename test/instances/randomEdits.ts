@@ -76,7 +76,7 @@ export function step(d: InstanceDesign, r: Dice, newId: NewId, count: number): S
     ['set value', () => { const s = r.pick(SETTINGS); return setValue(d, some(r, transmission?.frames ?? [], undefined)?.id ?? 'none', s, r.chance(0.8) ? VALUES[s](r) : undefined); }],
     ['wire', () => wire(d, device, 'P1', r.chance(0.8) ? bus : ''), device],
     ['rename', () => renameDevice(d, device, `Renamed ${r.below(20)}`), device],
-    ['remove device', () => removeDevice(d, device), device],
+    ['remove LRU', () => removeDevice(d, device), device],
     ['subscribe', () => subscribe(d, { messageId: message, device, ...(input ? { input } : {}) })],
     ['unsubscribe', () => unsubscribe(d, subscription)],
     ['change source', () => changeSource(d, subscription, message)],

@@ -68,7 +68,7 @@ describe('the variable for one source', () => {
     d.subscriptions = d.subscriptions.filter((x) => x.id !== sub(L, s.fccs[1]));
     expect(read(withMappings(open(d), map('l', sub(L, s.fccs[1]))), 'FCC-2', C)).toEqual([undefined]);
   });
-  it('is apart from what the device publishes of the same definition', () => {
+  it('is apart from what the LRU publishes of the same definition', () => {
     const d = copy(s.d);
     d.messages[2].publisher = s.fccs[1];
     const p = withMappings(open(d), map('out'), map('l', sub(L, s.fccs[1])));

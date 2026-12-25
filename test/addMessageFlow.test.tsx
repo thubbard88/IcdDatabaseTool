@@ -70,7 +70,7 @@ describe('from start to end', () => {
     expect(parseHash(window.location.hash)).toMatchObject({ screen: 'messages', param: m.id, target: { realization: r.id, frame: r.frames[1].id } });
     expect(messageGuide.current()).toBeUndefined();
   });
-  it('starts from Messages and from a device on Routing, and goes back there', () => {
+  it('starts from Messages and from an LRU on Routing, and goes back there', () => {
     open(hardware(), ['messages', 'ICD-MSG-0143']);
     press('Add message');
     expect(title()).toBe('Name the message and choose its signals');

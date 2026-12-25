@@ -62,9 +62,9 @@ const BusRow = memo(function BusRow({ project: p, bus, flows, selected }: RowPro
 export function RolesPanel({ project: p, devices, buses, flows, selected }: { project: Project; devices: Device[]; buses: Bus[]; flows: Flow[]; selected?: string }) {
   return (
     <Panel title="Published and subscribed" note="Roles come from Routing" actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
-      <div className="scroll-x" role="region" aria-label="Published and subscribed by device" tabIndex={0}>
+      <div className="scroll-x" role="region" aria-label="Published and subscribed by LRU" tabIndex={0}>
         <table className="t" style={{ minWidth: 560 }}>
-          <thead><tr><th scope="col" style={{ width: '16%' }}>Device</th><th scope="col">Publishes</th><th scope="col">Subscribes to</th></tr></thead>
+          <thead><tr><th scope="col" style={{ width: '16%' }}>LRU</th><th scope="col">Publishes</th><th scope="col">Subscribes to</th></tr></thead>
           <tbody>
             {devices.map((d) => <DeviceRow key={d.id} project={p} device={d} flows={flows} selected={selected === d.id} />)}
           </tbody>

@@ -18,11 +18,11 @@ export type Stereotype = 'shared' | 'single-sender' | 'time-triggered' | 'point-
 /** What a type can start from besides a protocol: who may send, and what decides when. */
 export const STEREOTYPES: Record<Stereotype, { label: string; text: string; order: (name: string) => string }> = {
   shared: {
-    label: 'Shared bus', text: 'Any device may send. Which frame goes first is not described, so delays are estimates.',
+    label: 'Shared bus', text: 'Any LRU may send. Which frame goes first is not described, so delays are estimates.',
     order: (name) => `The bus type ${name} does not say which frame goes first, so there is no priority to set.`,
   },
   'single-sender': {
-    label: 'Single-sender link', text: 'One device sends and the others receive. The order of its frames is not described, so delays are estimates.',
+    label: 'Single-sender link', text: 'One LRU sends and the others receive. The order of its frames is not described, so delays are estimates.',
     order: () => 'The one sender decides the order, which is not recorded here, so there is no priority to set.',
   },
   'time-triggered': {
@@ -30,7 +30,7 @@ export const STEREOTYPES: Record<Stereotype, { label: string; text: string; orde
     order: () => '',
   },
   'point-to-point': {
-    label: 'Point-to-point serial', text: 'Two devices, joined by a serial line. The order of the frames is not described, so delays are estimates.',
+    label: 'Point-to-point serial', text: 'Two LRUs, joined by a serial line. The order of the frames is not described, so delays are estimates.',
     order: () => 'Each sender decides the order of its frames, which is not recorded here, so there is no priority to set.',
   },
 };

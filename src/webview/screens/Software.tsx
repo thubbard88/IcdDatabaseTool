@@ -99,8 +99,8 @@ export function Software({ param, target }: ScreenProps) {
     return (
       <Page>
         {head}
-        {picked && <p className="callout warn" role="status">{picked} is not a device in this project.{project.devices.length > 0 && ' Choose one below.'}</p>}
-        {project.devices.length > 0 ? <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} /> : <p className="muted">No devices in this project.</p>}
+        {picked && <p className="callout warn" role="status">{picked} is not an LRU in this project.{project.devices.length > 0 && ' Choose one below.'}</p>}
+        {project.devices.length > 0 ? <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} /> : <p className="muted">No LRUs in this project.</p>}
       </Page>
     );
   }
@@ -111,7 +111,7 @@ export function Software({ param, target }: ScreenProps) {
       {head}
       <FindName />
       <div className="sw-bar">
-        <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
+        <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
         {status && <span role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
       </div>
       <Columns

@@ -115,7 +115,7 @@ describe('shared results are the same as working each one out', () => {
 });
 
 describe('screens', () => {
-  it('check the project once on the Devices screen, whichever device is chosen', () => {
+  it('check the project once on the LRUs screen, whichever LRU is chosen', () => {
     navigate('devices');
     render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>);
     fireEvent.click(screen.getByRole('link', { name: 'FCC-B' }));

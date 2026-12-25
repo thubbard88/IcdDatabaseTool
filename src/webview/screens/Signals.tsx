@@ -51,7 +51,7 @@ const rate = (s: Signal) => (s.onChange ? 'On change' : num(s.rateHz, 'Hz'));
 
 const GROUPS: { value: GroupKey; label: string }[] = [
   { value: 'subsystem', label: 'Subsystem' },
-  { value: 'publisher', label: 'Publishing device' },
+  { value: 'publisher', label: 'Publishing LRU' },
   { value: 'bus', label: 'Bus' },
   { value: 'type', label: 'Type' },
   { value: 'status', label: 'Status' },
@@ -155,7 +155,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
       )}
       <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
         <CatalogueToolbar
-          search={view.search} placeholder="Name, ID, unit, message, device, bus or software variable" onSearch={(search) => setView({ ...view, search })}
+          search={view.search} placeholder="Name, ID, unit, message, LRU, bus or software variable" onSearch={(search) => setView({ ...view, search })}
           groups={GROUPS} group={view.group} onGroup={(group) => setView({ ...view, group })}
         >
           <ChipGroup label="Show" options={STATUSES.map((x) => ({ value: x.value, label: `${x.label} ${counts[x.value]}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
@@ -468,15 +468,15 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
   return (
     <Panel
       title="Software variables"
-      note={trace.software.length ? `${mapped} of ${plural(trace.software.length, trace.software.some((u) => u.source !== undefined) ? 'row' : 'device')} mapped` : undefined}
+      note={trace.software.length ? `${mapped} of ${plural(trace.software.length, trace.software.some((u) => u.source !== undefined) ? 'row' : 'LRU')} mapped` : undefined}
       actions={trace.software.length > 0 && !draft ? <button type="button" className="btn" onClick={start}>Map variables</button> : undefined}
     >
-      {trace.software.length === 0 ? <p className="muted">No device publishes or receives this signal yet. Route its message to a device first.</p> : (
+      {trace.software.length === 0 ? <p className="muted">No LRU publishes or receives this signal yet. Route its message to an LRU first.</p> : (
         <div className="scroll-x">
           <table className="t" style={{ minWidth: 820 }}>
             <thead>
               <tr>
-                <th scope="col" style={{ width: '12%' }}>Device</th><th scope="col" style={{ width: '16%' }}>Role</th>
+                <th scope="col" style={{ width: '12%' }}>LRU</th><th scope="col" style={{ width: '16%' }}>Role</th>
                 {MAP_FIELDS.map((f) => <th key={f.key} scope="col" style={{ width: '18%' }}>{f.label}</th>)}
               </tr>
             </thead>
@@ -517,7 +517,7 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
           <button type="button" className="btn primary" onClick={save}>Apply</button>
           <button type="button" className="btn" onClick={() => edit(undefined)}>Cancel</button>
           <span className="with-hint"><button type="button" className="btn" onClick={suggest}>Suggest names</button><Hint of={HINTS.suggestNames} /></span>
-          <span className="muted" style={{ fontSize: 13 }}>Suggest names fills empty boxes only. Clear every box in a row to unmap that device.</span>
+          <span className="muted" style={{ fontSize: 13 }}>Suggest names fills empty boxes only. Clear every box in a row to unmap that LRU.</span>
           <span role="status" className="secondary" style={{ fontSize: 13 }}>{said}</span>
           {heldBack(project, [s.id]) && <span className="warn" style={{ fontSize: 13 }}>{heldBack(project, [s.id])}</span>}
         </div>

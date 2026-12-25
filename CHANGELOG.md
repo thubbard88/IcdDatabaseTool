@@ -3,6 +3,7 @@
 ## Not released yet
 
 - **A new bus type made while a bus is added keeps what you typed for the bus**, and is chosen in that form. Before, the form started afresh and the name was lost.
+- Forms, messages and checks say LRU where some said device. File names, spreadsheet headings and generated files stay as they are, and a warning accepted before stays accepted.
 
 ## 0.0.25
 

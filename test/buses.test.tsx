@@ -45,7 +45,7 @@ describe('Buses screen', () => {
     expect(names[3]).toContain('115200 baud · draft');
   });
 
-  it('selects CAN-A by default and shows device traffic', () => {
+  it('selects CAN-A by default and shows LRU traffic', () => {
     renderAt();
     expect(screen.getByRole('heading', { name: 'CAN-A · settings' })).toBeTruthy();
     expect(screen.getByText('Publishes 1, subscribes to 4')).toBeTruthy();
@@ -62,10 +62,10 @@ describe('Buses screen', () => {
     expect(screen.getByText('4.68%')).toBeTruthy();
   });
 
-  it('warns when one device is attached', () => {
+  it('warns when one LRU is attached', () => {
     renderAt();
     fireEvent.click(screen.getByRole('button', { name: /RS422-M1/ }));
-    expect(screen.getByText('Only one device is attached. A link needs at least two.')).toBeTruthy();
+    expect(screen.getByText('Only one LRU is attached. A link needs at least two.')).toBeTruthy();
     expect(screen.getByText('No messages are assigned to this bus yet.')).toBeTruthy();
     expect(screen.getByText('No messages yet')).toBeTruthy();
   });

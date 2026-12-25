@@ -31,13 +31,13 @@ describe('Checks screen', () => {
   it('accepts a warning with a reason and moves it', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Accept warning for RS422-M1' }));
-    fireEvent.change(screen.getByLabelText('Reason for accepting RS422-M1'), { target: { value: 'Second device later' } });
+    fireEvent.change(screen.getByLabelText('Reason for accepting RS422-M1'), { target: { value: 'Second LRU later' } });
     // A decision is recorded with a name. There is no signed-in user in a test, so it has to be typed.
     expect((screen.getByRole('button', { name: 'Accept' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Accepted by'), { target: { value: 'reviewer' } });
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
     expect(screen.getByRole('button', { name: 'All 14' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Warnings 10' })).toBeTruthy();
-    expect(screen.getByText(/Second device later/)).toBeTruthy();
+    expect(screen.getByText(/Second LRU later/)).toBeTruthy();
   });
 });

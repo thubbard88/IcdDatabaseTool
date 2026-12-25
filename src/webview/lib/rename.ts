@@ -10,7 +10,7 @@ import { diff, type Change } from './diff';
  */
 
 export type Renamable = 'devices' | 'buses';
-const NOUN: Record<Renamable, string> = { devices: 'device', buses: 'bus' };
+const NOUN: Record<Renamable, string> = { devices: 'LRU', buses: 'bus' };
 
 const PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
@@ -62,7 +62,7 @@ export function renameProblem(p: Project, kind: Renamable, from: string, name: s
   if (twins.filter((x) => x.id === id).length > 1) return `${id} is the ID of more than one ${NOUN[kind]}, so it is not certain which one is meant. Give one of them another ID in the data files first.`;
   const others = kind === 'devices' ? p.devices.filter((d) => d.id !== from).map((d) => d.id) : p.buses.filter((b) => b.name !== from).map((b) => b.name);
   const same = others.find((x) => x.toLowerCase() === to.toLowerCase());
-  if (same) return `A ${NOUN[kind]} named ${same} already exists.`;
+  if (same) return `${kind === 'devices' ? 'An' : 'A'} ${NOUN[kind]} named ${same} already exists.`;
   // Something may use the name already without there being such a record, and would then be taken to mean this one.
   const next = changed(p, kind, id, to);
   const [caught] = diff(plain(next), plain(stored(structuredClone(named(next)))));

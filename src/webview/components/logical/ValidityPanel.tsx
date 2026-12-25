@@ -56,7 +56,7 @@ export function ValidityPanel({ signal: s }: { signal: Signal }) {
           </div>
         </form>
       )}
-      <p className="muted" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>Every receiver uses the same rules, so a lost signal is handled the same way in each device. Changing them does not make a new signal.</p>
+      <p className="muted" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.5 }}>Every receiver uses the same rules, so a lost signal is handled the same way in each LRU. Changing them does not make a new signal.</p>
     </Panel>
   );
 }

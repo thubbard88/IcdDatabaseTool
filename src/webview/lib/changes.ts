@@ -65,7 +65,7 @@ export interface ChangedRow {
 }
 
 const KIND: Record<Collection, string> = {
-  signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'Device', buses: 'Bus', realizations: 'Realization', roles: 'Routing',
+  signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'LRU', buses: 'Bus', realizations: 'Realization', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type', requirementIds: 'Requirement IDs',
   definitions: 'Message definition', interfaces: 'LRU interface', subscriptions: 'Receiver', unplaced: 'Roles without a message',
 };

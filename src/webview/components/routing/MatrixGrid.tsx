@@ -308,7 +308,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, detailed, selec
         </colgroup>
         <thead>
           <tr aria-rowindex={1} style={{ height: HEAD }}>
-            <th scope="col" {...place(-1, -1)} tabIndex={stop(-1, -1)}>{transposed ? 'Device' : 'Logical message'}</th>
+            <th scope="col" {...place(-1, -1)} tabIndex={stop(-1, -1)}>{transposed ? 'LRU' : 'Logical message'}</th>
             {draw((x, c) => (
               <th key={x.id} scope="col" title={x.title} className={isLit(x) ? 'lit' : undefined} {...place(-1, c)}>
                 {link(x, stop(-1, c))}

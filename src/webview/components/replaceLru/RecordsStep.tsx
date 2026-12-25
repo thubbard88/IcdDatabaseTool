@@ -12,7 +12,7 @@ export function RecordsStep({ base, draft, edit, problems }: StepProps) {
   const notes = useMemo(() => recordNotes(base, draft), [base, draft]);
   const rows = factRows(base, draft);
   const checked = checkedText(base, draft);
-  if (!old || !type) return <p className="callout warn">Choose the device and its replacement in step 1 first.</p>;
+  if (!old || !type) return <p className="callout warn">Choose the LRU and its replacement in step 1 first.</p>;
   const was = old.sampling?.rateHz;
   const method = methodIn(base, draft);
   const methods = samplingMethods(base);
@@ -29,10 +29,10 @@ export function RecordsStep({ base, draft, edit, problems }: StepProps) {
         </div>
       </Panel>
       {rows.length > 0 && (
-        <Panel title="Recorded on the device" note="Entered for the old hardware">
+        <Panel title="Recorded on the LRU" note="Entered for the old hardware">
           <div className="as-form">
             {rows.map((x) => (x.fromType
-              ? <div key={x.field} className="field"><span className="as-hint">{x.label}</span><div>{x.fromType}</div><span className="as-hint">From {type.name}.{x.was !== x.fromType && ` ${x.was}, recorded on the device, is cleared.`}</span></div>
+              ? <div key={x.field} className="field"><span className="as-hint">{x.label}</span><div>{x.fromType}</div><span className="as-hint">From {type.name}.{x.was !== x.fromType && ` ${x.was}, recorded on the LRU, is cleared.`}</span></div>
               : <Text key={x.field} field={`fact-${x.field}`} label={x.label} value={x.value} onChange={(v) => edit((d) => ({ ...d, facts: { ...d.facts, [x.field]: v } }))} problems={problems} hint={x.value === x.was ? 'As it was' : `Was ${x.was}`} />))}
           </div>
         </Panel>

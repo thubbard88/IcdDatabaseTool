@@ -17,7 +17,7 @@ beforeEach(() => { vi.spyOn(document, 'hasFocus').mockReturnValue(true); go('che
 afterEach(() => { vi.restoreAllMocks(); endDraft(); });
 
 describe('a link from the Command Palette', () => {
-  it('shows only what a device publishes, with the way to the rest', () => {
+  it('shows only what an LRU publishes, with the way to the rest', () => {
     show();
     go('devices', 'FCC-A', { show: 'published' });
     const panel = screen.getByRole('heading', { name: 'Messages it publishes' }).closest('section')!;

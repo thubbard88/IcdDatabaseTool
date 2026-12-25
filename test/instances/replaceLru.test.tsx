@@ -33,7 +33,7 @@ describe('replacing the hardware of an installed LRU', () => {
     expect(reviewReplacement(p, draft()).fit).toMatchObject({ runs: true, problems: [] });
   });
 
-  it('gives the messages to a new device that takes its place', () => {
+  it('gives the messages to a new LRU that takes its place', () => {
     const { s, p, draft } = scene({}, true);
     const d = draft({ identity: 'new', device: { name: 'ADC-N', title: '' } });
     const now = keptDesign(replaced(p, d));

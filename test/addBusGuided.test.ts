@@ -47,7 +47,7 @@ function free(): Project {
 describe('a CAN bus', () => {
   const p = free();
   const d: BusDraft = { ...newBus(p), wires: [wire('ADC-1', 'CAN2'), wire('FCC-A', 'CAN2')] };
-  it('is made with its connections, and Topology and Devices agree on them after saving and opening', () => {
+  it('is made with its connections, and Topology and LRUs agree on them after saving and opening', () => {
     expect(texts(p, d)).toEqual([]);
     const q = reopened(apply(p, d));
     const bus = q.buses.find((b) => b.id === d.id)!;
@@ -58,7 +58,7 @@ describe('a CAN bus', () => {
     expect(devicesOn(q, bus.name).map((x) => x.id)).toEqual(onDevices);
     expect(referenceProblems(q)).toEqual(referenceProblems(p));
   });
-  it('changes nothing but the devices it connects', () => {
+  it('changes nothing but the LRUs it connects', () => {
     const q = apply(p, d);
     expect(q.devices.filter((x) => !['ADC-1', 'FCC-A'].includes(x.id))).toEqual(p.devices.filter((x) => !['ADC-1', 'FCC-A'].includes(x.id)));
     expect(q.deviceTypes).toEqual(p.deviceTypes);
@@ -78,7 +78,7 @@ describe('a CAN bus', () => {
     expect(texts(p, slow)).toHaveLength(2);
     expect(texts(p, slow)[0]).toMatch(/runs at 125 kbit\/s, but ADC-1 CAN2 supports only/);
   });
-  it('does not make up a port for a device that lists none', () => {
+  it('does not make up a port for an LRU that lists none', () => {
     const dcu = ports(p, d, 'DCU');
     expect(dcu.unknown).toMatch(/DCU has no LRU type/);
     expect(texts(p, { ...d, wires: [wire('DCU', 'CAN9')] })).toEqual(['DCU has no port CAN9.']);
@@ -126,7 +126,7 @@ describe('an RS-422 link', () => {
 
 describe('what is not known', () => {
   const p = free();
-  it('includes the capacity of every new bus, and the delay at a device with no read rate', () => {
+  it('includes the capacity of every new bus, and the delay at an LRU with no read rate', () => {
     const d: BusDraft = { ...newBus(p), wires: [wire('ADC-1', 'CAN2'), wire('FCC-A', 'CAN2')] };
     const what = unavailable(connected(p, d));
     expect(what.map((x) => x.what)).toEqual(['Bus load', 'Message delay', 'Delay at ADC-1']);

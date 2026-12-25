@@ -199,7 +199,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     }
     const signals = deliveries.placed.map(({ message: m, signal: s, carriers }): HealthItem => {
       const reasons: Reason[] = [];
-      for (const f of issues.get(m.id) ?? []) reasons.push(f.rule === 'routing-no-subscriber' ? { ...failed(f), verdict: 'Unassessed', text: `No device subscribes to ${messageText(p, m)}, so nobody can say where it has to go.` } : failed(f));
+      for (const f of issues.get(m.id) ?? []) reasons.push(f.rule === 'routing-no-subscriber' ? { ...failed(f), verdict: 'Unassessed', text: `No LRU subscribes to ${messageText(p, m)}, so nobody can say where it has to go.` } : failed(f));
       const gone = retired.get(`retired-signal:${m.id}/${s.id}`);
       if (gone) reasons.push(failed(gone));
       const to = arriving.get(`${m.id}\n${s.id}`) ?? [];

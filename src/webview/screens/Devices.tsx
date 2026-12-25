@@ -82,13 +82,13 @@ export function Devices({ param, target }: ScreenProps) {
   if (param !== undefined) {
     return (
       <Page>
-        <Panel title="No such device"><p className="muted" role="status">{param} is not a device in this project. Find it in the catalogue by its name, title or ID.</p></Panel>
+        <Panel title="No such LRU"><p className="muted" role="status">{param} is not an LRU in this project. Find it in the catalogue by its name, title or ID.</p></Panel>
       </Page>
     );
   }
   return (
     <Page>
-      <PageHead title="Device catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open a device by its name to edit its ports, identity, sampling and power.">
+      <PageHead title="LRU catalogue" lede="Every LRU, with the buses it is on, what it sends and receives, and what is still open. Select a row to see its properties beside the list, or open a device by its name to edit its ports, identity, sampling and power.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <AddButtons
           what="LRU" full="Its hardware, ports, wiring and sampling, step by step" quick="Only its name, title and LRU type, without wiring"
@@ -199,7 +199,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                       <th scope="col" style={{ width: '14%' }}>Role</th>
                       <th scope="col" style={{ width: '16%' }}>Bus</th>
                       <th scope="col" style={{ width: '14%' }}>Rate</th>
-                      <th scope="col" style={{ width: '24%' }}>Other devices</th>
+                      <th scope="col" style={{ width: '24%' }}>Other LRUs</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -221,7 +221,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                       );
                     })}
                     {rows.length === 0 && (
-                      <tr><td colSpan={5} className="muted">This device neither publishes nor subscribes to any message.</td></tr>
+                      <tr><td colSpan={5} className="muted">This LRU neither publishes nor subscribes to any message.</td></tr>
                     )}
                   </tbody>
                 </table>

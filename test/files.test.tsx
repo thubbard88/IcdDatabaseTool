@@ -70,7 +70,7 @@ it('exports pin lists from a baseline that has them, and says why not from anoth
 it.each([
   ['Import', 'Software variables of one LRU', 'Software mapping'], ['Export', 'Software variables of one LRU', 'Software mapping'], ['Export', 'Generated requirements', 'Generated requirements'],
   ['Export', 'Latency report', '^Timing$'], ['Export', 'Checks report', 'Checks'], ['Export', 'C and C++ headers', 'Code generation'], ['Export', 'MATLAB files', 'Code generation'],
-  ['Export', 'Simulation file', 'Code generation'], ['Import', 'Interface package', 'Device catalogue'], ['Export', 'Interface package', 'Device catalogue'],
+  ['Export', 'Simulation file', 'Code generation'], ['Import', 'Interface package', 'LRU catalogue'], ['Export', 'Interface package', 'LRU catalogue'],
 ])('%s, %s: leads to its place', (panel, name, to) => {
   open();
   fireEvent.click(way(panel, name).getByRole('link'));

@@ -58,7 +58,7 @@ describe('Discretes and Analog I/O', () => {
     expect(button('Add analog link')).toBeTruthy();
   });
 
-  it('both lead to Topology and to the devices at the ends', () => {
+  it('both lead to Topology and to the LRUs at the ends', () => {
     open('#/discretes/DISC-J4');
     expect(screen.getByRole('link', { name: 'Show DISC-J4 on Topology' }).getAttribute('href')).toBe('#/topology/DISC-J4');
     expect(within(screen.getByRole('heading', { name: 'Source · FCC-A' })).getByRole('link').getAttribute('href')).toBe('#/devices/FCC-A');
