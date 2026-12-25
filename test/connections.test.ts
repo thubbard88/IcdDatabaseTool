@@ -79,14 +79,14 @@ describe('connectionsOf', () => {
     expect(isSent(p, p.realizations[1])).toBe(false);
   });
 
-  it('is not misled by a device named "constructor", nor by a role of a device that does not exist', () => {
+  it('is not misled by an LRU named "constructor", nor by a role of an LRU that does not exist', () => {
     const p = project({ ADC: 'P', constructor: 'S' as const, NOBODY: 'S' }, [lru('ADC', 'CAN-A'), lru('constructor', 'CAN-A'), lru('toString', 'CAN-A')], [on('R1', 'CAN-A')]);
     expect(connectionsOf(p, STATUS).routes.map((r) => r.receiver)).toEqual(['constructor']);
     expect(pathsTo(p, STATUS, 'toString')).toEqual([]);
     expect(connectionsOf(p, 'constructor')).toEqual({ routes: [], sent: [] });
   });
 
-  it('counts the first of two devices with one name as the receiver, and repeats it as Routing does', () => {
+  it('counts the first of two LRUs with one name as the receiver, and repeats it as Routing does', () => {
     const p = project({ ADC: 'P', F1: 'S' }, [lru('ADC', 'CAN-A'), lru('F1'), lru('F1', 'CAN-A')], [on('R1', 'CAN-A')]);
     expect(connectionsOf(p, STATUS).routes.map((r) => [r.receiver, r.paths.length])).toEqual([['F1', 0], ['F1', 0]]);
   });

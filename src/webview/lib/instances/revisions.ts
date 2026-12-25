@@ -141,6 +141,11 @@ export const releaseAll = (d: InstanceDesign, ids: string[], by: string, date: s
   return problems;
 });
 export const release = (d: InstanceDesign, revisionId: string, by: string, date: string): Edited => releaseAll(d, [revisionId], by, date);
+/** The revisions that `after` has released and `before` has not, as messages name them: "AirData_Status 1.3". */
+export function newlyReleased(before: InstanceDesign, after: InstanceDesign): string[] {
+  const was = new Set(allRevisions(before).filter((r) => r.state === 'released').map((r) => r.id));
+  return allRevisions(after).filter((r) => r.state === 'released' && !was.has(r.id)).map((r) => `${r.name} ${r.label}`);
+}
 
 /** Copies a released revision into a new working one. Its parts keep their IDs, and nothing uses it yet. */
 export const reviseFrom = (d: InstanceDesign, revisionId: string, label: string, newId: NewId): Edited => edit(d, (next) => {

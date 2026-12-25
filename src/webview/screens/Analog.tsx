@@ -112,7 +112,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
       <div className="io-bar">
         <button ref={addButton} type="button" className="btn primary" aria-expanded={adding} onClick={() => leaving(() => setAdding(!adding), 'analog')}>Add analog link</button>
       </div>
-      {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { setAdding(false); pick(x.name.trim()); apply((q) => addAnalogLink(q, x), `Added ${x.name.trim()} as a draft. Its electrical figures are not stated yet.`); }} />}
+      {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { setAdding(false); pick(x.name.trim()); apply((q) => addAnalogLink(q, x), `Added ${x.name.trim()} as a provisional link. Its electrical figures are not stated yet.`); }} />}
       <p role="status" className={said ? 'secondary' : 'sr-only'} style={said ? { fontSize: 13, margin: 0 } : undefined}>{said}</p>
       {found.problem && <p role="alert" className="callout warn">{found.problem} {found.channel ? 'The channel itself is shown.' : links.length ? 'Nothing was opened in its place. Choose a link.' : ''}</p>}
       {renaming && renaming === bus?.name && <Rename key={renaming} kind="buses" name={renaming} onCancel={() => setRenaming(undefined)} onRename={(name) => { apply((q) => rename(q, 'buses', renaming, name), `Renamed ${renaming} to ${name}.`); setRenaming(undefined); setPicked({ bus: name, channel: channel?.id }); }} />}
@@ -124,7 +124,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
               const n = p.realizations.filter((r) => r.bus === b.name).reduce((k, r) => k + channelsOf(p, r).length, 0);
               return (
                 <button key={b.name} type="button" className="an-link" aria-pressed={b.name === bus?.name} onClick={() => leaving(() => pick(b.name), 'field', 'rename')}>
-                  <strong>{b.name}</strong><span className="secondary" style={{ fontSize: 13 }}>{plural(n, 'channel')}{b.draft ? ', draft' : ''}</span>
+                  <strong>{b.name}</strong><span className="secondary" style={{ fontSize: 13 }}>{plural(n, 'channel')}{b.draft ? ', provisional' : ''}</span>
                 </button>
               );
             })}
@@ -191,7 +191,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
           <div>
             <h3>Link: {bus.name}</h3><p className="muted">Between the ends</p>
             <FieldGroups side="channel" name={signal?.name ?? c.id} node={c} groups={channelFields(c, signal?.unit ?? '')} editing={editing} />
-            <span className="with-hint" style={{ marginTop: 8 }}><label style={{ display: 'flex', gap: 8, fontSize: 13 }}><input type="checkbox" checked={!!bus.draft} onChange={(e) => update((q) => setBusDraft(q, bus.name, e.target.checked))} /> Draft link</label><Hint of={HINTS.draft} /></span>
+            <span className="with-hint" style={{ marginTop: 8 }}><label style={{ display: 'flex', gap: 8, fontSize: 13 }}><input type="checkbox" checked={!!bus.draft} onChange={(e) => update((q) => setBusDraft(q, bus.name, e.target.checked))} /> Provisional link</label><Hint of={HINTS.draft} /></span>
           </div>
           {c.receivers.map((e) => (
             <div key={e.device}>
@@ -203,7 +203,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
         </div>
         {free.map((device) => (
           <div key={device} className="row" style={{ marginTop: 12 }}>
-            <span className="secondary">{device} subscribes to {message!.name} and is not on this channel.</span>
+            <span className="secondary">{device} is a receiver of {message!.name} and is not on this channel.</span>
             <button type="button" className="btn" onClick={() => update((q) => addReceiver(q, c.id, device, 'converter'))}>Add {device} with an A/D input</button>
             <button type="button" className="btn" onClick={() => update((q) => addReceiver(q, c.id, device, 'direct'))}>Add {device} as an analog load</button>
           </div>

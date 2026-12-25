@@ -178,3 +178,23 @@ it('has the rest in Details, and does not take the name for a login', async () =
   click('Change it');
   expect(posted.at(-1)).toEqual({ type: 'name' });
 });
+
+describe('a save that gets no answer', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('is not left at Saving without a word, and is not taken to have failed', async () => {
+    await mount();
+    load('/work/icd');
+    edit();
+    vi.useFakeTimers();
+    click('Save');
+    act(() => { vi.advanceTimersByTime(19_000); });
+    expect(bar().textContent).not.toContain('no answer yet');
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(bar().textContent).toContain('Saving…');
+    expect(bar().textContent).toContain('There is no answer yet');
+    expect(now.dirty).toBe(true);
+    post({ type: 'saveFailed', session: 1, version: saves()[0].version, message: 'Disk full.' });
+    expect(bar().textContent).not.toContain('no answer yet');
+  });
+});

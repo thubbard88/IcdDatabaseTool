@@ -20,7 +20,7 @@ describe('sample project', () => {
   it('FCC_ModeCmd: EICAS on no bus that carries it', () => {
     const f = find(report, 'FCC_ModeCmd');
     expect(f).toHaveLength(1);
-    expect(f[0]).toMatchObject({ level: 'Error', where: 'routing', text: 'EICAS subscribes but is on no bus that carries this message.' });
+    expect(f[0]).toMatchObject({ level: 'Error', where: 'routing', text: 'EICAS is a receiver of it, but is on no bus that carries this message.' });
   });
   it('AirData_Status on CAN-A: 3 signals 1.3 ms past their 40 ms end-to-end limit', () => {
     const f = find(report, 'AirData_Status on CAN-A')[0];
@@ -37,10 +37,10 @@ describe('sample project', () => {
   it('Crew_Alerts has no subscriber', () => {
     const f = find(report, 'Crew_Alerts');
     expect(f).toHaveLength(1);
-    expect(f[0]).toMatchObject({ level: 'Warning', where: 'routing', text: 'Published on ETH-AV1 but no device subscribes.' });
+    expect(f[0]).toMatchObject({ level: 'Warning', where: 'routing', text: 'Published on ETH-AV1 but no LRU is a receiver of it.' });
   });
-  it('RS422-M1 has only one device', () => {
-    expect(find(report, 'RS422-M1')[0]).toMatchObject({ level: 'Warning', where: 'buses', devices: ['DCU'], text: 'Only one device is attached. A link needs at least two.' });
+  it('RS422-M1 has only one LRU', () => {
+    expect(find(report, 'RS422-M1')[0]).toMatchObject({ level: 'Warning', where: 'buses', devices: ['DCU'], text: 'Only one LRU is attached. A link needs at least two.' });
   });
   it('12 ports have no connector pins', () => {
     const f = report.findings.find((x) => x.where === 'connectors')!;
@@ -67,7 +67,7 @@ describe('sample project', () => {
       'Every frame is sent often enough for the specified delay of its signals',
       'Every analog link has one channel for each signal and no frames',
       'Every signal on an analog link is a number',
-      'Every analog channel joins the publisher to subscribers on its link',
+      'Every analog channel joins the publisher to receivers on its link',
       'The ends of every analog channel are wired the same way',
       'Every analog scaling covers its signal’s range',
       'Every analog signal fits the range of each end',
@@ -110,12 +110,12 @@ describe('failing rules', () => {
   it('message with no publisher', () => {
     const r = mod((p) => { p.roles['ICD-MSG-0150'] = {}; });
     expect(r.passing).not.toContain('Every message has exactly one publisher');
-    expect(r.findings.some((f) => f.item === 'FCC_ModeCmd' && f.text === 'No device publishes this message.')).toBe(true);
+    expect(r.findings.some((f) => f.item === 'FCC_ModeCmd' && f.text === 'No LRU publishes this message.')).toBe(true);
   });
   it('message with two publishers', () => {
     const r = mod((p) => { p.roles['ICD-MSG-0143']['FCC-A'] = 'P'; });
     expect(r.passing).not.toContain('Every message has exactly one publisher');
-    expect(r.findings.find((f) => f.item === 'AirData_Rates')!.text).toBe('2 devices publish this message. It needs exactly one.');
+    expect(r.findings.find((f) => f.item === 'AirData_Rates')!.text).toBe('2 LRUs publish this message. It needs exactly one.');
   });
   it('overlapping layout fields', () => {
     const r = mod((p) => { p.realizations[0].frames[0].layout!.fields[1].start = 10; });
@@ -143,11 +143,11 @@ describe('failing rules', () => {
     expect(r.passing).not.toContain('No pin is used twice');
     expect(r.findings.find((f) => f.where === 'connectors' && f.level === 'Error')!.item).toBe('FCC-A J1 CAN1_H');
   });
-  it('device on no carrier bus', () => {
+  it('LRU on no carrier bus', () => {
     const r = mod((p) => { p.roles['ICD-MSG-0170']['FCC-A'] = 'S'; });
-    expect(r.findings.some((f) => f.item === 'Crew_Alerts' && f.text === 'FCC-A subscribes but is on no bus that carries this message.')).toBe(true);
+    expect(r.findings.some((f) => f.item === 'Crew_Alerts' && f.text === 'FCC-A is a receiver of it, but is on no bus that carries this message.')).toBe(true);
   });
-  it('fully mapped device is not flagged', () => {
+  it('fully mapped LRU is not flagged', () => {
     const r = mod((p) => {
       p.mappings = p.messages.flatMap((m) => m.signalIds.map((s) => ({ device: 'FCC-A', signalId: s, variable: 'v', type: 't', requirement: 'r' })));
     });
@@ -173,7 +173,7 @@ describe('empty project parts', () => {
     expect(r.findings.some((f) => f.where === 'timing')).toBe(false);
     expect(r.findings.some((f) => f.where === 'routing' && f.level === 'Error')).toBe(true);
   });
-  it('no devices: buses with no devices warn about attachment', () => {
+  it('no devices: buses with no LRUs warn about attachment', () => {
     const p = sampleProject(); p.devices = [];
     expect(runChecks(p).findings.filter((f) => f.where === 'buses')).toHaveLength(4);
   });

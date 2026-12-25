@@ -193,7 +193,7 @@ describe('putting a shared message on a bus', () => {
     open(projectOf(s.d));
     const { definitions } = view.design;
     go('messages', s.messages[2]);
-    press('Add realization');
+    press('Put on a bus');
     press('Create');
     expect(screen.queryByRole('dialog')).toBeNull();
     const added = view.design.realizations.at(-1)!;

@@ -1,10 +1,12 @@
 import { copyProject, type Copied } from '../storage/copyProject';
-import type { PageAddress, ToHost, ToWebview } from '../storage/messages';
+import type { Act, Handover, PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
-import { keptToShow, received } from '../storage/records';
-import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
+import { withDelta, type Delta } from '../webview/lib/delta';
+import { keptToShow, received, type Sent } from '../storage/records';
+import { ConflictError, EMPTY, UnreachableError, whyUnsure, type ProjectRepository, type Stored } from '../storage/repository';
 import { historyProblems } from '../webview/lib/commits';
 import { diff } from '../webview/lib/diff';
+import { NOT_DONE, onTopOf, UNSURE } from '../webview/lib/lasting';
 import { withMarks } from '../webview/lib/people';
 import { emptyProject } from '../webview/model/empty';
 import type { Project } from '../webview/model/types';
@@ -124,6 +126,8 @@ export class SessionHost {
   /** The project being opened for a webview that has started. Dropped when another one opens first. */
   private starting?: { at?: Location; done: Promise<void> };
   private nextId = 1;
+  /** A commit or a release being stored. It is not among `edits`, which hold only what it was made on. Never fails. */
+  private settling?: Promise<void>;
   /** Grows with every choice of a place, also of the one that is open, so a slow load that has been overtaken is dropped. */
   private switches = 0;
   /** The webview has started and has not been given the kept signal draft yet. */
@@ -315,6 +319,8 @@ export class SessionHost {
   }
 
   private async load(at: Location | undefined, overtaken: () => boolean): Promise<void> {
+    if (this.settling) await this.settling;
+    if (overtaken()) return;
     const repository = at ? this.open(at) : undefined;
     const s = this.session(at, repository);
     if (!repository) this.ui.post({ type: 'error', message: 'No data folder. Run "ICD Workbench: Choose Data Folder" to save changes; until then edits are kept in memory only.' });
@@ -393,6 +399,8 @@ export class SessionHost {
   async switchTo(to: Location | undefined): Promise<boolean> {
     const turn = ++this.switches;
     const overtaken = () => turn !== this.switches;
+    if (this.settling) await this.settling;
+    if (overtaken()) return false;
     if (this.active && sameLocation(this.active.at, to)) {
       await this.refresh();
       return !overtaken();
@@ -627,6 +635,10 @@ export class SessionHost {
       if (!s || s.id !== m.session) return this.ui.post({ type: 'saveFailed', ...answer, message: 'Another project was opened before this was saved, so nothing was written.' });
       // Until the write succeeds these are unsaved edits, whatever becomes of the panel.
       const given = received(m.project);
+      if (m.act) {
+        this.settling = this.settleAct(s, m.act, answer, m.base, given).finally(() => { this.settling = undefined; });
+        return this.settling;
+      }
       if (!this.draft || this.draft.version <= m.version) this.draft = { session: s, version: m.version, base: m.base, project: given };
       if (!s.repository) return this.ui.post({ type: 'saveFailed', ...answer, message: NO_FOLDER });
       try {
@@ -652,9 +664,55 @@ export class SessionHost {
     }
   }
 
+  /**
+   * Takes what a page hands over that an earlier run of the extension made. Unsaved edits are put back when the workbench
+   * next starts, as those of one that was closed are. There must be none here already.
+   */
+  takeOver(at: Location | undefined, { base, stored, changes, adding }: Handover): void {
+    const project = changes === undefined ? undefined : received(withDelta(stored ?? {}, changes as Delta) as Sent);
+    if (adding !== undefined) this.signalDraft?.set(adding);
+    if (!project) return;
+    const session = this.session(at, at && this.open(at));
+    session.versions.set(base, stored && received(stored));
+    this.restoring = { session, version: 0, base, project };
+  }
+
+  /**
+   * Stores a commit or a release, with the edits it was made on. The edits are kept as edits until it is stored, so that
+   * nothing that goes wrong, a crash included, leaves a commit that is in no file.
+   */
+  private async settleAct(s: Session, act: Act, answer: { session: number; version: number }, base: string, given: Project): Promise<void> {
+    /** The page is told, or whoever has closed it. */
+    const refuse = (message: string, reply: ToWebview, said = NOT_DONE[act]) => (this.active === s ? this.ui.post(reply) : this.ui.error(`${said}${s.label ? ` It was for ${s.label}.` : ''} ${message}`));
+    try {
+      if (!s.repository) throw new Error(NO_FOLDER);
+      const { revision, project } = await this.store(s, given, base);
+      this.remember(s, revision, project);
+      this.pictures?.keep(s.at, { project, revision });
+      for (const which of ['draft', 'restoring', 'leaving'] as const) {
+        const d = this.edits[which];
+        if (d?.session === s) this.change(which, d.version <= answer.version ? undefined : { ...d, base: revision, project: onTopOf(project, d.project) });
+      }
+      if (!this.active || this.active === s) this.ui.show(project);
+      if (this.active !== s) return;
+      this.tell(s);
+      this.ui.post({ type: 'saved', ...answer, revision, lastChanged: project.lastChanged });
+    } catch (e) {
+      if (e instanceof UnreachableError) this.tell(s, e);
+      if (e instanceof ConflictError) {
+        if (e.stored) this.remember(s, e.stored.revision, e.stored.project);
+        refuse('The stored files changed meanwhile.', { type: 'conflict', ...answer, revision: e.stored?.revision ?? EMPTY, project: e.stored?.project });
+      } else {
+        const unsure = whyUnsure(e);
+        const message = unsure ?? (e as Error).message;
+        refuse(message, { type: 'saveFailed', ...answer, message, ...(unsure ? { unsure: true } : {}) }, unsure && UNSURE[act]);
+      }
+    }
+  }
+
   /** The panel has gone. It cannot be stopped from closing, so ask straight afterwards; nothing is lost until there is an answer. */
   async closed(): Promise<void> {
-    const draft = this.pending;
+    let draft = this.pending;
     this.switches += 1;
     this.starting = undefined;
     this.restoring = undefined;
@@ -662,6 +720,11 @@ export class SessionHost {
     this.active = undefined;
     this.leaving = draft;
     this.draft = undefined;
+    if (this.settling) {
+      await this.settling;
+      // Another workbench may have started and taken them.
+      draft = this.edits.leaving;
+    }
     if (!draft) return;
     const where = draft.session.label;
     const choice = await this.ui.ask('The ICD Workbench was closed with unsaved changes.',

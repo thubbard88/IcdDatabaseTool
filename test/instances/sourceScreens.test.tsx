@@ -187,7 +187,7 @@ describe('variables that do not say which source they are for', () => {
     show({ ...two, mappings: two.mappings.map((m) => ({ ...m, device: 'FCC-1' })) }, <Software param="FCC-1" />);
     expect(screen.queryByRole('button', { name: /is from|are from/ })).toBeNull();
   });
-  it('are counted in the catalogue of devices as on Software', () => {
+  it('are counted in the catalogue of LRUs as on Software', () => {
     const p = { ...two, mappings: two.mappings.map((m) => ({ ...m, subscriptionId: left })) };
     expect(deviceRows(p, []).map((r) => [r.device.id, r.mapped, r.signals])).toEqual(p.devices.map((d) => { const c = coverage(p, d.id); return [d.id, c.mapped, c.total]; }));
     expect(coverage(p, 'FCC-2').mapped).toBe(2);

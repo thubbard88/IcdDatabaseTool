@@ -8,7 +8,7 @@ describe('wiredInterfaces', () => {
   it('FCC-A has pins for ANA-TRIM, CAN-A, DISC-J4, Shield and Power', () => {
     expect([...wiredInterfaces(p, 'FCC-A')].sort()).toEqual(['ANA-TRIM', 'CAN-A', 'DISC-J4', 'Power', 'Shield']);
   });
-  it('device with no connectors, or unknown', () => {
+  it('LRU with no connectors, or unknown', () => {
     expect(wiredInterfaces(p, 'ADC-1').size).toBe(0);
     expect(wiredInterfaces(p, 'nope').size).toBe(0);
   });
@@ -20,7 +20,7 @@ describe('wiredInterfaces', () => {
 });
 
 describe('portsWithoutPins', () => {
-  it('lists unwired buses per device', () => {
+  it('lists unwired buses per LRU', () => {
     expect(portsWithoutPins(p, 'ADC-1')).toEqual(['CAN-A', 'A429-TX3']);
     expect(portsWithoutPins(p, 'FCC-A')).toEqual([]);
     expect(portsWithoutPins(p, 'FCC-B')).toEqual(['CAN-A', 'DISC-J4']);
@@ -30,11 +30,11 @@ describe('portsWithoutPins', () => {
   it('totals 12 across the project', () => {
     expect(p.devices.reduce((n, d) => n + portsWithoutPins(p, d.id).length, 0)).toBe(12);
   });
-  it('unknown device and empty connectors', () => {
+  it('unknown LRU and empty connectors', () => {
     expect(portsWithoutPins(p, 'nope')).toEqual([]);
     expect(portsWithoutPins({ ...sampleProject(), connectors: [] }, 'FCC-A')).toEqual(['CAN-A', 'DISC-J4', 'ANA-TRIM']);
   });
-  it('a device with no ports', () => {
+  it('an LRU with no ports', () => {
     const q = sampleProject();
     q.devices[0].ports = [];
     expect(portsWithoutPins(q, 'ADC-1')).toEqual([]);

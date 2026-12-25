@@ -19,7 +19,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { b
   return (
     <div className="as-body two">
       <div className="as-main">
-        <Panel title={isNew ? `${old.id} becomes ${device.id}` : device.id} note={isNew ? 'A new device in its place' : 'The same device with other hardware'}>
+        <Panel title={isNew ? `${old.id} becomes ${device.id}` : device.id} note={isNew ? 'A new LRU in its place' : 'The same LRU with other hardware'}>
           <KeyValue rows={[
             ['Permanent ID', <span className="mono">{isNew ? `${old.uid} leaves, ${device.uid} is new` : `${device.uid}, stays`}</span>],
             ['LRU type', `${oldType?.name ?? 'None'} becomes ${type.name}${type.revision ? `, revision ${type.revision}` : ''}${draft.typeId === NEW_TYPE ? ', a new type' : ''}`],

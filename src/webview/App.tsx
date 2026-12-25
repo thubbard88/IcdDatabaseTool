@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentType } from 'react';
 import { DraftBar } from './components/guided/DraftBar';
 import { SharedGate } from './components/instances/SharedGate';
 import { BackToReview, TargetGone, useGone } from './components/review/BackToReview';
@@ -11,8 +11,10 @@ import { StartHere } from './components/StartHere';
 import { Stopped } from './components/Stopped';
 import type { ScreenId } from './lib/checks';
 import type { PageAddress } from '../storage/messages';
+import { CONTENT } from './lib/content';
 import { currentRoute, pinnedRoute } from './lib/currentName';
 import { guideAt } from './lib/guided';
+import { endVisit } from './lib/intros';
 import { keepFocusInView } from './lib/focusInView';
 import { arrived } from './lib/returnSpot';
 import { belongTo, pinEntry, takeArrival, useRoute, type Route, type Target } from './lib/router';
@@ -44,9 +46,6 @@ export interface ScreenProps {
   target?: Target;
   /** Which of the routes a screen serves was asked for, when it serves more than one. */
   screen?: ScreenId;
-  /** What is typed in the header's search box, which only Messages has. */
-  search?: string;
-  onSearch?: (text: string) => void;
 }
 
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
@@ -78,12 +77,11 @@ function Workbench() {
   belongTo(opening);
   const route = useNamedRoute(project);
   const Screen = screens[route.screen];
+  // Leaving a screen folds its introduction. Its cleanup runs before the next screen notes its own.
+  useLayoutEffect(() => endVisit, [route.screen]);
   const finding = route.screen === 'checks' ? undefined : route.target?.finding;
   const gone = useGone(route);
-  // Kept here because the box is in the header and the list it narrows is on the screen.
-  const [search, setSearch] = useState('');
 
-  useEffect(() => setSearch(''), [opening]);
   useEffect(keepFocusInView, []);
   useEffect(() => pinEntry((r) => pinnedRoute(project, currentRoute(project, r))), [project, route]);
   // Not a guided workflow: its draft is offered on every page, and without it the address leads nowhere.
@@ -94,14 +92,13 @@ function Workbench() {
 
   return (
     <div className="app">
-      <Header route={route} search={search} onSearch={setSearch} />
-      <SaveBar />
-      <PlaceBar route={route} />
+      <Header route={route} />
+      <SaveBar><PlaceBar route={route} /></SaveBar>
       <DraftBar />
       <StartHere route={route} />
       {finding && <BackToReview route={route} finding={finding} />}
       <div className="work">
-        <div className="work-main"><Stopped what="This screen" of={[route, project]}>{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} search={search} onSearch={setSearch} />}</Stopped></div>
+        <div className="work-main" id={CONTENT} tabIndex={-1}><Stopped what="This screen" of={[route, project]}>{finding && gone.length > 0 ? <TargetGone finding={finding} missing={gone} /> : <Screen screen={route.screen} param={route.param} target={route.target} />}</Stopped></div>
         <Stopped what="The properties panel" of={[route, project]}><Inspector route={route} /></Stopped>
       </div>
     </div>

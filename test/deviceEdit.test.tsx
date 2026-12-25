@@ -30,7 +30,7 @@ const open = (p: Project, param?: string) => { act(() => navigate('devices', par
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
-describe('editing a device', () => {
+describe('editing an LRU', () => {
   it('sets title, identity and power on the screen, keeps them through a save, and lists them as changes', () => {
     open(start(), 'DCU');
     const values: [string, string, string][] = [
@@ -62,30 +62,30 @@ describe('editing a device', () => {
     expect(setDevicePower(p, 'DCU', 'supply', '')).toBe(p);
   });
 
-  it('shows what the LRU type says as fixed, and says when the device disagrees', () => {
+  it('shows what the LRU type says as fixed, and says when the LRU disagrees', () => {
     const p = start();
     p.devices = p.devices.map((d) => (d.id === 'DCU' ? { ...d, typeId: TYPE.id, supplier: 'Other' } : d));
     open(p, 'DCU');
     expect(screen.queryByLabelText('Supplier')).toBeNull();
-    expect(screen.getByText(/Other is recorded on the device itself and is not used/)).toBeTruthy();
-    click('Clear the supplier on the device');
+    expect(screen.getByText(/Other is recorded on the LRU itself and is not used/)).toBeTruthy();
+    click('Clear the supplier on the LRU');
     expect(now.project.devices.find((d) => d.id === 'DCU')!.supplier).toBeUndefined();
   });
 });
 
-describe('creating a device', () => {
+describe('creating an LRU', () => {
   it('makes one from an LRU type, as one Undo step, and shows it', () => {
     open(start());
     click('Quick add: basics only');
-    click('Create device');
-    expect(screen.getByText('Give the device a name.')).toBeTruthy();
+    click('Create LRU');
+    expect(screen.getByText('Give the LRU a name.')).toBeTruthy();
     const form = within(screen.getByRole('form', { name: 'Add an LRU: basics only' }));
     fireEvent.change(form.getByLabelText('Name'), { target: { value: 'fcc-a' } });
-    expect(form.getByText('A device named FCC-A already exists.')).toBeTruthy();
+    expect(form.getByText('An LRU named FCC-A already exists.')).toBeTruthy();
     fireEvent.change(form.getByLabelText('Name'), { target: { value: 'ADC-2' } });
     fireEvent.change(form.getByLabelText('LRU type'), { target: { value: TYPE.id } });
     expect(form.getByText(/2 ports of ADC 3000/)).toBeTruthy();
-    click('Create device');
+    click('Create LRU');
     expect(screen.getByText('Created ADC-2.')).toBeTruthy();
     expect(screen.getByText('ADC-2 · ports')).toBeTruthy();
     const p = named(fromFiles(toFiles(now.project)));
@@ -95,12 +95,12 @@ describe('creating a device', () => {
     expect(now.edits).toBe(1);
   });
 
-  it('refuses names that would break what refers to a device', () => {
+  it('refuses names that would break what refers to an LRU', () => {
     for (const bad of ['', 'A B', 'A/B', 'A|B', '-A', 'constructor']) expect(deviceNameProblem(start(), bad)).toBeTruthy();
     expect(deviceNameProblem(start(), 'ADC-2')).toBeUndefined();
   });
 
-  it('puts new devices where nothing is drawn yet', () => {
+  it('puts new LRUs where nothing is drawn yet', () => {
     let p = start();
     for (let i = 1; i <= 12; i++) p = addDevice(p, `NEW-${i}`, '');
     const boxes = [...p.devices.map((d) => ({ ...d.diagram, w: CARD_W, h: CARD_H })), ...p.buses.flatMap((b) => (b.diagram.kind === 'link' ? [] : [{ x: b.diagram.x, y: b.diagram.y, w: b.diagram.w, h: BAR_H }]))];
@@ -109,12 +109,12 @@ describe('creating a device', () => {
   });
 });
 
-describe('deleting a device', () => {
+describe('deleting an LRU', () => {
   it('is refused with what something else needs, and nothing changes', () => {
     open(start(), 'FCC-A');
     click('Delete FCC-A');
     const box = screen.getByRole('alertdialog', { name: 'FCC-A cannot be deleted yet' });
-    for (const text of ['It publishes FCC_ModeCmd', 'It subscribes to AirData_Status', 'Its port CAN1 is wired to CAN-A', 'Its connector J1 has 5 pins in use']) expect(within(box).queryByText(text)).toBeNull();
+    for (const text of ['It publishes FCC_ModeCmd', 'It is a receiver of AirData_Status', 'Its port CAN1 is wired to CAN-A', 'Its connector J1 has 5 pins in use']) expect(within(box).queryByText(text)).toBeNull();
     expect(within(box).getByRole('link', { name: /^Discrete link DISC-J4 runs from it to FCC-B\. Deleting the link/ }).getAttribute('href')).toBe('#/discretes/DISC-J4');
     expect(within(box).queryByRole('button', { name: /Confirm/ })).toBeNull();
     const p = now.project;
@@ -132,12 +132,12 @@ describe('deleting a device', () => {
     expect(removeDevice(freed, 'WOW-1').devices.some((d) => d.id === 'WOW-1')).toBe(false);
   });
 
-  it('names pins and bus settings on other records that point at the device', () => {
+  it('names pins and bus settings on other records that point at the LRU', () => {
     expect(deviceUses(start(), 'FCC-B').map((u) => u.text)).toContain('FCC-A J4 pins 1, 2 and 3 go to it');
     expect(deviceUses(start(), 'ADC-1').map((u) => u.text)).toContain('The settings of A429-TX3 name it under Transmitter');
   });
 
-  it('removes an unused device after asking, and Undo brings it back', () => {
+  it('removes an unused LRU after asking, and Undo brings it back', () => {
     const p = addDevice(start(), 'SPARE', 'Spare');
     p.roles = { ...p.roles, 'ICD-MSG-0170': { ...p.roles['ICD-MSG-0170'], SPARE: '' } };
     p.connectors = [...p.connectors, { dev: 'SPARE', ref: 'J1', type: 'DE-9', gender: 'pin', pins: {} }];

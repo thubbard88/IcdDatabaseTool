@@ -151,8 +151,8 @@ describe('until the folder has been read', () => {
     const go = hold();
     open({ screens: <><Changes /><Requirements /><Baselines /><Files /></> });
     await wait(() => expect(store.source.unchecked).toBe(true));
-    screen.getByText('Checking the folder. This is how it was last time');
-    screen.getByText(/^\d+ changed items? not committed \(not checked yet\)$/);
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Checking the folder. This is how it was last time');
+    screen.getByRole('link', { name: /^\d+ changed items? not committed \(not checked yet\)$/ });
     act(() => { store.update(describeSignal(0, 'mine')); });
     expect(store.dirty).toBe(true);
     const save = screen.getByRole('button', { name: 'Save' });

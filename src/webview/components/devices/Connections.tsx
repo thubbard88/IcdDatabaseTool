@@ -52,7 +52,7 @@ export function Connections({ device }: { device: Device }) {
           {c.open.length > SHOWN && <button type="button" className="btn" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${c.open.length} not delivered`}</button>}
         </div>
       )}
-      {c.unread.length > 0 && <div className="cx-note"><Level level="Warning" /> No LRU subscribes to <Named items={c.unread} name={(m) => m.name} link={(m) => <Go to="messages" param={m.id}>{calledWithSource(project, m)}</Go>} />, which {device.id} publishes.</div>}
+      {c.unread.length > 0 && <div className="cx-note"><Level level="Warning" /> No LRU is a receiver of <Named items={c.unread} name={(m) => m.name} link={(m) => <Go to="messages" param={m.id}>{calledWithSource(project, m)}</Go>} />, which {device.id} publishes.</div>}
       {c.loose.length > 0 && <div className="cx-note">{plural(c.loose.length, 'discrete link')} of {device.id} {c.loose.length === 1 ? 'is' : 'are'} on none of its ports: <Named items={c.loose} name={(x) => x} link={(x) => <Go to="discretes" param={x}>{x}</Go>} />.</div>}
     </Panel>
   );

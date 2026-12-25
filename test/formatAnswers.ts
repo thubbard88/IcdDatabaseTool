@@ -27,6 +27,9 @@ import type { Project } from '../src/webview/model/types';
 import { inputFor } from './reportFixture';
 import { fromFiles } from './present';
 
+/** ARINC 429 words were called labels, though two words can have one label (#274). Recorded answers are put in the words of today. */
+export const inWords = (text: string) => text.replace(/\b(\d+) label(s?)(?=, 32 bits each|"|\\")/g, '$1 word$2').replaceAll('Hz by label', 'Hz by word');
+
 /**
  * What the program says about a folder in format 1, where devices and buses were referred to by name.
  * fixtures/format1/<name>.answers.json was recorded with this function from the last version that wrote that format,

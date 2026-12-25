@@ -12,12 +12,13 @@ To follow along, open an empty folder and press **Load the example with redundan
 
 Nothing in it is wrong. Two notes are there on purpose: FCC-1 and FCC-4 do not use their second input, **Air data 2**, which is optional.
 
-## Four words
+## The words
 
 - A **message definition** says what a message is: its name, its signals, their layout and the rate. It is written once, however many LRUs send it.
 - An **interface** says what a kind of LRU sends and needs, through which ports, and what each LRU may set for itself.
 - An **installation** is one LRU in the aircraft, such as ADC-L. It uses an interface, and has its own wiring and its own copy of each message it sends. Such a copy is a published **instance**, with an ID of its own: `ICD-MSG-0201` for ADC-L.
 - A **source** is the LRU that one input is read from. FCC-2 reads **Air data 1** from ADC-L and **Air data 2** from ADC-C.
+- A **subscription** is one LRU reading one message from one source. The LRU that reads is a **receiver** of the message.
 
 Definitions and interfaces have **revisions**. A *working* revision can be edited, and the edit reaches every LRU that uses it. A *released* one never changes. To change it, make a new revision, and move LRUs to it when you decide to. A release of the project may hold working revisions: it keeps an exact copy, and says how many there are.
 
@@ -25,7 +26,7 @@ One LRU that is there once needs none of this. Its message has a definition, but
 
 ## From three LRUs to one interface
 
-You have ADC-L, ADC-C and ADC-R in your project already, entered one by one, each with a message of its own. On **Devices**, open the one that has the most and press **Combine ADC-L with others**, or press **Combine LRUs** in the catalogue. Nothing changes until the last step.
+You have ADC-L, ADC-C and ADC-R in your project already, entered one by one, each with a message of its own. On the **LRUs** screen, open the one that has the most and press **Combine ADC-L with others**, or press **Combine LRUs** in the catalogue. Nothing changes until the last step.
 
 1. **LRUs.** Tick ADC-C and ADC-R. LRUs whose messages carry the same signals are listed first.
 2. **Hardware.** Choose the LRU type that all of them are, or make a new one from the ports of ADC-L and give it a name, such as ADC-500. Say which port of the type each port is, where that is not clear.
@@ -47,9 +48,9 @@ Message IDs, frame IDs, buses, receivers and requirement IDs stay. The way back 
 
 ## Install a fourth
 
-On **Devices**, press **Add LRU** and then **Install from an interface**. Several LRUs can be installed at once.
+On the **LRUs** screen, press **Add LRU** and then **Install from an interface**. Several LRUs can be installed at once.
 
-FCC-1 is to read the new one at **Air data 2**, which is free. The interface takes that input at the port CAN2 only, and CAN2 of FCC-1 is not wired. So first open FCC-1 on **Devices** and wire CAN2 to CAN-B. Then add the LRU:
+FCC-1 is to read the new one at **Air data 2**, which is free. The interface takes that input at the port CAN2 only, and CAN2 of FCC-1 is not wired. So first open FCC-1 on the **LRUs** screen and wire CAN2 to CAN-B. Then add the LRU:
 
 1. **Interface and LRUs.** Choose ADC-500 air data 1.2, name the LRU ADC-S, and say what it is, such as "Air data computer, standby".
 2. **Wiring.** Wire its port CAN1 to CAN-B.
@@ -60,13 +61,13 @@ Two warnings are left. Give the new ports their pins on **Connectors**, and give
 
 If you keep an ID that is used twice, the review shows the error and asks you to tick **Apply with this error open**. Checks reports it until one of the two has another ID. An LRU can have an ID of its own only because the interface allows it. If it did not, you would need a new revision of the interface that does.
 
-Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus that carries this message." and "Published but no device subscribes."
+Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus that carries this message." and "Published but no LRU is a receiver of it."
 
 A source that comes in at the wrong port is not delivered either. With ADC-S on CAN-A and CAN2 of FCC-1 not wired, Checks reports: "FCC-1 takes it for Air data 2 at CAN2 only, and it would arrive at CAN1, on CAN-A. Wire CAN2 of FCC-1 to CAN-A."
 
 ## Take one out
 
-Open the LRU on **Devices** and press **Delete ADC-S**. A review says what goes with it: its use of the interface, its wiring, its messages and where they are sent, what it receives, its software variables, and its connectors. It also names each LRU that loses a source, and what Checks will report then. **Confirm delete** does all of it in one step, which Undo takes back.
+Open the LRU on the **LRUs** screen and press **Delete ADC-S**. A review says what goes with it: its use of the interface, its wiring, its messages and where they are sent, what it receives, its software variables, and its connectors. It also names each LRU that loses a source, and what Checks will report then. **Confirm delete** does all of it in one step, which Undo takes back.
 
 The interface and the message definition stay, as the other LRUs use them. So do the variables of a receiver that lost its source. Clear those on **Software**, or give them another source.
 
@@ -76,7 +77,7 @@ If something else still needs the LRU, such as a discrete link to another LRU, n
 
 In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While a definition is still *working*, step 2 of the way by hand is enough.
 
-**Upgrade step by step** does all of it as one edit. It is on the page of the message, and on **Devices** at an interface that sends or receives it.
+**Upgrade step by step** does all of it as one edit. It is on the page of the message, and on the **LRUs** screen at an interface that sends or receives it.
 
 1. Say what changes: a new revision with other values, or a revision that is there already. Signals and layout are changed on **Messages**. **Change signals or layout on Messages** goes there, and **Back to the draft** comes back.
 2. Look over the interfaces. A new revision of each is proposed, or a working one that is there. If LRUs have that one already, they change too, and the step names them.
@@ -87,10 +88,10 @@ LRUs without an interface are not part of it. The same by hand:
 
 1. On **Messages**, open `AirData_Status`. At revision 1.2 press **New revision**, and call it 1.3. Nothing uses it yet, and **Next steps** on the same page lists what is left, with links. A step goes from the list once it is done.
 2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, press **Preview the change**, and then **Change**. The preview says how many installations, transmissions and subscriptions it reaches, what it does to the load of each bus, and which findings of Checks come or go. Here it reaches none, as nobody sends 1.3 yet.
-3. On **Devices**, open **ADC-500 air data** in the list under **Interfaces**. Make a new revision there too, press **Edit**, and let it send `AirData_Status` 1.3. **Preview changes** and then **Change** puts it in.
+3. On the **LRUs** screen, open **ADC-500 air data** in the list under **Interfaces**. Make a new revision there too, press **Edit**, and let it send `AirData_Status` 1.3. **Preview changes** and then **Change** puts it in.
 4. Do the same with **FCC-700 air data**. Let both inputs accept 1.3, *besides* 1.2.
 5. Move the receivers first: at the new revision of FCC-700 air data press **Upgrade LRUs**. FCC-1 to FCC-4 are ticked already, so press **Upgrade 4 LRUs**. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. If you begin with the ADCs, the review warns you and names the receivers that do not accept 1.3 yet. Before you apply it, you see what changes at each LRU, and which findings of Checks are open after it.
-6. Look at **Checks**. That the message is now "Sent faster than required" is a note. When all is well, press **Release** at the new revisions of the interfaces. That releases the message definitions they use as well.
+6. Look at **Checks**. That the message is now "Sent faster than required" is a note. When all is well, press **Release** at the new revisions of the interfaces. That releases the message definitions they use as well. A release saves the project at once, with every unsaved edit in it, and cannot be undone.
 
 You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. If 1.3 is in work by then, **Change 1.3, which is in work** comes first and changes nothing else in it. A new revision beside it would be made from 1.2, without what is new in 1.3. This is also the way to change signals and layout, which the form in step 2 does not have.
 
@@ -112,7 +113,7 @@ There are two ways, for two different needs.
 
 An interface can go from one project to others as a file, a *library package*. It holds one released revision, with its messages, signals and LRU types, and the revisions it was made from.
 
-To export one, open the interface under **Interfaces** on **Devices** and press **Export** at a released revision. The first time, enter the name of the supplier. Save the project afterwards: it remembers a name for its packages, by which the next version is recognised. The file names no people. The requirements that messages and signals name are left out, unless you tick the box for them.
+To export one, open the interface under **Interfaces** on the **LRUs** screen and press **Export** at a released revision. The first time, enter the name of the supplier. Save the project afterwards: it remembers a name for its packages, by which the next version is recognised. The file names no people. The requirements that messages and signals name are left out, unless you tick the box for them.
 
 To import one, press **Import package** and choose the file. Nothing changes yet. You see what is new, what the project has already, and what stands in the way:
 
@@ -128,11 +129,11 @@ The hash of a package shows whether the file was damaged. It does not show who m
 
 ## When a wire is cut
 
-On **Devices**, open ADC-C and set its port CAN1 to **Not wired**. Nothing arrives from ADC-C any more. ADC-L and ADC-R still send, and that does not hide the loss. Checks reports:
+On the **LRUs** screen, open ADC-C and set its port CAN1 to **Not wired**. Nothing arrives from ADC-C any more. ADC-L and ADC-R still send, and that does not hide the loss. Checks reports:
 
 - For the LRU: "ADC-C publishes but is on no bus that carries this message."
-- For its transmission: "ICD-PHY-0402 puts it on CAN-B, where ADC-C cannot transmit." and "ICD-PHY-0402 is sent through CAN1, which is not wired to its bus."
-- For each receiver: "FCC-2 subscribes and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B." and "FCC-3 subscribes and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B."
+- For its frame on CAN-B: "ICD-PHY-0402 puts it on CAN-B, where ADC-C cannot transmit." and "ICD-PHY-0402 is sent through CAN1, which is not wired to its bus."
+- For each receiver: "FCC-2 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B." and "FCC-3 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B."
 
 FCC-2 has lost **Air data 2** and still has **Air data 1** from ADC-L. FCC-3 has lost **Air data 1** and still has **Air data 2** from ADC-R. FCC-1 and FCC-4 do not read ADC-C, so nothing is said about them.
 

@@ -118,6 +118,19 @@ describe('hardware that exists', () => {
   });
 });
 
+describe('a draft that was applied', () => {
+  it('is finished, also when its page is left by the menu and not by Close (#297)', () => {
+    open(hardware());
+    toReview();
+    press('Apply to working copy');
+    act(() => navigate('buses'));
+    expect(currentDraft()).toBeUndefined();
+    // Gone from the project again, as it is in every other project.
+    act(() => now.discard());
+    expect(screen.queryByRole('region', { name: 'Signal draft' })).toBeNull();
+  });
+});
+
 describe('hardware that is missing', () => {
   it('wires FCC-B, keeps the draft and FCC-A, and joins the main path again', () => {
     const p = unwired();
@@ -127,6 +140,8 @@ describe('hardware that is missing', () => {
     next();
     expect(title()).toBe('Check the physical route');
     expect(screen.getByText('One thing to mend')).toBeTruthy();
+    // One main button: what mends a route is beside it, not instead of it (#297).
+    expect([...document.querySelectorAll('main .btn.primary')].map((b) => b.textContent)).toEqual(['Continue']);
 
     fireEvent.click(route('FCC-B').getByRole('button', { name: 'Choose a connection' }));
     press('Back without staging');
@@ -163,7 +178,7 @@ describe('hardware that is missing', () => {
     press('Stage and return');
     // The port says nothing about what it can do, so the route is still not known.
     expect(badge('HMU-1')).toBe('Definition missing');
-    fireEvent.click(route('HMU-1').getByRole('button', { name: 'Define HMU-1' }));
+    fireEvent.click(route('HMU-1').getByRole('button', { name: 'Open the ports of HMU-1' }));
     type('Variant of CAN X', 'CAN 2.0B');
     type('Direction of CAN X', 'Bidirectional');
     type('Supported rates of CAN X', '500 kbit/s');
@@ -198,11 +213,11 @@ describe('hardware that is missing', () => {
   });
 });
 
-describe('the port table on Devices, which the setup shares', () => {
+describe('the port table on LRUs, which the setup shares', () => {
   it('takes a new port with no ID yet and says it needs one', () => {
     open(hardware(), ['devices']);
     press('LRU types');
-    press('New type');
+    press('New LRU type');
     type('Name', 'Box');
     press('Add port');
     press('Preview changes');

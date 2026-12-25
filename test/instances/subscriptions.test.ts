@@ -74,7 +74,7 @@ describe('the variable of a receiver', () => {
 describe('what a merge can put together', () => {
   const faults = (work: (d: InstanceDesign) => void) => { const d = copy(s.d); work(d); return checks(d).map((f) => f.text); };
   it('one receiver twice at one message', () => {
-    expect(faults((d) => { d.subscriptions.push({ ...d.subscriptions[0], id: 'ICD-SUB-9' }); })).toEqual(['FCC-1 subscribes to ADC-L.AirData_Status twice.']);
+    expect(faults((d) => { d.subscriptions.push({ ...d.subscriptions[0], id: 'ICD-SUB-9' }); })).toEqual(['FCC-1 is a receiver of ADC-L.AirData_Status twice.']);
   });
   it('several publishers, which stay an error of the routing', () => {
     const d = copy(s.d);

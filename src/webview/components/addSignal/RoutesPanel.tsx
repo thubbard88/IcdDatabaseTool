@@ -13,7 +13,7 @@ import { Panel } from '../ui';
 const TONE: Record<RouteResult, string> = { Compatible: 'ok', 'Definition missing': 'warn', 'Wiring missing': 'warn', Incompatible: 'error' };
 /** The same pair as on the catalogues: only what is needed here, or a complete record. */
 const QUICK_BUS = 'Quick add a bus: only what this route needs';
-const actionText = (t: SetupTarget, known: boolean) => (t.screen === 'lru' ? (known ? `Define ${t.device}` : `Quick add ${t.device}: only what this route needs`) : t.screen === 'connect' ? 'Choose a connection' : t.bus ? `Complete ${t.bus}` : QUICK_BUS);
+const actionText = (t: SetupTarget, known: boolean) => (t.screen === 'lru' ? (known ? `Open the ports of ${t.device}` : `Quick add ${t.device}: only what this route needs`) : t.screen === 'connect' ? 'Choose a connection' : t.bus ? `Complete ${t.bus}` : QUICK_BUS);
 
 interface Props {
   publisher: string;
@@ -56,7 +56,7 @@ export function RoutesPanel({ publisher, check, hardware, problems, caller, onCh
             {r.chosen.length > 1 && <p className="muted">It is sent on {list(r.chosen)}. Whether those paths are independent of each other is not checked.</p>}
             {r.result !== 'Compatible' && (
               <div className="row">
-                {r.setup && <button type="button" className="btn primary" onClick={() => onSetup(r.setup!)}>{actionText(r.setup, r.setup.screen !== 'lru' || !!deviceById(hardware, r.setup.device))}</button>}
+                {r.setup && <button type="button" className="btn" onClick={() => onSetup(r.setup!)}>{actionText(r.setup, r.setup.screen !== 'lru' || !!deviceById(hardware, r.setup.device))}</button>}
                 {r.setup?.screen === 'lru' && !deviceById(hardware, r.setup.device) && <StepByStep name={r.setup.device} caller={caller} />}
                 {(r.result === 'Incompatible' || (r.setup?.screen === 'bus' && !r.setup.bus)) && <button type="button" className="btn" onClick={() => defineBusFor(caller, r.receiver, project, { opening, folder: source.folder }, busWanted(check, r.receiver))}>Add a bus</button>}
                 {r.result === 'Incompatible' && <>

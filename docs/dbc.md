@@ -11,10 +11,10 @@ A DBC file holds less than an ICD, and in some places other things. This page sa
 
 | In the DBC file | In the workbench |
 |---|---|
-| `BU_`, a node | A device with a port on the bus. Its comment is the title of the device |
-| `BO_`, a message | A message, and a realization of it on the bus with one frame. The ID is the address of the frame, and the length its payload. Bit 31 of the ID says that it has 29 bits |
-| The sender in `BO_` | The device that publishes the message. `Vector__XXX` stands for nobody, and the publisher stays open |
-| Receivers in `SG_` | Devices that subscribe to the message |
+| `BU_`, a node | An LRU with a port on the bus. Its comment is the title of the LRU |
+| `BO_`, a message | A message, put on the bus with one frame. The ID is the address of the frame, and the length its payload. Bit 31 of the ID says that it has 29 bits |
+| The sender in `BO_` | The LRU that publishes the message. `Vector__XXX` stands for nobody, and the publisher stays open |
+| Receivers in `SG_` | LRUs that are receivers of the message |
 | `SG_`, a signal | A signal in the catalogue, and a field in the layout of the frame with its raw type, scale and offset |
 | Minimum, maximum and unit | Range and unit of the signal. `[0\|0]` means that none is given |
 | `SIG_VALTYPE_` | The raw type `float` or `double` |
@@ -37,7 +37,7 @@ A DBC file does not have these, so an import never fills them in, and Checks sho
 - the rate of a frame without a cycle time. It is stored as 0 Hz, which Checks reports as an error until you set it;
 - the priority of a frame. On CAN the ID alone decides the order on the bus;
 - the range of a signal with `[0|0]`, and the publisher of a message without a sender;
-- the names of ports. A device that gets a new port has it named after the bus.
+- the names of ports. An LRU that gets a new port has it named after the bus.
 
 ## What an import cannot represent
 
@@ -51,11 +51,11 @@ A DBC file does not have these, so an import never fills them in, and Checks sho
 
 Such a message is still on the real bus. The load and the free IDs that the workbench shows do not count it, and the preview says so.
 
-These lines are listed and not used, and the message they belong to is taken over all the same: attributes other than those above, value tables that no signal uses, names of values of a signal that is a number, second senders (`BO_TX_BU_`), receivers of only some signals of a message (a device here subscribes to all of it), signal groups, environment variables, signal types, bit timing, and the comment on the network. Bit rates in the file are compared with those of the bus and never change it.
+These lines are listed and not used, and the message they belong to is taken over all the same: attributes other than those above, value tables that no signal uses, names of values of a signal that is a number, second senders (`BO_TX_BU_`), receivers of only some signals of a message (an LRU here is a receiver of all of it), signal groups, environment variables, signal types, bit timing, and the comment on the network. Bit rates in the file are compared with those of the bus and never change it.
 
 ## How records are found
 
-By the **ID on the bus** first, since that is what a receiver goes by. Then a frame is found by its permanent ID, when the file has it and the name agrees, and then by its name. Signals are found in the message by permanent ID and then by name. Devices are found by name, where `FCC-A` and `FCC_A` count as the same.
+By the **ID on the bus** first, since that is what a receiver goes by. Then a frame is found by its permanent ID, when the file has it and the name agrees, and then by its name. Signals are found in the message by permanent ID and then by name. LRUs are found by name, where `FCC-A` and `FCC_A` count as the same.
 
 **Where several LRUs send one message definition**, each has a message of its own, and the ID on the bus says whose it is. The file may call it by the name of the message alone, or with the LRU added, as an export does. On a bus where none of them has the ID yet, it is that of the LRU that sends it in the file.
 
@@ -75,9 +75,9 @@ The preview changes nothing. Each of these is a conflict, and the import cannot 
 | The definition of a signal is fixed, by a commit or a baseline, and the file has another | Replace the signal by a new one, or keep it and take only its place and scale |
 | A signal needs bits of a field that is only in the project | Take that field out of the frame |
 | The project has another publisher | Change it, or keep it |
-| The device has no port on the bus, but free ones that fit | Wire one of them, add one, or leave it |
+| The LRU has no port on the bus, but free ones that fit | Wire one of them, add one, or leave it |
 | The file changes a message definition that other LRUs send too, or that an interface names | Change it for all of them, or leave the message out |
-| Several devices could be the node | Say which one it is |
+| Several LRUs could be the node | Say which one it is |
 | Classic frames, on a CAN FD bus | Take them as CAN FD frames |
 
 **A rate or an ID that differs is set for the one LRU**, without a question, where its interface lets it have its own. The preview says so. Elsewhere it belongs to the definition.

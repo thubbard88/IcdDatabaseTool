@@ -95,8 +95,8 @@ describe('renaming', () => {
   it('is refused where the name would mean something else, and says why', () => {
     const p = clean();
     const why = (to: string, q = p) => renameProblem(q, 'devices', 'FCC-A', to);
-    expect(why(' ')).toBe('Give the device a name.');
-    expect(why('fcc-b')).toBe('A device named FCC-B already exists.');
+    expect(why(' ')).toBe('Give the LRU a name.');
+    expect(why('fcc-b')).toBe('An LRU named FCC-B already exists.');
     expect(why('a b')).toMatch(/^Use letters/);
     expect(why('constructor')).toMatch(/cannot be used/);
     expect(why('ICD-DEV-0009')).toMatch(/looks like an ID/);
@@ -111,7 +111,7 @@ describe('renaming', () => {
 });
 
 describe('two people', () => {
-  it('rename a device and edit it without a conflict', () => {
+  it('rename an LRU and edit it without a conflict', () => {
     const base = clean();
     const mine = rename(base, 'devices', 'FCC-A', 'FLIGHT-1');
     const theirs = { ...base, devices: base.devices.map((d) => (d.id === 'FCC-A' ? { ...d, title: 'New title', ports: d.ports.slice(1) } : d)), roles: { ...base.roles, 'ICD-MSG-0170': { ...base.roles['ICD-MSG-0170'], 'FCC-A': 'S' as const } } };
@@ -132,7 +132,7 @@ describe('two people', () => {
 });
 
 describe('on the screens', () => {
-  it('Devices renames in one Undo step, stays on the device, and says so', () => {
+  it('LRUs renames in one Undo step, stays on the LRU, and says so', () => {
     const p = clean();
     open('#/devices/FCC-A', p);
     press('Rename FCC-A');
@@ -218,7 +218,7 @@ describe('two people who each add one', () => {
     return named(stored({ ...p, devices: [...p.devices, made], roles: { ...p.roles, 'ICD-MSG-0170': { ...p.roles['ICD-MSG-0170'], [name]: 'S' } } }));
   };
   const base = clean();
-  it('keep both devices, each with its own references, when both got the same ID', () => {
+  it('keep both LRUs, each with its own references, when both got the same ID', () => {
     const [mine, theirs] = [add(base, 'MINE'), add(base, 'THEIRS')];
     expect(mine.devices.at(-1)!.uid).toBe(theirs.devices.at(-1)!.uid);
     for (const [a, b] of [[mine, theirs], [commit(mine), theirs], [mine, commit(theirs)], [commit(mine), commit(theirs)]]) {
@@ -230,7 +230,7 @@ describe('two people who each add one', () => {
       expect(runChecks(p).findings.filter((f) => f.id.startsWith('history'))).toEqual([]);
     }
   });
-  it('are asked about values, not about IDs, when both made the same device', () => {
+  it('are asked about values, not about IDs, when both made the same LRU', () => {
     const { conflicts } = mergeProjects(base, add(add(base, 'OTHER'), 'SAME'), add(base, 'SAME'));
     expect(conflicts).toEqual([]);
     const { merged } = mergeProjects(base, add(add(base, 'OTHER'), 'SAME'), add(base, 'SAME'));

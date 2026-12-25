@@ -41,7 +41,7 @@ export function pathsOf({ p, mark }: Version) {
       const s = p.signals.find((x) => x.id === id);
       return !s || s.endToEndMs === undefined || asked.has(id) ? [] : [{
         key: `path:${m.id}/${id}/`, message: { id: m.id, name: m.name }, signal: { id, name: s.name }, receiver: null, critical: true, limitMs: s.endToEndMs, state: 'no receiver', verdict: 'Unassessed',
-        reasons: ['No LRU subscribes to it, so there is no delay to hold against its end-to-end limit.'], routes: [],
+        reasons: ['It has no receiver, so there is no delay to hold against its end-to-end limit.'], routes: [],
       }];
     }));
     return [...paths, ...nowhere].sort(byKey);

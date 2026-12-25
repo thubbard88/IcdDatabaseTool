@@ -11,7 +11,7 @@ import { named, stored } from '../src/storage/names';
 import type { ToWebview } from '../src/storage/messages';
 import { designOf } from '../src/storage/migrate';
 import { approve } from '../src/webview/lib/approvals';
-import { candidateOf, release, releaseBlockers, withdrawRelease } from '../src/webview/lib/baselines';
+import { candidateOf, release, releaseBlockers } from '../src/webview/lib/baselines';
 import { commitChanges, markedItems, pendingChanges } from '../src/webview/lib/changes';
 import { mergeProjects } from '../src/webview/lib/commits';
 import { changeId } from '../src/webview/lib/diff';
@@ -157,6 +157,17 @@ describe('the name', () => {
     expect(await n.need()).toBe('A. Engineer');
     expect(asked).toEqual(['login']);
     expect(setting).toBe('A. Engineer');
+  });
+  it('counts at once when it was typed on the page, while the setting is still being written', async () => {
+    let written!: () => void;
+    const n = new UserName({ ...sources, keep: () => new Promise((done) => { written = () => { setting = 'Ann'; done(); }; }) });
+    const setting2 = n.set('Ann');
+    expect(await n.need()).toBe('Ann');
+    expect(asked).toEqual([]);
+    written();
+    await setting2;
+    setting = 'Bob';
+    expect(await n.need()).toBe('Bob');
   });
   it('is still known when the setting cannot be written', async () => {
     answer = 'A. Engineer';
@@ -316,13 +327,5 @@ describe('the rule in the workbench', () => {
     expect(releaseBlockers({ ...p, missingApprovals: 'warn' })).toEqual([]);
     expect(release(p, candidateOf(p), '2.4', 'Ann', NOW).error).toMatch(/missing approval \(Systems approval\)/);
     expect(releaseBlockers({ ...emptyProject(), missingApprovals: 'block' }).join()).not.toMatch(/approval/);
-  });
-  it('lets a release that was not stored be withdrawn, and never a stored one', () => {
-    const warn: Project = { ...p, missingApprovals: 'warn' };
-    const released = release(warn, candidateOf(warn), '2.4', 'Ann', NOW).project;
-    expect(withdrawRelease(released, warn)).toEqual(warn);
-    expect(withdrawRelease(released, released)).toBe(released);
-    const twice = release(released, candidateOf(released), '2.5', 'Ann', NOW).project;
-    expect(withdrawRelease(twice, warn)).toEqual(released);
   });
 });

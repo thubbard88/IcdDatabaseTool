@@ -106,15 +106,15 @@ function identified(designs: Design[], table: Table, top: () => number): Design[
 }
 
 const refuse = (text: string): never => { throw new TwoFormsError(text); };
-const BOTH = 'This comes from combining a version from before devices had permanent IDs with one from after';
+const BOTH = 'This comes from combining a version from before LRUs had permanent IDs with one from after';
 
 /** Says why a folder that is half of one form and half of the other cannot be read for certain. */
 function assertClear(p: Project, d: Design): void {
   const ids = d.devices.filter(isStoredDevice);
   for (const id of twice(ids.map((x) => x.id))) {
     const names = [...new Set(ids.filter((x) => x.id === id).map((x) => x.name!))];
-    if (names.length > 1) refuse(`Two devices have the ID ${id}: ${names.join(' and ')}. Two people added a device at the same time and the files were then combined, so it is not certain which of them a reference means. Give one of them another ID, in devices.json and wherever it is referred to.`);
-    refuse(`The device ${names[0]} (${id}) is there twice. ${BOTH}. Keep one of the two in devices.json.`);
+    if (names.length > 1) refuse(`Two LRUs have the ID ${id}: ${names.join(' and ')}. Two people added an LRU at the same time and the files were then combined, so it is not certain which of them a reference means. Give one of them another ID, in devices.json and wherever it is referred to.`);
+    refuse(`The LRU ${names[0]} (${id}) is there twice. ${BOTH}. Keep one of the two in devices.json.`);
   }
   for (const [kind, table] of [['device', p.oldNames?.devices]] as const) {
     const owner = new Map<string, string>();
@@ -202,13 +202,13 @@ const contentOf = (value: unknown): string => checksum(value).slice(0, 12);
 export function convertOld(p: Project): Project {
   const fresh = !p.oldNames;
   const newer = fresh ? fileWithIds(p) ?? (fileWithIds(p.committed) && 'The committed design') : undefined;
-  if (newer) refuse(`${newer} refers to devices and buses by ID, but project.json is from before that and has no "oldNames", which says what everything was called. This comes from combining a folder from before devices had permanent IDs with one from after. Take project.json and devices.json from the newer of the two, then open the folder again.`);
+  if (newer) refuse(`${newer} refers to LRUs and buses by ID, but project.json is from before that and has no "oldNames", which says what everything was called. This comes from combining a folder from before LRUs had permanent IDs with one from after. Take project.json and devices.json from the newer of the two, then open the folder again.`);
   if (fresh && [p, p.committed].some((d) => d.devices.some(isStoredDevice))) {
-    refuse('Some devices have a permanent ID, but project.json has no "oldNames", which says what everything was called before. This comes from combining a folder from before devices had permanent IDs with one from after. Take project.json from the newer of the two, then open the folder again.');
+    refuse('Some LRUs have a permanent ID, but project.json has no "oldNames", which says what everything was called before. This comes from combining a folder from before LRUs had permanent IDs with one from after. Take project.json from the newer of the two, then open the folder again.');
   }
   assertClear(p, p);
   if (!fresh) for (const d of [p, p.committed]) for (const x of d.devices) {
-    if (isOldDevice(x) && DEVICE_ID.test(x.id) && !has(p.oldNames!.devices, x.id)) refuse(`The device ${x.id} has no name. ${BOTH}. Give it its "name" in devices.json.`);
+    if (isOldDevice(x) && DEVICE_ID.test(x.id) && !has(p.oldNames!.devices, x.id)) refuse(`The LRU ${x.id} has no name. ${BOTH}. Give it its "name" in devices.json.`);
   }
   const old = fresh || [p, p.committed].some((d) => d.devices.some(isOldDevice) || d.buses.some((b) => b.code === undefined)) || p.baselines.some((b) => b.snapshot && !b.format) || p.history.some((h) => !h.format && h.changes);
   const table = old ? cover(p) : { devices: new Map(Object.entries(p.oldNames!.devices)), buses: new Map(Object.entries(p.oldNames!.buses)) };

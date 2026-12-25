@@ -84,6 +84,7 @@ export const can: CompleteEntry = {
   delay: { kind: 'priority', highest: (bus) => (extendedBus(bus) ? 0x1fffffff : MAX_STANDARD_ID) },
   assumption: (bus) => `Assumes ${idText(bus)} and the most stuff bits a frame can need.`,
   singleTransmitter: false,
+  schedule: undefined,
   packing: { style: 'bits', note: 'Intel byte order; bit 0 is the least significant bit of byte 0.' },
   drawing: { layout: bitLayout },
   // A CAN FD controller can send classic frames too.

@@ -14,7 +14,7 @@ import '../instances/installation.css';
 import '../logical/logical.css';
 
 /** Asks before an LRU is deleted with all that only it has: what goes, who loses a source, and what is open afterwards. Or says what something else still needs. */
-export function DeleteDevice({ view, device, onDeleted, onCancel }: { view: InstanceView; device: Device; onDeleted: () => void; onCancel: () => void }) {
+export function DeleteDevice({ view, device, onDeleted, onCancel }: { view: InstanceView; device: Device; onDeleted: (left: Line[]) => void; onCancel: () => void }) {
   const { project, design } = view;
   const { id } = device;
   const key = device.uid ?? id;
@@ -29,7 +29,7 @@ export function DeleteDevice({ view, device, onDeleted, onCancel }: { view: Inst
   const remove = () => {
     const done = view.run((d) => removeDevice(d, key));
     setFailed(done.problems);
-    if (!done.problems.length) onDeleted();
+    if (!done.problems.length) onDeleted(loses);
   };
   return (
     <div
@@ -66,8 +66,8 @@ export function DeleteDevice({ view, device, onDeleted, onCancel }: { view: Inst
 
 /** Lines shown of one kind. The rest are counted. */
 const MOST = 50;
-const WHERE: Partial<Record<ScreenId, string>> = { devices: 'Open on Devices', software: 'Open on Software', messages: 'Open on Messages', buses: 'Open on Buses', signals: 'Open on Signals' };
-const Lines = ({ title, lines }: { title: string; lines: Line[] }) => lines.length > 0 && (
+const WHERE: Partial<Record<ScreenId, string>> = { devices: 'Open on LRUs', software: 'Open on Software', messages: 'Open on Messages', buses: 'Open on Buses', signals: 'Open on Signals' };
+export const Lines = ({ title, lines }: { title: string; lines: Line[] }) => lines.length > 0 && (
   <div className="inst-open">
     <h4>{title}</h4>
     <ul className="edit-list">

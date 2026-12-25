@@ -144,7 +144,7 @@ class Revisions<R extends (DefinitionRevision | InterfaceRevision)> {
       if (w.now.state === 'released' && says === 'working') pl.refuse(r, columnOf(sheet, 'state'), KEPT, 'It is released in the project, and stays so.');
       if (w.was?.state === 'working' && says === 'released') {
         // To release is what a person does, in the workbench.
-        const text = `stays working: release it on ${sheet === 'definitions' ? 'Messages, at its message definition' : 'Devices, under Interfaces'}, with your name`;
+        const text = `stays working: release it on ${sheet === 'definitions' ? 'Messages, at its message definition' : 'LRUs, under Interfaces'}, with your name`;
         pl.refuse(r, columnOf(sheet, 'state'), 'Revisions that stay working', `${name} ${text}.`);
       } else if (w.now.state === 'working' && says === 'released') {
         const [checksum, by, date] = [pl.text(r, 'checksum'), pl.text(r, 'releasedBy') ?? '', pl.text(r, 'releasedOn') ?? ''];

@@ -151,14 +151,14 @@ describe('on screen', () => {
     const choice = screen.getByLabelText('Change it for') as HTMLSelectElement;
     expect(choice.value).toBe('definition');
     expect([...choice.options].map((o) => o.textContent)).toEqual(['All 3 that send AirData_Status 1.2', 'ADC-L only']);
-    expect(screen.getByText(/This changes AirData_Status 1.2 for ADC-L, ADC-C and ADC-R: 3 installations, 3 transmissions and 6 subscriptions/)).toBeTruthy();
+    expect(screen.getByText(/This changes AirData_Status 1.2 for ADC-L, ADC-C and ADC-R: 3 installations, 3 messages on a bus and 6 subscriptions/)).toBeTruthy();
     expect(screen.getAllByText(/^Changes to 200 Hz with/)).toHaveLength(2);
     fireEvent.change(choice, { target: { value: 'installation' } });
     expect(screen.queryByText(/^Changes to 200 Hz with/)).toBeNull();
     fireEvent.change(choice, { target: { value: 'definition' } });
     press(/^Continue/); press(/^Continue/);
     expect(screen.getByRole('heading', { name: 'Changes AirData_Status 1.2 for everyone who sends it' })).toBeTruthy();
-    expect(screen.getByText('This changes 3 installations, 3 transmissions and 6 subscriptions.')).toBeTruthy();
+    expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
     press('Back'); press('Back');
     fireEvent.change(screen.getByLabelText('Change it for'), { target: { value: 'installation' } });
     press(/^Continue/); press(/^Continue/);

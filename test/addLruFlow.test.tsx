@@ -38,7 +38,7 @@ const toReview = () => {
 beforeEach(() => { endDraft(); lruGuide.end(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); endDraft(); lruGuide.end(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-describe('from Devices', () => {
+describe('from LRUs', () => {
   it('makes a receive-only LRU of a new type in one edit, and Undo takes all of it back', () => {
     const p = hardware();
     open(p);
@@ -101,7 +101,7 @@ describe('from Devices', () => {
     press('Cancel draft');
     press('Discard the draft');
     expect([now.project === p, now.edits, lruGuide.current()]).toEqual([true, 0, undefined]);
-    expect(title()).toBe('Device catalogue');
+    expect(title()).toBe('LRU catalogue');
   });
   it('is not applied to a project that changed during the review until it was checked again', () => {
     open(hardware());
@@ -133,7 +133,7 @@ describe('from Devices', () => {
   it('still has the quick way', () => {
     open(hardware());
     press('Quick add: basics only');
-    expect(screen.getByRole('button', { name: 'Create device' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create LRU' })).toBeTruthy();
   });
 });
 

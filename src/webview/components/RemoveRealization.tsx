@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { frameAddress, frameName } from '../lib/frames';
+import { frameAddress, frameName, frameWord } from '../lib/frames';
 import { remove, removalOf } from '../lib/removeRealization';
 import { busByName, list, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -28,8 +28,9 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
   const { realization: r, frame, frames } = x;
   const bus = busByName(p, r.bus);
   const message = x.message ? calledWithSource(p, x.message) : r.messageId;
-  const nameOf = (f: (typeof frames)[number]) => frameName(bus, f) || 'only frame';
-  const title = frame ? `Remove ${nameOf(frame)} from ${message} on ${r.bus}?` : `Remove ${message} from ${r.bus}?`;
+  const word = frameWord(bus);
+  const nameOf = (f: (typeof frames)[number]) => frameName(bus, f) || `only ${word}`;
+  const title = frame ? `Remove ${nameOf(frame)} from ${message} on ${r.bus}?` : `Take ${message} off ${r.bus}?`;
   const go = () => {
     edit((q) => remove(q, asked.realization, asked.frame), () => onRemoved(`Removed ${frame ? `${nameOf(frame)} (${frame.id})` : `${message} from ${r.bus} (${r.id})`}. Undo brings it back until you save.`));
   };
@@ -44,7 +45,7 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
           <ul>
             {x.channels.length > 0 && <li>{plural(x.channels.length, 'analog channel')}, with every figure stated for {x.channels.length === 1 ? 'it' : 'them'}: {list(x.channels.map((c) => `${signalById(p, c.signalId)?.name ?? c.signalId} (${c.id})`))}</li>}
             {frames.length > 0 && <li>
-              {frame ? 'Frame' : plural(frames.length, 'frame')}:{' '}
+              {frame ? `${word[0].toUpperCase()}${word.slice(1)}` : plural(frames.length, word)}:{' '}
               {list(frames.map((f) => `${nameOf(f)} (${[f.id, frameAddress(bus, f) ?? 'no ID on the bus'].join(', ')})`))}
             </li>}
             {r.example && <li>It is only an example, so no receiver depends on it.</li>}
@@ -55,12 +56,12 @@ export function RemoveRealization({ asked, onRemoved, onCancel }: { asked: Remov
             {x.dropped.length > 0 && <li>No longer carried in {message} on any bus: {list(x.dropped)}.</li>}
             {x.unstated.length > 0 && <li>The data does not say which signals {list(x.unstated)} {x.unstated.length === 1 ? 'carries' : 'carry'}, so more may be lost than is listed here.</li>}
             {frame && r.note && <li>The note on {r.id} stays as written, so check that it still holds: “{r.note}”</li>}
-            <li>{frame ? 'The frame ID is' : !frames.length && !x.channels.length ? `${r.id} is` : `${r.id} and its ${x.channels.length ? 'channel' : 'frame'} ${frames.length + x.channels.length === 1 ? 'ID are' : 'IDs are'}`} never used again.</li>
+            <li>{frame ? `The ID of the ${word} is` : !frames.length && !x.channels.length ? `${r.id} is` : `${r.id} and its ${x.channels.length ? 'channel' : word} ${frames.length + x.channels.length === 1 ? 'ID are' : 'IDs are'}`} never used again.</li>
           </ul>
         )}
       </div>
       <div className="row">
-        {!x.problem && <button type="button" className="btn danger" onClick={go}>{frame ? 'Remove frame' : 'Confirm removal'}</button>}
+        {!x.problem && <button type="button" className="btn danger" onClick={go}>{frame ? `Remove ${word}` : 'Confirm removal'}</button>}
         <button ref={keep} type="button" className="btn" onClick={onCancel}>{x.problem ? 'Close' : 'Keep it'}</button>
       </div>
     </div>

@@ -128,13 +128,13 @@ describe('a change of a type that others have', () => {
     press('Create a message'); type('Message name', 'Wheel_Status'); type('Subsystem', 'air'); type('Publisher', 'ADC-1');
     fireEvent.click(screen.getByRole('checkbox', { name: /^FCC-A/ }));
     press('Continue');
-    press('Define ADC-1');
+    press('Open the ports of ADC-1');
     expect(needed().length).toBeGreaterThan(0);
     for (const x of screen.getAllByLabelText(/^Supported rates of/)) fireEvent.change(x, { target: { value: '500 kbit/s' } });
     expect(needed()).toEqual([]);
     press('Stage and return');
     expect(screen.getByRole('alert').textContent).toMatch(/Other LRUs use this type/);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'I have reviewed what this does to every installation' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I have reviewed what this does to every LRU of this type' }));
     press('Stage and return');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Check the physical route');
   });

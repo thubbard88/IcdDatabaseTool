@@ -1,22 +1,22 @@
 import type { ScreenProps } from '../App';
-import { IoTabs } from '../components/IoTabs';
 import { Page, PageHead } from '../components/ui';
+import { screenLabel } from '../lib/screens';
 import { Analog } from './Analog';
 import { Discretes } from './Discretes';
+import '../components/studioTabs.css';
 
-/**
- * Discretes and Analog I/O under one heading. Both routes lead here, and this
- * is the same component for both, so the frame stays put when the tab changes.
- */
+const LEDE = {
+  discretes: 'A discrete is a single wire that is on or off. It has no place on a bus.',
+  analog: 'An analog channel carries a value as a voltage or a current, on a wire of its own instead of a place on a bus.',
+};
+
+/** Discretes and Analog I/O: the signals that have a wire of their own. */
 export function Io({ screen, ...props }: ScreenProps) {
+  const which = screen === 'analog' ? 'analog' : 'discretes';
   return (
     <Page>
-      <PageHead
-        title="Discretes and analog I/O"
-        lede="Signals that have a wire of their own instead of a place on a bus. A discrete is a single wire that is on or off. An analog channel carries a value as a voltage or a current."
-      />
-      <IoTabs active={screen === 'analog' ? 'analog' : 'discretes'} />
-      {screen === 'analog' ? <Analog {...props} /> : <Discretes {...props} />}
+      <PageHead title={screenLabel(which)} lede={LEDE[which]} />
+      {which === 'analog' ? <Analog {...props} /> : <Discretes {...props} />}
     </Page>
   );
 }

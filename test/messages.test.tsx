@@ -24,7 +24,7 @@ describe('Messages screen', () => {
 
   it('lists realizations with examples and switches layout', () => {
     renderAt('ICD-MSG-0142');
-    const group = screen.getByRole('group', { name: 'Realizations' });
+    const group = screen.getByRole('group', { name: 'Frames by bus' });
     expect(within(group).getByRole('button', { name: 'ETH-AV1 (example)' })).toBeTruthy();
     expect(screen.getByText('Byte 7')).toBeTruthy();
     fireEvent.click(within(group).getByRole('button', { name: 'A429-TX3' }));
@@ -56,9 +56,9 @@ describe('Messages screen', () => {
     // Without replace, CAN-A is kept and EICAS cannot be reached.
     expect(within(panel).getByText(/No bus that FCC-A transmits on reaches EICAS/)).toBeTruthy();
     expect((within(panel).getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Replace existing realizations on these buses' }));
-    expect(within(panel).getByText('Proposed: 1 realization on CAN-A.')).toBeTruthy();
-    expect(within(panel).getByText(/Warning: EICAS subscribes/)).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Replace the frames already on these buses' }));
+    expect(within(panel).getByText('Proposed: put it on CAN-A.')).toBeTruthy();
+    expect(within(panel).getByText(/Warning: EICAS is a receiver but/)).toBeTruthy();
     expect(within(panel).getByText('CAN-A · frame ID not set · DLC 2 · transmitted at 20 Hz · ICD-PHY-0304')).toBeTruthy();
     expect(within(panel).getByRole('group', { name: 'Proposed fields on CAN-A' })).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
@@ -78,13 +78,13 @@ describe('Messages screen', () => {
 
   it('adds an empty realization on a bus the publisher transmits on', () => {
     renderAt('ICD-MSG-0161');
-    fireEvent.click(screen.getByRole('button', { name: 'Add realization' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Put on a bus' }));
     const bus = screen.getByRole('combobox', { name: 'Bus' }) as HTMLSelectElement;
     expect([...bus.options].map((o) => o.value)).toEqual(['ETH-AV1', 'RS422-M1']);
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Transmit rate (Hz)' }), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(screen.getByRole('status').textContent).toBe('Added ICD-PHY-100000.');
-    const group = screen.getByRole('group', { name: 'Realizations' });
+    const group = screen.getByRole('group', { name: 'Frames by bus' });
     expect(within(group).getByRole('button', { name: 'ETH-AV1' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('ETH-AV1 · message ID not set · 0 bytes · transmitted at 50 Hz · ICD-PHY-100000')).toBeTruthy();
   });

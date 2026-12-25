@@ -65,7 +65,7 @@ describe('one transmitter on a bus', () => {
     const typedRole = withPorts([{ name: 'BIP', portId: 'BIP', bus: BUS, role: 'Receiver' }], true);
     expect(found(typedRole)).toEqual([]);
   });
-  it('two ports of one device without port IDs are two ports', () => {
+  it('two ports of one LRU without port IDs are two ports', () => {
     const p = withPorts([{ name: 'TX2', role: 'Transmitter', bus: BUS }, { name: 'TX3', role: 'Transmitter', bus: '' }]);
     expect(wiringFaults(p, port(p, 'FCC-B', 'TX3'), BUS).join()).toMatch(/already has a transmitter, ADC-1 A429 TX3/);
     const alone = structuredClone(p);

@@ -1,7 +1,7 @@
 import type { Frame, Layout, LayoutField } from '../../model/types';
 import { limitHelp, LOAD, recorded, speedHelp } from './help';
 import { kbit, oneRate, orderNotRecorded, parseAddress, parseBitRate, quantity, rateText, take, within } from './read';
-import { known, unassessed, type BusView, type CompleteEntry, type FrameId, type Reader } from './types';
+import { known, unassessed, type BusView, type CompleteEntry, type FrameId, type Reader, type ScheduleId } from './types';
 
 export const A429_WORD_BYTES = 4;
 /** Speeds by name. */
@@ -95,6 +95,16 @@ const gap = (bus: BusView) => take(bus, 'Minimum word gap', gapReader);
 /** Bit times of one word with its gap. */
 const wordTime = (bus: BusView) => 8 * A429_WORD_BYTES + gap(bus)!;
 
+/** The label, and the source in bits 9 and 10 as the layout records it. Some words use those bits for data. */
+function wordId(f: Frame): ScheduleId {
+  const { name, doubt } = labelOf(f);
+  const at = f.layout?.unit === 'bit' ? f.layout.fields.filter((x) => x.start < 10 && x.start + x.len > 8) : [];
+  const sdi = at.find((x) => x.tag === 'SDI');
+  const value = sdi && /\b([01]{2})\s*=\s*([^·]+)/.exec(sdi.detail ?? '');
+  const note = value ? `SDI ${value[1]}, ${value[2].trim()}` : sdi ? 'SDI, value not recorded' : at.length ? 'Bits 9–10 carry data, no SDI' : undefined;
+  return { text: name ?? (f.label?.trim() || f.address?.trim() || undefined), ...(name ? { order: parseInt(name, 8) } : {}), ...(doubt ? { doubt } : {}), ...(value ? { source: value[1] } : {}), ...(note ? { note } : {}) };
+}
+
 export const arinc429: CompleteEntry = {
   name: 'ARINC 429',
   screen: 'buses',
@@ -114,8 +124,8 @@ export const arinc429: CompleteEntry = {
       { label: 'Load limit', initial: '80%', help: limitHelp },
     ],
     alsoKept: [
-      { label: 'Transmitter', help: recorded('The one device that sends on this link.', 'Nothing. This text is only recorded. The sender that the tool uses comes from Routing and from the ports of the attached devices.') },
-      { label: 'Receivers', help: recorded('How many devices listen, out of the most allowed.', 'Nothing. This text is only recorded and is not counted for you. The attached devices are listed below.') },
+      { label: 'Transmitter', help: recorded('The one LRU that sends on this link.', 'Nothing. This text is only recorded. The sender that the tool uses comes from Routing and from the ports of the attached LRUs.') },
+      { label: 'Receivers', help: recorded('How many LRUs listen, out of the most allowed.', 'Nothing. This text is only recorded and is not counted for you. The attached LRUs are listed below.') },
     ],
   },
   kind: (bus) => (bus.bitRate ? `ARINC 429, ${isLowSpeed(bus.bitRate) ? 'low' : 'high'} speed` : 'ARINC 429'),
@@ -135,13 +145,27 @@ export const arinc429: CompleteEntry = {
   wire: (bus) => (gap(bus) === undefined ? unassessed(`Minimum word gap of ${bus.name} cannot be read.`) : known(oneRate(bus, 'Word and gap', wordTime(bus)))),
   load: undefined,
   loadText: {
-    row: (frames) => `${frames.length} ${frames.length === 1 ? 'label' : 'labels'}, 32 bits each`,
+    row: (frames) => `${frames.length} ${frames.length === 1 ? 'word' : 'words'}, 32 bits each`,
     total: (bus, l) => `${l.framesPerSecond} words/s × ${wordTime(bus)} bit times of ${kbit(bus.bitRate!)} kbit/s`,
-    counts: 'label',
+    counts: 'word',
   },
   delay: orderNotRecorded('ARINC 429 has no priority. One LRU sends every word on the bus, in the order of its own schedule, which is not recorded here.'),
   assumption: (bus) => `Assumes the minimum gap of ${gap(bus)} bit times between words.`,
   singleTransmitter: true,
+  schedule: {
+    title: 'Word schedule', unit: 'word', idTitle: 'Label (octal)', ids: 'label', add: 'Add ARINC 429 word', idOf: wordId, senderSetting: 'Transmitter',
+    facts: (bus) => {
+      const [quiet, parity] = [gap(bus), bus.settings.find(([l]) => l === 'Parity')?.[1].trim()];
+      return [
+        bus.bitRate ? `${kbit(bus.bitRate)} kbit/s` : 'speed not known', '32 bits/word', quiet === undefined ? 'minimum gap cannot be read' : `${quiet} bit times minimum gap`,
+        parity ? `${parity.toLowerCase()} parity` : 'parity not set', bus.loadLimitPct === undefined ? 'no load limit' : `load limit ${bus.loadLimitPct}%`,
+      ];
+    },
+    parts: [
+      { name: 'Label', start: 0, len: 8, id: true }, { name: 'Source / destination (SDI)', start: 8, len: 2 }, { name: 'Data', ...A429_DATA, len: A429_DATA.bits, data: true },
+      { name: 'Sign / status matrix (SSM)', start: 29, len: 2 }, { name: 'Parity', start: 31, len: 1 },
+    ],
+  },
   packing: { style: 'words', capacityBits: A429_DATA.bits },
   drawing: {
     layout: (_bytes, more) => wordLayout(parseLabel(more?.address) ?? more?.address ?? '', !!more?.numeric), wholeWords: true,

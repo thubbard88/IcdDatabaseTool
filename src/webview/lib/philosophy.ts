@@ -1,6 +1,7 @@
 import type { ScreenId } from './checks';
 import type { Project, Signal } from '../model/types';
 import { plural } from './routing';
+import { GROUPS } from './screens';
 import { signalTrace } from './signalCatalogue';
 import { outcomeText, outcomeTone } from './timing';
 
@@ -15,50 +16,50 @@ export interface Layer {
   text: string;
   /** Where this workbench does not follow the definition yet. */
   today?: string;
-  screens: { screen: ScreenId; label: string }[];
+  screens: ScreenId[];
 }
+
+const inGroup = (id: string): ScreenId[] => GROUPS.find((g) => g.id === id)!.screens.map((s) => s.id);
 
 export const LAYERS: Layer[] = [
   {
     id: 'logical', name: 'Logical Layer', states: 'What must be true', question: 'What does the system need, whatever carries it?',
     text: 'Each signal, what it means, its range, how often it is needed and how late it may be, and which LRU provides it to which. No bus, bit or software appears here.',
-    screens: [{ screen: 'signals', label: 'Signals' }, { screen: 'messages', label: 'Messages' }, { screen: 'routing', label: 'Routing' }],
+    screens: inGroup('define'),
   },
   {
     id: 'physical', name: 'Physical Layer', states: 'What is true', question: 'What do the wires and frames actually do?',
     text: 'The buses, connectors and pins, the frame that carries each signal, its bits and scale, and the rate it is really sent at. It does not say whether that is good enough. The Logical Layer decides that.',
-    screens: [
-      { screen: 'devices', label: 'Devices' }, { screen: 'buses', label: 'Buses' }, { screen: 'discretes', label: 'Discretes' }, { screen: 'analog', label: 'Analog I/O' },
-      { screen: 'connectors', label: 'Connectors' }, { screen: 'topology', label: 'Topology' },
-    ],
+    screens: inGroup('hardware'),
   },
   {
     id: 'requirements', name: 'Requirements', states: 'What the software team thinks is needed', question: 'What did the team understand it has to build?',
     text: 'The software team’s reading of the other two layers, for its own LRU. It is not the Logical Layer. It can be incomplete or wrong while the Logical Layer is right, so the two are kept apart and compared.',
     today: 'The Requirements screen drafts its text from the Logical and Physical Layers. A draft always agrees with them, so it cannot show a misunderstanding. The team’s own requirement is the ID it enters in Software.',
-    screens: [{ screen: 'software', label: 'Software' }, { screen: 'requirements', label: 'Requirements' }],
+    screens: inGroup('software').filter((id) => id !== 'code'),
   },
   {
     id: 'code', name: 'Code', states: 'What the software team thinks a requirement is, in a formal language', question: 'What did the team take the requirement to mean, exactly?',
     text: 'Prose can be read two ways. Code cannot. It fixes one meaning: this variable, this type, these bits, this scale.',
     today: 'The headers on the Code screen are generated from the Physical Layer, not from the requirements. They show how to read a frame, not how the team understood a requirement.',
-    screens: [{ screen: 'code', label: 'Code' }],
+    screens: ['code'],
   },
 ];
 
 /** What it means when two neighbouring layers disagree. */
-export const GAPS: { between: string; means: string; look: { screen: ScreenId; label: string }[] }[] = [
-  { between: 'Logical and Physical', means: 'The design does not do what the system needs. Change the design, or agree on a new need.', look: [{ screen: 'checks', label: 'Checks' }, { screen: 'timing', label: 'Timing' }] },
-  { between: 'Logical and Requirements', means: 'The software team understood something else, or has not covered it. Correct the requirement.', look: [{ screen: 'software', label: 'Software' }] },
+export const GAPS: { between: string; means: string; look: ScreenId[] }[] = [
+  { between: 'Logical and Physical', means: 'The design does not do what the system needs. Change the design, or agree on a new need.', look: ['checks', 'timing'] },
+  { between: 'Logical and Requirements', means: 'The software team understood something else, or has not covered it. Correct the requirement.', look: ['software'] },
   { between: 'Requirements and Code', means: 'The code does something other than its requirement. Tests are meant to find this. The workbench does not run them.', look: [] },
 ];
 
-/** The four words for LRUs of one kind, and when each is wanted. */
+/** The words for LRUs of one kind, and when each is wanted. */
 export const SHARED: { name: string; is: string; when: string }[] = [
   { name: 'Message definition', is: 'What a message is: its name, its signals, and how they are laid out in a frame. It is written once, however many LRUs send it.', when: 'Always. Every message has one. Change it to change the message for everyone who sends it.' },
   { name: 'Interface', is: 'What a kind of LRU sends and needs, and through which ports. It also says what each LRU may set for itself, such as its CAN ID.', when: 'When you install the same LRU more than once, or expect to. A single LRU does not need one.' },
   { name: 'Installation', is: 'One LRU in the aircraft, such as ADC-L. It has its own wiring, and sends its own copy of each message. It uses one revision of an interface.', when: 'For each unit that is fitted. Its wiring, its CAN ID and who listens to it are set here.' },
   { name: 'Source', is: 'The LRU that a receiver takes one input from. FCC-2 takes Air data 1 from ADC-L and Air data 2 from ADC-C.', when: 'For each input. If one source is lost, that input is lost. The workbench never counts another source in its place.' },
+  { name: 'Subscription', is: 'One LRU reading one message from one source. The LRU that reads is a receiver of the message.', when: 'It is what Routing records for each receiver. An LRU that reads a message from two sources has two.' },
 ];
 
 export const AROUND: { name: string; text: string; screen: ScreenId }[] = [

@@ -41,7 +41,7 @@ describe('a variable for one of two sources', () => {
     expect(JSON.stringify(software)).toContain('No software variable in FCC-2 from ADC-C.');
     expect(JSON.stringify(software)).not.toContain('FCC-2 from ADC-L');
   });
-  it('is apart from what the device sends of the same definition', () => {
+  it('is apart from what the LRU sends of the same definition', () => {
     const d = copy(s.d);
     d.messages[2].publisher = s.fccs[1];
     const p = { ...open(d), mappings: [map('out'), map('l', fromL)] };

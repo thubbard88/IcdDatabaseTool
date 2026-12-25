@@ -110,15 +110,15 @@ export function Software({ param, target }: ScreenProps) {
   const head = (
     <PageHead
       title="Software mapping"
-      lede="For one LRU, every signal it publishes or subscribes to, and the software variable and requirement that handle it. The signal list comes from Routing; the mapping belongs to this LRU alone."
+      lede="For one LRU, every signal it publishes or is a receiver of, and the software variable and requirement that handle it. The signal list comes from Routing; the mapping belongs to this LRU alone."
     />
   );
   if (!device) {
     return (
       <Page>
         {head}
-        {picked && <p className="callout warn" role="status">{picked} is not a device in this project.{project.devices.length > 0 && ' Choose one below.'}</p>}
-        {project.devices.length > 0 ? <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} /> : <p className="muted">No devices in this project.</p>}
+        {picked && <p className="callout warn" role="status">{picked} is not an LRU in this project.{project.devices.length > 0 && ' Choose one below.'}</p>}
+        {project.devices.length > 0 ? <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} /> : <p className="muted">No LRUs in this project.</p>}
       </Page>
     );
   }
@@ -129,7 +129,7 @@ export function Software({ param, target }: ScreenProps) {
       {head}
       <FindName />
       <div className="sw-bar">
-        <PickOne label="Device" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
+        <PickOne label="LRU" options={project.devices.map((d) => d.id)} value={device} onChange={pickDevice} />
         {status && <span ref={statusAt} tabIndex={-1} role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
       </div>
       <Columns
@@ -139,15 +139,14 @@ export function Software({ param, target }: ScreenProps) {
               <section ref={lostAt} tabIndex={-1} aria-label="Variables without a source">
                 <Panel title="Variables without a source" note={`The source of each is gone, or ${device} no longer gets its signal.`}>
                   <div style={{ overflowX: 'auto' }}>
-                    <table className="t" style={{ minWidth: 880 }}>
+                    <table className="t" style={{ minWidth: 720 }}>
                       <thead>
                         <tr>
-                          <th scope="col">Signal</th>
+                          <th scope="col">Signal and what to do</th>
                           <th scope="col">Software variable</th>
                           <th scope="col">Software type</th>
                           <th scope="col">Software requirement</th>
                           <th scope="col">Simulation signal</th>
-                          <th scope="col">What to do</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -156,15 +155,14 @@ export function Software({ param, target }: ScreenProps) {
                             <th scope="row">
                               <div><Go to="signals" param={x.mapping.signalId}>{signalById(view, x.mapping.signalId)?.name ?? x.mapping.signalId}</Go></div>
                               <Id>{x.mapping.signalId}</Id>
-                            </th>
-                            {FIELDS.map((f) => <td key={f} className="mono">{x.mapping[f]}</td>)}
-                            <td>
-                              <div className="row">
+                              {/* Under the name, so that no window is too narrow to show them. */}
+                              <div className="row" style={{ marginTop: 6 }}>
                                 <button type="button" className="btn" aria-label={`Clear: ${called(x)}`} onClick={() => clear([x])}>Clear</button>
                                 {x.sources.map((m) => <button key={m.id} type="button" className="btn" aria-label={`Give to ${sourceName(m)}: ${called(x)}`} onClick={() => giveLost(x, m)}>Give to {sourceName(m)}</button>)}
                               </div>
-                              {x.sources.length === 0 && <div className="muted" style={{ fontSize: 12 }}>No source can take it.</div>}
-                            </td>
+                              {x.sources.length === 0 && <div className="muted" style={{ fontSize: 12, fontWeight: 400 }}>No source can take it.</div>}
+                            </th>
+                            {FIELDS.map((f) => <td key={f} className="mono">{x.mapping[f]}</td>)}
                           </tr>
                         ))}
                       </tbody>

@@ -317,10 +317,10 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     const before = q;
     if (!device) {
       const wrong = deviceNameProblem(q, n.name);
-      if (wrong) { row.state = 'out'; say(`It cannot be a device. ${wrong}`); continue; }
+      if (wrong) { row.state = 'out'; say(`It cannot be an LRU. ${wrong}`); continue; }
       q = addDevice(q, n.name, title ?? '', undefined, { uid: ids.devices() });
       device = n.name;
-      say(title ? `New device: ${title}` : 'New device. The file does not say what it is.');
+      say(title ? `New LRU: ${title}` : 'New LRU. The file does not say what it is.');
     } else {
       const was = deviceById(q, device)!.title;
       if (title && title !== safeText(was).trim().replace(/\s+/g, ' ')) { q = setDeviceTitle(q, device, title); say(`Its description becomes "${title}", from "${was}".`); }
@@ -631,7 +631,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       if (undecided.has(r)) open = true;
       else if (!devices.has(r)) say(m.signals.find((s) => s.receivers.includes(r))!.line, `Its receiver ${r} is not ${dbc.nodes.some((n) => n.name === r) ? 'taken over' : 'in the list of nodes'}.`);
       const some = m.signals.filter((s) => s.receivers.includes(r));
-      if (some.length < m.signals.length) notes.push({ line: some[0].line, what: 'Receiver of some signals only', text: `${r} receives ${some.length} of the ${m.signals.length} signals of ${m.name}. Here a device subscribes to the whole message.` });
+      if (some.length < m.signals.length) notes.push({ line: some[0].line, what: 'Receiver of some signals only', text: `${r} receives ${some.length} of the ${m.signals.length} signals of ${m.name}. Here an LRU is a receiver of the whole message.` });
     }
     const publishers = message ? publishersOf(q, message) : [];
     let publisher = sender;
@@ -732,7 +732,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     const receivers = receiving.flatMap((r) => devices.get(r) ?? []);
     const joining = receivers.filter((device) => roleOf(q, mid, device) === '');
     if (joining.length) { q = subscribe(q, joining.map((device) => ({ messageId: mid, device }))); say(m.line, `${list(joining)} ${joining.length === 1 ? 'receives' : 'receive'} it.`); }
-    for (const d of receivers) if (roleOf(q, mid, d) === 'P') say(m.line, `${d} is also a receiver of it in the file. A device here has one role in a message.`);
+    for (const d of receivers) if (roleOf(q, mid, d) === 'P') say(m.line, `${d} is also a receiver of it in the file. An LRU here has one role in a message.`);
     if (!publisher && !publishers.length) say(m.line, 'The file names no sender that is taken over, so its publisher stays open.');
 
     // What the edits do to definitions that others use too.

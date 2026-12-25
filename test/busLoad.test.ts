@@ -60,9 +60,9 @@ describe('other buses', () => {
     expect(l.pct).toBeCloseTo(4.68, 5);
     expect(l.text).toBe('4.7%');
     expect(l.detail).toBe('130 words/s × 36 bit times of 100 kbit/s');
-    expect(l.basis).toBe('1 message, 4 labels');
-    expect(l.rows[0].rate).toBe('5 to 50 Hz by label');
-    expect(l.rows[0].wire).toBe('4 labels, 32 bits each');
+    expect(l.basis).toBe('1 message, 4 words');
+    expect(l.rows[0].rate).toBe('5 to 50 Hz by word');
+    expect(l.rows[0].wire).toBe('4 words, 32 bits each');
   });
   it('ETH-AV1: 64-byte payload, 130 on wire, 0.01%, "under 0.1%"', () => {
     const l = load('ETH-AV1');

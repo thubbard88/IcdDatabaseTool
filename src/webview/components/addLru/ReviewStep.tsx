@@ -18,7 +18,7 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
     <div className="as-body two">
       <div className="as-main">
         {device && (
-          <Panel title={device.id} note="New device">
+          <Panel title={device.id} note="New LRU">
             <KeyValue rows={[
               ['Permanent ID', <span className="mono">{device.uid}</span>], ['What it is', device.title], ['Subsystem', r.candidate.subsystems.find((s) => s.id === device.subsystemId)?.name],
               ['LRU type', type && `${type.name}${type.revision ? `, revision ${type.revision}` : ''}, ${isNew ? 'new' : 'used as it is'}`], ['Manufacturer', type?.manufacturer], ['Part number', type?.partNumber ?? device.hardwarePart],

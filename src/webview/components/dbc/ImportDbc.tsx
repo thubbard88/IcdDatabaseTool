@@ -75,7 +75,7 @@ function Done() {
         <button type="button" className="btn" onClick={() => { dbcGuide.open(project, { opening, folder: source.folder }, { origin: s.origin, how: bus.name }); dbcGuide.edit((d) => ({ ...d, bus: chosen })); }}>Import another file</button>
       </>}
     >
-      <p>What the file does not say is still open: how often a receiver needs a signal, how old it may be, and the delay of the devices. Checks lists what is missing.</p>
+      <p>What the file does not say is still open: how often a receiver needs a signal, how old it may be, and the delay of the LRUs. Checks lists what is missing.</p>
     </Applied>
   );
 }

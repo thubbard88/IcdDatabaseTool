@@ -173,7 +173,7 @@ describe('a receiver that cannot be reached', () => {
     const d = withPlans(q, draft(q, { later: ['FCC-A', 'FCC-B'], routes: { 'FCC-A': [], 'FCC-B': [] } }));
     expect(problemsByStep(q, d)).toEqual({ 1: [], 2: [], 3: [] });
     const r = reviewMessage(q, d);
-    expect([mappingText(r.mapping), r.mapping.verdict, r.frames]).toEqual(['Logical draft', 'Failed', []]);
+    expect([mappingText(r.mapping), r.mapping.verdict, r.frames]).toEqual(['Without a frame yet', 'Failed', []]);
     const after = apply(q, d);
     expect(messageById(after, d.id)!.signalIds).toEqual(d.signals);
     expect(realizationsOf(after, d.id)).toEqual([]);

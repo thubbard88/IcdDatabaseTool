@@ -31,7 +31,7 @@ const row = (name: RegExp) => within(screen.getByRole('group', { name: 'Fields' 
 const inspector = () => screen.getByRole('region', { name: 'Field inspector' });
 const fact = (label: string) => within(inspector()).getByText(label, { selector: 'dt' }).nextElementSibling!.textContent;
 const pressed = () => within(map()).queryAllByRole('button', { pressed: true }).map((b) => b.getAttribute('aria-label'));
-const bus = (name: string) => fireEvent.click(within(screen.getByRole('group', { name: 'Realizations' })).getByRole('button', { name }));
+const bus = (name: string) => fireEvent.click(within(screen.getByRole('group', { name: 'Frames by bus' })).getByRole('button', { name }));
 const compare = () => within(inspector()).getByRole('button', { name: 'Compare timing' }) as HTMLButtonElement;
 
 afterEach(() => navigate('messages'));
@@ -201,7 +201,7 @@ describe('frame layout: links in and out', () => {
 
   it('says a deleted realization or message is gone instead of opening the first', () => {
     open({ realization: 'ICD-PHY-0999' });
-    expect(screen.getByRole('alert').textContent).toMatch(/ICD-PHY-0999 is no longer/);
+    expect(screen.getByRole('alert').textContent).toMatch(/no longer on a bus as ICD-PHY-0999/);
     expect(screen.queryByRole('group', { name: 'Payload map' })).toBeNull();
     fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'AirData_Status on A429-TX3 (ICD-PHY-0302)' }));
     expect(screen.getByText('Bits 32–1')).toBeTruthy();

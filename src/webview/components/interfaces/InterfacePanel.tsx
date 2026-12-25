@@ -78,7 +78,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
       )}
       {next && (
         <div className="callout" role="group" aria-label="Preview of the LRU type" style={{ marginBottom: 12 }}>
-          <p style={{ marginBottom: 6 }}>{choosing ? `Make ${device.id} an installation of ${project.deviceTypes?.find((t) => t.id === choosing)?.name}. Its wiring stays, and ports with the same name are matched.` : `Remove the LRU type from ${device.id}. Its wiring stays.`}</p>
+          <p style={{ marginBottom: 6 }}>{choosing ? `Make ${device.id} of the type ${project.deviceTypes?.find((t) => t.id === choosing)?.name}. Its wiring stays, and ports with the same name are matched.` : `Remove the LRU type from ${device.id}. Its wiring stays.`}</p>
           <RouteChanges changes={changes} />
           <div className="row" style={{ marginTop: 8 }}>
             <button type="button" className="btn primary" onClick={() => { update((p) => installType(p, device.id, choosing || undefined)); setChoosing(undefined); }}>Apply</button>

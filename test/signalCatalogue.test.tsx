@@ -68,7 +68,7 @@ describe('arrange', () => {
     expect(on('A429-TX3')).toContain('ICD-SIG-0611');
   });
 
-  it('searches across name, ID, unit, message, device and bus, needing every word', () => {
+  it('searches across name, ID, unit, message, LRU and bus, needing every word', () => {
     // [Static Air Temp] is found too: its description mentions the Mach number.
     expect(names({ search: 'mach' })).toEqual(['[Mach]', '[Static Air Temp]']);
     expect(names({ search: 'mach 0613' })).toEqual(['[Mach]']);
@@ -172,7 +172,7 @@ describe('Signals screen', () => {
     expect(screen.getByText('No signal has the ID ICD-SIG-9999.')).toBeTruthy();
   });
 
-  it('lists every device\'s software variable and simulation signal, and links to the variable', () => {
+  it('lists every LRU\'s software variable and simulation signal, and links to the variable', () => {
     open('#/signals/ICD-SIG-0611');
     const panel = screen.getByRole('heading', { name: 'Software variables' }).closest('section')!;
     const rows = within(panel).getAllByRole('row').slice(1).map((r) => r.textContent);
@@ -190,12 +190,12 @@ describe('Signals screen', () => {
   it('maps software variables to the signal from its own page', () => {
     open('#/signals/ICD-SIG-0613');
     const panel = screen.getByRole('heading', { name: 'Software variables' }).closest('section')!;
-    expect(within(panel).getByText('0 of 4 devices mapped')).toBeTruthy();
+    expect(within(panel).getByText('0 of 4 LRUs mapped')).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: 'Map variables' }));
     fireEvent.change(screen.getByLabelText('Software variable for [Mach] in FCC-B'), { target: { value: 'adc_b.mach' } });
     fireEvent.change(screen.getByLabelText('Simulation signal for [Mach] in FCC-B'), { target: { value: 'sim/adc1/mach' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
-    expect(within(panel).getByText('1 of 4 devices mapped')).toBeTruthy();
+    expect(within(panel).getByText('1 of 4 LRUs mapped')).toBeTruthy();
     expect(within(panel).getByRole('link', { name: 'adc_b.mach' })).toBeTruthy();
     expect(within(panel).getByText('sim/adc1/mach')).toBeTruthy();
     // Clearing the row unmaps it; Cancel changes nothing.
@@ -207,6 +207,6 @@ describe('Signals screen', () => {
     fireEvent.change(screen.getByLabelText('Software variable for [Mach] in FCC-B'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Simulation signal for [Mach] in FCC-B'), { target: { value: '' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
-    expect(within(panel).getByText('0 of 4 devices mapped')).toBeTruthy();
+    expect(within(panel).getByText('0 of 4 LRUs mapped')).toBeTruthy();
   });
 });

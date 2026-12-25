@@ -12,7 +12,7 @@ import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { FILES } from '../lib/files';
 import { HINTS } from '../lib/hints';
 import { approvalsAt, NOT_VERIFIED } from '../lib/approvals';
-import { baselineDesign, candidateOf, canWithdraw, labelProblem, release, releaseBlockers, withdrawRelease, type Candidate } from '../lib/baselines';
+import { baselineDesign, candidateOf, blockedText, blockersOf, labelProblem, release, type Candidate } from '../lib/baselines';
 import { checksOf, comparedOf, pendingCount } from '../lib/shared';
 import { signedBy, sortFindings, tally } from '../lib/dispositions';
 import { cleanName, NOT_RECORDED } from '../lib/people';
@@ -24,6 +24,7 @@ import { IMPORT_SHEETS } from '../lib/sheets/session';
 import { useProject } from '../model/store';
 import { useUnapplied } from '../components/Unapplied';
 import { UntilChecked } from '../components/UntilChecked';
+import { localDay } from '../lib/day';
 
 export function Baselines(props: ScreenProps) {
   if (props.param === FILES) return <Files />;
@@ -33,11 +34,11 @@ export function Baselines(props: ScreenProps) {
 
 function BaselinesScreen({ param, target }: ScreenProps) {
   const compare = useArrival<HTMLDivElement>(target, target?.show === 'compare');
-  const { project, saved, update, dirty, opening, source } = useProject();
+  const { project, saved, settle, saving, dirty, opening, source } = useProject();
   const report = checksOf(project);
   const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, project.dispositions)), [report, project.dispositions]);
   const pending = useMemo(() => pendingCount(project), [project]);
-  const blockers = useMemo(() => releaseBlockers(project, saved), [project, saved]);
+  const blockers = useMemo(() => blockersOf(project, saved), [project, saved]);
   const strict = blocksRelease(project, saved);
   const approvals = useMemo(() => approvalsAt(project), [project]);
   const [candidate, setCandidate] = useState<Candidate>();
@@ -45,22 +46,32 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const you = useYourName();
   useUnapplied('baseline', 'Release', !!candidate && (label !== project.nextRelease || (!you.known && you.typed !== '')));
   const [problem, setProblem] = useState('');
-  const [notice, setNotice] = useState('');
+  const [said, setNotice] = useState<{ text: string; id?: string }>();
+  const notice = said && said.id === project.baselines[0]?.id ? said.text : '';
 
   const open = () => {
     setCandidate(candidateOf(project));
     setLabel(project.nextRelease);
+    // A name that was typed and given up with the form does not come back.
+    you.setTyped('');
     setProblem('');
-    setNotice('');
+    setNotice(undefined);
   };
   const confirm = () => {
     // Checked again here, against the project as it is now rather than as it was when the form was opened.
     const result = release(project, candidate!, label, cleanName(you.name), new Date().toISOString(), saved);
     if (result.error) return setProblem(result.error);
-    update(() => result.project);
+    setProblem('');
+    // Before it is saved, or the editor asks for the name.
     you.remember();
-    setCandidate(undefined);
-    setNotice(`Released ${label.trim()} from ${candidate!.revision}. Save to store it.`);
+    settle({
+      act: 'release', seen: project, change: () => result.project,
+      done: (how) => {
+        if (!how.ok) return setProblem(how.why);
+        setCandidate(undefined);
+        setNotice({ text: `Released ${label.trim()} from ${candidate!.revision}, and saved.`, id: how.project.baselines[0].id });
+      },
+    });
   };
 
   // A link can name another baseline than the current one.
@@ -83,19 +94,19 @@ function BaselinesScreen({ param, target }: ScreenProps) {
           <>
             <Panel
               title={`Release ${project.nextRelease}`}
-              note={<span id="release-reason" className={blockers.length ? 'error' : 'ok'}>{blockers.length ? `Blocked by ${blockers.join(' and ')}` : 'Ready to release'}</span>}
+              note={<span id="release-reason" className={!blockers.length ? 'ok' : blockers[0].kind === 'same' ? 'muted' : 'error'}>{blockedText(blockers) ?? 'Ready to release'}</span>}
             >
               {candidate && (
                 <form
                   className="callout" aria-label="Release" style={{ marginBottom: 14 }}
                   onSubmit={(e) => { e.preventDefault(); confirm(); }}
                 >
-                  <p>This freezes revision <span className="mono">{candidate.revision}</span>, checksum <span className="mono">{candidate.checksum.slice(0, 12)}</span>. A released label cannot be changed or reused.</p>
+                  <p>This freezes revision <span className="mono">{candidate.revision}</span>, checksum <span className="mono">{candidate.checksum.slice(0, 12)}</span>. Confirming saves the project at once, with every unsaved edit in it. A release cannot be undone, and its label cannot be changed or used again.</p>
                   {approvals.missing.length > 0 && !strict && <p className="warn" style={{ marginTop: 6 }}>Not approved for this content: {list(approvals.missing)}. You can still release. The release will say so.</p>}
                   <div className="row" style={{ alignItems: 'flex-end', marginTop: 10 }}>
                     <label className="field"><span>Label</span><input value={label} onChange={(e) => { setLabel(e.target.value); setProblem(''); }} /></label>
                     <NameField label="Released by" you={you} onEdit={() => setProblem('')} />
-                    <UntilChecked><button type="submit" className="btn primary">Confirm release</button></UntilChecked>
+                    <UntilChecked><button type="submit" className="btn primary" disabled={saving}>Confirm release</button></UntilChecked>
                     <button type="button" className="btn" onClick={() => setCandidate(undefined)}>Cancel</button>
                   </div>
                   {(problem || labelProblem(project, label)) && <p className="error" role="alert" style={{ marginTop: 8 }}>{problem || labelProblem(project, label)}</p>}
@@ -158,12 +169,9 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                   <div key={b.label}>
                     <dt>{b.label}</dt>
                     <dd>
-                      <span className={b.state === 'Released' ? 'ok' : undefined}>{b.state}, {b.date?.slice(0, 10) ?? 'date not recorded'}</span>
+                      <span className={b.state === 'Released' ? 'ok' : undefined}>{b.state}, {b.date ? localDay(b.date) : 'date not recorded'}</span>
                       {b.id && <div className="mono muted" style={{ overflowWrap: 'anywhere' }}>{b.id}</div>}
                       <div className="muted">Released by: {b.actor || NOT_RECORDED}</div>
-                      {canWithdraw(project, saved, b) && (
-                        <div><span className="warn">Not saved yet</span> <button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} aria-label={`Withdraw release ${b.label}`} onClick={() => { update((p) => withdrawRelease(p, saved)); setNotice(`Withdrew release ${b.label}.`); }}>Withdraw</button></div>
-                      )}
                       {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} {b.validation.accepted === undefined ? 'warnings' : `open warnings, ${b.validation.accepted} accepted`}, {b.validation.unassessed ?? 0} not assessed</div>}
                       {!!b.validation?.decisions?.length && (
                         <details>
@@ -173,7 +181,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                           </ul>
                         </details>
                       )}
-                      {b.approvals?.given.map((a) => <div key={a.role} className="muted">{a.role}: {a.name} {NOT_VERIFIED}, {a.date.slice(0, 10)}</div>)}
+                      {b.approvals?.given.map((a) => <div key={a.role} className="muted">{a.role}: {a.name} {NOT_VERIFIED}, {localDay(a.date)}</div>)}
                       {!!b.approvals?.missing.length && <div className="warn">Released without {list(b.approvals.missing)}</div>}
                       {!b.snapshot && <div className="muted">Content not kept</div>}
                     </dd>

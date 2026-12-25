@@ -198,7 +198,7 @@ export const SHEETS: readonly Sheet[] = [
     columns: [bus('The bus.'), col('setting', 'Setting', 'name', 'Such as Sample point.', { needed: true, names: ['Name'] }), val('value', 'Value', 'text', 'As text, with its unit.')],
   },
   {
-    key: 'lrus', name: 'LRUs', row: 'LRU', about: 'Every device that is installed.', own: ['id', 'name'],
+    key: 'lrus', name: 'LRUs', row: 'LRU', about: 'Every LRU that is installed.', own: ['id', 'name'],
     columns: [
       { ...id('LRU', 'ICD-DEV-0001'), names: ['LRU ID', 'Device ID'] }, val('name', 'Name', 'name', 'Short unique name: letters, digits, hyphens and underscores.', { needed: true, names: ['LRU', 'LRU name', 'Device', 'Device name', 'Equipment'] }),
       val('title', 'Title', 'text', 'What it is, in words.', { names: ['Full name', 'Long name', 'Description'] }), val('subsystemId', 'Subsystem', 'ref', 'The subsystem it belongs to, by name.', { ref: 'subsystem', names: ['System'] }),

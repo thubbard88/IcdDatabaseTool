@@ -6,7 +6,7 @@ import { generateHeader } from '../src/webview/lib/codegen';
 import { defaultTemplate } from '../src/webview/lib/codeTemplates';
 import { renderTemplate } from '../src/webview/lib/jinja';
 import { DEFAULT_CODEC, type CodecOptions } from '../src/webview/lib/codec/cCodec';
-import { codecFor, dataText } from '../src/webview/lib/codec/codecFiles';
+import { codecFor, dataText, filesFor } from '../src/webview/lib/codec/codecFiles';
 import { encodeModel, vectorsOf, type Values, type Vector } from '../src/webview/lib/codec/vectors';
 import { wireFrames } from '../src/webview/lib/codec/wireFrames';
 import { sampleProject } from '../src/webview/model/sample';
@@ -253,4 +253,39 @@ describe('the files', () => {
     writeFileSync(join(dir, 'm.c'), '#include "icd_can_t.h"\n#include "icd_can_t_codec.h"\nint main(void) { return ICD_CAN_T_INTEL_EXTENDED; }\n');
     execFileSync(compilers[0].c, ['-std=c99', '-O2', '-Wall', '-Wextra', '-Wpedantic', '-Werror', '-o', join(dir, 'm'), join(dir, 'm.c'), join(dir, 'icd_can_t_codec.c')], { stdio: 'pipe' });
   }, SLOW);
+});
+
+describe('two words with one label that only their SDI tells apart (#277)', () => {
+  /** The sample, with a second word with label 206 on A429-TX3 whose SDI is recorded as given. */
+  const pair = (detail: string): Project => {
+    const p = sampleProject();
+    return { ...p, realizations: p.realizations.map((r) => (r.id !== 'ICD-PHY-0302' ? r : { ...r, frames: [...r.frames, {
+      ...r.frames[0], id: 'X-F9', code: { ...r.frames[0].code!, name: 'Label_206_B' },
+      layout: { ...r.frames[0].layout!, fields: r.frames[0].layout!.fields.map((x) => (x.tag === 'SDI' ? { ...x, detail } : x)) },
+    }] })) };
+  };
+  const said = 'Label 206 is also used by Label_206_B (X-F9). The two differ only in the SDI: 01 here, 10 there.';
+
+  it('is said at the frame in the header, which stays no draft, and at its decode functions', () => {
+    const p = pair('bits 9–10 · 10 = ADC-2');
+    for (const lang of ['c', 'cpp'] as const) {
+      const h = generateHeader(p, 'A429-TX3', lang, 'values');
+      expect(h.definitions.filter((d) => d.frameId === 'X-F9' || d.title.includes('206')).map((d) => d.state)).toEqual(['included', 'included']);
+      expect(renderTemplate(defaultTemplate(lang).text, { ...h.context })).toContain(`${said} Check the SDI where the word is decoded.`);
+    }
+    const files = codecFor(p, 'A429-TX3', DEFAULT_CODEC, 'x').files;
+    const comment = `/* ${said} This function does not check it. */\n`;
+    for (const f of files.slice(0, 2)) {
+      for (const fn of ['unpack', 'decode']) expect(f.text, `${f.name} ${fn}`).toMatch(new RegExp(`${comment.replace(/[()*./]/g, '\\$&')}[^\\n]*_Label_206_${fn}\\(`));
+    }
+    const python = filesFor(p, 'A429-TX3', 'python', DEFAULT_CODEC, 'x').files[0].text;
+    for (const fn of ['unpack', 'decode']) expect(python).toContain(`# ${said} This function does not check it.\ndef Label_206_${fn}(`);
+  });
+
+  it('is not said where no such pair is', () => {
+    const p = sampleProject();
+    const h = generateHeader(p, 'A429-TX3', 'c', 'values');
+    expect(h.context.messages.flatMap((m) => m.shares)).toEqual([]);
+    for (const f of codecFor(p, 'A429-TX3', DEFAULT_CODEC, 'x').files) expect(f.text).not.toContain('SDI:');
+  });
 });

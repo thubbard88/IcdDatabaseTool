@@ -27,7 +27,7 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
   1: ['Name the LRU and its hardware', 'What it is called here, what it is, and the LRU type that says what hardware it is.'],
   2: ['List the physical ports', 'What the hardware can do, whether a port is used or not. What each is wired to comes next.'],
   3: ['Set sampling and wiring', 'How this LRU reads its inputs, and which of its ports are wired to a bus. A port can stay free.'],
-  4: ['Review and apply', 'The device, its hardware, and what it is connected to.'],
+  4: ['Review and apply', 'The LRU, its hardware, and what it is connected to.'],
 };
 
 /** What a port can do, in one line for a table. Not defined is said, never left out. */
@@ -83,7 +83,7 @@ function Done() {
     >
       <Panel title="What was added">
         <KeyValue rows={[
-          ['Device', <span className="mono">{device.uid}</span>], ['LRU type', type?.name],
+          ['LRU', <span className="mono">{device.uid}</span>], ['LRU type', type?.name],
           ['Wired', wired.length ? list(wired.map((x) => `${x.name} to ${x.bus}`)) : 'No port yet'], ['Free', plural(free, 'port')],
           ['Read rate', device.sampling?.rateHz ? `${device.sampling.rateHz} Hz` : <span className="warn">Not known</span>],
         ]} />

@@ -54,7 +54,7 @@ export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepP
           <RoutesPanel publisher={publisher} check={check} hardware={hardware} problems={problems} caller={key} onChoose={(receiver, buses) => edit((d) => ({ ...d, routes: { ...d.routes, [receiver]: buses } }))} onSetup={onSetup}>
             {(r) => !r.chosen.length && deviceById(hardware, r.receiver) && (
               <Check field={`later-${r.receiver}`} checked={draft.later.includes(r.receiver)} onChange={(on) => edit((d) => ({ ...d, later: on ? [...d.later, r.receiver] : d.later.filter((x) => x !== r.receiver) }))}>
-                Leave {r.receiver} without a route for now. It subscribes, but receives nothing, and Checks says so.
+                Leave {r.receiver} without a route for now. It is a receiver of the message, but nothing arrives, and Checks says so.
               </Check>
             )}
           </RoutesPanel>

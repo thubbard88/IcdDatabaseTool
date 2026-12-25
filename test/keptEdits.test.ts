@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, u
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { deltaOf, fromText, toText, withDelta } from '../src/extension/delta';
+import { deltaOf, fromText, toText, withDelta } from '../src/webview/lib/delta';
 import { KeptEdits, type KeptEditsOptions, type Unsaved } from '../src/extension/keptEdits';
 import { changeLines, timeText } from '../src/extension/keptWords';
 import { SessionHost } from '../src/extension/session';
@@ -226,6 +226,16 @@ describe.each([['in files', jsonStorage], ['in memory', memoryStorage]])('unsave
     expect(await w.h.switchTo(at(A))).toBe(true);
     expect(asked).toHaveLength(1);
     expect(said(w.h.shown!.project, S1)).toBe('mine');
+  });
+  it('of an earlier run are dropped once its page has handed them over, and not offered again', async () => {
+    const old = await crashed();
+    const next = window();
+    await next.k.dropRun(at(B), old.k.run);
+    expect(sets()).toHaveLength(1);
+    await next.k.dropRun(at(A), old.k.run);
+    expect(files()).toEqual([]);
+    await next.h.start(at(A));
+    expect(asked).toEqual([]);
   });
   it('are offered one after the other, the latest first', async () => {
     await crashed(A, S1, 'first');

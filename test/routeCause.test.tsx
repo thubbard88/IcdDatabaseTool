@@ -42,8 +42,8 @@ describe('the example, where EICAS is on no bus with FCC_ModeCmd', () => {
     open();
     inspect();
     fireEvent.click(panel().getByRole('link', { name: 'Attach EICAS to CAN-A' }));
-    expect((screen.getByLabelText('Device') as HTMLSelectElement).value).toBe('EICAS');
-    expect((screen.getByLabelText('Port on the device') as HTMLInputElement).value).toBe('CAN1');
+    expect((screen.getByLabelText('LRU') as HTMLSelectElement).value).toBe('EICAS');
+    expect((screen.getByLabelText('Port on the LRU') as HTMLInputElement).value).toBe('CAN1');
     expect(store.dirty).toBe(false);
     press('Attach');
     expect(undelivered(store.project)).toBe(false);
@@ -86,7 +86,7 @@ describe('the cause of a route', () => {
     const off = detachDevice(sampleProject(), 'CAN-A', 'FCC-A');
     expect(causeOf(off, MODE, 'EICAS')!.text).toMatch(/^FCC-A publishes but is on no bus that carries this message\./);
     expect(causeOf(off, MODE, 'EICAS')!.attach).toEqual([]);
-    expect(causeOf(unsubscribeAll(sampleProject(), 'FCC-A'), MODE, 'EICAS')!.text).toMatch(/^No device publishes this message\./);
+    expect(causeOf(unsubscribeAll(sampleProject(), 'FCC-A'), MODE, 'EICAS')!.text).toMatch(/^No LRU publishes this message\./);
   });
 
   it('is there for every subscription that Checks finds undelivered, and for no other', () => {

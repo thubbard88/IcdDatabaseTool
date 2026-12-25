@@ -10,7 +10,7 @@ import { historyProblems, type HistoryProblem } from './commits';
 import { coverage, deviceMessages } from './coverage';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
 import { assessFrame, boundsProblems } from './encoding';
-import { addressTwins, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress } from './frames';
+import { addressTwins, beside00, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress, wordOn } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
@@ -18,7 +18,7 @@ import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { messagesWith } from './lookup';
 import { portLabel, transmitterConflicts } from './ports';
-import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes } from './protocols';
+import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes, type ScheduleId } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { busByName, deviceById, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
@@ -28,6 +28,15 @@ import { addressOf } from './targets';
 import type { TimingPath } from './timing';
 
 /** Every rule, run across the whole project. */
+
+/** How the finding about two words with one label ends: by their source where both record it, and else by what is missing to tell them apart. */
+function whyTwins(a: ScheduleId | undefined, b: ScheduleId | undefined): string {
+  if (!a || !b) return '.';
+  if (a.source !== undefined && b.source !== undefined) return `, with the same SDI ${a.source}.`;
+  const lacks = (x: ScheduleId) => (x.note?.includes('carry data') ? 'uses bits 9 and 10 for data' : 'records no SDI value');
+  const missing = [a, b].flatMap((x, i) => (x.source === undefined ? [`${i ? 'the other word' : 'this word'} ${lacks(x)}`] : []));
+  return `. The two words cannot be told apart, as ${missing.join(' and ')}.`;
+}
 
 export type ScreenId =
   | 'philosophy' | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
@@ -136,8 +145,8 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   const readersOf = (item: string) => { const id = item.slice(ROUTING_OF.length); return item.startsWith(ROUTING_OF) && !messageById(p, id) ? Object.entries(p.roles[id] ?? {}).flatMap(([d, role]) => (role === 'S' && deviceById(p, d) ? [d] : [])) : []; };
   rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => {
     const readers = x.where === 'routing' ? readersOf(x.item) : [];
-    return finding('reference', `${x.item}/${x.text}`, {
-      item: x.item, level: 'Error', text: x.text + (readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'subscribes' : 'subscribe'} to it.` : ''), where: x.where, devices: readers,
+    return finding('reference', `${x.item}/${x.key ?? x.text}`, {
+      item: x.item, level: 'Error', ...(x.key === undefined ? {} : { evidence: x.key }), text: x.text + (readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'is a receiver' : 'are receivers'} of it.` : ''), where: x.where, devices: readers,
       targets: [{ label: x.item, action: 'Open', screen: x.where, ...addressOf(p, x.where, x.item) }, ...readers.map((d) => ({ label: d, action: 'Open' as const, screen: 'devices' as const, param: d }))],
     });
   }));
@@ -168,7 +177,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     const about = messageById(p, i.messageId);
     const name = about ? messageText(p, about) : i.name;
     return finding(`routing-${i.kind}`, [i.messageId, i.about].filter(Boolean).join('/'), {
-      item: name, level: i.level, text: i.detail, where: 'routing', devices: i.devices,
+      item: name, level: i.level, text: i.detail, evidence: i.evidence, where: 'routing', devices: i.devices,
       targets: [{
         label: byDevice ? `${name} at ${i.about}` : name, action: 'Inspect route', screen: 'routing', param: i.messageId,
         target: i.kind === 'undelivered' ? { receiver: i.about } : i.kind === 'publisher-off-bus' ? { publisher: i.about } : i.kind === 'no-sender' || i.kind === 'no-reach' ? { realization: i.about } : undefined,
@@ -265,8 +274,18 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     return here.flatMap((x, i): Finding[] => {
       const bad = frameProblem(b, x.f);
       if (bad) return [finding('address', x.f.id, { item: x.item, record: x.r.id, level: 'Error', text: x.at + bad, where: 'messages', devices: [], targets: [toFrame(x.r, x.f)] })];
-      const [first] = addressTwins(b, here.slice(0, i), x.f);
-      return first ? [finding('address-reused', x.f.id, { item: x.item, record: x.r.id, level: 'Error', text: `${x.at}${frameAddress(b, x.f)} is already used by ${realizationText(p, first.r)}.`, where: 'messages', devices: [], targets: [x, first].map((y) => toFrame(y.r, y.f)) })] : [];
+      // One that clashes for certain is told before one that only may.
+      const twins = addressTwins(b, here.slice(0, i), x.f);
+      const word = wordOn(b, x.f);
+      const first = twins.find((y) => !beside00(word, wordOn(b, y.f))) ?? twins[0];
+      if (!first) return [];
+      const used = `${x.at}${frameAddress(b, x.f)} is already used by ${realizationText(p, first.r)}`;
+      // Evidence stays what it was before the source of a word was told apart, so that nothing decided about it is opened again.
+      const other = beside00(word, wordOn(b, first.f));
+      const text = other === undefined ? used + whyTwins(word, wordOn(b, first.f))
+        : `${used}, with SDI 00 beside ${other}. 00 can mean all receivers, so a receiver of ${other} may take both. Accept this if 00 is a source of its own here.`;
+      // A warning is accepted for what it says, so that another pair of sources opens it again.
+      return [finding('address-reused', x.f.id, { item: x.item, record: x.r.id, level: other === undefined ? 'Error' : 'Warning', text, evidence: other === undefined ? `${used}.` : text, where: 'messages', devices: [], targets: [x, first].map((y) => toFrame(y.r, y.f)) })];
     });
   });
   for (const x of addressed) {
@@ -411,7 +430,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   rule('Every bus is under its load limit', over.length || !unjudged ? over : false);
   for (const b of loaded) {
     const attached = devicesOn(p, b.name);
-    if (attached.length < 2) findings.push(finding('lone-device', b.name, { item: b.name, level: 'Warning', text: 'Only one device is attached. A link needs at least two.', evidence: attached.map((d) => d.id).sort().join(', '), actual: plural(attached.length, 'device'), expected: '2 or more', where: 'buses', devices: attached.map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] }));
+    if (attached.length < 2) findings.push(finding('lone-device', b.name, { item: b.name, level: 'Warning', text: 'Only one LRU is attached. A link needs at least two.', evidence: attached.map((d) => d.id).sort().join(', '), actual: plural(attached.length, 'LRU'), expected: '2 or more', where: 'buses', devices: attached.map((d) => d.id), targets: [{ label: b.name, action: 'Open', screen: 'buses', param: b.name }] }));
   }
 
   // Connectors

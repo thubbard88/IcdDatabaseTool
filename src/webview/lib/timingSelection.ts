@@ -45,8 +45,8 @@ function whyNot(p: Project, w: Wanted, param: string | undefined): string {
   const signal = w.signal ? signalById(p, w.signal) : undefined;
   if (w.signal && !signal) return `Signal ${w.signal} is not in this project.`;
   const r = w.realization ? p.realizations.find((x) => x.id === w.realization) : undefined;
-  if (w.realization && !r) return `Realization ${w.realization} is not in this project.`;
-  if (r?.example) return `Realization ${r.id} is an example layout, so it is not timed.`;
+  if (w.realization && !r) return `${w.realization} is not on a bus in this project.`;
+  if (r?.example) return `${r.id} is an example layout, so it is not timed.`;
   const holder = r ?? p.realizations.find((x) => x.frames.some((f) => f.id === w.frame));
   const frame = holder?.frames.find((f) => f.id === w.frame);
   if (w.frame && !frame) return `Frame ${w.frame} is not in ${r ? r.id : 'this project'}.`;

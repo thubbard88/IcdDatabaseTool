@@ -44,14 +44,14 @@ export function PortsStep({ base, seen, draft, edit, problems, ready, onSetup }:
   const nested = isFor('add-bus', 'add-lru');
   const setupOf = (x: DeviceOption) => {
     const why = definedElsewhere(base, seen, x.device);
-    return why ? <p className="as-hint">{why}</p> : <div><button type="button" className="btn" onClick={() => onSetup(x.device.id)}>Define ports of {x.device.id}</button></div>;
+    return why ? <p className="as-hint">{why}</p> : <div><button type="button" className="btn" onClick={() => onSetup(x.device.id)}>Open the ports of {x.device.id}</button></div>;
   };
   const ruledOut = (x: DeviceOption) => x.ruledOut.length > 0 && <ul className="as-list">{x.ruledOut.map((y) => <li key={y.wire.port}>{y.why}</li>)}</ul>;
   return (
     <div className="as-body two">
       <div className="as-main">
         <Panel title={`Ports for ${bus}`} note={<span aria-live="polite">{plural(draft.wires.length, 'port')} chosen</span>}>
-          {options.length > 8 && <label className="field" style={{ marginBottom: 12 }}><span>Find a device</span><input type="search" value={text} placeholder="Name, title or ID" onChange={(e) => setText(e.target.value)} /></label>}
+          {options.length > 8 && <label className="field" style={{ marginBottom: 12 }}><span>Find an LRU</span><input type="search" value={text} placeholder="Name, title or ID" onChange={(e) => setText(e.target.value)} /></label>}
           {fit.filter((x) => order.has(x)).map((x) => (
             <fieldset key={x.device.id} className="as-route">
               <legend className="sr-only">{x.device.id}</legend>
@@ -66,11 +66,11 @@ export function PortsStep({ base, seen, draft, edit, problems, ready, onSetup }:
               {x.ruledOut.length > 0 && <details><summary>{plural(x.ruledOut.length, 'port')} ruled out</summary>{ruledOut(x)}</details>}
             </fieldset>
           ))}
-          {!fit.length && <p className="muted">{search ? 'No device with a port that fits matches the search.' : `No device has a free port that fits ${bus}.`}</p>}
-          {fit.length > drawn.length && <p className="as-hint as-gap">{fit.length - drawn.length} more devices have a port that fits. Search for one by name.</p>}
+          {!fit.length && <p className="muted">{search ? 'No LRU with a port that fits matches the search.' : `No LRU has a free port that fits ${bus}.`}</p>}
+          {fit.length > drawn.length && <p className="as-hint as-gap">{fit.length - drawn.length} more LRUs have a port that fits. Search for one by name.</p>}
           {rest.length > 0 && (
             <details className="as-gap" open={!fit.length && !search ? true : undefined}>
-              <summary>{plural(rest.length, 'device')} without a free port that fits</summary>
+              <summary>{plural(rest.length, 'LRU')} without a free port that fits</summary>
               {rest.slice(0, SHOWN).map((x) => (
                 <section key={x.device.id} className="as-route as-gap" aria-label={`Ports of ${x.device.id}`}>
                   <div className="as-route-head"><h3>{x.device.id}</h3><span className="muted">{x.device.title}</span></div>

@@ -33,7 +33,7 @@ const frameOf = (p: Project, name: string) => p.realizations.find((r) => r.messa
 const signal = (p: Project, name: string) => p.signals.find((s) => s.name === name)!;
 
 describe('a file into a project without its records', () => {
-  it('makes devices, messages, frames, layouts and roles', () => {
+  it('makes LRUs, messages, frames, layouts and roles', () => {
     const got = fresh();
     const p = got.project;
     expect(new Set(got.rows.map((r) => r.state))).toEqual(new Set(['new']));
@@ -164,7 +164,7 @@ describe('conflicts', () => {
     expect(settle(p, other, { name: 'rename' }).project.messages.map((m) => [m.id, m.name])).toContainEqual([message(p, 'Vibration').id, 'Shaking']);
     expect(settle(p, other, { name: 'omit' }).project).toBe(p);
   });
-  it('asks before another device takes over as publisher', () => {
+  it('asks before another LRU takes over as publisher', () => {
     const other = classic.replace('Vibration: 8 ENGINE_1', 'Vibration: 8 DISPLAY_1');
     expect(plan(p, other).project).toBe(p);
     expect(settle(p, other, { publisher: 'keep' }).project).toBe(p);

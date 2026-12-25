@@ -147,7 +147,7 @@ describe('the draft', () => {
     type('Name', 'ADC-L', cards[0]); type('Name', 'adc-l', cards[1]);
     press('Continue');
     expect(title()).toBe('Choose the interface and name the LRUs');
-    expect(screen.getAllByText('A device named ADC-L already exists.').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('An LRU named ADC-L already exists.').length).toBeGreaterThan(0);
     type('Name', 'ADC-X', cards[0]); type('Name', 'adc-x', cards[1]); press('Continue');
     expect(screen.getAllByText('LRU 1 is called adc-x too.').length).toBeGreaterThan(0);
   });

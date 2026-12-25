@@ -258,6 +258,11 @@ export function handBack(from: AnyGuide, made: Made): void {
   navigate(to.rules.at.screen, to.rules.at.param);
 }
 
+/** Another project takes the place of this one: a draft that was applied to it is finished, and is not one of the next. */
+export function endApplied(live: Project): void {
+  for (const g of guides.values()) { const s = g.current(); if (s && g.isApplied(s, live)) g.end(); }
+}
+
 /** The project that drafts were started in, which had no folder, has one now. */
 export function placeDrafts(at: Place): void {
   for (const g of guides.values()) { const s = g.current(); if (s && s.opening === at.opening && !s.folder) g.patch({ folder: at.folder }); }

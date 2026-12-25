@@ -46,7 +46,7 @@ export function withFreeIds(base: StoredProject, local: StoredProject, disk: Sto
   const baselines = project.baselines.map((b, i) => {
     if (JSON.stringify(b) === JSON.stringify(local.baselines[i]) || !b.format || !b.snapshot) return local.baselines[i];
     const sum = checksum(b.snapshot);
-    notes.push(`Your release ${b.label}, which is not stored yet, has a new checksum, because a device or bus in it has another ID now.`);
+    notes.push(`Your release ${b.label}, which is not stored yet, has a new checksum, because an LRU or bus in it has another ID now.`);
     return { ...b, checksum: sum, ...(b.id && b.checksum ? { id: b.id.replace(b.checksum.slice(0, 12), sum.slice(0, 12)) } : {}) };
   });
   return { project: { ...project, baselines }, notes };

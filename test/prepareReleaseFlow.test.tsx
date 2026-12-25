@@ -131,17 +131,18 @@ describe('a release, step by step', () => {
     expect(screen.getByRole('table', { name: 'Results' }).textContent).toContain('simulation/icd-simulation-lru-FCC-A.jsonWritten');
   });
 
-  it('writes no file while the release cannot be stored', async () => {
+  it('is not released, and writes no file, while it cannot be stored', async () => {
     const { disk } = hosted(releasable(), { refuse: ['The folder is read-only.'] });
     await open();
     toReview();
     press('Choose a folder');
     await screen.findByText(/^\/out/);
     press('Release 2.4 and save');
-    await screen.findByText(/It could not be saved\. The folder is read-only\./);
-    expect(title()).toBe('2.4 is not stored yet');
-    expect(disk.size).toBe(0);
-    press('Save again');
+    await screen.findByText('Nothing was released. The folder is read-only.', { selector: '.callout' });
+    expect(title()).toBe('Review and release');
+    expect(now.project.baselines.map((b) => b.label)).not.toContain('2.4');
+    expect([now.dirty, disk.size]).toEqual([false, 0]);
+    press('Release 2.4 and save');
     await waitFor(() => expect(title()).toBe('2.4 is released'));
     await waitFor(() => expect(disk.size).toBeGreaterThan(3));
   });

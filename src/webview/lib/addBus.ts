@@ -213,7 +213,7 @@ export function connected(p: Project, d: BusDraft): Connected {
 export function looseEnds({ bus, ends }: Connected): string[] {
   if (!bus) return [];
   const n = new Set(ends.map((e) => e.device)).size;
-  if (n < 2) return [n ? `Only ${ends[0].device} is connected. A link needs at least two devices.` : 'Nothing is connected. A link needs at least two devices.'];
+  if (n < 2) return [n ? `Only ${ends[0].device} is connected. A link needs at least two LRUs.` : 'Nothing is connected. A link needs at least two LRUs.'];
   const silent = ends.filter((e) => directionOf(e) === undefined).map(portLabel);
   return [
     ...(ends.some(sends) ? [] : ['Every connected port can only receive, so nothing can be sent.']),

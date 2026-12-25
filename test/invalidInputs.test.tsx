@@ -243,7 +243,7 @@ describe('forms', () => {
     expect(samplingMethods(p).at(-1)).toMatchObject({ id: 'test', label: 'Other name', delay: { worst: 1 } });
     expect(result(p).status).toBe('bounded');
   });
-  it('Timing, Devices and a link to the path say what is invalid', () => {
+  it('Timing, LRUs and a link to the path say what is invalid', () => {
     const p = alone({ jitterMs: -10 });
     show(p, <Timing />);
     expect(screen.getByText(/^Not timed: .*Invalid input: the jitter of R-CAS-F1 is −10 ms/)).toBeTruthy();

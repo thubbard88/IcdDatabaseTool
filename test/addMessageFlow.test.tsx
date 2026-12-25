@@ -70,7 +70,7 @@ describe('from start to end', () => {
     expect(parseHash(window.location.hash)).toMatchObject({ screen: 'messages', param: m.id, target: { realization: r.id, frame: r.frames[1].id } });
     expect(messageGuide.current()).toBeUndefined();
   });
-  it('starts from Messages and from a device on Routing, and goes back there', () => {
+  it('starts from Messages and from an LRU on Routing, and goes back there', () => {
     open(hardware(), ['messages', 'ICD-MSG-0143']);
     press('Add message');
     expect(title()).toBe('Name the message and choose its signals');
@@ -169,8 +169,8 @@ describe('what is missing', () => {
     fromBus(hardware());
     content(); next(); lrus(['FCC-A']);
     type('Short name of the LRU', 'HMU-1'); press('Add as receiver');
-    const define = () => fireEvent.click(within(screen.getByRole('region', { name: 'Route to HMU-1' })).getByRole('button', { name: /^(Quick add|Define) HMU-1/ }));
-    const reviewed = () => screen.queryByRole('checkbox', { name: 'I have reviewed what this does to every installation' });
+    const define = () => fireEvent.click(within(screen.getByRole('region', { name: 'Route to HMU-1' })).getByRole('button', { name: /^(Quick add|Open the ports of) HMU-1/ }));
+    const reviewed = () => screen.queryByRole('checkbox', { name: 'I have reviewed what this does to every LRU of this type' });
     define();
     type('What it is', 'Heater monitor'); type('LRU type', '+'); type('Type name', 'Heater monitor unit');
     press('Add port'); type('ID of port 1', 'CAN X'); press('Stage and return');

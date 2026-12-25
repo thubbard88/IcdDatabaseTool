@@ -157,7 +157,7 @@ describe('IDs are never reused', () => {
 
 describe('what can become of an empty realization', () => {
   it('says when auto-assign would leave it empty, and what else filling it redoes', () => {
-    expect(fillNote(clean(), RATES, 'A429-TX3')).toMatchObject({ fills: false, text: expect.stringMatching(/would not use A429-TX3 for AirData_Rates: it picks CAN-A\. The realization would stay empty\.$/) });
+    expect(fillNote(clean(), RATES, 'A429-TX3')).toMatchObject({ fills: false, text: expect.stringMatching(/would not use A429-TX3 for AirData_Rates: it picks CAN-A\. The word on A429-TX3 would stay empty\.$/) });
     const p = remove(clean(), A429);
     expect(fillNote(p, AIR, 'A429-TX3')).toMatchObject({ fills: true, text: expect.stringMatching(/That also redoes ICD-PHY-0301 on CAN-A\.$/) });
   });
@@ -182,9 +182,9 @@ describe('on the Messages screen', () => {
   it('names what goes, does nothing when refused, and gives the focus back', () => {
     open(AIR);
     fireEvent.click(button('A429-TX3'));
-    const ask = button('Remove realization');
+    const ask = button(/^Take off A429-TX3 \(\d+ words\)$/);
     fireEvent.click(ask);
-    const box = screen.getByRole('alertdialog', { name: 'Remove AirData_Status from A429-TX3?' });
+    const box = screen.getByRole('alertdialog', { name: 'Take AirData_Status off A429-TX3?' });
     expect(box.textContent).toContain('EICAS will no longer receive AirData_Status.');
     expect(box.textContent).toContain(`label 213 (${A429}-F4, 0213)`);
     expect(document.activeElement).toBe(within(box).getByRole('button', { name: 'Keep it' }));
@@ -198,7 +198,7 @@ describe('on the Messages screen', () => {
     open(AIR);
     const before = store.project;
     fireEvent.click(button('A429-TX3'));
-    fireEvent.click(button('Remove realization'));
+    fireEvent.click(button(/^Take off A429-TX3 \(\d+ words\)$/));
     fireEvent.click(button('Confirm removal'));
     expect(real(store.project, A429)).toBeUndefined();
     expect(store.edits).toBe(1);
@@ -214,10 +214,10 @@ describe('on the Messages screen', () => {
     open(AIR);
     expect(screen.queryByRole('button', { name: /^Remove frame/ })).toBeNull();
     fireEvent.click(button('A429-TX3'));
-    fireEvent.click(button('Remove frame 205'));
+    fireEvent.click(button('Remove word 205'));
     const box = screen.getByRole('alertdialog', { name: 'Remove label 205 from AirData_Status on A429-TX3?' });
     expect(box.textContent).toContain('EICAS will no longer receive [Mach].');
-    fireEvent.click(within(box).getByRole('button', { name: 'Remove frame' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'Remove word' }));
     expect(real(store.project, A429)!.frames).toHaveLength(3);
     expect(store.edits).toBe(1);
     expect(button('A429-TX3').getAttribute('aria-pressed')).toBe('true');
@@ -227,7 +227,7 @@ describe('on the Messages screen', () => {
 
   it('says in Add realization that this one cannot be filled', () => {
     open(RATES);
-    fireEvent.click(button('Add realization'));
+    fireEvent.click(button('Put on a bus'));
     expect(screen.getByText(/Only auto-assign can give it one, and it would not use A429-TX3/)).toBeTruthy();
   });
 });

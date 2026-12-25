@@ -137,16 +137,18 @@ describe('an interface has an address', () => {
   });
 });
 
-describe('edits of shared records on Devices', () => {
+describe('edits of shared records on LRUs', () => {
   it('release an interface with its definitions, and make a new revision', () => {
     const s = threeAdcs({ released: false });
     open(project(s.d), undefined, { interface: s.d.interfaces[0].id });
-    edited(() => {
-      press('Release 1.2');
-      const by = screen.getByLabelText('Released by') as HTMLInputElement;
-      if (!by.readOnly) set('Released by', 'A. Reviewer');
-      fireEvent.submit(by.closest('form')!);
-    }, () => expect([now.view.design.definitions[0], now.view.design.interfaces[0]].map((x) => x.revisions[0].state)).toEqual(['released', 'released']));
+    press('Release 1.2');
+    const by = screen.getByLabelText('Released by') as HTMLInputElement;
+    if (!by.readOnly) set('Released by', 'A. Reviewer');
+    fireEvent.submit(by.closest('form')!);
+    expect([now.view.design.definitions[0], now.view.design.interfaces[0]].map((x) => x.revisions[0].state)).toEqual(['released', 'released']);
+    // Saved, and no edit.
+    expect([now.store.edits, now.store.dirty]).toEqual([0, false]);
+    expect(screen.getByText(/^Released ADC-500 air data 1\.2 and AirData_Status 1\.2, and saved\.$|^Released AirData_Status 1\.2 and ADC-500 air data 1\.2, and saved\.$/)).toBeTruthy();
     cleanup();
     open(project(threeAdcs().d), undefined, { interface: s.d.interfaces[0].id });
     edited(() => { press('New revision from 1.2'); press('Make revision'); }, () => expect(now.view.design.interfaces[0].revisions.map((r) => r.label)).toEqual(['1.2', '1.3']));

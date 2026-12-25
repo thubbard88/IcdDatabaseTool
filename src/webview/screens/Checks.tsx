@@ -9,7 +9,7 @@ import { DeliveriesPanel } from '../components/review/DeliveriesPanel';
 import { StudioTabs } from '../components/StudioTabs';
 import { Chip, Columns, Page, PageHead, Panel } from '../components/ui';
 import { assumptions, type Finding, type FindingTarget } from '../lib/checks';
-import { acceptWarning, reportCsv, screenLabel, sortFindings, tally, withdrawDecision } from '../lib/dispositions';
+import { acceptWarning, reportCsv, sortFindings, tally, withdrawDecision } from '../lib/dispositions';
 import { commonTarget, messagesOf, nextAfter, outcomeOf, useReview, type Filter, type Outcome } from '../lib/review';
 import { Go } from '../lib/router';
 import { messageById, plural } from '../lib/routing';
@@ -18,6 +18,7 @@ import type { Project } from '../model/types';
 import type { Analysis, Results } from '../lib/analyst';
 import { checksOf } from '../lib/shared';
 import { leaving } from '../lib/openEdits';
+import { screenLabel } from '../lib/screens';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
 import { calledWithSource } from '../lib/sources';
@@ -43,7 +44,7 @@ function outcomeText({ kind, finding, missing, caseFixed }: Outcome, item: strin
   if (kind === 'removed') return `${item} is no longer reported, because its record was removed. ${gone}`;
   if (kind === 'accepted') return `${item} is accepted with a reason, so it is not in the open list.`;
   const fixed = caseFixed ? ` ${label ?? 'The place you opened'} is no longer part of it.` : '';
-  return `Reviewed, still open: ${item}.${fixed}${gone ? ` ${gone}` : ''}${listed ? '' : ` The list is filtered and does not show it. It is ${finding!.level === 'Error' ? 'an error' : finding!.level === 'Warning' ? 'a warning' : 'a note'}.`}`;
+  return `Looked at, still open: ${item}.${fixed}${gone ? ` ${gone}` : ''}${listed ? '' : ` The list is filtered and does not show it. It is ${finding!.level === 'Error' ? 'an error' : finding!.level === 'Warning' ? 'a warning' : 'a note'}.`}`;
 }
 
 const TITLE = { title: 'Checks', lede: 'Every rule, run across the whole project after each edit. Errors block a release; warnings need a fix or a written reason.' };

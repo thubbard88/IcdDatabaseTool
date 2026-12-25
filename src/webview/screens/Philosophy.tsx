@@ -3,6 +3,7 @@ import { Page, PageHead, Panel } from '../components/ui';
 import { SharedDrawing } from '../components/SharedDrawing';
 import { AROUND, followable, GAPS, LAYERS, linesFor, SHARED } from '../lib/philosophy';
 import { Go } from '../lib/router';
+import { screenLabel } from '../lib/screens';
 import { useProject } from '../model/store';
 import './philosophy.css';
 
@@ -26,7 +27,7 @@ export function Philosophy() {
             <p className="phil-question">{l.question}</p>
             <p className="secondary">{l.text}</p>
             {l.today && <p className="callout"><strong>In the workbench today.</strong> {l.today}</p>}
-            <p className="phil-links">{l.screens.map((s) => <Go key={s.screen} to={s.screen}>{s.label}</Go>)}</p>
+            <p className="phil-links">{l.screens.map((id) => <Go key={id} to={id}>{screenLabel(id)}</Go>)}</p>
           </li>
         ))}
       </ol>
@@ -69,7 +70,7 @@ export function Philosophy() {
                 <tr key={g.between}>
                   <th scope="row">{g.between}</th>
                   <td>{g.means}</td>
-                  <td className="phil-links">{g.look.length ? g.look.map((s) => <Go key={s.screen} to={s.screen}>{s.label}</Go>) : <span className="muted">Outside the workbench</span>}</td>
+                  <td className="phil-links">{g.look.length ? g.look.map((id) => <Go key={id} to={id}>{screenLabel(id)}</Go>) : <span className="muted">Outside the workbench</span>}</td>
                 </tr>
               ))}
             </tbody>

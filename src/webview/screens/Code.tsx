@@ -35,7 +35,7 @@ const USES: [name: string, holds: ReactNode][] = [
   ['language', <><span className="mono">c</span> or <span className="mono">cpp</span></>],
   ['includes', <>A list of the shared payload headers that the structs come from. Empty unless they are chosen above</>],
   ['enums', <>A list. Each has <span className="mono">name, values, payload</span>, each value with <span className="mono">name</span> and <span className="mono">value</span>. <span className="mono">payload</span> is the shared enumeration, or empty</>],
-  ['messages', <>A list. Each has <span className="mono">name, icd_id, id, rate_hz, bytes, fields, payload</span>. The last is the shared struct with these fields, or empty</>],
+  ['messages', <>A list. Each has <span className="mono">name, icd_id, id, rate_hz, bytes, fields, payload</span>. <span className="mono">payload</span> is the shared struct with these fields, or empty. <span className="mono">shares</span> has a sentence for each other word that only the SDI tells from this one</>],
   ['fields', <>A list in each message. Each has <span className="mono">name, type, unit, start_bit, bit_length, scale, offset, note</span></>],
   ['analog', <>A list of messages on an analog link. Each has <span className="mono">name, icd_id, fields, ends</span></>],
   ['ends', <>A list in each analog message, one for each converter. Each has <span className="mono">name, icd_id, device, kind, is_input, raw, bits, code_min, code_max, scale, offset, unit, invalid_below, invalid_above, in_range, limit_min, limit_max</span></>],
@@ -128,7 +128,7 @@ export function Code({ param, target }: ScreenProps) {
   const copy = () => {
     const no = () => say('Copy is blocked here. Select the header text instead.', true);
     try {
-      navigator.clipboard.writeText(output).then(() => say((ready ? 'Header copied.' : 'Draft copied. It is marked as not for integration.')), no);
+      navigator.clipboard.writeText(output).then(() => say((ready ? 'Header copied.' : 'Incomplete copy made. It is marked as not for integration.')), no);
     } catch {
       no();
     }
@@ -151,8 +151,8 @@ export function Code({ param, target }: ScreenProps) {
 
       <section className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 36px' }}>
         <div className="stack" style={{ gap: 6 }}>
-          <div style={controlLabel}>Bus or link</div>
-          <PickOne label="Bus or link" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); showRecord(v); setLost(undefined); say(''); }} />
+          <div style={controlLabel}>Bus</div>
+          <PickOne label="Bus" options={buses.map((b) => b.name)} value={bus} onChange={(v) => { setBus(v); showRecord(v); setLost(undefined); say(''); }} />
         </div>
         <div className="stack" style={{ gap: 6 }}>
           <div style={controlLabel}>Language</div>
@@ -219,7 +219,7 @@ export function Code({ param, target }: ScreenProps) {
           </Panel>
         </div>
         <div style={{ flex: '1 1 480px', minWidth: 0 }}>
-          <Panel title="Generated header" actions={<UntilChecked><button type="button" className={ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{ready ? 'Copy header' : 'Copy incomplete draft'}</button></UntilChecked>}>
+          <Panel title="Generated header" actions={<UntilChecked><button type="button" className={ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{ready ? 'Copy header' : 'Copy incomplete header'}</button></UntilChecked>}>
             {parts.length ? (
               <div style={{ marginBottom: 8 }}>
                 <PickOne label="File" options={[headerFileName(bus, lang), ...parts.map((h) => h.file)]} value={part?.file ?? headerFileName(bus, lang)} onChange={(v) => { setFile(v); say(''); }} />

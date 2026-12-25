@@ -10,7 +10,7 @@ import { carrierBuses, list, plural, publishersOf, roleOf, subscribersOf } from 
  * allowed before any hardware can carry it, and it never wires anything.
  */
 
-export const ROLES: { value: Role; label: string }[] = [{ value: '', label: 'None' }, { value: 'P', label: 'Publish' }, { value: 'S', label: 'Subscribe' }];
+export const ROLES: { value: Role; label: string }[] = [{ value: '', label: 'None' }, { value: 'P', label: 'Publish' }, { value: 'S', label: 'Receive' }];
 export const roleLabel = (role: Role) => ROLES.find((r) => r.value === role)!.label;
 
 export type { RoleCellId };
@@ -33,11 +33,11 @@ export function consequences(p: Project, { messageId, device }: RoleCellId, role
   if (was === 'P') {
     const buses = carrierBuses(p, messageId, device);
     out.push(`${device} no longer publishes ${m.name}${buses.length ? ` on ${list(buses)}` : ''}.`);
-    if (!others.length) out.push(`It is the only publisher. ${m.name} then has none, and ${subscribers.length ? `${list(subscribers)} ${subscribers.length === 1 ? 'receives' : 'receive'} nothing.` : 'nobody subscribes to it either.'}`);
+    if (!others.length) out.push(`It is the only publisher. ${m.name} then has none, and ${subscribers.length ? `${list(subscribers)} ${subscribers.length === 1 ? 'receives' : 'receive'} nothing.` : 'it has no receiver either.'}`);
   }
   if (was === 'S') {
     const buses = carrierBuses(p, messageId, device);
-    out.push(buses.length ? `${device} no longer receives ${m.name}, which reaches it on ${list(buses)}.` : `${device} no longer subscribes to ${m.name}. Nothing delivers it yet.`);
+    out.push(buses.length ? `${device} no longer receives ${m.name}, which reaches it on ${list(buses)}.` : `${device} is no longer a receiver of ${m.name}. Nothing delivers it yet.`);
   }
   if (!out.length) return out;
   // The role is set on the project itself: a copy to calculate with is not to be edited.
@@ -84,7 +84,7 @@ export function setRoles(p: Project, cells: RoleCellId[], role: Role, refused: (
     const pubs = devicesWith(p, m.id, 'P').map((d) => d.id);
     if (before === 'P' && pubs.length === 1) return { ...row, why: 'It is the only publisher of this message. Change it by itself.' };
     if (role === 'P' && pubs.length) return { ...row, why: `${list(pubs)} ${pubs.length === 1 ? 'publishes' : 'publish'} this message already. A message needs exactly one publisher.` };
-    if (role === 'P' && publishing.get(m.id)! > 1) return { ...row, why: `${plural(publishing.get(m.id)!, 'device')} would publish this message. Select one.` };
+    if (role === 'P' && publishing.get(m.id)! > 1) return { ...row, why: `${plural(publishing.get(m.id)!, 'LRU')} would publish this message. Select one.` };
     return refused[i] === undefined ? row : { ...row, why: refused[i] };
   });
   // Several publishers can be reduced to one, but not to none at once.

@@ -1,0 +1,38 @@
+import type { Act } from '../../storage/messages';
+import type { Project } from '../model/types';
+import { editRecords } from './editRecords';
+import { allRevisions, type AnyRevision } from './instances/edit';
+import { withMarks } from './people';
+import { canonical } from './sha256';
+
+/* A commit and a release, of the project or of revisions, are stored at once, with the edits that are there, and are no edit themselves: Undo and Discard changes do not reach them. */
+
+/** "Nothing was committed." */
+export const NOT_DONE: Record<Act, string> = { commit: 'Nothing was committed.', release: 'Nothing was released.', revision: 'Nothing was released.' };
+export const UNSURE: Record<Act, string> = { commit: 'It is not known whether the commit was stored.', release: 'It is not known whether the release was stored.', revision: 'It is not known whether the release was stored.' };
+/** Where to look for one that may have been stored. */
+export const LOOK_IN: Record<Act, string> = { commit: 'history', release: 'list of baselines', revision: 'list of revisions' };
+
+/** Whether the message being written went with a commit that is stored since. One typed after it is for the next. */
+const isUsed = (stored: Project, edited: Project) => stored.history.length > edited.history.length && edited.commitDraft.trim() === stored.history[0].message;
+/** Edits without such a message. It would be taken for an edit, or for a conflict with one's own commit. */
+export const withoutUsed = (stored: Project, edited: Project): Project => (isUsed(stored, edited) ? { ...edited, commitDraft: stored.commitDraft } : edited);
+
+/**
+ * The edited project with every revision that is released in `stored` as it is there. A release is not taken back, and
+ * what it holds is not changed: the store refuses such an edit while the release is being stored, see `releasingChange`.
+ */
+function withReleases(stored: Project, edited: Project): Project {
+  if (!stored.records || !edited.records) return edited;
+  const final = new Map<string, AnyRevision>(allRevisions(stored.records).filter((r) => r.state === 'released').map((r) => [r.id, r]));
+  const behind = (r: AnyRevision) => final.has(r.id) && canonical(final.get(r.id)) !== canonical(r);
+  if (!allRevisions(edited.records).some(behind)) return edited;
+  const as = <T extends { revisions: AnyRevision[] }>(owners: T[]) => owners.map((x) => ({ ...x, revisions: x.revisions.map((r) => (behind(r) ? final.get(r.id)! : r)) }));
+  return editRecords(edited, (d) => ({ design: { ...d, definitions: as(d.definitions) as typeof d.definitions, interfaces: as(d.interfaces) as typeof d.interfaces }, problems: [], notes: [] })).project;
+}
+
+/** An edited project that was made without knowing of a commit or a release, with what is stored now under it. The edits stay edits. */
+export function onTopOf(stored: Project, edited: Project): Project {
+  const { committed, history, baselines, baseline, baselineLabel, nextRelease } = stored;
+  return withMarks({ ...withReleases(stored, withoutUsed(stored, edited)), committed, history, baselines, baseline, baselineLabel, nextRelease }, stored.lastChanged);
+}

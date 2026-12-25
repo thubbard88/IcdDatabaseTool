@@ -179,7 +179,7 @@ function roleRow(t: Turn, message: string, row: Design['roles'][string]): Design
   for (const [d, role] of Object.entries(row)) {
     const key = t.deviceRef(d);
     if (key !== d) same = false;
-    if (out.has(key) && out.get(key) !== role) throw new TwoFormsError(`The routing of ${message} gives ${d} two different roles, once under its name and once under its ID ${key}. This comes from combining a folder from before devices had IDs with one from after. Keep one of the two in routing.json.`);
+    if (out.has(key) && out.get(key) !== role) throw new TwoFormsError(`The routing of ${message} gives ${d} two different roles, once under its name and once under its ID ${key}. This comes from combining a folder from before LRUs had IDs with one from after. Keep one of the two in routing.json.`);
     out.set(key, role);
   }
   return same ? row : Object.fromEntries(out);

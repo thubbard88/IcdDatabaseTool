@@ -19,7 +19,7 @@ import { DELIVERY_VERDICT, worstVerdict, type Verdict } from './verdict';
 /**
  * The draft behind Messages, Add message: a logical message, and
  * the frames that carry it on each bus. The logical message can be applied
- * without them. It is then a logical draft, and is called one: only what every
+ * without them. It is then without a frame yet, and is called that: only what every
  * receiver gets is a complete mapping.
  */
 
@@ -176,7 +176,7 @@ export function mappingOf(p: Project, messageId: string): Mapping {
   const carried = deliveries.filter(isCarried).length;
   return { state: !carried ? 'logical' : carried < deliveries.length ? 'partial' : 'complete', deliveries, carried, verdict: worstVerdict(deliveries.map((x) => DELIVERY_VERDICT[x.state])) };
 }
-export const mappingText = (m: Mapping) => (m.state === 'complete' ? 'Mapping complete' : m.state === 'partial' ? 'Mapping incomplete' : 'Logical draft');
+export const mappingText = (m: Mapping) => (m.state === 'complete' ? 'Mapping complete' : m.state === 'partial' ? 'Mapping incomplete' : 'Without a frame yet');
 
 // ---------------------------------------------------------------------------
 // Review

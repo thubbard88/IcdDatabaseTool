@@ -116,7 +116,7 @@ describe('bus settings', () => {
   it.each(protocolNames().filter((x) => valueOf(defaultsOf(x))))('shows a hint beside Draft and every setting of a %s bus', (protocol) => {
     const { p, bus } = withTraffic(protocol);
     render(<ProjectProvider initial={p}><Buses param={bus} /></ProjectProvider>);
-    for (const label of ['Draft', 'Bus loading', ...busByName(p, bus)!.settings.map(([l]) => l)]) expect(screen.getByRole('button', { name: `About ${label}` })).toBeTruthy();
+    for (const label of ['Provisional', 'Bus loading', ...busByName(p, bus)!.settings.map(([l]) => l)]) expect(screen.getByRole('button', { name: `About ${label}` })).toBeTruthy();
   });
 });
 
@@ -160,7 +160,7 @@ describe('the limit under the load bar', () => {
 });
 
 describe('the hint button', () => {
-  const button = () => screen.getByRole('button', { name: 'About Draft' });
+  const button = () => screen.getByRole('button', { name: 'About Provisional' });
   const text = () => document.getElementById(button().getAttribute('aria-describedby')!)!;
 
   it('describes its button before it is opened', () => {
@@ -201,7 +201,7 @@ describe('the hint button', () => {
 
   it('leaves the setting it is about alone', () => {
     render(<ProjectProvider initial={sampleProject()}><Buses param="CAN-A" /></ProjectProvider>);
-    const box = screen.getByRole('checkbox', { name: 'Draft' }) as HTMLInputElement;
+    const box = screen.getByRole('checkbox', { name: 'Provisional' }) as HTMLInputElement;
     fireEvent.click(button());
     expect(box.checked).toBe(false);
     expect(within(box.closest('label')!).queryByRole('button')).toBeNull();

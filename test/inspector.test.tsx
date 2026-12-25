@@ -226,7 +226,7 @@ describe('Back and Forward', () => {
     expect(address().target).toMatchObject({ signal: CAS, frame: CAN });
   });
 
-  it('come back from a device to the selected signal', () => {
+  it('come back from an LRU to the selected signal', () => {
     open();
     pick(CAS);
     fireEvent.click(shown().getByRole('link', { name: 'ADC-1' }));
@@ -245,7 +245,7 @@ describe('Back and Forward', () => {
     expect(title()).toBe('[Mach]');
   });
 
-  it('find a device by what it is, also when its name has changed hands', () => {
+  it('find an LRU by what it is, also when its name has changed hands', () => {
     open();
     act(() => navigate('devices', 'ADC-1'));
     act(() => navigate('signals'));

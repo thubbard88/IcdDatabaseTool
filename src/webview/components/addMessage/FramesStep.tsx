@@ -25,7 +25,7 @@ export function FramesStep({ draft, edit, problems, check, mapped, live, tries }
   const open = check.routes.filter((r) => !r.chosen.length).map((r) => r.receiver);
   return (
     <div className="as-main">
-      {!check.buses.length && <Panel title="No bus is chosen"><p style={{ fontSize: 13 }}>No receiver has a route, so there is nothing to lay out. The message can be applied as a logical draft: its signals and roles, without a frame.</p></Panel>}
+      {!check.buses.length && <Panel title="No bus is chosen"><p style={{ fontSize: 13 }}>No receiver has a route, so there is nothing to lay out. The message can be applied without a frame yet: its signals and roles.</p></Panel>}
       {check.buses.length > 0 && open.length > 0 && <p className="callout warn">{list(open)} {open.length === 1 ? 'has' : 'have'} no route. What is laid out here does not reach {open.length === 1 ? 'it' : 'them'}.</p>}
       {check.buses.map((bus) => draft.plans[bus] && (
         <BusPlan key={bus} bus={busByName(check.project, bus)!} project={check.project} messageId={draft.id} plan={draft.plans[bus]} made={mapped.frames.filter((f) => f.bus === bus)} problems={live} shown={problems} tries={tries}

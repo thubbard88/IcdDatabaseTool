@@ -24,7 +24,7 @@ export function BudgetTab({ result: r, terms, onTerms, trying, onRates }: { resu
   const edit = (i: BudgetInput, label = i.edit.label) => <Go to={i.edit.to} param={i.edit.param} target={{ ...i.edit.target, ...review }}>{label}</Go>;
 
   return (
-    <Panel title="End-to-end latency" note={r.limitMs === undefined ? 'No end-to-end limit' : `End-to-end limit ${r.limitMs} ms`}>
+    <Panel title="End-to-end delay" note={r.limitMs === undefined ? 'No end-to-end limit' : `End-to-end limit ${r.limitMs} ms`}>
       <div className="tl-lab">
         {trying && <p className="callout tl-note">Other rates are being tried. This tab shows the design as it is. <button type="button" className="btn" onClick={onRates}>Compare in Rate optimization</button></p>}
         {missing.length > 0 && (

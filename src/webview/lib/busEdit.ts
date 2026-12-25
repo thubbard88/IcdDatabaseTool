@@ -72,8 +72,8 @@ export const setBusDraft = (p: Project, busName: string, draft: boolean): Projec
 /** Why a port cannot be added, or undefined when it can. */
 export function portProblem(p: Project, device: string, port: string, busName?: string, role?: Port['role']): string | undefined {
   const d = p.devices.find((x) => x.id === device);
-  if (!d) return 'Choose a device.';
-  if (!port.trim()) return 'Name the port on the device, for example CAN2.';
+  if (!d) return 'Choose an LRU.';
+  if (!port.trim()) return 'Name the port on the LRU, for example CAN2.';
   if (d.ports.some((x) => x.bus !== '' && x.name.toLowerCase() === port.trim().toLowerCase())) return `${device} already has a port named ${port.trim()}.`;
   const bus = p.buses.find((b) => b.name === busName);
   const other = bus && role === 'Transmitter' ? transmittersOn(p, bus)[0] : undefined;
@@ -142,7 +142,7 @@ export function busInUse(p: Project, busName: string): string[] {
   const attached = p.devices.filter((d) => d.ports.some((x) => x.bus === busName)).length;
   const pins = p.connectors.filter((c) => Object.values(c.pins).some((pin) => pin[1] === busName)).length;
   if (carried) out.push(`${carried} ${carried === 1 ? 'message is' : 'messages are'} assigned to it`);
-  if (attached) out.push(`${attached} ${attached === 1 ? 'device is' : 'devices are'} attached`);
+  if (attached) out.push(`${attached} ${attached === 1 ? 'LRU is' : 'LRUs are'} attached`);
   if (pins) out.push(`${pins} ${pins === 1 ? 'connector has' : 'connectors have'} pins on it`);
   return out;
 }

@@ -50,22 +50,22 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); delete (Element.prototype as Partial<Element>).scrollIntoView; });
 
-describe('Devices', () => {
-  it('shows a device beside the catalogue, which Back brings back as it was', () => {
+describe('LRUs', () => {
+  it('shows an LRU beside the catalogue, which Back brings back as it was', () => {
     open('devices');
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'air data' } });
     fireEvent.click(row(uid('ADC-1')).querySelectorAll('td')[0]);
     expect(title()).toBe('ADC-1');
     expect(address()).toEqual({ screen: 'devices', param: undefined, target: { device: uid('ADC-1') } });
     expect(shown().getByRole('list', { name: 'Published' }).textContent).toContain('AirData_Status on CAN-A and A429-TX3');
-    fireEvent.click(shown().getByRole('link', { name: 'Open the device page' }));
+    fireEvent.click(shown().getByRole('link', { name: 'Open the LRU page' }));
     expect(title()).toBeUndefined();
     press('Go back');
     expect(title()).toBe('ADC-1');
     expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('air data');
   });
 
-  it('stays on the device through a rename, and says when it is deleted', () => {
+  it('stays on the LRU through a rename, and says when it is deleted', () => {
     open('devices', undefined, { device: 'ADC-1' });
     const id = uid('ADC-1');
     act(() => store.update((p) => rename(rename(p, 'devices', 'ADC-1', 'OLD-ADC'), 'devices', 'FCC-B', 'ADC-1')));
@@ -113,7 +113,7 @@ describe('Routing', () => {
   const cell = (name: RegExp) => within(screen.getByRole('grid')).getByRole('button', { name });
   it('keeps the chosen cell in the address, and changes nothing', () => {
     open('routing');
-    fireEvent.click(cell(/^FCC-A subscribes AirData_Status/));
+    fireEvent.click(cell(/^FCC-A is a receiver of AirData_Status/));
     expect(title()).toBe('AirData_Status at FCC-A');
     expect(address()).toEqual({ screen: 'routing', param: undefined, target: { message: AIR, device: 'FCC-A' } });
     fireEvent.click(cell(/^DCU no role AirData_Status/));
@@ -125,18 +125,18 @@ describe('Routing', () => {
   });
   it('comes back to the cell, the filters and Review', () => {
     open('routing');
-    fireEvent.change(screen.getByLabelText('Bus or link'), { target: { value: 'CAN-A' } });
+    fireEvent.change(screen.getByLabelText('Bus'), { target: { value: 'CAN-A' } });
     press('Edit');
-    fireEvent.click(cell(/^FCC-A subscribes AirData_Status/));
+    fireEvent.click(cell(/^FCC-A is a receiver of AirData_Status/));
     fireEvent.click(shown().getByRole('link', { name: 'Ports of FCC-A' }));
     press('Go back');
     expect(title()).toBe('AirData_Status at FCC-A');
-    expect((screen.getByLabelText('Bus or link') as HTMLSelectElement).value).toBe('CAN-A');
-    expect(screen.getByRole('button', { name: 'Review' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText('Bus') as HTMLSelectElement).value).toBe('CAN-A');
+    expect(screen.getByRole('button', { name: 'View' }).getAttribute('aria-pressed')).toBe('true');
   });
   it('gives the focus back to the cell on Escape in the panel, and lets go of it on Escape in the matrix', () => {
     open('routing', AIR, { receiver: 'FCC-A' });
-    const at = cell(/^FCC-A subscribes AirData_Status/);
+    const at = cell(/^FCC-A is a receiver of AirData_Status/);
     act(() => document.querySelector<HTMLElement>('.inspector h2')!.focus());
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(document.activeElement).toBe(at);
@@ -148,13 +148,13 @@ describe('Routing', () => {
   });
   it('gives the focus to the cell a link names, also when it is the one chosen', () => {
     open('routing');
-    const at = cell(/^FCC-A subscribes AirData_Status/);
+    const at = cell(/^FCC-A is a receiver of AirData_Status/);
     fireEvent.click(at);
     act(() => screen.getByLabelText('Search messages').focus());
     act(() => navigate('routing', AIR, { receiver: 'FCC-A' }));
     expect(document.activeElement).toBe(at);
   });
-  it('starts a message from the device of the chosen cell, also after a rename', () => {
+  it('starts a message from the LRU of the chosen cell, also after a rename', () => {
     open('routing');
     fireEvent.click(cell(/^ADC-1 publishes AirData_Status/));
     act(() => store.update((p) => rename(p, 'devices', 'ADC-1', 'ADC-X')));
@@ -167,18 +167,18 @@ describe('Routing', () => {
   it('works out one route for a cell that is chosen, and not the matrix again', () => {
     open('routing');
     vi.mocked(evaluateRoute).mockClear();
-    fireEvent.click(cell(/^FCC-A subscribes AirData_Status/));
+    fireEvent.click(cell(/^FCC-A is a receiver of AirData_Status/));
     expect(vi.mocked(evaluateRoute).mock.calls.length).toBeLessThanOrEqual(1);
   });
   it('runs the checks of a large project once, and only after a pause', async () => {
     open('routing', undefined, undefined, largeProject(60));
     const first = (name: RegExp) => within(screen.getByRole('grid')).getAllByRole('button', { name })[0];
     vi.mocked(runChecks).mockClear();
-    for (const name of [/^FCC-A subscribes ADC-1\.AirData_Status/, /^FCC-B subscribes ADC-1\.AirData_Status/, /^DCU no role ADC-1\.AirData_Status/]) fireEvent.click(first(name));
+    for (const name of [/^FCC-A is a receiver of ADC-1\.AirData_Status/, /^FCC-B is a receiver of ADC-1\.AirData_Status/, /^DCU no role ADC-1\.AirData_Status/]) fireEvent.click(first(name));
     expect(shown().getByText('Checking…')).toBeTruthy();
     expect(runChecks).not.toHaveBeenCalled();
     await waitFor(() => expect(shown().queryByText('Checking…')).toBeNull());
-    fireEvent.click(first(/^FCC-A subscribes ADC-1\.AirData_Status/));
+    fireEvent.click(first(/^FCC-A is a receiver of ADC-1\.AirData_Status/));
     expect(shown().queryByText('Checking…')).toBeNull();
     expect(runChecks).toHaveBeenCalledTimes(1);
   });
@@ -186,14 +186,14 @@ describe('Routing', () => {
 
 describe('Topology', () => {
   const card = (name: string) => within(screen.getByTestId('topology-canvas')).getByRole('group', { name });
-  it('shows a device, a bus and a route, and opens a page by its name', () => {
+  it('shows an LRU, a bus and a route, and opens a page by its name', () => {
     open('topology');
     fireEvent.click(card('FCC-A'));
     expect(title()).toBe('FCC-A');
     fireEvent.click(card('CAN-A'));
     expect(title()).toBe('CAN-A');
     expect(address().target).toEqual({ bus: store.project.buses.find((b) => b.name === 'CAN-A')!.id });
-    expect(shown().getByRole('list', { name: 'Devices on CAN-A' }).textContent).toContain('ADC-1');
+    expect(shown().getByRole('list', { name: 'LRUs on CAN-A' }).textContent).toContain('ADC-1');
     act(() => navigate('topology', AIR));
     const line = within(screen.getByRole('region', { name: 'Routes of AirData_Status' })).getAllByRole('row').find((r) => /FCC-A/.test(r.textContent!))!;
     fireEvent.click(line.querySelectorAll('td')[0]);
@@ -227,7 +227,7 @@ describe('Messages', () => {
   it('follows a place chosen in the panel, and Back brings the field back', () => {
     open('messages', AIR, { realization: 'ICD-PHY-0301', signal: CAS });
     fireEvent.click(shown().getAllByRole('button').find((b) => /ICD-PHY-0302-F1/.test(b.textContent!))!);
-    expect(within(screen.getByRole('group', { name: 'Realizations' })).getByRole('button', { name: 'A429-TX3' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(screen.getByRole('group', { name: 'Frames by bus' })).getByRole('button', { name: 'A429-TX3' }).getAttribute('aria-pressed')).toBe('true');
     act(() => navigate('signals'));
     press('Go back');
     expect(title()).toBe('[Calibrated Airspeed]');
@@ -255,16 +255,16 @@ describe('a narrow editor', () => {
   it('opens a route in the drawer, and closes back to the cell', async () => {
     vi.stubGlobal('innerWidth', 600);
     open('routing');
-    fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: /^FCC-A subscribes AirData_Status/ }));
+    fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: /^FCC-A is a receiver of AirData_Status/ }));
     expect(screen.getByRole('dialog', { name: 'Properties' })).toBeTruthy();
     press('Close properties');
-    await waitFor(() => expect(document.activeElement!.getAttribute('aria-label')).toMatch(/^FCC-A subscribes AirData_Status/));
+    await waitFor(() => expect(document.activeElement!.getAttribute('aria-label')).toMatch(/^FCC-A is a receiver of AirData_Status/));
     vi.unstubAllGlobals();
   });
   it('closes the drawer when the keyboard goes on to the page beneath it, and not within it or to the bars', () => {
     vi.stubGlobal('innerWidth', 600);
     open('routing');
-    fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: /^FCC-A subscribes AirData_Status/ }));
+    fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: /^FCC-A is a receiver of AirData_Status/ }));
     const drawer = screen.getByRole('dialog', { name: 'Properties' });
     act(() => within(drawer).getByRole('link', { name: 'Open the message' }).focus());
     act(() => within(drawer).getByRole('button', { name: 'Close properties' }).focus());
@@ -278,7 +278,7 @@ describe('a narrow editor', () => {
   });
 });
 
-describe('a device or bus in an address', () => {
+describe('an LRU or bus in an address', () => {
   it('is found by permanent ID and by name, pinned by ID, and missed once it is gone', () => {
     const p = sampleProject();
     const [d, b] = [p.devices[0], p.buses[0]];
@@ -300,14 +300,14 @@ describe('guided workflows', () => {
   it('have a name in the path, and a step back to the list', () => {
     const p = sampleProject();
     const labels = (param: string, at: ScreenId) => crumbsOf(p, { screen: at, param }).map((c) => c.label);
-    expect(labels('add:lru', 'devices')).toEqual(['Device catalogue', 'Adding an LRU']);
+    expect(labels('add:lru', 'devices')).toEqual(['LRU catalogue', 'Adding an LRU']);
     expect(labels('add:bus', 'buses')).toEqual(['Buses', 'Adding a bus']);
     expect(labels('add-signal', 'signals')).toEqual(['Signal catalogue', 'Adding a signal']);
     open('devices');
     act(() => navigate('devices', 'add:lru'));
     expect(window.location.hash).toBe('#/devices/add%3Alru');
     press('Go back');
-    expect(screen.getByRole('heading', { level: 1, name: 'Device catalogue' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'LRU catalogue' })).toBeTruthy();
     press('Go forward');
     expect(address().param).toBe('add:lru');
   });

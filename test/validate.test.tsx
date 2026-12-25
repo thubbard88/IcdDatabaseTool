@@ -25,7 +25,7 @@ describe('shape', () => {
   it.each([
     ['null collection', 'signals.json', () => null, /^signals\.json: expected (a|an) .*, found null\./],
     ['missing nested field', 'messages/ICD-MSG-0142.json', (v: any) => { delete v.realizations[1].realization.frames; return v; }, /^messages\/ICD-MSG-0142\.json at realizations\[1\]\.realization\.frames: expected .*, found nothing/],
-    ['wrong type in a device', 'devices/ICD-DEV-0004.json', (v: any) => { v.device.ports[0].bus = 7; return v; }, /^devices\/ICD-DEV-0004\.json at device\.ports\[0\]\.bus: expected .*text.*, found .*7/],
+    ['wrong type in an LRU', 'devices/ICD-DEV-0004.json', (v: any) => { v.device.ports[0].bus = 7; return v; }, /^devices\/ICD-DEV-0004\.json at device\.ports\[0\]\.bus: expected .*text.*, found .*7/],
     ['wrong type in a definition', 'definitions/ICD-DEF-0142/R1.json', (v: any) => { v.revision.signalIds = 'x'; return v; }, /^definitions\/ICD-DEF-0142\/R1\.json at revision\.signalIds: expected .*list/],
     ['the same in the committed design', 'committed/definitions/ICD-DEF-0142/R1.json', (v: any) => { v.revision.signalIds = 'x'; return v; }, /^committed\/definitions\/ICD-DEF-0142\/R1\.json at revision\.signalIds: expected .*list/],
     ['missing place', 'messages/ICD-MSG-0142.json', (v: any) => { delete v.place; return v; }, /^messages\/ICD-MSG-0142\.json at place: expected a number/],
@@ -67,7 +67,7 @@ describe('references', () => {
       return q;
     })()));
     const text = runChecks(p).findings.map((f) => `${f.level} ${f.item} ${f.text}`).join('\n');
-    for (const x of [/signal NO-SIGNAL, which does not exist/, /subsystem NO-SUBSYSTEM/, /bus NO-BUS/, /message NO-MESSAGE/, /rate of 0 Hz/, /rate of -1 Hz/, /device NO-DEVICE/]) expect(text).toMatch(x);
+    for (const x of [/signal NO-SIGNAL, which does not exist/, /subsystem NO-SUBSYSTEM/, /bus NO-BUS/, /message NO-MESSAGE/, /rate of 0 Hz/, /rate of -1 Hz/, /LRU NO-DEVICE/]) expect(text).toMatch(x);
     for (const s of SCREENS) {
       window.location.hash = `#/${s.id}`;
       expect(() => render(<ProjectProvider initial={p}><Shell /></ProjectProvider>), s.id).not.toThrow();

@@ -122,7 +122,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     id: 'ID', name: 'Name', subsystemId: 'Subsystem', description: 'Description', signalIds: 'Signals', requirements,
     definition: 'Definition', publisher: 'Publisher', output: 'Output of the interface', code: 'Ending of names in code', publishersToSettle: 'Publishers to settle',
   },
-  subscriptions: { id: 'ID', messageId: 'Message', device: 'LRU', input: 'Input', bindings: { label: 'Paths', one: 'Path', parts: { realizationId: 'Transmission', port: 'Port' } } },
+  subscriptions: { id: 'ID', messageId: 'Message', device: 'LRU', input: 'Input', bindings: { label: 'Paths', one: 'Path', parts: { realizationId: 'Message on a bus', port: 'Port' } } },
   realizations: {
     id: 'ID', messageId: 'Message', bus: 'Bus', example: 'Example', title: 'Title', rateNote: 'Rate note', note: 'Note', unassignedLayout: { ...layout, label: 'Layout set aside' }, port: 'Port', encodingId: 'Encoding', aside: KEPT,
     frames: { label: 'Frames', one: 'Frame', parts: { ...frame, of: 'Shared frame' } },
@@ -157,7 +157,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     sampling: { label: 'Sampling', plain: true, parts: { method: 'Sampling method', rateHz: ['Sample rate', 'Hz'] } }, diagram: { label: 'Place on the diagram', parts: place }, aside: KEPT,
   },
   buses: {
-    id: 'ID', name: 'Name', code: 'Name in requirement IDs', kept: KEPT, protocol: 'Protocol', kind: 'In short', bitRate: ['Bit rate', 'bit/s'], loadLimitPct: ['Load limit', '%'], settings: 'Settings', draft: 'Draft', color: 'Colour', fill: 'Colour of the area',
+    id: 'ID', name: 'Name', code: 'Name in requirement IDs', kept: KEPT, protocol: 'Protocol', kind: 'In short', bitRate: ['Bit rate', 'bit/s'], loadLimitPct: ['Load limit', '%'], settings: 'Settings', draft: 'Provisional', color: 'Colour', fill: 'Colour of the area',
     diagram: { label: 'Place on the diagram', parts: { ...place, w: 'Width', kind: { label: 'Drawn as', choices: { bar: 'A bar', link: 'A line between two LRUs', stub: 'A short bar' } }, route: { label: 'Line', choices: { over: 'Over the LRUs', straight: 'Straight' } } } },
   },
   mappings: { device: 'LRU', signalId: 'Signal', variable: 'Software variable', type: 'Software type', requirement: 'Software requirement', simulation: 'Simulation signal', subscriptionId: 'Source', aside: KEPT },
