@@ -4,6 +4,7 @@
 
 - **The project folder has a new form, format 5: everybody has to update.** The first save asks, and writes nothing on no. Each LRU has a file of its own for its flight software variables, so two Git branches that add variables to different LRUs merge. Merge open branches first. Commits, releases and approvals stay as they are. Versions 0.0.27 and earlier refuse the folder and leave it alone. See [the data format](docs/data-format.md#version-5) (#293).
 - **A flight software variable can have a unit of its own**, such as m/s where the ICD says kt. The connection plan converts it, and the requirements, the CSV file and the exports for simulation and Simulink name it where it differs. A project in a database asks before the first one, and is then closed to older versions (#293).
+- **A very large project opens and saves faster again.** With 10,000 signals, which is some 80,000 files, opening and saving one edit take about half the time they did, and the editor is held up less meanwhile. What is checked and what is forced onto the disk stay as they were, and so does the folder (#303).
 
 ## 0.0.28
 
