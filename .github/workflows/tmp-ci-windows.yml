@@ -1,0 +1,29 @@
+name: Tmp Windows
+on:
+  push:
+    branches: [work/ci-windows-speed]
+permissions:
+  contents: read
+jobs:
+  busy:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/tmp-hold.mjs
+      - run: |
+          for i in $(seq 10); do npx vitest run test/busyFolder.test.ts > out.txt 2>&1 || true; grep -E "(✓|×).*(waits|in turns)|Error: project" out.txt | cut -c1-200; done
