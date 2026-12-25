@@ -30,6 +30,7 @@
 - The screens say **bus** and **buses**, not "bus or link"; "link" is kept for discretes and analog.
 - **A form on Buses or Baselines that was cancelled or discarded opens blank.** Attach LRU kept the typed port, and Release the typed name.
 - **A wrong value in “ID on the bus” is no longer dropped without a word** when you leave the page. You are asked whether to discard it.
+- **An applied draft is no longer announced as a draft in other projects.** It is finished once its page is left, by Close or by the menu.
 
 ## 0.0.25
 

@@ -118,6 +118,19 @@ describe('hardware that exists', () => {
   });
 });
 
+describe('a draft that was applied', () => {
+  it('is finished, also when its page is left by the menu and not by Close (#297)', () => {
+    open(hardware());
+    toReview();
+    press('Apply to working copy');
+    act(() => navigate('buses'));
+    expect(currentDraft()).toBeUndefined();
+    // Gone from the project again, as it is in every other project.
+    act(() => now.discard());
+    expect(screen.queryByRole('region', { name: 'Signal draft' })).toBeNull();
+  });
+});
+
 describe('hardware that is missing', () => {
   it('wires FCC-B, keeps the draft and FCC-A, and joins the main path again', () => {
     const p = unwired();

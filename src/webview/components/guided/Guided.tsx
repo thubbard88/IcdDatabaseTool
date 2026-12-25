@@ -40,6 +40,11 @@ export function Guided<D, S extends number, H, X extends object>({ guide: own, f
   // The one it waits for can be given up.
   useDrafts();
   const waits = waitsFor(guide.rules.key);
+  // A draft that was applied is finished. Its page stays to say what was made and to take it back, and it goes with the page,
+  // whichever way that is left: kept, it would be announced again wherever what it made is not.
+  const finished = useRef<object | undefined>(undefined);
+  finished.current = s && guide.isApplied(s, project) ? s : undefined;
+  useEffect(() => () => { if (finished.current && guide.current() === finished.current) guide.end(); }, [guide]);
   const body = !s ? <p className="muted">Opening a draft…</p>
     : guide.isApplied(s, project) ? done
       : isElsewhere(s, place) ? <Elsewhere guide={guide} />

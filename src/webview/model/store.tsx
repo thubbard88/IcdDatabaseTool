@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } from '../lib/guided';
+import { endApplied, guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } from '../lib/guided';
 import { Analyst } from '../lib/analyst';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
@@ -252,6 +252,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
           setReview({ unchecked: [] });
           // Here and not once it is drawn, so that a link that comes right after is not lost with it.
           const same = m.folder !== undefined && m.folder === place.current.folder;
+          if (s && !same) endApplied(s.working);
           if (m.place && (!s || (!same && !guideAt(currentRoute())))) beginAt(routeOf(m.place));
           else if (s) forgetRecord((r) => same || !!guideAt(r));
           began.current = addressOf(currentRoute());
