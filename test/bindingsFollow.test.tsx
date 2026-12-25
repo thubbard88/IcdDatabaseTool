@@ -98,7 +98,7 @@ describe('deleting a signal', () => {
 });
 
 describe('deleting a frame', () => {
-  it('changes no binding, and the cell says why it has no path', () => {
+  it('changes no name, and the cell says why it has no path', () => {
     const p = bound(sample(), ['ADC-1', 'FCC-A']);
     const before = p.signalBindings;
     open(p, 'messages', 'ICD-MSG-0142');
@@ -110,7 +110,10 @@ describe('deleting a frame', () => {
       press(/^(Confirm removal|Remove frame)$/);
     }
     expect(frames()).toBe(0);
-    expect(bindings()).toBe(before);
+    // The names are as they were, and each says its path now, or that it waits for one: a frame that comes later takes none of them.
+    expect(bindings()!.map(({ frameId: _f, port: _p, unassigned: _u, ...b }) => b)).toEqual(before);
+    const ofMessage = p.messages.find((m) => m.id === 'ICD-MSG-0142')!.signalIds;
+    expect(bindings()!.filter((b) => ofMessage.includes(b.signalId)).every((b) => b.frameId !== undefined || b.unassigned)).toBe(true);
     expect(setAside(now.project)).toEqual([]);
     expect(text()).not.toContain('set aside');
     go('software', 'FCC-A');
@@ -295,7 +298,10 @@ describe('a deleted LRU', () => {
     press(/^Delete (LRU|FCC-2)/);
     expect(text()).toContain(COUNTS(6));
     press('Confirm delete');
-    expect(bindings()).toBe(p.signalBindings);
+    // Each says the path it had.
+    expect(bindings()!.map(({ frameId: _f, port: _p, ...b }) => b)).toEqual(p.signalBindings);
+    expect(bindings()!.every((b) => b.frameId !== undefined)).toBe(true);
+    const deleted = bindings();
     go('software');
     expect(within(aside()).getByRole('heading', { name: /^The LRU FCC-2 \(ICD-DEV-\d+\) is gone \(12\)$/ })).toBeTruthy();
     // FCC-3 reads from one of the two sources that FCC-2 read from.
@@ -307,6 +313,8 @@ describe('a deleted LRU', () => {
     expect(text()).toContain('6 of 12 find their value on FCC-3. 6 stay set aside.');
     press('Move 6');
     expect(setAside(now.project)).toHaveLength(6);
+    act(() => now.undo());
+    expect(now.project.signalBindings).toBe(deleted);
     act(() => now.undo());
     expect(now.project.signalBindings).toBe(p.signalBindings);
   });

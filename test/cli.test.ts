@@ -18,12 +18,14 @@ import { requirementsCsv } from '../src/webview/lib/requirements';
 import { sha256 } from '../src/webview/lib/sha256';
 import { checksOf, deliveriesOf, requirementsOf } from '../src/webview/lib/shared';
 import type { Project } from '../src/webview/model/types';
+import { openedPaths } from '../src/webview/lib/bindings/fixPaths';
 import { fixture, folderOf, held, link, PROJECTS, put, released, scratch } from './cliFolder';
 
 /* Issue #183: the command line tool says what the workbench says, and leaves the data alone. */
 
 const json = async (...args: string[]) => { const r = await run([...args, '--json']); return { ...r, out: JSON.parse(r.stdout) }; };
-const projectIn = async (folder: string): Promise<Project> => named(opened((await loadReadOnly(folder))!.project));
+/** As the workbench opens it, with the paths of the last commit in the names that it would take to others. */
+const projectIn = async (folder: string): Promise<Project> => openedPaths(named(opened((await loadReadOnly(folder))!.project)));
 const keyed = (p: Project) => { const names = namesOf(p, stored(p)); return (text: string) => markText(names, text); };
 const edit = (folder: string, name: string, how: (v: any) => void) => { const v = JSON.parse(readFileSync(join(folder, name), 'utf8')); how(v); writeFileSync(join(folder, name), JSON.stringify(v)); };
 

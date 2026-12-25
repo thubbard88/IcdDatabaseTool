@@ -3,12 +3,16 @@ import { markText, named, namedDesign, namesOf, stored } from '../storage/names'
 import { opened } from '../storage/records';
 import { loadReadOnly } from '../storage/readOnly';
 import { ReadOnlyError } from '../storage/repository';
+import { openedPaths } from '../webview/lib/bindings/fixPaths';
 import { baselineDesign, exportProblem } from '../webview/lib/baselines';
 import { emptyProject } from '../webview/model/empty';
 import type { Baseline, Design, Project } from '../webview/model/types';
 import { EXIT, Refusal } from './result';
 
-/** Opening a project and choosing a version of it. The only place that reads a data folder, and it cannot write to one. */
+/**
+ * Opening a project and choosing a version of it. The only place that reads a data folder, and it cannot write to one. A name
+ * without a path is held against the last commit as in the workbench, in memory only.
+ */
 
 export interface Opened { folder: string; project: Project; revision: string; notes: string[] }
 
@@ -22,7 +26,7 @@ export async function open(folder: string): Promise<Opened> {
     throw e;
   }
   if (!found) throw new Refusal(EXIT.invalid, `${folder} holds no ICD project. Name the folder that has project.json in it.`);
-  return { folder, project: named(opened(found.project)), revision: found.revision, notes: found.warning ? [found.warning] : [] };
+  return { folder, project: openedPaths(named(opened(found.project))), revision: found.revision, notes: found.warning ? [found.warning] : [] };
 }
 
 /** One version of a project: what is being worked on, or a baseline. */

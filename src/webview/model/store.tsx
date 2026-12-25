@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { endApplied, guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } from '../lib/guided';
 import { Analyst } from '../lib/analyst';
+import { fixPaths, openedPaths, pathsWritten } from '../lib/bindings/fixPaths';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { releasedChange, releasingChange } from '../lib/instances/edit';
@@ -132,6 +133,12 @@ interface State {
   /** Stored revision that `saved` is a copy of. */
   base: string;
   saved: Project;
+  /**
+   * `saved` with the paths that opening wrote into its names, where it wrote any (lib/bindings/fixPaths.ts). It is not
+   * saved, and it is no edit of anybody: no step of Undo, and what Discard goes back to. Otherwise either would let a name
+   * go to another path without a word.
+   */
+  opened?: Project;
   working: Project;
   past: Project[];
   /** Counts changes to the working copy. */
@@ -151,7 +158,14 @@ const routeOf = ({ screen, param, target }: PageAddress): Route => ({ ...parseHa
 
 const addressOf = (r: Route) => href(r.screen, r.param, r.target);
 
-const fresh = (p: Project, at: { session: number; base: string }): State => ({ ...at, saved: p, working: p, past: [], version: 0 });
+const fresh = (p: Project, at: { session: number; base: string }, opened = p): State => ({ ...at, saved: p, ...(opened === p ? {} : { opened }), working: opened, past: [], version: 0 });
+/** What there is before the first edit. */
+const startOf = (s: State): Project => s.opened ?? s.saved;
+/** The one gate of every edit: IDs for what was made without, and the path of before for a name that the edit would take to another. */
+const edited = (p: Project, change: (p: Project) => Project): Project => withBusTypes(p.busTypes, () => {
+  const next = change(p);
+  return next === p ? settled(p) : fixPaths(settled(next), p);
+});
 
 /** The text box being typed in, so a run of keystrokes in one box is a single undo step. */
 function typingIn(): Element | null {
@@ -162,6 +176,14 @@ function typingIn(): Element | null {
 }
 
 const clashes = (saved: Project, working: Project, disk: Project): ShownConflict[] => mergeProjects(saved, working, disk).conflicts.map((c) => withWords(saved, c, [working, disk]));
+
+/** Two versions put together. A name without a path is held against the version it was in: the stored one of before, mine, or theirs. */
+function together(s: State, disk: Project, merged: Project): Pick<State, 'saved' | 'opened' | 'working' | 'past' | 'conflict' | 'version'> & { same: boolean } {
+  const opened = openedPaths(disk, startOf(s));
+  const next = fixPaths(named(merged), startOf(s), s.working, disk);
+  const same = diff(keptToShow(opened), keptToShow(next)).length === 0;
+  return { same, saved: disk, opened: opened === disk ? undefined : opened, working: same ? opened : next, past: same ? [] : [opened], conflict: undefined, version: s.version + 1 };
+}
 
 /** Why `next` cannot take the place of the working copy while a release is being stored. */
 const whileReleasing = (s: State, next: Project): string | undefined =>
@@ -201,12 +223,15 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   /** Takes in a newer stored version without losing, or silently overwriting, anything edited here. */
   const takeIn = useCallback((as: State, disk: Project, revision: string) => {
-    const s = as.working === as.saved ? as : { ...as, working: withoutUsed(disk, as.working) };
-    if (s.working === s.saved) {
+    const s = as.working === startOf(as) ? as : { ...as, working: withoutUsed(disk, as.working) };
+    if (s.working === startOf(s)) {
+      // What was on screen knows more of the paths than the last commit, which can have come in together with the change.
+      const opened = openedPaths(disk, startOf(s));
       // What was shown before the folder was read was never said to be stored.
       const gone = s.unchecked ? [] : missingFrom(s.saved.history, disk.history);
-      if (gone.length) setNotice(`The stored files changed, and their history no longer holds ${gone.join(', ')}.`);
-      put({ ...fresh(disk, { session: s.session, base: revision }), version: s.version + 1 });
+      const said = [gone.length ? `The stored files changed, and their history no longer holds ${gone.join(', ')}.` : undefined, pathsWritten(disk, opened)].filter(Boolean).join(' ');
+      if (said) setNotice(said);
+      put({ ...fresh(disk, { session: s.session, base: revision }, opened), version: s.version + 1 });
       return;
     }
     let merge;
@@ -222,9 +247,9 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       put({ ...s, unchecked: undefined, saving: undefined, conflict: { disk, revision } });
       return;
     }
-    const same = diff(keptToShow(disk), keptToShow(merged)).length === 0;
     // One step back leads to the stored version: older steps would undo the other person's work too.
-    put({ ...s, unchecked: undefined, saving: undefined, conflict: undefined, base: revision, saved: disk, working: same ? disk : named(merged), past: same ? [] : [disk], version: s.version + 1 });
+    const { same, ...next } = together(s, disk, merged);
+    put({ ...s, ...next, unchecked: undefined, saving: undefined, base: revision });
     setNotice([same ? 'The stored files changed, and they hold every edit that you had here. Nothing is unsaved.' : 'The stored files changed. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.', ...notes].join(' '));
   }, [put]);
 
@@ -248,7 +273,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         setSource({ folder: m.folder, name: m.name, kind: m.kind, stored: m.project !== undefined, user: m.user, unchecked: m.unchecked });
         if (!s || m.reason === 'load') {
           s?.saving?.settling?.done({ ok: false, why: 'The project was opened again before the answer came. Look at its history to see whether it was stored.' });
-          setNotice(undefined);
+          const opened = openedPaths(loaded);
+          setNotice(pathsWritten(loaded, opened));
           setReview({ unchecked: [] });
           // Here and not once it is drawn, so that a link that comes right after is not lost with it.
           const same = m.folder !== undefined && m.folder === place.current.folder;
@@ -262,7 +288,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
           began.current = addressOf(currentRoute());
           place.current = { opening: {}, folder: m.folder };
           setOpening(place.current.opening);
-          put({ ...fresh(loaded, { session: m.session, base: m.revision }), unchecked: m.unchecked });
+          put({ ...fresh(loaded, { session: m.session, base: m.revision }, opened), unchecked: m.unchecked });
         } else if (s.saving) put({ ...s, waiting: { disk: loaded, revision: m.revision } });
         else {
           // The page that was left, which what was shown before the check did not have. Not when somebody has moved since.
@@ -282,7 +308,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         return;
       }
       if (m.type === 'restore') {
-        put({ ...s, working: named(received(m.project)), past: [s.saved], version: s.version + 1 });
+        put({ ...s, working: fixPaths(named(received(m.project)), startOf(s)), past: [startOf(s)], version: s.version + 1 });
         return;
       }
       if (m.type === 'savedAs') {
@@ -293,7 +319,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         setSource((src) => ({ ...src, folder: m.folder, name: m.name, kind: m.kind, stored: true }));
         place.current = { ...place.current, folder: m.folder };
         placeDrafts(place.current);
-        put({ ...s, failed: undefined, base: m.revision, saved: stored, ...(same ? { working: stored, past: [] } : { working: withMarks(s.working, stored.lastChanged), past: [stored] }) });
+        put({ ...s, failed: undefined, base: m.revision, saved: stored, opened: undefined, ...(same ? { working: stored, past: [] } : { working: withMarks(s.working, stored.lastChanged), past: [stored] }) });
         return;
       }
       if (m.type === 'signalDraft') {
@@ -323,7 +349,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const rebased = (p: Project) => (settling ? onTopOf(stored, p) : withMarks(p, m.lastChanged));
         const later = at >= 0 ? s.past.slice(at + 1).map(rebased) : [];
         const next: State = {
-          ...s, saving: undefined, waiting: undefined, failed: undefined, base: m.revision, saved: stored,
+          ...s, saving: undefined, waiting: undefined, failed: undefined, base: m.revision, saved: stored, opened: undefined,
           ...(s.working === from ? { working: stored, past: [] } : { working: rebased(s.working), past: [stored, ...later] }),
         };
         setSource((src) => ({ ...src, stored: true }));
@@ -398,7 +424,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const s = now.current;
     if (isCut.current) { refused?.(CUT_OFF); return false; }
     if (!s) { refused?.('No project is open, so nothing was changed.'); return false; }
-    const working = withBusTypes(s.working.busTypes, () => settled(change(s.working)));
+    const working = edited(s.working, change);
     if (working === s.working) return true;
     const settles = s.unchecked && (working.history !== s.working.history || working.baselines !== s.working.baselines);
     const why = settles ? 'The folder is still being checked. Commit or release once that is done.' : releasedChange(s.saved.records, s.working.records, working.records) ?? whileReleasing(s, working);
@@ -426,10 +452,10 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     lastTyped.current = null;
     const s = now.current;
     if (!s || s.saving || isCut.current) return;
-    setNotice(undefined);
     // With a conflict open, giving up the edits means taking what is stored.
-    const to = s.conflict ? { project: s.conflict.disk, base: s.conflict.revision } : { project: s.saved, base: s.base };
-    put({ ...fresh(to.project, { session: s.session, base: to.base }), version: s.version + 1 });
+    const to = s.conflict ? { project: s.conflict.disk, base: s.conflict.revision, opened: openedPaths(s.conflict.disk, startOf(s)) } : { project: s.saved, base: s.base, opened: startOf(s) };
+    setNotice(pathsWritten(to.project, to.opened));
+    put({ ...fresh(to.project, { session: s.session, base: to.base }, to.opened), version: s.version + 1 });
   }, [put]);
 
   const keepPlace = useCallback((page: PageAddress) => { if (now.current) link?.postMessage({ type: 'place', session: now.current.session, page }); }, [link]);
@@ -454,7 +480,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     }
     if (!link) {
       const saved = user ? withMarks(s.working, markChanges(keptToShow(s.saved), keptToShow(s.working), user, new Date().toISOString()).lastChanged) : s.working;
-      put({ ...s, saved, working: saved, past: [], failed: undefined });
+      put({ ...s, saved, opened: undefined, working: saved, past: [], failed: undefined });
       return;
     }
     put({ ...s, saving: { version: s.version, project: s.working }, failed: undefined });
@@ -471,14 +497,14 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (s.saving) return stop('A save is under way. Try again once it is done.');
     if (s.conflict) return stop('Settle the conflicts in the bar at the top first.');
     if (s.working !== seen) return stop('The project changed just now. Look at it as it is, and try again.');
-    const made = withBusTypes(s.working.busTypes, () => settled(change(s.working)));
+    const made = edited(s.working, change);
     if (made === s.working) return stop('What was chosen cannot go by itself.');
     const problems = numberProblems(made);
     if (problems.length) return stop(refusal(problems));
     setNotice(undefined);
     if (!link) {
       const stored = user ? withMarks(made, markChanges(keptToShow(s.saved), keptToShow(made), user, new Date().toISOString()).lastChanged) : made;
-      put({ ...s, saved: stored, working: stored, past: [], version: s.version + 1, failed: undefined });
+      put({ ...s, saved: stored, opened: undefined, working: stored, past: [], version: s.version + 1, failed: undefined });
       return done({ ok: true, project: stored });
     }
     put({ ...s, saving: { version: s.version, project: made, settling: { act, done, from: s.working } }, failed: undefined });
@@ -492,8 +518,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk, choices);
     if (conflicts.some((c) => !choices[conflictId(c)])) return;
     lastTyped.current = null;
-    const same = diff(keptToShow(disk), keptToShow(merged)).length === 0;
-    put({ ...s, conflict: undefined, base: revision, saved: disk, working: same ? disk : named(merged), past: same ? [] : [disk], version: s.version + 1 });
+    const { same, ...next } = together(s, disk, merged);
+    put({ ...s, ...next, base: revision });
     setNotice([same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes].join(' '));
   }, [put]);
 
