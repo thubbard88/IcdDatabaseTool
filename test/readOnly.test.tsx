@@ -117,6 +117,26 @@ describe('an account that may only read', () => {
     expect([...document.querySelectorAll('.as input, .as textarea')].every((e) => e.matches(':disabled'))).toBe(true);
   });
 
+  it('can go back in a guided draft and leave it, whenever the right went', async () => {
+    await mount();
+    const b = (name: string) => screen.getByRole('button', { name });
+    const off = (name: string) => b(name).matches(':disabled');
+    const heading = () => document.querySelector('.as h1')!.textContent;
+    go('signals', project.signals[0].id);
+    fireEvent.click(b('Change rate step by step'));
+    fireEvent.change(screen.getByLabelText('Rate, Hz'), { target: { value: '100' } });
+    fireEvent.click(b('Continue'));
+    const second = heading();
+    rights(WHY);
+    expect([off('Continue'), off('Back'), off('Cancel draft')]).toEqual([true, false, false]);
+    fireEvent.click(b('Back'));
+    expect(heading()).not.toBe(second);
+    // What was typed is asked about first, and that question works too.
+    fireEvent.click(b('Cancel draft'));
+    fireEvent.click(b('Discard the draft'));
+    expect(screen.queryByRole('button', { name: 'Cancel draft' })).toBeNull();
+  });
+
   // Its form has all of it off, Cancel included, so it must not open.
   it('cannot start to accept a warning', async () => {
     await mount(WHY);

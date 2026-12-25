@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callerOf, handBack, isElsewhere, useDrafts, waitsFor, type AnyGuide, type Guide, type Made, type Session, type Start } from '../../lib/guided/session';
 import type { Act } from '../../../storage/messages';
 import { lastStep, type Applied, type Problem, type StepState, type Verdict } from '../../lib/guided/steps';
@@ -50,11 +50,14 @@ export function Guided<D, S extends number, H, X extends object>({ guide: own, f
     : guide.isApplied(s, project) ? done
       : isElsewhere(s, place) ? <Elsewhere guide={guide} />
         : waits ? <Waiting guide={guide} for={waits} />
-          // Off and not taken away without the right to edit: what is typed in a form of a step is held by the form alone.
-          : free ? children
-          : <>{source.readOnly && <p className="callout warn">{source.readOnly} What you entered stays here.</p>}<Editing>{children}</Editing></>;
+          : free ? <Free.Provider value>{children}</Free.Provider>
+          : <>{source.readOnly && <p className="callout warn">{source.readOnly} What you entered stays here.</p>}{children}</>;
   return <Page><div className="as">{body}</div></Page>;
 }
+
+const Free = createContext(false);
+/** What a draft would change the project with. Off and not taken away without the right to edit: what is typed in a form of a step is held by the form alone. The way back and out is never in it. */
+const Changing = ({ children }: { children: ReactNode }) => (useContext(Free) ? <>{children}</> : <Editing>{children}</Editing>);
 
 /** The draft was made for a folder that is not open now. Nothing in it may reach this one. */
 function Elsewhere({ guide }: { guide: AnyGuide }) {
@@ -246,8 +249,10 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
       )}
 
       {change?.refused && <p className="callout error" role="alert">{change.refused}</p>}
-      {children(shown, go, tries)}
-      {change?.panel}
+      <Changing>
+        {children(shown, go, tries)}
+        {change?.panel}
+      </Changing>
 
       {shown.length > 0 && !setup && (
         <div className="callout error" role="alert"><strong>{shown.length === 1 ? 'One thing to mend' : `${shown.length} things to mend`}</strong><ul className="as-list">{shown.map((x) => <li key={(x.field ?? '') + x.text}>{x.text}</li>)}</ul></div>
@@ -268,10 +273,10 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         <button type="button" className="btn" onClick={cancel}>Cancel draft</button>
         <span className="as-hint">{promise ?? `Draft only. The project is not changed until you apply${caller ? ` the ${caller.rules.noun}` : ''}.`}</span>
         <span className="spacer" />
-        {!setup && (step === last
+        <Changing>{!setup && (step === last
           // Where the server is asked it stays reachable while off, so that the focus is still on it when a refusal comes.
           ? <button type="button" className="btn primary" disabled={!ready || (!server && ((!!act && saving) || !!held))} aria-disabled={server && held ? true : undefined} title={held} onClick={finish}>{(act || server) && saving ? 'Saving…' : caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
-          : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}
+          : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}</Changing>
       </div>
     </>
   );

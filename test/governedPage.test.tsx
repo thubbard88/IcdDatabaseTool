@@ -294,6 +294,24 @@ describe('the host of a governed project, before the page answers', () => {
   });
 });
 
+describe('an ordinary project', () => {
+  it('is not told a second time of the change that stopped a commit', async () => {
+    const plain = (): ProjectRepository => { const { load, access: _a, act: _b, ask: _c, save, watch } = server(); return { load: async () => { const { governed: _g, ...x } = (await load())!; return x; }, save, watch }; };
+    const posts: ToWebview[] = [];
+    const host = new SessionHost(plain, { post: (m) => void posts.push(m), ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {} }, { known: 'Typed Name', need: async () => 'Typed Name' });
+    await host.start({ kind: 'folder', path: '/a' });
+    const session = posts[0].type === 'project' ? posts[0].session : 0;
+    put(describeSignal('theirs', 1)(held.project));
+    await host.receive({ type: 'save', session, version: 1, base: 'v0', project: describeSignal('mine')(held.project) });
+    expect(posts.map((m) => m.type)).toEqual(['project', 'conflict']);
+    tellChange!({ project: held.project, revision: revision() });
+    expect(posts).toHaveLength(2);
+    put(describeSignal('more', 1)(held.project));
+    tellChange!({ project: held.project, revision: revision() });
+    expect(posts).toHaveLength(3);
+  });
+});
+
 describe('what the screens say', () => {
   const p = releasable();
   const g = (more: Partial<Governed> = {}): Governed => ({ account: 'ann', rights: [], rules: { number: 1, required: ['Systems', 'Safety'], selfApproval: false }, commits: 1, releases: 0, approvals: [], ...more });
