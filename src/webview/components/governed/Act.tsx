@@ -72,7 +72,8 @@ export function ActForm({ label, confirm, act, reason, why, changed, before, onD
     (form.current?.querySelector<HTMLElement>('input, select, textarea') ?? form.current?.querySelector<HTMLElement>('[data-cancel]'))?.focus();
     return () => { if (document.activeElement === document.body && opener?.isConnected) opener.focus(); };
   }, [opener]);
-  useUnapplied(`govern/${label}`, label, text !== '' || !!changed);
+  const key = `govern/${label}`;
+  useUnapplied(key, label, text !== '' || !!changed);
   const stop = off ?? why ?? (reason ? reasonProblem(text) : undefined);
   const send = () => {
     if (stop) return;

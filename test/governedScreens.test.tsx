@@ -416,6 +416,17 @@ describe('release', () => {
     expect(page()).toContain('is released');
   });
 
+  it('asks before a typed reason or label is left behind', async () => {
+    releaser();
+    await open(baselines);
+    await press(`Release ${held.project.nextRelease}`);
+    type('Label', '7.0');
+    const { hasOpenEdits } = await import('../src/webview/lib/openEdits');
+    expect(hasOpenEdits()).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText('Label'), { key: 'Escape' });
+    expect(hasOpenEdits()).toBeFalsy();
+  });
+
   it('cannot be confirmed there without the right', async () => {
     releaser({ rights: [] });
     await prepare();

@@ -89,7 +89,7 @@ function Workflow() {
           );
           case 2: return <AssessmentStep base={base} />;
           case 3: return <ApprovalsStep base={base} saved={saved} />;
-          case 4: return review && <ConfirmStep {...{ base, draft, edit, review, files }} by={releasedBy(draft, around)} saved={saved} folder={s.filesTo} preview={!inFolder} onFolder={(folder) => releaseGuide.patch({ filesTo: folder })} />;
+          case 4: return review && <ConfirmStep {...{ base, draft, edit, review, files }} by={releasedBy(draft, around)} saved={saved} folder={s.filesTo} preview={!inFolder} governed={governed} onFolder={(folder) => releaseGuide.patch({ filesTo: folder })} />;
         }
       }}
     </Frame>

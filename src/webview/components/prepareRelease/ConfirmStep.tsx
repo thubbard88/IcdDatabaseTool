@@ -10,7 +10,7 @@ import { CodecChoices } from '../WireCodecs';
 import { UntilChecked } from '../UntilChecked';
 import { AT_ONCE } from '../governed/Release';
 import { missingRoles } from '../../lib/governed';
-import { useProject } from '../../model/store';
+import type { Governed } from '../../../model/governed';
 
 interface Props {
   base: Project;
@@ -23,12 +23,12 @@ interface Props {
   folder?: ExportFolder;
   /** In a plain browser there is no folder to choose. */
   preview: boolean;
+  governed?: Governed;
   onFolder: (folder: ExportFolder) => void;
 }
 
-export function ConfirmStep({ base, draft, edit, review, files, by, saved, folder, preview, onFolder }: Props) {
+export function ConfirmStep({ base, draft, edit, review, files, by, saved, folder, preview, governed, onFolder }: Props) {
   const b = review.baseline;
-  const { governed } = useProject().source;
   const missing = governed ? missingRoles(governed) : [];
   const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
   const working = useMemo(() => workingRevisions(base), [base]);
