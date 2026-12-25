@@ -68,7 +68,7 @@ export const withProtocol = (p: Project, d: BusDraft, protocol: string): BusDraf
 
 export const nameOfBus = (d: BusDraft) => d.name.trim();
 export const sameWire = (a: Wire, b: Wire) => a.device === b.device && a.port === b.port;
-const busEdit = (d: BusDraft): StagedEdit => ({ kind: 'bus', name: nameOfBus(d), protocol: d.protocol, uid: d.id, settings: Object.fromEntries(Object.entries(d.settings).map(([k, v]) => [k, isNotSet(v) ? NOT_SET : v.trim()])) });
+export const busEdit = (d: BusDraft): StagedEdit => ({ kind: 'bus', name: nameOfBus(d), protocol: d.protocol, uid: d.id, settings: Object.fromEntries(Object.entries(d.settings).map(([k, v]) => [k, isNotSet(v) ? NOT_SET : v.trim()])) });
 const wireEdit = (d: BusDraft, w: Wire): StagedEdit => ({ kind: 'wire', ...w, bus: nameOfBus(d) });
 
 /** The edits that make the bus and its connections, in order. The wires among them say which ports are on it. */
