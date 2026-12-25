@@ -111,6 +111,56 @@ describe('a path that has a name', () => {
   });
 });
 
+describe('what does not arrive is never met', () => {
+  const table = (name: string) => within(screen.getByRole('heading', { name }).closest('section')!);
+  const result = (name: string) => table('Required, specified, calculated').getByRole('row', { name: new RegExp(`^${name}`) }).querySelectorAll('td');
+  const noTick = () => {
+    for (const name of ['Rate', 'Range', 'Resolution']) {
+      expect([result(name)[2].textContent, result(name)[3].textContent]).toEqual(['Not known', '? Not delivered']);
+    }
+    expect(table('Required, specified, calculated').queryByText('✓')).toBeNull();
+  };
+  const rowOf = (from: RegExp) => screen.getByRole('link', { name: from }).closest('tr')!;
+
+  it('on a lost path, where the figure of the sender stays under Specified', () => {
+    const p = lose(withNames());
+    open(href('endtoend', 'FCC-A', targetOf(left(p)[1])), p);
+    noTick();
+    expect(result('Rate')[1].textContent).toMatch(/50 Hz.*Specified/);
+    const row = rowOf(/^Open the path from ADAHRS-L on A429-TX3 at RX1/);
+    expect(['Rate', 'Resolution'].map((x) => row.querySelector(`[data-label=${x}]`)!.textContent)).toEqual(['Not known', 'Not known']);
+    expect(rowOf(/^Open the path from ADAHRS-L on CAN-A/).querySelector('[data-label=Rate]')!.textContent).toMatch(/^✓ 50 Hz/);
+  });
+
+  it('where no path brings the message', () => {
+    const p = wired(opened(installed()), 'FCC-A', 'RX2', '');
+    const c = choicesOf(p, 'FCC-A', CAS).find((x) => x.sender === 'ADAHRS-C')!;
+    expect([c.route, c.lost]).toEqual([undefined, undefined]);
+    open(href('endtoend', 'FCC-A', targetOf(c)), p);
+    noTick();
+    expect(rowOf(/^Open the path from ADAHRS-C/).textContent).not.toContain('✓');
+  });
+
+  it('and where no LRU receives it, though what fails still does', () => {
+    const p = opened(installed());
+    const nobody = { ...p, roles: Object.fromEntries(Object.entries(p.roles).map(([id, r]) => [id, Object.fromEntries(Object.entries(r).filter(([, x]) => x === 'P'))])) } as Project;
+    const at = (q: Project) => { const c = choicesOf(q, 'ADAHRS-L', CAS)[0]; return { c, rows: valueRowsOf(q, c) }; };
+    expect([at(nobody).c.receiver, at(nobody).rows.some((r) => r.verdict === 'meets')]).toEqual([undefined, false]);
+    const fast = { ...nobody, signals: nobody.signals.map((s) => (s.id === CAS ? { ...s, rateHz: 200 } : s)) };
+    expect(at(fast).rows.map((r) => [r.key, r.verdict])).toContainEqual(['rate', 'fails']);
+  });
+});
+
+describe('the reason says which end is off the bus', () => {
+  it('when the sender is, when both are, and as before where nothing arrives', () => {
+    const said = (p: Project) => receiveRows(p, 'FCC-A').find((r) => r.from.includes('ADAHRS-L') && r.bus === 'A429-TX3')!.reasons.map((r) => r.text);
+    const sender = wired(withNames(), 'ADAHRS-L', 'A429-TX1', '');
+    expect(said(sender)).toEqual(['ADAHRS-L is not connected to A429-TX3, so AirData does not reach FCC-A there.']);
+    expect(said(lose(sender))).toEqual(['FCC-A is not connected to A429-TX3, and ADAHRS-L cannot send AirData there.']);
+    expect(said(wired(lose(withNames()), 'FCC-A', 'CAN1', ''))).toEqual(['FCC-A is not connected to ADAHRS-L on a bus that carries AirData: it is sent on A429-TX3.']);
+  });
+});
+
 describe('what no record says is not claimed', () => {
   it('an LRU that takes the message on one bus has no finding for the other, though its need lists a port for it', () => {
     const p = opened(twoPaths());
@@ -177,7 +227,7 @@ describe('on the screens', () => {
     expect(picker().selectedOptions[0].textContent).toMatch(/CAN-A/);
     const row = within(screen.getByRole('table', { name: 'Paths of [Calibrated Airspeed] to FCC-A' })).getByRole('link', { name: 'Open the path from ADAHRS-L on A429-TX3 at RX1' }).closest('tbody')!;
     expect(row.textContent).toMatch(/Not delivered.*Missing.*Failed/);
-    expect(row.querySelector('.e2e-cmp-why')!.textContent).toContain('FCC-A is not connected to ADAHRS-L');
+    expect(row.querySelector('.e2e-cmp-why')!.textContent).toContain('FCC-A is not connected to A429-TX3, where ADAHRS-L sends AirData too.');
     expect(within(row).getByRole('link', { name: /^Connect ports/ }).getAttribute('href')).toContain('A429-TX3');
     act(() => { window.location.hash = href('endtoend', 'FCC-A', old); window.dispatchEvent(new HashChangeEvent('hashchange')); });
     expect(screen.queryByText(/path of this link is no longer there/)).toBeNull();

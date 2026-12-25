@@ -15,7 +15,7 @@ import { Mend } from './Mend';
 interface Row { name: string; required?: Figure; specified: Figure[]; calculated?: string; result: ReactNode; links: Link[] }
 
 const MARK: Record<ValueRow['verdict'], [string, string]> = { meets: ['✓', 'ok'], fails: ['✕', 'error'], unknown: ['?', 'warn'] };
-const judged = (rows: ValueRow[]): ReactNode => (!rows.length ? <span className="warn">? Not known: nothing on a bus carries it</span>
+const judged = (rows: ValueRow[], c: Choice): ReactNode => (!rows.length ? <span className="warn">? {c.route ? 'Not known: nothing on a bus carries it' : c.receiver ? 'Not delivered' : 'Not delivered: no LRU receives it'}</span>
   : rows.map((r) => <div key={r.label}><span className={MARK[r.verdict][1]} aria-hidden="true">{MARK[r.verdict][0]} </span>{r.text}</div>));
 export const sentOf = (rows: ValueRow[]) => rows.map((r) => (r.label.includes(' at ') ? `${r.label.slice(r.label.indexOf(' at ') + 1)}: ` : '') + (r.sent ?? 'Not known')).join('; ') || undefined;
 
@@ -43,21 +43,21 @@ function rowsOf(p: Project, design: InstanceDesign, c: Choice, values: ValueRow[
   const sender = c.sender ? [onLru(p, c.sender)] : [];
   const none: Figure = { origin: 'Specified' };
   const result = c.route?.result;
-  const rows: Row[] = [{ name: 'Rate', required: required('rate'), specified: specified.rate, calculated: sentOf(of('rate')), result: judged(of('rate')), links: [change('rateHz'), ...sender] }];
+  const rows: Row[] = [{ name: 'Rate', required: required('rate'), specified: specified.rate, calculated: sentOf(of('rate')), result: judged(of('rate'), c), links: [change('rateHz'), ...sender] }];
   if (isNumeric(s.type)) {
     rows.push(
-      { name: 'Range', required: required('range'), specified: [none], calculated: sentOf(of('range')), result: judged(of('range')), links: [change('min')] },
-      { name: 'Resolution', required: required('resolution'), specified: [specified.step], calculated: sentOf(of('resolution')), result: judged(of('resolution')), links: [change('resolution'), ...sender] },
+      { name: 'Range', required: required('range'), specified: [none], calculated: sentOf(of('range')), result: judged(of('range'), c), links: [change('min')] },
+      { name: 'Resolution', required: required('resolution'), specified: [specified.step], calculated: sentOf(of('resolution')), result: judged(of('resolution'), c), links: [change('resolution'), ...sender] },
     );
   } else {
-    rows.push({ name: 'Values', specified: [none], calculated: sentOf(of('values')), result: judged(of('values')), links: [change('type')] });
+    rows.push({ name: 'Values', specified: [none], calculated: sentOf(of('values')), result: judged(of('values'), c), links: [change('type')] });
   }
   rows.push({
     name: 'Delay', required: required('endToEnd'), specified: [specifiedSignalFigure(s, 'sourceDelay')], calculated: result && delayText(result),
     result: result ? <>{outcomeWords(result)}. Margin: {marginText(result)}</> : <span className="warn">? Unassessed</span>,
     links: [change('endToEndMs'), change('latencyMs')],
   });
-  if (of('error').length) rows.push({ name: 'Rounding error', specified: [none], calculated: sentOf(of('error')), result: judged(of('error')), links: [change('accuracy')] });
+  if (of('error').length) rows.push({ name: 'Rounding error', specified: [none], calculated: sentOf(of('error')), result: judged(of('error'), c), links: [change('accuracy')] });
   if (isNumeric(s.type) && result) {
     const basis = !isAnalog(result) ? errorBasis(result) : undefined;
     rows.push({

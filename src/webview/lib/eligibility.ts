@@ -385,12 +385,22 @@ function portReasons(p: Project, m: Message, d: Device, only: Realization[]): Re
   return [];
 }
 
-function connectionReason(p: Project, m: Message, d: Device, only: Realization[]): Reason {
+/** `elsewhere`: another path than those asked about brings the message, so the two are connected, and only this bus is meant. */
+function connectionReason(p: Project, m: Message, d: Device, only: Realization[], elsewhere: boolean): Reason {
   const publishers = devicesWith(p, m.id, 'P').filter((x) => x !== d).map((x) => x.id);
   const connection = (text: string, at: Address): Reason => ({ kind: 'connection', text, at });
   if (!publishers.length) return connection(`No LRU publishes ${m.name}, so nothing connects it to ${d.id}.`, { screen: 'routing', param: m.id });
   if (!only.length) return connection(`${list(publishers)} ${publishers.length === 1 ? 'does' : 'do'} not send ${m.name} on any bus.`, { screen: 'messages', param: m.id });
   const buses = [...new Set(only.map((r) => r.bus))];
+  if (elsewhere) {
+    const on = list(buses);
+    const joined = endpointsOf(p, d).some((e) => buses.includes(e.bus));
+    const sends = connectionsOf(p, m.id).sent.some((x) => only.includes(x.realization) && x.senders.length);
+    const [from, one] = [list(publishers), publishers.length === 1];
+    return connection(!joined ? `${d.id} is not connected to ${on}, ${sends ? `where ${from} ${one ? 'sends' : 'send'} ${m.name} too` : `and ${from} cannot send ${m.name} there`}.`
+      : !sends ? `${from} ${one ? 'is' : 'are'} not connected to ${on}, so ${m.name} does not reach ${d.id} there.`
+        : `${d.id} does not get ${m.name} from ${from} on ${on}.`, { screen: 'buses', param: buses[0] });
+  }
   return connection(`${d.id} is not connected to ${list(publishers)} on a bus that carries ${m.name}: it is sent on ${list(buses)}.`, { screen: 'buses', param: buses[0] });
 }
 
@@ -404,7 +414,8 @@ export function availability(p: Project, receiver: string, messageId: string, pa
   if (!m || !d) return { available: false, reasons: [], paths: [] };
   const sent = realizationsOf(p, messageId).filter((r) => path === undefined || r.id === path);
   const sources = devicesWith(p, messageId, 'P').filter((x) => x !== d);
-  const paths = pathsBetween(p, messageId, sources, d).map((x) => x.realization).filter((r) => sent.includes(r));
+  const all = pathsBetween(p, messageId, sources, d).map((x) => x.realization);
+  const paths = all.filter((r) => sent.includes(r));
   const revision = revisionReason(p, m, d);
   if (paths.length) {
     const states = paths.map((r) => ({ r, ...onPath(p, m, r) }));
@@ -421,7 +432,7 @@ export function availability(p: Project, receiver: string, messageId: string, pa
   const ports: Reason[] = wrong
     ? [{ kind: 'ports', text: wrongPortText({ ...wrong, reader: d.id, source: m.name }), at: { screen: 'devices', param: d.id, target: { port: (wrong.takes[0] ?? wrong.at[0]).name } } }]
     : portReasons(p, m, d, sent);
-  return { available: false, reasons: [...incomplete(own), ...revision, ...(ports.length ? ports : [connectionReason(p, m, d, sent)])], paths: [] };
+  return { available: false, reasons: [...incomplete(own), ...revision, ...(ports.length ? ports : [connectionReason(p, m, d, sent, all.length > 0)])], paths: [] };
 }
 
 /**

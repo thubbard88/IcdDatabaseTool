@@ -130,12 +130,17 @@ export function frameText(p: Project, c: Choice): string {
 
 export const isAnalog = (r: ReceiverDelay | AnalogDelay): r is AnalogDelay => 'kind' in r;
 
-/** The rows of the Signals page for the frame or channel of this path: those of this receiver and this sender. */
+/**
+ * The rows of the Signals page for the frame or channel of this path: those of this receiver and this sender. They judge
+ * what is sent. Where nothing arrives there is nothing to judge, so none of them is given, and never a pass. Of what no
+ * LRU receives, only the rows that do not pass stay.
+ */
 export function valueRowsOf(p: Project, c: Choice): ValueRow[] {
+  if (!c.route && c.receiver) return [];
   const frame = frameOf(c);
   const rows = signalRows(p, c.message.id, c.signal).find((d) => (d.frame ?? d.channel)?.id === frame)?.rows ?? [];
   // On an analog link there is a row for each LRU with a converter.
-  return rows.filter((r) => !r.label.includes(' at ') || r.label.endsWith(` at ${c.receiver}`) || r.label.endsWith(` at ${c.sender}`));
+  return rows.filter((r) => c.route || r.verdict !== 'meets').filter((r) => !r.label.includes(' at ') || r.label.endsWith(` at ${c.receiver}`) || r.label.endsWith(` at ${c.sender}`));
 }
 
 /** Sent too slowly on an analog link, which no row of delivered.ts says. */
