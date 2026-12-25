@@ -30,7 +30,8 @@ const app = editor.endsWith('.app') && path.join(editor, 'Contents/MacOS');
 const own = !app && path.isAbsolute(editor);
 const exe = own ? editor : app ? path.join(app, fs.readdirSync(app)[0])
   : await downloadAndUnzipVSCode({ version: editor === 'minimum' ? manifest.engines.vscode.replace(/^\D+/, '') : editor, cachePath: path.join(root, '.vscode-test') });
-const dirs = ['--user-data-dir', path.join(out, 'u'), '--extensions-dir', path.join(out, 'x')];
+// The last one too: without it VS Code 1.151 and later opens what the editors of one person share, in their own profile.
+const dirs = ['--user-data-dir', path.join(out, 'u'), '--extensions-dir', path.join(out, 'x'), '--shared-data-dir', path.join(out, 's')];
 fs.mkdirSync(path.join(out, 'u/User'), { recursive: true });
 fs.writeFileSync(path.join(out, 'u/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'workbench.startupEditor': 'none', 'window.dialogStyle': 'custom', 'window.restoreWindows': 'all', 'security.workspace.trust.enabled': false, 'icdWorkbench.userName': 'Smoke Test' }));
 fs.writeFileSync(path.join(out, 'u/User/keybindings.json'), JSON.stringify([{ key: 'ctrl+shift+f9', command: 'workbench.action.quit' }]));
