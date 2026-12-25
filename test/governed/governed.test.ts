@@ -473,7 +473,7 @@ describe.skipIf(!hasReal)('a governed project', () => {
     const { id } = await s.project();
     expect(await govern(999999)).toContain('no such project');
     expect(await govern(id, 'nobody')).toContain('cannot be the project manager');
-    expect(await govern(id, 'postgres')).toContain('cannot be the project manager');
+    expect(await govern(id, s.server.at('').user)).toContain('cannot be the project manager');
     for (const x of [[[], false, 'why'], [[' '], false, 'why'], [['a'], null, 'why'], [['a'], false, ' ']] as [string[], boolean | null, string][]) expect(await govern(id, as('manager'), ...x)).toContain('at least one approval');
     await s.server.sql('update icd_workbench.projects set format = 2 where id = $1', [id]);
     expect(await govern(id)).toContain('save it first');

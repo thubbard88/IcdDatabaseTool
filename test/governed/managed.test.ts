@@ -46,7 +46,7 @@ it.skipIf(!hasReal)('is set up by an administrator who is not a superuser', asyn
     } finally { ann.close(); }
   } finally {
     dba.close();
-    await server.sql(`reassign owned by ${as('dba')} to postgres`).catch(() => {});
+    await server.sql(`reassign owned by ${as('dba')} to current_user`);
     const names = ['ann', 'icd_members', 'icd_readers', 'icd_owner', 'dba'].map(as);
     const there = (await server.sql('select rolname::text as n from pg_roles where rolname = any ($1::text[])', [names])).map((r) => r.n);
     await server.sql(`drop owned by ${there.join(', ')} cascade`);

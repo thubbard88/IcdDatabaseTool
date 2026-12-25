@@ -66,7 +66,7 @@ describe.skipIf(!hasReal)('the script that governs a project', () => {
     }
     return one.trim();
   };
-  const store = (on: Server, name: string, p: Project) => checked(postgresRepository(name, { connect: () => on.connect(), user: 'postgres' })).save(p, EMPTY);
+  const store = (on: Server, name: string, p: Project) => checked(postgresRepository(name, { connect: () => on.connect(), user: on.at('').user })).save(p, EMPTY);
   const given = () => approve(releasable(), candidateOf(releasable()), releasable().approvals[0], 'Rita', '2026-01-02T03:04:05.000Z').project;
   const content = async (on: Server) => {
     const all: unknown[] = [await on.sql(`select to_regnamespace('icd_governed') is null as x`), await on.sql(`select name, format from ${SCHEMA}.projects order by name`), await on.sql(`select tablename, tableowner from pg_tables where schemaname = '${SCHEMA}' order by 1`)];
@@ -98,16 +98,16 @@ describe.skipIf(!hasReal)('the script that governs a project', () => {
     expect(await runIt(c, asked({ project: 'other' }))).toBe('done');
   }, 60_000);
 
-  it.each<[string, Partial<MoveOver>, string]>([
+  it.each<[string, Partial<MoveOver> | (() => Partial<MoveOver>), string]>([
     ['no such project', { project: `a'; drop schema icd_workbench cascade; --` }, 'There is no project'],
     ['no such account', { manager: 'nobody_here' }, 'There is no account "nobody_here" that can sign in'],
-    ['a manager above the rules', { manager: 'postgres' }, 'cannot be the project manager'],
+    ['a manager above the rules', () => ({ manager: s.server.at('').user }), 'cannot be the project manager'],
     ['approvals that are none', { required: ['A', ' a'] }, 'Name at least one approval'],
   ])('changes nothing with %s', async (_what, more, says) => {
     const bare = await empty();
     await store(bare, 'air', releasable());
     const before = await content(bare);
-    expect(await runIt(c, asked(more))).toContain(says);
+    expect(await runIt(c, asked(typeof more === 'function' ? more() : more))).toContain(says);
     expect(await content(bare)).toBe(before);
   }, 60_000);
 

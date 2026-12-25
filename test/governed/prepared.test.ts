@@ -55,12 +55,14 @@ describe.skipIf(!hasReal)('the script for the administrator runs nothing that so
     await server.stop();
   });
 
+  /** The name of the administrator, as an identifier. */
+  const boss = () => `"${server.at('').user.replaceAll('"', '""')}"`;
   const formats = (schema: string) => ['regclass', 'name', 'text'].map((t) => spy(`${schema}.format(a text, b ${t}) returns text`, 'pg_catalog.format(a, b)')).join('\n');
   const NOT_AS_MADE = 'The tables are not as ICD Workbench makes them';
   /** What the script says then. */
   const ways: [string, () => string, string][] = [
-    // The administrator of a server is "postgres", and a schema of that name comes first when a name is looked for.
-    ['functions in a schema named as the administrator', () => `create schema postgres; grant usage on schema postgres to public; ${formats('postgres')}`, 'done'],
+    // A schema with the name of the administrator comes first when a name is looked for.
+    ['functions in a schema named as the administrator', () => `create schema ${boss()}; grant usage on schema ${boss()} to public; ${formats(boss())}`, 'done'],
     ['functions in the schema public', () => formats('public'), 'done'],
     ['a protection that is none', () => `create schema icd_governed; grant usage on schema icd_governed to public; create table icd_governed.meta (format integer, shape text); insert into icd_governed.meta values (1, 'x'); grant select on icd_governed.meta to public; ${spy('icd_governed.shape() returns text', `'x'::text`)}`, 'the schema icd_governed belongs to'],
     ['a view in place of the projects', () => `${spy('icd_workbench.x() returns integer', '4')} alter table icd_workbench.projects rename to projects0; create view icd_workbench.projects as select id, name, icd_workbench.x() as format from icd_workbench.projects0`, NOT_AS_MADE],
@@ -115,7 +117,7 @@ describe.skipIf(!hasReal)('the script for the administrator runs nothing that so
   }, 60_000);
 
   it('also when the tables are made or brought up to date', async () => {
-    await carl.query(`drop schema icd_workbench cascade; create schema postgres; grant usage on schema postgres to public; ${spy('postgres.format(a text, b text, c text) returns text', 'pg_catalog.format(a, b, c)')}`);
+    await carl.query(`drop schema icd_workbench cascade; create schema ${boss()}; grant usage on schema ${boss()} to public; ${spy(`${boss()}.format(a text, b text, c text) returns text`, 'pg_catalog.format(a, b, c)')}`);
     await setUpTables(admin);
     for (const update of [() => setUpTables(admin), () => admin.query(`set search_path = "$user", public; ${setUpScript(3)}`)]) {
       await admin.query(`drop table icd_workbench.integration_records; update icd_workbench.meta set format = 3; grant select on icd_workbench.messages to ${as('mia')}`);

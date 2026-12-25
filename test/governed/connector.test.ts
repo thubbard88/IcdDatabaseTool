@@ -423,7 +423,7 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
     const hidden = await s.governed(releasable());
     expect(await open('ann', hidden.name).load()).toBeUndefined();
     expect((await failure(open('ann', hidden.name).save(releasable(), EMPTY))).message).toContain('may not see. Choose another name');
-    const admin = checked(postgresRepository(name, { connect: () => s.server.connect(), user: 'postgres' }));
+    const admin = checked(postgresRepository(name, { connect: () => s.server.connect(), user: s.server.at('').user }));
     expect((await failure(admin.load())).message).toContain('has no right in it');
   });
 
@@ -443,7 +443,7 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
       await setUpTables(c);
       c.close();
       const rows = [];
-      for (const [sql, connect, user] of [[(q: string, v: unknown[]) => without.sql(q, v), () => without.connect(), 'postgres'], [(q: string, v: unknown[]) => s.server.sql(q, v), async () => ({ query: (q: string, v?: unknown[]) => s.at.ann.query(q, v), close: () => {}, lost: false }), s.as('ann')]] as const) {
+      for (const [sql, connect, user] of [[(q: string, v: unknown[]) => without.sql(q, v), () => without.connect(), without.at('').user], [(q: string, v: unknown[]) => s.server.sql(q, v), async () => ({ query: (q: string, v?: unknown[]) => s.at.ann.query(q, v), close: () => {}, lost: false }), s.as('ann')]] as const) {
         const r = () => checked(postgresRepository('ordinary', { connect, user }));
         const first = await r().save(releasable(), EMPTY);
         const p = commit(described(named((await r().load())!.project), 'x'));
