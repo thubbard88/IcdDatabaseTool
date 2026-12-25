@@ -38,7 +38,7 @@ export interface Change { row: number; lru: string; signalId: string; source?: s
 /* ---------- Which path a row is for, and writing there ---------- */
 
 /** "CAN-A at CAN1 (frame ICD-PHY-0301-F1, port P1)": a path as a person can give it in a file. */
-export const pathText = (x: { bus: string; portName?: string; frameId: string; port?: string }): string =>
+export const pathForFile = (x: { bus: string; portName?: string; frameId: string; port?: string }): string =>
   `${x.bus}${x.portName ? ` at ${x.portName}` : ''} (frame ${x.frameId}${x.port ? `, port ${x.port}` : ''})`;
 
 /**
@@ -53,7 +53,7 @@ export function onlyPath(p: Project, values: ValuePaths[]): { path: SignalPath; 
     return place.at === 'several' || place.at === 'none' ? place.missing ?? [] : [];
   });
   if (paths.length === 1 && !missing.length) return { path: paths[0] };
-  return { choices: [...paths.map(pathText), ...missing.map((x) => `${pathText(x)}, which a fault in the wiring takes away`)] };
+  return { choices: [...paths.map(pathForFile), ...missing.map((x) => `${pathForFile(x)}, which a fault in the wiring takes away`)] };
 }
 
 /** What a file says in the place of a path for a name that is marked as belonging to none. */

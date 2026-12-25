@@ -13,3 +13,6 @@
 .desc-output { display: flex; flex-direction: column; gap: 6px; }
 .desc-step { font-size: 12px; }
 @media (max-width: 700px) { .desc-list { max-width: none; flex-basis: 100%; } }
+
+.desc-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border: 1px solid var(--accent); border-radius: 6px; }
+.desc-next p { flex: 1 1 320px; margin: 0; }

@@ -1,4 +1,5 @@
-import type { Signal, SoftwareMapping } from '../model/types';
+import type { Signal, SignalBinding, SoftwareMapping } from '../model/types';
+import { noUnitText } from './bindings/resolve/convert';
 import { sameUnit } from './units';
 
 /**
@@ -9,4 +10,11 @@ export function ownUnit(signal: Pick<Signal, 'type' | 'unit'>, m: Pick<SoftwareM
   const unit = m?.unit?.trim();
   if (!unit || (signal.type !== 'float' && signal.type !== 'uint')) return undefined;
   return sameUnit(unit, signal.unit?.trim() ?? '') ? undefined : unit;
+}
+
+/** Said where a name states a unit and its signal has none. A stated conversion says what the unit is for, and then nothing is wrong. */
+export function noUnit(signal: Pick<Signal, 'unit'>, m: Pick<SignalBinding, 'unit' | 'conversion'> | undefined): string | undefined {
+  const unit = m?.unit?.trim();
+  if (!unit || signal.unit?.trim() || m!.conversion) return undefined;
+  return `It ${noUnitText(unit)}`;
 }

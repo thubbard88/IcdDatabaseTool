@@ -16,12 +16,12 @@ export const actionText = (t: FindingTarget) => (t.action === 'Open' ? `Open in 
 export type Leave = (f: Finding, t: FindingTarget, key: string) => void;
 
 /** A link to one target of a finding, which carries the finding with it. Plain text when the record is not there. */
-export function TargetLink({ project, finding: f, target: t, name, primary, onLeave, children }: { project: Project; finding: Finding; target: FindingTarget; name: string; primary?: boolean; onLeave: Leave; children: ReactNode }) {
+export function TargetLink({ project, finding: f, target: t, name, primary, comeBack, onLeave, children }: { project: Project; finding: Finding; target: FindingTarget; name: string; primary?: boolean; /** The page to return to once it is mended. */ comeBack?: string; onLeave: Leave; children: ReactNode }) {
   const missing = missingParts(project, t);
   if (missing.length) return <span className="warn">{t.label}: nothing to open. {missing.map((m) => m.text).join(' ')}</span>;
   return (
     <Go
-      to={t.screen} param={t.param} target={{ ...t.target, finding: f.id }} data-review={name} className={primary ? 'btn primary' : undefined} aria-label={`${actionText(t)}: ${t.label}`}
+      to={t.screen} param={t.param} target={{ ...t.target, finding: f.id }} data-review={name} comeBack={comeBack ? { label: comeBack, row: f.id } : undefined} className={primary ? 'btn primary' : undefined} aria-label={`${actionText(t)}: ${t.label}`}
       onClick={(e) => {
         // Opening in a new tab leaves the review where it is.
         if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onLeave(f, t, name);
@@ -79,13 +79,13 @@ export function Inspector({ project, finding: f, earlier, reviewed, onLeave, onD
             <div>
               <h3 style={{ fontSize: 13 }}>Choose which to open</h3>
               <ul className="review-targets" aria-label="Places to look">
-                {f.targets.map((t, i) => <li key={i}><TargetLink project={project} finding={f} target={t} name={`target:${f.id}:${i}`} onLeave={onLeave}>{actionText(t)}: {t.label}</TargetLink> <Resolve finding={f} target={t} name={`fix:${f.id}:${i}`} onLeave={onLeave} /></li>)}
+                {f.targets.map((t, i) => <li key={i}><TargetLink project={project} finding={f} target={t} name={`target:${f.id}:${i}`} comeBack="Checks" onLeave={onLeave}>{actionText(t)}: {t.label}</TargetLink> <Resolve finding={f} target={t} name={`fix:${f.id}:${i}`} onLeave={onLeave} /></li>)}
               </ul>
             </div>
           ) : f.targets.map((t) => (
             <div key={t.label} className="stack" style={{ gap: 6 }}>
               <span className="muted">{t.label}</span>
-              <TargetLink project={project} finding={f} target={t} name={`target:${f.id}:0`} primary onLeave={onLeave}>{actionText(t)}</TargetLink>
+              <TargetLink project={project} finding={f} target={t} name={`target:${f.id}:0`} primary comeBack="Checks" onLeave={onLeave}>{actionText(t)}</TargetLink>
               <Resolve finding={f} target={t} name={`fix:${f.id}:0`} onLeave={onLeave} />
             </div>
           ))}

@@ -82,7 +82,7 @@ function PortBranch({ device, line }: { device: Device; line: PortLine }) {
       <div className="cx-tab"><Go to="devices" param={device.uid ?? device.id} target={{ port: end.name }} title={`The port ${end.name} in the table below`}>{end.name}</Go></div>
       <div className="cx-wire" aria-hidden="true" />
       <div className="cx-body">
-        <div className="cx-bus">{bus ? <><Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go> <span>{bus.kind}</span></> : end.bus || 'Not wired'}</div>
+        <div className="cx-bus">{bus ? <><Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go> <span>{bus.kind}</span></> : end.bus || 'Unconnected'}</div>
         {faults.length > 0 && <p className="cx-line error">Error: {faults.join(' ')}</p>}
         {partners.length > 0 && (
           <ul className={`cx-partners${all ? ' all' : ''}`} aria-label={`Exchanges with ${device.id} on ${end.bus}`} {...(all ? { tabIndex: 0 } : {})}>

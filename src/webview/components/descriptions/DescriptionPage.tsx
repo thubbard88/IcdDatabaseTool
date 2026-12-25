@@ -130,6 +130,12 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
           />
         </Panel>
       ) : none('Revisions'))}</div>
+      {sends > 0 && complete === sends && (
+        <div className="desc-next">
+          <p><strong>Next: install and connect.</strong> {sends === 1 ? 'Its message is' : `All ${sends} messages are`} completely defined. Whether a receiver can subscribe depends on the aircraft, and shows on the receiver in step 3.</p>
+          <button type="button" className="btn primary" onClick={install}>Install it and connect its ports</button>
+        </div>
+      )}
     </div>
   );
 }

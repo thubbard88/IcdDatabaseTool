@@ -74,7 +74,7 @@ describe('three copies of ADC-1 in a project of today, step by step', () => {
   });
 
   it('gives one a definition of its own again, without a change of what is sent', () => {
-    expect(separate(pinned, STATUS[1], newId).problems).toEqual([expect.stringContaining('Take the interface off first')]);
+    expect(separate(pinned, STATUS[1], newId).problems).toEqual([expect.stringContaining('Take the description off first')]);
     const loose = done(dropInterface(pinned, ADC2));
     expect(checksum(toMessages(loose))).toBe(checksum(toMessages(pinned)));
     expect(instanceFindings(loose).filter((f) => f.level === 'Error')).toEqual([]);

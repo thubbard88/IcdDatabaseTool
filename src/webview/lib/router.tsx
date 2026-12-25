@@ -105,14 +105,30 @@ export function parseHash(hash: string): Route {
   return moved({ screen: known ? known.id : screen ? 'messages' : 'philosophy', param: param ? decode(param) : undefined, ...(Object.keys(target).length ? { target } : {}) });
 }
 
+/** What a link leaves behind when it is followed to mend something: a way back to the page it is on. */
+export interface ComeBack {
+  /** What the bar calls that page: "Back to …". */
+  label: string;
+  /** The row the repair is about, by a key of the screen's own, which `useCameFrom` gives back. */
+  row?: string;
+}
+
 /** One place in the history: an address, and how the reader left it. */
 interface Entry {
+  /** Tells it apart from every other, however the history is cut. */
+  key: number;
   route: Route;
+  /** The row of this page that a repair was started from. */
+  from?: string;
+  /** The entry to go back to from here, when this page was reached to mend something for it. */
+  back?: { key: number; label: string };
   /** What useView held for its screen, by key. */
   views?: Map<string, unknown>;
   spot?: Spot;
 }
 const MOST = 100;
+let keys = 0;
+const entryOf = (route: Route): Entry => ({ key: ++keys, route });
 
 /**
  * The current route is held here, not read from the address. A VS Code webview
@@ -127,7 +143,7 @@ const MOST = 100;
  */
 let lastHash = typeof window === 'undefined' ? '' : window.location.hash;
 let current: Route = parseHash(lastHash);
-let entries: Entry[] = [{ route: current }];
+let entries: Entry[] = [entryOf(current)];
 let at = 0;
 /** Set by travel() until the page is drawn and the reader is put back where they were. */
 let arriving: Spot | undefined;
@@ -169,10 +185,16 @@ function arrive(i: number) {
   entries[i].views?.forEach((v, k) => views.set(k, v));
 }
 
-function add(route: Route) {
+/** A finding that an address carries does not make it another page. */
+const pageOf = (r: Route) => addressOf({ ...r, target: { ...r.target, finding: undefined } });
+
+/** A repair can go over several pages, so each has the way back of the one before, until that page is reached again. */
+function add(route: Route, mark = entries[at].back) {
+  const origin = entries.find((x) => x.key === mark?.key);
+  const back = origin && pageOf(origin.route) !== pageOf(route) ? mark : undefined;
   arriving = undefined;
   current = route;
-  entries = [...entries.slice(0, at + 1), { route }].slice(-MOST);
+  entries = [...entries.slice(0, at + 1), { ...entryOf(route), back }].slice(-MOST);
   at = entries.length - 1;
 }
 
@@ -219,8 +241,11 @@ export function useRoute(): Route {
 
 const routeOf = (screen: ScreenId, param?: string, target?: Target): Route => moved({ screen, param, ...(query(target) ? { target } : {}) });
 
-/** Opens a page. Where that would lose what is typed in a form, it asks first. `link` says that a link on screen was followed. */
-export function navigate(screen: ScreenId, param?: string, target?: Target, link = false): void {
+/**
+ * Opens a page. Where that would lose what is typed in a form, it asks first. `link` says that a link on screen was followed,
+ * and `comeBack` that the page opened is for mending something, after which the reader returns to the one that is open now.
+ */
+export function navigate(screen: ScreenId, param?: string, target?: Target, link = false, comeBack?: ComeBack): void {
   // First takes in a hash that was changed by hand and not drawn yet.
   snapshot();
   const next = routeOf(screen, param, target);
@@ -234,7 +259,10 @@ export function navigate(screen: ScreenId, param?: string, target?: Target, link
   }
   leaving(() => {
     leave();
-    add(next);
+    if (comeBack) {
+      entries[at] = { ...entries[at], from: comeBack.row };
+      add(next, { key: entries[at].key, label: comeBack.label });
+    } else add(next);
     if (link) followed = next;
     writeHash('pushState');
     tell();
@@ -296,6 +324,30 @@ export function useHistory(): { back?: number; forward?: number; routeAt: (i: nu
   return { back: at > 0 ? at - 1 : undefined, forward: at < entries.length - 1 ? at + 1 : undefined, routeAt: (i) => entries[i].route };
 }
 
+const wayBack = () => `${at}/${entries.length}/${entries[at].back?.key}`;
+/** Where the bar "Back to …" leads from the open page: `travel(to)` goes there. Undefined where no repair led here. */
+export function useReturn(): { label: string; to: number; route: Route } | undefined {
+  useSyncExternalStore(subscribe, wayBack);
+  const { back } = entries[at];
+  const to = back ? entries.findIndex((x) => x.key === back.key) : -1;
+  return to < 0 ? undefined : { label: back!.label, to, route: entries[to].route };
+}
+
+const cameFrom = () => (returned === current ? entries[at].from : undefined);
+/** For when the reader chooses for themselves, or has been shown the row. */
+function forgetFrom(): void {
+  if (entries[at].from === undefined) return;
+  entries[at] = { ...entries[at], from: undefined };
+  tell();
+}
+/**
+ * The row a repair was started from, once the reader is back on its page, and how to forget it. A screen that does not list
+ * it any more says why and offers to show it (`RowLeft` in components/ReturnBar.tsx). It never chooses another one instead.
+ */
+export function useCameFrom(): [string | undefined, () => void] {
+  return [useSyncExternalStore(subscribe, cameFrom), forgetFrom];
+}
+
 /** Whether the open page was come back to. It is then shown as it was left, and not as if a link had just been followed. */
 export const cameBack = () => returned === current;
 /** Whether a link on screen led to what is shown, and not Back, the Command Palette, the last session or a typed address. */
@@ -326,7 +378,7 @@ export function belongTo(opening: object): void {
   owner = opening;
   views.clear();
   arriving = undefined;
-  entries = [{ route: current }];
+  entries = [entryOf(current)];
   at = 0;
 }
 
@@ -342,7 +394,7 @@ export function beginAt(to: Route): void {
   const route = moved(to);
   arriving = undefined;
   current = route;
-  entries = [{ route }];
+  entries = [entryOf(route)];
   at = 0;
   views.clear();
   writeHash('replaceState');
@@ -352,7 +404,7 @@ export function beginAt(to: Route): void {
 /** For another data folder: the screen stays, but the record an address names is one of the last project. */
 export function forgetRecord(keepsParam: (r: Route) => boolean): void {
   current = { screen: current.screen, ...(current.param && keepsParam(current) ? { param: current.param } : {}) };
-  entries = [{ route: current }];
+  entries = [entryOf(current)];
   at = 0;
   views.clear();
   writeHash('replaceState');
@@ -360,7 +412,7 @@ export function forgetRecord(keepsParam: (r: Route) => boolean): void {
 }
 
 /** A link to another screen. With `up` it leads from a record to the list it is in. */
-export function Go({ to, param, target, up, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; up?: boolean; children: ReactNode; ref?: Ref<HTMLAnchorElement> } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
+export function Go({ to, param, target, up, comeBack, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; up?: boolean; /** The link leads to mend something. */ comeBack?: ComeBack; children: ReactNode; ref?: Ref<HTMLAnchorElement> } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
   return (
     <a
       href={href(to, param, target)}
@@ -371,7 +423,7 @@ export function Go({ to, param, target, up, children, onClick, ...rest }: { to: 
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         if (up) goUp(to);
-        else navigate(to, param, target, true);
+        else navigate(to, param, target, true, comeBack);
       }}
     >
       {children}

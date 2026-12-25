@@ -1,5 +1,5 @@
 import { recordsBehind } from '../../../storage/records';
-import type { Device, Message, Project } from '../../model/types';
+import type { Device, Message, Project, Realization } from '../../model/types';
 import { pathsTo, sendsBy, sentBy, takesBy } from '../connections';
 import { devicesWith, messagesAt, realizationsOf, roleOf } from '../lookup';
 import { once } from '../once';
@@ -196,6 +196,32 @@ export type Place =
   /** Nobody has chosen one, and it takes none by itself, however many there are. */
   | { at: 'unassigned'; choices: SignalPath[] };
 
+/** A port that takes part in a realization by design, at one end of it, and that the wiring alone keeps out. */
+interface AtFault { port: string; portName: string; reason: string }
+
+const faulted = once((_p: Project) => new Map<Device, Map<string, AtFault[]>>());
+/** Those of one LRU for one realization. The same for every signal in its frames, so worked out once for all of them. */
+function atFault(p: Project, device: Device, r: Realization, sent: boolean): AtFault[] {
+  let all = faulted(p).get(device);
+  if (!all) faulted(p).set(device, (all = new Map()));
+  const key = `${sent ? 'P' : 'S'}${r.id}`;
+  let known = all.get(key);
+  if (known) return known;
+  all.set(key, (known = []));
+  const faultsOf = (e: Endpoint) => (e.missing ? [`${portLabel(e)} refers to a port its LRU type does not have.`] : wiringFaults(p, e, e.bus));
+  const own = endpointsOf(p, device).filter((e) => e.bus === r.bus && (sent ? sends(e) && sendsBy(p, device, e, r) : receives(e) && takesBy(p, device, e, r)));
+  // What a sender sends is its own frame, whoever can take it.
+  const others = sent ? [] : devicesWith(p, r.messageId, 'P').flatMap((d) => endpointsOf(p, d).filter((e) => e.bus === r.bus && sends(e) && sendsBy(p, d, e, r))).map(faultsOf);
+  if (!sent && !others.length) return known;
+  // One publisher's port that is in order brings the frame.
+  const theirs = others.every((x) => x.length) ? others.flat() : [];
+  for (const e of own) {
+    const faults = [...faultsOf(e), ...theirs];
+    if (faults.length) known.push({ port: portId(p, e), portName: e.name, reason: [...new Set(faults)].join(' ') });
+  }
+  return known;
+}
+
 /**
  * The frames with a value that only the wiring keeps from being paths of it: that of a port of its LRU, or for a value
  * that is received that of the publisher at the other end. Both ends have a port on the bus. A port that may not take
@@ -203,23 +229,12 @@ export type Place =
  */
 function missingOf(p: Project, v: Value, paths: SignalPath[]): (Missing & { transmission: string })[] {
   const sent = v.subscription === undefined;
-  const faultsOf = (e: Endpoint) => (e.missing ? [`${portLabel(e)} refers to a port its LRU type does not have.`] : wiringFaults(p, e, e.bus));
   return v.messages.flatMap(({ id }) => realizationsOf(p, id).flatMap((r) => {
+    const ports = atFault(p, v.device, r, sent);
+    if (!ports.length) return [];
     const frames = carriersOf(p, r).filter((c) => c.signals.includes(v.signal.id));
-    if (!frames.length) return [];
-    const own = endpointsOf(p, v.device).filter((e) => e.bus === r.bus && (sent ? sends(e) && sendsBy(p, v.device, e, r) : receives(e) && takesBy(p, v.device, e, r)));
-    // What a sender sends is its own frame, whoever can take it.
-    const others = sent ? [] : devicesWith(p, id, 'P').flatMap((d) => endpointsOf(p, d).filter((e) => e.bus === r.bus && sends(e) && sendsBy(p, d, e, r))).map(faultsOf);
-    if (!sent && !others.length) return [];
-    // One publisher's port that is in order brings the frame.
-    const theirs = others.every((x) => x.length) ? others.flat() : [];
-    return own.flatMap((e) => {
-      const faults = [...faultsOf(e), ...theirs];
-      if (!faults.length) return [];
-      const port = portId(p, e);
-      return frames.filter((c) => !paths.some((x) => x.frameId === c.id && (sent || x.port === port)))
-        .map((c) => ({ frameId: c.id, bus: r.bus, port, portName: e.name, reason: [...new Set(faults)].join(' '), transmission: r.id }));
-    });
+    return ports.flatMap(({ port, portName, reason }) => frames.filter((c) => !paths.some((x) => x.frameId === c.id && (sent || x.port === port)))
+      .map((c) => ({ frameId: c.id, bus: r.bus, port, portName, reason, transmission: r.id })));
   }));
 }
 

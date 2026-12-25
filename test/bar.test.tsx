@@ -15,12 +15,12 @@ const open = (hash: string) => { window.location.hash = hash; render(<ProjectPro
 const nav = (name: string) => within(screen.getByRole('navigation', { name }));
 const links = (name: string) => nav(name).getAllByRole('link').map((x) => x.textContent);
 const heading = () => screen.getAllByRole('heading', { level: 1 })[0].textContent;
-const namesOf = (g: (typeof GROUPS)[number]) => [...g.screens, ...(g.parts ?? [])].map((x) => x.label);
+const namesOf = (g: (typeof GROUPS)[number]) => g.screens.map((x) => x.label);
 
 describe('the one list of screens', () => {
   it('is the six workspaces, each with its screens', () => {
     expect(GROUPS.map((g) => [g.label, namesOf(g)])).toEqual([
-      ['Descriptions', ['LRU descriptions', 'LRU types', 'Interfaces']],
+      ['Descriptions', ['LRU descriptions']],
       ['Aircraft', ['Installed LRUs', 'Buses', 'Connectors', 'Discretes', 'Analog I/O', 'Topology']],
       ['Catalogue', ['Signals', 'Messages', 'Routing']],
       ['Analysis', ['Health', 'Checks', 'Timing']],

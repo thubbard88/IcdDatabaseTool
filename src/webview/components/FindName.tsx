@@ -26,13 +26,13 @@ export function FindName({ search, onSearch, onOpen, onClear }: {
     <>
       <label className="field" style={{ maxWidth: 560 }}>
         <span>Find in all LRUs</span>
-        <input type="search" value={search} placeholder="Signal name or ID, variable path or requirement" onChange={(e) => onSearch(e.target.value)} />
+        <input type="search" value={search} placeholder="Signal name or ID, name in software or requirement" onChange={(e) => onSearch(e.target.value)} />
       </label>
       {search.trim() !== '' && (
         <Panel title="Found" note={<span role="status">{found.length > SHOWN ? `${SHOWN} of ${found.length} shown, type to narrow` : `${found.length} found`}</span>}>
           {found.length === 0 ? (
             <div className="stack">
-              <p className="muted">Nothing matches “{search.trim()}” in any LRU. Searched: signal names and IDs, variable paths of every target, and requirement IDs.</p>
+              <p className="muted">Nothing matches “{search.trim()}” in any LRU. Searched: signal names and IDs, names in every target, and requirement IDs.</p>
               <div><button type="button" className="btn" onClick={onClear}>Clear filters</button></div>
             </div>
           ) : (
@@ -42,7 +42,7 @@ export function FindName({ search, onSearch, onOpen, onClear }: {
                 <tbody>
                   {found.slice(0, SHOWN).map((n) => (
                     <tr key={n.key}>
-                      <th scope="row"><button type="button" className="sig-link mono" title={n.handled ? 'Go to its row' : `The LRU does not handle this signal any more. ${n.screen === 'software' ? 'Goes to the names without a value' : 'Opens the signal'}`} onClick={() => open(n)}>{n.text}</button></th>
+                      <th scope="row"><button type="button" className="sig-link mono" title={n.handled ? 'Go to its row' : `The LRU does not handle this signal any more. ${n.screen === 'software' ? 'Goes to the names that are set aside' : 'Opens the signal'}`} onClick={() => open(n)}>{n.text}</button></th>
                       <td>{n.what}</td>
                       <td>{n.where}{!n.handled && <div className="warn">Not routed there any more</div>}</td>
                       <td><Go to="signals" param={n.signal.id}>{n.signal.name}</Go></td>
