@@ -9,10 +9,12 @@ import { readPlan, readTable, runPlan } from '../examples/simulation/plan.mjs';
 import { run as cli } from '../src/cli/run';
 import { recordsBehind } from '../src/storage/records';
 import type { Integration } from '../src/webview/lib/bindings/data';
-import { catalogueOf, leftOutText, readCatalogue, readChannels, resolveNames } from '../src/webview/lib/bindings/names';
+import { LEADS } from '../src/webview/lib/bindings/findings';
+import { catalogueOf, unassignedText, readCatalogue, readChannels, resolveNames } from '../src/webview/lib/bindings/names';
 import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
 import { resolve, type Code, type Resolved } from '../src/webview/lib/bindings/resolve';
 import { noUnitText } from '../src/webview/lib/bindings/resolve/convert';
+import { gapText, type GapCode } from '../src/webview/lib/simulation/gaps';
 import { simulationFiles } from '../src/webview/lib/simulation/files';
 import type { Configuration, Project, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
 import { ADL, airData, bind, CAS, FCCA, FCCB, FSW, FTI, HIL, SAT, SIL, sub, TARGETS } from './bindingsResolverFixture';
@@ -192,6 +194,10 @@ describe('the codes that are about a path', () => {
     const [d] = of(run([], { lrus: { [FCCA]: FSW } }, q), 'set-aside');
     expect([d.reason, d.message]).toEqual(['not-handled', 'FCC-A, [Calibrated Airspeed], old: the Flight software variable is set aside, because the LRU neither sends nor receives the signal now. Assign it to a path again, or remove it.']);
   });
+  it('none is a code of the file for simulation too', () => {
+    const isGap = (x: string) => { try { return !!gapText(x as GapCode); } catch { return false; } };
+    expect([isGap('variable-path'), Object.keys(LEADS).filter(isGap)]).toEqual([true, []]);
+  });
   it('field-twice', () => {
     const q = redo(p, (x) => ({ ...x, realizations: x.realizations.map((r) => (r.id === 'ICD-PHY-0009' ? r : { ...r, frames: r.frames.map((f) => ({ ...f, layout: { ...f.layout!, fields: [...f.layout!.fields, { ...f.layout!.fields[0], tag: 'V9', start: 6, len: 2 }] } })) })) }));
     expect(of(run(WHOLE, {}, q), 'field-twice').map((d) => [d.level, d.record, d.lru, d.signal])).toEqual([['warning', F1, ADL, CAS], ['warning', F1, FCCA, CAS]]);
@@ -264,8 +270,8 @@ describe('a recorder', () => {
     expect(catalogue.names[aside.id]).toMatchObject({ primary: 'OLD', frame: 'ICD-PHY-7', port: 'P2' });
     expect([Object.keys(catalogue.names).length, unassigned, readCatalogue(text).edited]).toEqual([2, 1, false]);
     const said = await cli(['names', 'export', folderOf(q), '--target', 'fti', '--out', join(scratch(), 'names.json')]);
-    expect(said.stdout).toContain(leftOutText(1));
-    expect(leftOutText(1)).toBe('1 name is not assigned to a path and is left out.');
+    expect(said.stdout).toContain(unassignedText(1));
+    expect(unassignedText(1)).toBe('1 name is not assigned to a path and is left out.');
     expect(resolveNames(catalogue, readChannels('OPEN')).every((x) => x.found.status === 'missing')).toBe(true);
   });
 });

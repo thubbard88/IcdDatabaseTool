@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { allTargets } from '../webview/lib/bindings/data';
-import { catalogueOf, foundText, leftOutText, readCatalogue, readChannels, resolveNames } from '../webview/lib/bindings/names';
+import { catalogueOf, foundText, unassignedText, readCatalogue, readChannels, resolveNames } from '../webview/lib/bindings/names';
 import { plural } from '../webview/lib/routing';
 import { sha256 } from '../webview/lib/sha256';
 import type { Output } from './output';
@@ -25,7 +25,7 @@ export async function namesExport(o: Opened, asked: string, out: Output, file: s
   const made = { key: 'names', path: basename(file), state, sha256: sha256(bytes), bytes: bytes.length, reason: null };
   return {
     data: { target: catalogue.target, catalogue: catalogue.sha256, unassigned, files: [made] },
-    text: [...section('Files', [`${made.path}: ${state}, sha256 ${made.sha256}`]), '', `${plural(Object.keys(catalogue.names).length, 'name')} of ${t.name} in catalogue ${catalogue.sha256}.`, ...(unassigned ? [leftOutText(unassigned)] : [])],
+    text: [...section('Files', [`${made.path}: ${state}, sha256 ${made.sha256}`]), '', `${plural(Object.keys(catalogue.names).length, 'name')} of ${t.name} in catalogue ${catalogue.sha256}.`, ...(unassigned ? [unassignedText(unassigned)] : [])],
     counts: {}, fault: false,
   };
 }

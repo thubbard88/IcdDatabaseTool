@@ -92,6 +92,8 @@ An observer takes the latest value at its own rate, or at each update, with the 
 | `field-twice` | `warning` | The layout has the signal in two places, and the first is meant |
 | `signal-without-unit` | `error` for a number, `warning` for a yes/no or an enumeration | The name states a unit, and the signal has none. A number cannot be converted. A yes/no or an enumeration passes as it is |
 
+The file for simulation has codes of its own in `notModelled`, and they are not these. `variable-path` there is a flight software variable without a path in the design, whoever runs what: here that is `path-not-assigned` or `set-aside`. `path-variable` there is a path without a variable beside one that has its own: here that is `unbound`, and only where the configuration needs the path.
+
 A name of flight software or of the simulation that is set aside or not assigned is listed only where its LRU runs as that target. Signal bindings are listed whatever the configuration.
 
 For a recorder that is on, `set-aside` and `path-not-assigned` are errors, unless the binding is optional: nothing else would say that a value is no longer recorded. `observersReady` is then `false`, and `ready` stays as it is.

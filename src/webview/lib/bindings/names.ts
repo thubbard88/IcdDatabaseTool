@@ -52,7 +52,7 @@ const hashOf = ({ format, formatVersion, target, names }: Omit<Catalogue, 'sha25
 const NEWER = 'The targets and signal bindings of this project were made by a newer version of ICD Workbench, and are not read here.';
 
 /** What is said beside a catalogue of the names that it does not have, or nothing. */
-export const leftOutText = (unassigned: number): string =>
+export const unassignedText = (unassigned: number): string =>
   (unassigned ? `${plural(unassigned, 'name')} ${unassigned === 1 ? 'is not assigned to a path and is' : 'are not assigned to a path and are'} left out.` : '');
 
 const transmissions = once((p: Project) => new Map(p.realizations.flatMap((r) => carriersOf(p, r).map((c) => [c.id, r.bus] as const))));
