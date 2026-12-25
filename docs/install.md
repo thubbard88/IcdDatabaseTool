@@ -65,7 +65,8 @@ The number is `formatVersion` in `project.json`. [The data format](data-format.m
 
 | Version of ICD Workbench | Writes | Opens | A newer format |
 |---|---|---|---|
-| 0.0.24 and later | 4 | 1 to 4 | Is refused and left alone |
+| 0.0.28 and later | 5 | 1 to 5 | Is refused and left alone |
+| 0.0.24 to 0.0.27 | 4 | 1 to 4 | Is refused and left alone |
 | 0.0.19 to 0.0.23 | 2 | 1 and 2 | Is refused and left alone |
 | 0.0.16 to 0.0.18 | 1 | 1 | Is refused and left alone |
 | 0.0.15 | 1, without the number | 1 | **Is not noticed. Do not use it on a project of a later version: saving loses data** |

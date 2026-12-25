@@ -158,7 +158,7 @@ describe('in a folder', () => {
     expect(files(to)).toEqual(files(dir));
   });
 
-  it('writes the journal of a save with such files so that an older version leaves it, and finishing it leaves the folder in format 4', async () => {
+  it('writes the journal of a save with such files so that an older version leaves it, and finishing it leaves the folder in the format it has', async () => {
     writeFolder(dir, toFiles(base));
     const got = await load();
     let journal: { format: number; files: object } | undefined;
@@ -180,9 +180,9 @@ describe('in a folder', () => {
     expect(done.warning).toBeUndefined();
     expect(done.project.signalBindings).toEqual(full.signalBindings);
     expect(existsSync(join(dir, JOURNAL))).toBe(false);
-    expect(JSON.parse(disk()['project.json']).formatVersion).toBe(4);
+    expect(JSON.parse(disk()['project.json']).formatVersion).toBe(5);
     // A journal of a later folder, which names none of these, stays refused.
-    writeFileSync(join(dir, JOURNAL), JSON.stringify({ format: 5, direction: 'forward', files: { 'signals.json': { before: '[]', after: '[]' } } }));
+    writeFileSync(join(dir, JOURNAL), JSON.stringify({ format: 6, direction: 'forward', files: { 'signals.json': { before: '[]', after: '[]' } } }));
     await expect(load()).rejects.toThrow('written by a newer version');
   });
 
@@ -191,7 +191,7 @@ describe('in a folder', () => {
     const got = await load();
     let format: number | undefined;
     await repo(dir, { replace: async (file: string, text: string) => { format = JSON.parse(readFileSync(join(dir, JOURNAL), 'utf8')).format; await replaceFile(file, text); } }).save({ ...got.project, nextRelease: '9' }, got.revision);
-    expect(format).toBe(4);
+    expect(format).toBe(5);
   });
 });
 

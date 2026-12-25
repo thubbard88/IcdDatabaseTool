@@ -43,6 +43,7 @@ export const FILES: Record<string, string[]> = Object.fromEntries(LAYOUT.places.
  * 2: devices have a permanent ID, and everything refers to devices and buses by ID and no longer by name.
  * 3: a file for each commit and each release, and the committed design split like the working files. The records are as in 2.
  * 4: what a message is stands once, in a definition, and each LRU that sends it has an instance. A file for each of these records and for each device.
+ * 5: a file of flight software variables for each LRU, and a variable can state a unit of its own. A version that does not know the unit would take the variable to be in the ICD unit.
  */
 export const FORMAT = LAYOUT.format;
 const FORMAT_KEY = 'formatVersion';
@@ -277,8 +278,10 @@ function assertOneForm(files: FileSet, layout: Layout, newest: Layout): void {
   if (others.includes(CHANGES_FILE)) {
     throw new ProjectFileError(`${CHANGES_FILE} is from before each commit had a file of its own, and it is next to files from after that. This comes from a Git merge of a branch that was not converted yet, and it may hold commits that are in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version and save it, then merge again.`);
   }
-  const older = layoutOf(layout.format - 1, newest);
-  if (layout.format > older.format && others.every((name) => older.places.some((p) => holds(p, name)))) {
+  // The latest form that has them all: a branch can be from before several changes of form.
+  const before = Array.from({ length: Math.max(0, layout.format - 2) }, (_, i) => layoutOf(layout.format - 1 - i, newest));
+  const older = before.find((x) => x.format < layout.format && others.every((name) => x.places.some((p) => holds(p, name))));
+  if (older) {
     throw new ProjectFileError(`${list(others)} ${others.length === 1 ? 'is' : 'are'} from format ${older.format} of the folder, next to files in format ${layout.format}. This comes from a Git merge of a branch that was not converted yet, and what it changed is in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version and save it, then merge again.`);
   }
   throw new ProjectFileError(`${PROJECT_FILE} says that the folder is in format ${layout.format}, but ${list(others)} ${others.length === 1 ? 'is' : 'are'} from a later one. Take ${PROJECT_FILE} from the later version too, then open the folder again.`);
@@ -379,7 +382,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
   }
 
   // A save leaves out the note of a record that is there, so this comes from a merge: one removed it, and the other changed it.
-  const back = layout.places.includes(REMOVED) ? backAgain(raw) : [];
+  const back = layout.places.some((p) => isRecords(p) && p.records === REMOVED.records) ? backAgain(raw) : [];
   if (back.length) {
     warnings.push(`${list(back)} ${back.length === 1 ? 'was removed, and is' : 'were removed, and are'} in the project all the same. This comes from a Git merge in which one side removed what the other changed. Remove ${back.length === 1 ? 'it' : 'them'} again if that is what you want. Otherwise the next save keeps ${back.length === 1 ? 'it' : 'them'}.`);
   }
@@ -411,5 +414,6 @@ export const sameFiles = (a: FileSet, b: FileSet) => [...new Set([...Object.keys
 export function conversionOf(projectText: string, layout: Layout = LAYOUT): string | undefined {
   const from = checkFileFormat(PROJECT_FILE, projectText, layout.format)!;
   if (from >= layout.format) return undefined;
-  return `The folder is in format ${from}, from an earlier version of ICD Workbench, and this save brings it to format ${layout.format}. Nothing in the project is lost or changed by it. Each commit, release, LRU and message then has a file of its own, so that the work of two people merges in Git. What a message is, and the LRU that publishes it, are kept apart.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update. If there are Git branches still to be merged, merge them first, then save. This one save takes longer than others: some seconds with 200 messages, and about a minute or more for a very large project.`;
+  const manyFiles = from < 4;
+  return `The folder is in format ${from}, from an earlier version of ICD Workbench, and this save brings it to format ${layout.format}. Nothing in the project is lost or changed by it. ${manyFiles ? 'Each commit, release, LRU and message then has a file of its own, so that the work of two people merges in Git. What a message is, and the LRU that publishes it, are kept apart. ' : ''}The flight software variables of each LRU ${manyFiles ? '' : 'then '}have a file of their own, so that two people can add variables to different LRUs and merge in Git, and a variable can state its unit.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update. If there are Git branches still to be merged, merge them first, then save.${manyFiles ? ' This one save takes longer than others: some seconds with 200 messages, and about a minute or more for a very large project.' : ''}`;
 }

@@ -31,14 +31,14 @@ const FOLDERS: [string, string][] = [
 ];
 
 describe('a project from an earlier format', () => {
-  it.each(FOLDERS)('is the same after it was saved in format 4: %s', async (_name, from) => {
+  it.each(FOLDERS)('is the same after it was saved in the format of today: %s', async (_name, from) => {
     cpSync(from, dir, { recursive: true });
     const was = JSON.parse(tree()['changes.json'] ?? '{}') as { history?: Revision[]; baselines?: Baseline[] };
     const opened = (await repo().load())!;
     await repo().save(opened.project, opened.revision);
     const files = tree();
-    expect(JSON.parse(files['project.json']).formatVersion).toBe(4);
-    expect(Object.keys(files).filter((f) => ['changes.json', 'messages.json', 'devices.json', 'realizations.json', 'routing.json'].includes(f))).toEqual([]);
+    expect(JSON.parse(files['project.json']).formatVersion).toBe(5);
+    expect(Object.keys(files).filter((f) => ['changes.json', 'messages.json', 'devices.json', 'realizations.json', 'routing.json', 'software.json'].includes(f))).toEqual([]);
 
     const again = (await repo().load())!;
     expect(again.warning).toBeUndefined();

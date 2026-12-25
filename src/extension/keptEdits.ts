@@ -22,6 +22,8 @@ import { deltaOf, fromText, toText, withDelta, type Delta } from '../webview/lib
 
 /** Goes up when an older version of the extension would misread a set. */
 export const KEPT_FORMAT = 1;
+/** From this format of the project on, edits are kept in the form that is still the one of today: format 5 only sorts them into other files. */
+const SHARED_SINCE = 4;
 
 export interface Unsaved {
   at?: Location;
@@ -231,7 +233,7 @@ export class KeptEdits {
         edits: {
           at, base: String(set.base), ...(stored === undefined ? {} : { stored: opened(readProject(stored)) }),
           // As it was on screen, also when it could not be saved like that: the workbench says why when it is.
-          project: !isShared(project) ? project : opened(set.projectFormat === FORMAT ? (project as unknown as StoredProject) : readProject(project)),
+          project: !isShared(project) ? project : opened((set.projectFormat ?? 0) >= SHARED_SINCE ? (project as unknown as StoredProject) : readProject(project)),
         },
       };
     } catch (e) {

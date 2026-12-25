@@ -148,7 +148,7 @@ describe.skipIf(!history && !(process.env.CI && process.platform === 'linux'))('
     await convert();
     const all = said(dir);
     expect(all.map(([v]) => v)).toEqual(['0.0.10', '0.0.11', '0.0.12', '0.0.13', '0.0.14', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23']);
-    for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. (messages\.json is missing|The data is in format 4, written by a newer version).* Nothing was written\.$/);
+    for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. (messages\.json is missing|The data is in format 5, written by a newer version).* Nothing was written\.$/);
   }, 120_000);
 
   it('from 0.0.15 on do not save over one that was converted while they had it open', async () => {

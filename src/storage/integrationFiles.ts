@@ -19,16 +19,16 @@ export const isIntegrationFile = (name: string): boolean => name === MARKER || T
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
-/** JSON on one line, spaced as the design shows it. */
-function inline(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(inline).join(', ')}]`;
+/** JSON on one line, with spaces for people. */
+export function oneLine(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(oneLine).join(', ')}]`;
   if (!isObj(v)) return JSON.stringify(v ?? null);
   const all = Object.entries(v).filter(([, x]) => x !== undefined);
-  return all.length ? `{ ${all.map(([k, x]) => `${JSON.stringify(k)}: ${inline(x)}`).join(', ')} }` : '{}';
+  return all.length ? `{ ${all.map(([k, x]) => `${JSON.stringify(k)}: ${oneLine(x)}`).join(', ')} }` : '{}';
 }
 /** Bindings are one on each line, so that Git merges what two people add, and a conflict is about one binding. */
 const bindingsText = ({ signalBindings, ...more }: Obj): string =>
-  `{ "signalBindings": [\n${(signalBindings as unknown[]).map(inline).join(',\n')}\n]${Object.entries(more).map(([k, v]) => `, ${JSON.stringify(k)}: ${inline(v)}`).join('')} }\n`;
+  `{ "signalBindings": [\n${(signalBindings as unknown[]).map(oneLine).join(',\n')}\n]${Object.entries(more).map(([k, v]) => `, ${JSON.stringify(k)}: ${oneLine(v)}`).join('')} }\n`;
 
 /** The format a folder's integration data says it has, when that is one from a newer version. */
 function newerFormat(stored: Record<string, string>): number | undefined {

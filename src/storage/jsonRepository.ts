@@ -37,8 +37,8 @@ export const JOURNAL = '.icd-journal.json';
  * The format a journal is given when it holds files of integration data. It is a number of the journal's own and says
  * nothing about the folder, which stays in its format: finishing such a save converts nothing. It is 5 because version
  * 0.0.25 sets aside a journal that names files it does not know, which would leave the save half done, but refuses one
- * with a format above 4 and leaves it for a version that can finish it. When the folder gets a format 5 of its own
- * (step 16 of docs/design/signal-bindings.md), this stays what it is.
+ * with a format above 4 and leaves it for a version that can finish it. The folder has a format 5 of its own since then,
+ * which is another thing: what a folder is in is asked of its project.json alone, never of a journal.
  */
 export const JOURNAL_OF_INTEGRATION = 5;
 /** Saves take milliseconds; a lock this old was left by a program that stopped. */

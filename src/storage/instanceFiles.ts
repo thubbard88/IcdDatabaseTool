@@ -25,7 +25,7 @@ const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 const short = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 24);
 
 /** An ID that the workbench gives is a file name on every disk, also one that takes "a" and "A" for the same. Any other text stands for itself through its checksum. */
-const nameOf = (id: string) => (id.length <= 80 && /^ICD(?:[-.][A-Z0-9]+)+$/.test(id) ? id : `x-${short(id)}`);
+export const nameOf = (id: string) => (id.length <= 80 && /^ICD(?:[-.][A-Z0-9]+)+$/.test(id) ? id : `x-${short(id)}`);
 const revisionName = (owner: string, id: string) => (id.startsWith(`${owner}-`) && /^R\d{1,15}$/.test(id.slice(owner.length + 1)) ? id.slice(owner.length + 1) : `x-${short(id)}`);
 
 /** Only damaged data has two records with one ID. The later one gets a file of its own all the same, so that nothing is lost before somebody has decided. */

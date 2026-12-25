@@ -35,7 +35,8 @@ const enter = (el: Element, value: string, label = /^Software variable for /) =>
 };
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
 const unbound = () => document.querySelector('[data-head="fsw"] .bd-count')!.textContent;
-const bytes = (p: Project) => toFiles(p)['software.json'];
+/** The files of flight software variables, one for each LRU. */
+const bytes = (p: Project) => Object.entries(toFiles(p)).filter(([n]) => n.startsWith('software/')).map(([n, text]) => `${n}\n${text}`).join('\n');
 
 describe('Signal bindings', () => {
   it.each([['the sample', sampleProject()], ['the redundant example', redundantExample()]])('shows the variables that Software showed, on %s', (_, p) => {
@@ -87,7 +88,7 @@ describe('Signal bindings', () => {
     expect(screen.getByRole('grid')).toBeTruthy();
   });
 
-  it('keeps software.json to the byte after an edit is undone', () => {
+  it('keeps the files of variables to the byte after an edit is undone', () => {
     const p = sampleProject();
     setup(p);
     for (const [signal, value] of [['[Mach] from ADC-1', 'x'], [`${CAS} from ADC-1`, 'renamed'], [`${CAS} from ADC-1`, '']]) {
@@ -99,7 +100,7 @@ describe('Signal bindings', () => {
     expect(button('Save').getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('keeps software.json to the byte through save and reopen', () => {
+  it('keeps the files of variables to the byte through save and reopen', () => {
     setup();
     enter(cell('[Mach] from ADC-1'), 'adc_in.mach');
     fireEvent.click(button('Save'));
