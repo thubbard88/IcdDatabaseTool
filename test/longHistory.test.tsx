@@ -156,6 +156,60 @@ describe('until the history has been gone through', () => {
     expect(historyWaits(p)).toBe(false);
   }, 30_000);
 
+  it('a list of LRUs with problems does not say that there are none', async () => {
+    const p = await read();
+    vi.useFakeTimers();
+    try {
+      render(<ProjectProvider initial={p}><DeviceCatalogue view={{ ...DEFAULT_DEVICE_VIEW, filter: 'problems' }} onView={() => {}} showTypes={false} /></ProjectProvider>);
+      expect(screen.getByText('Which LRUs have problems is not known yet.')).toBeTruthy();
+      expect(screen.queryByText(/No LRUs match/)).toBeNull();
+      act(() => vi.runAllTimers());
+      expect(screen.queryByText(/not known yet/)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  }, 30_000);
+
+  it('an edit while it runs: it goes on where it was, and the results are of the edited project', async () => {
+    BY_HAND['a value in an old commit']();
+    const p = await read();
+    const texts = historyProblems(p).map((x) => x.text);
+    seen = [];
+    vi.useFakeTimers();
+    try {
+      render(<ProjectProvider initial={p}><Probe /></ProjectProvider>);
+      act(() => vi.advanceTimersByTime(300));
+      for (let i = 0; i < 5; i++) act(() => { vi.advanceTimersToNextTimer(); });
+      expect(historyWaits(p)).toBe(true);
+      act(() => store.update(describeSignal(100, 'typed meanwhile')));
+      expect(seen.at(-1)!.state).toBe('pending');
+      act(() => vi.runAllTimers());
+      expect(seen.at(-1)!.state).toBe('current');
+      expect(seen.at(-1)!.results!.project.signals[100].description).toBe('typed meanwhile');
+      expect(found(seen.at(-1)!)).toEqual(texts);
+      // Nothing is left to do: it was done for the committed design, which the edit does not touch.
+      expect(historyWaits(p)).toBe(false);
+    } finally { vi.useRealTimers(); }
+  }, 30_000);
+
+  it('whoever needs the answer before it is done, as a release does, gets all of it', async () => {
+    BY_HAND['a value in an old commit']();
+    const p = await read();
+    const texts = historyProblems(p).map((x) => x.text);
+    expect(stepHistory(p)).toBe(false);
+    expect(runChecks(p).findings.filter((f) => f.rule === 'history').map((f) => f.text)).toEqual(texts);
+    expect(historyWaits(p)).toBe(false);
+  }, 30_000);
+
+  it('two histories of one committed design, asked about in turn, both come to an end', async () => {
+    const p = await read();
+    const other = { ...p, history: p.history.slice(1) };
+    const todo = new Set<Project>([p, other]);
+    for (let i = 0; i < 100 && todo.size; i++) for (const x of todo) if (stepHistory(x)) todo.delete(x);
+    expect(todo.size).toBe(0);
+    expect(checkedHistory(p)).toEqual(historyProblems(p));
+    expect(checkedHistory(other)).toEqual(historyProblems(other));
+    expect(checkedHistory(other)).not.toEqual([]);
+  }, 30_000);
+
   it('a part that fails is not taken for a history without problems', async () => {
     const p = await read();
     const broken = { ...p, history: p.history.map((r, i) => (i === 3 ? { ...r, get changes(): never { throw new Error('Not readable.'); } } : r)) } as Project;
@@ -178,6 +232,39 @@ describe('until the history has been gone through', () => {
       vi.runAllTimers();
       expect(said.join()).not.toContain('do not agree');
     } finally { vi.useRealTimers(); }
+  }, 30_000);
+
+  it('the extension says so when a later part cannot be done', async () => {
+    const said: string[] = [];
+    const mine = new SessionHost(() => jsonRepository(dir), { post: () => {}, ask: async () => 'Discard', error: (e) => said.push(e), show: () => {}, reopen: () => {} }, { need: async () => 'me' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await mine.start(at(dir));
+      const { project } = mine.shown!;
+      Object.defineProperty(project.history[3], 'changes', { get: () => { throw new Error('Not readable.'); } });
+      vi.runAllTimers();
+      expect(said.filter((x) => x.includes('could not be held against'))).toEqual(['The commit history could not be held against the committed design. Not readable.']);
+    } finally { vi.useRealTimers(); }
+  }, 30_000);
+
+  it('a folder opened meanwhile gets its own answer, and nothing is said of the first', async () => {
+    const otherDir = join(root, 'other');
+    mkdirSync(otherDir);
+    writeFolder(otherDir, files);
+    BY_HAND['a value in an old commit']();
+    const said: string[] = [];
+    const mine = new SessionHost((l) => jsonRepository((l as { path: string }).path), { post: () => {}, ask: async () => 'Discard', error: (e) => said.push(e), show: () => {}, reopen: () => {} }, { need: async () => 'me' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await mine.start(at(dir));
+      const first = mine.shown!.project;
+      for (let i = 0; i < 10; i++) vi.advanceTimersToNextTimer();
+      expect(historyWaits(first)).toBe(true);
+      await mine.start(at(otherDir));
+      vi.runAllTimers();
+      expect(historyWaits(mine.shown!.project)).toBe(false);
+      expect(said.join()).not.toContain('do not agree');
+    } finally { vi.useRealTimers(); void mine.closed(); }
   }, 30_000);
 
   it('the side bar shows its tree, and what the checks found after it', async () => {

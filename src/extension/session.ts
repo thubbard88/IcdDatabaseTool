@@ -203,13 +203,20 @@ export class SessionHost {
 
   /** Whether the history explains the design. A long one is gone through in parts, so that the window can do other things in between. */
   private doubt(s: Session, stored: Stored | undefined) {
-    if (stored && historyWaits(stored.project)) {
-      stepHistory(stored.project);
-      // Not for one that was closed, or read again since.
-      setTimeout(() => { if (this.active === s && s.doubted === stored) this.doubt(s, stored); });
+    let doubt = '';
+    try {
+      if (stored && historyWaits(stored.project)) {
+        stepHistory(stored.project);
+        // Not for one that was closed, or read again since.
+        setTimeout(() => { if (this.active === s && s.doubted === stored) this.doubt(s, stored); });
+        return;
+      }
+      if (stored) doubt = checkedHistory(stored.project).map((x) => x.text).join(' ');
+    } catch (e) {
+      // Between two parts there is nobody to hand it to, and silence would say that the two agree.
+      this.ui.error(`The commit history could not be held against the committed design. ${(e as Error).message}`);
       return;
     }
-    const doubt = stored ? checkedHistory(stored.project).map((x) => x.text).join(' ') : '';
     if (doubt && doubt !== s.warned) this.ui.error(`The commit history and the committed design do not agree. ${doubt} Nothing has been changed. Checks lists this too.`);
     s.warned = doubt;
   }

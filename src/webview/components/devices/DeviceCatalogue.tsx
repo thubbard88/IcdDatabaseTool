@@ -77,7 +77,7 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, sele
             </thead>
             <tbody>
               {groups.length === 0 && (
-                <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No LRUs in this project.' : <>No LRUs match. <button type="button" className="sig-link" onClick={clear}>Clear the search and filter</button></>}</td></tr>
+                <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No LRUs in this project.' : filter === 'problems' && !results ? 'Which LRUs have problems is not known yet.' : <>No LRUs match. <button type="button" className="sig-link" onClick={clear}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
                 <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const id = idOf(r.device.uid, r.device.id); const place = `${g.title}|${id}`; return <Row key={r.device.id} row={r} id={id} place={place} selected={id === selected} tab={place === tab} known={!!results} />; })}</GroupRows>
