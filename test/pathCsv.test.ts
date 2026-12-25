@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { bindingsToCsv, BINDING_HEADER, readCsv } from '../src/webview/lib/bindings/csv';
+import { searchAll } from '../src/webview/lib/bindings/search';
 import { addBinding, addTarget, OBSERVED } from '../src/webview/lib/bindings/edit';
 import { pathsOfLru, type SignalPath } from '../src/webview/lib/bindings/paths';
 import { parseCsv, toCsv } from '../src/webview/lib/csv';
@@ -259,5 +260,17 @@ describe('the CSV of bindings, into a project without the names', () => {
       expect(read.project.mappings.find((m) => m.variable === 'v')).toMatchObject({ unassigned: true });
       expect(read.note).toContain('One name is taken as not assigned');
     }
+  });
+});
+
+describe('the search', () => {
+  it('finds a name with its path, also one that is on none', () => {
+    const { p } = full();
+    const found = (s: string) => searchAll(p, s).map((h) => [h.text, h.where]);
+    expect(found('adc_in.cas_429')).toEqual([['adc_in.cas_429', 'FCC-A by CAN-A at CAN2']]);
+    expect(found('bench_can')).toEqual([['BENCH_CAN', 'FCC-A by CAN-A at CAN1']]);
+    expect(found('bench_nobody')).toEqual([['BENCH_NOBODY', 'FCC-A, not assigned']]);
+    expect(found('bench_aside')).toEqual([['BENCH_ASIDE', 'FCC-A, set aside']]);
+    expect(searchAll(p, 'BENCH_429')[0]).toMatchObject({ param: `FCC-A~${CAS}`, target: { message: 'ICD-MSG-0142' } });
   });
 });
