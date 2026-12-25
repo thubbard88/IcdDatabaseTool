@@ -29,9 +29,11 @@ export function expectedText(d: Shelf & Pick<InstanceDesign, 'deviceTypes'>, rev
   return `expected by ${by.join(' and ')}, nobody sends it yet`;
 }
 
+/** One that another description expects as well is not added to from here. */
+const onlyHere = (d: Shelf, revision: string) => d.interfaces.filter((x) => x.revisions.some((r) => r.inputs.some((i) => i.accepts.includes(revision)))).length <= 1;
 const asCarrier = (d: InstanceDesign, i: InterfaceInput): InterfaceOutput[] => {
   const r = definitionRevision(d, i.accepts.at(-1) ?? '');
-  return r && isOnlyExpected(d, r.id) ? [{ id: i.id, definition: r.id, required: i.required, ports: i.ports, encodings: r.encodings.map((e) => e.id), configurable: [] }] : [];
+  return r && isOnlyExpected(d, r.id) && onlyHere(d, r.id) ? [{ id: i.id, definition: r.id, required: i.required, ports: i.ports, encodings: r.encodings.map((e) => e.id), configurable: [] }] : [];
 };
 const carried = (d: InstanceDesign, r: InterfaceRevision | undefined, expects: boolean): InterfaceOutput[] => (!r ? [] : expects ? r.inputs.flatMap((i) => asCarrier(d, i)) : r.outputs);
 /** The messages that a word or a frame can be entered into: what the unit sends, or what it expects and nobody sends. */

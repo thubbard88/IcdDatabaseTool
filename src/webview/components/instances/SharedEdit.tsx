@@ -8,6 +8,8 @@ import { list, plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
 import type { Project } from '../../model/types';
+import { alsoExpected, forSenderOnly } from '../../lib/expected/ownCopy';
+import { AlsoExpected, OWN_COPY } from './AlsoExpected';
 import { Findings } from './Findings';
 import { Touched } from './Touched';
 import { Problems } from './Revisions';
@@ -75,14 +77,18 @@ export function SharedEdit({ view, revisionId, edit, onApplied, onCancel }: {
   useEffect(() => { head.current?.focus(); head.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
   const r = definitionRevision(d, revisionId) ?? interfaceRevision(d, revisionId);
   const can = !tried.problems.length;
+  const expected = useMemo(() => alsoExpected(d, tried.design), [d, tried]);
+  const run = (how: typeof edit) => { const done = view.run(how); setFailed(done.problems); if (!done.problems.length) onApplied(done); };
   return (
     <section className="callout stack shared-edit" aria-label="Preview of the change" onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
       <h3 ref={head} tabIndex={-1}>Change {r?.name} {r?.label} ({r?.state})</h3>
       <Problems title="This cannot be done" problems={tried.problems} />
+      {can && <AlsoExpected cases={expected} />}
       {can && <SharedReach before={d} after={tried.design} revisionIds={ids} notes={tried.notes} outcome={outcome} projects={{ from: view.project, to: next }} />}
       <Problems title="Nothing was changed" problems={failed} />
       <div className="row">
-        {can && <Editing><button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={() => { const done = view.run(edit); setFailed(done.problems); if (!done.problems.length) onApplied(done); }}>{changeAll(tried.design, ids)}</button></Editing>}
+        {can && expected.length > 0 && <Editing><button type="button" className="btn primary" onClick={() => run(forSenderOnly(edit))}>{OWN_COPY}</button></Editing>}
+        {can && <Editing><button type="button" className={expected.length ? 'btn' : 'btn primary'} disabled={outcome.state === 'pending'} onClick={() => run(edit)}>{changeAll(tried.design, ids)}</button></Editing>}
         <button type="button" className="btn" onClick={onCancel}>{can ? 'Back' : 'Close'}</button>
       </div>
     </section>

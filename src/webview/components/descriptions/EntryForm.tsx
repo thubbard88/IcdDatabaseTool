@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { created, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
 import type { FrameDraft } from '../../lib/descriptions/frameEntry';
+import { alsoExpected } from '../../lib/expected/ownCopy';
 import { carriersAfter, carriersOf } from '../../lib/expected/carriers';
 import { NEW_SUBSYSTEM } from '../../lib/editMessage';
 import { trialIds } from '../../lib/instances/sharedEdit';
@@ -105,7 +106,7 @@ export function EntryForm({ view, place, copy, onAdded, onClose, head, foot, tit
     setTried((n) => n + 1);
     if (Object.keys(tryOut.problems).length || tryOut.result.problems.length) return;
     const edit = make();
-    if (installed) return setPreview({ of: now, at: project, edit, another });
+    if (installed || alsoExpected(d, tryOut.result.design).length) return setPreview({ of: now, at: project, edit, another });
     const result = view.run(edit);
     setFailed({ of: now, why: result.problems });
     if (!result.problems.length) done(result, another);
