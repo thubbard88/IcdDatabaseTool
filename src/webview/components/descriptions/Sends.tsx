@@ -125,13 +125,15 @@ function Signals({ sent }: { sent: Sent }) {
 const ownerOf = (definitions: InstanceDesign['definitions'] | undefined, revision: string) => definitions?.find((x) => x.revisions.some((r) => r.id === revision))?.id;
 
 /** What the unit sends: by port, then word or frame, then signal. */
-export function Sends({ d, revision, type, sent, onAdd, onRevisions }: {
+export function Sends({ d, revision, type, sent, onAdd, onRevisions, onDescribe }: {
   d: InstanceDesign;
   /** Absent while the description says only its ports. */
   revision?: InterfaceRevision;
   type?: DeviceType; sent: Sent[];
   /** Opens the form of a word or a frame on a port. Absent without a part that has the ports. */
   onAdd?: (port: string) => void;
+  /** Opens the form of the whole specification, while there is none. */
+  onDescribe: () => void;
   /** Leads to where a new revision is made. */
   onRevisions: () => void;
 }) {
@@ -164,6 +166,7 @@ export function Sends({ d, revision, type, sent, onAdd, onRevisions }: {
     <>
       <Panel title="Sends" note="By port, then word or frame, then signal">
         <div className="stack">
+          {!revision && <p>So far only the part and its ports are described. <button type="button" className="sig-link" onClick={onDescribe}>Say what it sends and needs</button></p>}
           {entry && released && <p id="desc-sends-released" className="muted">Revision {revision.label} is released and cannot be changed. Make a new revision under Revisions. <button type="button" className="sig-link" onClick={onRevisions}>Open Revisions</button></p>}
           {ports.map((port) => {
             const mine = sent.filter((s) => s.ports.includes(port));
