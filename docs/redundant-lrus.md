@@ -42,7 +42,7 @@ Combine the senders before the receivers, because an input names the message def
 
 An FCC that reads two of the ADCs keeps its software variables: each source gets the one that was there. Give one of them another name on **Signal bindings** if the program keeps the sources apart.
 
-Message IDs, frame IDs, buses, receivers and requirement IDs stay. The way back is on the page of each LRU, under **Shared interface**: **Take the interface off ADC-C**, and then **Separate it** for the message.
+Message IDs, frame IDs, buses, receivers and requirement IDs stay. The way back is on the page of each LRU, under **This installation**: **Take the description off ADC-C**, and then **Separate it** for the message, under **Shared interface**.
 
 **Why not simply enter one message with three publishers?** Then nobody could tell which of them is missing. If the wire of one were cut, the message would still arrive from another, and nothing would be reported.
 

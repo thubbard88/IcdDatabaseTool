@@ -1,3 +1,4 @@
+import { useNamesAfterEdit } from '../components/bindings/BindingEffect';
 import { useRef, useState, type MouseEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { DeleteDiscrete, DiscreteEditor } from '../components/DiscreteEditor';
@@ -38,10 +39,12 @@ export function Discretes({ param }: ScreenProps) {
     leaving(() => { opener.current = from; setOpen(open?.kind === next.kind && open.id === next.id && open.bus === next.bus ? undefined : next); }, 'discrete', 'rename');
   };
   const close = () => { setOpen(undefined); (opener.current?.isConnected ? opener.current : addButton.current)?.focus(); };
+  const [names, watchNames] = useNamesAfterEdit(project);
   /** One edit, and what is said about it for as long as it is the last one. */
   const apply = (change: (p: Project) => Project, text: string, missing: string[] = []) => {
     const next = change(project);
     if (next === project) return;
+    watchNames();
     update((p) => (p === project ? next : change(p)));
     setDone({ text, missing, project: next });
   };
@@ -87,6 +90,7 @@ export function Discretes({ param }: ScreenProps) {
       <p role="status" className={said ? `callout ${said.missing.length ? 'warn' : ''}` : 'sr-only'}>
         {said && `${said.text}${said.missing.length ? ` Not set: ${list(said.missing)}.` : ''}`}
       </p>
+      {names}
       <Columns
         main={
           <>

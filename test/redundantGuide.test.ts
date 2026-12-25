@@ -45,7 +45,7 @@ describe('the guide to redundant LRUs', () => {
     // A name with an LRU, a value or a revision in it is put together on the screen.
     const made: Record<string, string> = {
       'Delete ADC-S': 'Delete {id}',
-      'Combine ADC-L with others': 'Combine {id} with others', 'Let each LRU set its frame ID': 'Let each LRU set its {SETTING', 'Take the interface off ADC-C': 'Take the interface off {name}',
+      'Combine ADC-L with others': 'Combine {id} with others', 'Let each LRU set its frame ID': 'Let each LRU set its {SETTING', 'Take the description off ADC-C': 'Take the description off {name}',
       'Set ID or rate for ADC-C only': 'Set ID or rate for {nameOf(d, m)} only', 'Use 0x18F': 'Use {v.inherited}', 'Change 1.3, which is in work': "Change ${inThere}, which ${working.length === 1 ? 'is' : 'are'} in work", 'Make revision 1.3 with this change': 'Make revision ${labelFor(changes[0])} with this change',
       'Use 0x190': 'Use {', 'Apply with this error open': 'Apply with {errors', 'Upgrade 4 LRUs': 'Upgrade ', 'It is from ADC-L': 'It is from {from(m)}', 'All are from ADC-L': 'All are from {from(m)}',
     };

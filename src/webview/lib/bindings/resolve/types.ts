@@ -14,9 +14,7 @@ export type Code =
   | 'path-empty' | 'type-not-checked' | 'type-mismatch' | 'range-too-small' | 'unit-not-stated' | 'unit-unknown' | 'unit-incompatible' | 'signal-without-unit'
   | 'written-twice' | 'read-and-written' | 'frame-not-received' | 'frame-not-encoded' | 'analog-not-encoded' | 'set-aside'
   // Step 9: of what observers record.
-  | 'observer-no-source' | 'no-read-path' | 'tap-not-shown' | 'channel-twice' | 'faster-than-source'
-  // Of the page alone, for a recorder's binding from before. The resolver says path-not-assigned.
-  | 'path-not-chosen' | 'via-gone';
+  | 'observer-no-source' | 'no-read-path' | 'tap-not-shown' | 'channel-twice' | 'faster-than-source';
 
 /** Why a binding is set aside. */
 export type SetAside = 'lru-gone' | 'signal-gone' | 'subscription-gone' | 'not-sent' | 'not-received'
