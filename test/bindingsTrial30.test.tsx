@@ -3,12 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
 import { bindingEffect, changedNames, variablesAside } from '../src/webview/lib/bindings/follow';
 import { pathsOfLru } from '../src/webview/lib/bindings/paths';
+import { pendingItems } from '../src/webview/lib/changes';
 import { subscribe } from '../src/webview/lib/designEdits';
+import { impactOf } from '../src/webview/lib/impact';
 import { saveType } from '../src/webview/lib/interfaces';
 import {
   checkedText, connectionsOf, leftOpen, LEAVE, newReplacement, replaced, reviewReplacement, TAKE_OFF, withSuggestions, withType, type ReplaceDraft,
 } from '../src/webview/lib/replaceLru';
-import type { DeviceType, PortType, Project } from '../src/webview/model/types';
+import { sampleProject } from '../src/webview/model/sample';
+import type { DeviceType, PortType, Project, SoftwareMapping } from '../src/webview/model/types';
 import { hardware } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 
@@ -48,5 +51,36 @@ describe('a variable that Replace LRU sets aside', () => {
     expect(reviewReplacement(p, d).bindings).toContain(line);
     expect(bindingEffect(p, q, true)).toContain('1 software variable was set aside: adc429.cas of ADC-9. It is kept.');
     expect(changedNames(p, q).variables.map((x) => x.record.variable)).toEqual(['adc429.cas']);
+  });
+});
+
+describe('the impact of a change to the variable of one path', () => {
+  /** ADC-1 sends the airspeed on A429-TX3 and on CAN-A. */
+  const p = named(fromFiles(toFiles(sampleProject())));
+  const [tx3, can] = ['A429-TX3', 'CAN-A'].map((bus) => pathsOfLru(p, 'ADC-1').flatMap((v) => v.paths).find((x) => x.bus === bus && p.signals.find((y) => y.id === x.signalId)!.name === '[Calibrated Airspeed]')!);
+  const at = (x: typeof tx3, variable: string) => ({ device: 'ADC-1', signalId: x.signalId, frameId: x.frameId, variable, type: 'float32', requirement: '' });
+  const A = (name: string) => at(tx3, name);
+  const B = (name: string) => at(can, name);
+  const rows = (was: SoftwareMapping[], is: SoftwareMapping[]) => {
+    const committed = { ...p, mappings: was };
+    const now = { ...committed, committed: committed as unknown as Project['committed'], mappings: is };
+    const all = impactOf(now, pendingItems(now)).rows.filter((r) => r.device === 'ADC-1' && r.signalId === tx3.signalId);
+    return Object.fromEntries(all.map((r) => [r.bus, [r.action, r.natures.join()]]));
+  };
+
+  it('marks that path, and no other', () => {
+    const was = [A('a'), B('b')];
+    expect(rows(was, [A('a'), B('renamed')])).toEqual({ 'A429-TX3': ['None', ''], 'CAN-A': ['Update', 'Software'] });
+    // Also what does not show in the name.
+    expect(rows(was, [{ ...A('a'), type: 'float64' }, B('b')])).toEqual({ 'A429-TX3': ['Update', 'Software'], 'CAN-A': ['None', ''] });
+  });
+
+  it('marks a path that got a variable or lost one', () => {
+    const got = rows([A('a')], [A('a'), B('b')]);
+    expect(got['CAN-A']).toEqual(['Update', 'Software']);
+    expect(got['A429-TX3']).toEqual(['None', '']);
+    // One name for the value became the name of one path, so the other has none any more.
+    const { frameId: _f, port: _p, ...bare } = A('a');
+    expect(rows([bare], [A('a')])['CAN-A']).toEqual(['Unknown', 'Software']);
   });
 });
