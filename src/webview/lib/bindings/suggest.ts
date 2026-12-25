@@ -39,6 +39,12 @@ function patternOf(p: Project, c: Column, row: ValueRow, signal: Signal): Candid
   return s?.variable ? { row, path: s.variable, type: s.type, why: `The usual pattern: ${row.role === 'Sends' ? 'the LRU' : 'the sender'}, ${row.role === 'Sends' ? 'out' : 'in'}, the signal and its unit.` } : undefined;
 }
 
+/** Whether the name holds the name of that LRU, however it is written: FCC-L in plant.fcc_l.mode_cmd. */
+function namesLru(path: string, lru: string): boolean {
+  const parts = lru.match(/[a-z0-9]+/gi);
+  return !!parts && new RegExp(`(^|[^a-z0-9])${parts.join('[^a-z0-9]*')}($|[^a-z0-9])`, 'i').test(path);
+}
+
 export function suggestions(p: Project, c: Column, device: string): Suggestions {
   const target = targetOf(p, c);
   const taken = takenPaths(p, c, device);
@@ -47,6 +53,8 @@ export function suggestions(p: Project, c: Column, device: string): Suggestions 
   for (const row of valueRows(p, device)) {
     if (isBound(p, c, row)) continue;
     const candidates: Candidate[] = [];
+    /** Names of another LRU that hold its own name: they come after the ones that do not. */
+    const theirs = new Set<string>();
     // What the target calls the same signal at another LRU, on the same side. Where one program holds all, that name is taken.
     if (target.names !== 'target' && c.fields[0].key !== 'simulation') {
       for (const v of everyValue) {
@@ -54,6 +62,7 @@ export function suggestions(p: Project, c: Column, device: string): Suggestions 
         const path = pathIn(p, c, v.row);
         if (!path) continue;
         const b = bindingOf(p, c, v.row);
+        if (namesLru(path, v.device.id)) theirs.add(path);
         candidates.push({ row, path, type: c.fields.some((f) => f.key === 'type') ? c.read(p, v.row, 'type') || undefined : undefined, unit: c.key === 'fsw' ? v.row.mapping?.unit : b?.unit, conversion: b?.conversion, why: `${c.name} calls it this at ${v.device.id}.` });
       }
     }
@@ -64,7 +73,8 @@ export function suggestions(p: Project, c: Column, device: string): Suggestions 
     const pattern = patternOf(p, c, row, row.signal);
     if (pattern) candidates.push(pattern);
     // One entry for each name, the free ones first.
-    const unique = candidates.filter((x, i) => candidates.findIndex((y) => y.path === x.path) === i);
+    const unique = candidates.filter((x, i) => candidates.findIndex((y) => y.path === x.path) === i)
+      .sort((a, b) => Number(theirs.has(a.path)) - Number(theirs.has(b.path)));
     const [first, ...more] = [...unique.filter((x) => !taken.has(x.path)), ...unique.filter((x) => taken.has(x.path))];
     // A type that is stated already stays.
     const type = c.fields.some((f) => f.key === 'type') ? c.read(p, row, 'type') : '';

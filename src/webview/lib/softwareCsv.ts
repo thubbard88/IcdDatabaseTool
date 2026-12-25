@@ -5,6 +5,7 @@ import { withOwnMapping } from './bindings/ofSource';
 import { separatorOf } from './sheets/files';
 import { softwareFor } from './signalCatalogue';
 import { otherSources, subscriptionOf } from './sources';
+import { allTargets, BUILT_IN_TARGETS } from './bindings/data';
 
 /**
  * The CSV of earlier versions: one LRU's software mappings, keyed by signal ID, and no column `target`. Where the
@@ -64,6 +65,8 @@ export function atOdds<T extends { row: number; key: string; says: string }>(row
   return out;
 }
 
+const [FSW, SIM] = BUILT_IN_TARGETS;
+
 /** Apply CSV rows to the device's mappings. Returns the new list and counts. */
 export function applyCsv(p: Project, device: string, text: string): { mappings: SoftwareMapping[]; applied: number; skipped: number } {
   const { mappings, applied, skipped } = readMappings(p, device, text);
@@ -104,7 +107,10 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
   const changes: Change[] = [];
   const noted = (row: number, signalId: string, source: string | undefined, before: SoftwareMapping | undefined, after: SoftwareMapping | undefined) => {
     const fields = FIELDS.flatMap((f) => ((before?.[f] ?? '') === (after?.[f] ?? '') ? [] : [{ field: f, was: before?.[f] ?? '', now: after?.[f] ?? '' }]));
-    if (fields.length) changes.push({ row, lru: device, signalId, source, target: 'Flight software', fields });
+    // The old simulation name stands in the same record, and is a target of its own.
+    for (const [t, of] of [[FSW, fields.filter((f) => f.field !== 'simulation')], [SIM, fields.filter((f) => f.field === 'simulation')]] as const) {
+      if (of.length) changes.push({ row, lru: device, signalId, source, target: allTargets(p).find((x) => x.id === t.id)!.name!, fields: of });
+    }
   };
   for (const { row, signalId, named, given } of rows) {
     const no = (why: string) => refused.push({ row, why });

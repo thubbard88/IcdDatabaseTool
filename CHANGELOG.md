@@ -7,6 +7,8 @@
 
 ## 0.0.28
 
+- **Signal bindings.** A result of the search shows and focuses the cell of the target that matched, and a name that is not routed any more leads to **Names without a value**. Tab goes from the grid on to the cell's properties, and a narrow window has **Properties** at the selected cell (#276).
+- **Filling in and importing.** Copying from a like LRU allows one path for values that an LRU sends, and says so. Suggestions put a name that holds another LRU's name last. The preview of an import of names shows LRU and signal, and a CSV of 0.0.27 names the target **Simulation** (#276).
 - **Signal bindings can be filled in many at once** for one LRU and target: copied from a like LRU of the same interface, with a replacement of text in the paths, or suggested with the reason for each name. All are listed first, nothing that is there is changed, and one Undo takes them back (#294).
 - **Names in flight-test files.** A recorder keeps earlier names of each value, and the search finds them. Under **Manage targets** you export the catalogue of names, import it back, and test it against the channel list of a recording; `icd-workbench names export` and `names resolve` do the same (#292).
 - **Recorders.** A target that only records has its own column, is switched on in a configuration, and says for each value whether it reads the software variable or the wire, and how often. The page and the connection plan say what it records and what it cannot; that never changes whether the connections are ready (#291).

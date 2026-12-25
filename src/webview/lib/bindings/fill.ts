@@ -30,20 +30,30 @@ export const fillable = (p: Project, columns: Column[]): Column[] =>
 
 export const targetOf = (p: Project, c: Column): Target => allTargets(p).find((t) => t.id === c.target)!;
 
+/** A value that has a path. `one` tells the variables apart: one variable of the design can hold two values. */
+export interface User { who: string; writes: boolean; one: unknown }
+
 /**
- * The paths that a binding at this LRU cannot have, each with who has it: those of the LRU, or of the whole target where
- * one program holds all. The same spaces as the resolver's (lib/bindings/resolve/collisions.ts).
+ * The paths that are there already where a binding at this LRU would use them: those of the LRU, or of the whole target
+ * where one program holds all. The same spaces as the resolver's (lib/bindings/resolve/collisions.ts): a value that is
+ * received is written into its path, one that is sent is read from it.
  */
-export function takenPaths(p: Project, c: Column, device: string): Map<string, string> {
+export function pathUsers(p: Project, c: Column, device: string): Map<string, User[]> {
   const everywhere = targetOf(p, c).names === 'target';
-  const out = new Map<string, string>();
-  const add = (path: string, who: string) => { if (path && !out.has(path)) out.set(path, who); };
+  const out = new Map<string, User[]>();
+  const add = (path: string, user: User) => { if (path) out.set(path, [...(out.get(path) ?? []), user]); };
   const lru = p.devices.find((d) => d.id === device);
   const field = c.fields[0].key;
   if (field === 'variable' || field === 'simulation') {
     // A name of the design, kept by the name of the LRU.
+    const rows = new Map<string, ValueRow[]>();
     for (const m of p.mappings) {
-      if (everywhere || m.device === device) add(m[field] ?? '', `${m.device}, ${p.signals.find((s) => s.id === m.signalId)?.name ?? m.signalId}`);
+      if (!(everywhere || m.device === device) || !m[field]) continue;
+      const of = rows.get(m.device) ?? rows.set(m.device, valueRows(p, m.device)).get(m.device)!;
+      const roles = new Set(of.filter((r) => r.mapping === m).map((r) => r.role));
+      const who = `${m.device}, ${p.signals.find((s) => s.id === m.signalId)?.name ?? m.signalId}`;
+      if (roles.has('Sends') || !roles.size) add(m[field]!, { who, writes: false, one: m });
+      if (roles.has('Receives')) add(m[field]!, { who, writes: true, one: m });
     }
     return out;
   }
@@ -52,10 +62,14 @@ export function takenPaths(p: Project, c: Column, device: string): Map<string, s
   for (const b of bindingsInUse(p)) {
     if (b.target !== c.target || (!everywhere && b.device !== uid) || asideOf(p, b)) continue;
     const of = values.get(keyOf(b.device, b.signalId, b.subscriptionId));
-    add(b.path, of ? `${of.device.id}, ${of.signal.name}` : b.device);
+    add(b.path, { who: of ? `${of.device.id}, ${of.signal.name}` : b.device, writes: b.subscriptionId !== undefined, one: b });
   }
   return out;
 }
+
+/** The paths that a suggestion does not use, each with who has it: stricter than the resolver, as names are made up there. */
+export const takenPaths = (p: Project, c: Column, device: string): Map<string, string> =>
+  new Map([...pathUsers(p, c, device)].map(([path, users]) => [path, users[0].who]));
 
 /**
  * Each binding, into what is empty. One that cannot be written is left out, and given back: the design has one name for

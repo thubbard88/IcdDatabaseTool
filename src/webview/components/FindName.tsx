@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { searchAll, type Found } from '../lib/bindings/search';
-import { Go, href, navigate } from '../lib/router';
+import { Go, navigate } from '../lib/router';
 import { useProject } from '../model/store';
 import { Panel } from './ui';
 
@@ -19,14 +19,8 @@ export function FindName({ search, onSearch, onOpen, onClear }: {
   const found = useMemo(() => searchAll(project, search), [project, search]);
   const open = (n: Found) => {
     onOpen(n);
-    const same = location.hash === href(n.screen, n.param, n.target);
-    navigate(n.screen, n.param, n.target);
-    // A link to another row is followed by the page. To the one in the address, only the focus has to go back.
-    if (same) requestAnimationFrame(() => {
-      const cell = `[data-signal="${n.signal.id}"] [data-col="${n.col}"]`;
-      const at = n.target?.message;
-      (document.querySelector<HTMLElement>(`[data-message~="${at}"]${cell}`) ?? document.querySelector<HTMLElement>(cell))?.focus();
-    });
+    // A target of its own each time, so that the same hit is followed again.
+    navigate(n.screen, n.param, n.target && { ...n.target });
   };
   return (
     <>
@@ -48,7 +42,7 @@ export function FindName({ search, onSearch, onOpen, onClear }: {
                 <tbody>
                   {found.slice(0, SHOWN).map((n) => (
                     <tr key={n.key}>
-                      <th scope="row"><button type="button" className="sig-link mono" title={n.handled ? 'Go to its row' : 'The LRU does not handle this signal any more. Opens the signal'} onClick={() => open(n)}>{n.text}</button></th>
+                      <th scope="row"><button type="button" className="sig-link mono" title={n.handled ? 'Go to its row' : `The LRU does not handle this signal any more. ${n.screen === 'software' ? 'Goes to the names without a value' : 'Opens the signal'}`} onClick={() => open(n)}>{n.text}</button></th>
                       <td>{n.what}</td>
                       <td>{n.where}{!n.handled && <div className="warn">Not routed there any more</div>}</td>
                       <td><Go to="signals" param={n.signal.id}>{n.signal.name}</Go></td>
