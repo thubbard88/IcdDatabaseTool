@@ -245,6 +245,8 @@ export function Software({ param, target }: ScreenProps) {
       )}
       {picker}
       <Panel title={device} note={<span>{countOf(rows)}</span>}>
+        {/* Above the grid, so that many names at once is seen before the first is typed. */}
+        {rows.length > 0 && <FillBindings key={device} device={device} listed={new Set(listed.map((r) => r.key))} onSaid={setStatus} />}
         {rows.length === 0 ? (
           <p>Nothing is routed to or from {device}. What it receives is chosen on its Receives page. <Go to="devices" param={device}>Open {device}</Go> · <Go to="routing">Open Routing</Go></p>
         ) : listed.length === 0 ? (
@@ -263,7 +265,6 @@ export function Software({ param, target }: ScreenProps) {
     <>
       <ConnectionPreview project={project} resolved={resolved} configuration={configuration} row={row} paths={row ? rows.filter((r) => r.value === row.value) : []} onPath={(to) => { setKept(to.key); setChosen({ row: to.key, col: column.key }); }} />
       <SetAside target={target} />
-      {rows.length > 0 && <FillBindings key={device} device={device} onSaid={setStatus} />}
       <div ref={files} tabIndex={-1}>
         <Panel title="Bulk edit">
           <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>

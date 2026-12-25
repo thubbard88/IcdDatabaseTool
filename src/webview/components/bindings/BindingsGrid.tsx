@@ -1,4 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { columnOf } from '../../lib/bindings/quickEntry';
+import { useReadOnly } from '../readOnly/Editing';
 import type { Cell } from '../../lib/bindings/cells';
 import type { Column } from '../../lib/bindings/columns';
 import { isDiscrete, isNoPath, pathRowText, rowText, subjectOf, type GridRow, type PathRow } from '../../lib/bindings/rows';
@@ -40,6 +42,8 @@ interface Props {
   chosen?: At;
   onChoose: (at: At) => void;
   onCommit: (row: GridRow, column: Column, value: string) => void;
+  /** A column that was copied from a spreadsheet, for the cells of these rows in one column. One edit. */
+  onPasteColumn?: (rows: GridRow[], column: Column, values: string[]) => void;
   /** Why an entry in a cell would not be taken. */
   refusalOf: (row: GridRow, column: Column, value: string) => string | undefined;
   /** Where nothing can be entered, since the row has no path. */
@@ -52,7 +56,8 @@ type Item = { kind: 'head'; row: GridRow; notice: ReactNode } | { kind: 'row'; r
 const lineOf = (x: Item) => (x.kind === 'head' ? `head ${x.row.value}` : x.row.key);
 
 /** One row for each path, one column for each target. Arrows move, Enter or F2 edits. */
-export function BindingsGrid({ device, label, rows, grouped, columns, cellOf, marks, openCount, read, notice, chosen, onChoose, onCommit, refusalOf, onNoPath, onProperties }: Props) {
+export function BindingsGrid({ device, label, rows, grouped, columns, cellOf, marks, openCount, read, notice, chosen, onChoose, onCommit, onPasteColumn, refusalOf, onNoPath, onProperties }: Props) {
+  const readOnly = useReadOnly();
   const table = useRef<HTMLTableElement>(null);
   const body = useRef<HTMLTableSectionElement>(null);
   const [editing, setEditing] = useState<At & { seed?: string }>();
@@ -126,6 +131,38 @@ export function BindingsGrid({ device, label, rows, grouped, columns, cellOf, ma
         from.querySelector('a')?.click();
       }
     }
+  };
+
+  /** The cell of a target that an event is in, by the number of its row. */
+  const cellAt = (e: { target: EventTarget }) => {
+    const from = (e.target as HTMLElement).closest<HTMLTableCellElement>('tbody [data-col]');
+    if (!from) return undefined;
+    const r = rows.findIndex((x) => x.key === (from.parentElement as HTMLElement).dataset.row);
+    const column = columns.find((x) => x.key === from.dataset.col);
+    return r < 0 || !column ? undefined : { r, column, from };
+  };
+  const nameless = (row: GridRow, column: Column) => !cellOf(row, column).path && !isNoPath(row) && !(isDiscrete(row) && noDiscretes(column.target));
+  // Tab goes down the column to the next cell that has no name, also out of the box of a cell. With none left it goes on as usual.
+  const onTab = (e: KeyboardEvent<HTMLTableElement>) => {
+    const at = e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey ? cellAt(e) : undefined;
+    const next = at ? rows.findIndex((row, i) => i > at.r && nameless(row, at.column)) : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    go(next, cols.indexOf(at!.column.key));
+  };
+  const onPaste = (e: ClipboardEvent<HTMLTableElement>) => {
+    const at = cellAt(e);
+    if (!at || readOnly || !onPasteColumn) return;
+    const lines = columnOf(e.clipboardData.getData('text'));
+    // One entry in the box of a cell is a paste as in any box.
+    if (lines.length < 2 && (e.target !== at.from || !lines[0])) return;
+    e.preventDefault();
+    if (e.target !== at.from) {
+      setEditing(undefined);
+      at.from.focus();
+    }
+    onPasteColumn(rows.slice(at.r, at.r + lines.length), at.column, lines);
   };
 
   const place = (row: string, col: string) => ({
@@ -216,7 +253,7 @@ export function BindingsGrid({ device, label, rows, grouped, columns, cellOf, ma
 
   return (
     <div className="bd-scroll" data-scroll="bindings">
-      <table ref={table} className="t bd-grid" role="grid" aria-label={label ?? `Signal bindings of ${device}`} aria-rowcount={drawn && rows.length + 1} onKeyDown={onKeyDown}>
+      <table ref={table} className="t bd-grid" role="grid" aria-label={label ?? `Signal bindings of ${device}`} aria-rowcount={drawn && rows.length + 1} onKeyDownCapture={onTab} onKeyDown={onKeyDown} onPaste={onPaste}>
         <thead>
           <tr>
             <th scope="col" className="bd-signal">Signal and path</th>

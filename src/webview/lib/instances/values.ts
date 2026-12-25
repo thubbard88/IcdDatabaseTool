@@ -1,4 +1,5 @@
 import type { Frame } from '../../model/types';
+import { addressWords } from '../protocols';
 import type { DefinitionRevision, EncodingFrame, FrameAssignment, InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, PublishedMessage, Setting, Subscription, Transmission } from './types';
 
 /** Finding the shared records behind an installation, and what a value is there and where it is from. */
@@ -18,6 +19,22 @@ export const messageLabel = (d: InstanceDesign, m: PublishedMessage): string => 
   const name = definitionRevision(d, m.definition)?.name ?? m.id;
   return m.publisher ? `${deviceName(d, m.publisher)}.${name}` : name;
 };
+
+/** "revision 1.1 (ID 0x2A8)": a revision of a definition with the ID or label that the message has in it. */
+export function revisionWithId(d: InstanceDesign, revisionId: string, messageId?: string): string {
+  const revision = definitionRevision(d, revisionId);
+  const address = addressIn(d, revisionId, messageId);
+  return `revision ${revision?.label ?? revisionId}${address ? ` (${address})` : ''}`;
+}
+
+/** "ID 0x2A8" or "label 203": the first frame of the first encoding, by the protocol of a bus that carries the message. */
+export function addressIn(d: InstanceDesign, revisionId: string, messageId?: string): string | undefined {
+  const address = definitionRevision(d, revisionId)?.encodings.flatMap((e) => e.frames).map((f) => f.address?.trim()).find(Boolean);
+  if (!address) return undefined;
+  const carried = d.realizations.find((r) => r.messageId === messageId);
+  const bus = d.buses.find((b) => b.id === carried?.bus || b.name === carried?.bus);
+  return `${bus ? addressWords(bus).noun : /^0x/i.test(address) ? 'ID' : 'label'} ${address}`;
+}
 
 export function outputOf(d: InstanceDesign, m: PublishedMessage): InterfaceOutput | undefined {
   return interfaceRevision(d, deviceOf(d, m.publisher)?.interfaceRevision)?.outputs.find((x) => x.id === m.output);

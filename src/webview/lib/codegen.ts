@@ -1,12 +1,14 @@
 import { analogCode, type AnalogCodeMessage } from './analogCode';
 import type { Bus, Frame, Project, Realization, Signal } from '../model/types';
 import { byteOrderOf, orderComment } from './byteOrder';
+import { recordsOf } from './codeInstances';
 import { enumClash, enumEntries, namedEnum, sameEnum } from './codeEnums';
 import { refusedName } from './codeNames';
 import { payloadEnum, sharedPayloads, type SharedPayloads } from './codePayloads';
 import { assessFrame, boundsProblems } from './encoding';
 import { addressTwins, beside00, codeEntries, frameAddress, frameName, frameProblem, frameSignals, sourcesDiffer, wordOn } from './frames';
 import { FILTERS } from './jinja';
+import { once } from './once';
 import { overlaps } from './layout';
 import { parseAddress } from './protocols/read';
 import { addressCode, addressesClash, addressNormal, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
@@ -184,6 +186,27 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   const designed = project.realizations.filter((r) => r.bus === busName && !r.example).flatMap((r) => r.frames.map((f) => ({ r, f })));
   const messageName = (r: Realization) => project.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId;
 
+  const records = recordsOf(project);
+  const definitionOf = (messageId: string) => {
+    const revision = records?.messages.find((m) => m.id === messageId)?.definition;
+    return records?.definitions.find((x) => x.revisions.some((y) => y.id === revision))?.id;
+  };
+  /** Who has each name of a frame, by definition. */
+  const named = new Map<string, { message: string; definition?: string }>();
+  /**
+   * One sender can send one definition twice, as with two IDs. The later one then ends in its ID or label. A name that
+   * was good so far does not change.
+   */
+  const apart = (r: Realization, f: Frame, name: string): string => {
+    const definition = definitionOf(r.messageId);
+    const other = named.get(name);
+    const address = frameAddress(bus, f);
+    const own = other && definition !== undefined && other.definition === definition && other.message !== r.messageId
+      ? `${name}_${busIdent((address && bus && addressCode(bus, address)) || f.id)}` : name;
+    if (!named.has(own)) named.set(own, { message: r.messageId, definition });
+    return own;
+  };
+
   const enumSymbols = (e: CodegenEnum) => (cpp ? [e.name] : [`${ident}_${e.name}_t`, ...e.values.map((v) => `${ident}_${String(FILTERS.snake(e.name)).toUpperCase()}_${v.name}`)]);
 
   for (const r of project.realizations.filter((x) => x.bus === busName)) {
@@ -203,7 +226,7 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
         continue;
       }
       const { layout } = f;
-      const name = frameCodeName(r, f, msgName);
+      const name = apart(r, f, frameCodeName(r, f, msgName));
       const newEnums: CodegenEnum[] = [];
       const used = new Map<string, Signal>();
       const typeName = (t: string, signalId: string | undefined, field: string): string => {
@@ -373,4 +396,14 @@ export function headerBanner(h: Pick<GeneratedHeader, 'definitions' | 'problems'
   if (wrong.length) lines.push('Shown below, but wrong:', ...wrong.map(line));
   if (out.length) lines.push('Left out:', ...out.map(line));
   return ['/*', ...lines.map((l) => ' * ' + comment(l)), ' */', ''].join('\n');
+}
+
+const made = once((_: Project) => new Map<string, GeneratedHeader>());
+/** The header as it is built, worked out once for each version of the project: Checks and Health both ask. */
+export function builtHeader(p: Project, busName: string, lang: CodeLanguage, mode: StructMode): GeneratedHeader {
+  const all = made(p);
+  const key = JSON.stringify([busName, lang, mode]);
+  let header = all.get(key);
+  if (!header) all.set(key, (header = generateHeader(p, busName, lang, mode)));
+  return header;
 }

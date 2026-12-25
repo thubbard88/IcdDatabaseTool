@@ -5,6 +5,7 @@ import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
+import { builtHeader, codegenBuses } from './codegen';
 import { codeNameFaults, enumClashes } from './codeNameChecks';
 import { historySteps, longHistory, type HistoryProblem } from './commits';
 import { countsPaths, coverage, pathCover } from './coverage';
@@ -52,7 +53,7 @@ export interface FindingTarget {
   /** Tells several targets of one finding apart: "[Mach] to FCC-A in label 205". */
   label: string;
   /** What the link does: "Locate field". */
-  action: 'Locate field' | 'Open frame' | 'Compare rates' | 'Inspect route' | 'Open';
+  action: 'Locate field' | 'Open frame' | 'Compare rates' | 'Inspect route' | 'Open' | 'Open in Code';
   screen: ScreenId;
   param?: string;
   target?: Target;
@@ -198,6 +199,37 @@ function lostPath(p: Project, x: LostPath): Finding {
       { label: x.receiver, action: 'Open', screen: 'devices', param: x.receiver },
       { label: `${messageText(p, m)} at ${x.receiver}`, action: 'Inspect route', screen: 'routing', param: m.id, target: { receiver: x.receiver } },
     ],
+  });
+}
+
+/** Rules that say at its frame why a header cannot hold it, in their own words. */
+const HEADER_CAUSES = new Set(['code-name', 'invalid-input', 'address', 'address-reused', 'payload', 'encoding']);
+
+/**
+ * What keeps a frame or channel out of a generated header and no other rule says, such as a name that is declared
+ * twice. An error where the C header cannot have it, a warning where only C++ cannot.
+ */
+function headerFaults(p: Project, sofar: Finding[]): Finding[] {
+  const said = new Set(sofar.filter((f) => HEADER_CAUSES.has(f.rule)).flatMap((f) => f.targets.flatMap((t) => [t.target?.frame, t.target?.channel].filter((x) => x !== undefined))));
+  return codegenBuses(p).flatMap((bus) => {
+    const headers = (['c', 'cpp'] as const).map((lang) => ({ lang, header: builtHeader(p, bus.name, lang, 'values') }));
+    const out = new Map<string, { title: string; notes: string[]; inC: boolean }>();
+    for (const { lang, header } of headers) {
+      for (const d of header.definitions.filter((x) => x.state === 'blocked' && !x.example && !said.has(x.frameId))) {
+        const known = out.get(d.frameId) ?? { title: d.title, notes: [], inC: false };
+        known.notes.push(...d.notes.filter((n) => !known.notes.includes(n)));
+        known.inC ||= lang === 'c';
+        out.set(d.frameId, known);
+      }
+    }
+    const open: FindingTarget = { label: bus.name, action: 'Open in Code', screen: 'code', param: bus.name };
+    const twice = headers[0].header.problems.filter((x) => x.includes(' both become '));
+    return [
+      ...[...out].map(([id, x]) => finding('header', `${bus.id}/${id}`, {
+        item: `${x.title} on ${bus.name}`, level: x.inC ? 'Error' : 'Warning', text: `The ${x.inC ? '' : 'C++ '}header of ${bus.name} leaves out ${x.title}: ${x.notes.join(' ')}`, where: 'code', devices: [], targets: [open],
+      })),
+      ...twice.map((text) => finding('header', `${bus.id}/name`, { item: bus.name, level: 'Error', text, where: 'code', devices: [], targets: [open] })),
+    ];
   });
 }
 
@@ -351,6 +383,8 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
         : at.channel ? [{ label: `${signalById(p, at.channel.signalId)?.name ?? at.channel.id} on ${at.realization.bus}`, action: 'Open', screen: 'analog', param: at.realization.bus, target: { realization: at.realization.id, channel: at.channel.id } }] : [])),
     ],
   }))]);
+
+  findings.push(...headerFaults(p, findings));
 
   // Addresses
   const addressed = frames.filter((x) => !x.r.example);
