@@ -36,6 +36,21 @@ Records refer to each other by their permanent IDs. Names are there for people. 
 
 A software variable has a `unit` where it is in another unit than its signal, such as `m/s` for a signal in `kt`. Without one it is in the unit of the signal. This file does not say how to convert it: the [connection plan](connections.md) has the numbers, in `toIcd` and `fromIcd`.
 
+### Paths with variables of their own
+
+A signal can reach an LRU in two frames or at two ports, and an LRU can send it in two frames. Where one software variable serves all of them, it is in `variables`. Where the paths have variables of their own, the signal is not in `variables`, and `variablesByPath` of the same message or subscription has them:
+
+```json
+"variablesByPath": [
+  { "signal": "ICD-SIG-0611", "variable": "adc_in.cas_can", "type": "float32", "frame": "ICD-PHY-0301-F1", "port": "P1" },
+  { "signal": "ICD-SIG-0611", "variable": "adc_in.cas_429", "type": "float32", "frame": "ICD-PHY-0302-F1", "port": "P2" }
+]
+```
+
+`frame` is the ID of the frame, and `port` that of the receiver's port, which a variable that is sent does not have. With `"channel": true`, `frame` is an analog channel. A program that does not know `variablesByPath` finds no variable for the signal, and not a wrong one.
+
+A variable that is marked as not assigned to a path, or whose path is gone, is in neither list: `notModelled` names it under `variable-path`, and under `path-variable` each path that has no variable beside one that has its own. A variable from version 0.0.28 or earlier that says no path is in `variables`, also where the signal comes by several paths; the file does not say which one it is for.
+
 `formatVersion` goes up when a field is removed, renamed or changes its meaning. A new field does not change it, so ignore what you do not know.
 
 The same content and options give the same bytes with the same version of the workbench. There is no date in the file.
@@ -84,7 +99,7 @@ The workbench knows whether a figure was measured, assumed or from a datasheet o
 | `not-in-file` | The ICD has it, and this file has no place for it: analog channels, discrete links, encodings on other buses, and in a file for one LRU the other frames on its buses |
 | `outside-icd` | No ICD says it. These entries are in every file: how an LRU chooses between its sources, what values it sends and how it fills counters and checksums, when in its period it sends and reads, how a bus behaves with errors, and what a failed LRU sends |
 
-Read this list before you use the file. A software variable that nobody has entered is not in the list.
+Read this list before you use the file. A software variable that nobody has entered is not in the list, unless another path of the signal has one of its own.
 
 ## A file for one LRU
 

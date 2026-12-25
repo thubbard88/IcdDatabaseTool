@@ -247,7 +247,7 @@ export function fixPaths(after: Project, ...before: Project[]): Project {
 }
 
 /** The ID under which a port is stored, for one that was made since the last save and has none in memory. */
-function storedPort(p: Project, d: Device, name: string): string {
+export function storedPort(p: Project, d: Device, name: string): string {
   const at = d.ports.findIndex((x) => (x.id ?? x.name) === name);
   return at < 0 ? name : d.ports[at].id ?? storedIds(p, d)?.[at] ?? name;
 }

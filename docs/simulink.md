@@ -41,6 +41,8 @@ The description of every object names its baseline. So objects of two baselines 
 | `wire` | For each raw count: place, length, scale, offset, rate, byte order, and the invalid and reserved counts |
 | `mappings` | Variable, type, requirement and simulation name from **Signal bindings**. Where a variable in the file is in another unit than its signal there is a `unit` too, empty for all that are in the unit of the ICD |
 
+**Paths.** Where a signal reaches or leaves an LRU by several paths with variables of their own, `mappings` has a row for each, and the columns `frame` and `port` with their IDs. A row with both empty is for the signal however it comes, or is sent. A variable that is marked as not assigned to a path, or whose path is gone, is not in `mappings`: a comment above the table names it, and also a path that has no variable beside one that has its own. A variable from version 0.0.28 or earlier that says no path is listed at every object with the signal, and that does not say which path it is for.
+
 A `_raw` object is not a picture of the payload: Simulink decides how it lies in memory. The place of each bit is only in `wire`. `byte_order` is empty when it does not matter, and says `not recorded` when the layout leaves it open.
 
 **Names.** An object is called after its bus and frame, as in the C header: `CAN_A_AirData_Status`. Where several LRUs send one message definition, each has an object of its own that ends in the name of the LRU, `CAN_A_AirData_Status_ADC_L`, and an LRU that reads several of them has the variable for each in `mappings`. On an analog link each LRU with a converter has its own raw object. Enumerations start with `ICD_`, and one that is used on several buses is one type.
