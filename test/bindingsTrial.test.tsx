@@ -162,10 +162,10 @@ describe('an LRU that was deleted', () => {
     const at = made(addConfiguration(p, { name: 'Bench', default: 'hardware', lrus: {} }, seeded(100)));
     open({ ...at.project, devices: at.project.devices.filter((d) => d.id !== 'ADC-1'), removedIds: { [id]: 'ADC-1' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Configuration' }), { target: { value: at.id } });
-    press(/warning|not checked|note/);
+    press('Check connections');
     const list = screen.getByRole('region', { name: 'Check connections' }).textContent!;
     expect(list).toContain('ADC-1, ');
-    expect(list).not.toContain(`${id}, `);
+    expect(list).not.toContain(id);
   });
 });
 

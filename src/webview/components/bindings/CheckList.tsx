@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { LEVEL_WORD, RANK } from '../../lib/bindings/findings';
+import { lastName } from '../../lib/bindings/follow';
 import type { Diagnostic } from '../../lib/bindings/resolve';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
@@ -12,7 +13,7 @@ export function CheckList({ project: p, diagnostics, onResolve, onClose }: { pro
   const names = new Map(p.devices.map((d) => [d.uid ?? d.id, d.id]));
   const groups = new Map<string, Diagnostic[]>();
   for (const d of diagnostics) {
-    const title = d.lru ? names.get(d.lru) ?? d.lru : 'Configuration';
+    const title = d.lru ? names.get(d.lru) ?? lastName(p, d.lru) ?? d.lru : 'Configuration';
     const own = groups.get(title);
     if (own) own.push(d); else groups.set(title, [d]);
   }
