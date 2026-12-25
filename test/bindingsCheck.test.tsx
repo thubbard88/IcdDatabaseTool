@@ -243,19 +243,25 @@ describe('the preview', () => {
 });
 
 describe('Export connection plan', () => {
-  it('saves the plan as the other exports are saved, and says so when it is not ready', () => {
-    const save = vi.spyOn(saveFiles, 'saveFile').mockImplementation(() => {});
+  it('saves the plan as the other exports are saved, and says so when it is not ready', async () => {
+    const save = vi.spyOn(saveFiles, 'saveBytes').mockResolvedValue({ outcome: 'saved' });
     setup();
     expect((screen.getByRole('button', { name: 'Export connection plan' }) as HTMLButtonElement).disabled).toBe(true);
     choose();
     press('Export connection plan');
-    expect(save.mock.calls[0][1]).toBe(connectionPlan(now, BENCH).text);
-    expect(save.mock.calls[0]).toEqual(['icd-connections-HIL-bench-01.json', connectionPlan(now, BENCH).text, 'application/json']);
-    expect(screen.getByText(/It says that it is not ready: 1 error\. Resolve it before it is used\./)).toBeTruthy();
+    const bytes = (i: number) => new TextDecoder().decode(save.mock.calls[i][1]);
+    expect([save.mock.calls[0][0], bytes(0), save.mock.calls[0][2]]).toEqual(['icd-connections-HIL-bench-01.json', connectionPlan(now, BENCH).text, 'application/json']);
+    expect(await screen.findByText(/^Saved .* It says that it is not ready: 1 error\. Resolve it before it is used\.$/)).toBeTruthy();
     enter('Static Air Temp', 'Bench HIL', 'sat');
     press('Export connection plan');
-    expect(screen.getByText(/^Exporting icd-connections-.*\.json\.$/)).toBeTruthy();
-    expect(JSON.parse(save.mock.calls[1][1]).ready).toBe(true);
+    expect(await screen.findByText('Saved icd-connections-HIL-bench-01.json. It holds 1 signal binding that is not saved yet.')).toBeTruthy();
+    expect(JSON.parse(bytes(1)).ready).toBe(true);
+    save.mockResolvedValue({ outcome: 'cancelled' });
+    press('Export connection plan');
+    expect(await screen.findByText('icd-connections-HIL-bench-01.json was not saved: cancelled.')).toBeTruthy();
+    save.mockResolvedValue({ outcome: 'failed', message: 'The folder is read-only.' });
+    press('Export connection plan');
+    expect(await screen.findByText('icd-connections-HIL-bench-01.json could not be saved. The folder is read-only.')).toBeTruthy();
   });
 
   it('waits while a large folder is still being checked', () => {
