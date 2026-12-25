@@ -92,3 +92,5 @@
 /* What quick entry bound for another column: in view wherever the page is scrolled to. */
 .bd-bound { position: sticky; bottom: 8px; z-index: 2; margin: 8px 0 0; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); font-size: 13px; overflow-wrap: anywhere; }
 .bd-names { margin: 12px 0 0; }
+.bd-csv { margin-top: 12px; }
+.bd-csv-list { max-height: 320px; overflow-y: auto; }

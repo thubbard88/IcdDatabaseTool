@@ -6,6 +6,9 @@
 - **The example harness runs a connection plan** with the file for simulation: values go from the senders' variables to the receivers', converted and encoded, in simulated time. See [docs/simulation.md](docs/simulation.md#running-a-connection-plan) (#289).
 - **The exported plan and the command line call an LRU that is gone by its last name**, as the page does (#276).
 - **A database holds targets, signal bindings and configurations.** The first save that has some asks first, and adds a table: the account that created the tables has to make that save, or choose **Update the tables** in **Connect to Database**. After it, older versions do not open the database, so everyone has to update. Until then nothing changes.
+- **The search on Signal bindings finds rows in every LRU** by signal name or ID, the path any target uses, or a requirement ID, and names the source where an LRU has several.
+- **A CSV file is shown before it changes anything**, with the rows that are refused and why. It has a row for each binding of every target, and a column that is absent clears nothing: before, a file without `type` or `requirement` cleared them.
+- **A receiver is marked R** on Routing, Messages and LRUs, where it was S or SUB.
 
 ## 0.0.27
 

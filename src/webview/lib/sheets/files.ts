@@ -32,13 +32,17 @@ function textOf(bytes: Uint8Array): { text: string; as: string } {
 
 const SEPARATORS = [[',', 'commas'], [';', 'semicolons'], ['\t', 'tabs']] as const;
 
+/** The one that parts the first lines into most cells, and what it is called. Excel uses the one of the country it runs in. */
+export function separatorOf(text: string): (typeof SEPARATORS)[number] {
+  const start = text.slice(0, 20_000);
+  const cells = (s: string) => csvRows(start, s).rows.slice(0, 20).reduce((n, r) => n + r.length - 1, 0);
+  return SEPARATORS.reduce((best, x) => (cells(x[0]) > cells(best[0]) ? x : best));
+}
+
 function readCsv(name: string, bytes: Uint8Array): { grid: Grid; as: string } {
   const { text, as } = textOf(bytes);
   if (text.includes('\0')) throw new FileRefused(`${name} is not a text file, so it was not read as CSV.`);
-  // The one that parts the first lines into most cells. Excel uses the one of the country it runs in.
-  const start = text.slice(0, 20_000);
-  const cells = (s: string) => csvRows(start, s).rows.slice(0, 20).reduce((n, r) => n + r.length - 1, 0);
-  const [separator, called] = SEPARATORS.reduce((best, x) => (cells(x[0]) > cells(best[0]) ? x : best));
+  const [separator, called] = separatorOf(text);
   const { rows, open } = csvRows(text, separator);
   if (open) throw new FileRefused(`${name}: a quotation mark is opened and never closed, so it is not certain where the cells end. The file was not read.`);
   if (rows.length > LIMITS.rows) throw new FileRefused(`${name} has more than ${LIMITS.rows.toLocaleString('en-US')} rows, so it was not read.`);

@@ -633,7 +633,7 @@ function PubSub({ message }: { message: Message }) {
         {rows.length === 0 && <div className="muted">No publisher or receiver assigned.</div>}
         {rows.map(({ role, device }) => (
           <div key={device} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className={'mono msg-role ' + (role === 'P' ? 'pub' : 'sub')}>{role === 'P' ? 'PUB' : 'SUB'}</span>
+            <span className={'mono msg-role ' + (role === 'P' ? 'pub' : 'sub')} title={role === 'P' ? undefined : 'receives'}>{role === 'P' ? 'PUB' : <><span aria-hidden="true">R</span><span className="sr-only">receives</span></>}</span>
             <span style={{ flex: 1 }}>{device}</span>
             <span className="mono muted">{carrierBuses(p, message.id, device).join(', ') || 'No bus'}</span>
           </div>

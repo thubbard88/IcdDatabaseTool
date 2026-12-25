@@ -21,9 +21,9 @@ describe('a link from the Command Palette', () => {
     show();
     go('devices', 'FCC-A', { show: 'published' });
     const panel = screen.getByRole('heading', { name: 'Messages it publishes' }).closest('section')!;
-    expect(within(panel).queryAllByText('SUB')).toHaveLength(0);
+    expect(within(panel).queryAllByText('receives')).toHaveLength(0);
     fireEvent.click(within(panel).getByText('Show those it receives too'));
-    expect(within(screen.getByRole('heading', { name: 'Messages' }).closest('section')!).queryAllByText('SUB').length).toBeGreaterThan(0);
+    expect(within(screen.getByRole('heading', { name: 'Messages' }).closest('section')!).queryAllByText('receives').length).toBeGreaterThan(0);
   });
 
   it('goes to the exact port, and says when it is gone', () => {

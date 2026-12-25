@@ -124,6 +124,6 @@ describe('the search on Software', () => {
   it('says when nothing matches', () => {
     render(<ProjectProvider initial={plain}><Software /></ProjectProvider>);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find in all LRUs' }), { target: { value: 'nothing.like' } });
-    expect(screen.getByText(/No software variable, requirement or simulation signal matches/)).toBeTruthy();
+    expect(screen.getByText(/Nothing matches “nothing.like” in any LRU/)).toBeTruthy();
   });
 });

@@ -59,8 +59,8 @@ function Legend({ detailed }: { detailed: boolean }) {
   return (
     <span className="matrix-legend" role="note" aria-label="Legend">
       <span><b className="role-mark pub"><span>{detailed ? 'PUB' : 'P'}</span></b> publishes</span>
-      <span><b className="role-mark sub"><span>{detailed ? 'SUB' : 'S'}</span></b> receiver</span>
-      <span><b className="role-mark sub pending"><span>{detailed ? 'SUB' : 'S'}</span></b> pending: no wiring carries it</span>
+      <span><b className="role-mark sub" aria-hidden="true"><span>R</span></b> receives</span>
+      <span><b className="role-mark sub pending" aria-hidden="true"><span>R</span></b> receives, pending: no wiring carries it</span>
       {detailed
         ? <span>Delivered: hardware and wiring deliver it. Not confirmed: that rests on capabilities nobody has defined.</span>
         : MARKS.map((x) => <span key={x.mark}><b className={x.tone}>{x.mark}</b> {x.says}</span>)}
