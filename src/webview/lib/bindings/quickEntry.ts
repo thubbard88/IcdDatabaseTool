@@ -1,7 +1,7 @@
 import type { Project } from '../../model/types';
 import type { Column, Written } from './columns';
 import { allTargets } from './data';
-import type { ValueRow } from './rows';
+import type { AnyRow } from './rows';
 
 /** What is typed in a cell: a path for its column, or `key:path` for the target with that key. */
 
@@ -13,7 +13,7 @@ export type Entry =
 /** The text before the first single colon, where it could be a key. `model::cas` has none. */
 const PREFIXED = /^(\w+):(?!:)(.*)$/s;
 
-export function enterCell(p: Project, columns: Column[], row: ValueRow, typed: Column, text: string): Entry {
+export function enterCell(p: Project, columns: Column[], row: AnyRow, typed: Column, text: string): Entry {
   const [, head, rest] = PREFIXED.exec(text) ?? [];
   let column = typed;
   let path = text;

@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- **Discretes have rows on Signal bindings**, at the LRU that sets each one and the LRU that reads it, with names for your own targets and recorders, in CSV, search, **Set aside** and the connection plan (`discretes`). A flight software variable or simulation signal of a discrete cannot be stored yet, so those cells say so and the connection is not complete. A plan with a name for a discrete is of format 3, which the reader of 0.0.29 refuses: update the programs that read it. Other plans stay at 2 (#338).
+
 ## 0.0.29
 
 - **A new form of the project folder, format 5: everybody has to update, at the same time.** Merge open Git branches first; [the data format](docs/data-format.md#version-5) says what to do with a branch that is merged later. The first save then asks, and writes nothing on no. A project in a database asks before the first flight software variable with a unit or a physical path is stored. After either, versions 0.0.28 and earlier refuse the project and leave it alone. Each LRU now has a file of its own for its variables, so two Git branches that add variables to different LRUs merge. Commits, releases and approvals stay as they are (#293).

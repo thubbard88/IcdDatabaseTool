@@ -1,7 +1,8 @@
 import type { Project, SoftwareMapping } from '../model/types';
 import { deviceMessages } from './coverage';
 import { csvRows, toCsv } from './csv';
-import { allTargets, BUILT_IN_TARGETS } from './bindings/data';
+import { allTargets, BUILT_IN_TARGETS, noDiscretes } from './bindings/data';
+import { discreteEnds } from './bindings/discretes';
 import { FIELDS, withoutEmpty, type MappingField } from './bindings/ofSource';
 import { pathsOfLru, placeOf, type SignalPath, type ValuePaths } from './bindings/paths';
 import { pathText } from './bindings/pathText';
@@ -192,6 +193,11 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
     const all = valuesOf.get(signalId) ?? [];
     const mine = p.mappings.filter((m) => m.device === device && m.signalId === signalId);
     const says = Object.values(given).some((x) => x);
+    // No variable of a discrete can be stored: a value for one says why, and an empty row is nothing.
+    if (discreteEnds(p).has(signalId)) {
+      if (says) no(noDiscretes(BUILT_IN_TARGETS[given.variable || !given.simulation ? 0 : 1].id)!);
+      continue;
+    }
     if (!all.length && (mine.length || !says || !signalById(p, signalId))) { no(signalId ? `${device} neither sends nor receives ${signalId}.` : 'No signal_id.'); continue; }
     const values = named ? all.filter((x) => x.value.subscription === named) : all;
     if (all.length && !values.length) { no(`${device} has no source ${named} of ${signalId}.`); continue; }

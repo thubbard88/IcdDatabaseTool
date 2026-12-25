@@ -1,6 +1,6 @@
 import type { Target } from '../../../model/types';
 import type { Source } from '../../simulation/file';
-import type { Delivery, Diagnostic, External, Frame, Line, Lru, Observation, Read, Variable } from '../resolve';
+import type { Delivery, Diagnostic, DiscreteConnection, External, Frame, Line, Lru, Observation, Read, Variable } from '../resolve';
 
 /**
  * The connection plan: what one configuration connects, for an adapter. docs/connections.md says what each part means,
@@ -14,6 +14,8 @@ export const FORMAT = 'icd-workbench-connections';
  * variable for each of its paths: a reader of 1 finds a variable by LRU, signal and subscription.
  */
 export const FORMAT_VERSION = 2;
+/** Of a plan with a name for a discrete, which a reader of 2 would leave out without a word. */
+export const FORMAT_VERSION_DISCRETES = 3;
 
 /** A conversion with where its numbers are from. */
 export type PlanLine = Line & { basis: Variable['basis'] };
@@ -24,7 +26,7 @@ export type PlanTarget = Pick<Target, 'id' | 'key' | 'name' | 'kind' | 'names'>;
 
 export interface ConnectionPlan {
   format: typeof FORMAT;
-  formatVersion: typeof FORMAT_VERSION;
+  formatVersion: typeof FORMAT_VERSION | typeof FORMAT_VERSION_DISCRETES;
   generator: string;
   /** As the file for simulation of the same source has it. */
   source: Source;
@@ -43,6 +45,8 @@ export interface ConnectionPlan {
   external: External[];
   observations: PlanObservation[];
   diagnostics: Diagnostic[];
-  /** What the design has that the plan never holds, by ID. Absent where there is none. */
+  /** Apart from all above, which a reader that knows no discretes takes as before. Absent where there is none. */
+  discretes?: DiscreteConnection[];
+  /** What the design has that the plan does not hold, by ID. Absent where there is none. */
   notInPlan?: { discretes: string[] };
 }

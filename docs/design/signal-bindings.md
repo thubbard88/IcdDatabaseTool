@@ -43,7 +43,7 @@ Every section of the issue was compared with this design. What is not listed her
 | "Software interface" | Target | An interface is already what every LRU of one kind sends and receives |
 | Bindings are baselined, **and** completing a HIL binding does not edit the ICD | Split, section 5 | Both cannot hold. An approval is for one checksum of the design |
 | Physical endpoint ID | The IDs of the frame and the port, no record of its own | They exist and are stable. A second record would have to be kept in step with them |
-| Discrete connections are bound at their link | The record can name a discrete from the first version of the new form. The rows are a later step | A discrete is not a signal: it has no type, unit or requirement text for software |
+| Discrete connections are bound at their link | The record can name a discrete from the first version of the new form, and each discrete has a row at both ends. Flight software and Simulation take none (#338): the design has no place for it | A discrete is not a signal: it has no type, unit or requirement text for software |
 | Observation point, "an implementation output before encoding, or a decoded receiver value" | `variable` at a row that is sent, or at one that is received. `wire` reads the bus | The row already says which |
 | Recording metadata of an observer | `note` | No metadata is named |
 | Observers enabled for each endpoint | For each configuration. A binding is the switch for one path | Two switches for one thing |
@@ -221,7 +221,7 @@ A file for a built-in target holds only what was changed of `name`, `key` and `p
 | `frameId` | ID | yes, for a new record | The frame, or the analog channel. Absent in a record from before: section 4 |
 | `port` | `P1` | for a received value with a `frameId` | The port of the receiver |
 | `unassigned` | true | no | In place of `frameId`: the paths changed and nobody has chosen one |
-| `discreteId` | ID | no | In place of `signalId` and `frameId`. Kept and not shown until discretes have rows |
+| `discreteId` | ID | no | In place of `signalId` and `frameId`. Not for a built-in target: the variables of the design cannot name a discrete yet |
 | `subscriptionId` | ID | for a received value | Always written, also with one source. Absent: a sent value |
 | `field` | `value` | no | Absent means `value` |
 | `path` | text, not empty | yes | The name in the target, as `air.cas`. Kept to the letter: case, `.`, `[0]`, `::`. Never read for meaning |
@@ -379,7 +379,7 @@ Rules on edit: `path` is not empty, the alternates differ from it and from each 
 - The file is always written, as the simulation file is. One that is not ready says `"ready": false` and lists why.
 - The same design, integration data, configuration and version give the same bytes. No date.
 - `formatVersion` goes up as in #188: only when a reader of the old one would go wrong. It is 2 because a reader of 1 finds a variable by LRU, signal and subscription, and would now find two.
-- Not in the plan: discretes, symbols, how software chooses between the variables of two paths, and all that the simulation file lists as not modelled.
+- A discrete is in `discretes`, apart from the variables of signals. Not in the plan: symbols, how software chooses between the variables of two paths, and all that the simulation file lists as not modelled.
 - `icd-workbench connections <folder> --configuration <name or ID> [--baseline <label>] --out <file>`. It exits with 20 when the plan is not ready, unless `--fail-on` says otherwise. It is not part of a release package.
 
 **Example reader.** `examples/simulation` gets an option that runs a plan: it reads variables from a table of values, by path or by ID, converts, encodes with the file's encodings, delivers, decodes and writes the receiver's variables. It is the proof that the two files are enough. No code is generated, as #188 decided.
