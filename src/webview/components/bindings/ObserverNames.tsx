@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { changeBinding } from '../../lib/bindings/edit';
 import { rowText, type ValueRow } from '../../lib/bindings/rows';
 import { useProject } from '../../model/store';
+import { useUnapplied } from '../Unapplied';
 import type { Project, SignalBinding } from '../../model/types';
 
 /**
@@ -16,6 +17,7 @@ export function ObserverNames({ project: p, row, binding: b }: { project: Projec
   const [seen, setSeen] = useState<{ path: string; old?: string }>({ path: b.path });
   if (seen.path !== b.path) setSeen({ path: b.path, old: seen.path });
   const old = seen.old ?? saved.signalBindings?.find((x) => x.id === b.id)?.path;
+  useUnapplied('alternateName', 'Another earlier name', draft.trim() !== '');
   const alternates = b.alternates ?? [];
   const offered = old !== undefined && old !== b.path && !alternates.includes(old) ? old : undefined;
   const of = rowText(row);

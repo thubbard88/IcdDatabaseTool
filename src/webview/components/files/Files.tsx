@@ -71,6 +71,9 @@ export function Files() {
           <Way title="Connection plan" detail="JSON file for one configuration: which variable fills which field of which frame, how it is converted, and what is wrong.">
             <Go to="software" className="btn">Choose the configuration on Signal bindings</Go>
           </Way>
+          <Way title="Catalogue of names" detail="JSON file for one recorder: the primary and alternate names of each value in flight-test files.">
+            <Go to="software" className="btn">Open Manage targets on Signal bindings</Go>
+          </Way>
           <Way title="All files of a release" detail="A new baseline, with pin lists, requirements, the latency report, and the C and C++ headers that are ready, in one folder. It adds the baseline to the project.">
             <button type="button" className="btn" onClick={() => beginRelease(project, at, here)}>Prepare a release</button>
           </Way>

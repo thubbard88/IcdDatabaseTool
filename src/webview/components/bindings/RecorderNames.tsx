@@ -3,6 +3,7 @@ import { catalogueOf, foundText, importNames, readChannels, resolveNames } from 
 import { plural } from '../../lib/routing';
 import { saveFile } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
+import { UntilChecked } from '../UntilChecked';
 import type { Target } from '../../model/types';
 
 const SHOWN = 200;
@@ -31,7 +32,7 @@ export function RecorderNames({ target: t }: { target: Target }) {
     <div className="stack bd-names-of">
       <div className="row">
         <button type="button" className="btn" aria-label={`Test against a channel list: ${t.name}`} onClick={() => channelsAt.current?.click()}>Test against a channel list</button>
-        <button type="button" className="btn" aria-label={`Export catalogue of ${t.name}`} onClick={exportIt}>Export catalogue</button>
+        <UntilChecked><button type="button" className="btn" aria-label={`Export catalogue of ${t.name}`} onClick={exportIt}>Export catalogue</button></UntilChecked>
         <button type="button" className="btn" aria-label={`Import names of ${t.name}`} onClick={() => namesAt.current?.click()}>Import names</button>
         <input ref={channelsAt} type="file" accept=".csv,.txt,text/csv,text/plain" hidden aria-label={`Channel list for ${t.name}`} onChange={pick('channels')} />
         <input ref={namesAt} type="file" accept=".json,application/json" hidden aria-label={`Catalogue to import for ${t.name}`} onChange={pick('names')} />
