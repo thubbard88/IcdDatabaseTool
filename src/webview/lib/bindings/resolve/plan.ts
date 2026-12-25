@@ -1,11 +1,12 @@
-import type { Device, Project } from '../../../model/types';
+import type { AnalogChannel, Device, Project } from '../../../model/types';
+import { scalingLine } from '../../analog';
 import { connectionsOf, sentBy, type Path } from '../../connections';
 import { encodingsOf } from '../../simulation/encodings';
 import { gapText } from '../../simulation/gaps';
 import { busByName, signalById } from '../../lookup';
 import { compare, sortedBy, type Add } from './diagnostics';
 import { busId, carriersOf, liveRoute, lruOfName, portsOf } from './routes';
-import type { Delivery, External, Frame, Lru } from './types';
+import type { Analog, Delivery, External, Frame, Lru } from './types';
 import { keyOf, type Value } from './values';
 
 /** Step 8: the frames that software sends, what is delivered, and the ports at which real hardware takes part. */
@@ -28,8 +29,9 @@ export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, v
     }
   };
   // At each end that is on, so that the cell of either says it.
-  const noteAnalog = (channel: string, lru: string, signal: string) =>
-    add({ code: 'analog-not-encoded', level: 'warning', record: channel, lru, signal, message: `${channel} is an analog channel, so there is no encoding for it. The adapter has to apply its scaling.` });
+  const noteUnscaled = (channel: AnalogChannel, lru: string) => {
+    if (!scalingLine(channel)) add({ code: 'analog-not-encoded', level: 'warning', record: channel.id, lru, signal: channel.signalId, message: `${channel.id} is an analog channel with no scaling, so an adapter cannot convert it. State its two points under Analog I/O.` });
+  };
 
   // The frames that software sends or receives, each with the first LRU that does.
   const inSoftware = new Map<string, { bus: string; lru: string }>();
@@ -55,9 +57,9 @@ export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, v
         }
         const fields = [...new Set(c.signals)].filter((s) => signalById(p, s)).sort(compare)
           .map((signal) => { const variable = variableOf(lru, signal); return { signal, ...(variable ? { variable } : {}) }; });
-        if (c.channel) noteAnalog(c.id, lru, c.channel.signalId);
+        if (c.channel) noteUnscaled(c.channel, lru);
         else use(c.id, r.bus, lru);
-        frames.push({ transmission: r.id, frame: c.id, ...(c.channel ? { channel: true as const } : {}), lru, bus, ports, fields });
+        frames.push({ transmission: r.id, frame: c.id, ...analogOf(c.channel), lru, bus, ports, fields });
       }
     }
   }
@@ -74,10 +76,10 @@ export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, v
     for (const path of route.paths) {
       for (const c of carriersOf(p, path.realization)) {
         if (!c.signals.includes(v.signal.id)) continue;
-        const d = delivery(p, deliveries, v, publisher, path, c.id, !!c.channel, hardware, hardware && sources.every((x) => runs(x) !== 'software'));
+        const d = delivery(p, deliveries, v, publisher, path, c.id, c.channel, hardware, hardware && sources.every((x) => runs(x) !== 'software'));
         const variable = variableOf(v.lru, v.signal.id, subscription);
         if (variable) d.writes.push({ signal: v.signal.id, variable });
-        if (c.channel) noteAnalog(c.id, v.lru, c.channel.signalId);
+        if (c.channel) noteUnscaled(c.channel, v.lru);
         if (hardware) atPorts(v.lru, d.ports, d.bus, 'receives', c.id);
         else if (!c.channel) use(c.id, path.realization.bus, v.lru);
       }
@@ -91,6 +93,13 @@ export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, v
     deliveries: sortedBy(deliveries.values(), (d) => d.subscription, (d) => d.transmission, (d) => d.frame).map((d) => ({ ...d, writes: sortedBy(d.writes, (w) => w.signal) })),
     external: sortedBy(external.values(), (e) => e.lru, (e) => e.port, (e) => e.bus, (e) => e.direction).map((e) => ({ ...e, frames: e.frames.sort(compare) })),
   };
+}
+
+/** The channel with its two points, where they make a line: the one the analog screens and the generated code use. */
+function analogOf(c: AnalogChannel | undefined): Analog {
+  if (!c) return {};
+  const s = scalingLine(c) ? c.scaling! : undefined;
+  return { channel: true, quantity: c.quantity, ...(s ? { scaling: { engLow: s.engLow, engHigh: s.engHigh, elecLow: s.elecLow, elecHigh: s.elecHigh } } : {}) };
 }
 
 /** A frame whose layout the file for simulation does not have, as that file says it: an adapter cannot know which bits to fill. */
@@ -108,13 +117,13 @@ function notEncoded(p: Project, frames: Map<string, { bus: string; lru: string }
   }
 }
 
-function delivery(p: Project, all: Map<string, Delivery>, v: Value, publisher: string | undefined, path: Path, frame: string, channel: boolean, external: boolean, physical: boolean): Delivery {
+function delivery(p: Project, all: Map<string, Delivery>, v: Value, publisher: string | undefined, path: Path, frame: string, channel: AnalogChannel | undefined, external: boolean, physical: boolean): Delivery {
   const r = path.realization;
   const key = JSON.stringify([v.subscription, r.id, r.bus, frame]);
   let own = all.get(key);
   if (!own) {
     all.set(key, (own = {
-      subscription: v.subscription!, transmission: r.id, frame, ...(channel ? { channel: true as const } : {}), lru: v.lru,
+      subscription: v.subscription!, transmission: r.id, frame, ...analogOf(channel), lru: v.lru,
       ...(publisher ? { publisher } : {}), bus: busId(p, r.bus), ports: portsOf(p, path.to, v.device), writes: [], external, physical,
     }));
   }

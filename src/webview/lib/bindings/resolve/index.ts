@@ -3,6 +3,7 @@ import type { Project, Target } from '../../../model/types';
 import { connectionsOf } from '../../connections';
 import { withBusTypes } from '../../protocols';
 import { allTargets, listsOf, type Integration } from '../data';
+import { lastName } from '../follow';
 import { findBinding, indexBindings, type Found } from './bind';
 import { collisions, type Use } from './collisions';
 import { readConfiguration } from './configuration';
@@ -12,7 +13,7 @@ import { observe } from './observers';
 import { buildPlan } from './plan';
 import { carries, liveRoute, lruOfName, required } from './routes';
 import { setAside } from './setAside';
-import type { Lru, Resolved, Variable } from './types';
+import type { Diagnostic, Lru, Resolved, Variable } from './types';
 import { valuesOf, type Value } from './values';
 
 export type * from './types';
@@ -26,7 +27,15 @@ export { RANGE_ROUNDING } from './convert';
  */
 export function resolve(design: Project, data: Integration, configurationId: string): Resolved {
   const p = design.records ? design : { ...design, records: recordsBehind(design) };
-  return withBusTypes(p.busTypes, () => resolved(p, data, configurationId));
+  const found = withBusTypes(p.busTypes, () => resolved(p, data, configurationId));
+  return { ...found, diagnostics: found.diagnostics.map((d) => byName(p, d)) };
+}
+
+/** The steps have only the ID of an LRU that is gone. A sentence for a person says what it was called. */
+function byName(p: Project, d: Diagnostic): Diagnostic {
+  if (!d.lru || p.devices.some((x) => (x.uid ?? x.id) === d.lru)) return d;
+  const name = lastName(p, d.lru);
+  return name ? { ...d, message: d.message.replaceAll(d.lru, name) } : d;
 }
 
 function resolved(p: Project, data: Integration, configurationId: string): Resolved {

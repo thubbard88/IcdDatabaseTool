@@ -1,5 +1,11 @@
 # Changes
 
+## Not released yet
+
+- **The connection plan has the scaling of analog channels**, with the channel and its quantity, and names the discretes, which it does not hold. The warning for an analog channel is now only for one whose scaling is not stated (#295).
+- **The example harness runs a connection plan** with the file for simulation: values go from the senders' variables to the receivers', converted and encoded, in simulated time. See [docs/simulation.md](docs/simulation.md#running-a-connection-plan) (#289).
+- **The exported plan and the command line call an LRU that is gone by its last name**, as the page does (#276).
+
 ## 0.0.27
 
 - **Software is now Signal bindings.** One row for each value an LRU sends or receives, with its source, and a column for each place that needs a name for it: flight software, simulation, and targets you add, such as a bench. Type in a cell to bind it; the cell beside the grid holds type, unit, requirement and note, and shows the conversion to the ICD unit and where the value is sent. You can filter by role and see only what is unbound.

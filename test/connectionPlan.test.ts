@@ -140,6 +140,19 @@ describe('the connection plan', () => {
     expect(simulationOf(p).formatVersion).toBe(1);
   });
 
+  it('calls an LRU that is gone by its last name, on the command line too', async () => {
+    const gone = { ...whole((d) => {
+      d.signalBindings!.push(bind(SIL, 'ICD-DEV-0009', CAS, 'lost'));
+      d.configurations![0].lrus['ICD-DEV-0009'] = 'off';
+    }), removedIds: { 'ICD-DEV-0009': 'ADAHRS-X' } };
+    const said = (x: ConnectionPlan) => x.diagnostics.filter((d) => d.lru === 'ICD-DEV-0009').map((d) => [d.code, d.message.split(/[,:]/)[0], d.message.includes('ICD-DEV-0009')]);
+    const expected = [['lru-gone', 'Desktop SIL names ADAHRS-X', false], ['set-aside', 'ADAHRS-X', false]];
+    expect(said(connectionPlan(gone, DESKTOP).plan)).toEqual(expected);
+    const out = join(scratch(), 'plan.json');
+    await run(['connections', folderOf(gone), '--configuration', DESKTOP, '--out', out, '--fail-on', 'none']);
+    expect(said(read(out))).toEqual(expected);
+  });
+
   it('is not made of integration data that a newer version wrote, or without the configuration', () => {
     expect(() => connectionPlan({ ...p, integrationNewer: 2 }, BENCH)).toThrow(/newer version/);
     expect(() => connectionPlan(p, 'ICD-CFG-404')).toThrow(/no configuration/);

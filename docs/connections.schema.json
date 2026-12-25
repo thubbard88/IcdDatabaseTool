@@ -41,12 +41,20 @@
     "deliveries": {"type": "array", "items": {"$ref": "#/$defs/delivery"}},
     "external": {"type": "array", "items": {"$ref": "#/$defs/external"}},
     "observations": {"type": "array", "description": "Empty: what observers record is not worked out yet.", "items": {"type": "object", "properties": {}}},
-    "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}}
+    "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},
+    "notInPlan": {"type": "object", "description": "What the design has that a plan never holds, by ID. Absent where there is none.", "required": ["discretes"], "properties": {"discretes": {"$ref": "#/$defs/ports"}}}
   },
   "$defs": {
     "id": {"type": "string", "minLength": 1},
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "ports": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+    "quantity": {"enum": ["voltage", "current"], "description": "Of an analog channel. The wire is in V for a voltage and in mA for a current."},
+    "scaling": {
+      "type": "object",
+      "description": "Two points of the straight line between the value, in the unit of the signal, and the wire. Absent where the design states no line.",
+      "required": ["engLow", "engHigh", "elecLow", "elecHigh"],
+      "properties": {"engLow": {"type": "number"}, "engHigh": {"type": "number"}, "elecLow": {"type": "number"}, "elecHigh": {"type": "number"}}
+    },
     "lru": {
       "type": "object",
       "required": ["id", "name", "runs"],
@@ -87,6 +95,8 @@
         "transmission": {"$ref": "#/$defs/id"},
         "frame": {"$ref": "#/$defs/id"},
         "channel": {"const": true},
+        "quantity": {"$ref": "#/$defs/quantity"},
+        "scaling": {"$ref": "#/$defs/scaling"},
         "lru": {"$ref": "#/$defs/id"},
         "bus": {"$ref": "#/$defs/id"},
         "ports": {"$ref": "#/$defs/ports"},
@@ -101,6 +111,8 @@
         "transmission": {"$ref": "#/$defs/id"},
         "frame": {"$ref": "#/$defs/id"},
         "channel": {"const": true},
+        "quantity": {"$ref": "#/$defs/quantity"},
+        "scaling": {"$ref": "#/$defs/scaling"},
         "lru": {"$ref": "#/$defs/id"},
         "publisher": {"$ref": "#/$defs/id"},
         "bus": {"$ref": "#/$defs/id"},
@@ -119,7 +131,7 @@
       "type": "object",
       "required": ["code", "level", "record", "message"],
       "properties": {
-        "code": {"type": "string", "description": "What was found. frame-not-encoded and analog-not-encoded are warnings: the file for simulation has no encoding for that frame or channel."},
+        "code": {"type": "string", "description": "What was found. frame-not-encoded and analog-not-encoded are warnings: the file for simulation has no encoding for that frame, or the design states no scaling for that channel."},
         "level": {"enum": ["error", "warning", "note", "not-checked"]},
         "record": {"$ref": "#/$defs/id"},
         "lru": {"$ref": "#/$defs/id"},

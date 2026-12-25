@@ -1,3 +1,5 @@
+import type { AnalogChannel } from '../../../model/types';
+
 /**
  * What the resolver finds (docs/design/signal-bindings.md, section 8). Records are referred to by their permanent IDs,
  * never by name, and every list is sorted by them. Names appear only in the sentences of the diagnostics.
@@ -61,12 +63,21 @@ export interface Variable {
 
 export interface Field { signal: string; variable?: string }
 
+/**
+ * What an analog channel has in place of a frame. `scaling` is two points of a straight line between the value, in the
+ * unit of the signal, and the wire, in V for a voltage and mA for a current. Absent where the design states no line.
+ */
+export interface Analog {
+  channel?: true;
+  quantity?: AnalogChannel['quantity'];
+  scaling?: AnalogChannel['scaling'];
+}
+
 /** A frame, or an analog channel, that software sends: once, however many receive it. */
-export interface Frame {
+export interface Frame extends Analog {
   transmission: string;
   /** Frame.id, or AnalogChannel.id. */
   frame: string;
-  channel?: true;
   lru: string;
   bus: string;
   ports: string[];
@@ -74,11 +85,10 @@ export interface Frame {
 }
 
 /** One subscription by one path. */
-export interface Delivery {
+export interface Delivery extends Analog {
   subscription: string;
   transmission: string;
   frame: string;
-  channel?: true;
   lru: string;
   /** The LRU it comes from. Absent where several that are on publish it, or none is named. */
   publisher?: string;

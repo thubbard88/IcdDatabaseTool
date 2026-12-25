@@ -5,7 +5,7 @@ import type { Delivery, Diagnostic, External, Frame, Line, Lru, Variable } from 
 /**
  * The connection plan: what one configuration connects, for an adapter. docs/connections.md says what each part means,
  * and docs/connections.schema.json is its schema. Encodings and rates are not in it: they are in the file for
- * simulation, under the same IDs.
+ * simulation, under the same IDs. The scaling of an analog channel is, because that file has no channels.
  */
 
 export const FORMAT = 'icd-workbench-connections';
@@ -38,4 +38,6 @@ export interface ConnectionPlan {
   external: External[];
   observations: never[];
   diagnostics: Diagnostic[];
+  /** What the design has that the plan never holds, by ID. Absent where there is none. */
+  notInPlan?: { discretes: string[] };
 }

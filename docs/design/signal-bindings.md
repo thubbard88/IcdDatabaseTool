@@ -233,7 +233,7 @@ One function, without side effects. **In:** a design (the working copy or a base
    - A software receiver: one delivery for each subscription and path, decoding the field and writing the variable of that subscription.
    - A hardware LRU: an **external connection** at its port, with bus and frame. No variable, no second sender.
    - Hardware to hardware: the route, marked physical.
-   - An analog channel: the same, with the channel and its scaling in place of a frame. → `analog-not-encoded` (a warning).
+   - An analog channel: the same, with the channel, its quantity and its scaling in place of a frame. A channel with no scaling → `analog-not-encoded` (a warning).
    - → `several-paths` (a note): a receiver has one variable and two paths, and the ICD does not say which it takes.
 9. **Observers** that the configuration lists. For each of their bindings:
    - `point: variable` reads the variable that the running software target has for that value. It needs the LRU to run as software and that target to have a binding. → `observer-no-source`. On a hardware LRU → `no-read-path`. Nothing is assumed about the inside of real hardware.
