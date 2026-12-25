@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Project } from '../src/model/types';
-import { NEW_UNITS, setUpTables } from '../src/storage/postgresRepository';
+import { NEW_VARIABLES, setUpTables } from '../src/storage/postgresRepository';
 import { SCHEMA, STEPS } from '../src/storage/postgresTables';
 import { EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
@@ -36,7 +36,7 @@ describe.each(servers)('a unit in a database, on %s', (_name, start) => {
     const got = (await open('p').load())!;
     expect(await open('p').conversion!({ ...got.project, nextRelease: 'X' })).toBeUndefined();
     const next = withUnit(got.project);
-    expect(await open('p').conversion!(next)).toBe(NEW_UNITS);
+    expect(await open('p').conversion!(next)).toBe(NEW_VARIABLES);
     // To ask writes nothing.
     expect([await formatOf('p'), (await open('p').load())!.revision]).toEqual([4, got.revision]);
     const revision = await open('p').save(next, got.revision);

@@ -150,21 +150,21 @@ describe.skipIf(!history && !(process.env.CI && process.platform === 'linux'))('
   it('refuse a folder of today, and write nothing', async () => {
     await convert();
     const all = said(dir);
-    expect(all.map(([v]) => v)).toEqual(['0.0.10', '0.0.11', '0.0.12', '0.0.13', '0.0.14', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23', '0.0.24', '0.0.25', '0.0.26', '0.0.27']);
+    expect(all.map(([v]) => v)).toEqual(['0.0.10', '0.0.11', '0.0.12', '0.0.13', '0.0.14', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23', '0.0.24', '0.0.25', '0.0.26', '0.0.27', '0.0.28']);
     for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. (messages\.json is missing|The data is in format 5, written by a newer version).* Nothing was written\.$/);
   }, 120_000);
 
   it('from 0.0.15 on do not save over one that was converted while they had it open', async () => {
     await convert();
     const all = said(dir, join(RELEASED, '0.0.15'));
-    expect(all.map(([v]) => v)).toEqual(['0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23', '0.0.24', '0.0.25', '0.0.26', '0.0.27']);
+    expect(all.map(([v]) => v)).toEqual(['0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23', '0.0.24', '0.0.25', '0.0.26', '0.0.27', '0.0.28']);
     for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. .* Nothing was written\.$/);
   }, 120_000);
 
   it.each(['0.0.24', '0.0.27'])('of format 4 do not save over a folder of %s that was converted while they had it open', async (from) => {
     await convert(from);
     const all = said(dir, join(RELEASED, from)).filter(([v]) => v >= from);
-    expect(all.map(([v]) => v)).toEqual(['0.0.24', '0.0.25', '0.0.26', '0.0.27'].filter((v) => v >= from));
+    expect(all.map(([v]) => v)).toEqual(['0.0.24', '0.0.25', '0.0.26', '0.0.27', '0.0.28'].filter((v) => v >= from));
     for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. The data is in format 5, written by a newer version.* Nothing was written\.$/);
   }, 120_000);
 

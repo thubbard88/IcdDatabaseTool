@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { DEFAULT_VIEW, arrange, catalogueRows, groupOrder, scaling, signalTrace, type View } from '../src/webview/lib/signalCatalogue';
 import { sampleProject } from '../src/webview/model/sample';
-import { ProjectProvider } from '../src/webview/model/store';
+import { ProjectProvider, useProject } from '../src/webview/model/store';
+import type { Project } from '../src/webview/model/types';
+import { named } from '../src/storage/names';
+import { fromFiles, toFiles } from './present';
 
 const p = sampleProject();
 const rows = catalogueRows(p);
@@ -185,6 +188,24 @@ describe('Signals screen', () => {
     const row = screen.getByLabelText(/^Flight software for \[Calibrated Airspeed\] from ADC-1: /).closest('tr')!;
     expect(row.className).toBe('selected');
     expect(screen.getByLabelText(/^Simulation for \[Calibrated Airspeed\] from ADC-1: /).textContent).toContain('sim/adc1/cas_kt');
+  });
+
+  it('leaves the variables of every path, each with its source and path, when it changes the one it shows', () => {
+    // As it is opened: with the records that say which source is which.
+    const start = named(fromFiles(toFiles(sampleProject())));
+    const [m] = start.mappings;
+    const [can, label] = [{ ...m, subscriptionId: 'ICD-SUB-0142-0004', frameId: 'ICD-PHY-0301-F1', port: 'P1' }, { ...m, variable: 'by_a429', subscriptionId: 'ICD-SUB-0142-0004', frameId: 'ICD-PHY-0302-F1', port: 'P2' }];
+    let now: Project = start;
+    const Spy = () => { now = useProject().project; return null; };
+    window.location.hash = `#/signals/${m.signalId}`;
+    render(<ProjectProvider initial={{ ...start, mappings: [can, label, ...start.mappings.slice(1)] }}><Spy /><Shell /></ProjectProvider>);
+    const panel = screen.getByRole('heading', { name: 'Software variables' }).closest('section')!;
+    fireEvent.click(within(panel).getByRole('button', { name: 'Map variables' }));
+    fireEvent.change(screen.getByLabelText('Software variable for [Calibrated Airspeed] in FCC-A'), { target: { value: 'changed' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    const mine = now.mappings.filter((x) => x.signalId === m.signalId);
+    expect(mine).toHaveLength(2);
+    expect(mine).toEqual(expect.arrayContaining([{ ...can, variable: 'changed' }, label]));
   });
 
   it('maps software variables to the signal from its own page', () => {

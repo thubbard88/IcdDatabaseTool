@@ -127,11 +127,11 @@ describe.each(servers)('integration data in a database, on %s', (_name, start) =
     const name = fresh();
     const marked = { ...full, lastChanged: { [`signalBindings/${binding(full, 'CAS_IN').id}`]: { by: 'Ann', at: '2026-01-15T09:30:00.000Z' } } };
     await open(name).save(marked, EMPTY);
-    await server.sql(`update ${SCHEMA}.integration_records set data = '{"format":2}' where kind = 'format'`);
+    await server.sql(`update ${SCHEMA}.integration_records set data = '{"format":3}' where kind = 'format'`);
     await server.sql(`insert into ${SCHEMA}.integration_records select id, 'somethingNew', 'x', '{}' from ${SCHEMA}.projects where name = $1`, [name]);
     const before = await records(name);
     const { project, revision } = (await open(name).load())!;
-    expect(project.integrationNewer).toBe(2);
+    expect(project.integrationNewer).toBe(3);
     expect(project.signalBindings).toBeUndefined();
     const next = await open(name).save({ ...project, baselineLabel: 'edited' }, revision);
     expect((await open(name).load())!.revision).toBe(next);
