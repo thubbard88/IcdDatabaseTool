@@ -194,7 +194,7 @@ export const SHEETS: readonly Sheet[] = [
     ],
   },
   {
-    key: 'settings', name: 'Bus settings', row: 'setting', about: 'What the Buses screen shows of each bus, one setting to a row.', own: ['bus', 'setting'],
+    key: 'settings', name: 'Bus settings', row: 'setting', about: 'What Connections shows of each bus, one setting to a row.', own: ['bus', 'setting'],
     columns: [bus('The bus.'), col('setting', 'Setting', 'name', 'Such as Sample point.', { needed: true, names: ['Name'] }), val('value', 'Value', 'text', 'As text, with its unit.')],
   },
   {

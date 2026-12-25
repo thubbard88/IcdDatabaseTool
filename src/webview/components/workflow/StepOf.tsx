@@ -1,8 +1,7 @@
+import { STEPS, type Step } from '../../lib/steps';
 import './workflow.css';
 
-/** The four steps of issue 307, in the order an interface is built. */
-const STEPS = { 1: 'Describe the LRU', 2: 'Install and connect', 3: 'Subscribe', 4: 'Analyse' } as const;
-export type Step = keyof typeof STEPS;
+export type { Step };
 
 /** Which of the four steps a screen is, above its title. */
 export const StepOf = ({ step }: { step: Step }) => (

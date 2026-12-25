@@ -2,7 +2,7 @@
 
 An ICD can leave the workbench as an Excel workbook or as CSV files, be changed in a spreadsheet program, and come back. A workbook that never came from here can be read too, with its own sheets and headings.
 
-**Import and export**, a button on Baselines, Signals, Messages, LRUs and Buses, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, and on the first screen of an empty project.
+**Import and export**, a button on Baselines, Signals, Messages, Installed LRUs and Connections, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, and on the first screen of an empty project.
 
 Two rules hold throughout:
 
@@ -214,7 +214,7 @@ One row is one bus. Every bus and point-to-point link, discrete and analog ones 
 
 ### Bus settings
 
-One row is one setting. What the Buses screen shows of each bus, one setting to a row.
+One row is one setting. What Connections shows of each bus, one setting to a row.
 
 | Column | | What it is | What to write |
 |---|---|---|---|
