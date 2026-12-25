@@ -18,6 +18,8 @@ import { enterFrame } from '../frameEntry';
 
 export type Col = 'label' | 'address' | 'sdi' | 'ssm' | 'first' | 'last' | 'start' | 'width' | 'scale' | 'offset' | 'rate' | 'name' | 'type' | 'unit' | 'min' | 'max' | 'values';
 export type Cells = Partial<Record<Col, string>>;
+/** What is wrong with a pasted cell although it can be read. `row` stands for no cell. */
+export type Doubts = Partial<Record<Col | 'row', string>>;
 
 export interface TableRow {
   key: string;
@@ -31,6 +33,14 @@ export interface TableRow {
   from?: Cells;
   /** What was pasted. It stands before any proposal. */
   given?: Cells;
+  /** What a person has to settle in what was pasted. Typing in the cell settles it. */
+  doubts?: Doubts;
+  /** Cells that are empty in a pasted column that has figures elsewhere. They are not proposed. */
+  empty?: Col[];
+  /** What the pasted table says and the row does not keep. */
+  note?: string;
+  /** The other port sends it with a sign. */
+  signed?: boolean;
 }
 
 /** What one frame of the table has in common, shown above it. */
@@ -43,10 +53,17 @@ const protocolFrames = (p: Project, d: InstanceDesign, definition: string, encod
 
 const carries = (f: EncodingFrame, id: string) => (f.signalIds ?? layoutSignals(f.layout)).includes(id);
 
+const codeOf = (f: EncodingFrame, id: string) => {
+  const code = f.layout?.fields.find((x) => x.signalId === id)?.code;
+  return Array.isArray(code) ? code.find((c) => c.signalId === id) : code;
+};
+
 /** What a frame says of one signal, as cells of a port that takes words or frames. */
 function cellsOf(f: EncodingFrame, id: string): Cells {
   const field = f.layout?.fields.find((x) => x.signalId === id);
-  const code = field && (Array.isArray(field.code) ? field.code.find((c) => c.signalId === id) : field.code);
+  const code = codeOf(f, id);
+  // What is sent as a floating point number has no count, so its scale and width say nothing here.
+  if (code?.raw === 'float' || code?.raw === 'double') return f.rateHz ? { rate: String(f.rateHz) } : {};
   return {
     ...(f.rateHz ? { rate: String(f.rateHz) } : {}),
     // A field that states none counts in ones from zero.
@@ -68,11 +85,12 @@ export function fromOtherPorts(p: Project, d: InstanceDesign, r: InterfaceRevisi
       const placed = here.some((f) => carries(f, id));
       if (!s || seen.has(id) || (placed && o.ports.includes(port.id))) continue;
       seen.add(id);
-      const source = m.encodings.filter((e) => o.encodings.includes(e.id)).flatMap((e) => e.frames).find((f) => carries(f, id));
+      const encoding = m.encodings.find((e) => o.encodings.includes(e.id) && e.frames.some((f) => carries(f, id)));
+      const source = encoding?.frames.find((f) => carries(f, id));
       const own = source && cellsOf(source, id);
-      // A width in bits of another protocol says nothing of this one.
-      if (own && takesWords(port)) delete own.width;
-      rows.push({ key: id, output: o.id, signalId: id, kind: placed ? 'send' : 'add', ...(own ? { from: own } : {}) });
+      // The width in a word leaves out the sign, and that in a frame says nothing of a word.
+      if (own && (takesWords(port) || encodingProtocols(p, m, encoding!).some((x) => takesWords({ ...port, protocol: x })))) delete own.width;
+      rows.push({ key: id, output: o.id, signalId: id, kind: placed ? 'send' : 'add', ...(own ? { from: own } : {}), ...(s.min === undefined && /^i/.test((source && codeOf(source, id))?.raw ?? '') ? { signed: true } : {}) });
     }
   }
   return rows;
@@ -109,40 +127,58 @@ function numberBits(k: Known, scale: number, offset: number): number | undefined
   return Math.max(1, Math.ceil(Math.log2(counts + 1) - 1e-9)) + (signed ? 1 : 0);
 }
 
-const SDI = '00 = all call';
-const SSM = { number: '11 = normal operation', discrete: '00 = normal operation' };
+/** What the two bits usually say. */
+export const SDI_MEANS: Record<string, string> = { '00': 'all receivers', '01': 'unit 1', '10': 'unit 2', '11': 'unit 3' };
+export const SSM_MEANS: Record<'number' | 'discrete', Record<string, string>> = {
+  number: { '11': 'normal operation', '00': 'failure warning', '01': 'no computed data', '10': 'functional test' },
+  discrete: { '00': 'normal operation', '01': 'no computed data', '10': 'functional test', '11': 'failure warning' },
+};
+const SDI = `00 = ${SDI_MEANS['00']}`;
+const SSM = { number: `11 = ${SSM_MEANS.number['11']}`, discrete: `00 = ${SSM_MEANS.discrete['00']}` };
 const FIRST_DATA = 11;
 
+interface Word { bits: [number, number][]; sdi: string; ssm: string }
+
 /** The words that the unit sends through the port already, by label, with the data bits that are taken. */
-function wordsHere(p: Project, d: InstanceDesign, place: Place): Map<string, [number, number][]> {
-  const out = new Map<string, [number, number][]>();
+function wordsHere(p: Project, d: InstanceDesign, place: Place): Map<string, Word> {
+  const out = new Map<string, Word>();
   const bus = benchBus(place.port);
   const r = place.revisionId ? interfaceRevision(d, place.revisionId) : undefined;
   for (const o of r?.outputs ?? []) {
     if (!o.ports.includes(place.port.id)) continue;
     for (const f of protocolFrames(p, d, o.definition, o.encodings, place.port.protocol)) {
       const label = frameAddress(bus, f as Frame);
-      if (label) out.set(label, (f.layout?.fields ?? []).filter((x) => x.signalId).map((x) => [x.start + 1, x.start + x.len]));
+      const said = (tag: string) => /[01]{2}\s*=.*/.exec(f.layout?.fields.find((x) => x.tag === tag)?.detail ?? '')?.[0] ?? '';
+      if (label) out.set(label, { bits: (f.layout?.fields ?? []).filter((x) => x.signalId).map((x) => [x.start + 1, x.start + x.len]), sdi: said('SDI'), ssm: said('SSM') });
     }
   }
   return out;
 }
 
+/** One ID however it is written. */
+const idKey = (text: string | undefined): string => { const x = text?.trim().toLowerCase() ?? ''; return x && Number.isFinite(Number(x)) ? String(Number(x)) : x; };
+
 export interface Filled {
   cells: Cells;
   /** It is a flag in a word that an earlier row or the port has, which has its rate, SDI and SSM already. */
   joins: boolean;
+  /** What is left to settle of what was pasted, by column. */
+  doubts: Doubts;
 }
 
 /** Every cell of every row: what was typed, else what was pasted, else what can be proposed. A label or an ID is never made up. */
 export function fill(p: Project, d: InstanceDesign, place: Place, rows: TableRow[], typed: Record<string, Cells>, on: (key: string) => boolean): Filled[] {
   const words = takesWords(place.port);
   const bus = benchBus(place.port);
-  const taken = words ? wordsHere(p, d, place) : new Map<string, [number, number][]>();
+  const taken = words ? wordsHere(p, d, place) : new Map<string, Word>();
   /** For frames: the next free bit and the rate of each ID. */
   const next = new Map<string, { bit: number; rate: string }>();
   return rows.map((row) => {
-    const set: Cells = { ...row.given, ...typed[row.key] };
+    const mine = typed[row.key] ?? {};
+    const set: Cells = { ...row.given, ...mine };
+    const doubts: Doubts = Object.fromEntries(Object.entries(row.doubts ?? {}).filter(([col]) => mine[col as Col] === undefined));
+    /** Nothing is proposed for a cell that is empty in the pasted table. */
+    const blank = (col: Col) => { if (!row.empty?.includes(col) || set[col] !== undefined) return false; doubts[col] ??= 'Empty in the pasted table.'; return true; };
     const k = known(p, row, set);
     const number = isNumeric(k.type);
     const rate = set.rate ?? row.from?.rate ?? (k.rate ? String(k.rate) : '');
@@ -159,15 +195,25 @@ export function fill(p: Project, d: InstanceDesign, place: Place, rows: TableRow
       const size = k.type === 'bool' ? 1 : bitsFor(k.codes);
       if (first === undefined) {
         let bit = FIRST_DATA;
-        while (there?.some(([a, b]) => bit <= b && bit + size - 1 >= a)) bit += 1;
+        while (there?.bits.some(([a, b]) => bit <= b && bit + size - 1 >= a)) bit += 1;
         first = String(bit);
       }
       const from = readNumber(first);
       const last = number ? '28' : set.last ?? (from === undefined ? '' : String(from + (positive(set.width) ?? size) - 1));
-      if (label && on(row.key) && row.kind === 'add') taken.set(label, [...(taken.get(label) ?? []), [from ?? 0, readNumber(last) ?? from ?? 0]]);
-      return { joins, cells: { ...set, rate: joins ? set.rate ?? '' : rate, sdi: set.sdi ?? (joins ? '' : SDI), ssm: set.ssm ?? (joins ? '' : number ? SSM.number : SSM.discrete), first, last, scale } };
+      // A flag that joins a word repeats its SDI and SSM in many tables. Only another one is a problem.
+      const code = (part: 'sdi' | 'ssm', proposed: string) => {
+        if (!joins) return set[part] ?? (blank(part) ? '' : proposed);
+        if (mine[part] !== undefined || !set[part]) return set[part] ?? '';
+        if (set[part]!.slice(0, 2) === there!.sdi.slice(0, 2) && part === 'sdi') return '';
+        if (set[part]!.slice(0, 2) === there!.ssm.slice(0, 2) && part === 'ssm') return '';
+        return set[part]!;
+      };
+      const sdi = code('sdi', SDI), ssm = code('ssm', number ? SSM.number : SSM.discrete);
+      const own = joins ? set.rate ?? '' : set.rate ?? (blank('rate') ? '' : rate);
+      if (label && on(row.key) && row.kind === 'add') taken.set(label, { sdi: there?.sdi ?? sdi, ssm: there?.ssm ?? ssm, bits: [...(there?.bits ?? []), [from ?? 0, readNumber(last) ?? from ?? 0]] });
+      return { joins, doubts, cells: { ...set, rate: own, sdi, ssm, first, last, scale } };
     }
-    const id = set.address?.trim().toLowerCase() ?? '';
+    const id = idKey(set.address);
     const before = id ? next.get(id) : undefined;
     const offset = set.offset ?? (number ? row.from?.offset ?? '0' : '');
     let width = set.width ?? row.from?.width;
@@ -176,9 +222,9 @@ export function fill(p: Project, d: InstanceDesign, place: Place, rows: TableRow
       width = bits === undefined ? '' : String(number ? [8, 16, 32, 64].find((x) => x >= bits) ?? bits : bits);
     }
     const start = set.start ?? String(before?.bit ?? 0);
-    const own = set.rate ?? before?.rate ?? rate;
+    const own = set.rate ?? before?.rate ?? (blank('rate') ? '' : rate);
     if (id && on(row.key) && row.kind === 'add') next.set(id, { bit: Math.max(before?.bit ?? 0, (readNumber(start) || 0) + (readNumber(width) || 0)), rate: before?.rate ?? own });
-    return { joins: false, cells: { ...set, rate: own, start, width, scale, offset } };
+    return { joins: false, doubts, cells: { ...set, rate: own, start, width, scale, offset } };
   });
 }
 
@@ -193,6 +239,12 @@ export interface Checked {
 
 const NEW_COLS: Record<string, Col> = { name: 'name', min: 'min', max: 'max', unit: 'unit', values: 'values', type: 'type', signal: 'name', resolution: 'scale', label: 'label', address: 'address', rate: 'rate', sdi: 'sdi', ssm: 'ssm', first: 'first', last: 'last', start: 'start', width: 'width', scale: 'scale', offset: 'offset' };
 const MESSAGE_KEYS = ['messageName', 'subsystem', 'newSubsystem'];
+
+/** The type on the wire, where the signal has no range that tells its sign and the other port does. */
+function signedRaw(row: TableRow, cells: Cells): '' | 'i8' | 'i16' | 'i32' | 'i64' {
+  const width = readNumber(cells.width ?? '');
+  return !row.signed || !width ? '' : width <= 8 ? 'i8' : width <= 16 ? 'i16' : width <= 32 ? 'i32' : 'i64';
+}
 
 /** The signal of a row, as the single forms take it. */
 function pickOf(row: TableRow, cells: Cells) {
@@ -221,12 +273,13 @@ export function enterRows(p: Project, d: InstanceDesign, place: Place, rows: Tab
   const groups: (typeof chosen)[] = [];
   const byId = new Map<string, typeof chosen>();
   for (const x of chosen) {
+    for (const [col, text] of Object.entries(x.doubts)) (problems[x.row.key] ??= {})[col] ??= text;
     if (!x.row.signalId) {
       const name = plainName(x.cells.name ?? '');
       if (name && names.has(name)) { tell(x.row.key, 'name', `${x.cells.name} is in the table twice.`); continue; }
       names.add(name);
     }
-    const id = `${x.row.output} ${x.cells.address?.trim().toLowerCase() ?? ''}`;
+    const id = `${x.row.output} ${idKey(x.cells.address)}`;
     const group = !words && x.row.kind === 'add' && x.cells.address?.trim() ? byId.get(id) : undefined;
     if (group) group.push(x);
     else { groups.push([x]); if (x.cells.address?.trim()) byId.set(id, groups.at(-1)!); }
@@ -265,7 +318,7 @@ export function enterRows(p: Project, d: InstanceDesign, place: Place, rows: Tab
       got = enterFrame(project, design, at, {
         address: head.cells.address ?? '', rate: head.cells.rate ?? '', bytes: settings.bytes,
         byteOrder: settings.byteOrder, message: pick,
-        rows: group.map(({ row, cells }) => ({ signal: pickOf(row, cells), start: cells.start ?? '', width: cells.width ?? '', raw: '' as const, scale: cells.scale ?? '', offset: cells.offset ?? '' })),
+        rows: group.map(({ row, cells }) => ({ signal: pickOf(row, cells), start: cells.start ?? '', width: cells.width ?? '', raw: signedRaw(row, cells), scale: cells.scale ?? '', offset: cells.offset ?? '' })),
       }, newId);
       for (const [field, text] of Object.entries(got.problems)) {
         const row = /^row(\d+)\.(.+)$/.exec(field);

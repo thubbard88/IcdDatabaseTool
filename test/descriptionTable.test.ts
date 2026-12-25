@@ -51,7 +51,7 @@ describe('rows from another port', () => {
     const cells = fill(p, d, at, rows, {}, all).map((x) => x.cells);
     // The label is not made up.
     expect(cells.map((c) => c.label)).toEqual([undefined, undefined, undefined]);
-    expect(cells[0]).toMatchObject({ rate: '20', sdi: '00 = all call', ssm: '11 = normal operation', scale: '1', first: '13', last: '28' });
+    expect(cells[0]).toMatchObject({ rate: '20', sdi: '00 = all receivers', ssm: '11 = normal operation', scale: '1', first: '13', last: '28' });
     expect(cells[1]).toMatchObject({ scale: '0.125', first: '16' });
     expect(cells[2]).toMatchObject({ first: '11', last: '11', ssm: '00 = normal operation' });
     expect(fromOtherPorts(p, d, r, port('CAN1'))).toEqual([]);
@@ -84,7 +84,7 @@ describe('rows from another port', () => {
     const flag = (key: string, name: string): TableRow => ({ key, output: d.interfaces[0].revisions[0].outputs[0].id, signalId: '', kind: 'add', given: { type: 'bool', name, label: '271', rate: '10' } });
     const rows = [flag('a', 'Heater'), flag('b', 'Test')];
     const filled = fill(p, d, at, rows, {}, all);
-    expect(filled.map((x) => [x.cells.first, x.cells.sdi, x.joins])).toEqual([['11', '00 = all call', false], ['12', '', true]]);
+    expect(filled.map((x) => [x.cells.first, x.cells.sdi, x.joins])).toEqual([['11', '00 = all receivers', false], ['12', '', true]]);
     const got = enterRows(p, d, at, rows, filled, settings, all, ids);
     expect(got.problems).toEqual({});
     expect(got.result.design.definitions[0].revisions.at(-1)!.encodings[1].frames).toHaveLength(1);
