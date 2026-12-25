@@ -3,6 +3,10 @@ import { BindingEffect, useNamesAfterEdit } from '../bindings/BindingEffect';
 import { MessageNames, NamesElsewhere } from '../bindings/MessageNames';
 import { editRecords } from '../../lib/editRecords';
 import { connectionsOf } from '../../lib/connections';
+import { availability } from '../../lib/eligibility';
+import { realizationsOf } from '../../lib/lookup';
+import { Receives } from '../installed/Receives';
+import { Why } from '../installed/Why';
 import { publishOutput, setValue } from '../../lib/instances/installations';
 import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent, type Shown } from '../../lib/instances/installed';
 import { inTurn } from '../../lib/instances/sharedEdit';
@@ -78,9 +82,8 @@ export function Installation({ view, project, device, target, apart }: { view: I
         </div>
       </Panel>
       <NamesElsewhere device={name} />
-      {/* Receives (T11) takes the place of Needs, and shows MessageNames for each subscription. */}
       <Sends view={view} project={project} device={device} run={run} target={target} />
-      <Needs view={view} project={project} device={device} run={run} />
+      <Receives view={view} project={project} device={device} />
     </>
   );
 }
@@ -243,24 +246,25 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
   );
 }
 
-const Needs = (props: PartProps) => <Panel title="Needs"><NeedsTable {...props} /></Panel>;
+/** Which need the messages are listed for, and how one is chosen. */
+interface Choosing { chosen?: string; onChoose?: (input: string) => void }
 
-/** Each input of the interface with its source. Also on the page of what the LRU receives. */
-export function NeedsTable({ view, project, device, run }: PartProps) {
+/** Each need of the description with its source, as Receives shows it. `names` puts the names in software under the table, where nothing lists the messages. */
+export function NeedsTable({ view, project, device, run, chosen, onChoose, names }: PartProps & Choosing & { names?: boolean }) {
   const rows = neededOf(view.design, device);
   const read = [...new Set(rows.flatMap((x) => x.sources.map((s) => s.messageId)))].flatMap((id) => messageOf(view.design, id) ?? []);
   return (
     <>
-      <div className="scroll-x">
-        <table className="t" aria-label="Needs" style={{ minWidth: 560 }}>
-          <thead><tr><th scope="col">Input<Owner by="inherited" /></th><th scope="col">Source<Owner by="installation" /></th><th scope="col">Delivery</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
-          <tbody>
-            {rows.length === 0 && <tr><td colSpan={4} className="muted">Its description has no inputs.</td></tr>}
-            {rows.map((x) => <NeedRow key={x.input?.id ?? x.sources[0].id} view={view} project={project} device={device} run={run} need={x} />)}
+      <div className="rcv-table">
+        <table className="t" role="table" aria-label="Needs">
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Need<Owner by="inherited" /></th><th scope="col" role="columnheader">Source<Owner by="installation" /></th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader"><span className="sr-only">Change</span></th></tr></thead>
+          <tbody role="rowgroup">
+            {rows.length === 0 && <tr role="row"><td role="cell" colSpan={4} className="muted">Its description has no needs.</td></tr>}
+            {rows.map((x) => <NeedRow key={x.input?.id ?? x.sources[0].id} view={view} project={project} device={device} run={run} need={x} chosen={chosen} onChoose={onChoose} />)}
           </tbody>
         </table>
       </div>
-      {read.length > 0 && (
+      {names && read.length > 0 && (
         <div className="stack" style={{ marginTop: 12 }}>
           {read.map((m) => <MessageNames key={m.id} device={deviceName(view.design, device)} messageId={m.id} what={messageLabel(view.design, m)} />)}
         </div>
@@ -269,7 +273,7 @@ export function NeedsTable({ view, project, device, run }: PartProps) {
   );
 }
 
-function NeedRow({ view, project, device, run, need: { input, sources } }: PartProps & { need: Needed }) {
+function NeedRow({ view, project, device, run, need: { input, sources }, chosen, onChoose }: PartProps & Choosing & { need: Needed }) {
   const { design } = view;
   const uid = useId();
   /** The subscription that gets another source, or '' for an input that has none. */
@@ -297,37 +301,48 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
     if (run((d) => (choosing ? changeSource(d, choosing, m.id) : subscribe(d, { messageId: m.id, device, input: input.id })), `${label} now reads ${messageLabel(design, m)}.`)) setChoosing(undefined);
   };
   const accepts = input?.accepts.map((id) => { const r = definitionRevision(design, id); return r ? `${r.name} ${r.label}` : id; });
+  const ports = input?.ports.map((id) => design.deviceTypes?.find((t) => t.id === deviceOf(design, device)?.typeId)?.ports.find((p) => p.id === id)?.id ?? id);
   const first = (
-    <th scope="row" rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>
-      {input ? <>{input.name} <span className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</span></> : <span className="error">Its description has no input for this</span>}
+    <th scope="row" role="rowheader" rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>
+      {input ? <>{input.name} <span className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</span></> : <span className="error">Its description has no need for this</span>}
+      {ports && ports.length > 0 && <div className="muted">Arrives at {ports.join(' or ')}</div>}
       {accepts && <div className="muted">Accepts {list(accepts) || 'nothing'}</div>}
+      {input && onChoose && <div><button type="button" className="btn inst-small" aria-pressed={chosen === input.id} aria-label={`Show messages for ${input.name}`} onClick={() => onChoose(input.id)}>Show messages</button></div>}
     </th>
   );
   return (
     <>
       {sources.length === 0 && (
-        <tr>
+        <tr role="row">
           {first}
-          <td>{input?.required ? <span className="error">No source yet</span> : <span className="muted">Not used</span>}</td>
-          <td className="muted">None</td>
-          <td><button ref={button} type="button" className="btn" aria-label={`Assign ${label}`} aria-expanded={choosing === ''} onClick={() => start('')}>Assign</button></td>
+          <td role="cell" data-label="Source">{input?.required ? <span className="error">No source yet</span> : <span className="muted">Not used</span>}</td>
+          <td role="cell" data-label="State">{input?.required ? <><span className="badge warn">Unresolved</span><div className="muted">Stays here and in Routing. No subscription is made for it.</div></> : <span className="muted">No subscription</span>}</td>
+          <td role="cell"><button ref={button} type="button" className="btn" aria-label={`Assign ${label}`} aria-expanded={choosing === ''} onClick={() => start('')}>Assign</button></td>
         </tr>
       )}
       {sources.map((s, i) => {
         const m = messageOf(design, s.messageId);
         const source = m ? messageLabel(design, m) : s.messageId;
         const buses = [...new Set(connectionsOf(project, s.messageId).routes.find((r) => r.receiver === name)?.paths.map((p) => p.bus) ?? [])];
+        // Path by path, so that one that works does not hide one that does not.
+        const sent = realizationsOf(project, s.messageId);
+        const broken = (sent.length ? sent : [undefined]).flatMap((r) => { const { reasons } = availability(project, name, s.messageId, r?.id); return reasons.length ? [{ r, reasons }] : []; });
         return (
-          <tr key={s.id}>
+          <tr key={s.id} role="row" data-place={`need ${s.id}`}>
             {i === 0 && first}
-            <td>
+            <td role="cell" data-label="Source">
               {m ? <Go to="messages" param={m.id}>{source}</Go> : <span className="error">{source} (does not exist)</span>}
               {m && <span className="muted"> {definitionRevision(design, m.definition)?.label}</span>}
-              {m && input && !input.accepts.includes(m.definition) && <div className="error">This input does not accept this revision</div>}
-              {i > 0 && <div className="error">An input takes one source</div>}
+              {m && input && !input.accepts.includes(m.definition) && <div className="error">This need does not accept this revision</div>}
+              {i > 0 && <div className="error">A need takes one source</div>}
             </td>
-            <td>{buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</td>
-            <td>
+            <td role="cell" data-label="State">
+              <div>{buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
+              {broken.map(({ r, reasons }) => (
+                <div key={r?.id ?? ''} className="warn">Unavailable{r ? ` on ${r.bus}` : ''}:<Why reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
+              ))}
+            </td>
+            <td role="cell">
               <div className="row">
                 {input && <button ref={button} type="button" className="btn" aria-label={`Change source of ${label}`} aria-expanded={choosing === s.id} onClick={() => start(s.id)}>Change source</button>}
                 {!input && inputsFor(design, s).map((to) => <button key={to.id} type="button" className="btn" onClick={() => run((d) => setInput(d, s.id, to.id), `${to.name} now reads ${source}.`)}>Read it at {to.name}</button>)}
@@ -338,8 +353,8 @@ function NeedRow({ view, project, device, run, need: { input, sources } }: PartP
         );
       })}
       {choosing !== undefined && (
-        <tr>
-          <td colSpan={3}>
+        <tr role="row">
+          <td role="cell" colSpan={3}>
             {options.length === 0 ? (
               <div className="row"><span>No {choosing ? 'other ' : ''}LRU publishes what {label} accepts.</span><button type="button" className="btn" onClick={stop}>Close</button></div>
             ) : (
