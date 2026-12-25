@@ -221,15 +221,15 @@ Three things meet, and they are kept apart.
 
 One function, without side effects. **In:** a design (the working copy or a baseline), the integration data, the ID of a configuration. **Out:** the LRUs with what they run as, the variables, frames, deliveries, external connections, observations and diagnostics. Preview, check and export show parts of this one result.
 
-1. **Read the configuration.** Give each LRU of the design `software` with a target, `hardware` or `off`. → `configuration-gone`, `lru-gone`, `target-gone`, `target-retired`, `target-is-observer`.
+1. **Read the configuration.** Give each LRU of the design `software` with a target, `hardware` or `off`. → `configuration-gone`, `lru-gone`, `target-gone`, `target-retired` (a warning: its bindings are used), `target-is-observer`.
 2. **List the values** of every LRU from Routing, without looking at bindings: sent values with every frame and field or analog channel that carries them, received values with every path. This is the list the page shows, so an unbound value is a row.
 3. **List the routes**, from `connections.ts` as the simulation file does. A route is live when neither end is off. → `no-publisher`, `no-path`, `publisher-not-settled`. A live receiver whose publisher is off → `source-off`.
 4. **Find the binding** of each value of each LRU that runs as software. Flight software and Simulation through `mappingFor`, all others by key. A value is needed when a frame that carries it reaches an LRU that is not off, or when it is received on a live route. → `unbound` (an error; a warning when the interface marks the output or input as not required), `duplicate-binding`, `source-not-named`.
 5. **Check each binding**: → `path-empty`, `type-not-checked`, `type-mismatch` (a boolean or an enumeration in a float), `range-too-small`, `unit-not-stated`, `unit-unknown`, `unit-incompatible`.
 6. **Work out the conversion** of section 7. Wire scale and offset are left to the encoding.
-7. **Find collisions** in each namespace: the LRU for `names: lru`, else the target. Two received values that write one path → `written-twice`, an error also when both come from one LRU. One path read and written → `read-and-written`, a warning.
+7. **Find collisions** in each namespace: the LRU for `names: lru`, else the target. Two received values that write one path → `written-twice`, an error also when both come from one LRU. One exception: a flight software or simulation variable that is one record for two values is one variable when one LRU publishes both, with the note `several-paths`, because the ICD does not say which message the receiver takes. From two publishers it is `written-twice`. One path read and written → `read-and-written`, a warning.
 8. **Build the plan.**
-   - A software publisher: one entry for each frame, with the variable that fills each field. A frame is sent once, however many receivers it has. A frame is left out, with a note, when nobody live receives it.
+   - A software publisher: one entry for each frame, with the variable that fills each field. A frame is sent once, however many receivers it has. A frame is left out, with the note `frame-not-received`, when nobody live receives it.
    - A software receiver: one delivery for each subscription and path, decoding the field and writing the variable of that subscription.
    - A hardware LRU: an **external connection** at its port, with bus and frame. No variable, no second sender.
    - Hardware to hardware: the route, marked physical.
@@ -239,6 +239,7 @@ One function, without side effects. **In:** a design (the working copy or a base
    - `point: variable` reads the variable that the running software target has for that value. It needs the LRU to run as software and that target to have a binding. → `observer-no-source`. On a hardware LRU → `no-read-path`. Nothing is assumed about the inside of real hardware.
    - `point: wire` decodes the field from the bus. It needs a live route. With several paths it needs `via`. → `path-not-chosen`, `via-gone`. → `tap-not-shown` (not checked): the ICD does not show that the recorder is wired to that bus. If it should, add the recorder to Routing as a receiver. That is a design change.
    - → `channel-twice` (one name, primary or alternate, in two bindings of the target), `unit-…` as in step 5, `faster-than-source` (a note: samples repeat).
+   - Until this step is made, each observer that the configuration lists is `observers-not-worked-out` (not checked), and `observersReady` is false.
    - An observer never sends, never fills a missing variable, and its problems never change whether the connections are ready.
 10. **Bindings of values that are not in this design** → `set-aside`, a warning, with the reason: the signal, the LRU or the subscription is gone, or the LRU no longer sends or receives the signal.
 11. **Sort** everything by ID. `ready` is true when no connection has an error. `observersReady` is the same for observations.
