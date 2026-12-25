@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { pathByKey, pathKey, pathsOfLru, pathsOfProject, pathsOfValue, placeOf, placeRecords, type NameRecord, type SignalPath } from '../src/webview/lib/bindings/paths';
 import { valuesOf } from '../src/webview/lib/bindings/resolve/values';
+import { sampleProject } from '../src/webview/model/sample';
 import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import { named, namedDesign, stored } from '../src/storage/names';
+import { recordsBehind } from '../src/storage/records';
 import { analogProject, surfaceSignal } from './analogFixture';
 import { ADL, airData, bind, CAS, FCCA, FCCB, HIL, SAT, sub } from './bindingsResolverFixture';
 
@@ -145,5 +148,119 @@ describe('where a record belongs', () => {
     expect(placed.off).toEqual([{ record: bindings[3], place: { at: 'none' } }]);
     expect(placeRecords(p, bindings)).toBe(placed);
     expect(placeRecords(p, [...bindings])).not.toBe(placed);
+  });
+});
+
+/** The variant of a bus, and ports of a classic CAN type at the named LRUs. */
+const classic = (p: Project, names: string[], variant = 'CAN FD'): Project => ({
+  ...p, buses: p.buses.map((b) => (b.name === 'CAN-A' ? { ...b, settings: [...b.settings.filter(([l]) => l !== 'Variant'), ['Variant', variant] as [string, string]] } : b)),
+  deviceTypes: [{ id: 'T', name: 'T', partNumber: 'T', revision: 'A', ports: ['CAN1', 'CAN2'].map((id) => ({ id, protocol: 'CAN', variant: 'CAN 2.0' })) }],
+  devices: p.devices.map((d) => (names.includes(d.id) ? { ...d, typeId: 'T', ports: d.ports.map((x) => ({ ...x, portId: x.name })) } : d)),
+});
+/** FCC-A takes the airspeed by CAN-A and by a second bus. */
+const andElsewhere = (p: Project): Project => {
+  const q: Project = {
+    ...p, records: undefined,
+    buses: [...p.buses, { ...p.buses[0], id: 'ICD-BUS-0900', name: 'CAN-B', settings: [] }],
+    devices: p.devices.map((d) => (d.id === 'FCC-A' || d.id === 'ADAHRS-L' ? { ...d, ports: [...d.ports, { id: 'P2', name: 'CAN2', bus: 'CAN-B' }] } : d)),
+    realizations: [...p.realizations, { ...p.realizations[0], id: 'ICD-PHY-0009', bus: 'CAN-B', frames: [{ ...p.realizations[0].frames[0], id: 'ICD-PHY-0009-F1' }] }],
+  };
+  return { ...q, records: recordsBehind(q) };
+};
+
+describe('a path that a fault in the wiring takes away', () => {
+  it('leaves a name with one path unassigned, and says what is missing', () => {
+    const p = andElsewhere(airData());
+    const q = classic(p, ['FCC-A', 'ADAHRS-L']);
+    const record = { device: FCCA, signalId: CAS, subscriptionId: sub(p), target: HIL };
+    const place = placeOf(q, record);
+    expect(place).toMatchObject({ at: 'several', choices: [{ frameId: 'ICD-PHY-0009-F1' }], missing: [{ frameId: F(1), bus: 'CAN-A', port: 'P1', portName: 'CAN1' }] });
+    expect(place.at === 'several' && place.missing![0].reason).toBe('FCC-A CAN1 is CAN 2.0, but CAN-A is CAN FD.');
+    // What is sent is read the same way.
+    expect(placeOf(q, { device: ADL, signalId: CAS, target: HIL })).toMatchObject({ at: 'several', missing: [{ frameId: F(1) }] });
+    // A record that says where it belongs, or that it belongs nowhere, is read as before.
+    expect(placeOf(q, { ...record, frameId: 'ICD-PHY-0009-F1', port: 'P2' })).toMatchObject({ at: 'path' });
+    expect(placeOf(q, { ...record, unassigned: true })).toMatchObject({ at: 'unassigned' });
+    // The transmission that an observer names decides between them.
+    expect(placeOf(q, { ...record, via: 'ICD-PHY-0009' })).toMatchObject({ at: 'path' });
+    expect(placeOf(q, { ...record, via: 'ICD-PHY-0001' })).toMatchObject({ at: 'none', missing: [{ bus: 'CAN-A' }] });
+  });
+
+  it('counts a second port that does not fit', () => {
+    const p = airData();
+    const q = classic(twoPorts(p), [], 'CAN 2.0');
+    const wrong = { ...q, deviceTypes: [{ ...q.deviceTypes![0], ports: [{ id: 'CAN1', protocol: 'CAN' }, { id: 'CAN2', protocol: 'ARINC 429' }] }], devices: q.devices.map((d) => (d.id === 'FCC-A' ? { ...d, typeId: 'T', ports: d.ports.map((x, i) => ({ ...x, portId: `CAN${i + 1}` })) } : d)) };
+    expect(at(wrong)).toMatchObject({ at: 'several', choices: [{ port: 'P1' }], missing: [{ port: 'P2', frameId: F(1) }] });
+  });
+
+  it('misses nothing where another port takes the same frame out', () => {
+    const p = airData();
+    const two: Project = {
+      ...p, deviceTypes: [{ id: 'T', name: 'T', partNumber: 'T', revision: 'A', ports: [{ id: 'CAN1', protocol: 'CAN' }, { id: 'TX', protocol: 'ARINC 429' }] }],
+      devices: p.devices.map((d) => (d.id === 'ADAHRS-L' ? { ...d, typeId: 'T', ports: [{ ...d.ports[0], portId: 'CAN1' }, { id: 'P2', name: 'TX', bus: 'CAN-A', portId: 'TX' }] } : d)),
+    };
+    expect(placeOf(two, { device: ADL, signalId: CAS, target: HIL })).toMatchObject({ at: 'path' });
+  });
+
+  it('counts no path that was not chosen, and no port that may not take it', () => {
+    const p = andElsewhere(airData());
+    const id = sub(p);
+    const only = { ...p, records: { ...p.records!, subscriptions: p.records!.subscriptions.map((x) => (x.id === id ? { ...x, bindings: [{ realizationId: 'ICD-PHY-0009', port: 'P2' }] } : x)) } };
+    expect(placeOf(classic(only, ['FCC-A']), { device: FCCA, signalId: CAS, subscriptionId: id, target: HIL })).toMatchObject({ at: 'path', path: { port: 'P2' } });
+    const q = classic(p, ['FCC-A']);
+    const sendsOnly = { ...q, devices: q.devices.map((d) => (d.id === 'FCC-A' ? { ...d, ports: d.ports.map((x, i) => (i ? x : { ...x, role: 'Transmitter' as const })) } : d)) };
+    expect(at(sendsOnly)).toMatchObject({ at: 'path' });
+  });
+
+  it('keeps 12 names of the sample off A429-TX3 when CAN-A becomes CAN FD', () => {
+    // The sample, with all six air data on A429 as well, and EICAS on both buses: two paths for 12 names.
+    const sample = sampleProject();
+    const more = sample.messages.find((m) => m.id === 'ICD-MSG-0142')!.signalIds.slice(4);
+    const p: Project = {
+      ...sample, records: undefined,
+      realizations: sample.realizations.map((r) => (r.id === 'ICD-PHY-0302' ? { ...r, frames: [...r.frames, ...more.map((id, i) => ({ id: `ICD-PHY-0302-F${5 + i}`, label: `27${i}`, rateHz: 10, signalIds: [id] }))] } : r)),
+      devices: sample.devices.map((d) => (d.id === 'EICAS' ? { ...d, ports: [...d.ports, { name: 'CAN1', bus: 'CAN-A' }] } : d)),
+    };
+    // A name for every value, as a folder from before has them: none says which path it is for.
+    const names = valuesOf(p).map((v) => bind(HIL, v.lru, v.signal.id, 'x', v.subscription ? { subscriptionId: v.subscription } : {}));
+    const two = names.filter((n) => pathsOfValue(p, n).length === 2);
+    expect(two).toHaveLength(12);
+    // The bus is made CAN FD, and the ports wired to it are for classic CAN.
+    const q: Project = {
+      ...p, buses: p.buses.map((b) => (b.name === 'CAN-A' ? { ...b, protocol: 'CAN FD' } : b)),
+      deviceTypes: p.devices.map((d) => ({ id: `T-${d.id}`, name: d.id, partNumber: d.id, revision: 'A', ports: d.ports.filter((x) => x.bus === 'CAN-A').map((x) => ({ id: x.name, protocol: 'CAN' })) })),
+      devices: p.devices.map((d) => ({ ...d, typeId: `T-${d.id}`, ports: d.ports.map((x) => (x.bus === 'CAN-A' ? { ...x, portId: x.name } : x)) })),
+    };
+    const held = names.map((n) => ({ n, place: placeOf(q, n) })).filter((x) => x.place.at === 'several');
+    expect(held.map((x) => x.n)).toEqual(two);
+    for (const { place } of held) {
+      expect(place.at === 'several' && place.choices.map((x) => x.bus)).toEqual(['A429-TX3']);
+      expect(place.at === 'several' && place.missing!.map((x) => x.bus)).toEqual(['CAN-A']);
+    }
+    expect(placeRecords(q, names).off.filter((x) => x.place.at === 'several')).toHaveLength(12);
+  });
+});
+
+describe('the stored form of a project', () => {
+  it('is refused, by every way in', () => {
+    const p = sampleProject();
+    const kept = stored(p);
+    const committed = { ...p, ...p.committed, records: undefined } as Project;
+    for (const q of [kept, committed]) {
+      expect(() => pathsOfProject(q)).toThrow(/named\(\) or namedDesign\(\)/);
+      expect(() => pathsOfLru(q, q.devices[0].id)).toThrow(/stored form/);
+      expect(() => pathsOfValue(q, { device: q.devices[0].id, signalId: CAS })).toThrow(/stored form/);
+      expect(() => placeOf(q, q.mappings[0])).toThrow(/stored form/);
+      expect(() => placeRecords(q, q.mappings)).toThrow(/stored form/);
+      expect(() => pathByKey(q, pathKey({ device: q.devices[0].id, signalId: CAS, frameId: F(1) }))).toThrow(/stored form/);
+    }
+  });
+
+  it('is read once it has names, the last commit among it', () => {
+    const p = sampleProject();
+    const rows = (q: Project) => pathsOfProject(q).flatMap((x) => x.paths).map((x) => x.key);
+    expect(rows(named(stored(p)))).toEqual(rows(p));
+    const commit = { ...p, ...namedDesign(p.committed, undefined, stored(p)), records: undefined } as Project;
+    expect(rows(commit).length).toBeGreaterThan(0);
   });
 });
