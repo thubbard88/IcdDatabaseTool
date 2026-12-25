@@ -37,7 +37,7 @@ function valueOf(p: Project, values: ValuePaths[], x: Name, choices: SignalPath[
   const mine = values.filter((v) => v.value.signal.id === x.signalId);
   const exact = mine.find((v) => v.value.subscription === x.subscriptionId);
   if (exact || isBinding(x) || x.subscriptionId !== undefined) return exact;
-  return mine.find((v) => v.paths.some((path) => choices.includes(path))) ?? mine.find((v) => v.value.messages.some((m) => takesOpen(p, v.value.device.id, x.signalId, m.id)));
+  return mine.find((v) => v.paths.some((path) => choices.includes(path))) ?? mine.find((v) => v.value.messages.some((m) => takesOpen(p, v.value.device.id, x.signalId, m.id))) ?? mine[0];
 }
 
 export const waitingNames = once((p: Project): Waiting[] => {
@@ -47,8 +47,11 @@ export const waitingNames = once((p: Project): Waiting[] => {
       if (place.at === 'gone') return [];
       // The mark hides what the wiring takes away, so it is asked for without it.
       const open = placeOf(p, { ...record, unassigned: undefined });
-      const choices = 'choices' in place ? place.choices : [];
-      const own = valueOf(p, pathsOfLru(p, record.device), record, choices);
+      const values = pathsOfLru(p, record.device);
+      const known = 'choices' in place ? place.choices : [];
+      const own = valueOf(p, values, record, known);
+      // A variable that names no source, where every source has one of its own by now: any path of the signal can be meant.
+      const choices = known.length || isBinding(record) || record.subscriptionId !== undefined ? known : values.filter((v) => v.value.signal.id === record.signalId).flatMap((v) => v.paths);
       if (!own) return [];
       const target = targetOf(record);
       return [{

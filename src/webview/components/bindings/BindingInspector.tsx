@@ -1,11 +1,11 @@
 import { useId } from 'react';
 import type { Cell } from '../../lib/bindings/cells';
-import { mappingsOf, SIMULATION, type Column } from '../../lib/bindings/columns';
+import { FLIGHT_SOFTWARE, mappingsOf, SIMULATION, type Column } from '../../lib/bindings/columns';
 import { worked } from '../../lib/bindings/bound';
 import { removeNames } from '../../lib/bindings/moveNames';
 import { pathWords } from '../../lib/bindings/pathText';
 import { isNoPath, pathRowText, type PathRow } from '../../lib/bindings/rows';
-import { nameText, type Waiting } from '../../lib/bindings/waiting';
+import { nameText, targetOf, type Waiting } from '../../lib/bindings/waiting';
 import { Go } from '../../lib/router';
 import { noUnit, ownUnit } from '../../lib/softwareUnit';
 import { messageText, sourceOf } from '../../lib/sources';
@@ -46,6 +46,14 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
   const others = column.key === 'fsw' && !none ? mappingsOf(p, row).slice(1) : [];
   /** What it says of a unit that the signal has not, also beside a name that the cell does not show. */
   const unitless = column.key === 'fsw' && !cell.say ? noUnit(row.signal, row.mapping) : undefined;
+  const isOwn = (x: Waiting) => targetOf(x.record) === (column.key === SIMULATION.key ? FLIGHT_SOFTWARE.target : column.target);
+  const unassigned = (head: string, says: string, names: Waiting[]) => names.length > 0 && (
+    <section className="stack" aria-label={head}>
+      <h3>{head}</h3>
+      <p className="muted bd-says">{says}</p>
+      <WaitingNames project={p} waiting={names} onAct={onAct} />
+    </section>
+  );
   return (
     <div className="stack">
       <div>
@@ -54,13 +62,7 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
         <div className="secondary">{row.messages.map((m) => messageText(p, m)).join(', ')}</div>
       </div>
       <KeyValue rows={[['Target', column.name], ['ICD type', row.signal.type], ['ICD unit', row.signal.unit || 'None']]} />
-      {waiting.length > 0 && (
-        <section className="stack" aria-label="Not assigned to a path">
-          <h3>Not assigned to a path</h3>
-          <p className="muted bd-says">Names of this signal that nobody has said the path of. Say it here.</p>
-          <WaitingNames project={p} waiting={waiting} onAct={onAct} />
-        </section>
-      )}
+      {unassigned('Not assigned to a path', 'Names of this signal here that nobody has said the path of. Say it here.', waiting.filter(isOwn))}
       {!none && cell.note && (
         <div className="callout warn stack" role="status">
           <p>
@@ -98,6 +100,7 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
           ))}
         </section>
       )}
+      {unassigned('Not assigned in other columns', 'Names of this signal that nobody has said the path of. Say it here.', waiting.filter((x) => !isOwn(x)))}
       <PathOf project={p} row={row} />
     </div>
   );

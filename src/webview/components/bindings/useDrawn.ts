@@ -4,6 +4,8 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject
 const ALL = 300;
 /** What is drawn above and below the window, and in which steps, so that most scroll events draw nothing. */
 const [AROUND, STEP] = [600, 200];
+/** So often in a row it is drawn again for what was measured. More would be a table that never comes to rest, and React ends that with an error. */
+const TURNS = 10;
 
 export interface Line { key: string; /** What it is thought to take until it has been drawn. */ height: number }
 export interface Drawn { parts: { from: number; to: number; /** The room before it. */ before: number }[]; /** The room after the last. */ after: number }
@@ -40,15 +42,19 @@ export function useDrawn(lines: Line[], body: RefObject<HTMLTableSectionElement 
   // What was drawn is measured, until nothing differs any more.
   const width = useRef(seen.width);
   width.current = seen.width;
+  const turns = useRef(0);
   useLayoutEffect(() => {
     if (!windowed || !body.current) return;
-    look();
+    if (turns.current < TURNS) look();
     let changed = false;
     for (const tr of body.current.querySelectorAll<HTMLElement>('tr[data-line]')) {
       const [key, height] = [`${width.current} ${tr.dataset.line}`, tr.getBoundingClientRect().height];
       if (height && Math.abs((drawnAs.get(key) ?? 0) - height) > 0.5) { drawnAs.set(key, height); changed = true; }
     }
-    if (changed) setMeasured((n) => n + 1);
+    if (!changed) turns.current = 0;
+    else if (turns.current++ < TURNS) setMeasured((n) => n + 1);
+    // The next time that the reader scrolls it may go on.
+    else setTimeout(() => { turns.current = 0; });
   });
   if (!windowed) return undefined;
 

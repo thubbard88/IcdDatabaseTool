@@ -61,6 +61,7 @@ const ALL: Filter = { role: 'All', unbound: false, bus: '', open: false };
 /** "6 paths of 4 signals", and how many have none. */
 function countOf(rows: PathRow[]): string {
   const [paths, none] = [rows.filter((r) => !isNoPath(r)), rows.filter(isNoPath)];
+  if (none.length && !paths.length) return `${plural(none.length, 'signal')} without a path yet`;
   return [`${plural(paths.length, 'path')} of ${plural(new Set(paths.map((r) => r.value)).size, 'signal')}`, none.length ? `${none.length} without a path yet` : ''].filter(Boolean).join(', ');
 }
 /** Without groups, as they are on the wire: by bus, frame and port. Those without a path come last. */

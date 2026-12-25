@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { changeHere } from '../../lib/bindings/columns';
 import { pathRowText, type PathRow } from '../../lib/bindings/rows';
 import { useProject } from '../../model/store';
@@ -7,7 +8,12 @@ import { DraftInput } from './DraftInput';
 /** What only the binding of a recorder says: where it records from, how often, and whether it must. */
 export function ObserverFields({ project: p, row, binding: b, place }: { project: Project; row: PathRow; binding: SignalBinding; place?: string }) {
   const { update } = useProject();
-  const set = (patch: Partial<SignalBinding>) => update((x) => changeHere(x, row, b.id, patch).project ?? x);
+  const [refused, setRefused] = useState<string>();
+  const set = (patch: Partial<SignalBinding>) => {
+    const why = changeHere(p, row, b.id, patch).refused;
+    setRefused(why);
+    if (why === undefined) update((x) => changeHere(x, row, b.id, patch).project ?? x);
+  };
   const point = b.point ?? 'wire';
   const rate = typeof b.sample === 'object' ? String(b.sample.rateHz) : undefined;
   const of = pathRowText(row);
@@ -41,6 +47,7 @@ export function ObserverFields({ project: p, row, binding: b, place }: { project
         )}
       </div>
       <label className="row bd-optional"><input type="checkbox" checked={!!b.optional} onChange={(e) => set({ optional: e.target.checked || undefined })} /> Optional: where it cannot be recorded, that is a warning</label>
+      {refused !== undefined && <p className="bd-refused" role="alert">{refused}</p>}
     </>
   );
 }

@@ -10,6 +10,8 @@
 }
 .bd-scroll { overflow-x: auto; container-type: inline-size; scroll-snap-type: x mandatory; --bd-held: 290px; scroll-padding-left: 290px; }
 .t.bd-grid { overflow: visible; }
+/* A table that is drawn in parts: the browser would scroll after the room that is drawn anew above, and run off to its end. */
+.bd-grid[aria-rowcount] { overflow-anchor: none; }
 /* No margin on the left: it would show the end of the column before, under Signal and Role. */
 .bd-grid td[data-col], .bd-grid th[data-col] { scroll-margin: 8px 8px 8px 0; }
 .bd-grid tbody td:focus-visible, .bd-grid tbody th:focus-visible { outline-offset: -2px; }
@@ -77,7 +79,7 @@
   @container (min-width: 460px) { .bd-grid td[data-col]:not(.bd-role), .bd-grid th[data-head] { --bd-n: 2; } }
 }
 /* Set aside: a list, so that the actions wrap under their text and are never cut off. */
-.bd-group h3 { overflow-wrap: anywhere; }
+.bd-group h3 { font-size: 14px; overflow-wrap: anywhere; }
 .bd-aside { list-style: none; margin: 8px 0; padding: 0; }
 .bd-aside li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .bd-group .row { flex-wrap: wrap; }
