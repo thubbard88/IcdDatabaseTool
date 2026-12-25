@@ -13,6 +13,7 @@ import { list, plural, signalById } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { SourcedValue } from '../instances/SourcedValue';
 import { Panel } from '../ui';
+import { takesWords } from '../../lib/descriptions/entry';
 import { MissingLinks } from './Complete';
 
 /** What a field's note says beside where it is. Its own bit numbers are dropped, as the position is given already. */
@@ -123,9 +124,22 @@ function Signals({ sent }: { sent: Sent }) {
 const ownerOf = (definitions: InstanceDesign['definitions'] | undefined, revision: string) => definitions?.find((x) => x.revisions.some((r) => r.id === revision))?.id;
 
 /** What the unit sends: by port, then word or frame, then signal. */
-export function Sends({ d, revision, type, sent }: { d: InstanceDesign; revision: InterfaceRevision; type?: DeviceType; sent: Sent[] }) {
+export function Sends({ d, revision, type, sent, onAddWord, onRevisions, onDescribe }: {
+  d: InstanceDesign;
+  /** Absent while the description says only its ports. */
+  revision?: InterfaceRevision;
+  type?: DeviceType; sent: Sent[];
+  /** Opens the form of a word on a port. Absent without a part that has the ports. */
+  onAddWord?: (port: string) => void;
+  /** Opens the form of the whole specification, while there is none. */
+  onDescribe: () => void;
+  /** Leads to where a new revision is made. */
+  onRevisions: () => void;
+}) {
   const { project } = useProject();
-  const ports = portsOf(d, revision, type).filter((x) => x.direction !== 'Receive' && (x.direction === 'Transmit' || sent.some((s) => s.ports.includes(x))));
+  const all = revision ? portsOf(d, revision, type) : type?.ports ?? [];
+  const ports = all.filter((x) => x.direction !== 'Receive' && (x.direction === 'Transmit' || takesWords(x) || sent.some((s) => s.ports.includes(x))));
+  const released = revision?.state === 'released';
   const nowhere = sent.filter((s) => !s.ports.length);
   const message = (s: Sent, port?: PortType) => {
     const mine = port ? s.packings.filter((x) => x.ports.includes(port.id)) : s.packings;
@@ -145,16 +159,22 @@ export function Sends({ d, revision, type, sent }: { d: InstanceDesign; revision
       </div>
     );
   };
-  if (!sent.length) return <Panel title="Sends"><p className="muted">It sends nothing yet.</p></Panel>;
+  const entry = !!onAddWord && ports.some(takesWords);
+  if (!sent.length && !entry) return <Panel title="Sends"><p className="muted">It sends nothing yet.</p></Panel>;
   return (
     <>
       <Panel title="Sends" note="By port, then word or frame, then signal">
         <div className="stack">
+          {!revision && <p>So far only the part and its ports are described. <button type="button" className="sig-link" onClick={onDescribe}>Say what it sends and needs</button></p>}
+          {entry && released && <p id="desc-sends-released" className="muted">Revision {revision.label} is released and cannot be changed. Make a new revision under Revisions. <button type="button" className="sig-link" onClick={onRevisions}>Open Revisions</button></p>}
           {ports.map((port) => {
             const mine = sent.filter((s) => s.ports.includes(port));
             return (
               <section key={port.id} aria-label={`Port ${port.id}`} className="stack">
-                <h3 className="desc-port">Port {port.id} <span className="muted">{speed(port)}</span></h3>
+                <h3 className="desc-port">
+                  Port {port.id} <span className="muted">{speed(port)}</span>
+                  {onAddWord && takesWords(port) && <button type="button" className="btn" aria-label={`Add word on ${port.id}`} data-add-word={port.id} disabled={released} aria-describedby={released ? 'desc-sends-released' : undefined} onClick={() => onAddWord(port.id)}>Add word</button>}
+                </h3>
                 {mine.length ? mine.map((s) => message(s, port)) : <p className="muted">Nothing is sent through it.</p>}
               </section>
             );
@@ -162,9 +182,9 @@ export function Sends({ d, revision, type, sent }: { d: InstanceDesign; revision
           {nowhere.length > 0 && <section aria-label="No port chosen" className="stack"><h3 className="desc-port">No port chosen</h3>{nowhere.map((s) => message(s))}</section>}
         </div>
       </Panel>
-      <Panel title="Signals" note="The logical layer, shared by every port">
+      {sent.length > 0 && <Panel title="Signals" note="The logical layer, shared by every port">
         <div className="stack">{sent.filter((s, i) => s.message && sent.findIndex((y) => y.message === s.message) === i).map((s) => <Signals key={s.output.id} sent={s} />)}</div>
-      </Panel>
+      </Panel>}
     </>
   );
 }
