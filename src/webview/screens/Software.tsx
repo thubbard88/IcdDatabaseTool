@@ -20,7 +20,7 @@ import { FindName } from '../components/FindName';
 import { Hint } from '../components/Hint';
 import { UntilChecked } from '../components/UntilChecked';
 import { useArrival, focusHere } from '../components/useArrival';
-import { ChipGroup, Columns, Page, PageHead, Panel, PickOne } from '../components/ui';
+import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { cellsOf, runOf, type Cell } from '../lib/bindings/cells';
 import { columnMarks } from '../lib/bindings/configurations';
 import { columnsOf, FLIGHT_SOFTWARE, SIMULATION, type Column } from '../lib/bindings/columns';
@@ -285,7 +285,8 @@ export function Software({ param, target }: ScreenProps) {
     />
   ) : <p className="muted">Select a cell to see where its value is sent.</p>;
 
-  const main = (
+  /** Up to the grid, and what follows it. The inspector stands between them in the document, so that Tab goes on to it. */
+  const top = (
     <>
       {together.length > 0 && (
         <section className="callout warn stack" aria-label="Variables without a source">
@@ -315,10 +316,15 @@ export function Software({ param, target }: ScreenProps) {
             chosen={chosen} onChoose={setChosen}
             onCommit={enter}
             refusalOf={(r, c, v) => enterCell(project, all, r, c, v).refused}
+            onProperties={narrow ? () => setDrawer(true) : undefined}
           />
         )}
         {bound && <p className="bd-bound" role="status">{bound}</p>}
       </Panel>
+    </>
+  );
+  const rest = (
+    <>
       <ConnectionPreview key={chosen?.row} project={project} resolved={resolved} configuration={configuration} row={row} />
       {lostVariables(project, device).length + setAside(project).length + untargeted(project).length > 0 && <h2 className="bd-names">Names without a value</h2>}
       <LostVariables device={device} target={target} onSaid={setStatus} fallback={statusAt} />
@@ -370,16 +376,23 @@ export function Software({ param, target }: ScreenProps) {
       {project.integrationNewer === undefined && <ResultLine diagnostics={resolved?.diagnostics} at={step} onStep={setStep} onResolve={resolveIt} onList={showList} />}
       <div ref={page}>
         {narrow ? (
-          <>
-            <div className="stack">{main}</div>
+          <div className="stack">
+            {top}
             {drawer && (
               <aside className="bd-drawer stack" role="dialog" aria-label="Binding" onKeyDown={(e) => { if (e.key === 'Escape') { setDrawer(false); if (chosen) cellNode(chosen)?.focus(); } }}>
                 <div><button type="button" className="btn" autoFocus onClick={() => { setDrawer(false); if (chosen) cellNode(chosen)?.focus(); }}>Close</button></div>
                 {inspector}
               </aside>
             )}
-          </>
-        ) : <Columns main={main} aside={<Panel title="Binding">{inspector}</Panel>} />}
+            {rest}
+          </div>
+        ) : (
+          <div className="bd-cols">
+            <div className="bd-top">{top}</div>
+            <aside className="bd-side"><Panel title="Binding">{inspector}</Panel></aside>
+            <div className="bd-rest">{rest}</div>
+          </div>
+        )}
       </div>
     </Page>
   );

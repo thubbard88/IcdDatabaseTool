@@ -31,10 +31,12 @@ interface Props {
   onCommit: (row: ValueRow, column: Column, value: string) => void;
   /** Why an entry in a cell would not be taken. */
   refusalOf: (row: ValueRow, column: Column, value: string) => string | undefined;
+  /** In a narrow window, where the inspector is a drawer: the way to it from the chosen cell. */
+  onProperties?: () => void;
 }
 
 /** One row for each value, one column for each target. Arrows move, Enter or F2 edits. */
-export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, read, chosen, onChoose, onCommit, refusalOf }: Props) {
+export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, read, chosen, onChoose, onCommit, refusalOf, onProperties }: Props) {
   const table = useRef<HTMLTableElement>(null);
   const [editing, setEditing] = useState<At & { seed?: string }>();
   const cols = ['signal', 'role', ...columns.map((c) => c.key)];
@@ -47,6 +49,8 @@ export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, 
   const onKeyDown = (e: KeyboardEvent<HTMLTableElement>) => {
     const from = (e.target as HTMLElement).closest<HTMLTableCellElement>('tbody td, tbody th');
     if (!from || e.altKey) return;
+    // Enter on the button of a cell presses it.
+    if ((e.key === 'Enter' || e.key === 'F2') && (e.target as HTMLElement).closest('button')) return;
     // Typing in a cell binds for its column.
     const typedIn = columns.find((x) => x.key === cols[from.cellIndex]);
     if (typedIn && e.target === from && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey) {
@@ -83,6 +87,10 @@ export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, 
     onFocus: () => onChoose({ row, col }),
   });
 
+  const properties = (row: string, col: string) => onProperties && same(shown, row, col) && (
+    <button type="button" className="btn bd-props" onClick={(e) => { e.stopPropagation(); onProperties(); }}>Properties</button>
+  );
+
   return (
     <div className="bd-scroll" data-scroll="bindings">
       <table ref={table} className="t bd-grid" role="grid" aria-label={`Signal bindings of ${device}`} onKeyDown={onKeyDown}>
@@ -106,10 +114,12 @@ export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, 
               <th scope="row" className="bd-signal" {...place(row.key, 'signal')}>
                 <div><Go to="signals" param={row.signal.id} tabIndex={-1}>{row.signal.name}</Go></div>
                 <Id>{row.signal.id}</Id>
+                {properties(row.key, 'signal')}
               </th>
               <td className="bd-role" {...place(row.key, 'role')}>
                 <span className={'bd-chip ' + (row.role === 'Sends' ? 'sends' : 'receives')}>{row.role}</span>
                 {row.from !== undefined && <div className="bd-detail">from {row.from}</div>}
+                {properties(row.key, 'role')}
               </td>
               {columns.map((c) => {
                 const cell = cellOf(row, c);
@@ -139,7 +149,12 @@ export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, 
                           cellAt(rows.indexOf(row), cols.indexOf(c.key))?.focus();
                         }}
                       />
-                    ) : <BindingCell cell={cell} details={c.details.map((f) => read(row, c, f)).filter(Boolean)} />}
+                    ) : (
+                      <>
+                        <BindingCell cell={cell} details={c.details.map((f) => read(row, c, f)).filter(Boolean)} />
+                        {properties(row.key, c.key)}
+                      </>
+                    )}
                   </td>
                 );
               })}
