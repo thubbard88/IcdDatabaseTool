@@ -43,11 +43,12 @@ vi.mock('node:fs/promises', async (original) => {
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-released-')); });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => { at.stop = Infinity; rmSync(dir, { recursive: true, force: true }); });
 const content = () => readFolder(dir);
 /** Without the half-made files of a program that was stopped. */
 const tidy = (files: FileSet) => Object.fromEntries(Object.entries(files).filter(([n]) => !n.includes('.icd-tmp-')));
 const repo = (options: RepositoryOptions = {}) => checked(jsonRepository(dir, options));
+const changed = (a: FileSet, b: FileSet) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((n) => a[n] !== b[n]);
 const restore = (v: string) => { rmSync(dir, { recursive: true, force: true }); cpSync(join(RELEASED, v), dir, { recursive: true }); };
 /** An edit as the screens make it. */
 const edit = (p: Project): Project => stored({ ...named(p), signals: named(p).signals.map((s, i) => (i === 2 ? { ...s, description: 'After the upgrade.' } : s)) });
@@ -62,7 +63,7 @@ const kept = (p: Project) => {
   };
 };
 
-it('there is a folder of every version that wrote something else than the one before', () => expect(VERSIONS).toEqual(['0.0.10', '0.0.12', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.22']));
+it('there is a folder of every version that wrote something else than the one before', () => expect(VERSIONS).toEqual(['0.0.10', '0.0.12', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.22', '0.0.24', '0.0.27']));
 
 describe.each(VERSIONS)('a folder of version %s', (version) => {
   const commits = ['0.0.10', '0.0.12'].includes(version) ? 0 : 2;
@@ -106,7 +107,8 @@ describe.each(VERSIONS)('a folder of version %s', (version) => {
     await repo().save(target, revision);
     const all = at.files;
     const done = content();
-    expect(all).toBeGreaterThan(Object.keys(done).length);
+    // From format 4 only the files of variables move; before that nearly every file does.
+    expect(all).toBeGreaterThan(changed(before, done).length);
     for (let n = 0; n < all; n++) {
       restore(version);
       Object.assign(at, { files: 0, stop: n });
@@ -119,7 +121,7 @@ describe.each(VERSIONS)('a folder of version %s', (version) => {
       const again = (await repo().load())!;
       expect(again.warning).toBeUndefined();
       expect(tidy(content())).toEqual(n ? done : before);
-      if (n % 10) continue;
+      if (n % 10 && all > 20) continue;
       await repo().save(target, again.revision);
       expect(tidy(content())).toEqual(done);
     }
@@ -129,7 +131,8 @@ describe.each(VERSIONS)('a folder of version %s', (version) => {
     restore(version);
     const before = content();
     const { project, revision } = (await repo().load())!;
-    for (const at of [1, 5, 40]) {
+    const files = version >= '0.0.24' ? [1, 3, 4] : [1, 5, 40];
+    for (const at of files) {
       let n = 0;
       const full = repo({ replace: async (file, text) => { if (++n === at) throw new Error('disk full'); await replaceFile(file, text); } });
       await expect(full.save(edit(project), revision)).rejects.toThrow(/disk full.*The stored files are as they were/);
@@ -142,21 +145,46 @@ describe.each(VERSIONS)('a folder of version %s', (version) => {
 const history = (() => { try { execFileSync('git', ['cat-file', '-e', 'a133118^{commit}'], { cwd: __dirname, stdio: 'ignore' }); return true; } catch { return false; } })();
 describe.skipIf(!history && !(process.env.CI && process.platform === 'linux'))('the versions of then', () => {
   const said = (...folders: string[]) => execFileSync(process.execPath, [join(__dirname, '../scripts/oldVersions.mjs'), 'open', ...folders], { encoding: 'utf8' }).trim().split('\n').map((x) => x.split(': '));
-  const convert = async () => { restore('0.0.15'); const { project, revision } = (await repo().load())!; await repo().save(edit(project), revision); };
+  const convert = async (from = '0.0.15') => { restore(from); const { project, revision } = (await repo().load())!; await repo().save(edit(project), revision); };
 
   it('refuse a folder of today, and write nothing', async () => {
     await convert();
     const all = said(dir);
-    expect(all.map(([v]) => v)).toEqual(['0.0.10', '0.0.11', '0.0.12', '0.0.13', '0.0.14', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23']);
-    for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. (messages\.json is missing|The data is in format 4, written by a newer version).* Nothing was written\.$/);
+    expect(all.map(([v]) => v)).toEqual(['0.0.10', '0.0.11', '0.0.12', '0.0.13', '0.0.14', '0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23', '0.0.24', '0.0.25', '0.0.26', '0.0.27', '0.0.28']);
+    for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. (messages\.json is missing|The data is in format 5, written by a newer version).* Nothing was written\.$/);
   }, 120_000);
 
   it('from 0.0.15 on do not save over one that was converted while they had it open', async () => {
     await convert();
     const all = said(dir, join(RELEASED, '0.0.15'));
-    expect(all.map(([v]) => v)).toEqual(['0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23']);
+    expect(all.map(([v]) => v)).toEqual(['0.0.15', '0.0.16', '0.0.18', '0.0.20', '0.0.21', '0.0.22', '0.0.23', '0.0.24', '0.0.25', '0.0.26', '0.0.27', '0.0.28']);
     for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. .* Nothing was written\.$/);
   }, 120_000);
+
+  it.each(['0.0.24', '0.0.27'])('of format 4 do not save over a folder of %s that was converted while they had it open', async (from) => {
+    await convert(from);
+    const all = said(dir, join(RELEASED, from)).filter(([v]) => v >= from);
+    expect(all.map(([v]) => v)).toEqual(['0.0.24', '0.0.25', '0.0.26', '0.0.27', '0.0.28'].filter((v) => v >= from));
+    for (const [v, ...text] of all) expect(text.join(': '), v).toMatch(/^refused\. The data is in format 5, written by a newer version.* Nothing was written\.$/);
+  }, 120_000);
+
+  it('refuse a folder with integration data, and a conversion or save of it that was interrupted, and write nothing', async () => {
+    await convert('0.0.27');
+    for (const [v, ...text] of said(dir)) expect(text.join(': '), v).toMatch(/^refused\. (messages\.json is missing|The data is in format 5).* Nothing was written\.$/);
+    // A journal with files of integration data says 5, which 0.0.27 takes for its own. The format in project.json stops it.
+    for (const stop of [1, 4]) {
+      restore('0.0.27');
+      const { project, revision } = (await repo().load())!;
+      const next = { ...edit(project), targets: project.targets!.map((t) => ({ ...t, description: 'Changed.' })) };
+      Object.assign(at, { files: 0, stop });
+      await expect(repo().save(next, revision)).rejects.toThrow('stopped');
+      at.stop = Infinity;
+      rmSync(join(dir, '.icd-lock'), { force: true });
+      expect(JSON.parse(content()['.icd-journal.json'])).toMatchObject({ format: 5 });
+      for (const [v, ...text] of said(dir).filter(([x]) => x >= '0.0.24')) expect(text.join(': '), v).toMatch(/^refused\. The data is in format 5.* Nothing was written\.$/);
+      expect((await repo().load())!.project.targets![0].description).toBe('Changed.');
+    }
+  }, 240_000);
 });
 
 describe('in a database', () => {

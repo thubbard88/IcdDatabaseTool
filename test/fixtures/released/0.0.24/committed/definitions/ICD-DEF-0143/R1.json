@@ -1,0 +1,31 @@
+{
+  "place": 2,
+  "order": 1,
+  "of": "ICD-DEF-0143",
+  "revision": {
+    "id": "ICD-DEF-0143-R1",
+    "name": "AirData_Rates",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "air",
+    "description": "Rates of change of the primary air data.",
+    "signalIds": [
+      "ICD-SIG-0621",
+      "ICD-SIG-0622",
+      "ICD-SIG-0623"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-0143-E0303",
+        "frames": [
+          {
+            "id": "ICD-DEF-0143-E0303-F1",
+            "rateHz": 100,
+            "payloadBytes": 8
+          }
+        ]
+      }
+    ]
+  }
+}

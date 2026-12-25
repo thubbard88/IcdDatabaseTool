@@ -2,7 +2,8 @@ import type { ScreenId } from './checks';
 import type { Project, Signal } from '../model/types';
 import { plural } from './routing';
 import { GROUPS } from './screens';
-import { signalTrace } from './signalCatalogue';
+import { signalTrace, byWords } from './signalCatalogue';
+import { ownUnit } from './softwareUnit';
 import { outcomeText, outcomeTone } from './timing';
 
 /** What each layer of the workbench means. The words are the project's own definitions, kept in one place. */
@@ -96,7 +97,8 @@ export function linesFor(p: Project, signalId: string): Record<Layer['id'], Laye
     s.endToEndMs && `used within ${s.endToEndMs} ms`,
   ].filter((x): x is string => !!x);
   const real = trace.implementations.filter((i) => !i.realization.example);
-  const uses = trace.software;
+  const uses = trace.byPath;
+  const at = (u: (typeof uses)[number]) => `${u.device}${u.path ? ` by ${byWords(u.path)}` : ''}`;
   const required = uses.filter((u) => u.mapping?.requirement);
   const named = uses.filter((u) => u.mapping?.variable);
   return {
@@ -106,10 +108,10 @@ export function linesFor(p: Project, signalId: string): Record<Layer['id'], Laye
       tone: i.sentHz === undefined && !i.continuous ? 'warn' : i.rateOk === false ? 'error' : i.timing && outcomeTone(i.timing),
     })) : missing('Not on any bus yet.'),
     requirements: required.length
-      ? [...required.map((u): LayerLine => ({ text: `${u.device}: ${u.mapping!.requirement}` })), ...(required.length < uses.length ? missing(`${plural(uses.length - required.length, 'LRU')} without a requirement`) : [])]
+      ? [...required.map((u): LayerLine => ({ text: `${at(u)}: ${u.mapping!.requirement}` })), ...(required.length < uses.length ? missing(`${plural(uses.length - required.length, 'LRU')} without a requirement`) : [])]
       : missing('No LRU has entered a requirement for it.'),
     code: named.length
-      ? [...named.map((u): LayerLine => ({ text: `${u.device}: ${u.mapping!.variable}${u.mapping!.type ? `, ${u.mapping!.type}` : ''}` })), ...(named.length < uses.length ? missing(`${plural(uses.length - named.length, 'LRU')} without a variable`) : [])]
+      ? [...named.map((u): LayerLine => ({ text: `${at(u)}: ${u.mapping!.variable}${u.mapping!.type ? `, ${u.mapping!.type}` : ''}${ownUnit(s, u.mapping) ? `, in ${ownUnit(s, u.mapping)}` : ''}` })), ...(named.length < uses.length ? missing(`${plural(uses.length - named.length, 'LRU')} without a variable`) : [])]
       : missing('No LRU has a variable for it.'),
   };
 }

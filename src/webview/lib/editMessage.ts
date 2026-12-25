@@ -153,7 +153,7 @@ export interface TakeOut {
   channels: string[];
   /** LRUs that receive it through this message and through no other. */
   lose: string[];
-  /** Mappings of LRUs that no longer handle the signal at all. */
+  /** Variables of LRUs that no longer handle the signal, or not from this source. They are kept and set aside. */
   mappings: SoftwareMapping[];
 }
 
@@ -184,12 +184,12 @@ export function takeOut(p: Project, messageId: string, signalId: string): TakeOu
   const handle = new Set(softwareFor(bare, signalId).map((u) => u.device));
   const lost = new Set(softwareFor(p, signalId).map((u) => u.device).filter((d) => !handle.has(d)));
   const still = (device: string) => bare.messages.flatMap((x) => (x.signalIds.includes(signalId) ? [subscriptionOf(bare, x.id, device)] : []));
-  // One for a source that no longer sends it goes as well, while the device may still have it from another.
+  // One for a source that no longer sends it is set aside as well, while the device may still have it from another.
   const ended = new Set(p.messages.flatMap((x) => (x.signalIds.includes(signalId) ? subscribersOf(p, x).flatMap((device) => { const id = subscriptionOf(p, x.id, device); return id !== undefined && !still(device).includes(id) ? [id] : []; }) : [])));
   const mappings = p.mappings.filter((x) => x.signalId === signalId && (lost.has(x.device) || (x.subscriptionId !== undefined && ended.has(x.subscriptionId))));
   const elsewhere = new Set(bare.messages.filter((x) => x.signalIds.includes(signalId)).flatMap((x) => subscribersOf(bare, x)));
   return {
-    project: keepRemoved(p, { ...bare, mappings: p.mappings.filter((x) => !mappings.includes(x)) }), frames, channels, mappings,
+    project: keepRemoved(p, bare), frames, channels, mappings,
     lose: subscribersOf(p, m).filter((d) => !elsewhere.has(d)),
   };
 }

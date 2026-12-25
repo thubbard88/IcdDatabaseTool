@@ -131,7 +131,7 @@ it('a release that the version for format 2 made still holds, before and after t
   const r = jsonRepository(project);
   const got = (await r.load())!;
   await r.save({ ...got.project, nextRelease: '3.0' }, got.revision);
-  expect(JSON.parse(readFileSync(join(project, 'project.json'), 'utf8')).formatVersion).toBe(4);
+  expect(JSON.parse(readFileSync(join(project, 'project.json'), 'utf8')).formatVersion).toBe(5);
   expect(await verified()).toEqual(holds);
   rewrite(join(pack, 'icd-pins-2.4.csv'), (t) => `${t} `);
   expect((await verified()).keys).toContain('Error release-changed:icd-pins-2.4.csv');

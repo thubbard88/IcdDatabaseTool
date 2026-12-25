@@ -1,0 +1,26 @@
+{
+  "place": 3,
+  "message": {
+    "id": "ICD-MSG-0150",
+    "definition": "ICD-DEF-0150-R1",
+    "publisher": "ICD-DEV-0004"
+  },
+  "realizations": [
+    {
+      "place": 4,
+      "realization": {
+        "id": "ICD-PHY-0304",
+        "title": "{ICD-BUS-0001} · DLC 4 · transmitted at 20 Hz · ICD-PHY-0304",
+        "messageId": "ICD-MSG-0150",
+        "bus": "ICD-BUS-0001",
+        "frames": [
+          {
+            "id": "ICD-PHY-0304-F1",
+            "of": "ICD-DEF-0150-E0304-F1"
+          }
+        ],
+        "encodingId": "ICD-DEF-0150-E0304"
+      }
+    }
+  ]
+}

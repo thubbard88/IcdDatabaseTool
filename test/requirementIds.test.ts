@@ -331,7 +331,7 @@ describe('storage of the way IDs are made', () => {
   it('is in every new project from the start, in the present format', () => {
     expect([emptyProject().requirementIds, exampleProject().requirementIds, exampleProject().committed.requirementIds]).toEqual(Array(3).fill({ scheme: 2 }));
     expect(versionsBefore(exampleProject()).map((b) => b.when).filter((x) => !x.startsWith('in baseline'))).toEqual([]);
-    expect(JSON.parse(toFiles(exampleProject())['project.json'])).toMatchObject({ formatVersion: 4, requirementIds: { scheme: 2 } });
+    expect(JSON.parse(toFiles(exampleProject())['project.json'])).toMatchObject({ formatVersion: 5, requirementIds: { scheme: 2 } });
     expect(reopen(exampleProject())).toEqual(exampleProject());
   });
 

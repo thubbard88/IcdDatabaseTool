@@ -33,6 +33,8 @@ let answer: string | undefined;
 let onWrite: (() => Promise<void> | void) | undefined;
 let held: () => Unsaved | undefined;
 let host: SessionHost;
+/** Ends what a host of this test can still tell. A test that fails leaves one at work, which would answer the page of the next one. */
+let leave: () => void;
 let running: Promise<unknown>[];
 let now: ReturnType<typeof import('../src/webview/model/store').useProject>;
 let view: import('../src/webview/lib/instances/view').InstanceView;
@@ -59,6 +61,8 @@ async function mount(screenId: 'changes' | 'baselines' | 'devices' | 'messages',
   const Spy = () => { now = useProject(); view = useInstances(); return null; };
   navigate(screenId, undefined, target);
   render(<ProjectProvider><Spy /><Shell /></ProjectProvider>);
+  // The host has answered once the folder is read. That takes as long as the disk takes: the workbench promises no time for it.
+  await settled();
   await waitFor(() => expect(now).toBeTruthy());
   return navigate;
 }
@@ -76,10 +80,12 @@ beforeEach(async () => {
   [posted, asked, errors, running, pictured] = [[], [], [], [], []];
   [answer, onWrite] = [undefined, undefined];
   held = () => undefined;
+  let here = true;
+  leave = () => { here = false; };
   host = new SessionHost(() => checked(repository()), {
-    post: (m: ToWebview) => void act(() => void window.dispatchEvent(new MessageEvent('message', { data: structuredClone(m) }))),
-    ask: async (message, _detail, ...choices) => { asked.push({ message, choices }); return answer; },
-    error: (m) => void errors.push(m), show: () => {}, reopen: () => {},
+    post: (m: ToWebview) => { if (here) act(() => void window.dispatchEvent(new MessageEvent('message', { data: structuredClone(m) }))); },
+    ask: async (message, _detail, ...choices) => { if (!here) return 'Discard'; asked.push({ message, choices }); return answer; },
+    error: (m) => { if (here) errors.push(m); }, show: () => {}, reopen: () => {},
   }, { known: 'Ann', need: async () => 'Ann' }, undefined, { hold: (of) => { held = of; }, any: async () => false, find: async () => [], adopt: async () => true, drop: async () => {} }, undefined, { find: async () => undefined, keep: (_at, stored) => void pictured.push(label(stored.project)) });
   vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => {
     posted.push(m);
@@ -88,6 +94,7 @@ beforeEach(async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(async () => {
+  leave();
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

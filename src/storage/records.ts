@@ -25,22 +25,35 @@ export class ChangedDirectlyError extends Error {
 const KEYS = ['definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'unplaced'] as const;
 export const recordsFrom = (d: InstanceDesign): Records => Object.fromEntries(KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) as unknown as Records;
 
-/** Ports made since it was opened get an ID that no port of the device has. */
-function installed(devices: Design['devices']): InstanceDesign['devices'] {
-  let same = true;
+const portNumber = (id: string | undefined) => Number(/^P(\d+)$/.exec(id ?? '')?.[1] ?? 0);
+/** The highest port that a variable or a signal binding names, by the LRU. */
+function highestNamed(p: Pick<Design, 'mappings'> & Pick<Project, 'signalBindings'>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const x of [...p.mappings, ...(p.signalBindings ?? [])]) if (x.port !== undefined) out.set(x.device, Math.max(out.get(x.device) ?? 0, portNumber(x.port)));
+  return out;
+}
+
+/**
+ * Ports made since it was opened get an ID that no port of the device has, and that no name of it says either: a name that
+ * is set aside because its port is gone must not find another port in its place.
+ */
+function installed(p: Pick<Design, 'devices' | 'mappings'> & Pick<Project, 'signalBindings'>): InstanceDesign['devices'] {
+  const { devices } = p;
+  let named: Map<string, number> | undefined;
   const next = devices.map((d) => {
     if (d.ports.every((x) => x.id !== undefined)) return d;
-    same = false;
+    named ??= highestNamed(p);
+    let top = Math.max(named.get(d.id) ?? 0, ...d.ports.map((x) => portNumber(x.id)));
     const had = numbered.get(d);
-    if (had) return had;
-    let top = Math.max(0, ...d.ports.map((x) => Number(/^P(\d+)$/.exec(x.id ?? '')?.[1] ?? 0)));
+    if (had?.above === top) return had.out;
+    const above = top;
     const out = { ...d, ports: d.ports.map((x) => (x.id === undefined ? { ...x, id: `P${(top += 1)}` } : x)) };
-    numbered.set(d, out);
+    numbered.set(d, { above, out });
     return out;
   });
-  return (same ? devices : next) as InstanceDesign['devices'];
+  return (named ? next : devices) as InstanceDesign['devices'];
 }
-const numbered = new WeakMap<Design['devices'][number], Design['devices'][number]>();
+const numbered = new WeakMap<Design['devices'][number], { above: number; out: Design['devices'][number] }>();
 
 const each = <T,>(xs: T[], f: (x: T) => T): T[] => { const next = xs.map(f); return next.some((x, i) => x !== xs[i]) ? next : xs; };
 
@@ -108,7 +121,7 @@ export function instancesOf(d: Design, names?: () => Names): InstanceDesign {
   const records = settledRecords(d, names);
   let next: InstanceDesign;
   const { roles: _roles, ...rest } = plain;
-  if (records) next = { ...rest, devices: installed(d.devices), ...records } as InstanceDesign;
+  if (records) next = { ...rest, devices: installed(d), ...records } as InstanceDesign;
   else { next = toInstances(plain); convertedFrom(next, d); }
   designs.set(d, next);
   return next;
@@ -192,7 +205,7 @@ export function asRead<D extends Design>(d: D): D {
   return {
     ...rest,
     devices: d.devices.map(({ interfaceRevision: _i, redundancy: _r, ...x }) => ({ ...x, ports: x.ports.map(({ id: _id, ...port }) => port) })),
-    mappings: d.mappings.map(({ subscriptionId: _s, ...m }) => m),
+    mappings: d.mappings.map(({ subscriptionId: _s, frameId: _f, port: _p, unassigned: _u, ...m }) => m),
   } as unknown as D;
 }
 

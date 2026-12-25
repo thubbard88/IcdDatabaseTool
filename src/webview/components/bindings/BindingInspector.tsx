@@ -1,44 +1,59 @@
+import { useId } from 'react';
 import type { Cell } from '../../lib/bindings/cells';
-import { SIMULATION, type Column } from '../../lib/bindings/columns';
-import { placesOf } from '../../lib/bindings/places';
-import { rowText, type ValueRow } from '../../lib/bindings/rows';
+import { FLIGHT_SOFTWARE, mappingsOf, SIMULATION, type Column } from '../../lib/bindings/columns';
+import { worked } from '../../lib/bindings/bound';
+import { removeNames } from '../../lib/bindings/moveNames';
+import { pathWords } from '../../lib/bindings/pathText';
+import { isNoPath, pathRowText, type PathRow } from '../../lib/bindings/rows';
+import { nameText, targetOf, type Waiting } from '../../lib/bindings/waiting';
 import { Go } from '../../lib/router';
+import { noUnit, ownUnit } from '../../lib/softwareUnit';
 import { messageText, sourceOf } from '../../lib/sources';
 import type { Message, Project } from '../../model/types';
 import { Id, KeyValue } from '../ui';
-import { useProject } from '../../model/store';
-import { bindingsOf } from '../../lib/bindings/bound';
-import { changeBinding } from '../../lib/bindings/edit';
 import { DraftInput } from './DraftInput';
-import { TargetBinding } from './TargetBinding';
+import { TargetBinding, UNITS } from './TargetBinding';
+import { boxAt } from './useDrafts';
+import { WaitingNames, type ActOnNames } from './WaitingNames';
 
 interface Props {
   project: Project;
-  row: ValueRow;
+  row: PathRow;
   column: Column;
   cell: Cell;
   /** Whether the grid has a column for simulation signals. Where it has none, the box for one is here. */
   simulationShown: boolean;
-  onCommit: (row: ValueRow, column: Column, field: string, value: string) => void;
-  refusalOf: (row: ValueRow, column: Column, field: string, value: string) => string | undefined;
+  /** The names of its signal that nobody has assigned to a path. */
+  waiting: Waiting[];
+  onCommit: (row: PathRow, column: Column, field: string, value: string) => void;
+  refusalOf: (row: PathRow, column: Column, field: string, value: string) => string | undefined;
   /** Back to the cell. */
   onLeave: () => void;
   onGive: (cell: Cell, source: Message) => void;
+  onAct: ActOnNames;
 }
 
-/** The selected cell: what the target calls the value, what the ICD says of it, and where it is sent. */
-export function BindingInspector({ project: p, row, column, cell, simulationShown, onCommit, refusalOf, onLeave, onGive }: Props) {
+/** The selected cell: what the target calls the signal at this path, what the ICD says of it, and the path itself. */
+export function BindingInspector({ project: p, row, column, cell, simulationShown, waiting, onCommit, refusalOf, onLeave, onGive, onAct }: Props) {
   const fields = column.apart ? [] : column.fields.map((f) => ({ of: column, ...f }));
   if (!simulationShown && column.key === 'fsw') fields.push(...SIMULATION.fields.map((f) => ({ of: SIMULATION, ...f })));
-  const places = placesOf(p, row);
   const from = (m: Message) => sourceOf(p, m.id) ?? m.id;
-  const { update } = useProject();
-  /** One click chooses it, never by itself. */
-  const readFrom = (via: string) => {
-    const b = bindingsOf(p, column.target, row)[0];
-    if (b) update((x) => changeBinding(x, b.id, { point: 'wire', via }).project ?? x);
-    onLeave();
-  };
+  const units = useId();
+  const own = column.key === 'fsw' && ownUnit(row.signal, row.mapping) ? column.bound(p, row) : undefined;
+  const line = own && worked(row.signal, own.bound, row.role, own.kind);
+  const boxFor = (of: Column, field: string) => boxAt(row.device, row.key, of.key, field);
+  const none = isNoPath(row);
+  const others = column.key === 'fsw' && !none ? mappingsOf(p, row).slice(1) : [];
+  /** What it says of a unit that the signal has not, also beside a name that the cell does not show. */
+  const unitless = column.key === 'fsw' && !cell.say ? noUnit(row.signal, row.mapping) : undefined;
+  const isOwn = (x: Waiting) => targetOf(x.record) === (column.key === SIMULATION.key ? FLIGHT_SOFTWARE.target : column.target);
+  const unassigned = (head: string, says: string, names: Waiting[]) => names.length > 0 && (
+    <section className="stack" aria-label={head}>
+      <h3>{head}</h3>
+      <p className="muted bd-says">{says}</p>
+      <WaitingNames project={p} waiting={names} onAct={onAct} />
+    </section>
+  );
   return (
     <div className="stack">
       <div>
@@ -47,7 +62,8 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
         <div className="secondary">{row.messages.map((m) => messageText(p, m)).join(', ')}</div>
       </div>
       <KeyValue rows={[['Target', column.name], ['ICD type', row.signal.type], ['ICD unit', row.signal.unit || 'None']]} />
-      {cell.note && (
+      {unassigned('Not assigned to a path', 'Names of this signal here that nobody has said the path of. Say it here.', waiting.filter(isOwn))}
+      {!none && cell.note && (
         <div className="callout warn stack" role="status">
           <p>
             {cell.open ? 'It does not say which source it is for.' : cell.say ?? (cell.state === 'unchecked' ? 'The software type is not stated.' : 'No frame carries it.')}
@@ -57,35 +73,69 @@ export function BindingInspector({ project: p, row, column, cell, simulationShow
               {cell.open.sources.map((m) => <button key={m.id} type="button" className="btn" aria-label={`It is from ${from(m)}: ${cell.path || row.signal.name}`} onClick={() => onGive(cell, m)}>It is from {from(m)}</button>)}
             </div>
           )}
-          {cell.vias && (
-            <div className="row">
-              {cell.vias.map((x) => <button key={x.id} type="button" className="btn" onClick={() => readFrom(x.id)}>Record from {x.text}</button>)}
-            </div>
-          )}
-          {cell.note === 'no frame carries it' && <p><Go to="routing" param={row.messages[0].id}>Open Routing</Go></p>}
         </div>
       )}
-      {column.apart && <TargetBinding key={`${row.key}|${column.key}`} project={p} row={row} column={column} onCommit={onCommit} refusalOf={refusalOf} onLeave={onLeave} />}
-      {fields.map((f) => (
+      {!none && unitless && <p className="callout warn" role="status">{unitless}</p>}
+      {!none && column.apart && <TargetBinding key={`${row.key}|${column.key}`} project={p} row={row} column={column} onCommit={onCommit} refusalOf={refusalOf} onLeave={onLeave} boxFor={boxFor} />}
+      {!none && fields.map((f) => (
         <label key={`${row.key}|${f.of.key}|${f.key}`} className="field">
           <span>{f.label}</span>
-          <DraftInput className="bd-in mono" aria-label={`${f.label} of ${rowText(row)}`} value={f.of.read(p, row, f.key)} onCommit={(v) => onCommit(row, f.of, f.key, v)} onLeave={onLeave} />
+          <DraftInput
+            className="bd-in mono" place={boxFor(f.of, f.key)} list={f.key === 'unit' ? units : undefined} placeholder={f.key === 'unit' ? row.signal.unit : undefined} aria-label={`${f.label} of ${pathRowText(row)}`}
+            value={f.of.read(p, row, f.key)} refusal={(v) => refusalOf(row, f.of, f.key, v)} onCommit={(v) => onCommit(row, f.of, f.key, v)} onLeave={onLeave}
+          />
         </label>
       ))}
-      <section className="stack" aria-label="Where it is sent">
-        <h3>Where it is sent</h3>
-        {places.length === 0 && <p className="muted">No frame carries it. <Go to="routing" param={row.messages[0].id}>Routing</Go></p>}
-        {places.map((x) => (
-          <div key={`${x.messageId}|${x.realization.id}|${x.frame?.id ?? ''}`}>
-            <div className="mono">{[x.realization.bus, x.frame?.id ?? 'Analog channel', x.label].filter(Boolean).join(' · ')}</div>
-            <div className="secondary">{[x.rateHz === undefined ? undefined : `${x.rateHz} Hz`, x.encoding].filter(Boolean).join(' · ')}</div>
-            <div className="row">
-              <Go to="routing" param={x.messageId} target={{ realization: x.realization.id }}>Route</Go>
-              <Go to="messages" param={x.messageId} target={{ realization: x.realization.id, ...(x.frame ? { frame: x.frame.id } : {}), signal: row.signal.id }}>Layout</Go>
+      {!column.apart && <datalist id={units}>{UNITS.map((x) => <option key={x} value={x} />)}</datalist>}
+      {line && <p className="bd-worked"><span className="mono">{line}</span>, from the units</p>}
+      {others.length > 0 && (
+        <section className="stack" aria-label="Other variables of this path">
+          <h3>Other variables of this path</h3>
+          <p className="muted bd-says">A path has one variable, and a Git merge left more. Remove all but one here.</p>
+          {others.map((m, i) => (
+            <div key={i} className="row">
+              <span className="mono">{nameText(m)}</span>
+              <button type="button" className="btn danger" aria-label={`Remove the variable ${nameText(m)}`} onClick={() => onAct((q) => removeNames(q, [m]), `Removed ${nameText(m)}`, [m])}>Remove</button>
             </div>
-          </div>
-        ))}
-      </section>
+          ))}
+        </section>
+      )}
+      {unassigned('Not assigned in other columns', 'Names of this signal that nobody has said the path of. Say it here.', waiting.filter((x) => !isOwn(x)))}
+      <PathOf project={p} row={row} />
     </div>
+  );
+}
+
+/** The path of the row, or why it has none, each with the way to where it is changed. */
+function PathOf({ project: p, row }: { project: Project; row: PathRow }) {
+  if (!row.path) {
+    return (
+      <section className="stack" aria-label="Path">
+        <h3>Path</h3>
+        <p>No path yet: nothing carries this signal {row.role === 'Sends' ? 'from' : 'to'} {row.device}. A name is for a path, so none can be entered before there is one.</p>
+        {row.noPath?.missing.map((m) => <p key={`${m.frameId} ${m.port}`} className="muted">{[m.portName, m.bus].filter(Boolean).join(' · ')} would be one, but for a fault in the wiring. {m.reason}</p>)}
+        <div className="row">
+          <Go to="routing" param={row.messages[0].id}>Open Routing</Go>
+          {!!row.noPath?.missing.length && <Go to="devices" param={row.device}>Open {row.device}</Go>}
+        </div>
+      </section>
+    );
+  }
+  const x = pathWords(p, row.path);
+  const rows: [string, string][] = [['Port', x.port || 'None'], ['Bus', x.bus], [row.path.channel ? 'Channel' : 'Frame', x.frame === row.path.frameId || row.path.channel ? row.path.frameId : `${x.frame} (${row.path.frameId})`]];
+  if (x.bits) rows.push(['Position', x.bits]);
+  if (x.rateHz !== undefined) rows.push(['Rate', `${x.rateHz} Hz`]);
+  if (x.encoding) rows.push(['Encoding', x.encoding]);
+  const at = { realization: row.path.transmission };
+  return (
+    <section className="stack" aria-label="Path">
+      <h3>Path</h3>
+      <p className="muted bd-says">Where {row.device} {row.role === 'Sends' ? 'sends' : 'receives'} this signal. The route is changed on Routing, and the place in the frame in its layout.</p>
+      <KeyValue rows={rows} />
+      <div className="row">
+        <Go to="routing" param={row.path.messageId} target={{ ...at, [row.role === 'Sends' ? 'publisher' : 'receiver']: row.device }}>Route</Go>
+        <Go to="messages" param={row.path.messageId} target={{ ...at, ...(row.path.channel ? {} : { frame: row.path.frameId }), signal: row.signal.id }}>Layout</Go>
+      </div>
+    </section>
   );
 }

@@ -1,0 +1,25 @@
+{
+  "place": 3,
+  "device": {
+    "id": "ICD-DEV-0005",
+    "name": "FCC-B",
+    "title": "Flight control, ch. B",
+    "diagram": {
+      "x": 800,
+      "y": 216
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "CAN1",
+        "bus": "ICD-BUS-0001"
+      },
+      {
+        "id": "P2",
+        "name": "DISC IN",
+        "bus": "ICD-BUS-0005"
+      }
+    ],
+    "code": "FCC-B"
+  }
+}

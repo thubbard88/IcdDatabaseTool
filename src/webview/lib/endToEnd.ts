@@ -90,12 +90,17 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
       ];
     }), { screen: 'messages', param: messages[0]?.id, label: messages.length ? `Open ${calledWithSource(p, messages[0])}` : 'Open Messages' });
 
-  const lrus = trace.software;
+  const lrus = trace.byPath;
   const none: [boolean, string][] = [[false, 'No LRU publishes or receives it yet.']];
+  /** Signal bindings at the first LRU that lacks the name. */
+  const bindingsFor = (lacks: (u: (typeof lrus)[number]) => boolean): Stage['fix'] => {
+    const first = lrus.find(lacks);
+    return first && { screen: 'software', param: `${first.device}~${s.id}`, label: 'Open Signal bindings' };
+  };
   const software = make('software', lrus.length === 0 ? none
-    : lrus.map((u) => [!!u.mapping?.variable, `No software variable in ${userOf(u)}.`]));
+    : lrus.map((u) => [!!u.mapping?.variable, `No software variable in ${userOf(u)}.`]), bindingsFor((u) => !u.mapping?.variable));
   const simulation = make('simulation', lrus.length === 0 ? none
-    : lrus.map((u) => [!!u.mapping?.simulation, `No simulation signal for ${userOf(u)}.`]));
+    : lrus.map((u) => [!!u.mapping?.simulation, `No simulation signal for ${userOf(u)}.`]), bindingsFor((u) => !u.mapping?.simulation));
 
   return [definition, logical, physical, software, simulation];
 }

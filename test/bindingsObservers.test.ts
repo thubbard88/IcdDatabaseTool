@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { recordsBehind } from '../src/storage/records';
 import { addTarget } from '../src/webview/lib/bindings/edit';
 import { bindingEffect } from '../src/webview/lib/bindings/follow';
-import { cellsOf, runOf } from '../src/webview/lib/bindings/cells';
-import { columnsOf } from '../src/webview/lib/bindings/columns';
+import { bindingsHere, columnsOf } from '../src/webview/lib/bindings/columns';
 import { bindingsToCsv, readCsv } from '../src/webview/lib/bindings/csv';
 import { enterCell } from '../src/webview/lib/bindings/quickEntry';
 import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
 import { resolve } from '../src/webview/lib/bindings/resolve';
-import { valueRows } from '../src/webview/lib/bindings/rows';
+import { pathRows, valueRows } from '../src/webview/lib/bindings/rows';
+import { isBinding, waitingNames } from '../src/webview/lib/bindings/waiting';
 import type { Configuration, Project, SignalBinding, Target } from '../src/webview/model/types';
 import { ADC, ADL, airData, bind, BENCH, CAS, FCCA, FCCB, FSW, FTI, HIL, reference, SAT, sub, TARGETS } from './bindingsResolverFixture';
 import { made } from './integrationFixture';
@@ -100,10 +100,10 @@ describe('observers in the resolver', () => {
     expect(one(wire(FTI, ADL, CAS, 'x'), configuration([TM, 'ICD-TGT-999999'])).sort()).toEqual(['target-gone error']);
   });
 
-  it('writes the observations into the plan, which stays of format 1', () => {
+  it('writes the observations into the plan, which is of format 2', () => {
     const p = { ...setup(), signalBindings: THREE(), configurations: [configuration([FTI, TM])] };
     const { plan } = connectionPlan(p, BENCH);
-    expect([plan.formatVersion, plan.observersReady, plan.observations.length]).toEqual([1, true, 3]);
+    expect([plan.formatVersion, plan.observersReady, plan.observations.length]).toEqual([2, true, 3]);
     expect(plan.observations.find((o) => o.path === 'tm_cas')).toMatchObject({ fromIcd: { scale: 1, offset: 0, basis: 'units' }, reads: { path: 'air.cas', toIcd: { basis: 'units' } } });
   });
 });
@@ -125,24 +125,19 @@ describe('a recorder and edits of the design', () => {
   it('asks for a path, keeps the one chosen, and offers those that remain when its frame is deleted', () => {
     const p = twoPaths();
     const b = wire(FTI, ADL, CAS, 'ADC_L_CAS', { alternates: ['OLD'] });
-    expect(codes(run(p, [b], configuration([FTI])))).toEqual(['path-not-chosen error']);
+    expect(codes(run(p, [b], configuration([FTI])))).toEqual(['path-not-assigned error']);
     const chosen = { ...b, via: 'ICD-PHY-0009' };
     expect(run(p, [chosen], configuration([FTI])).observations).toMatchObject([{ frame: 'ICD-PHY-0009-F1', bus: 'ICD-BUS-0099' }]);
 
     const before = { ...p, signalBindings: [chosen] };
     const after = { ...before, records: undefined, realizations: before.realizations.filter((r) => r.id !== 'ICD-PHY-0009') };
-    expect(bindingEffect(before, after)).toEqual(['1 signal binding in 1 target will lose the path it is recorded from: Recorder 1. It is kept, and asks for another path.']);
+    expect(bindingEffect(before, after)).toEqual(['1 signal binding in 1 target will be set aside: Recorder 1. It is kept.']);
     const gone = run(after, [chosen], configuration([FTI]));
-    expect(codes(gone)).toEqual(['via-gone error']);
+    expect(codes(gone)).toEqual(['path-not-assigned error']);
     expect(gone.observations).toEqual([]);
-    // With a configuration and without one the cell says so, and offers the path that remains.
-    for (const at of [undefined, runOf(gone, ADL)]) {
-      const rows = valueRows(after, 'ADAHRS-L');
-      const columns = columnsOf(after);
-      const row = rows.find((r) => r.signal.id === CAS)!;
-      const cell = cellsOf(after, 'ADAHRS-L', rows, columns, at).get(row.key)![columns.findIndex((c) => c.target === FTI)];
-      expect(cell).toMatchObject({ state: 'problem', note: 'its path is gone', vias: [{ id: 'ICD-PHY-0001', text: 'CAN-A · ICD-PHY-0001-F1' }] });
-    }
+    // On the page it is on no row, and waits with the path that remains.
+    expect(waitingNames(after).map((x) => [isBinding(x.record) && x.record.path, x.lru, x.choices.map((c) => c.frameId)])).toEqual(expect.arrayContaining([['ADC_L_CAS', 'ADAHRS-L', ['ICD-PHY-0001-F1']]]));
+    expect(pathRows(after, 'ADAHRS-L').flatMap((r) => bindingsHere(after, FTI, r))).toEqual([]);
   });
 });
 
@@ -161,7 +156,7 @@ describe('making the binding of a recorder', () => {
 
   it('from a CSV, which keeps the earlier names', () => {
     const q = p();
-    const csv = `${bindingsToCsv(q, 'ADAHRS-L').split('\n')[0]}\nADAHRS-L,${CAS},x,,fti,value,ADC_L_CAS_KTS,float32,kt,,ADAHRS_L_CAS_KT; ADC1_CAS`;
+    const csv = `${bindingsToCsv(q, 'ADAHRS-L').split('\n')[0]}\nADAHRS-L,${CAS},x,,,,,fti,value,ADC_L_CAS_KTS,float32,kt,,ADAHRS_L_CAS_KT; ADC1_CAS`;
     const read = readCsv(q, 'ADAHRS-L', csv);
     expect(read.refused).toEqual([]);
     expect(read.project.signalBindings).toMatchObject([{ target: FTI, path: 'ADC_L_CAS_KTS', point: 'wire', sample: 'update', alternates: ['ADAHRS_L_CAS_KT', 'ADC1_CAS'] }]);

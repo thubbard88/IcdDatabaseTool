@@ -1,0 +1,27 @@
+{
+  "place": 8,
+  "order": 1,
+  "of": "ICD-DEF-0170",
+  "revision": {
+    "id": "ICD-DEF-0170-R1",
+    "name": "Crew_Alerts",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "crew",
+    "description": "Crew alerting state. For the crew alerting display.",
+    "signalIds": [],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-0170-E0307",
+        "frames": [
+          {
+            "id": "ICD-DEF-0170-E0307-F1",
+            "rateHz": 10,
+            "payloadBytes": 64
+          }
+        ]
+      }
+    ]
+  }
+}

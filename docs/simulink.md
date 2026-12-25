@@ -39,7 +39,9 @@ The description of every object names its baseline. So objects of two baselines 
 | `messages` | For each message: its objects, IDs, address, payload, the rate it is sent at, publishers and receivers. In the file of an LRU also whether it is sent or received |
 | `signals` | The signal behind each element, its unit in the words of the ICD, and the rate it is needed at |
 | `wire` | For each raw count: place, length, scale, offset, rate, byte order, and the invalid and reserved counts |
-| `mappings` | Variable, type, requirement and simulation name from **Signal bindings** |
+| `mappings` | Variable, type, requirement and simulation name from **Signal bindings**. Where a variable in the file is in another unit than its signal there is a `unit` too, empty for all that are in the unit of the ICD |
+
+**Paths.** Where a signal reaches or leaves an LRU by several paths with variables of their own, `mappings` has a row for each, and the columns `frame` and `port` with their IDs. A row with both empty is for the signal however it comes, or is sent. A variable that is marked as not assigned to a path, or whose path is gone, is not in `mappings`: a comment above the table names it, and also a path that has no variable beside one that has its own. A variable from version 0.0.28 or earlier that says no path is listed at every object with the signal, and that does not say which path it is for.
 
 A `_raw` object is not a picture of the payload: Simulink decides how it lies in memory. The place of each bit is only in `wire`. `byte_order` is empty when it does not matter, and says `not recorded` when the layout leaves it open.
 
@@ -49,7 +51,7 @@ A `_raw` object is not a picture of the payload: Simulink decides how it lies in
 
 **Enumerations** are made with `Simulink.defineIntEnumType` in the workspace, and with `Simulink.data.dictionary.EnumTypeDefinition` in a dictionary, not with class files. A class file has to lie on the MATLAB path, where it can hide one of yours, and each type would be one more file to keep with its baseline.
 
-**Units.** `Unit` is set only when the unit is made of ones that Simulink lists, such as `kt` (written `kn`), `ft/min` or `degC`. Any other is left empty there, and is still in the description and in `signals`.
+**Units.** `Unit` is set only when the unit is made of ones that Simulink lists, such as `kt` (written `kn`), `ft/min` or `degC`. Any other is left empty there, and is still in the description and in `signals`. The bus objects are always in the units of the ICD. Nothing in the file reads or writes the variables in `mappings` or converts them, so a variable with a `unit` has to be converted in your model, with the numbers of the [connection plan](connections.md).
 
 ## What is left out
 

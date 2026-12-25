@@ -129,13 +129,13 @@ describe('in a folder', () => {
 
   it('leaves integration data of a newer format as it is, and opens the design', async () => {
     await save(full);
-    writeFileSync(join(dir, 'integration/integration.json'), '{ "format": 2 }\n');
+    writeFileSync(join(dir, 'integration/integration.json'), '{ "format": 3 }\n');
     const name = Object.keys(integrationFiles()).find((n) => n.includes('/bindings/'))!;
     // In a later format a file may look like anything.
     writeFileSync(join(dir, name), '<<<<<<< a form of later\nnot JSON');
     const before = integrationFiles();
     const got = await load();
-    expect(got.project.integrationNewer).toBe(2);
+    expect(got.project.integrationNewer).toBe(3);
     expect(got.project.signalBindings).toBeUndefined();
     expect(addBinding(got.project, { target: 'ICD-TGT-1', device: lru(base, 0), signalId: 's', path: 'p' }).refused).toMatch(/newer version/);
     await repo().save({ ...got.project, nextRelease: '9' }, got.revision);
@@ -158,7 +158,7 @@ describe('in a folder', () => {
     expect(files(to)).toEqual(files(dir));
   });
 
-  it('writes the journal of a save with such files so that an older version leaves it, and finishing it leaves the folder in format 4', async () => {
+  it('writes the journal of a save with such files so that an older version leaves it, and finishing it leaves the folder in the format it has', async () => {
     writeFolder(dir, toFiles(base));
     const got = await load();
     let journal: { format: number; files: object } | undefined;
@@ -180,9 +180,9 @@ describe('in a folder', () => {
     expect(done.warning).toBeUndefined();
     expect(done.project.signalBindings).toEqual(full.signalBindings);
     expect(existsSync(join(dir, JOURNAL))).toBe(false);
-    expect(JSON.parse(disk()['project.json']).formatVersion).toBe(4);
+    expect(JSON.parse(disk()['project.json']).formatVersion).toBe(5);
     // A journal of a later folder, which names none of these, stays refused.
-    writeFileSync(join(dir, JOURNAL), JSON.stringify({ format: 5, direction: 'forward', files: { 'signals.json': { before: '[]', after: '[]' } } }));
+    writeFileSync(join(dir, JOURNAL), JSON.stringify({ format: 6, direction: 'forward', files: { 'signals.json': { before: '[]', after: '[]' } } }));
     await expect(load()).rejects.toThrow('written by a newer version');
   });
 
@@ -191,7 +191,7 @@ describe('in a folder', () => {
     const got = await load();
     let format: number | undefined;
     await repo(dir, { replace: async (file: string, text: string) => { format = JSON.parse(readFileSync(join(dir, JOURNAL), 'utf8')).format; await replaceFile(file, text); } }).save({ ...got.project, nextRelease: '9' }, got.revision);
-    expect(format).toBe(4);
+    expect(format).toBe(5);
   });
 });
 
@@ -294,7 +294,7 @@ describe('the edits', () => {
     const b = { target: hil(), device: lru(full, 0), signalId: full.signals[0].id, path: 'p' };
     expect(addBinding(full, { ...b, target: 'ICD-TGT-999999' }).refused).toMatch(/not there/);
     expect(addBinding(full, { ...b, target: 'ICD-TGT-0001' }).refused).toMatch(/part of the design/);
-    expect(addBinding(full, { ...b, path: '' }).refused).toMatch(/path/);
+    expect(addBinding(full, { ...b, path: '' }).refused).toMatch(/Give a name/);
     expect(addBinding(full, { ...b, target: fti() }).refused).toMatch(/where it records/);
     expect(changeTarget(full, hil(), { key: 'FSW' }).refused).toMatch(/Another target has the key/);
     expect(changeTarget(full, 'ICD-TGT-0002', { description: 'x' }).refused).toMatch(/only the name/);

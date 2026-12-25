@@ -1,0 +1,8 @@
+{
+  "place": 2,
+  "subscription": {
+    "id": "ICD-SUB-0142-0005",
+    "messageId": "ICD-MSG-0142",
+    "device": "ICD-DEV-0005"
+  }
+}

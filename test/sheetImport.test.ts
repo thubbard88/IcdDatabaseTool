@@ -11,6 +11,8 @@ import { rowsOf } from '../src/webview/lib/sheets/rows';
 import { csvFiles, sheetsOf, template, xlsxFile } from '../src/webview/lib/sheets/workbook';
 import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
+import { designOf } from '../src/storage/migrate';
+import { stored } from '../src/storage/names';
 import type { Project } from '../src/webview/model/types';
 import { storeProblems } from '../src/storage/storable';
 import { csvOf, legacyUses, plan, planCsv, sheetBytes, utf8 } from './sheetFixture';
@@ -44,7 +46,9 @@ describe('out and back', () => {
     const changed = [...renamed].filter(([x, y]) => x !== y).map(([x]) => x);
     expect(changed.every((x) => !/^ICD-PHY-\d+(-F\d+)?$/.test(x))).toBe(true);
     const plain = (rows: object[], move: boolean) => rows.map((r) => JSON.stringify(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, move && typeof v === 'string' ? renamed.get(v) ?? v : v])))).sort();
-    for (const s of SHEETS) expect(plain(b[s.key], false), s.name).toEqual(plain(a[s.key], true));
+    // A variable that said no path is given the one it is read on.
+    const read = b.software.map((r, i) => { const { frameId, port, sourceId, source, ...rest } = r; return 'frameId' in a.software[i] ? r : rest; });
+    for (const s of SHEETS) expect(plain(s.key === 'software' ? read : b[s.key], false), s.name).toEqual(plain(a[s.key], true));
   });
 
   it('exports a baseline with its revision, and not what came after it', async () => {
@@ -338,4 +342,14 @@ describe('a large file', () => {
     // Generous, for a slow machine in CI. Locally it is a few seconds.
     expect(took).toBeLessThan(30_000);
   }, 120_000);
+});
+
+it('changes nothing with its own export of a fixed boolean that has no range in words', async () => {
+  const base = sampleProject();
+  const signals = base.signals.map((s) => (s.type === 'bool' ? (({ range: _range, ...rest }) => rest)(s) : s));
+  const bare = { ...base, signals };
+  const p = { ...bare, committed: designOf(stored(bare)) };
+  const got = plan(p, await book(p));
+  expect(got.conflicts).toEqual([]);
+  expect(got.project.signals).toEqual(p.signals);
 });

@@ -3,7 +3,7 @@ import type { StoredProject } from '../../storage/storedProject';
 import { NOT_MARKED } from '../../storage/peopleFile';
 import type { MessageDefinition } from './instances/types';
 import type { LastChange, Project } from '../model/types';
-import { diff, keyOf, same, valueAt } from './diff';
+import { diff, keyOf, pairsOf, same, valueAt } from './diff';
 import { checksum } from './sha256';
 import { localMinute } from './day';
 
@@ -46,6 +46,8 @@ export function changedRecords(before: Marked, after: Marked): string[][] {
 /** `after` with the marks of `before`, and a new one on every record that differs. Marks that `after` came with are ignored. */
 export function markChanges<P extends Marked>(before: P, after: P, by: string, at: string): P {
   const marks: Record<string, LastChange> = { ...before.lastChanged };
+  // One that got its path stands under another key, and the mark of the old one would say that it was removed.
+  for (const k of pairsOf(before.mappings ?? [], after.mappings ?? []).keys()) delete marks[`mappings/${k}`];
   for (const path of changedRecords(before, after)) {
     const value = valueAt(after, path);
     // One whose newest revision is released is not written again, so there is no place for a mark.

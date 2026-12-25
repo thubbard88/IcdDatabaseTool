@@ -1,0 +1,3 @@
+{ "signalBindings": [
+{ "id": "ICD-BND-115838", "device": "ICD-DEV-0004", "signalId": "ICD-SIG-0611", "path": "HIL_1", "type": "float32" }
+] }

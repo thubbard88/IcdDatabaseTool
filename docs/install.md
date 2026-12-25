@@ -65,11 +65,19 @@ The number is `formatVersion` in `project.json`. [The data format](data-format.m
 
 | Version of ICD Workbench | Writes | Opens | A newer format |
 |---|---|---|---|
-| 0.0.24 and later | 4 | 1 to 4 | Is refused and left alone |
+| 0.0.29 and later | 5 | 1 to 5 | Is refused and left alone |
+| 0.0.24 to 0.0.28 | 4 | 1 to 4 | Is refused and left alone |
 | 0.0.19 to 0.0.23 | 2 | 1 and 2 | Is refused and left alone |
 | 0.0.16 to 0.0.18 | 1 | 1 | Is refused and left alone |
 | 0.0.15 | 1, without the number | 1 | **Is not noticed. Do not use it on a project of a later version: saving loses data** |
 | 0.0.10 to 0.0.14 | 1, without the number | 1, from before 0.0.15 | Is refused and left alone. Versions before 0.0.10 have not been tried |
+
+Targets, signal bindings and configurations have a [format of their own](data-format.md#integrationintegrationjson):
+
+| Version of ICD Workbench | Writes | A newer format |
+|---|---|---|
+| 0.0.29 and later | 2 once a signal binding says its physical path, 1 until then | Is left alone. The design opens, and no targets are shown |
+| 0.0.27 and 0.0.28 | 1 | The same |
 
 With a PostgreSQL database, the tables have a version of their own. See [Versions](database.md#versions).
 

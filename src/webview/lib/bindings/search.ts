@@ -1,17 +1,22 @@
-import type { Project, Signal } from '../../model/types';
+import type { Project, Signal, SignalBinding, Target } from '../../model/types';
 import { hasWords, wordsOf } from '../catalogue';
 import { once } from '../once';
 import type { Target as LinkTarget } from '../router';
 import { lostVariables } from '../sources';
 import { placeOfName, searchNames, whereOf, type SoftwareName } from '../softwareNames';
-import { bindingsOf } from './bound';
+import { deviceById } from '../lookup';
+import { bindingsAt, signalBindingsOf } from './bound';
 import { SIMULATION } from './columns';
 import { allTargets, BUILT_IN_TARGETS, isBuiltIn } from './data';
+import { spotsOf, type Spot } from './fill';
+import { lastName } from './follow';
+import { placeOf, placeRecords } from './paths';
 import { valueRows, type ValueRow } from './rows';
 
 /**
- * The search over all LRUs on Signal bindings: signal names and IDs, what every target calls a value, and requirement
- * IDs. A hit is a row of one LRU, or a name in the design that has no row any more (lib/softwareNames.ts).
+ * The search over all LRUs on Signal bindings: signal names and IDs, what every target calls a path, and requirement
+ * IDs. A hit is a path of one LRU, a value that no frame carries, or a name that is on no path: one that is not assigned
+ * or is set aside (lib/softwareNames.ts has those of the design).
  */
 
 export interface Found {
@@ -33,23 +38,31 @@ export interface Found {
 
 const [FSW] = BUILT_IN_TARGETS;
 
-/** Every row of every LRU. Made only once something is searched for. */
-const everyRow = once((p: Project): ValueRow[] => p.devices.flatMap((d) => valueRows(p, d.id)));
+/** One path of one value of one LRU, or a value that has none. */
+interface Item { row: ValueRow; spot?: Spot }
+
+/** Every path of every LRU. Made only once something is searched for. */
+const everyItem = once((p: Project): Item[] => p.devices.flatMap((d) => {
+  const spots = spotsOf(p, d.id);
+  const carried = new Set(spots.map((x) => JSON.stringify([x.row.signal.id, x.row.role, x.row.from])));
+  return [...spots.map((spot): Item => ({ row: spot.row, spot })), ...valueRows(p, d.id).filter((r) => !carried.has(JSON.stringify([r.signal.id, r.role, r.from]))).map((row): Item => ({ row }))];
+}));
 
 /** Where a row is, and how it is told from the others of its signal in the LRU. */
-function placeOfRow(p: Project, rows: ValueRow[]) {
-  const alike = new Map<string, ValueRow[]>();
-  for (const r of rows) {
-    const key = JSON.stringify([r.device, r.signal.id]);
-    alike.set(key, [...(alike.get(key) ?? []), r]);
+function placeOfItem(items: Item[]) {
+  const alike = new Map<string, Item[]>();
+  for (const x of items) {
+    const key = JSON.stringify([x.row.device, x.row.signal.id]);
+    const so = alike.get(key);
+    if (so) so.push(x); else alike.set(key, [x]);
   }
-  return (row: ValueRow) => {
+  return ({ row, spot }: Item) => {
     const same = alike.get(JSON.stringify([row.device, row.signal.id]))!;
-    const several = same.filter((r) => r.role === 'Receives').length > 1;
+    const several = new Set(same.filter((x) => x.row.role === 'Receives').map((x) => x.row.from)).size > 1;
     return {
-      where: row.device + (several && row.from !== undefined ? ` from ${row.from}` : ''),
+      where: row.device + (several && row.from !== undefined ? ` from ${row.from}` : '') + (spot?.where ? ` by ${spot.where}` : ''),
       handled: true, screen: 'software' as const, param: `${row.device}~${row.signal.id}`, signal: row.signal,
-      ...(same.length > 1 ? { target: { message: row.messages[0].id } } : {}),
+      ...(same.length > 1 ? { target: { message: spot?.on.messageId ?? row.messages[0].id } } : {}),
     };
   };
 }
@@ -60,8 +73,9 @@ export function searchAll(p: Project, search: string): Found[] {
   const words = wordsOf(search);
   if (!words.length) return [];
   const whole = search.trim().toLowerCase();
-  const rows = everyRow(p);
-  const at = placeOfRow(p, rows);
+  const items = everyItem(p);
+  const at = placeOfItem(items);
+  const byPath = new Map(items.flatMap((x) => (x.spot ? [[x.spot.on.key, x] as const] : [])));
   const levels: Found[][] = [[], [], []];
   /** Rows that are listed already, so that the signal's own name does not list them again. */
   const listed = new Set<string>();
@@ -74,38 +88,66 @@ export function searchAll(p: Project, search: string): Found[] {
     // A name whose value is gone is dealt with in the list of the LRU that has it, where that lists it.
     const lost = n.handled ? undefined : n.devices.find((d) => p.devices.some((x) => x.id === d) && lostVariables(p, d).some((x) => x.mapping === n.mapping));
     const place = lost === undefined ? placeOfName(n) : { screen: 'software' as const, param: lost, target: { show: 'lost' as const } };
+    // The path of the name, or that it is on none. One name of several LRUs is told by the LRUs.
+    const one = n.devices.length === 1 ? placeOf(p, n.mapping) : undefined;
+    const item = one?.at === 'path' ? byPath.get(one.path.key) : undefined;
+    const off = !n.handled || !one || one.at === 'path' ? '' : one.at === 'gone' ? ', set aside' : ', not assigned';
     add({
-      key: JSON.stringify(['name', n.kind, n.text, n.devices[0], n.signal.id, n.mapping.subscriptionId ?? '']),
-      text: n.text, what: WHAT[n.kind], signal: n.signal, where: whereOf(n), handled: n.handled,
-      ...place, col: n.kind === 'simulation signal' ? SIMULATION.key : FSW.key,
+      key: JSON.stringify(['name', n.kind, n.text, n.devices[0], n.signal.id, n.mapping.subscriptionId ?? '', n.mapping.frameId ?? '', n.mapping.port ?? '']),
+      text: n.text, what: WHAT[n.kind], signal: n.signal, where: whereOf(n) + (item?.spot?.where ? ` by ${item.spot.where}` : '') + off, handled: n.handled,
+      ...place, ...(item?.spot?.where ? { target: { message: item.spot.on.messageId } } : {}), col: n.kind === 'simulation signal' ? SIMULATION.key : FSW.key,
     });
-    for (const r of rows) if (n.devices.includes(r.device) && r.signal.id === n.signal.id && (n.source === undefined || r.messages.some((m) => m.id === n.message))) listed.add(r.key);
+    for (const x of items) {
+      if (!n.devices.includes(x.row.device) || x.row.signal.id !== n.signal.id) continue;
+      if (item ? x === item : n.source === undefined || x.row.messages.some((m) => m.id === n.message)) listed.add(x.row.key);
+    }
   }
 
   const targets = allTargets(p).filter((t) => !isBuiltIn(t.id) && !t.retired);
   if (p.signalBindings?.length) {
-    for (const row of rows) {
+    const names = (b: SignalBinding, t: Target) => ([[b.path, `${t.name} name`], ...(b.alternates ?? []).map((x) => [x, `${t.name} earlier name`] as const), [b.requirement, `${t.name} requirement`]] as const);
+    const matches = (text: string | undefined, lru: string, from: string, signal: Signal): text is string => {
+      const own = `${signal.name}\n${signal.id}\n${lru}\n${from}`.toLowerCase();
+      // Words that are all in the signal's name are for its own hit, not for each of its bindings.
+      return !!text && hasWords(`${text}\n${own}`.toLowerCase(), words) && !hasWords(own, words);
+    };
+    for (const item of items) {
+      if (!item.spot) continue;
+      const { row, spot } = item;
       for (const t of targets) {
-        for (const b of bindingsOf(p, t.id, row)) {
-          for (const [text, what] of [[b.path, `${t.name} path`], ...(b.alternates ?? []).map((x) => [x, `${t.name} earlier name`] as const), [b.requirement, `${t.name} requirement`]] as const) {
-            if (!text || !hasWords(`${text}\n${row.device}\n${row.from ?? ''}\n${row.signal.name}\n${row.signal.id}`.toLowerCase(), words)) continue;
-            // Words that are all in the signal's name are for its own hit, not for each of its bindings.
-            if (hasWords(`${row.signal.name}\n${row.signal.id}\n${row.device}\n${row.from ?? ''}`.toLowerCase(), words)) continue;
-            add({ key: JSON.stringify([b.id, what, row.key]), text, what, ...at(row), col: t.id });
+        for (const b of bindingsAt(p, t.id, spot.on)) {
+          for (const [text, what] of names(b, t)) {
+            if (!matches(text, row.device, row.from ?? '', row.signal)) continue;
+            add({ key: JSON.stringify([b.id, what, row.key]), text, what, ...at(item), col: t.id });
             listed.add(row.key);
           }
         }
       }
     }
+    for (const { record: b, place } of placeRecords(p, signalBindingsOf(p)).off) {
+      const t = targets.find((x) => x.id === b.target);
+      const signal = p.signals.find((x) => x.id === b.signalId);
+      if (!t || !signal) continue;
+      const lru = deviceById(p, b.device)?.id ?? lastName(p, b.device) ?? b.device;
+      const handled = items.some((x) => x.row.device === lru && x.row.signal.id === signal.id);
+      for (const [text, what] of names(b, t)) {
+        if (!matches(text, lru, '', signal)) continue;
+        add({
+          key: JSON.stringify([b.id, what]), text, what, signal, where: `${lru}, ${place.at === 'gone' ? 'set aside' : 'not assigned'}`, handled,
+          ...(handled ? { screen: 'software' as const, param: `${lru}~${signal.id}` } : { screen: 'signals' as const, param: signal.id }), col: t.id,
+        });
+      }
+    }
   }
 
-  for (const row of rows) {
+  for (const item of items) {
+    const { row } = item;
     if (listed.has(row.key)) continue;
     const { signal } = row;
     if (!hasWords(`${signal.name}\n${signal.id}\n${row.device}\n${row.from ?? ''}`.toLowerCase(), words)) continue;
     // A search for an LRU alone would list everything it has.
     if (!words.some((w) => `${signal.name}\n${signal.id}`.toLowerCase().includes(w))) continue;
-    add({ key: JSON.stringify(['signal', row.key]), text: signal.id.toLowerCase().includes(whole) ? signal.id : signal.name, what: 'Signal', ...at(row), col: FSW.key });
+    add({ key: JSON.stringify(['signal', row.key]), text: signal.id.toLowerCase().includes(whole) ? signal.id : signal.name, what: 'Signal', ...at(item), col: FSW.key });
   }
   return levels.flat();
 }

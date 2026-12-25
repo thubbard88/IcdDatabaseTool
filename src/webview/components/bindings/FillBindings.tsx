@@ -92,7 +92,7 @@ function CopyFrom({ column, device, onDone }: Of) {
         <>
           <div className="bd-add">
             <label className="field">Copy from<select value={like} onChange={(e) => setFrom(e.target.value)}>{lrus.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
-            <label className="field">In the paths, replace<input type="text" className="bd-in" value={find} placeholder="_L_" onChange={(e) => setFind(e.target.value)} /></label>
+            <label className="field">In the names, replace<input type="text" className="bd-in" value={find} placeholder="_L_" onChange={(e) => setFind(e.target.value)} /></label>
             <label className="field">with<input type="text" className="bd-in" value={replace} placeholder="_R_" onChange={(e) => setReplace(e.target.value)} /></label>
           </div>
           <label className="row"><input type="checkbox" checked={otherSource} onChange={(e) => setOtherSource(e.target.checked)} /> Also copy where the same input has another source</label>
@@ -102,14 +102,14 @@ function CopyFrom({ column, device, onDone }: Of) {
           </p>
           {refused && (
             <div className="callout warn" role="alert">
-              <p style={{ margin: 0 }}>Refused: two received values would be written into one path. Nothing is copied while one would be.</p>
-              <ul aria-label="Paths that would be there twice">{plan.twice.map((t) => <li key={t.path}><span className="mono">{t.path}</span>: {t.who.join('; ')}</li>)}</ul>
+              <p style={{ margin: 0 }}>Refused: two received values would be written into one name. Nothing is copied while one would be.</p>
+              <ul aria-label="Names that would be there twice">{plan.twice.map((t) => <li key={t.path}><span className="mono">{t.path}</span>: {t.who.join('; ')}</li>)}</ul>
             </div>
           )}
           {!refused && plan.shared.length > 0 && (
             <div className={plan.shared.some((x) => x.both) ? 'callout warn' : 'muted'}>
-              <p style={{ margin: 0 }}>One path for several values, which is allowed:</p>
-              <ul aria-label="Paths for several values">
+              <p style={{ margin: 0 }}>One name for several values, which is allowed:</p>
+              <ul aria-label="Names for several values">
                 {plan.shared.map((x) => <li key={x.path}><span className="mono">{x.path}</span>: {x.who.join('; ')}{x.both && '. It would be both read and written, which Check connections warns of.'}</li>)}
               </ul>
             </div>
@@ -117,11 +117,11 @@ function CopyFrom({ column, device, onDone }: Of) {
           {plan.made.length > 0 && (
             <div className="scroll-x bd-csv-list">
               <table className="t" aria-label="Bindings to make">
-                <thead><tr><th scope="col">Signal</th><th scope="col">Path at {device}</th><th scope="col">Type, unit</th></tr></thead>
+                <thead><tr><th scope="col">Signal</th><th scope="col">Name at {device}</th><th scope="col">Type, unit</th></tr></thead>
                 <tbody>
                   {plan.made.map((x) => (
                     <tr key={x.row.key}>
-                      <th scope="row">{rowText(x.row)}</th>
+                      <th scope="row">{rowText(x.row)}{x.where && <div className="muted">{x.where}</div>}</th>
                       <td><span className="mono">{x.path}</span>{x.path !== x.was && <div className="muted">from {x.was}</div>}</td>
                       <td>{what(x)}</td>
                     </tr>
@@ -133,12 +133,12 @@ function CopyFrom({ column, device, onDone }: Of) {
           {plan.left.length > 0 && (
             <div className="scroll-x bd-csv-list">
               <table className="t" aria-label="Left out">
-                <thead><tr><th scope="col">Signal at {like}</th><th scope="col">Path</th><th scope="col">Why it is left out</th></tr></thead>
+                <thead><tr><th scope="col">Signal at {like}</th><th scope="col">Name</th><th scope="col">Why it is left out</th></tr></thead>
                 <tbody>{plan.left.map((x, i) => <tr key={i}><th scope="row">{x.what}</th><td className="mono">{x.path}</td><td>{x.why}</td></tr>)}</tbody>
               </table>
             </div>
           )}
-          <p className="muted" style={{ margin: 0 }}>Path, type, unit and a stated conversion are copied. Requirement and note are not.</p>
+          <p className="muted" style={{ margin: 0 }}>Name, type, unit and a stated conversion are copied. Requirement and note are not.</p>
         </>
       )}
       <div className="row">
@@ -178,20 +178,22 @@ function Suggest({ column, device, onDone }: Of) {
       {rows.length > 0 && (
         <div className="scroll-x bd-csv-list">
           <table className="t" aria-label="Suggested names">
-            <thead><tr><th scope="col">Make</th><th scope="col">Signal</th><th scope="col">Path and why</th></tr></thead>
+            <thead><tr><th scope="col">Make</th><th scope="col">Signal</th><th scope="col">Name and why</th></tr></thead>
             <tbody>
-              {rows.map(({ row, candidates, at }) => {
+              {rows.map(({ row, where, example, candidates, at }) => {
                 const x = candidates[at];
+                const called = rowText(row) + (where ? ` by ${where}` : '');
                 const why = refused.get(row.key);
                 return (
                   <tr key={row.key}>
-                    <td><input type="checkbox" aria-label={`Make ${rowText(row)}`} checked={!off[row.key]} onChange={(e) => setOff({ ...off, [row.key]: !e.target.checked })} /></td>
-                    <th scope="row">{rowText(row)}</th>
+                    <td><input type="checkbox" aria-label={`Make ${called}`} checked={!off[row.key]} onChange={(e) => setOff({ ...off, [row.key]: !e.target.checked })} /></td>
+                    <th scope="row">{rowText(row)}{where && <div className="muted">{where}</div>}</th>
                     <td>
                       {candidates.length > 1
-                        ? <select className="mono" aria-label={`Name for ${rowText(row)}`} value={at} onChange={(e) => setChoice({ ...choice, [row.key]: Number(e.target.value) })}>{candidates.map((c, i) => <option key={c.path} value={i}>{c.path}</option>)}</select>
+                        ? <select className="mono" aria-label={`Name for ${called}`} value={at} onChange={(e) => setChoice({ ...choice, [row.key]: Number(e.target.value) })}>{candidates.map((c, i) => <option key={c.path} value={i}>{c.path}</option>)}</select>
                         : <span className="mono">{x.path}</span>}
                       <div className="muted">{x.why}{what(x) && ` ${what(x)}.`}</div>
+                      {example && <div className="muted">For example, {example}</div>}
                       {why && <div className="error">Refused: {why}</div>}
                     </td>
                   </tr>

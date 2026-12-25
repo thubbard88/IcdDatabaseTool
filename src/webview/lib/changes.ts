@@ -1,4 +1,3 @@
-import { sourcesFollowed } from './bindings/follow';
 import { INTEGRATION_KEYS } from './bindings/data';
 import { KIND_WORD, recordName } from './bindings/words';
 import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
@@ -7,7 +6,8 @@ import { referenceProblems } from '../../storage/validate';
 import type { Design, Project, Revision } from '../model/types';
 import { asIs, told } from './changeWords';
 import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
-import { applyChanges, changeId, diff, keyOf, valueAt, type Change, type Conflict } from './diff';
+import { applyChanges, changeId, diff, keyOf, partsOfVariable, valueAt, type Change, type Conflict } from './diff';
+import { pathName } from './pathWords';
 import { boundsProblems } from './encoding';
 import { newlyDangling, nowhere, referencesOf } from './instances/references';
 import type { InstanceDesign } from './instances/types';
@@ -130,10 +130,10 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
         return r && `${messageName(r.messageId) ?? r.messageId} on ${busName(r.bus)}`;
       }
       case 'mappings': {
-        const [device, signalId, subscription] = id.split('|');
+        const { device, signalId, source: subscription, frame, port } = partsOfVariable(id);
         const source = subscriptions().get(subscription ?? '')?.messageId;
         const from = messages().has(source ?? '') ? own?.messages.find((m) => m.id === source)?.publisher : undefined;
-        return devices().has(device) ? `${signals().get(signalId)?.name ?? signalId} in ${deviceName(device)}${from === undefined ? '' : `, from ${deviceName(from)}`}` : undefined;
+        return devices().has(device) ? `${signals().get(signalId)?.name ?? signalId} in ${deviceName(device)}${from === undefined ? '' : `, from ${deviceName(from)}`}${frame === undefined ? '' : `, on ${pathName(d, { device, frameId: frame, port })}`}` : undefined;
       }
       case 'connectors': { const at = id.indexOf('|'); return devices().has(id.slice(0, at)) ? `${deviceName(id.slice(0, at))} ${id.slice(at + 1)}` : undefined; }
       default: return undefined;
@@ -233,7 +233,7 @@ export function shownConflict(p: Project, c: Conflict): Conflict {
     if (one && one.item.collection !== kind) return { path: one.row.path, base: one.row.before, local: local ? local.row.after : one.row.before, disk: disk ? disk.row.after : one.row.before };
   }
   // The variable of one source, given by both: what differs is enough.
-  if (kind === 'mappings' && c.path.length === 2 && record.split('|').length === 3 && c.local && c.disk) {
+  if (kind === 'mappings' && c.path.length === 2 && partsOfVariable(record).source !== undefined && c.local && c.disk) {
     const [a, b] = [c.local, c.disk] as Record<string, unknown>[];
     const differ = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => showValue(a[k]) !== showValue(b[k]));
     if (differ.length === 1) return { path: [kindLabel(kind), callerOf(keptDesign(p))(kind, record) ?? record, differ[0]], base: (c.base as Record<string, unknown> | undefined)?.[differ[0]], local: a[differ[0]], disk: b[differ[0]] };
@@ -266,11 +266,13 @@ export function withWords(base: Project, c: Conflict, others: Project[]): ShownC
   const parts = [c, ...(c.also ?? [])].map((x) => ({ ...x, path: early ? x.path.slice(1) : x.path }));
   type Row = { path: string[]; before: unknown; after: unknown };
   const rows = (side: 'local' | 'disk') => {
-    const made = parts.flatMap((x) => diff(x.base, x[side], x.path));
+    // A variable that got its path is told as that, at the key that both sides know.
+    const gotPath = (x: Conflict) => x.path[0] === 'mappings' && x.path.length === 2 && x.base !== undefined && x[side] !== undefined && keyOf('mappings', x.base) !== keyOf('mappings', x[side]);
+    const made = parts.flatMap((x): Change[] => (gotPath(x) ? [{ path: x.path, before: x.base, after: x[side] }] : diff(x.base, x[side], x.path)));
     const out = new Map<string, Row>();
     for (const i of groupChanges(d, applyChanges(d, made), made, base, 4, also)) for (const r of i.rows) {
       // The variable for a signal is one row, whichever source each of the two has it from.
-      const plainName = c.also && i.collection === 'mappings' ? i.name.replace(/, from [^,]*$/, '') : i.name;
+      const plainName = c.also && i.collection === 'mappings' ? i.name.replace(/(, from [^,]*)?(, on .*)?$/, '') : i.name;
       const key = (name: string) => `${kind === 'subscriptions' ? `${i.collection}/${name}` : i.key}/${r.field === 'Whole record' && i.collection === 'mappings' ? 'variable' : r.field}`;
       const name = out.has(key(plainName)) ? i.name : plainName;
       out.set(key(name), { path: [kindLabel(i.collection), name, r.field === 'Whole record' && c.also && i.collection === 'mappings' ? 'variable' : r.field], before: r.before, after: r.after });
@@ -288,7 +290,8 @@ export function withWords(base: Project, c: Conflict, others: Project[]): ShownC
     const [l, o] = [local.get(k), disk.get(k)];
     const { path: name, before } = (l ?? o)!;
     return { path: early ? ['Committed', ...name] : name, base: short(before), local: short(l ? l.after : local === gone ? undefined : before), disk: short(o ? o.after : disk === gone ? undefined : before) };
-  });
+    // Both wrote down the same source for a variable: there is nothing to choose in it.
+  }).filter((x) => !c.also || x.base !== undefined || x.local !== undefined || x.disk !== undefined);
   return said.length ? { ...c, said } : plain;
 }
 
@@ -421,7 +424,7 @@ export function commitChanges(p: Project, ids: string[], info: CommitInfo): Proj
 export function discardChanges(p: Project, ids: string[]): Project {
   const design = outcome(p, new Set(ids), 'discard');
   if (!standsAlone(p, design)) return p;
-  return sourcesFollowed(p, keepRemoved(p, withDesign(p, design)));
+  return keepRemoved(p, withDesign(p, design));
 }
 
 /**

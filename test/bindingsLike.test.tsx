@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { valueOf } from '../src/webview/lib/bindings/bound';
 import { columnsOf, FLIGHT_SOFTWARE } from '../src/webview/lib/bindings/columns';
 import { addBinding, addTarget } from '../src/webview/lib/bindings/edit';
+import { spotsOf, written } from '../src/webview/lib/bindings/fill';
 import { copied, copyPlan, likeLrus, type CopyAsked } from '../src/webview/lib/bindings/like';
 import { valueRows } from '../src/webview/lib/bindings/rows';
 import { refusedNames, suggestions } from '../src/webview/lib/bindings/suggest';
@@ -95,12 +96,15 @@ describe('copy from a like LRU', () => {
   });
 
   it('copies flight software variables into the design, without the requirement', () => {
+    // Each path of the value has a variable of its own record.
     const [a] = sent(base, 'ADC-L');
-    let p = FLIGHT_SOFTWARE.write(base, a, 'variable', 'adc_out.x').project!;
-    p = FLIGHT_SOFTWARE.write(p, sent(p, 'ADC-L')[0], 'type', 'float32').project!;
-    p = FLIGHT_SOFTWARE.write(p, sent(p, 'ADC-L')[0], 'requirement', 'SRS-1').project!;
+    const paths = (p: Project, lru: string) => spotsOf(p, lru).filter((x) => x.row.role === 'Sends' && x.on.signalId === a.signal.id);
+    const filled = written(base, FLIGHT_SOFTWARE, paths(base, 'ADC-L').map((x) => ({ row: x.row, on: x.on, path: 'adc_out.x', type: 'float32' }))).project;
+    const p = { ...filled, mappings: filled.mappings.map((m) => (m.variable === 'adc_out.x' ? { ...m, requirement: 'SRS-1' } : m)) };
     const next = copied(p, FLIGHT_SOFTWARE, asked({ find: '', replace: '' })).project;
-    expect(next.mappings.find((m) => m.device === 'ADC-C')).toMatchObject({ variable: 'adc_out.x', type: 'float32', requirement: '' });
+    const made = next.mappings.filter((m) => m.device === 'ADC-C');
+    expect(made.map((m) => [m.variable, m.type, m.requirement, m.frameId])).toEqual(paths(next, 'ADC-C').map((x) => ['adc_out.x', 'float32', '', x.on.frameId]));
+    expect(made.length).toBeGreaterThan(0);
   });
 });
 
@@ -126,10 +130,10 @@ describe('suggested bindings', () => {
     const { p, id } = target(base);
     const names = suggestions(p, column(p, id), 'ADC-C').rows.map((r) => [r.row.role, r.candidates[0].path.split('.')[0]]);
     expect(names.filter(([role]) => role === 'Receives')).toEqual([['Receives', 'cfg_in']]);
-    // Flight software has one variable for the two.
+    // Flight software has a variable for each path, so what is sent and what is received have one each.
     const fsw = suggestions(base, FLIGHT_SOFTWARE, 'ADC-C');
-    expect(fsw.rows.length).toBe(valueRows(base, 'ADC-C').length - 1);
-    expect(fsw.none.map((x) => x.why)).toEqual(['Flight software has one name for what ADC-C sends and receives of this signal.']);
+    expect(fsw.rows.length).toBe(spotsOf(base, 'ADC-C').length);
+    expect(fsw.none).toEqual([]);
   });
 
   it('puts what the target calls the signal at another LRU first, where each LRU is its own program', () => {
@@ -170,7 +174,7 @@ describe('on the page', () => {
     fireEvent.click(other);
     expect(panel.getByRole('alert').textContent).toContain('ADC_L_CFG');
     expect((panel.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(panel.getByLabelText('In the paths, replace'), { target: { value: '_L_' } });
+    fireEvent.change(panel.getByLabelText('In the names, replace'), { target: { value: '_L_' } });
     fireEvent.change(panel.getByLabelText('with'), { target: { value: '_C_' } });
     fireEvent.click(other);
     expect(within(panel.getByRole('table', { name: 'Bindings to make' })).getAllByRole('row')).toHaveLength(3);
@@ -196,5 +200,57 @@ describe('on the page', () => {
     expect(now.signalBindings).toHaveLength(n - 1);
     act(() => undo());
     expect(now.signalBindings).toBeUndefined();
+  });
+});
+
+/* Step 8 of docs/design/signal-bindings.md: a path is like another by its frame of the shared encoding and its port. */
+describe('copy from a like LRU, by path', () => {
+  /** A second port on the bus of the configuration input of ADC-L and ADC-C, so that each gets it by two paths. */
+  const twice = (p: Project): Project => {
+    const bus = (lru: string) => spotsOf(p, lru).find((x) => x.row.role === 'Receives')!.on.bus;
+    return { ...p, devices: p.devices.map((d) => (d.id === 'ADC-L' || d.id === 'ADC-C' ? { ...d, ports: [...d.ports, { id: 'P9', name: 'SECOND', bus: bus(d.id) }] } : d)) };
+  };
+  const inputs = (p: Project, lru: string) => spotsOf(p, lru).filter((x) => x.row.role === 'Receives');
+  const asIs = asked({ find: '', replace: '', otherSource: true });
+
+  it('takes the same port, and never the sibling path', () => {
+    const start = twice(base);
+    expect(inputs(start, 'ADC-C').length).toBe(2 * received(base, 'ADC-C').length);
+    const { p, id } = target(start, 'lru');
+    const second = inputs(p, 'ADC-L').find((x) => x.on.port === 'P9')!;
+    const filled = written(p, column(p, id), [{ row: second.row, on: second.on, path: 'SECOND_ONLY' }]).project;
+    expect(copyPlan(filled, column(filled, id), asIs).made.map((x) => [x.path, x.on!.port])).toEqual([['SECOND_ONLY', 'P9']]);
+    // Without that port the other one gets nothing.
+    const one: Project = { ...filled, devices: filled.devices.map((d) => (d.id === 'ADC-C' ? { ...d, ports: d.ports.filter((x) => x.id !== 'P9') } : d)) };
+    const plan = copyPlan(one, column(one, id), asIs);
+    expect(plan.made).toEqual([]);
+    expect(plan.left.map((x) => x.why)).toEqual(['ADC-C has no path like this one: none in the same frame with a port of the same kind.']);
+  });
+
+  it('proposes nothing where two paths fit', () => {
+    const start = twice(base);
+    // Two ports of one name are of one kind.
+    const alike: Project = { ...start, devices: start.devices.map((d) => (d.id === 'ADC-C' ? { ...d, ports: d.ports.map((x) => (x.id === 'P9' ? { ...x, name: inputs(start, 'ADC-L')[0].on.portName! } : x)) } : d)) };
+    const { p, id } = target(alike, 'lru');
+    const first = inputs(p, 'ADC-L').find((x) => x.on.port !== 'P9')!;
+    const filled = written(p, column(p, id), [{ row: first.row, on: first.on, path: 'ONE' }]).project;
+    const plan = copyPlan(filled, column(filled, id), asIs);
+    expect(plan.made).toEqual([]);
+    expect(plan.left[0].why).toMatch(/^Several fit/);
+  });
+});
+
+describe('a suggestion for a path beside another', () => {
+  it('shows the name of the sibling as an example, and never fills it in', () => {
+    const bus = spotsOf(base, 'ADC-C').find((x) => x.row.role === 'Receives')!.on.bus;
+    const start: Project = { ...base, devices: base.devices.map((d) => (d.id === 'ADC-C' ? { ...d, ports: [...d.ports, { id: 'P9', name: 'SECOND', bus }] } : d)) };
+    const { p, id } = target(start);
+    const [one, two] = spotsOf(p, 'ADC-C').filter((x) => x.row.role === 'Receives');
+    const named = written(p, column(p, id), [{ row: one.row, on: one.on, path: 'SIBLING' }]).project;
+    const row = suggestions(named, column(named, id), 'ADC-C').rows.find((r) => r.row.key === two.row.key)!;
+    expect(row.example).toBe(`SIBLING is its name by ${one.where}.`);
+    expect(row.candidates.map((c) => c.path)).not.toContain('SIBLING');
+    // Both paths are on one bus, so the port tells their names apart.
+    expect(row.candidates[0].path).toMatch(/_second$/);
   });
 });

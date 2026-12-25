@@ -22,7 +22,7 @@ export const NEW = {
   device: ['interfaceRevision', 'redundancy', 'aside'],
   realization: ['port', 'encodingId', 'aside'],
   frame: ['of'],
-  mapping: ['subscriptionId', 'aside'],
+  mapping: ['subscriptionId', 'frameId', 'port', 'unassigned', 'aside'],
 };
 
 const split = (x: object, keys: string[]): { rest: object; aside?: Record<string, unknown> } => {

@@ -6,7 +6,7 @@ import { Shell } from '../src/webview/App';
 import { lruGuide } from '../src/webview/lib/addLruSession';
 import { endDraft } from '../src/webview/lib/addSignalSession';
 import { addBinding, addTarget } from '../src/webview/lib/bindings/edit';
-import { asideOf, bindingEffect, carried, setAside, valuesOf } from '../src/webview/lib/bindings/follow';
+import { asideOf, bindingEffect, carried, setAside, valuesOf, variablesAside } from '../src/webview/lib/bindings/follow';
 import { handOver, unsubscribe } from '../src/webview/lib/designEdits';
 import { addToMessage } from '../src/webview/lib/editMessage';
 import { replaceSignal, formOf } from '../src/webview/lib/editSignal';
@@ -98,23 +98,32 @@ describe('deleting a signal', () => {
 });
 
 describe('deleting a frame', () => {
-  it('changes no binding, and the cell says why it has no path', () => {
+  it('says which names it sets aside, keeps them with their path, and Undo attaches them again', () => {
     const p = bound(sample(), ['ADC-1', 'FCC-A']);
     const before = p.signalBindings;
     open(p, 'messages', 'ICD-MSG-0142');
     const frames = () => now.project.realizations.filter((r) => r.messageId === 'ICD-MSG-0142').length;
     const had = frames();
+    const said: string[] = [];
     for (let i = 0; i < had; i += 1) {
       press(/^Take off /);
-      expect(screen.getByRole('alertdialog').textContent).not.toContain('signal binding');
+      said.push(screen.getByRole('alertdialog').textContent!);
       press(/^(Confirm removal|Remove frame)$/);
     }
     expect(frames()).toBe(0);
-    expect(bindings()).toBe(before);
-    expect(setAside(now.project)).toEqual([]);
-    expect(text()).not.toContain('set aside');
+    // The names are as they were, and each says its path now, or that it waits for one: a frame that comes later takes none of them.
+    expect(bindings()!.map(({ frameId: _f, port: _p, unassigned: _u, ...b }) => b)).toEqual(before);
+    const ofMessage = p.messages.find((m) => m.id === 'ICD-MSG-0142')!.signalIds;
+    expect(bindings()!.filter((b) => ofMessage.includes(b.signalId)).every((b) => b.frameId !== undefined || b.unassigned)).toBe(true);
+    // Whatever had a path is set aside, and it was said before, with the number.
+    const lost = setAside(now.project).filter((x) => x.reason === 'frame-gone');
+    expect(lost.length).toBeGreaterThan(0);
+    expect(said.join(' ')).toMatch(/\d+ signal bindings in 2 targets will be set aside: .*They are kept\./);
     go('software', 'FCC-A');
-    expect(text()).toContain('no frame carries it');
+    expect(aside().textContent).toContain(`The frame is gone, or no longer carries the signal (${lost.length + variablesAside(now.project).filter((x) => x.reason === 'frame-gone').length})`);
+    for (let i = 0; i < had; i += 1) act(() => now.undo());
+    expect(now.project).toBe(p);
+    expect(setAside(now.project)).toEqual([]);
   });
 });
 
@@ -184,7 +193,7 @@ describe('replacing an LRU', () => {
 });
 
 describe('giving an input another source', () => {
-  it('carries the bindings, and says so before it is done', () => {
+  it('sets the names aside, says so before it is done, and moves none by itself', () => {
     const p = bound(redundantExample(), ['FCC-1', 'FCC-2']);
     const mine = () => bindings().filter((b) => b.device === uid(now.project, 'FCC-1')).map((b) => `${b.path} ${b.subscriptionId}`);
     open(p, 'devices', 'FCC-1');
@@ -193,11 +202,26 @@ describe('giving an input another source', () => {
     press(/^Change source of Air data 1/);
     const select = screen.getByLabelText(/^Source for /) as HTMLSelectElement;
     fireEvent.change(select, { target: { value: [...select.options].find((o) => o.value)!.value } });
-    expect(text()).toContain('6 signal bindings in 2 targets go along to the new place: Bench HIL 3, Desktop SIL 3.');
+    expect(text()).toContain(COUNTS(3));
+    expect(text()).toMatch(/3 software variables will be set aside: air_1\.\S+ of FCC-1, .* and air_1\.\S+ of FCC-1\. They are kept\./);
     press('Use this source');
-    expect(mine()).not.toEqual(before);
-    expect(mine().map((x) => x.split(' ')[0])).toEqual(before.map((x) => x.split(' ')[0]));
+    expect(mine()).toEqual(before);
+    const aside = setAside(now.project);
+    // The first source on offer has no bus to this LRU, so there is no path to move to yet.
+    expect(aside.map((x) => [x.reason, x.to.length])).toEqual(before.map(() => ['source-gone', 0]));
+    act(() => now.undo());
     expect(setAside(now.project)).toEqual([]);
+  });
+
+  it('that takes a source off counts at once, and says afterwards how many it set aside', () => {
+    open(bound(redundantExample(), ['FCC-1', 'FCC-2']), 'devices', 'FCC-1');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Take .* off$/ })[0]);
+    expect(setAside(now.project)).toHaveLength(6);
+    expect(text()).toMatch(/3 [a-z ]+ were set aside: /);
+    expect(text()).toMatch(/3 software variables were set aside: air_1\.\S+ of FCC-1, .*\. They are kept\./);
+    expect(screen.getByRole('link', { name: 'Set aside' })).toBeTruthy();
+    act(() => now.undo());
+    expect(screen.queryByRole('link', { name: 'Set aside' })).toBeNull();
   });
 });
 
@@ -212,7 +236,7 @@ describe('a subscription that is removed', () => {
     expect(gone).toHaveLength(6);
     expect(gone.every((x) => x.binding.subscriptionId === first.id && (x.reason === 'taken'))).toBe(true);
     open(q, 'software', 'FCC-2');
-    expect(within(aside()).getByRole('heading', { name: 'Another binding is in its place (6)' })).toBeTruthy();
+    expect(within(aside()).getByRole('heading', { name: `Another name is in its place (${6 + variablesAside(q).length})` })).toBeTruthy();
   });
 
   it('offers the other source by name, and chooses none', () => {
@@ -295,7 +319,10 @@ describe('a deleted LRU', () => {
     press(/^Delete (LRU|FCC-2)/);
     expect(text()).toContain(COUNTS(6));
     press('Confirm delete');
-    expect(bindings()).toBe(p.signalBindings);
+    // Each says the path it had.
+    expect(bindings()!.map(({ frameId: _f, port: _p, ...b }) => b)).toEqual(p.signalBindings);
+    expect(bindings()!.every((b) => b.frameId !== undefined)).toBe(true);
+    const deleted = bindings();
     go('software');
     expect(within(aside()).getByRole('heading', { name: /^The LRU FCC-2 \(ICD-DEV-\d+\) is gone \(12\)$/ })).toBeTruthy();
     // FCC-3 reads from one of the two sources that FCC-2 read from.
@@ -307,6 +334,8 @@ describe('a deleted LRU', () => {
     expect(text()).toContain('6 of 12 find their value on FCC-3. 6 stay set aside.');
     press('Move 6');
     expect(setAside(now.project)).toHaveLength(6);
+    act(() => now.undo());
+    expect(now.project.signalBindings).toBe(deleted);
     act(() => now.undo());
     expect(now.project.signalBindings).toBe(p.signalBindings);
   });

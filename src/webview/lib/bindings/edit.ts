@@ -1,5 +1,6 @@
 import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
 import { NUMBERS, type Numbers } from '../newNumbers';
+import { placeOf } from './paths';
 import { allTargets, byId, isBuiltIn, BUILT_IN_TARGETS, tidied, type IntegrationKey } from './data';
 
 /**
@@ -40,7 +41,7 @@ function bindingProblem(p: Project, b: SignalBinding): string | undefined {
   const target = allTargets(p).find((t) => t.id === b.target);
   if (!target) return gone('target');
   if (isBuiltIn(target.id)) return `The names of ${target.name} are part of the design, and are edited there.`;
-  if (!b.path) return 'Give a path: what the target calls this value.';
+  if (!b.path) return 'Give a name: what the target calls this signal.';
   if (!/^ICD-DEV-\d+$/.test(b.device) || !b.signalId) return 'A binding is for one signal at one LRU.';
   if (target.kind === 'observer' && (!b.point || b.sample === undefined)) return `${target.name} records, so a binding needs to say where it records and how often.`;
   if (typeof b.sample === 'object' && !(Number.isFinite(b.sample.rateHz) && b.sample.rateHz > 0)) return 'A rate is a number above 0, in Hz.';
@@ -126,32 +127,51 @@ export function renameBindings(p: Project, renames: Renames) {
 
 export type Many = { project: Project; done: number; refused?: string };
 
-/** Each to another value, keeping its ID. One whose new value has a binding of its target is left as it is. */
-export function moveBindings(p: Project, moves: { id: string; to: { device: string; signalId: string; subscriptionId?: string } }[]): Many {
-  let project = p;
-  let done = 0;
-  let refused: string | undefined;
-  for (const { id, to: { device, signalId, subscriptionId } } of moves) {
-    const b = project.signalBindings?.find((x) => x.id === id);
-    if (b && project.signalBindings!.some((x) => x.id !== id && x.target === b.target && x.device === device && x.signalId === signalId && x.subscriptionId === subscriptionId)) {
-      refused = 'Another binding of this target is there already.';
-      continue;
-    }
-    const made = changeBinding(project, id, { device, signalId, subscriptionId });
-    if (made.refused !== undefined) refused = made.refused;
-    else { project = made.project; done += 1; }
-  }
-  return { project, done, ...(refused ? { refused } : {}) };
+/** What says where a binding belongs. */
+type At = Pick<SignalBinding, 'device' | 'signalId' | 'subscriptionId' | 'frameId' | 'port' | 'unassigned' | 'via'>;
+const atOf = ({ device, signalId, subscriptionId, frameId, port, unassigned, via }: At) => ({ device, signalId, subscriptionId, frameId, port, unassigned, via });
+/** Where a binding is, as one text for each target and place. One that says no path is where the design says it belongs. */
+function placeIn(p: Project, x: SignalBinding, to?: Omit<At, 'via'>): string {
+  const place = !to && x.frameId === undefined && !x.unassigned ? placeOf(p, x) : undefined;
+  const { frameId, port } = to ?? (place?.at === 'path' ? place.path : x);
+  const { device, signalId, subscriptionId } = to ?? x;
+  // Those that nobody has assigned do not stand in each other's way.
+  return JSON.stringify([x.target, device, signalId, subscriptionId ?? '', frameId ?? '', port ?? '', frameId === undefined && (to ?? x).unassigned ? x.id : '']);
 }
 
-/** The one takes the place of the other: each gets the value of the other. */
+/** Each to another path, keeping its ID. One whose new path has a binding of its target is left as it is. */
+export function moveBindings(p: Project, moves: { id: string; to: Omit<At, 'via'> }[]): Many {
+  if (p.integrationNewer !== undefined) return { project: p, done: 0, refused: NEWER };
+  const next = new Map((p.signalBindings ?? []).map((b) => [b.id, b]));
+  const places = new Map<string, string>();
+  for (const b of next.values()) places.set(placeIn(p, b), b.id);
+  let done = 0;
+  let refused: string | undefined;
+  for (const { id, to } of moves) {
+    const b = next.get(id);
+    if (!b) { refused = gone('signal binding'); continue; }
+    const there = placeIn(p, b, to);
+    const by = places.get(there);
+    if (by !== undefined && by !== id) { refused = 'Another binding of this target is there already.'; continue; }
+    const made = without({ ...(isObserver(p, b.target) ? OBSERVED : {}), ...b, ...atOf(to) });
+    const why = bindingProblem(p, made);
+    if (why) { refused = why; continue; }
+    const was = placeIn(p, b);
+    if (places.get(was) === id) places.delete(was);
+    places.set(there, id);
+    next.set(id, made);
+    done += 1;
+  }
+  return { project: done ? tidied({ ...p, signalBindings: [...next.values()] }) : p, done, ...(refused ? { refused } : {}) };
+}
+
+/** The one takes the place of the other: each gets the path of the other. */
 export function swapBindings(p: Project, id: string, other: string): Many {
   const [a, b] = [id, other].map((x) => p.signalBindings?.find((y) => y.id === x));
   if (!a || !b) return { project: p, done: 0, refused: gone('signal binding') };
-  const place = ({ device, signalId, subscriptionId }: SignalBinding) => ({ device, signalId, subscriptionId });
-  const first = changeBinding(p, a.id, place(b));
+  const first = changeBinding(p, a.id, atOf(b));
   if (first.refused !== undefined) return { project: p, done: 0, refused: first.refused };
-  const second = changeBinding(first.project, b.id, place(a));
+  const second = changeBinding(first.project, b.id, atOf(a));
   return second.refused !== undefined ? { project: p, done: 0, refused: second.refused } : { project: second.project, done: 2 };
 }
 
@@ -176,7 +196,7 @@ function targetProblem(p: Project, t: Target): string | undefined {
   const others = allTargets(p).filter((x) => x.id !== t.id);
   if (others.some((x) => x.key!.toLowerCase() === t.key!.toLowerCase())) return `Another target has the key ${t.key}.`;
   if (others.some((x) => x.name === t.name)) return `Another target is called ${t.name}.`;
-  if (t.kind === 'observer' && t.names !== 'target') return 'A target that records is one program, so a path is used once in it.';
+  if (t.kind === 'observer' && t.names !== 'target') return 'A target that records is one program, so a name is used once in it.';
   return undefined;
 }
 

@@ -7,6 +7,7 @@ import { runChecks } from '../src/webview/lib/checks';
 import { reviewDelete } from '../src/webview/lib/deleteLru';
 import { navigate } from '../src/webview/lib/router';
 import { applyCsv, mappingsToCsv } from '../src/webview/lib/softwareCsv';
+import { mappingFor } from '../src/webview/lib/sources';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -18,7 +19,9 @@ const Grab = () => { now = useProject(); return null; };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const gone = () => runChecks(now.project).findings.filter((f) => f.text.endsWith('is for a source that is gone.'));
 const of = (device: string, variable: string) => now.project.mappings.filter((m) => m.device === device && m.variable === variable);
-const section = () => screen.getByRole('region', { name: 'Variables without a source' });
+const section = () => screen.getByRole('region', { name: 'Set aside' });
+/** The button that removes a variable of FCC-3, by the name of its signal. */
+const removal = (variable: string) => { const m = of('FCC-3', variable)[0]; return `Remove: FCC-3 · ${now.project.signals.find((s) => s.id === m.signalId)!.name} · Flight software`; };
 const without = () => {
   act(() => navigate('devices', 'ADC-R'));
   render(<ProjectProvider initial={redundantExample()}><Grab /><Shell /></ProjectProvider>);
@@ -41,38 +44,42 @@ describe('variables whose source is gone', () => {
     fireEvent.click(screen.getAllByRole('link', { name: 'Open in Signal bindings: FCC-3' })[0]);
     expect(document.activeElement).toBe(section());
     expect(screen.getByRole('grid').compareDocumentPosition(section()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(section()).getAllByRole('button', { name: /^Clear: / })).toHaveLength(3);
-    // ADC-C brings all three, and each has a variable from it.
-    expect(within(section()).queryByRole('button', { name: /^Give to/ })).toBeNull();
+    expect(within(section()).getAllByRole('button', { name: /^Remove: FCC-3 / })).toHaveLength(3);
+    // ADC-C brings all three, and each has a variable from it, so none is offered to press but the swap.
+    expect(within(section()).queryByRole('button', { name: /^Use the one from/ })).toBeNull();
+    expect(within(section()).getByText('Another variable is in its place: air_1.cas_kt')).toBeTruthy();
 
-    // In the first column, which a narrow window shows without scrolling (#297).
-    for (const b of within(section()).getAllByRole('button', { name: /^Clear: / })) expect(b.closest('th, td')).toBe(b.closest('tr')!.firstElementChild);
-    press('Clear: air_2.cas_kt');
+    press(removal('air_2.cas_kt'));
     expect(of('FCC-3', 'air_2.cas_kt')).toEqual([]);
     expect(gone()).toHaveLength(5);
     press('Undo');
     expect(gone()).toHaveLength(6);
-    press('Clear: air_2.cas_kt');
+    press(removal('air_2.cas_kt'));
 
     // Without the variable from ADC-C, the signal can take the one that lost its source.
     const signal = now.project.signals.find((s) => s.id === before.signalId)!.name;
     act(() => void now.update((p) => ({ ...p, mappings: p.mappings.filter((m) => !(m.device === 'FCC-3' && m.signalId === before.signalId && m.variable !== 'air_2.valid')) })));
     const cell = () => screen.getByRole('cell', { name: (n) => n.startsWith(`Flight software for ${signal}`) });
     expect(cell().getAttribute('aria-label')).toMatch(/: not bound$/);
-    press('Give to ADC-C: air_2.valid');
+    press(/^Use the one from ADC-C.*: FCC-3 /);
     const after = of('FCC-3', 'air_2.valid')[0];
-    expect(after).toEqual({ ...before, subscriptionId: expect.not.stringMatching(before.subscriptionId!) });
+    // It has the path of the new source, and nothing of the old one.
+    expect(after).toEqual({ ...before, subscriptionId: expect.not.stringMatching(before.subscriptionId!), frameId: expect.not.stringMatching(before.frameId!), port: expect.any(String) });
+    expect(mappingFor(now.project, { device: 'FCC-3', signalId: after.signalId, subscriptionId: after.subscriptionId, frameId: after.frameId!, port: after.port })).toBe(after);
     expect(cell().getAttribute('aria-label')).toContain('air_2.valid');
     expect(gone()).toHaveLength(4);
     press('Undo');
     expect(of('FCC-3', 'air_2.valid')[0]).toEqual(before);
-    press('Give to ADC-C: air_2.valid');
+    press(/^Use the one from ADC-C.*: FCC-3 /);
 
-    press('Clear: air_2.baro_alt_ft');
-    expect(screen.queryByRole('region', { name: 'Variables without a source' })).toBeNull();
+    press(removal('air_2.baro_alt_ft'));
+    // Those of every LRU are in the one list.
+    expect(within(section()).queryByRole('button', { name: /^Remove: FCC-3 / })).toBeNull();
     act(() => navigate('software', 'FCC-4', { show: 'lost' }));
-    expect(within(section()).getAllByText('No source can take it.')).toHaveLength(3);
-    press('Clear all');
+    expect(document.activeElement).toBe(section());
+    expect(within(section()).getAllByRole('button', { name: /^Remove: FCC-4 / })).toHaveLength(3);
+    press('Remove all 3');
+    press('Remove 3');
     expect(gone()).toEqual([]);
   });
 
@@ -110,7 +117,7 @@ describe('variables whose source is gone', () => {
     act(() => navigate('software', 'ADC-L'));
     render(<ProjectProvider initial={stray}><Grab /><Shell /></ProjectProvider>);
     expect(within(section()).getByText('left_over')).toBeTruthy();
-    press('Clear: left_over');
+    press(/^Remove: ADC-L /);
     expect(of('ADC-L', 'left_over')).toEqual([]);
   });
 });

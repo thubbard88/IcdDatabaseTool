@@ -127,12 +127,12 @@ const portId = (d: Device, e: Endpoint) => (e.index === undefined ? undefined : 
 
 
 /** Whether a device may send a realization by this port. Its publisher can have named one, and then no other takes its place. */
-function sendsBy(p: Project, d: Device, e: Endpoint, r: Realization): boolean {
+export function sendsBy(p: Project, d: Device, e: Endpoint, r: Realization): boolean {
   const port = p.records && chosen(p.records).ports.get(r.id);
   return port === undefined || roleOf(p, r.messageId, d.id) !== 'P' || portId(d, e) === port;
 }
 /** Whether a device may receive a realization by this port: its input takes it there, and with paths named for it, only those count. */
-function takesBy(p: Project, d: Device, e: Endpoint, r: Realization): boolean {
+export function takesBy(p: Project, d: Device, e: Endpoint, r: Realization): boolean {
   if (!letsIn(p, r.messageId, d, e)) return false;
   const named = bindingsOf(p, r.messageId, d);
   return !named || named.some((b) => b.realizationId === r.id && b.port === portId(d, e));

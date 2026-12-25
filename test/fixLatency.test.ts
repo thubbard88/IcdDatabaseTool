@@ -124,7 +124,7 @@ describe('the limit', () => {
   it('that nothing can keep is explained by the part that is in the way, and never raised', () => {
     const x = options(two(20));
     expect(x.options).toEqual([]);
-    expect(x.constraint).toContain('The specified delay of [Calibrated Airspeed], 20 ms, and the transmission, 0.27 ms, take more than the limit of 20 ms.');
+    expect(x.constraint).toContain('The specified delay of [Calibrated Airspeed], 20 ms, and the Transmission Time, 0.27 ms, take more than the limit of 20 ms.');
     expect(x.constraint).toContain('TX would have to be ready sooner');
     expect(options(two(21)).constraint).toContain('take 21.3 ms by estimate, more than the limit of 21 ms');
     expect(options(two(22)).constraint).toContain('leaves 0.7 ms for RX-2');

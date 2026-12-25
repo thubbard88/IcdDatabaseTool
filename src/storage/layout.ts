@@ -3,7 +3,8 @@ import { RECORDS } from './instanceFiles';
 import { INTEGRATION } from './integrationFiles';
 import { PEOPLE_FILE } from './peopleFile';
 import { BASELINES, HISTORY } from './recordFiles';
-import { REMOVED } from './removedFiles';
+import { REMOVED, REMOVED_4 } from './removedFiles';
+import { SOFTWARE } from './softwareFiles';
 
 /**
  * Which file holds which part of a project. Everything that goes through the
@@ -113,14 +114,19 @@ const SPLIT: Layout = { format: 3, places: [...WORKING, ...committedPlaces(WORKI
 
 const GONE = ['messages.json', 'devices.json', 'realizations.json', 'routing.json'];
 const SHARED: Place[] = [...WORKING.filter((p) => !GONE.includes(p.file)).map((p) => (p.file === PROJECT_FILE ? { ...p, keys: p.keys.filter((k) => !REMOVED.keys.includes(k)) } : p)), { file: 'subsystems.json', keys: ['subsystems'] }, RECORDS];
-const INSTANCES: Layout = { format: 4, places: [...SHARED, ...committedPlaces(SHARED), REMOVED, HISTORY, BASELINES, INTEGRATION, PEOPLE] };
+const INSTANCES: Layout = { format: 4, places: [...SHARED, ...committedPlaces(SHARED), REMOVED_4, HISTORY, BASELINES, INTEGRATION, PEOPLE] };
+
+const EACH_LRU: Place[] = [...SHARED.filter((p) => !isFile(p) || p.file !== 'software.json'), SOFTWARE];
+const SOFTWARE_APART: Layout = { format: 5, places: [...EACH_LRU, ...committedPlaces(EACH_LRU), REMOVED, HISTORY, BASELINES, INTEGRATION, PEOPLE] };
 
 /** The form that is written. */
-export const LAYOUT = INSTANCES;
-/** Every form that is read, by its version. A folder is read in the form it has and written in the newest, however many lie between. */
-export const layoutOf = (version: number, newest: Layout = LAYOUT): Layout => (version >= newest.format ? newest : version >= INSTANCES.format ? INSTANCES : version >= SPLIT.format ? SPLIT : TOGETHER);
+export const LAYOUT = SOFTWARE_APART;
+/** Every form that is read, the latest first. */
+const FORMS = [SOFTWARE_APART, INSTANCES, SPLIT, TOGETHER];
+/** One of them, by its version. A folder is read in the form it has and written in the newest, however many lie between. */
+export const layoutOf = (version: number, newest: Layout = LAYOUT): Layout => (version >= newest.format ? newest : FORMS.find((x) => version >= x.format) ?? TOGETHER);
 /** All of them, to know every file that is or was the workbench's own. */
-export const allPlaces = (newest: Layout = LAYOUT): Place[] => [...newest.places, ...INSTANCES.places, ...SPLIT.places, ...TOGETHER.places];
+export const allPlaces = (newest: Layout = LAYOUT): Place[] => [newest, ...FORMS].flatMap((x) => x.places);
 
 /** Matches every file that can hold a part of a project, for the editor's watcher. */
 export function watchPattern(newest: Layout = LAYOUT): string {

@@ -1,0 +1,110 @@
+{
+  "sum": "8948d7c6ab5588e83a9f65ce8aa01071afec68bfe2f0cdb947667971a0c8a0dc",
+  "commit": {
+    "rev": "r120",
+    "id": "76d0851adeb2d7b9f2ba97cd",
+    "format": 4,
+    "parents": [
+      "692eeabbdedb00d6a1d9df8e"
+    ],
+    "message": "Second commit",
+    "author": "Test Engineer",
+    "date": "2026-12-02T09:00:00.000Z",
+    "changes": [
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0611",
+          "endToEndMs"
+        ],
+        "before": 40,
+        "after": 400
+      },
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0612",
+          "endToEndMs"
+        ],
+        "before": 40,
+        "after": 400
+      },
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0613",
+          "endToEndMs"
+        ],
+        "before": 80,
+        "after": 800
+      },
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0614",
+          "endToEndMs"
+        ],
+        "before": 400,
+        "after": 4000
+      },
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0615",
+          "endToEndMs"
+        ],
+        "before": 40,
+        "after": 400
+      },
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0616",
+          "endToEndMs"
+        ],
+        "before": 150,
+        "after": 1500
+      },
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0618",
+          "endToEndMs"
+        ],
+        "before": 400,
+        "after": 4000
+      },
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0670",
+          "endToEndMs"
+        ],
+        "before": 40,
+        "after": 400
+      },
+      {
+        "path": [
+          "signals",
+          "ICD-SIG-0671",
+          "endToEndMs"
+        ],
+        "before": 60,
+        "after": 600
+      },
+      {
+        "path": [
+          "subscriptions",
+          "ICD-SUB-0150-0003"
+        ],
+        "before": {
+          "id": "ICD-SUB-0150-0003",
+          "messageId": "ICD-MSG-0150",
+          "device": "ICD-DEV-0003"
+        },
+        "prev": "ICD-SUB-0150-0005"
+      }
+    ],
+    "design": "8f84fdc9de1dfeb45b2f45b01cf1636c6fd0f243d4a22a0b4836dd27e988ea88"
+  }
+}

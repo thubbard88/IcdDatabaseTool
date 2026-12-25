@@ -11,7 +11,6 @@ import { SignalEditor } from '../components/logical/SignalEditor';
 import { FastestChange } from '../components/logical/FastestChange';
 import { ValidityPanel } from '../components/logical/ValidityPanel';
 import { FramePlace } from '../components/frame/FramePlace';
-import { Hint } from '../components/Hint';
 import { RichText } from '../components/RichText';
 import { ChipGroup, Columns, Id, KeyValue, Lede, Page, Panel, Stat } from '../components/ui';
 import { FILES } from '../lib/files';
@@ -22,7 +21,7 @@ import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
 import { Go, navigate, select } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
-  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace, userOf, whyFound,
+  DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace, whyFound,
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
 } from '../lib/signalCatalogue';
 import { carriedBy } from '../lib/signalPlaces';
@@ -31,10 +30,11 @@ import { SignalSources } from '../components/SignalSources';
 import { useView } from '../lib/useView';
 import { shade } from '../lib/shade';
 import { useProject } from '../model/store';
-import { fillMappings, heldBack, missingMappings, suggestFor } from '../lib/suggestMappings';
+import { fillMappings, heldBack, missingMappings } from '../lib/suggestMappings';
 import { AnalogImplementation } from '../components/analog/AnalogImplementation';
 import { AnalogTerms } from '../components/analog/AnalogDelayDetail';
-import { DelayTable } from '../components/DelayTable';
+import { SignalBindings } from '../components/signals/SignalBindings';
+import { SignalDelay } from '../components/signals/SignalDelay';
 import { receiverDelays } from '../lib/endToEndDelay';
 import { analogOf, pathsOf, untimedOf } from '../lib/shared';
 import { hasDelay } from '../lib/endToEndDelay';
@@ -42,7 +42,7 @@ import { DelayOutcome } from '../components/timing/Status';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import { leaving } from '../lib/openEdits';
-import type { Project, Signal, SoftwareMapping } from '../model/types';
+import type { Signal } from '../model/types';
 import './signals/signals.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
 
@@ -247,7 +247,7 @@ function EndToEnd({ stages }: { stages: Stage[] }) {
         ))}
       </ol>
       <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-        Software variables and simulation signals are set per LRU, so two LRUs that handle this signal each have their own. Map them in the table below.
+        Software variables and simulation signals are set per LRU, so two LRUs that handle this signal each have their own. Signal bindings, below, links to where each is set.
       </p>
     </Panel>
   );
@@ -312,27 +312,6 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <EndToEnd stages={endToEnd(project, trace)} />
             {sources.length > 0 && <SignalSources signal={s} sources={sources} />}
             <Description signal={s} />
-            <SoftwareVariables trace={trace} />
-            {delays.length > 0 && (
-              <Panel title="End-to-end delay" note="Nominal / slowest, to each receiving LRU">
-                <DelayTable rows={delays} showSignal={false} />
-                <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Equations and assumptions are on the <Go to="timing" param={s.id}>Timing</Go> screen.</p>
-              </Panel>
-            )}
-            {analog.map((r) => (
-              <Panel key={`${r.channel.id}/${r.receiver}`} title={`Analog delay to ${r.receiver}`} note={`On ${r.item.bus.name}`}>
-                <AnalogTerms result={r} />
-              </Panel>
-            ))}
-            <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
-              {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then put that message on a bus.</p>}
-              {real.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
-            </Panel>
-            {examples.length > 0 && (
-              <Panel title="Example layouts" note="For illustration; not part of the design">
-                {examples.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
-              </Panel>
-            )}
             {s.enumValues && (
               <Panel title="Enum values">
                 <div className="scroll-x">
@@ -351,6 +330,29 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 </div>
               </Panel>
             )}
+            <Panel title="Where it is implemented" note={real.length ? `${plural(real.length, 'place')} on the physical layer` : undefined}>
+              {real.length === 0 && <p className="muted">This signal is not on any bus. Add it to a message, then put that message on a bus.</p>}
+              {real.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
+            </Panel>
+            {examples.length > 0 && (
+              <Panel title="Example layouts" note="For illustration; not part of the design">
+                {examples.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
+              </Panel>
+            )}
+            <SignalBindings trace={trace} />
+            {delays.length > 0 && (
+              <Panel title="End-to-end delay" note="To each receiving LRU">
+                <SignalDelay rows={delays} />
+              </Panel>
+            )}
+            {analog.map((r) => (
+              <Panel key={`${r.channel.id}/${r.receiver}`} title={`Analog delay to ${r.receiver}`} note={`On ${r.item.bus.name}`}>
+                <AnalogTerms result={r} />
+                <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
+                  The terms are entered on <Go to="analog" param={r.item.bus.name}>Analog I/O</Go>, the specified delay with the signal, and the sampling on <Go to="devices" param={r.receiver}>{r.receiver}</Go>. The sum is worked out.
+                </p>
+              </Panel>
+            ))}
           </>
         }
         aside={
@@ -396,133 +398,6 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
         }
       />
     </Page>
-  );
-}
-
-type MapField = 'variable' | 'type' | 'requirement' | 'simulation';
-const MAP_FIELDS: { key: MapField; label: string }[] = [
-  { key: 'variable', label: 'Software variable' }, { key: 'type', label: 'Type' },
-  { key: 'requirement', label: 'Requirement' }, { key: 'simulation', label: 'Simulation signal' },
-];
-
-/**
- * Every device that publishes or receives the signal, with the software
- * variable that realizes it and the simulation signal that stands in for it.
- * Variables can be mapped to the signal here, for all devices at once.
- */
-function SoftwareVariables({ trace }: { trace: SignalTrace }) {
-  const { update } = useProject();
-  const s = trace.signal;
-  type Draft = Record<string, Record<MapField, string>>;
-  /** An LRU that has the signal from several sources has a row, and a variable, for each. */
-  const rowOf = (x: Pick<SoftwareMapping, 'device' | 'subscriptionId'>) => JSON.stringify([x.device, x.subscriptionId ?? '']);
-  /** The row a stored mapping is shown in. One that names no source is in the row that has it. */
-  const shownIn = new Map(trace.software.flatMap((u) => (u.mapping ? [[u.mapping, rowOf(u)] as const] : [])));
-  const [draft, setDraft] = useState<Draft>();
-  useUnapplied('software', 'Software names', useChanged(draft));
-  /** What Suggest names did, until the boxes change again. */
-  const [said, setSaid] = useState('');
-  const edit = (next: Draft | undefined) => { setDraft(next); setSaid(''); };
-  const start = () =>
-    edit(Object.fromEntries(trace.software.map((u) => [rowOf(u), {
-      variable: u.mapping?.variable ?? '', type: u.mapping?.type ?? '', requirement: u.mapping?.requirement ?? '', simulation: u.mapping?.simulation ?? '',
-    }])));
-  /** The project as it would be with what is in the boxes. */
-  const withBoxes = (p: Project, boxes: Draft): Project => {
-    const others = p.mappings.filter((m) => !(m.signalId === s.id && (shownIn.get(m) ?? rowOf(m)) in boxes));
-    const mine = trace.software.flatMap((u): SoftwareMapping[] => {
-      const d = boxes[rowOf(u)];
-      if (!d) return [];
-      const v = { variable: d.variable.trim(), type: d.type.trim(), requirement: d.requirement.trim(), simulation: d.simulation.trim() };
-      if (!v.variable && !v.type && !v.requirement && !v.simulation) return [];
-      const { simulation, ...rest } = v;
-      return [{ device: u.device, signalId: s.id, ...rest, ...(simulation ? { simulation } : {}), ...(u.subscriptionId === undefined ? {} : { subscriptionId: u.subscriptionId }) }];
-    });
-    return { ...p, mappings: [...others, ...mine] };
-  };
-  const save = () => {
-    if (!draft) return;
-    update((p) => withBoxes(p, draft));
-    edit(undefined);
-  };
-  const { project } = useProject();
-  const suggest = () => {
-    if (!draft) return;
-    const next = { ...draft };
-    let filled = 0;
-    // Asked with the boxes as they are now, so that a name just typed is followed and one just cleared does not come back.
-    for (const g of suggestFor(withBoxes(project, draft), s.id)) {
-      const d = next[rowOf(g)];
-      if (!d) continue;
-      const empty = (['variable', 'type', 'simulation'] as const).filter((k) => !d[k].trim() && g[k]);
-      filled += empty.length;
-      next[rowOf(g)] = { ...d, ...Object.fromEntries(empty.map((k) => [k, g[k]])) };
-    }
-    setDraft(next);
-    setSaid(filled ? `Filled ${plural(filled, 'box', 'boxes')}. Not stored until you press Apply.`
-      : s.retiredBy ? 'Nothing filled. No names are suggested for a retired signal.' : 'Nothing to fill. Every box it can fill has text.');
-  };
-  const mapped = trace.software.filter((u) => u.mapping?.variable).length;
-  const cell = (value: string | undefined, missing: ReactNode) => (value ? <span className="mono">{value}</span> : missing);
-
-  return (
-    <Panel
-      title="Software variables"
-      note={trace.software.length ? `${mapped} of ${plural(trace.software.length, trace.software.some((u) => u.source !== undefined) ? 'row' : 'LRU')} mapped` : undefined}
-      actions={trace.software.length > 0 && !draft ? <button type="button" className="btn" onClick={start}>Map variables</button> : undefined}
-    >
-      {trace.software.length === 0 ? <p className="muted">No LRU publishes or receives this signal yet. Route its message to an LRU first.</p> : (
-        <div className="scroll-x">
-          <table className="t" style={{ minWidth: 820 }}>
-            <thead>
-              <tr>
-                <th scope="col" style={{ width: '12%' }}>LRU</th><th scope="col" style={{ width: '16%' }}>Role</th>
-                {MAP_FIELDS.map((f) => <th key={f.key} scope="col" style={{ width: '18%' }}>{f.label}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {trace.software.map((u) => (
-                <tr key={rowOf(u)}>
-                  <th scope="row"><Go to="devices" param={u.device}>{u.device}</Go>{u.source !== undefined && <div className="muted">from {u.source}</div>}</th>
-                  <td>{u.roles.join(', ')}<div className="muted">{(u.messages.length > 1 ? messageTexts(project, u.messages) : u.messages.map((m) => m.name)).join(', ')}</div></td>
-                  {draft ? MAP_FIELDS.map((f) => (
-                    <td key={f.key}>
-                      <input
-                        className="mono" style={{ width: '100%', padding: '4px 6px' }}
-                        aria-label={`${f.label} for ${s.name} in ${userOf(u)}`}
-                        value={draft[rowOf(u)]?.[f.key] ?? ''}
-                        onChange={(e) => edit({ ...draft, [rowOf(u)]: { ...draft[rowOf(u)], [f.key]: e.target.value } })}
-                      />
-                    </td>
-                  )) : (
-                    <>
-                      <td>
-                        <Go to="software" param={`${u.device}~${s.id}`} target={u.source === undefined ? undefined : { message: u.messages[0].id }} title={`Open ${u.device} signal bindings at ${s.name}`}>
-                          {u.mapping?.variable ? <span className="mono">{u.mapping.variable}</span> : 'Not mapped'}
-                        </Go>
-                      </td>
-                      <td>{cell(u.mapping?.type, <span className="muted">—</span>)}</td>
-                      <td>{cell(u.mapping?.requirement, <span className="muted">—</span>)}</td>
-                      <td>{cell(u.mapping?.simulation, <span className="warn">Not set</span>)}</td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {draft && (
-        <div className="row" style={{ marginTop: 12 }}>
-          <button type="button" className="btn primary" onClick={save}>Apply</button>
-          <button type="button" className="btn" onClick={() => edit(undefined)}>Cancel</button>
-          <span className="with-hint"><button type="button" className="btn" onClick={suggest}>Suggest names</button><Hint of={HINTS.suggestNames} /></span>
-          <span className="muted" style={{ fontSize: 13 }}>Suggest names fills empty boxes only. Clear every box in a row to unmap that LRU.</span>
-          <span role="status" className="secondary" style={{ fontSize: 13 }}>{said}</span>
-          {heldBack(project, [s.id]) && <span className="warn" style={{ fontSize: 13 }}>{heldBack(project, [s.id])}</span>}
-        </div>
-      )}
-    </Panel>
   );
 }
 

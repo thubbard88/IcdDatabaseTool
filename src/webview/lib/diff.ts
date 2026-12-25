@@ -8,13 +8,18 @@
  * by position. A list whose elements have no unique key, or which has been
  * reordered, is compared as one value. The order of the records of a design
  * says nothing, so those are compared one by one in any order.
+ *
+ * The key of a flight software variable is what it is for, its physical path
+ * included. One that only gets its path has another key then, and is one
+ * change all the same: at the key it has afterwards, with the whole record on
+ * both sides. See `pairsOf`.
  */
 
 export interface Change {
   path: string[];
   /** Absent when the value was added. */
   before?: unknown;
-  /** Absent when the value was removed. */
+  /** Absent when the value was removed. Of a variable that got its path, or lost it, both are the whole record, and the key in `path` is that of this one. */
   after?: unknown;
   /** For a list element added or removed: the key of the element before it, or '' for the first. */
   prev?: string;
@@ -31,8 +36,13 @@ export function keyOf(list: string, el: unknown): string | undefined {
     return parts.every((x) => typeof x === 'string' && x !== '') ? parts.join('|') : undefined;
   };
   switch (list) {
-    // One for each source, where a device receives the signal from several.
-    case 'mappings': return text('device', 'signalId', 'subscriptionId') ?? text('device', 'signalId');
+    // One for each source, where a device receives the signal from several, and for each physical path of it. Without a path
+    // it is the key from before there were any, which old commits, marks and releases go by.
+    case 'mappings': {
+      const value = text('device', 'signalId', 'subscriptionId') ?? text('device', 'signalId');
+      if (value === undefined || !text('frameId')) return value;
+      return [value, ...(text('subscriptionId') ? [] : ['']), el.frameId, ...(text('port') ? [el.port] : [])].join('|');
+    }
     case 'connectors': return text('dev', 'ref');
     case 'discreteLinks': return text('bus');
     // Two commits can have the same label. See lib/commits.ts, which combines histories.
@@ -45,6 +55,69 @@ export function keyOf(list: string, el: unknown): string | undefined {
     case 'receivers': return text('device');
     default: return text('id') ?? text('name');
   }
+}
+
+/** The parts of the key of a variable: `source`, `frame` and `port` are absent where it has none. */
+export function partsOfVariable(key: string): { device: string; signalId: string; source?: string; frame?: string; port?: string } {
+  const [device, signalId, source, frame, port] = key.split('|');
+  return { device, signalId, ...(source ? { source } : {}), ...(frame ? { frame } : {}), ...(port ? { port } : {}) };
+}
+
+/** What says which path a record is for. It is one value: nobody takes the frame from one place and the port from another. */
+export const PATH_FIELDS = ['subscriptionId', 'frameId', 'port', 'unassigned'] as const;
+const hasPath = (x: unknown) => isObj(x) && typeof x.frameId === 'string' && x.frameId !== '';
+/** Whether one of these is the other with a path: a variable for the same value, of which one says no path. An old one may not name its source either. */
+function isWithPath(bare: unknown, x: unknown): boolean {
+  return isObj(bare) && isObj(x) && !hasPath(bare) && hasPath(x) && bare.device === x.device && bare.signalId === x.signalId && (bare.subscriptionId === x.subscriptionId || bare.subscriptionId === undefined);
+}
+export const beyondPath = (x: object) => Object.fromEntries(Object.entries(x).filter(([k]) => !(PATH_FIELDS as readonly string[]).includes(k)));
+
+/**
+ * The variables that are one record in both lists though their keys differ, as one got its path between the two or lost
+ * it: the later key by the earlier one. Of several that it could be, it is the one that says the same otherwise, then
+ * one with the same name, then the first by its key. One that goes from a path to another is not among them.
+ */
+export function pairsOf(before: readonly unknown[], after: readonly unknown[]): Map<string, string> {
+  const by = (xs: readonly unknown[]) => new Map(xs.flatMap((x) => { const k = keyOf('mappings', x); return k === undefined ? [] : [[k, x] as const]; }));
+  const [a, b] = [by(before), by(after)];
+  const left = [...a].filter(([k]) => !b.has(k));
+  const came = left.length ? [...b].filter(([k]) => !a.has(k)) : [];
+  const out = new Map<string, string>();
+  if (!came.length) return out;
+  const places = new Map<string, typeof came>();
+  const value = (x: unknown) => JSON.stringify([(x as Obj).device, (x as Obj).signalId]);
+  for (const y of came) { const at = value(y[1]); const held = places.get(at); if (held) held.push(y); else places.set(at, [y]); }
+  const found = left.flatMap(([k, x]) => (places.get(value(x)) ?? []).filter(([, y]) => isWithPath(x, y) || isWithPath(y, x)).map(([to, y]) => {
+    const [p, q] = [x as Obj, y as Obj];
+    return { k, to, order: [p.subscriptionId === q.subscriptionId ? 0 : 1, same(beyondPath(p), beyondPath(q)) ? 0 : p.variable === q.variable ? 1 : 2] };
+  }));
+  found.sort((x, y) => x.order[0] - y.order[0] || x.order[1] - y.order[1] || (x.k < y.k ? -1 : x.k > y.k ? 1 : x.to < y.to ? -1 : 1));
+  const taken = new Set<string>();
+  for (const { k, to } of found) if (!out.has(k) && !taken.has(to)) { out.set(k, to); taken.add(to); }
+  return out;
+}
+
+/** The keys under which the record of a change stands: two for a variable that got its path. */
+const pathsOf = (c: Change): string[][] => {
+  const [list, own] = [c.path.at(-2), c.path.at(-1)];
+  const was = list === 'mappings' && c.before !== undefined && c.after !== undefined ? keyOf(list, c.before) : undefined;
+  return was === undefined || was === own ? [c.path] : [c.path, [...c.path.slice(0, -1), was]];
+};
+/** Whether two changes are about one value, or one about a part of the other's. */
+export const overlapping = (a: Change, b: Change): boolean => pathsOf(a).some((x) => pathsOf(b).some((y) => within(x, y) || within(y, x)));
+
+/**
+ * Where an element of a list is. For a value in a variable that has its path by now, the key without one finds it too, as
+ * long as that can be only one: a commit on another Git branch may have changed the variable before it had a path.
+ */
+function placeOf(list: string, xs: readonly unknown[], key: string, inside: boolean): number {
+  const at = xs.findIndex((x) => keyOf(list, x) === key);
+  if (at >= 0 || !inside || list !== 'mappings') return at;
+  const { device, signalId, source, frame } = partsOfVariable(key);
+  if (frame !== undefined) return -1;
+  const bare = { device, signalId, ...(source === undefined ? {} : { subscriptionId: source }) };
+  const all = xs.flatMap((x, i) => (isWithPath(bare, x) ? [i] : []));
+  return all.length === 1 ? all[0] : -1;
 }
 
 function keys(list: string, xs: unknown[]): string[] | undefined {
@@ -81,13 +154,18 @@ export function diff(before: unknown, after: unknown, path: string[] = []): Chan
     if (a && b && (a.length || b.length)) {
       const inA = new Set(a);
       const inB = new Map(b.map((k, j) => [k, j]));
+      // A variable that got its path is one change, at its new key.
+      const moved = list === 'mappings' && isRecords(path) ? pairsOf(before, after) : new Map<string, string>();
+      const arrived = new Set(moved.values());
       if (isRecords(path) || same(a.filter((k) => inB.has(k)), b.filter((k) => inA.has(k)))) {
         return [
           ...a.flatMap((k, i): Change[] => {
+            const to = moved.get(k);
+            if (to !== undefined) return [{ path: [...path, to], before: before[i], after: after[inB.get(to)!] }];
             const j = inB.get(k);
             return j === undefined ? [{ path: [...path, k], before: before[i], prev: a[i - 1] ?? '' }] : diff(before[i], after[j], [...path, k]);
           }),
-          ...b.flatMap((k, j): Change[] => (inA.has(k) ? [] : [{ path: [...path, k], after: after[j], prev: b[j - 1] ?? '' }])),
+          ...b.flatMap((k, j): Change[] => (inA.has(k) || arrived.has(k) ? [] : [{ path: [...path, k], after: after[j], prev: b[j - 1] ?? '' }])),
         ];
       }
     }
@@ -96,17 +174,19 @@ export function diff(before: unknown, after: unknown, path: string[] = []): Chan
   return [{ path, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) }];
 }
 
-function setAt(node: unknown, path: string[], value: unknown, prev: string | undefined, list: string): unknown {
+/** `was` is the key that the element had, where it is another. */
+function setAt(node: unknown, path: string[], value: unknown, prev: string | undefined, list: string, was?: string): unknown {
   const [head, ...rest] = path;
   if (Array.isArray(node)) {
-    const at = node.findIndex((x) => keyOf(list, x) === head);
+    const own = placeOf(list, node, head, rest.length > 0);
+    const at = own < 0 && was !== undefined && rest.length === 0 ? placeOf(list, node, was, false) : own;
     if (rest.length === 0) {
       if (value === undefined) return at < 0 ? node : node.filter((_, i) => i !== at);
       if (at >= 0) return node.map((x, i) => (i === at ? value : x));
       const after = prev === '' ? 0 : node.findIndex((x) => keyOf(list, x) === prev) + 1 || node.length;
       return [...node.slice(0, after), value, ...node.slice(after)];
     }
-    return at < 0 ? node : node.map((x, i) => (i === at ? setAt(x, rest, value, prev, head) : x));
+    return at < 0 ? node : node.map((x, i) => (i === at ? setAt(x, rest, value, prev, head, was) : x));
   }
   // The parent has gone: there is nowhere to put a value, and a removal is already done.
   if (!isObj(node)) return node;
@@ -115,7 +195,7 @@ function setAt(node: unknown, path: string[], value: unknown, prev: string | und
     const { [head]: _gone, ...left } = node;
     return left;
   }
-  return head in node ? { ...node, [head]: setAt(node[head], rest, value, prev, head) } : value === undefined ? node : { ...node, [head]: setAt({}, rest, value, prev, head) };
+  return head in node ? { ...node, [head]: setAt(node[head], rest, value, prev, head, was) } : value === undefined ? node : { ...node, [head]: setAt({}, rest, value, prev, head, was) };
 }
 
 /**
@@ -124,7 +204,7 @@ function setAt(node: unknown, path: string[], value: unknown, prev: string | und
  * `order`, the version the changes came from; otherwise after `prev`.
  */
 export const applyChanges = <T,>(target: T, changes: Change[], order?: unknown): T =>
-  changes.reduce<unknown>((t, c) => setAt(t, c.path, c.after, c.prev === undefined || order === undefined ? c.prev : placeAfter(t, order, c), ''), target) as T;
+  changes.reduce<unknown>((t, c) => setAt(t, c.path, c.after, c.prev === undefined || order === undefined ? c.prev : placeAfter(t, order, c), '', pathsOf(c)[1]?.at(-1)), target) as T;
 
 /** The key, among those in the target list, that comes closest before this element in the reference version. */
 function placeAfter(target: unknown, order: unknown, c: Change): string | undefined {
@@ -204,7 +284,7 @@ export const conflictId = (c: Conflict) => c.path.join('/');
 export function valueAt(node: unknown, path: string[], list = ''): unknown {
   if (path.length === 0) return node;
   const [head, ...rest] = path;
-  if (Array.isArray(node)) return valueAt(node.find((x) => keyOf(list, x) === head), rest, head);
+  if (Array.isArray(node)) return valueAt(node[placeOf(list, node, head, rest.length > 0)], rest, head);
   return isObj(node) ? valueAt(node[head], rest, head) : undefined;
 }
 
@@ -222,6 +302,67 @@ export function inOrderOf<T>(like: unknown, xs: T, list: string): T {
   return order.every((from, i) => from === i) ? xs : order.map((i) => (xs as unknown[])[i]) as T;
 }
 
+/** What says which value at which path a signal binding is for. It goes as one: half of it from each of two people is a place that nobody chose. */
+const PLACE_FIELDS = ['device', 'signalId', 'discreteId', ...PATH_FIELDS] as const;
+
+const withPathOf = (x: Obj, like: Obj): Obj => {
+  const next = { ...x };
+  for (const f of PATH_FIELDS) if (like[f] === undefined) delete next[f]; else next[f] = like[f];
+  return next;
+};
+const samePath = (a: Obj, b: Obj) => PATH_FIELDS.every((f) => same(a[f], b[f]));
+
+/**
+ * Makes ready for `merge` what one of two people, or both, gave a path to. Where that says nothing against what the other
+ * did, all three versions get the path, so that the rest is combined field by field. Otherwise it is one question about
+ * the whole record; and where the path is taken by another record of the other person, one about all of them.
+ */
+function settlePaths(versions: [unknown, unknown, unknown], given: string[][][]) {
+  let next = versions;
+  const units = given.map((u) => [...u]);
+  const asked: Conflict[] = [];
+  /** The changes that `asked` is about. */
+  const done: string[][] = [];
+  for (const list of [['mappings'], ['committed', 'mappings']]) {
+    const lists = next.map((x) => valueAt(x, list));
+    if (!lists.every(Array.isArray)) continue;
+    const [base, local, disk] = lists as Obj[][];
+    const [ours, theirs] = [pairsOf(base, local), pairsOf(base, disk)];
+    if (!ours.size && !theirs.size) continue;
+    const [was, own, other] = [base, local, disk].map((xs) => new Map(xs.map((x) => [keyOf('mappings', x)!, x])));
+    const instead = [base, local, disk].map(() => new Map<string, Obj>());
+    for (const k of new Set([...ours.keys(), ...theirs.keys()])) {
+      const [toOwn, toOther] = [ours.get(k) ?? k, theirs.get(k) ?? k];
+      const [b, l, d] = [was.get(k)!, own.get(toOwn), other.get(toOther)];
+      const paths = [...new Set([k, toOwn, toOther])].map((x) => [...list, x]);
+      const held = units.filter((u) => u.some((x) => paths.some((y) => same(x, y))));
+      const taken = toOwn !== toOther && (other.has(toOwn) || own.has(toOther));
+      if (held.length || taken) {
+        // One choice for all that has to do with these places.
+        for (const u of held) units.splice(units.indexOf(u), 1);
+        units.push([...new Map([...held.flat(), ...paths].map((x) => [x.join('/'), x])).values()]);
+        continue;
+      }
+      if (same(l, b) || same(d, b)) continue;
+      const like = l && d && (samePath(l, d) || samePath(d, b) ? l : samePath(l, b) ? d : undefined);
+      if (like) {
+        [b, l!, d!].forEach((x, i) => instead[i].set([k, toOwn, toOther][i], withPathOf(x, like)));
+        continue;
+      }
+      asked.push({ path: [...list, k], base: b, local: l, disk: d });
+      done.push(...paths);
+    }
+    if (instead[0].size) next = next.map((x, i) => applyChanges(x, [{ path: list, after: [base, local, disk][i].map((y) => instead[i].get(keyOf('mappings', y)!) ?? y) }])) as typeof next;
+  }
+  const bindings = next.map((x) => { const held = valueAt(x, ['signalBindings']); return new Map((Array.isArray(held) ? held as Obj[] : []).map((y) => [y.id as string, y])); });
+  for (const [id, b] of bindings[0]) {
+    const [l, d] = [bindings[1].get(id), bindings[2].get(id)];
+    const differ = (x: Obj, y: Obj) => PLACE_FIELDS.some((f) => !same(x[f], y[f]));
+    if (l && d && l !== b && d !== b && differ(l, b) && differ(d, b) && differ(l, d)) units.push(PLACE_FIELDS.map((f) => ['signalBindings', id, f]));
+  }
+  return { versions: next, units, asked, done };
+}
+
 /**
  * Combines two sets of edits to the same base. Edits to different values are
  * both kept. Where both sides changed the same value differently, `choose`
@@ -230,8 +371,10 @@ export function inOrderOf<T>(like: unknown, xs: T, list: string): T {
  * which knows that commit records are all kept. `whole` names values of which nobody can take half: where both sides
  * changed something in one, it is one conflict. Each of `units` is several values that are chosen together.
  */
-export function merge<T>(base: T, own: T, stored: T, choose: Record<string, 'local' | 'disk'> = {}, whole: string[][] = [], units: string[][][] = []): { merged: T; conflicts: Conflict[] } {
-  let [local, disk] = [own, stored];
+export function merge<T>(before: T, own: T, stored: T, choose: Record<string, 'local' | 'disk'> = {}, whole: string[][] = [], together: string[][][] = []): { merged: T; conflicts: Conflict[] } {
+  const { versions, units, asked, done } = settlePaths([before, own, stored], together);
+  const base = versions[0] as T;
+  let [local, disk] = versions.slice(1) as [T, T];
   let [mine, theirs] = [diff(base, local), diff(base, disk)];
   // Both changed one of these lists, and one of the two has it in another order: then it is compared by its elements.
   const moved = [...mine, ...theirs].map((c) => c.path).filter((p) => UNORDERED.has(p.at(-1)!) && p.length <= 2 && [mine, theirs].every((cs) => cs.some((c) => within(p, c.path))));
@@ -239,7 +382,7 @@ export function merge<T>(base: T, own: T, stored: T, choose: Record<string, 'loc
     [local, disk] = [local, disk].map((x) => applyChanges(x, moved.map((path) => ({ path, after: inOrderOf(valueAt(base, path), valueAt(x, path), path.at(-1)!) }))));
     [mine, theirs] = [diff(base, local), diff(base, disk)];
   }
-  const conflicts: Conflict[] = [];
+  const conflicts: Conflict[] = [...asked];
   const keep: Change[] = [];
   for (const u of units) {
     const parts = u.map((path) => ({ path, base: valueAt(base, path), local: valueAt(local, path), disk: valueAt(disk, path) })).filter((x) => !same(x.local, x.base) || !same(x.disk, x.base));
@@ -247,7 +390,7 @@ export function merge<T>(base: T, own: T, stored: T, choose: Record<string, 'loc
     if (first) conflicts.push({ ...first, also: parts.filter((x) => x !== first) });
   }
   for (const m of mine) {
-    if (units.some((u) => u.some((w) => within(w, m.path)))) continue;
+    if (done.some((w) => within(w, m.path)) || units.some((u) => u.some((w) => within(w, m.path)))) continue;
     const unit = whole.find((w) => within(w, m.path) && theirs.some((t) => within(w, t.path)));
     const hit = unit ? [{ path: unit }] : theirs.filter((t) => within(m.path, t.path) || within(t.path, m.path));
     if (hit.length === 0) {
@@ -259,6 +402,10 @@ export function merge<T>(base: T, own: T, stored: T, choose: Record<string, 'loc
     if (!same(c.local, c.disk) && !conflicts.some((x) => conflictId(x) === conflictId(c))) conflicts.push(c);
   }
   // Take the wider value whole where the local side was chosen.
-  const chosen = conflicts.filter((c) => choose[conflictId(c)] === 'local').flatMap((c) => [c, ...(c.also ?? [])]).map((c): Change => ({ path: c.path, ...(c.local === undefined ? {} : { after: c.local }) }));
+  const chosen = conflicts.filter((c) => choose[conflictId(c)] === 'local').flatMap((c) => [c, ...(c.also ?? [])]).map((c): Change => {
+    // The question about a variable that got its path is asked at the key it had, and the record stands at another.
+    const key = asked.includes(c) ? keyOf('mappings', c.local ?? c.disk) : undefined;
+    return { path: key === undefined ? c.path : [...c.path.slice(0, -1), key], ...(key === undefined || c.disk === undefined ? {} : { before: c.disk }), ...(c.local === undefined ? {} : { after: c.local }) };
+  });
   return { merged: applyChanges(disk, [...keep, ...chosen], local), conflicts };
 }

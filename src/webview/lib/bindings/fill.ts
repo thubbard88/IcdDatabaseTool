@@ -1,28 +1,65 @@
 import type { Project, SignalBinding, Target } from '../../model/types';
-import { bindingsOf, valueOf } from './bound';
+import { mappingFor } from '../sources';
+import { withVariables, type VariableWrite } from '../softwareCsv';
+import { bindingsAt, valueOf } from './bound';
 import type { Column } from './columns';
 import { allTargets } from './data';
 import { addBinding } from './edit';
 import { asideOf, bindingsInUse } from './follow';
+import { givenPortIds } from './fixPaths';
+import type { MappingField } from './ofSource';
+import { pathsOfValue, type SignalPath } from './paths';
 import { idOf, keyOf, valuesOf } from './resolve/values';
-import { valueRows, type ValueRow } from './rows';
+import { rowText, valueRows, type ValueRow } from './rows';
 
 /**
- * What copying from a like LRU and the suggestions share: which paths are taken where a path is used once, and how
- * several bindings are written in one edit. Nothing here overwrites what is there.
+ * What copying from a like LRU and the suggestions share: the paths of an LRU, which names are taken where one is used
+ * once, and how several bindings are written in one edit. Nothing here overwrites what is there, and every name that is
+ * written says its path.
  */
+
+/** One path of a value of an LRU. */
+export interface Spot {
+  /** The row of the value, as that of this path alone: its key and its flight software variable are those of the path. */
+  row: ValueRow;
+  on: SignalPath;
+  /** "CAN-A at CAN1", where the value has several paths and that has to be said. */
+  where?: string;
+  /** The signal, its source and, where needed, the path, in a sentence. */
+  text: string;
+}
+
+export function spotsOf(p: Project, device: string): Spot[] {
+  return valueRows(p, device).flatMap((row) => {
+    const paths = pathsOfValue(p, valueOf(p, row));
+    const said = paths.map((x) => `${x.bus}${x.portName ? ` at ${x.portName}` : ''}`);
+    return paths.map((on, i): Spot => {
+      const where = paths.length < 2 ? undefined : said.indexOf(said[i]) === said.lastIndexOf(said[i]) ? said[i] : `${said[i]} in ${on.frameId}`;
+      return { row: { ...row, key: on.key, mapping: mappingFor(p, on) }, on, ...(where ? { where } : {}), text: rowText(row) + (where ? ` by ${where}` : '') };
+    });
+  });
+}
 
 export interface Made {
   row: ValueRow;
+  /** The name. */
   path: string;
+  /** The path it is for. Without one it is the only one of the row. */
+  on?: SignalPath;
+  where?: string;
   type?: string;
   unit?: string;
   conversion?: SignalBinding['conversion'];
 }
 
-export const pathIn = (p: Project, c: Column, row: ValueRow): string => c.read(p, row, c.fields[0].key);
-/** Whether the target has something for the value already, which then stays as it is. */
-export const isBound = (p: Project, c: Column, row: ValueRow): boolean => !!pathIn(p, c, row) || !!c.bound(p, row);
+/** Whether the names of a column are in the design, as flight software variables. */
+export const inDesign = (c: Column): boolean => c.fields[0].key === 'variable' || c.fields[0].key === 'simulation';
+
+/** What the target calls a path. */
+export const nameAt = (p: Project, c: Column, on: SignalPath): string =>
+  (inDesign(c) ? mappingFor(p, on)?.[c.fields[0].key as MappingField] : bindingsAt(p, c.target, on)[0]?.path) ?? '';
+/** Whether the target has something for the path already, which then stays as it is. */
+export const isBound = (p: Project, c: Column, on: SignalPath): boolean => !!nameAt(p, c, on) || (!inDesign(c) && !!bindingsAt(p, c.target, on).length);
 
 /** Columns that can be filled: a recorder's binding also says where and how often it records, which is not made up here. */
 export const fillable = (p: Project, columns: Column[]): Column[] =>
@@ -52,6 +89,8 @@ export function pathUsers(p: Project, c: Column, device: string): Map<string, Us
       const of = rows.get(m.device) ?? rows.set(m.device, valueRows(p, m.device)).get(m.device)!;
       const roles = new Set(of.filter((r) => r.mapping === m).map((r) => r.role));
       const who = `${m.device}, ${p.signals.find((s) => s.id === m.signalId)?.name ?? m.signalId}`;
+      // One that says its path says whether it is received.
+      if (m.frameId !== undefined) { add(m[field]!, { who, writes: m.subscriptionId !== undefined, one: m }); continue; }
       if (roles.has('Sends') || !roles.size) add(m[field]!, { who, writes: false, one: m });
       if (roles.has('Receives')) add(m[field]!, { who, writes: true, one: m });
     }
@@ -72,32 +111,33 @@ export const takenPaths = (p: Project, c: Column, device: string): Map<string, s
   new Map([...pathUsers(p, c, device)].map(([path, users]) => [path, users[0].who]));
 
 /**
- * Each binding, into what is empty. One that cannot be written is left out, and given back: the design has one name for
- * what an LRU both sends and receives of a signal, so the second of the two finds it taken. The same project where none
- * can be written.
+ * Each binding, into the path that is empty. One that cannot be written is left out, and given back. The same project
+ * where none can be written.
  */
 export function written(p: Project, c: Column, made: Made[]): { project: Project; done: number; skipped: Made[] } {
   let project = p;
   let done = 0;
   const skipped: Made[] = [];
-  const ofDesign = c.fields[0].key === 'variable' || c.fields[0].key === 'simulation';
+  const variables: VariableWrite[] = [];
+  const taken = new Set<string>();
   for (const x of made) {
-    // The row as it is now: what was just written may be what it shows.
-    const row = ofDesign ? valueRows(project, x.row.device).find((r) => r.key === x.row.key) ?? x.row : x.row;
-    if (isBound(project, c, row)) { skipped.push(x); continue; }
-    if (ofDesign) {
-      const first = c.write(project, x.row, c.fields[0].key, x.path).project;
-      if (!first) continue;
-      project = first;
-      if (x.type && c.fields.some((f) => f.key === 'type') && !c.read(project, x.row, 'type')) project = c.write(project, x.row, 'type', x.type).project ?? project;
+    const paths = x.on ? [x.on] : pathsOfValue(p, valueOf(p, x.row));
+    const on = paths.length === 1 ? paths[0] : undefined;
+    if (!on || taken.has(on.key) || isBound(project, c, on)) { skipped.push(x); continue; }
+    if (inDesign(c)) {
+      const had = mappingFor(p, on);
+      const more = (f: 'type' | 'unit') => (x[f] && c.fields.some((y) => y.key === f) && !had?.[f] ? { [f]: x[f] } : {});
+      variables.push({ device: x.row.device, signalId: x.row.signal.id, path: on, had, change: { [c.fields[0].key]: x.path, ...more('type'), ...more('unit') } });
     } else {
-      if (bindingsOf(project, c.target, x.row).length) continue;
       const { type, unit, conversion } = x;
-      const r = addBinding(project, { target: c.target, ...valueOf(project, x.row), path: x.path, type, unit, ...(conversion ? { conversion: { ...conversion } } : {}) });
-      if (r.refused !== undefined) continue;
+      const at = { device: on.device, signalId: on.signalId, ...(on.subscriptionId === undefined ? {} : { subscriptionId: on.subscriptionId }), frameId: on.frameId, ...(on.port === undefined ? {} : { port: on.port }) };
+      const r = addBinding(project, { target: c.target, ...at, path: x.path, type, unit, ...(conversion ? { conversion: { ...conversion } } : {}) });
+      if (r.refused !== undefined) { skipped.push(x); continue; }
       project = r.project;
     }
+    taken.add(on.key);
     done += 1;
   }
-  return { project, done, skipped };
+  if (variables.length) project = withVariables(project, variables);
+  return { project: done ? givenPortIds(p, project) : p, done, skipped };
 }

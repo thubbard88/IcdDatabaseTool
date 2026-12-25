@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { RECORDS } from './instanceFiles';
 import type { Obj, RecordsPlace } from './layout';
 import { plainText } from './recordFiles';
+import { SOFTWARE } from './softwareFiles';
 
 /**
  * What was taken out of the project, so that its ID is never given out again
@@ -66,7 +67,8 @@ function together(files: Record<string, string>): Record<string, string> {
   return { ...Object.fromEntries(all.slice(take)), [nameOf(text)]: text };
 }
 
-export const REMOVED: RecordsPlace = {
+/** `kept` are the collections whose records have their mark in a file of their own. */
+const removedOf = (kept: readonly string[]): RecordsPlace => ({
   records: 'removed',
   keys: ['removedIds'],
   folders: [FOLDER],
@@ -79,7 +81,7 @@ export const REMOVED: RecordsPlace = {
   write(project, stored, marks) {
     const back = new Set(backAgain(project));
     const ids = Object.fromEntries(Object.entries((project.removedIds ?? {}) as Entries).filter(([id]) => !back.has(id)));
-    const isGone = (key: string) => RECORDS.marked.some((k) => key.startsWith(`${k}/`));
+    const isGone = (key: string) => kept.some((k) => key.startsWith(`${k}/`));
     const changed = Object.fromEntries(Object.entries(marks).filter(([k]) => isGone(k)));
     const files: Record<string, string> = {};
     const left: Group = { ids, changed };
@@ -114,4 +116,8 @@ export const REMOVED: RecordsPlace = {
       where: (_key, path) => { const id = Object.keys(all.ids).find((x) => path === x || path === `.${x}` || path.startsWith(`${x}.`)); return id ? `${from.get(id)} at ids.${id}` : `${FOLDER} at ${path}`; },
     };
   },
-};
+});
+
+/** Up to format 4 the software variables had their marks in people.json. */
+export const REMOVED_4 = removedOf(RECORDS.marked);
+export const REMOVED = removedOf([...RECORDS.marked, ...SOFTWARE.marked]);

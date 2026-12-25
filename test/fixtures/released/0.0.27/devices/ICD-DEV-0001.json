@@ -1,0 +1,26 @@
+{
+  "place": 1,
+  "device": {
+    "id": "ICD-DEV-0001",
+    "name": "ADC-1",
+    "title": "Air data computer",
+    "diagram": {
+      "x": 160,
+      "y": 216
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "CAN1",
+        "bus": "ICD-BUS-0001"
+      },
+      {
+        "id": "P2",
+        "name": "A429 TX3",
+        "bus": "ICD-BUS-0002",
+        "role": "Transmitter"
+      }
+    ],
+    "code": "ADC-1"
+  }
+}

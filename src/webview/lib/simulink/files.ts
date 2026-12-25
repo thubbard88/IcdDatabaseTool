@@ -1,12 +1,14 @@
 import type { Baseline, Project } from '../../model/types';
 import { GENERATOR } from '../baselines';
+import { leftOutText } from '../bindings/pathVariables';
 import { busIdent } from '../codegen';
 import { frameAddress } from '../frames';
 import { messagesAt, rolesOf } from '../lookup';
 import { withBusTypes } from '../protocols';
 import { carrierBuses, plural } from '../routing';
+import { ownUnit } from '../softwareUnit';
 import { messageText } from '../sources';
-import { collect, mappingsIn, type BusObject, type Element, type Part } from './collect';
+import { collect, mappingsIn, notMapped, type BusObject, type Element, type Part } from './collect';
 import { cells, numeral, quoted, refusedInMatlab, remark, vector } from './matlab';
 import { RUNTIME } from './runtime';
 
@@ -52,6 +54,11 @@ function script(p: Project, file: Omit<SimulinkFile, 'make'>, included: Part[], 
   const rawOf = (part: Part) => part.raw.filter((x) => !lru || !x.device || x.device === lru);
   const enums = new Map(included.flatMap((part) => part.enums.map((e) => [e.name, e] as const)));
   const what = `Simulink definitions of ${lru ? 'LRU' : 'bus'} ${file.of}`;
+  const named = included.flatMap((part) => mappingsIn(p, part, lru ? [lru] : part.roles.map((x) => x.device)).map((x) => ({ part, ...x })));
+  // Only where there is one: a file without such a variable stays as it was, to the byte.
+  const inOwnUnit = named.some(({ signal, m }) => ownUnit(signal, m) !== undefined);
+  // The same goes for paths that have variables of their own.
+  const byPath = named.some((x) => x.path);
   const head = [
     `function icd = ${file.name}(target, kind)`,
     `% ${file.name.toUpperCase()}  ${remark(what)}`,
@@ -105,8 +112,11 @@ function script(p: Project, file: Omit<SimulinkFile, 'make'>, included: Part[], 
     ]))),
     '',
     '% What the software of each LRU calls a signal.',
-    table('mappings', ['device', 'object', 'element', 'signal_id', 'variable', 'type', 'requirement', 'simulation'], included.flatMap((part) => mappingsIn(p, part, lru ? [lru] : part.roles.map((x) => x.device)).map(({ device, element: e, signal, m }) =>
-      [device, part.values!.name, e, signal.id, m.variable, m.type, m.requirement, m.simulation ?? ''].map(quoted)))),
+    ...(inOwnUnit ? ['% A variable with a unit here is in that unit and not in the one of the ICD: convert it. All others are in the unit of icd.signals.'] : []),
+    ...(byPath ? ['% A variable with a frame here is only for the signal as it comes in that frame, at that port. One without is for the signal however it comes.'] : []),
+    ...notMapped(p, included, lru).map((x) => remark(`% Not listed, ${{ none: 'no variable is stated for this path', aside: 'its path is gone', unassigned: 'not assigned to a path' }[x.why]}: ${x.device}, ${leftOutText(p, x)}`)),
+    table('mappings', ['device', 'object', 'element', 'signal_id', ...(byPath ? ['frame', 'port'] : []), 'variable', 'type', ...(inOwnUnit ? ['unit'] : []), 'requirement', 'simulation'], named.map(({ part, device, element: e, signal, m, path }) =>
+      [device, part.values!.name, e, signal.id, ...(byPath ? [path?.frameId ?? '', path?.port ?? ''] : []), m.variable, m.type, ...(inOwnUnit ? [ownUnit(signal, m) ?? ''] : []), m.requirement, m.simulation ?? ''].map(quoted))),
     '',
     'if nargin > 0',
     '    if nargin < 2',

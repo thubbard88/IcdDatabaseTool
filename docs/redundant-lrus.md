@@ -134,6 +134,7 @@ On the **LRUs** screen, open ADC-C and set its port CAN1 to **Not wired**. Nothi
 - For the LRU: "ADC-C publishes but is on no bus that carries this message."
 - For its frame on CAN-B: "ICD-PHY-0402 puts it on CAN-B, where ADC-C cannot transmit." and "ICD-PHY-0402 is sent through CAN1, which is not wired to its bus."
 - For each receiver: "FCC-2 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B." and "FCC-3 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B."
+- For FCC-2 and FCC-3, whose variables for what they had from ADC-C now have no path to be on: "3 names are not assigned to a path."
 
 FCC-2 has lost **Air data 2** and still has **Air data 1** from ADC-L. FCC-3 has lost **Air data 1** and still has **Air data 2** from ADC-R. FCC-1 and FCC-4 do not read ADC-C, so nothing is said about them.
 

@@ -1,0 +1,40 @@
+{
+  "place": 5,
+  "device": {
+    "id": "ICD-DEV-0002",
+    "name": "DCU",
+    "title": "Data concentrator",
+    "diagram": {
+      "x": 480,
+      "y": 488
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "CAN2",
+        "bus": "ICD-BUS-0001"
+      },
+      {
+        "id": "P2",
+        "name": "ETH1",
+        "bus": "ICD-BUS-0003"
+      },
+      {
+        "id": "P3",
+        "name": "SER1",
+        "bus": "ICD-BUS-0004"
+      },
+      {
+        "id": "P4",
+        "name": "AIN3",
+        "bus": "ICD-BUS-0006",
+        "role": "Receiver"
+      }
+    ],
+    "sampling": {
+      "rateHz": 200,
+      "method": "zoh"
+    },
+    "code": "DCU"
+  }
+}

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { recordsBehind } from '../src/storage/records';
 import { ConnectionPreview } from '../src/webview/components/bindings/ConnectionPreview';
 import { resolve } from '../src/webview/lib/bindings/resolve';
-import { valueRows } from '../src/webview/lib/bindings/rows';
+import { pathRows } from '../src/webview/lib/bindings/rows';
 import type { Project } from '../src/webview/model/types';
 import { ADL, airData, CAS, DESKTOP, FCCA, FCCB, reference } from './bindingsResolverFixture';
 
@@ -26,8 +26,8 @@ describe('the preview with a second publisher that is off', () => {
   const show = (device: string, off: string) => {
     const configuration = { id: 'ICD-CFG-9', name: 'Test', default: 'hardware', lrus: { [off]: 'off' } };
     const resolved = resolve(project, { configurations: [configuration] }, configuration.id);
-    const row = valueRows(project, device).find((x) => x.signal.id === CAS)!;
-    return render(<ConnectionPreview project={project} resolved={resolved} configuration={configuration} row={row} />);
+    const row = pathRows(project, device).find((x) => x.signal.id === CAS)!;
+    return render(<ConnectionPreview project={project} resolved={resolved} configuration={configuration} row={row} paths={[row]} onPath={() => {}} />);
   };
 
   it('shows the publisher that was taken', () => {
@@ -44,17 +44,17 @@ describe('the preview of a value', () => {
   const { project, data } = reference(twoFrames());
   const resolved = resolve(project, data, DESKTOP);
   const show = (device: string) => {
-    const row = valueRows(project, device).find((x) => x.signal.id === CAS)!;
-    return render(<ConnectionPreview project={project} resolved={resolved} configuration={data.configurations![0]} row={row} />);
+    const row = pathRows(project, device).find((x) => x.signal.id === CAS)!;
+    return render(<ConnectionPreview project={project} resolved={resolved} configuration={data.configurations![0]} row={row} paths={[row]} onPath={() => {}} />);
   };
 
-  it('has a path for each receiver of a frame that carries it, and none for the other frames of the message', () => {
+  it('has each receiver of the frame of its path, and none for the other frames of the message', () => {
     show('ADAHRS-L');
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['FCC-A · CAN-A · ICD-PHY-0001-F1', 'FCC-B · CAN-A · ICD-PHY-0001-F1']);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['FCC-A · CAN1', 'FCC-B · CAN1']);
   });
   it('has one path where one frame brings it', () => {
     show('FCC-A');
-    expect(screen.queryByText(/Path 1 of/)).toBeNull();
+    expect(screen.queryByText(/Receiver 1 of/)).toBeNull();
     expect(screen.getByText('CAN-A · ICD-PHY-0001-F1')).toBeTruthy();
   });
   it('is delivered, in the plan itself, by the frame of each value alone', () => {

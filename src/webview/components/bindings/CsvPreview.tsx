@@ -28,6 +28,7 @@ export function CsvPreview({ device, name, text, onDone }: { device: string; nam
         <b>{name}</b>: {changes.length ? `${count(rows, 'row')} would change something` : 'nothing would change'}
         {refused.length > 0 && `, ${count(refused.length, 'row')} cannot be applied`}. Nothing is changed yet.
       </p>
+      {read.note && <p>{read.note}</p>}
       {refused.length > 0 && (
         <div className="scroll-x bd-csv-list">
           <table className="t" aria-label="Rows that cannot be applied">
@@ -39,13 +40,14 @@ export function CsvPreview({ device, name, text, onDone }: { device: string; nam
       {changes.length > 0 && (
         <div className="scroll-x bd-csv-list">
           <table className="t" aria-label="Changes of the file">
-            <thead><tr><th scope="col">Row</th><th scope="col">LRU</th><th scope="col">Signal</th><th scope="col">Target</th><th scope="col">Change</th></tr></thead>
+            <thead><tr><th scope="col">Row</th><th scope="col">LRU</th><th scope="col">Signal</th><th scope="col">Path</th><th scope="col">Target</th><th scope="col">Change</th></tr></thead>
             <tbody>
               {changes.slice(0, SHOWN).map((c) => (
                 <tr key={`${c.row} ${c.target}`}>
                   <th scope="row">{c.row}</th>
                   <td>{c.lru}</td>
                   <td>{signalById(project, c.signalId)?.name ?? c.signalId}{c.source && <span className="muted"> from {c.source}</span>}</td>
+                  <td>{c.where}</td>
                   <td>{c.target}</td>
                   <td>{c.fields.map((f) => <div key={f.field}>{f.field}: <span className="mono">{f.was || 'empty'}</span> → <span className="mono">{f.now || 'empty'}</span></div>)}</td>
                 </tr>

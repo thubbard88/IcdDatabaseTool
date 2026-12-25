@@ -191,7 +191,7 @@ describe('shared records', () => {
   it('say of a variable under another source only what else is different', () => {
     const sub = keptDesign(p).subscriptions.find((x) => x.id === 'ICD-SUB-0202-0005')!;
     const q = edited(p, (d) => changeSource(d, sub.id, 'ICD-MSG-0203'), (d) => ({ design: { ...d, mappings: d.mappings.map((m) => (m.variable === 'air_2.valid' && m.device === sub.device ? { ...m, variable: 'air_r.valid' } : m)) }, problems: [], notes: [] }));
-    expect(text(pendingItems(q))).toEqual(['FCC-2: Air data 2 | source: ADC-C.AirData_Status -> ADC-R.AirData_Status', '[Air Data Valid] in FCC-2, from ADC-R | variable: air_2.valid -> air_r.valid']);
+    expect(text(pendingItems(q))).toEqual(['FCC-2: Air data 2 | source: ADC-C.AirData_Status -> ADC-R.AirData_Status', expect.stringMatching(/^\[Air Data Valid\] in FCC-2 \| variable: air_2\.valid -> air_r\.valid$/)]);
     // The variables are behind the line, so they are committed and discarded with it.
     expect(new Set(pendingItems(q).flatMap((i) => i.changes.map(changeId)))).toEqual(new Set(all(q)));
   });

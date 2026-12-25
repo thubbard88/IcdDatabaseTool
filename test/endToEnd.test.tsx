@@ -54,20 +54,14 @@ describe('end-to-end completeness', () => {
     expect(screen.getByRole('button', { name: /Completeness/ })).toBeTruthy();
   });
 
-  it('the signal page shows the chain and it completes as variables are mapped', () => {
+  it('the signal page shows the chain, and leads to Signal bindings for what is missing', () => {
     window.location.hash = '#/signals/ICD-SIG-0613';
     render(<App />);
     const panel = screen.getByRole('heading', { name: 'Completeness' }).closest('section')!;
     expect(within(panel).getByText('3 of 5 stages complete')).toBeTruthy();
     expect(within(panel).getByText('No software variable in FCC-B.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Map variables' }));
-    for (const d of ['ADC-1', 'FCC-A', 'FCC-B', 'EICAS']) {
-      fireEvent.change(screen.getByLabelText(`Software variable for [Mach] in ${d}`), { target: { value: `${d.toLowerCase()}.mach` } });
-      fireEvent.change(screen.getByLabelText(`Simulation signal for [Mach] in ${d}`), { target: { value: 'sim/adc1/mach' } });
-    }
-    fireEvent.click(within(screen.getByRole('heading', { name: 'Software variables' }).closest('section')!).getByRole('button', { name: 'Apply' }));
-    expect(within(panel).getAllByText('Complete')).toHaveLength(6);
-    expect(within(panel).queryByText('No software variable in FCC-B.')).toBeNull();
+    const links = within(panel).getAllByRole('link', { name: 'Open Signal bindings' });
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['#/software/ADC-1~ICD-SIG-0613', '#/software/ADC-1~ICD-SIG-0613']);
   });
 });
 

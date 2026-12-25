@@ -1,9 +1,11 @@
 import type { AnalogChannel, Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal, SoftwareMapping } from '../model/types';
+import { coverage, tellsPaths } from './coverage';
+import { pathsByMessage, type SignalPath } from './bindings/paths';
+import { variablesAt } from './bindings/pathVariables';
 import { channelsOf } from './analogPolicy';
 import type { AnalogPath } from './analogDelay';
 import { grouped, hasWords, number, text, wordsOf, type Group as Rows } from './catalogue';
 import { connectionsOf, pathsTo, receiversOf, sendersOf } from './connections';
-import { coverage } from './coverage';
 import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
 import { frameName, frameSignals, placeOf } from './frames';
@@ -89,10 +91,24 @@ export interface SoftwareUse {
   subscriptionId?: string;
   /** Who that source is. */
   source?: string;
+  /** The path, where the paths of the value have variables of their own. Only in `byPath`. */
+  path?: SignalPath;
 }
 
-/** "FCC-2", or "FCC-2 from ADC-C" where it has a variable for each source. */
-export const userOf = (u: Pick<SoftwareUse, 'device' | 'source'>) => (u.source === undefined ? u.device : `${u.device} from ${u.source}`);
+/** "CAN-A at CAN1" */
+export const byWords = (path: SignalPath) => `${path.bus}${path.portName ? ` at ${path.portName}` : ''}`;
+
+/** "FCC-2", or "FCC-2 from ADC-C" where it has a variable for each source, and "by CAN-A at CAN1" where each path has one. */
+export const userOf = (u: Pick<SoftwareUse, 'device' | 'source' | 'path'>) => (u.source === undefined ? u.device : `${u.device} from ${u.source}`) + (u.path ? ` by ${byWords(u.path)}` : '');
+
+/** A line for each path where the paths have variables of their own, as the requirements and the exports give them. */
+export function softwareByPath(p: Project, signalId: string, uses = softwareFor(p, signalId)): SoftwareUse[] {
+  if (!tellsPaths(p)) return uses;
+  return uses.flatMap((u) => {
+    const { each } = variablesAt(p, u.device, signalId, u.messages.map((m) => m.id));
+    return each ? each.map(({ path, mapping }) => ({ ...u, path, mapping })) : [u];
+  });
+}
 
 /**
  * Whether what a device does with a signal in a message it reads is apart: from another instance of the definition, which
@@ -123,7 +139,7 @@ export function softwareFor(p: Project, signalId: string): SoftwareUse[] {
 /** Who handles the signal as this message brings it, or as another instance of its definition does, and has no software variable for it. */
 export function withoutVariable(p: Project, messageId: string, signalId: string): SoftwareUse[] {
   const key = definitionKey(p, messageId);
-  return softwareFor(p, signalId).filter((u) => !u.mapping?.variable && u.messages.some((m) => definitionKey(p, m.id) === key) && deviceById(p, u.device));
+  return softwareByPath(p, signalId).filter((u) => !u.mapping?.variable && u.messages.some((m) => definitionKey(p, m.id) === key) && deviceById(p, u.device));
 }
 
 export interface SignalTrace {
@@ -132,14 +148,22 @@ export interface SignalTrace {
   messages: Message[];
   implementations: Implementation[];
   software: SoftwareUse[];
+  /** The same, with a line for each path that has a variable of its own. */
+  byPath: SoftwareUse[];
   problems: string[];
 }
 
-const endpoint = (p: Project, device: string, bus: string, signalId: string, messageId: string, port?: string): Endpoint => ({
+/** The variable of the signal where this transmission brings it: of each of its paths, or the one of the value. */
+function variableOn(p: Project, device: string, signalId: string, messageId: string, transmission: string): string | undefined {
+  const own = tellsPaths(p) ? pathsByMessage(p, device, signalId, messageId).filter((x) => x.transmission === transmission).map((x) => mappingFor(p, x)?.variable).filter(Boolean) : [];
+  return own.length ? [...new Set(own)].join(', ') : mappingFor(p, device, signalId, messageId)?.variable;
+}
+
+const endpoint = (p: Project, device: string, bus: string, signalId: string, messageId: string, transmission: string, port?: string): Endpoint => ({
   device,
   port: port ?? deviceById(p, device)?.ports.find((port) => port.bus === bus)?.name,
   connector: connectorFor(p, device, bus),
-  variable: mappingFor(p, device, signalId, messageId)?.variable,
+  variable: variableOn(p, device, signalId, messageId, transmission),
 });
 
 /** What the trace of every signal needs from the project as a whole. Worked out per signal, it made the catalogue take seconds at a few hundred signals. */
@@ -179,7 +203,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       const timing = channel ? analogOf(p).find((x) => x.channel === channel && !!x.governing && hasDelay(signal)) : pathOf(realization.id, signalId);
       // Until somebody can send it here, whoever publishes it still has to.
       const senders = realization.example ? [] : sendersOf(p, realization);
-      const publishers = (senders.length ? senders : publishersOf(p, message)).map((d) => endpoint(p, d, bus.name, signalId, message.id));
+      const publishers = (senders.length ? senders : publishersOf(p, message)).map((d) => endpoint(p, d, bus.name, signalId, message.id, realization.id));
       if (channel) {
         const ends = [channel.source, ...channel.receivers].filter((e) => e.kind === 'converter');
         const rates = [channel.source.kind === 'converter' ? channel.source.updateRateHz : undefined, ...channel.receivers.map((r) => (r.kind === 'converter' ? r.sampleRateHz : undefined))].filter((x) => x !== undefined);
@@ -188,7 +212,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
           message, ...source, realization, bus, channel, where: `channel ${channel.id}`, bits: ends.length ? Math.min(...ends.map((e) => e.converter?.bits ?? NaN)) || undefined : undefined, sentHz, ...(ends.length ? {} : { continuous: true }),
           rateOk: sentHz !== undefined && signal.rateHz !== undefined && !signal.onChange ? sentHz >= signal.rateHz : undefined,
           publishers,
-          receivers: receiversOn(p, message, bus.name).filter((d) => channel.receivers.some((r) => r.device === d)).map((d) => endpoint(p, d, bus.name, signalId, message.id)),
+          receivers: receiversOn(p, message, bus.name).filter((d) => channel.receivers.some((r) => r.device === d)).map((d) => endpoint(p, d, bus.name, signalId, message.id, realization.id)),
           timing,
         });
         continue;
@@ -200,7 +224,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
         sentHz: frame?.rateHz,
         rateOk: frame && signal.rateHz !== undefined && !signal.onChange ? frame.rateHz >= signal.rateHz : undefined,
         publishers,
-        receivers: realization.example ? [] : receiversOf(p, realization).map((d) => endpoint(p, d, bus.name, signalId, message.id, pathsTo(p, message.id, d).find((x) => x.realization === realization)?.to[0]?.name)),
+        receivers: realization.example ? [] : receiversOf(p, realization).map((d) => endpoint(p, d, bus.name, signalId, message.id, realization.id, pathsTo(p, message.id, d).find((x) => x.realization === realization)?.to[0]?.name)),
         timing,
       });
     }
@@ -209,6 +233,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
   const status: SignalStatus = signal.retiredBy ? 'Retired' : messages.length === 0 ? 'Unused' : 'Current';
   const problems: string[] = [];
   const software = softwareFor(p, signalId);
+  const byPath = softwareByPath(p, signalId, software);
   if (status === 'Current') {
     const real = implementations.filter((i) => !i.realization.example);
     if (real.length === 0) problems.push('Not on any bus yet.');
@@ -221,14 +246,14 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       else if (i.timing && !('periodMs' in i.timing) && i.timing.slow) problems.push(`O${on.slice(1)}: ${i.timing.slow}`);
       if (i.rateOk === false) problems.push(`${i.channel ? 'Converted' : 'Sent'} at ${i.sentHz} Hz ${on}, slower than the ${signal.rateHz} Hz it needs.`);
     }
-    for (const u of software) if (mapping.has(u.device) && !u.mapping) problems.push(`Not mapped to software in ${userOf(u)}.`);
+    for (const u of byPath) if (mapping.has(u.device) && !u.mapping) problems.push(`Not mapped to software in ${userOf(u)}.`);
     for (const m of messages) {
       if (!isShared(p, m.id)) continue;
       const lost = connectionsOf(p, m.id).routes.filter((r) => !r.paths.length).map((r) => r.receiver);
       if (lost.length) problems.push(`Not delivered to ${list(lost)} from ${sourceOf(p, m.id)}.`);
     }
   }
-  return { signal, status, messages, implementations, software, problems };
+  return { signal, status, messages, implementations, software, byPath, problems };
 }
 
 export function catalogueRows(p: Project): CatalogueRow[] {

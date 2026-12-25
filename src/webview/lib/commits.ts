@@ -7,7 +7,7 @@ import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, ke
 import type { StoredProject } from '../../storage/storedProject';
 import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
 import type { Design, Project, Revision } from '../model/types';
-import { applyChanges, conflictId, diff, inOrderOf, merge, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
+import { applyChanges, conflictId, diff, inOrderOf, merge, overlapping, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
 import { mended } from './instances/mend';
 import { inWords } from './changeWords';
 import { beside, leftBehind, releasedBeside, wrongTogether } from './instances/beside';
@@ -123,9 +123,6 @@ function inOneLine(history: Revision[]): boolean[] {
   });
   return reached.map((only, i) => only && i > beside);
 }
-
-/** Whether one path names the other's value, or a part of it. */
-const overlap = (a: string[], b: string[]) => a.slice(0, b.length).every((x, i) => x === b[i]);
 
 /** The forms that a record can be in: with names, by ID, and with the records of format 4. Each is undone and compared in its own. */
 type Form = 'names' | 'ids' | 'records';
@@ -255,7 +252,7 @@ export function rewindTo(p: Past, index: number): Rewind | undefined {
   const ofForm = again.filter(({ r }) => formOf(r) === formOf(target));
   for (const x of ofForm) {
     for (const c of x.r.changes!) {
-      const touch = ofForm.map((y) => ({ ...y, own: y.r.changes!.filter((o) => overlap(o.path, c.path)) })).filter((y) => y.own.length);
+      const touch = ofForm.map((y) => ({ ...y, own: y.r.changes!.filter((o) => overlapping(o, c)) })).filter((y) => y.own.length);
       if (!touch.some((y) => y.i < x.i && !madeOn(history, y.i, places).has(x.i))) continue;
       const key = JSON.stringify(c.path);
       const made = choices.get(key) ?? new Map<string, Change[]>();
@@ -333,7 +330,7 @@ export function* historySteps(p: Project): Generator<void, HistoryProblem[], voi
   };
   /** Commits on other Git branches that changed the same value, or a part of it. */
   const rivals = (i: number, c: Change) =>
-    history.flatMap((x, k) => (k === i || line[k] || below(i).has(k) || below(k).has(i) ? [] : (x.changes ?? []).filter((y) => overlap(c.path, y.path)).map((y) => ({ k, x, y }))));
+    history.flatMap((x, k) => (k === i || line[k] || below(i).has(k) || below(k).has(i) ? [] : (x.changes ?? []).filter((y) => overlapping(c, y)).map((y) => ({ k, x, y }))));
   let sums = SUMS_CHECKED;
   for (const [i, r] of history.entries()) {
     if (!r.changes) break;

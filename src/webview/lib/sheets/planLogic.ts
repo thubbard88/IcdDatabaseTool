@@ -5,6 +5,10 @@ import { diagramFor } from '../busEdit';
 import { addDefinition, editDefinition, publish, subscribe, unsubscribe, type RoleCellId } from '../designEdits';
 import { same } from '../diff';
 import { explicitMembership, subsystemId } from '../editMessage';
+import { subscriptionId } from '../instances/form';
+import { givenPortIds } from '../bindings/fixPaths';
+import { pathsOfLru, placeRecords, type SignalPath } from '../bindings/paths';
+import { NOT_ASSIGNED, notAssignedNote, onlyPath, pathForFile, type NoPath } from '../softwareCsv';
 import { changeProblems, fixedFor, fixedIn, formOf, replaceSignal, SPEC } from '../editSignal';
 import { bracketed, isNumeric, plainName } from '../newSignal';
 import { busByName, messageById, signalById } from '../lookup';
@@ -16,7 +20,7 @@ import { list } from '../routing';
 import { samplingMethods } from '../sampling';
 import { CARD_H, CARD_W } from '../topology';
 import { heldOf, heldSignals, heldText } from './held';
-import { columnOf } from './columns';
+import { columnOf, sheetOf } from './columns';
 import type { FileRow } from './mapping';
 import { idKey, type Planner, type Rec } from './planner';
 import { put } from './rows';
@@ -131,7 +135,8 @@ export function signals(pl: Planner) {
       const [min, max] = m ? [m[1], m[2]].map((x) => Number(x.replace('−', '-'))) : [];
       if (m && max > min) { next = { ...next, min, max }; r.details.push({ text: `Minimum ${min} and maximum ${max}, read from the range.` }); }
     }
-    if (!said('range') && (!was || was.range === undefined || was.range === rangeText(was))) { const text = rangeText(next); if (text !== undefined && text !== next.range) next = { ...next, range: text }; }
+    // One without a range in words gets one only where the file changes what that is made from: a file as it was exported changes nothing.
+    if (!said('range') && (!was || (was.range === undefined ? rangeText(next) !== rangeText(was) : was.range === rangeText(was)))) { const text = rangeText(next); if (text !== undefined && text !== next.range) next = { ...next, range: text }; }
     if (next.type !== was?.type && next.enumValues && next.type !== 'enum') { const { enumValues: _values, ...rest } = next; next = rest; }
 
     const spec = was ? SPEC.filter((k) => !same(was[k], next[k])) : [];
@@ -549,15 +554,19 @@ export function routing(pl: Planner) {
 
 export function software(pl: Planner) {
   if (!pl.has('software')) return;
-  const d = recordsBehind(pl.q);
+  const q = pl.q;
+  const d = recordsBehind(q);
   const subscription = new Map(d.subscriptions.map((s) => [`${s.messageId}|${s.device}`, s.id]));
-  const uid = new Map(pl.q.devices.map((x) => [x.id, x.uid ?? x.id]));
-  // One LRU can have several for one signal: a variable for each source.
-  const all = [...pl.q.mappings];
+  const uid = new Map(q.devices.map((x) => [x.id, x.uid ?? x.id]));
+  // One LRU can have several for one signal: a variable for each path.
+  const all = [...q.mappings];
   const at = new Map<string, number[]>();
   const place = (m: SoftwareMapping, i: number) => { const key = `${m.device}|${m.signalId}`; const so = at.get(key); if (so) so.push(i); else at.set(key, [i]); };
   all.forEach(place);
-  for (const r of pl.recs('software', (x) => { const [l, s] = [pl.text(x, 'lru'), pl.text(x, 'signalId') ?? pl.text(x, 'signal')]; return l && s ? `${plainName(l)}|${plainName(s)}|${pl.text(x, 'sourceId') ?? ''}` : undefined; })) {
+  const where = new Map(q.mappings.map((m, i) => [m, i]));
+  const onPaths = placeRecords(q, q.mappings).on;
+  let waiting = 0;
+  for (const r of pl.recs('software', (x) => { const [l, s] = [pl.text(x, 'lru'), pl.text(x, 'signalId') ?? pl.text(x, 'signal')]; return l && s ? `${plainName(l)}|${plainName(s)}|${pl.text(x, 'sourceId') ?? ''}|${pl.text(x, 'frameId') ?? ''}|${pl.text(x, 'port') ?? ''}` : undefined; })) {
     const shown = pl.nameIn(r);
     const [l, s] = [pl.find('lru', pl.text(r, 'lru') ?? ''), pl.pick(r, 'signal', 'signalId', 'signal') ?? { problem: 'It does not say which signal it is about.' }];
     if ('problem' in l) { pl.out(r, shown, l.problem); continue; }
@@ -565,36 +574,106 @@ export function software(pl: Planner) {
     const mine = (at.get(`${l.is}|${s.is}`) ?? []).map((i) => ({ i, m: all[i] }));
     const from = pl.text(r, 'sourceId');
     let source: string | undefined;
-    let old = from === undefined ? mine.find(({ m }) => m.subscriptionId === undefined) : mine.find(({ m }) => m.subscriptionId === from);
-    if (from === undefined && !old && mine.length) {
-      // A file that knows of no sources can still speak of the only one.
-      if (mine.length > 1) { pl.out(r, shown, `${l.is} has ${mine.length} variables for it, one for each source. Give the Source message ID.`); continue; }
-      [old] = mine;
-      source = old.m.subscriptionId;
-    } else if (from !== undefined) {
+    /** The LRU takes the signal from another now, and the variable stays with the one it was for. */
+    let stays = false;
+    if (from !== undefined) {
       // What is left of a source that is gone is written with the ID it had.
       const gone = from.startsWith('ICD-SUB-');
       const m = gone ? { is: from } : pl.find('message', from);
       if ('problem' in m) { pl.out(r, shown, m.problem); continue; }
       source = gone ? from : subscription.get(`${m.is}|${uid.get(l.is)}`);
       const instead = source === undefined && !gone ? pl.instead.get(`${m.is}|${uid.get(l.is)}`) : undefined;
-      // The row is of the time before the other source, and its variable went along. The file can have a row for the other source as well, which then says it.
+      // The row is of the time before the other source, and its variable stays with that. The file can have a row for the other source as well, which then says it.
       if (instead !== undefined) {
-        source = subscription.get(`${instead}|${uid.get(l.is)}`);
+        source = subscriptionId(m.is, uid.get(l.is)!);
+        stays = true;
         const now = pl.sender(instead).replace(', from ', '') || instead;
         if (pl.all('software').some((x) => x !== r && pl.text(x, 'sourceId') === instead && plainName(pl.text(x, 'lru') ?? '') === plainName(l.is) && (pl.text(x, 'signalId') === s.is || plainName(pl.text(x, 'signal') ?? '') === plainName(pl.text(r, 'signal') ?? '')))) { pl.out(r, shown, `${l.is} takes it from ${now} now, and the file has a row for that.`); continue; }
-        r.details.push({ text: `${l.is} takes it from ${now} now, and the variable goes along.` });
+        r.details.push({ text: `${l.is} takes it from ${now} now. The variable stays with the source it was for, and is set aside.` });
       }
       if (source === undefined) { pl.out(r, shown, `${l.is} does not receive ${from}, so it cannot be the source of a variable.`); continue; }
-      old = mine.find((x) => x.m.subscriptionId === source) ?? mine.find((x) => x.m.subscriptionId === undefined && x.m.variable === pl.text(r, 'variable'));
     }
+
+    let frame = pl.text(r, 'frameId');
+    const port = pl.text(r, 'port');
+    const marked = frame === NOT_ASSIGNED;
+    // A frame or channel that the file made gets the ID it has in the project.
+    if (frame !== undefined && !marked) for (const ref of ['frame', 'channel'] as const) { const found = pl.find(ref, frame); if ('is' in found) { frame = found.is; break; } }
+    const values = pathsOfLru(q, l.is).filter((x) => x.value.signal.id === s.is && (from === undefined || x.value.subscription === source));
+    const ofSource = (m: SoftwareMapping) => from === undefined || m.subscriptionId === source;
+    /** Whether the row has nothing to say that the record does not. */
+    const says = (m: SoftwareMapping) => (['variable', 'type', 'unit', 'requirement', 'simulation'] as const).every((k) => { const x = pl.text(r, k); return x === undefined || x === m[k]; });
+    let old: (typeof mine)[number] | undefined;
+    let path: SignalPath | undefined;
+    /** A name that is on no path, and stays as it is. */
+    let waits: string | undefined;
+    /** Where a name is that goes on no path of the design. */
+    let noPath: NoPath | undefined;
+    const sameSource = (m: SoftwareMapping) => (from === undefined ? m.subscriptionId === undefined : m.subscriptionId === source);
+    if (marked) {
+      const open = mine.filter(({ m }) => m.frameId === undefined && sameSource(m));
+      old = open.find((x) => x.m.unassigned) ?? open[0];
+      if (old?.m.unassigned) waits = 'is not assigned';
+      else noPath = { unassigned: true };
+    } else if (frame !== undefined) {
+      const paths = values.flatMap((x) => x.paths);
+      const fit = paths.filter((x) => x.frameId === frame && (port === undefined || x.port === port || x.portName === port));
+      if (fit.length > 1) { pl.out(r, shown, `Several paths of it are in the frame ${frame}. Say which: ${fit.map(pathForFile).join(' or ')}.`); continue; }
+      [path] = fit;
+      if (path) {
+        const had = onPaths.get(path.key)?.[0];
+        old = had && { i: where.get(had)!, m: all[where.get(had)!] };
+      } else {
+        old = mine.find(({ m }) => m.frameId === frame && m.port === port && ofSource(m));
+        if (old) waits = 'is set aside';
+        // A name whose path is gone, as the sheet of another copy of the project has it.
+        else if (!stays && /^ICD-PHY-\d+-[FA]\d+$/.test(frame) && (source === undefined) === (port === undefined)) {
+          noPath = { frameId: frame, ...(port === undefined ? {} : { port }) };
+          r.details.push({ text: `${l.is} has no path in ${frame}${port ? ` at ${port}` : ''}, so the variable is set aside.` });
+        } else if (!stays) { pl.out(r, shown, `${l.is} has no path of it in the frame ${frame}${port ? ` at the port ${port}` : ''}.${paths.length ? ` Its paths: ${paths.map(pathForFile).join(' or ')}.` : ''}`); continue; }
+      }
+    } else {
+      const bare = mine.filter(({ m }) => m.frameId === undefined && sameSource(m));
+      if (bare.length === 1 && says(bare[0].m)) { [old] = bare; waits = 'is not assigned'; }
+      else if (stays) old = mine.find((x) => x.m.subscriptionId === source) ?? mine.find((x) => x.m.subscriptionId === undefined && x.m.frameId === undefined && x.m.variable === pl.text(r, 'variable'));
+      else {
+        const found = onlyPath(q, values);
+        if (found.path) {
+          path = found.path;
+          const had = onPaths.get(path.key)?.[0];
+          old = had ? { i: where.get(had)!, m: all[where.get(had)!] } : undefined;
+        } else {
+          if (from === undefined && !bare.length && mine.length > 1 && new Set(mine.map((x) => x.m.subscriptionId)).size === mine.length) { pl.out(r, shown, `${l.is} has ${mine.length} variables for it, one for each source. Give the Source message ID.`); continue; }
+          if (bare.length === 1) { [old] = bare; waits = 'is not assigned'; }
+          else if (!found.choices.length && !q.mappings.some((m) => m.device === l.is && m.signalId === s.is)) {
+            noPath = { unassigned: true };
+            waiting++;
+            r.details.push({ text: 'No frame carries it there, so the variable is taken as not assigned.' });
+          } else {
+            pl.out(r, shown, found.choices.length
+              ? `${l.is} has several paths for it, and the row does not say which: ${found.choices.join(' or ')}. Give the Frame ID and the Port.`
+              : `${l.is} has no path for it: no frame carries it there.`);
+            continue;
+          }
+        }
+      }
+    }
+
     const f = pl.fill(r, old?.m, old?.m ?? ({ device: l.is, signalId: s.is, variable: '', type: '', requirement: '' } as SoftwareMapping));
     for (const k of ['variable', 'type', 'requirement'] as const) f.next[k] ??= '';
-    const moved = source !== old?.m.subscriptionId;
+    if (waits && f.changed) { pl.out(r, shown, `Its variable ${waits}, and a file leaves it as it is. Assign, move or remove it on Signal bindings.`); continue; }
+    const moved = stays && source !== old?.m.subscriptionId;
     if (moved) f.next = { ...f.next, subscriptionId: source };
+    else if (noPath) f.next = { ...f.next, ...(source === undefined ? {} : { subscriptionId: source }), ...noPath };
+    // A record that changes, and a new one, says its path.
+    else if (path && (!old || f.changed)) {
+      const { unassigned: _, ...rest } = f.next;
+      f.next = { ...rest, ...(path.subscriptionId === undefined ? {} : { subscriptionId: path.subscriptionId }), frameId: path.frameId, ...(path.port === undefined ? {} : { port: path.port }) };
+    }
     if (old && moved) r.details.push({ text: `It is for ${pl.text(r, 'source') ?? from} from now on.` });
-    if (!pl.close(r, old?.m, { ...f, changed: f.changed || moved }, from === undefined ? shown : `${shown} from ${pl.text(r, 'source') ?? from}`)) continue;
+    if (!pl.close(r, old?.m, { ...f, changed: f.changed || moved || !!(old && noPath) }, from === undefined ? shown : `${shown} from ${pl.text(r, 'source') ?? from}`)) continue;
     if (old) all[old.i] = f.next; else { all.push(f.next); place(f.next, all.length - 1); }
   }
-  pl.q = { ...pl.q, mappings: all };
+  if (waiting) pl.notes.push({ what: 'Names that are not assigned', place: sheetOf('software').name, text: notAssignedNote(waiting) });
+  pl.q = givenPortIds(q, { ...pl.q, mappings: all });
 }

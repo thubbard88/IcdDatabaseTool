@@ -1,7 +1,9 @@
 import type { Message, Project, Realization, SoftwareMapping } from '../model/types';
 import type { Records } from './instances/types';
 import { deviceById, mappingOf, messageById, messagesAt, roleOf } from './lookup';
+import { pathKey, pathsByMessage, placeOf, placeRecords, type PathAt } from './bindings/paths';
 import { once } from './once';
+import { beyondPath, same } from './diff';
 import { list, publishersOf } from './routing';
 
 /**
@@ -119,10 +121,10 @@ export function messageTexts(p: Project, messages: Message[]): string[] {
   return [...together.values()].map((all) => (all.length === 1 ? messageText(p, all[0]) : `${all[0].name} from ${list(all.map((m) => sourceOf(p, m.id) ?? 'nobody'))}`));
 }
 
-/** Every mapping of a device and signal, once one names its source. */
+/** Every mapping of a device and signal, once one names its source or its path. */
 const bySource = once((all: SoftwareMapping[]) => {
   const out = new Map<string, SoftwareMapping[]>();
-  if (all.some((m) => m.subscriptionId)) for (const m of all) { const key = pair(m.signalId, m.device); const same = out.get(key); if (same) same.push(m); else out.set(key, [m]); }
+  if (all.some((m) => m.subscriptionId || m.frameId !== undefined || m.unassigned)) for (const m of all) { const key = pair(m.signalId, m.device); const same = out.get(key); if (same) same.push(m); else out.set(key, [m]); }
   return out;
 });
 
@@ -136,7 +138,7 @@ export function openVariables(p: Project, device: string): OpenVariable[] {
   const several = severalSources(p, device);
   if (!several.size) return [];
   const all = messagesAt(p, device);
-  return p.mappings.filter((m) => m.device === device && !m.subscriptionId).flatMap((mapping) => {
+  return p.mappings.filter((m) => m.device === device && !m.subscriptionId && m.frameId === undefined && !m.unassigned).flatMap((mapping) => {
     const holding = all.filter((m) => m.signalIds.includes(mapping.signalId));
     if (holding.some((m) => roleOf(p, m.id, device) === 'P')) return [];
     const read = holding.filter((m) => several.has(m.id) && holding.some((x) => x !== m && definitionKey(p, x.id) === definitionKey(p, m.id)));
@@ -145,23 +147,37 @@ export function openVariables(p: Project, device: string): OpenVariable[] {
     return sources.length ? [{ mapping, sources }] : [];
   });
 }
-/** The variables as those of one source. */
+/** The variables as those of one source. One that had a path, or was to be given one, gets the one path there, or is left for a person to assign. */
 export const givenSource = (p: Project, device: string, of: OpenVariable[], messageId: string): Project => {
   const subscriptionId = subscriptionOf(p, messageId, device);
-  return { ...p, mappings: p.mappings.map((m) => (of.some((x) => x.mapping === m) ? { ...m, subscriptionId } : m)) };
+  const given = (m: SoftwareMapping): SoftwareMapping => {
+    const { frameId, port: _port, unassigned, ...rest } = m;
+    if (frameId === undefined && !unassigned) return { ...m, subscriptionId };
+    const [path, ...more] = pathsByMessage(p, device, m.signalId, messageId);
+    return { ...rest, subscriptionId, ...(path && !more.length ? { frameId: path.frameId, port: path.port } : { unassigned: true as const }) };
+  };
+  return { ...p, mappings: p.mappings.map((m) => (of.some((x) => x.mapping === m) ? given(m) : m)) };
 };
 
 /**
- * The variables of a device that none of its tables shows: the source they are for is gone, or it no longer gets their
- * signal at all. With each, the sources it receives that signal from now, and has no variable for.
+ * The variables of a device that none of its tables shows: the source or the path they are for is gone, it no longer gets
+ * their signal at all, or nobody has said which path they are for. With each, the sources it receives that signal from
+ * now, and has no variable for. Of the paths there are to choose from, `variablesAside` of bindings/follow.ts has all.
  */
 export function lostVariables(p: Project, device: string): OpenVariable[] {
   const all = messagesAt(p, device).filter((m) => roleOf(p, m.id, device) !== '');
   const uid = idOf(p, device);
   const held = new Set(p.records?.subscriptions.filter((s) => s.device === uid).map((s) => s.id));
+  const lost = (m: SoftwareMapping) => m.unassigned || (m.frameId !== undefined && placeOf(p, m).at !== 'path');
+  const free = (m: SoftwareMapping, x: Message) => {
+    if (mappingFor(p, device, m.signalId, x.id)) return false;
+    if (m.frameId === undefined && !m.unassigned) return true;
+    const paths = pathsByMessage(p, device, m.signalId, x.id);
+    return paths.length === 1 && !mappingFor(p, paths[0]);
+  };
   return p.mappings
-    .filter((m) => m.device === device && (m.subscriptionId ? !held.has(m.subscriptionId) : !all.some((x) => x.signalIds.includes(m.signalId))))
-    .map((mapping) => ({ mapping, sources: all.filter((x) => roleOf(p, x.id, device) === 'S' && x.signalIds.includes(mapping.signalId) && !mappingFor(p, device, mapping.signalId, x.id)) }));
+    .filter((m) => m.device === device && (lost(m) || (m.subscriptionId ? !held.has(m.subscriptionId) : !all.some((x) => x.signalIds.includes(m.signalId)))))
+    .map((mapping) => ({ mapping, sources: all.filter((x) => roleOf(p, x.id, device) === 'S' && x.signalIds.includes(mapping.signalId) && free(mapping, x)) }));
 }
 
 /**
@@ -177,19 +193,43 @@ function takesUnnamed(p: Project, device: string, signalId: string, messageId: s
     && (roleOf(p, m.id, device) === 'P' || (subscriptionOf(p, m.id, device) ?? '') < own));
 }
 
-/** The software a device maps a signal to, as this message brings it. Messages of different definitions that hold one signal share its variable. */
-export function mappingFor(p: Project, device: string, signalId: string, messageId: string): SoftwareMapping | undefined {
+/**
+ * Whether a variable that says neither source nor path can be for the value that a message brings: one that is sent, or one
+ * that is received and has no variable that names its source.
+ */
+export function takesOpen(p: Project, device: string, signalId: string, messageId: string): boolean {
+  const subscription = roleOf(p, messageId, device) === 'P' ? undefined : subscriptionOf(p, messageId, device);
+  if (subscription !== undefined && bySource(p.mappings).get(pair(signalId, device))?.some((m) => m.subscriptionId === subscription)) return false;
+  return !isShared(p, messageId) || takesUnnamed(p, device, signalId, messageId);
+}
+
+/**
+ * The flight software variable of one path, and never that of another.
+ *
+ * Without a path it is that of the value which a message brings: one that says no path, as in a project from before, or
+ * the one that every path of the value has. Where the paths have different ones, or some have none, there is no answer.
+ * Nor is there for one that is marked `unassigned`. Who shows or writes a name for a path asks by the path.
+ */
+export function mappingFor(p: Project, path: PathAt): SoftwareMapping | undefined;
+export function mappingFor(p: Project, device: string, signalId: string, messageId: string): SoftwareMapping | undefined;
+export function mappingFor(p: Project, at: string | PathAt, signalId = '', messageId = ''): SoftwareMapping | undefined {
+  if (typeof at !== 'string') {
+    const here = placeRecords(p, p.mappings).on.get(pathKey({ ...at, device: idOf(p, at.device) }));
+    return here?.find((m) => m.frameId !== undefined) ?? here?.[0];
+  }
   const all = bySource(p.mappings);
-  const shared = isShared(p, messageId);
   // Asked for every signal of every LRU, so a project with nothing to tell apart is done here.
-  if (!all.size && !shared) return mappingOf(p, device, signalId);
-  const named = all.get(pair(signalId, device));
-  if (!named) return !shared || takesUnnamed(p, device, signalId, messageId) ? mappingOf(p, device, signalId) : undefined;
-  const subscription = subscriptionOf(p, messageId, device);
-  const exact = subscription === undefined ? undefined : named.find((m) => m.subscriptionId === subscription);
-  if (exact) return exact;
-  const open = named.find((m) => !m.subscriptionId);
-  if (shared) return takesUnnamed(p, device, signalId, messageId) ? open : undefined;
-  // It shares that of another definition. One for a source that is gone is for nobody, and not for whoever is left.
-  return open ?? named.find((m) => { const other = knownOf(p)?.messageOf.get(m.subscriptionId!); return other !== undefined && isShared(p, other); });
+  if (!all.size && !isShared(p, messageId)) return mappingOf(p, at, signalId);
+  const mine = all.size ? all.get(pair(signalId, at)) ?? [] : [mappingOf(p, at, signalId)].filter((m) => m !== undefined);
+  if (!mine.length) return undefined;
+  const sent = roleOf(p, messageId, at) === 'P';
+  const subscription = sent ? undefined : subscriptionOf(p, messageId, at);
+  const own = mine.filter((m) => m.subscriptionId === subscription && (sent || subscription !== undefined));
+  const withPath = own.filter((m) => m.frameId !== undefined);
+  if (withPath.length) {
+    const each = pathsByMessage(p, at, signalId, messageId).map((x) => withPath.find((m) => m.frameId === x.frameId && m.port === x.port));
+    if (each.some(Boolean)) return each.every((m) => m && same(beyondPath(m), beyondPath(each[0]!))) ? each[0] : undefined;
+  }
+  const bare = (m: SoftwareMapping) => m.frameId === undefined && !m.unassigned;
+  return own.find(bare) ?? (takesOpen(p, at, signalId, messageId) ? mine.find((m) => bare(m) && !m.subscriptionId) : undefined);
 }

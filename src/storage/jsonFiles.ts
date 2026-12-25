@@ -43,6 +43,7 @@ export const FILES: Record<string, string[]> = Object.fromEntries(LAYOUT.places.
  * 2: devices have a permanent ID, and everything refers to devices and buses by ID and no longer by name.
  * 3: a file for each commit and each release, and the committed design split like the working files. The records are as in 2.
  * 4: what a message is stands once, in a definition, and each LRU that sends it has an instance. A file for each of these records and for each device.
+ * 5: a file of flight software variables for each LRU, and a variable can state a unit of its own, its physical path, or that it has none. A version that does not know the unit would take the variable to be in the ICD unit, and one that does not know paths would take two variables for one.
  */
 export const FORMAT = LAYOUT.format;
 const FORMAT_KEY = 'formatVersion';
@@ -55,23 +56,46 @@ const write = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
 /** Whether a file, by its path from the data folder with "/" in it, is or was one of the workbench's own. Nothing else is ever read, written or removed. */
 export function isOwn(name: string, layout: Layout = LAYOUT): boolean {
-  return allPlaces(layout).some((p) => holds(p, name));
+  let own = owners.get(layout);
+  if (!own) {
+    const places = allPlaces(layout);
+    // The forms have most places in common, and this is asked of every file.
+    const same = (a: Place, b: Place) => !isFile(a) && !isFile(b) && a.owns === b.owns && prefixOf(a) === prefixOf(b) && (isFolder(a) ? a.folder : '') === (isFolder(b) ? b.folder : '');
+    const different = places.filter((p, i) => !isFile(p) && places.findIndex((x) => same(x, p)) === i);
+    owners.set(layout, own = { files: new Set(places.filter(isFile).map((p) => p.file)), places: different });
+  }
+  return own.files.has(name) || own.places.some((p) => holds(p, name));
 }
+const owners = new WeakMap<Layout, { files: ReadonlySet<string>; places: Place[] }>();
 /** The name of a file within a place of records, or undefined when it is not of that place. */
 const within = (p: RecordsPlace & Place, name: string) => { const at = prefixOf(p); return name.startsWith(at) && p.owns(name.slice(at.length)) ? name.slice(at.length) : undefined; };
 const holds = (p: Place, name: string) => (isRecords(p) ? within(p, name) !== undefined : isFolder(p) ? name.startsWith(`${p.folder}/`) && p.owns(name.slice(p.folder.length + 1)) : p.file === name);
 /** Of these files, those of one place of records, by their names within it. */
-const heldBy = (p: RecordsPlace & Place, files: FileSet): FileSet => Object.fromEntries(Object.entries(files).flatMap(([name, text]) => { const own = within(p, name); return own === undefined ? [] : [[own, text]]; }));
+function heldBy(p: RecordsPlace & Place, files: FileSet): FileSet {
+  const out: FileSet = {};
+  for (const name of Object.keys(files)) { const own = within(p, name); if (own !== undefined) out[own] = files[name]; }
+  return out;
+}
+/** The same for all of these places, which takes one look at each file. `rest` are the files of none of them. */
+function sorted(places: readonly Place[], files: FileSet): { of: Map<Place, FileSet>; rest: string[] } {
+  const rest: string[] = [];
+  const out = new Map<Place, FileSet>(places.filter(isRecords).map((p) => [p, {}]));
+  const [own, committed] = [false, true].map((x) => [...out].filter(([p]) => !!p.committed === x) as [RecordsPlace & Place, FileSet][]);
+  for (const name of Object.keys(files)) {
+    const found = (name.startsWith('committed/') ? committed : own).some(([p, held]) => { const at = within(p, name); if (at !== undefined) held[at] = files[name]; return at !== undefined; });
+    if (!found) rest.push(name);
+  }
+  return { of: out, rest };
+}
 /** The files of a place that are read: of one in a newer form, only those that say so. */
-function readBy(p: RecordsPlace & Place, files: FileSet): string[] {
-  const held = heldBy(p, files);
+function readBy(p: RecordsPlace & Place, held: FileSet): string[] {
   return p.frozen?.(held) ?? Object.keys(held);
 }
 /** Files that are neither read, checked nor rewritten, as they are in a newer form than is known here. */
 const frozenIn = (files: FileSet, layout: Layout): Set<string> => new Set(layout.places.flatMap((p) => {
-  if (!isRecords(p)) return [];
+  if (!isRecords(p) || !p.frozen) return [];
   const held = heldBy(p, files);
-  const read = p.frozen?.(held);
+  const read = p.frozen(held);
   return read ? Object.keys(held).filter((n) => !read.includes(n)).map((n) => prefixOf(p) + n) : [];
 }));
 
@@ -92,9 +116,10 @@ export function toFiles(given: StoredProject | Project, layout: Layout = LAYOUT,
   // A record in a file of its own has its mark there.
   let marks = (project.lastChanged ?? {}) as Obj;
   const inFiles = new Set<string>(layout.places.flatMap((p) => (isRecords(p) ? p.marked : [])));
+  const { of } = sorted(layout.places, stored);
   for (const p of layout.places) {
     if (!isRecords(p)) continue;
-    const made = p.write(p.committed ? committed : project, heldBy(p, stored), p.committed ? {} : marks);
+    const made = p.write(p.committed ? committed : project, of.get(p)!, p.committed ? {} : marks);
     for (const [name, text] of Object.entries(made.files)) out[prefixOf(p) + name] = text;
     if (!p.committed) marks = made.marks;
   }
@@ -160,15 +185,24 @@ function layoutFor(files: FileSet, newest: Layout): Layout {
 /** What the files hold beside the values known here, by file name. */
 export type Extras = Record<string, Obj>;
 
-/** `values` are those of the files, where they have been read already. */
-export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: ReadonlyMap<string, unknown> = new Map()): Extras {
+/** `values` are those of the files, where they have been read already. `had` are other files, of which this is known: one with the same text holds the same. */
+export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: ReadonlyMap<string, unknown> = new Map(), had?: { files: FileSet; extras: Extras }): Extras {
+  if (had?.files === files) return had.extras;
   const out: Extras = {};
-  const { places } = layoutFor(files, newest);
+  const { places, format } = layoutFor(files, newest);
+  // Which values are known in a file depends on the form.
+  const same = had && layoutFor(had.files, newest).format === format ? had : undefined;
+  const { of } = sorted(places, files);
   for (const p of places) {
     if (!isRecords(p)) continue;
-    if (p.frozen?.(heldBy(p, files))) continue;
-    for (const name of Object.keys(heldBy(p, files))) {
+    const held = of.get(p)!;
+    if (p.frozen?.(held)) continue;
+    for (const name of Object.keys(held)) {
       const whole = prefixOf(p) + name;
+      if (same && same.files[whole] === files[whole]) {
+        if (same.extras[whole]) out[whole] = same.extras[whole];
+        continue;
+      }
       const more = beside(p, name, values.get(whole) ?? parse(whole, files[whole]));
       if (Object.keys(more).length) out[whole] = more;
     }
@@ -184,7 +218,11 @@ export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: Readon
 }
 
 /** What a file of a record holds beside the record and what the workbench says of it. */
-const beside = (p: RecordsPlace, name: string, value: unknown): Obj => (isObj(value) ? Object.fromEntries(Object.entries(value).filter(([k]) => !p.known(name).includes(k))) : {});
+function beside(p: RecordsPlace, name: string, value: unknown): Obj {
+  if (!isObj(value)) return {};
+  const known = p.known(name);
+  return Object.fromEntries(Object.keys(value).filter((k) => !known.includes(k)).map((k) => [k, value[k]]));
+}
 
 const isJson = (text: string) => {
   try {
@@ -210,9 +248,10 @@ const content = (value: unknown) => { const { sum: _sum, ...rest } = value as Ob
  * keeps its text, down to the layout, the line ends and the byte order mark.
  * `extras` stand in for files that are not there any more. A file of the
  * workbench that is stored and not among those given is one to remove.
+ * `there` is what `extrasOf` says of the stored files, where that is known.
  */
-export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Extras = {}, layout: Layout = LAYOUT): FileSet {
-  const kept = { ...(stored ? extrasOf(stored, layout) : extras) };
+export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Extras = {}, layout: Layout = LAYOUT, there?: Extras): FileSet {
+  const kept = { ...(stored ? there ?? extrasOf(stored, layout) : extras) };
   // Of a file that this form no longer has. project.json holds what belongs to the whole project.
   for (const [name, more] of Object.entries(kept)) {
     if (name in own) continue;
@@ -223,9 +262,8 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
   const frozen = stored ? frozenIn(stored, layout) : new Set<string>();
   return Object.fromEntries(Object.entries(own).map(([name, text]): [string, string] => {
     const old = stored?.[name];
-    if (old !== undefined && frozen.has(name)) return [name, old];
+    if (old !== undefined && (frozen.has(name) || (!kept[name] && plainText(old) === text))) return [name, old];
     const own = recordsOf(name, layout);
-    if (old !== undefined && !kept[name] && plainText(old) === text) return [name, old];
     if (own && old !== undefined && fixedAs(name, old, layout) && own.p.same(own.name, old, text)) return [name, old];
     const more = kept[name] ?? {};
     const has = Object.keys(more).length > 0;
@@ -270,16 +308,21 @@ export function fixedProblem(stored: FileSet, target: FileSet, layout: Layout = 
 
 const list = (names: string[]) => (names.length > 6 ? `${names.slice(0, 6).join(', ')} and ${names.length - 6} more` : names.join(', '));
 
-/** Files of two forms next to each other, as when Git combined a branch from before a change of form with one from after. */
-function assertOneForm(files: FileSet, layout: Layout, newest: Layout): void {
-  const others = Object.keys(files).filter((name) => isOwn(name, newest) && !layout.places.some((p) => holds(p, name)));
+/** Save is off without an edit, so there has to be one, even one that is taken back. */
+const CONVERT_BY_EDIT = 'change any value and change it back, such as the description of a signal, and press Save';
+
+/** `rest` are the files that no place of records has. Files of two forms next to each other, as when Git combined a branch from before a change of form with one from after. */
+function assertOneForm(rest: string[], layout: Layout, newest: Layout): void {
+  const others = rest.filter((name) => isOwn(name, newest) && !layout.places.some((p) => holds(p, name)));
   if (!others.length) return;
   if (others.includes(CHANGES_FILE)) {
-    throw new ProjectFileError(`${CHANGES_FILE} is from before each commit had a file of its own, and it is next to files from after that. This comes from a Git merge of a branch that was not converted yet, and it may hold commits that are in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version and save it, then merge again.`);
+    throw new ProjectFileError(`${CHANGES_FILE} is from before each commit had a file of its own, and it is next to files from after that. This comes from a Git merge of a branch that was not converted yet, and it may hold commits that are in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version, ${CONVERT_BY_EDIT}, then merge again.`);
   }
-  const older = layoutOf(layout.format - 1, newest);
-  if (layout.format > older.format && others.every((name) => older.places.some((p) => holds(p, name)))) {
-    throw new ProjectFileError(`${list(others)} ${others.length === 1 ? 'is' : 'are'} from format ${older.format} of the folder, next to files in format ${layout.format}. This comes from a Git merge of a branch that was not converted yet, and what it changed is in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version and save it, then merge again.`);
+  // The latest form that has them all: a branch can be from before several changes of form.
+  const before = Array.from({ length: Math.max(0, layout.format - 2) }, (_, i) => layoutOf(layout.format - 1 - i, newest));
+  const older = before.find((x) => x.format < layout.format && others.every((name) => x.places.some((p) => holds(p, name))));
+  if (older) {
+    throw new ProjectFileError(`${list(others)} ${others.length === 1 ? 'is' : 'are'} from format ${older.format} of the folder, next to files in format ${layout.format}. This comes from a Git merge of a branch that was not converted yet, and what it changed is in no other file. Undo the merge (git merge --abort, or git reset --hard to the commit before it), open the older branch with this version, ${CONVERT_BY_EDIT}, then merge again.`);
   }
   throw new ProjectFileError(`${PROJECT_FILE} says that the folder is in format ${layout.format}, but ${list(others)} ${others.length === 1 ? 'is' : 'are'} from a later one. Take ${PROJECT_FILE} from the later version too, then open the folder again.`);
 }
@@ -287,15 +330,29 @@ function assertOneForm(files: FileSet, layout: Layout, newest: Layout): void {
 /** What the files hold, and what the user should know about how it was read. */
 export interface ReadFiles { project: StoredProject; warnings: string[]; values: ReadonlyMap<string, unknown> }
 
+/** A file that was parsed before all of them were there. `laid`: its text is as the workbench lays it out. */
+export interface Early { text: string; value: unknown; laid: boolean }
+/** Does with one file what `readFiles` begins with, while others are still being read. Undefined when something is wrong with it, which `readFiles` then says. */
+export function early(name: string, text: string): Early | undefined {
+  try {
+    const value = parse(name, text);
+    return { text, value, laid: isLaid(name, plainText(text), value) };
+  } catch {
+    return undefined;
+  }
+}
+/** Only a text that is not laid out as the workbench does it can have a key twice, and only that is worth the time to look. */
+const isLaid = (name: string, plain: string, value: unknown) => name === PEOPLE_FILE || plain.startsWith('{\n  "sum": ') || write(value) === plain;
+
 /**
  * Reads a project from its files: parse, then the checks that every backend
  * shares. Throws ProjectFileError naming the file and field when the result
- * would not be safe to show.
+ * would not be safe to show. `parsed` is what `early` gave.
  */
-export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
+export function readFiles(files: FileSet, newest: Layout = LAYOUT, parsed: ReadonlyMap<string, Early> = new Map()): ReadFiles {
   // A file Git left half merged cannot be read at all, not even for its format.
   const frozen = frozenIn(files, newest);
-  const halfway = Object.keys(files).filter((name) => name !== PEOPLE_FILE && isOwn(name, newest) && !frozen.has(name) && unmerged(files[name])).sort((a, b) => Number(a.includes('/')) - Number(b.includes('/')));
+  const halfway = Object.keys(files).filter((name) => name !== PEOPLE_FILE && unmerged(files[name]) && isOwn(name, newest) && !frozen.has(name)).sort((a, b) => Number(a.includes('/')) - Number(b.includes('/')));
   if (halfway.length) {
     const hint = halfway.includes(CHANGES_FILE) ? ` In ${CHANGES_FILE} keep every commit record, each one whole.`
       : halfway.some((n) => n.startsWith('committed/')) ? ' A file in "committed" holds the design as last committed: settle it the same way as the file of that name beside the folder.' : '';
@@ -303,14 +360,16 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
   }
   // Before the rest: files in a newer form may fail every other check, and that is not what is wrong with them.
   const layout = layoutFor(files, newest);
-  assertOneForm(files, layout, newest);
+  const { of, rest } = sorted(layout.places, files);
+  assertOneForm(rest, layout, newest);
 
   const values = new Map<string, unknown>();
   const valueOf = (name: string): unknown => {
     if (values.has(name)) return values.get(name);
-    const value = parse(name, files[name]);
-    // Only a text that is not laid out as the workbench does it can have a key twice, and only that is worth the time to look.
-    if (name !== PEOPLE_FILE && !plainText(files[name]).startsWith('{\n  "sum": ') && write(value) !== plainText(files[name])) {
+    const before = parsed.get(name);
+    const had = before?.text === files[name] ? before : undefined;
+    const value = had ? had.value : parse(name, files[name]);
+    if (!(had ? had.laid : isLaid(name, plainText(files[name]), value))) {
       const twice = doubledKey(files[name]);
       if (twice) throw new ProjectFileError(`${name} has "${twice.key}" twice in one place, the second time on line ${twice.line}. A Git merge can put two versions of one thing, or two things, together like that. Keep what is right, then open the folder again.`);
     }
@@ -326,7 +385,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
   for (const p of layout.places) {
     const into = p.committed ? committed : raw;
     if (isRecords(p)) {
-      const held = readBy(p, files).sort().map((name): Held => { const whole = prefixOf(p) + name; return { name, text: files[whole], value: valueOf(whole) }; });
+      const held = readBy(p, of.get(p)!).sort().map((name): Held => { const whole = prefixOf(p) + name; return { name, text: files[whole], value: valueOf(whole) }; });
       try {
         const got = p.read(held);
         Object.assign(into, got.design);
@@ -379,7 +438,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
   }
 
   // A save leaves out the note of a record that is there, so this comes from a merge: one removed it, and the other changed it.
-  const back = layout.places.includes(REMOVED) ? backAgain(raw) : [];
+  const back = layout.places.some((p) => isRecords(p) && p.records === REMOVED.records) ? backAgain(raw) : [];
   if (back.length) {
     warnings.push(`${list(back)} ${back.length === 1 ? 'was removed, and is' : 'were removed, and are'} in the project all the same. This comes from a Git merge in which one side removed what the other changed. Remove ${back.length === 1 ? 'it' : 'them'} again if that is what you want. Otherwise the next save keeps ${back.length === 1 ? 'it' : 'them'}.`);
   }
@@ -405,11 +464,12 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT): ReadFiles {
 
 export const fromFiles = (files: FileSet, newest: Layout = LAYOUT): StoredProject => readFiles(files, newest).project;
 
-export const sameFiles = (a: FileSet, b: FileSet) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((name) => a[name] === b[name]);
+export const sameFiles = (a: FileSet, b: FileSet) => a === b || (Object.keys(a).every((name) => a[name] === b[name]) && Object.keys(b).every((name) => a[name] !== undefined || b[name] === undefined));
 
 /** What the next save does to a folder in this form, beside storing the project. Nothing when it is in the newest. */
 export function conversionOf(projectText: string, layout: Layout = LAYOUT): string | undefined {
   const from = checkFileFormat(PROJECT_FILE, projectText, layout.format)!;
   if (from >= layout.format) return undefined;
-  return `The folder is in format ${from}, from an earlier version of ICD Workbench, and this save brings it to format ${layout.format}. Nothing in the project is lost or changed by it. Each commit, release, LRU and message then has a file of its own, so that the work of two people merges in Git. What a message is, and the LRU that publishes it, are kept apart.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update. If there are Git branches still to be merged, merge them first, then save. This one save takes longer than others: some seconds with 200 messages, and about a minute or more for a very large project.`;
+  const manyFiles = from < 4;
+  return `The folder is in format ${from}, from an earlier version of ICD Workbench, and this save brings it to format ${layout.format}. Nothing in the project is lost or changed by it. ${manyFiles ? 'Each commit, release, LRU and message then has a file of its own, so that the work of two people merges in Git. What a message is, and the LRU that publishes it, are kept apart. ' : ''}The flight software variables of each LRU ${manyFiles ? '' : 'then '}have a file of their own, so that two people can add variables to different LRUs and merge in Git, and a variable can state its unit.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update. If there are Git branches still to be merged, merge them first, then save.${manyFiles ? ' This one save takes longer than others: some seconds with 200 messages, and about a minute or more for a very large project.' : ''}`;
 }

@@ -88,7 +88,7 @@ describe('the conversion', () => {
     const { session, revision } = posts.find((m) => m.type === 'project')!;
     const save = () => h.receive({ type: 'save', session, version: 1, base: revision, project: { ...worked, nextRelease: 'X' } });
     await save();
-    expect(asked[0]).toMatch(/format 2.*to format 4.*everybody on the project has to update.*merge them first/s);
+    expect(asked[0]).toMatch(/format 2.*to format 5.*everybody on the project has to update.*merge them first/s);
     expect(posts.at(-1)).toMatchObject({ type: 'saveFailed', message: expect.stringMatching(/Your edits are still here/) });
     expect(readFolder(dir)).toEqual(before);
     answer = 'Convert and save';
@@ -182,7 +182,7 @@ describe('what a Git merge can leave behind without a marker', () => {
     expect(() => fromFiles({ ...files, [name]: text })).toThrow(/devices\/ICD-DEV-0004\.json has "title" twice in one place, the second time on line \d+/);
   });
   it('files of two formats are not mixed', () => {
-    expect(() => fromFiles({ ...files, 'messages.json': format3(worked)['messages.json'] })).toThrow(/messages\.json is from format 3 of the folder, next to files in format 4\. .*not converted yet.*git merge --abort/);
+    expect(() => fromFiles({ ...files, 'messages.json': format3(worked)['messages.json'] })).toThrow(/messages\.json is from format 3 of the folder, next to files in format 5\. .*not converted yet.*git merge --abort/);
     expect(() => fromFiles({ ...files, 'changes.json': format2(worked)['changes.json'] })).toThrow(/changes\.json is from before each commit had a file of its own/);
     expect(() => fromFiles({ ...files, 'project.json': format2(worked)['project.json'] })).toThrow(/format 2, but .* are from a later one/);
   });

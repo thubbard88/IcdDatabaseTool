@@ -2,6 +2,7 @@ import type { AnyDesign } from '../../storage/records';
 import { readDesign } from '../../storage/records';
 import { collectionOf, kindLabel, showValue, type ChangedItem, type ChangedRow, type Collection } from './changes';
 import { keyOf } from './diff';
+import { frameName } from './pathWords';
 import { fieldsOf, labelled, textOf, type NameOf } from './fieldWords';
 
 /** What the Changes screen shows of the changed values, under the labels that the fields have where they are edited: see fieldWords.ts. */
@@ -66,7 +67,7 @@ export function namesFrom(before: AnyDesign, after: AnyDesign): NameOf {
   const of = (xs: (d: typeof a) => readonly { id: string; name: string }[] | undefined, withId: boolean) => new Map([a, b].flatMap((d) => (xs(d) ?? []).map((x) => [x.id, withId ? `${x.name} (${x.id})` : x.name] as const)));
   const [signals, messages, subsystems, types] = [of((d) => d.signals, true), of((d) => d.messages, true), of((d) => d.subsystems, false), of((d) => d.deviceTypes, false)];
   const by: Record<string, Map<string, string>> = { signalId: signals, signalIds: signals, retiredBy: signals, replaces: signals, messageId: messages, subsystemId: subsystems, typeId: types, typeIds: types };
-  return (field, id) => (Object.hasOwn(by, field) ? by[field].get(id) : undefined);
+  return (field, id) => (field === 'frameId' ? frameName(b, id) ?? frameName(a, id) : Object.hasOwn(by, field) ? by[field].get(id) : undefined);
 }
 
 /** The first records of a kind are one stored change of the whole list. Each is named by itself, and they are ticked together. */

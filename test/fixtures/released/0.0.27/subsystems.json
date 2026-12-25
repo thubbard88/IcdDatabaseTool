@@ -1,0 +1,19 @@
+[
+  {
+    "id": "air",
+    "name": "Air data"
+  },
+  {
+    "id": "flight",
+    "name": "Flight controls"
+  },
+  {
+    "id": "crew",
+    "name": "Crew alerting"
+  },
+  {
+    "id": "eec",
+    "name": "Engine control (EEC)",
+    "collapsed": true
+  }
+]

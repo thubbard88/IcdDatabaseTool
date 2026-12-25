@@ -201,7 +201,22 @@
         "signal": {"type": "string", "minLength": 1},
         "variable": {"type": "string", "minLength": 1},
         "type": {"type": "string"},
+        "unit": {"type": "string", "minLength": 1},
         "simulation": {"type": "string"}
+      }
+    },
+    "pathVariable": {
+      "type": "object",
+      "required": ["signal", "variable", "type", "frame"],
+      "properties": {
+        "signal": {"type": "string", "minLength": 1},
+        "variable": {"type": "string", "minLength": 1},
+        "type": {"type": "string"},
+        "unit": {"type": "string", "minLength": 1},
+        "simulation": {"type": "string"},
+        "frame": {"type": "string", "minLength": 1, "description": "A frame of a transmission, or an analog channel."},
+        "channel": {"const": true},
+        "port": {"type": "string", "minLength": 1, "description": "Of the receiver. Absent for a value that is sent."}
       }
     },
     "message": {
@@ -222,7 +237,8 @@
         },
         "publisher": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
         "signals": {"type": "array", "items": {"type": "string", "minLength": 1}},
-        "variables": {"type": "array", "items": {"$ref": "#/$defs/variable"}}
+        "variables": {"type": "array", "items": {"$ref": "#/$defs/variable"}},
+        "variablesByPath": {"type": "array", "minItems": 1, "description": "Signals whose paths have variables of their own. They are not in variables.", "items": {"$ref": "#/$defs/pathVariable"}}
       }
     },
     "transmission": {
@@ -345,6 +361,7 @@
           "description": "Empty: nothing brings the message."
         },
         "variables": {"type": "array", "items": {"$ref": "#/$defs/variable"}},
+        "variablesByPath": {"type": "array", "minItems": 1, "description": "Signals whose paths have variables of their own. They are not in variables.", "items": {"$ref": "#/$defs/pathVariable"}},
         "input": {
           "type": "object",
           "required": ["id", "name", "required"],

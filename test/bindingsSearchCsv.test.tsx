@@ -64,7 +64,7 @@ describe('the search over all LRUs', () => {
   it('finds by signal name, signal ID, path of any target and requirement ID', () => {
     const { p, id } = bound();
     const found = (s: string) => searchAll(p, s).map((h) => [h.what, h.where, h.col]);
-    expect(found('bench_cas')).toEqual([['Bench HIL path', 'FCC-2 from ADC-L', id]]);
+    expect(found('bench_cas')).toEqual([['Bench HIL name', 'FCC-2 from ADC-L', id]]);
     expect(found('br-1')).toEqual([['Bench HIL requirement', 'FCC-2 from ADC-L', id]]);
     expect(found('srs-7')[0]).toEqual(['Requirement', 'FCC-2 from ADC-L', 'fsw']);
     // Also where nothing is bound yet: a row of every LRU that has the signal.
@@ -86,7 +86,7 @@ describe('the search over all LRUs', () => {
     render(<ProjectProvider initial={several}><Software param="FCC-2" /></ProjectProvider>);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Unbound only' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find in all LRUs' }), { target: { value: 'zzz' } });
-    expect(screen.getByText(/Nothing matches “zzz” in any LRU\. Searched: signal names and IDs, variable paths/)).toBeTruthy();
+    expect(screen.getByText(/Nothing matches “zzz” in any LRU\. Searched: signal names and IDs, names in every target/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect((screen.getByRole('searchbox', { name: 'Find in all LRUs' }) as HTMLInputElement).value).toBe('');
     expect((screen.getByRole('checkbox', { name: 'Unbound only' }) as HTMLInputElement).checked).toBe(false);
@@ -109,7 +109,7 @@ describe('the CSV', () => {
     const { p } = bound();
     const text = bindingsToCsv(p, 'FCC-2');
     expect(text.split('\n')[0]).toBe(BINDING_HEADER.join(','));
-    expect(parseCsv(text).filter((r) => r[4] === 'hil')).toEqual([['FCC-2', cas, '[Calibrated Airspeed]', 'ADC-L', 'hil', 'value', 'BENCH_CAS', 'float32', 'm/s', 'BR-1', 'OLD_CAS; OLDER_CAS']]);
+    expect(parseCsv(text).filter((r) => r[7] === 'hil')).toEqual([['FCC-2', cas, '[Calibrated Airspeed]', 'ADC-L', expect.any(String), expect.any(String), 'P1', 'hil', 'value', 'BENCH_CAS', 'float32', 'm/s', 'BR-1', 'OLD_CAS; OLDER_CAS']]);
     const read = readCsv(p, 'FCC-2', text);
     expect([read.changes, read.refused]).toEqual([[], []]);
     expect(read.project).toBe(p);
@@ -184,7 +184,8 @@ describe('the CSV', () => {
         expect([separator, read.changes, read.refused]).toEqual([separator, [], []]);
       }
       // What is in a file of the other project is taken over, the two names in one cell too.
-      expect(readCsv(none, 'FCC-2', saved(p, separator)).project.signalBindings).toEqual(p.signalBindings);
+      // A binding that is changed says its path from then on.
+      expect(readCsv(none, 'FCC-2', saved(p, separator)).project.signalBindings).toEqual([{ ...p.signalBindings![0], frameId: expect.any(String), port: 'P1' }]);
       expect(readCsv(p, 'FCC-2', saved(none, separator)).project.signalBindings![0].alternates).toBeUndefined();
     }
     expect(applyCsv(several, 'FCC-2', `\uFEFF"signal_id";variable;subscription\n${cas};semi;${subscriptionOf(base, sources[0].id, 'FCC-2')}`).applied).toBe(1);
@@ -195,7 +196,7 @@ describe('the CSV', () => {
     const p = sampleProject();
     const own = valueRows(p, 'FCC-A').find((r) => r.signal.id === cas) ? 'FCC-A' : 'ADC-1';
     const read = readCsv(p, own, text);
-    expect(read.project.mappings).toContainEqual({ device: own, signalId: cas, variable: 'v', type: 't', requirement: '' });
+    expect(read.project.mappings).toContainEqual(expect.objectContaining({ device: own, signalId: cas, variable: 'v', type: 't', requirement: '', frameId: expect.any(String) }));
     expect(read.refused).toEqual([{ row: 3, why: `${own} neither sends nor receives ICD-SIG-0000.` }]);
   });
 

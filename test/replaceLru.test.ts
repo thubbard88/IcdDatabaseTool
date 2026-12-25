@@ -3,6 +3,10 @@ import { named, stored } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
 import { NEW_TYPE } from '../src/webview/lib/addLru';
 import { runChecks } from '../src/webview/lib/checks';
+import { subscribe } from '../src/webview/lib/designEdits';
+import { addTarget } from '../src/webview/lib/bindings/edit';
+import { changedNames, setAside, variablesAside } from '../src/webview/lib/bindings/follow';
+import { pathsOfLru } from '../src/webview/lib/bindings/paths';
 import { saveType, wirePort } from '../src/webview/lib/interfaces';
 import { endpointsOf } from '../src/webview/lib/ports';
 import {
@@ -273,4 +277,31 @@ it('refuses the type the LRU has already, unless a new LRU comes', () => {
   const d = { ...withType(newReplacement(p, { device: adc(p).uid }), ADC.id), identity: 'keep' as const };
   expect(texts(p, d)[0]).toMatch(/is of that type already/);
   expect(texts(p, { ...d, identity: 'new', device: { name: 'ADC-9', title: '' } }).join()).not.toMatch(/already/);
+});
+
+/* Issue #276: every name belongs to a path, and a replaced LRU is the one thing that takes its names along. */
+describe('the names of a replaced LRU', () => {
+  it.each(['keep', 'new'] as const)('stay at their paths, with the IDs of the ports (%s)', (identity) => {
+    // Only a value that is received names a port, so it reads all that its two CAN buses bring.
+    const sending = reopened(base());
+    const uid = adc(sending).uid!;
+    const reads = sending.realizations.filter((r) => ['CAN-A', 'CAN-B'].includes(r.bus) && !r.example && !sending.roles[r.messageId]?.['ADC-1']).map((r) => ({ messageId: r.messageId, device: 'ADC-1' }));
+    const start0 = subscribe(sending, reads);
+    const target = addTarget(start0, { key: 'hil', name: 'Bench HIL', kind: 'software', names: 'target' });
+    const all = pathsOfLru(start0, uid).flatMap((x) => x.paths);
+    expect(all.some((x) => x.port !== undefined)).toBe(true);
+    const at = (x: (typeof all)[number]) => ({ signalId: x.signalId, ...(x.subscriptionId ? { subscriptionId: x.subscriptionId } : {}), frameId: x.frameId, ...(x.port ? { port: x.port } : {}) });
+    const p: Project = {
+      ...target.project!, mappings: all.map((x, i) => ({ device: 'ADC-1', ...at(x), variable: `v${i}`, type: '', requirement: '' })),
+      signalBindings: all.map((x, i) => ({ id: `ICD-BND-${100000 + i}`, target: target.id!, device: uid, ...at(x), path: `b${i}` })),
+    };
+    expect([setAside(p), variablesAside(p)]).toEqual([[], []]);
+    const fresh = newReplacement(p, { device: uid });
+    const d = placed(p, { ...start(p), ids: fresh.ids, ...(identity === 'new' ? { identity, device: { ...fresh.device, name: 'ADC-9' } } : {}) }, BOTH);
+    const q = apply(p, d);
+    expect([setAside(q), variablesAside(q)]).toEqual([[], []]);
+    expect(q.mappings.map((m) => [m.variable, m.frameId, m.port])).toEqual(p.mappings.map((m) => [m.variable, m.frameId, m.port]));
+    expect(q.signalBindings!.map((b) => [b.path, b.frameId, b.port])).toEqual(p.signalBindings!.map((b) => [b.path, b.frameId, b.port]));
+    expect(changedNames(p, q)).toMatchObject({ aside: [], variables: [] });
+  });
 });

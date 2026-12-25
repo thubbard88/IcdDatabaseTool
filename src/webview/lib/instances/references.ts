@@ -145,7 +145,9 @@ export const REFERENCES: Described<InstanceDesign> = {
   },
   buses: { id: 'own', name: 'text', code: 'text', kept: 'text', protocol, kind: 'text', settings: 'text', color: 'text', fill: 'text' },
   mappings: {
-    device, signalId: signal, variable: 'text', type: 'text', requirement: 'text', simulation: 'text', aside: 'text',
+    device, signalId: signal, variable: 'text', type: 'text', unit: 'text', requirement: 'text', simulation: 'text', aside: 'text',
+    // A path that is not there, or not there any more, is no fault in the data: the name is then set aside, and kept.
+    frameId: 'text', port: 'text',
     subscriptionId: { to: 'receiver', among: (x, [m]) => ({ has: (id) => x.subscriptions.get(id)?.device === (m as { device: string }).device }) },
   },
   // Kept from old data because they lead nowhere.

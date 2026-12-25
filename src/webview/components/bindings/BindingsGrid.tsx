@@ -1,13 +1,15 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Cell } from '../../lib/bindings/cells';
 import type { Column } from '../../lib/bindings/columns';
-import { rowText, type ValueRow } from '../../lib/bindings/rows';
+import { isNoPath, pathRowText, rowText, type PathRow } from '../../lib/bindings/rows';
 import { HINTS } from '../../lib/hints';
 import { Go } from '../../lib/router';
 import { Hint } from '../Hint';
 import { Id } from '../ui';
 import { BindingCell } from './BindingCell';
 import { DraftInput } from './DraftInput';
+import { boxAt } from './useDrafts';
+import { useDrawn, type Line } from './useDrawn';
 
 /** A cell of the grid: a row, and "signal", "role" or the key of a column. */
 export interface At {
@@ -17,50 +19,92 @@ export interface At {
 
 interface Props {
   device: string;
-  rows: ValueRow[];
+  /** One for each path, those of one signal together where they are grouped. */
+  rows: PathRow[];
+  /** Whether the paths of a signal stand under its name. */
+  grouped: boolean;
   columns: Column[];
   /** By row, the cell of each column. */
-  cellOf: (row: ValueRow, column: Column) => Cell;
+  cellOf: (row: PathRow, column: Column) => Cell;
   /** By the key of a column, what the configuration that is shown says of it: "Runs here" or "Records". */
   marks?: Record<string, string>;
-  /** The values that each column is open on, where its head counts them. */
-  openCount: (column: Column) => number | undefined;
-  read: (row: ValueRow, column: Column, field: string) => string;
+  /** What each column has open: paths without a name that need one, where its head counts them, and names without a path. */
+  openCount: (column: Column) => { unbound?: number; waiting: number };
+  read: (row: PathRow, column: Column, field: string) => string;
+  /** What stands at the head of a signal: its names that are not assigned to a path. */
+  notice: (row: PathRow) => ReactNode;
   chosen?: At;
   onChoose: (at: At) => void;
-  onCommit: (row: ValueRow, column: Column, value: string) => void;
+  onCommit: (row: PathRow, column: Column, value: string) => void;
   /** Why an entry in a cell would not be taken. */
-  refusalOf: (row: ValueRow, column: Column, value: string) => string | undefined;
+  refusalOf: (row: PathRow, column: Column, value: string) => string | undefined;
+  /** Where nothing can be entered, since the row has no path. */
+  onNoPath: (row: PathRow) => void;
   /** In a narrow window, where the inspector is a drawer: the way to it from the chosen cell. */
   onProperties?: () => void;
 }
 
-/** One row for each value, one column for each target. Arrows move, Enter or F2 edits. */
-export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, read, chosen, onChoose, onCommit, refusalOf, onProperties }: Props) {
+type Item = { kind: 'head'; row: PathRow; notice: ReactNode } | { kind: 'row'; row: PathRow; index: number };
+const lineOf = (x: Item) => (x.kind === 'head' ? `head ${x.row.value}` : x.row.key);
+
+/** One row for each path, one column for each target. Arrows move, Enter or F2 edits. */
+export function BindingsGrid({ device, rows, grouped, columns, cellOf, marks, openCount, read, notice, chosen, onChoose, onCommit, refusalOf, onNoPath, onProperties }: Props) {
   const table = useRef<HTMLTableElement>(null);
+  const body = useRef<HTMLTableSectionElement>(null);
   const [editing, setEditing] = useState<At & { seed?: string }>();
   const cols = ['signal', 'role', ...columns.map((c) => c.key)];
   const shown = chosen && rows.some((r) => r.key === chosen.row) && cols.includes(chosen.col) ? chosen : undefined;
   // The one cell that Tab arrives at.
   const stop = shown ?? { row: rows[0]?.key, col: cols[2] };
-  const cellAt = (r: number, c: number) => table.current?.tBodies[0]?.rows[r]?.cells[c];
   const same = (a: At | undefined, row: string, col: string) => a?.row === row && a.col === col;
 
+  const items: Item[] = [];
+  rows.forEach((row, index) => {
+    if (row.value !== rows[index - 1]?.value) {
+      const said = notice(row);
+      if (grouped || said) items.push({ kind: 'head', row, notice: said });
+    }
+    items.push({ kind: 'row', row, index });
+  });
+  const lines = useMemo(() => items.map((x): Line => ({ key: lineOf(x), height: x.kind === 'row' ? 50 : x.notice ? 110 : 42 })), [items.map((x) => (x.kind === 'head' && x.notice ? '!' : '') + lineOf(x)).join('\n')]);
+  const drawn = useDrawn(lines, body, [stop.row, editing?.row]);
+
+  /** A cell that is not drawn yet, to go to once it is. */
+  const pending = useRef<At>(undefined);
+  const nodeOf = ({ row, col }: At) => body.current?.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(row)}"] > [data-col="${CSS.escape(col)}"]`);
+  const go = (r: number, c: number) => {
+    const at = rows[r] && cols[c] !== undefined ? { row: rows[r].key, col: cols[c] } : undefined;
+    if (!at) return;
+    const el = nodeOf(at);
+    if (el) return el.focus();
+    pending.current = at;
+    onChoose(at);
+  };
+  useLayoutEffect(() => {
+    const el = pending.current && nodeOf(pending.current);
+    if (!el) return;
+    pending.current = undefined;
+    el.focus();
+    el.scrollIntoView?.({ block: 'nearest' });
+  });
+  const edit = (row: PathRow, col: string, seed?: string) => (isNoPath(row) ? onNoPath(row) : setEditing({ row: row.key, col, ...(seed === undefined ? {} : { seed }) }));
+
   const onKeyDown = (e: KeyboardEvent<HTMLTableElement>) => {
-    const from = (e.target as HTMLElement).closest<HTMLTableCellElement>('tbody td, tbody th');
+    const from = (e.target as HTMLElement).closest<HTMLTableCellElement>('tbody [data-col]');
     if (!from || e.altKey) return;
     // Enter on the button of a cell presses it.
     if ((e.key === 'Enter' || e.key === 'F2') && (e.target as HTMLElement).closest('button')) return;
-    // Typing in a cell binds for its column.
-    const typedIn = columns.find((x) => x.key === cols[from.cellIndex]);
-    if (typedIn && e.target === from && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey) {
+    const r = rows.findIndex((x) => x.key === (from.parentElement as HTMLElement).dataset.row);
+    const c = cols.indexOf(from.dataset.col!);
+    if (r < 0) return;
+    // Typing in a cell binds for its column, at that path.
+    const column = columns.find((x) => x.key === cols[c]);
+    if (column && e.target === from && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      setEditing({ row: rows[(from.parentElement as HTMLTableRowElement).sectionRowIndex].key, col: typedIn.key, seed: e.key });
+      edit(rows[r], column.key, e.key);
       return;
     }
     if (e.shiftKey) return;
-    const r = (from.parentElement as HTMLTableRowElement).sectionRowIndex;
-    const c = from.cellIndex;
     const whole = e.ctrlKey || e.metaKey;
     const to: Record<string, [number, number]> = {
       ArrowUp: [r - 1, c], ArrowDown: [r + 1, c], ArrowLeft: [r, c - 1], ArrowRight: [r, c + 1],
@@ -68,12 +112,11 @@ export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, 
     };
     if (to[e.key]) {
       e.preventDefault();
-      cellAt(...to[e.key])?.focus();
+      go(...to[e.key]);
     } else if ((e.key === 'Enter' || e.key === 'F2') && !whole) {
-      const column = columns.find((x) => x.key === cols[c]);
       if (column) {
         e.preventDefault();
-        setEditing({ row: rows[r].key, col: column.key });
+        edit(rows[r], column.key);
       } else if (e.key === 'Enter' && e.target === from) {
         e.preventDefault();
         from.querySelector('a')?.click();
@@ -86,80 +129,108 @@ export function BindingsGrid({ device, rows, columns, cellOf, marks, openCount, 
     tabIndex: same(stop, row, col) ? 0 : -1,
     onFocus: () => onChoose({ row, col }),
   });
-
   const properties = (row: string, col: string) => onProperties && same(shown, row, col) && (
     <button type="button" className="btn bd-props" onClick={(e) => { e.stopPropagation(); onProperties(); }}>Properties</button>
   );
 
+  const pathOf = (row: PathRow) => (row.path
+    ? <Go to="routing" param={row.path.messageId} target={{ realization: row.path.transmission, [row.role === 'Sends' ? 'publisher' : 'receiver']: row.device }} tabIndex={-1} className="bd-where mono" title="Show its route">{row.where}</Go>
+    : <span className="bd-where"><span className="muted">No path yet</span> <Go to="routing" param={row.messages[0].id} tabIndex={-1}>Open Routing</Go></span>);
+  const head = ({ row, notice: said }: Extract<Item, { kind: 'head' }>) => (
+    <tr key={`head ${row.value}`} className="bd-head" data-line={`head ${row.value}`}>
+      <th scope="rowgroup" colSpan={cols.length}>
+        <div className="bd-head-of">
+          {grouped && <div><Go to="signals" param={row.signal.id} tabIndex={-1}>{row.signal.name}</Go>{row.from !== undefined && <span className="secondary"> from {row.from}</span>} <Id>{row.signal.id}</Id></div>}
+          {said}
+        </div>
+      </th>
+    </tr>
+  );
+  const line = ({ row, index }: Extract<Item, { kind: 'row' }>) => (
+    <tr key={row.key} data-line={row.key} data-row={row.key} data-place={`binding ${row.key}`} data-signal={row.signal.id} data-message={row.messages.map((m) => m.id).join(' ')} aria-rowindex={drawn && index + 2} className={[shown?.row === row.key ? 'selected' : '', grouped ? 'bd-under' : ''].filter(Boolean).join(' ') || undefined}>
+      <th scope="row" className="bd-signal" {...place(row.key, 'signal')}>
+        {grouped ? <span className="sr-only">{rowText(row)}, </span> : (
+          <>
+            <div><Go to="signals" param={row.signal.id} tabIndex={-1}>{row.signal.name}</Go></div>
+            <Id>{row.signal.id}</Id>
+          </>
+        )}
+        <div>{pathOf(row)}</div>
+        {properties(row.key, 'signal')}
+      </th>
+      <td className="bd-role" {...place(row.key, 'role')}>
+        <span className={'bd-chip ' + (row.role === 'Sends' ? 'sends' : 'receives')}><span className="bd-chip-icon" aria-hidden="true">{row.role === 'Sends' ? '↑' : '↓'}</span><span className="bd-chip-word">{row.role}</span></span>
+        {!grouped && row.from !== undefined && <div className="bd-detail">from {row.from}</div>}
+        {properties(row.key, 'role')}
+      </td>
+      {columns.map((c) => {
+        const cell = cellOf(row, c);
+        const edits = same(editing, row.key, c.key);
+        const words = isNoPath(row) ? [cell.path, 'no path yet'].filter(Boolean).join(', ') : cell.state === 'needed' || cell.state === 'unneeded' ? 'not bound' : [cell.path, cell.note].filter(Boolean).join(', ');
+        return (
+          <td
+            key={c.key} {...place(row.key, c.key)} aria-selected={same(shown, row.key, c.key)}
+            aria-label={edits ? undefined : `${c.name} for ${pathRowText(row)}: ${words}`}
+            onClick={(e) => {
+              if (edits) return;
+              e.currentTarget.focus();
+              onChoose({ row: row.key, col: c.key });
+              if (!cell.path) edit(row, c.key);
+            }}
+            onDoubleClick={() => { if (!edits) edit(row, c.key); }}
+          >
+            {edits ? (
+              <DraftInput
+                autoFocus className="bd-in mono" aria-label={`${c.fields[0].label} for ${pathRowText(row)}`} place={boxAt(device, row.key, c.key, c.fields[0].key)}
+                value={cell.path} seed={editing!.seed} onFocus={editing!.seed === undefined ? (e) => e.target.select() : undefined}
+                refusal={(v) => refusalOf(row, c, v)}
+                onCommit={(v) => onCommit(row, c, v)}
+                onBlurred={() => setEditing(undefined)}
+                onLeave={() => {
+                  setEditing(undefined);
+                  nodeOf({ row: row.key, col: c.key })?.focus();
+                }}
+              />
+            ) : (
+              <>
+                <BindingCell cell={cell} details={c.details.map((f) => read(row, c, f)).filter(Boolean)} />
+                {properties(row.key, c.key)}
+              </>
+            )}
+          </td>
+        );
+      })}
+    </tr>
+  );
+  const drawing = (x: Item) => (x.kind === 'head' ? head(x) : line(x));
+  const room = (height: number, key: string) => height > 0 && <tr key={key} aria-hidden="true" className="bd-room"><td colSpan={cols.length} style={{ height }} /></tr>;
+
   return (
     <div className="bd-scroll" data-scroll="bindings">
-      <table ref={table} className="t bd-grid" role="grid" aria-label={`Signal bindings of ${device}`} onKeyDown={onKeyDown}>
+      <table ref={table} className="t bd-grid" role="grid" aria-label={`Signal bindings of ${device}`} aria-rowcount={drawn && rows.length + 1} onKeyDown={onKeyDown}>
         <thead>
           <tr>
-            <th scope="col" className="bd-signal">Signal</th>
+            <th scope="col" className="bd-signal">Signal and path</th>
             <th scope="col" className="bd-role">Role</th>
-            {columns.map((c) => (
-              <th key={c.key} scope="col" data-head={c.key}>
-                {c.name} {c.mark && <span className="bd-mark">{c.mark}</span>}
-                {marks?.[c.key] && <span className="bd-mark runs">{marks[c.key]}</span>}
-                {c.apart && <Hint of={HINTS.apartColumn} />}
-                {openCount(c) !== undefined && <span className="bd-count">{openCount(c)} unbound</span>}
-              </th>
-            ))}
+            {columns.map((c) => {
+              const open = openCount(c);
+              return (
+                <th key={c.key} scope="col" data-head={c.key}>
+                  {c.name} {c.mark && <span className="bd-mark">{c.mark}</span>}
+                  {marks?.[c.key] && <span className="bd-mark runs">{marks[c.key]}</span>}
+                  {c.apart && <Hint of={HINTS.apartColumn} />}
+                  {open.unbound !== undefined && <span className="bd-count">{open.unbound} unbound</span>}
+                  {open.waiting > 0 && <span className="bd-count bd-open">{open.waiting} not assigned</span>}
+                </th>
+              );
+            })}
           </tr>
         </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.key} data-row={row.key} data-signal={row.signal.id} data-message={row.messages.map((m) => m.id).join(' ')} className={shown?.row === row.key ? 'selected' : undefined}>
-              <th scope="row" className="bd-signal" {...place(row.key, 'signal')}>
-                <div><Go to="signals" param={row.signal.id} tabIndex={-1}>{row.signal.name}</Go></div>
-                <Id>{row.signal.id}</Id>
-                {properties(row.key, 'signal')}
-              </th>
-              <td className="bd-role" {...place(row.key, 'role')}>
-                <span className={'bd-chip ' + (row.role === 'Sends' ? 'sends' : 'receives')}>{row.role}</span>
-                {row.from !== undefined && <div className="bd-detail">from {row.from}</div>}
-                {properties(row.key, 'role')}
-              </td>
-              {columns.map((c) => {
-                const cell = cellOf(row, c);
-                const edits = same(editing, row.key, c.key);
-                const words = cell.state === 'needed' || cell.state === 'unneeded' ? 'not bound' : [cell.path, cell.note].filter(Boolean).join(', ');
-                return (
-                  <td
-                    key={c.key} {...place(row.key, c.key)} aria-selected={same(shown, row.key, c.key)}
-                    aria-label={edits ? undefined : `${c.name} for ${rowText(row)}: ${words}`}
-                    onClick={(e) => {
-                      if (edits) return;
-                      e.currentTarget.focus();
-                      onChoose({ row: row.key, col: c.key });
-                      if (!cell.path) setEditing({ row: row.key, col: c.key });
-                    }}
-                    onDoubleClick={() => setEditing({ row: row.key, col: c.key })}
-                  >
-                    {edits ? (
-                      <DraftInput
-                        autoFocus className="bd-in mono" aria-label={`${c.fields[0].label} for ${rowText(row)}`}
-                        value={cell.path} seed={editing!.seed} onFocus={editing!.seed === undefined ? (e) => e.target.select() : undefined}
-                        refusal={(v) => refusalOf(row, c, v)}
-                        onCommit={(v) => onCommit(row, c, v)}
-                        onBlurred={() => setEditing(undefined)}
-                        onLeave={() => {
-                          setEditing(undefined);
-                          cellAt(rows.indexOf(row), cols.indexOf(c.key))?.focus();
-                        }}
-                      />
-                    ) : (
-                      <>
-                        <BindingCell cell={cell} details={c.details.map((f) => read(row, c, f)).filter(Boolean)} />
-                        {properties(row.key, c.key)}
-                      </>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+        <tbody ref={body}>
+          {!drawn ? items.map(drawing) : (
+            // One list, so that a row stays the same element, and a box in it keeps what is typed, as the window moves.
+            [...drawn.parts.flatMap((x, i) => [room(x.before, `room ${i}`), ...items.slice(x.from, x.to).map(drawing)]), room(drawn.after, 'room after')]
+          )}
         </tbody>
       </table>
     </div>

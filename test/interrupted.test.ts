@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type FileSet } from '../src/storage/jsonFiles';
-import { committedPlaces, LAYOUT, type FolderPlace, type Layout, type Place } from '../src/storage/layout';
+import { committedPlaces, LAYOUT, layoutOf, type FolderPlace, type Layout, type Place } from '../src/storage/layout';
 import { designOf } from '../src/storage/migrate';
 import { named, stored } from '../src/storage/names';
 import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
@@ -104,20 +104,22 @@ const each = (key: string): FolderPlace => ({
   },
 });
 const own = LAYOUT.places.filter((p) => !p.committed);
-const later5: Place[] = own.map((p) => ('file' in p && ['signals.json', 'buses.json'].includes(p.file) ? each(p.file.slice(0, -5)) : p));
-const NEXT_FORM: Layout = { format: 5, places: [...later5, ...committedPlaces(later5)] };
+const later6: Place[] = own.map((p) => ('file' in p && ['signals.json', 'buses.json'].includes(p.file) ? each(p.file.slice(0, -5)) : p));
+const NEXT_FORM: Layout = { format: 6, places: [...later6, ...committedPlaces(later6)] };
 
 interface Case { before: FileSet; layout?: Layout; from?: Project; to?: Project }
 const cases: Record<string, Case> = {
   'a save with a commit': { before: toFiles(old) },
   'the conversion from format 2': { before: format2(old) },
   'the conversion from format 3': { before: format3(old) },
+  'the conversion from format 4': { before: toFiles(old, layoutOf(4)) },
+  'the conversion from format 4 with integration data': { before: toFiles(bound, layoutOf(4)), from: bound, to: rebound },
   'the first save': { before: {} },
   // Integration data beside an edit of the design: files are made, changed and removed, folders with them.
   'a save of integration data': { before: toFiles(bound), from: bound, to: rebound },
   'the first integration data': { before: toFiles(old), from: old, to: bound },
   'the conversion from 2 to a later form': { before: format2(old), layout: NEXT_FORM },
-  'the conversion from 4 to a later form': { before: toFiles(old), layout: NEXT_FORM },
+  'the conversion from 5 to a later form': { before: toFiles(old), layout: NEXT_FORM },
 };
 
 /** Parts of a test that take turns with the steps, so that none of them takes long. */
@@ -244,6 +246,6 @@ describe('a form with a folder of records', () => {
     const name = `committed/signals/${old.signals[2].id}.json`;
     writeFolder(dir, { ...data(), [name]: JSON.stringify({ place: 2, record: { ...old.signals[2], rateHz: 'fast' } }) });
     await expect(repo().load()).rejects.toThrow(`${name} at record.rateHz`);
-    await expect(jsonRepository(dir).load()).rejects.toThrow(/format 5.*up to 4/);
+    await expect(jsonRepository(dir).load()).rejects.toThrow(/format 6.*up to 5/);
   });
 });

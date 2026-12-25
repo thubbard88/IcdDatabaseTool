@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SaveBar } from '../src/webview/components/SaveBar';
 import { addBinding, addTarget } from '../src/webview/lib/bindings/edit';
+import { pathRows } from '../src/webview/lib/bindings/rows';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
@@ -22,6 +23,10 @@ function Spy() {
 const setup = (p: Project = sampleProject(), param = 'FCC-A') => render(<ProjectProvider initial={p}><Spy /><SaveBar /><Software param={param} /></ProjectProvider>);
 beforeEach(() => { window.location.hash = ''; });
 afterEach(cleanup);
+
+/** ADC-1 sends the airspeed by two paths, and this is the first. */
+const sent = pathRows(sampleProject(), 'ADC-1').find((r) => r.signal.name === CAS)!;
+const SENT = `${CAS} by ${sent.where}`;
 
 const esc = (s: string) => s.replace(/[[\]]/g, '\\$&');
 const cell = (signal: string, column: string) => screen.getByLabelText(new RegExp(`^${column} for ${esc(signal)}: `));
@@ -105,7 +110,7 @@ describe('Targets and their cells', () => {
     fireEvent.click(within(picker()).getByRole('button', { name: 'HIL' }));
     expect(paths()).toEqual(['hil:MACH', 'hil:model::cas']);
     enter('[Baro Altitude] from ADC-1', 'HIL', 'ns:alt');
-    fireEvent.click(within(picker()).getByRole('button', { name: 'Keep ns:alt as the path for HIL' }));
+    fireEvent.click(within(picker()).getByRole('button', { name: 'Keep ns:alt as the name for HIL' }));
     expect(paths()).toContain('hil:ns:alt');
     enter('[Mach] from ADC-1', 'HIL', 'zz:x');
     fireEvent.keyDown(picker(), { key: 'Escape' });
@@ -248,9 +253,9 @@ describe('Targets and their cells', () => {
 
   it('shows the conversion of a value that is sent from the variable to the ICD', () => {
     setup(withTargets('hil'), 'ADC-1');
-    enter(CAS, 'HIL', 'cas');
-    inspect(CAS, 'HIL');
-    type(field('Unit', CAS), 'm/s');
+    enter(SENT, 'HIL', 'cas');
+    inspect(SENT, 'HIL');
+    type(field('Unit', SENT), 'm/s');
     expect(document.querySelector('.bd-worked')!.textContent).toBe('100 m/s is 194.384 kt, from the units');
     expect(now.signalBindings![0].subscriptionId).toBeUndefined();
   });
@@ -278,17 +283,17 @@ describe('Targets and their cells', () => {
     setup(withTargets('hil'));
     inspect(FROM, 'HIL');
     type(field('Type'), 'float32');
-    expect(screen.getByRole('alert').textContent).toBe('Give a path: what the target calls this value.');
+    expect(screen.getByRole('alert').textContent).toBe('Give a name: what the target calls this signal.');
     expect(field('Type').value).toBe('float32');
     expect(now.signalBindings).toBeUndefined();
   });
 
   it('tells a value that is bound twice, as after a merge', () => {
     let p = withTargets('hil');
-    const at = { target: p.targets![0].id, device: p.devices.find((d) => d.id === 'ADC-1')!.uid!, signalId: 'ICD-SIG-0611' };
+    const at = { target: p.targets![0].id, device: p.devices.find((d) => d.id === 'ADC-1')!.uid!, signalId: 'ICD-SIG-0611', frameId: sent.path!.frameId };
     for (const path of ['a', 'b']) p = addBinding(p, { ...at, path }).project!;
     setup(p, 'ADC-1');
-    expect(cell(CAS, 'HIL').textContent).toContain('bound more than once');
+    expect(cell(SENT, 'HIL').textContent).toContain('bound more than once');
   });
 
   it('asks before a half typed target is closed', () => {

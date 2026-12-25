@@ -1,0 +1,200 @@
+{
+  "place": 6,
+  "message": {
+    "id": "ICD-MSG-0163",
+    "definition": "ICD-DEF-0163-R1",
+    "publisher": "ICD-DEV-0007"
+  },
+  "realizations": [
+    {
+      "place": 8,
+      "realization": {
+        "id": "ICD-PHY-0308",
+        "title": "{ICD-BUS-0006} · one analog channel · ICD-PHY-0308",
+        "messageId": "ICD-MSG-0163",
+        "bus": "ICD-BUS-0006",
+        "frames": [],
+        "channels": [
+          {
+            "id": "ICD-PHY-0308-A1",
+            "description": "Potentiometer output of the left surface position transducer, with a live zero so that a broken wire can be told from an end stop.",
+            "signalId": "ICD-SIG-0670",
+            "quantity": "voltage",
+            "code": {
+              "name": "left_surface_sensor"
+            },
+            "cable": {
+              "description": "Shielded twisted pair, shield tied at DCU",
+              "resistanceOhm": {
+                "value": 2,
+                "basis": "datasheet"
+              }
+            },
+            "receivers": [
+              {
+                "device": "ICD-DEV-0002",
+                "port": "AIN3",
+                "kind": "converter",
+                "wiring": "differential",
+                "acquireMs": {
+                  "worst": 0.002,
+                  "basis": "datasheet"
+                },
+                "channelsInScan": 8,
+                "convertMs": {
+                  "worst": 0.01,
+                  "basis": "datasheet"
+                },
+                "converter": {
+                  "bits": 12,
+                  "coding": "unsigned"
+                },
+                "errors": {
+                  "offset": {
+                    "unit": "LSB",
+                    "value": 2,
+                    "basis": "datasheet"
+                  },
+                  "dnl": {
+                    "unit": "LSB",
+                    "value": 0.5,
+                    "basis": "datasheet"
+                  },
+                  "gain": {
+                    "unit": "%FS",
+                    "value": 0.1,
+                    "basis": "datasheet"
+                  },
+                  "gainDrift": {
+                    "unit": "ppmFS/°C",
+                    "value": 10,
+                    "basis": "datasheet"
+                  },
+                  "linearity": {
+                    "unit": "LSB",
+                    "value": 1,
+                    "basis": "datasheet"
+                  },
+                  "noise": {
+                    "unit": "LSB",
+                    "value": 0.5,
+                    "basis": "datasheet"
+                  },
+                  "offsetDrift": {
+                    "unit": "ppmFS/°C",
+                    "value": 5,
+                    "basis": "datasheet"
+                  },
+                  "reference": {
+                    "unit": "%FS",
+                    "value": 0.05,
+                    "basis": "datasheet"
+                  },
+                  "referenceDrift": {
+                    "unit": "ppmFS/°C",
+                    "value": 10,
+                    "basis": "datasheet"
+                  },
+                  "tempC": {
+                    "min": -40,
+                    "max": 85,
+                    "statedAt": 25
+                  }
+                },
+                "filter": {
+                  "cutoffHz": {
+                    "value": 50,
+                    "basis": "datasheet"
+                  },
+                  "order": 1,
+                  "response": "butterworth"
+                },
+                "impedanceOhm": {
+                  "value": 1000000,
+                  "basis": "datasheet"
+                },
+                "invalidAbove": 4.75,
+                "invalidBelow": 0.25,
+                "muxMs": {
+                  "worst": 0.01,
+                  "basis": "datasheet"
+                },
+                "onInvalid": "hold the last valid value for 100 ms, then declare the sensor failed",
+                "openInput": "low",
+                "range": {
+                  "low": 0,
+                  "high": 5
+                },
+                "sampleRateHz": 1000,
+                "transferMs": {
+                  "worst": 0.05,
+                  "basis": "datasheet"
+                },
+                "trigger": "free-running"
+              }
+            ],
+            "scaling": {
+              "elecHigh": 4.5,
+              "elecLow": 0.5,
+              "engHigh": 30,
+              "engLow": -30
+            },
+            "source": {
+              "device": "ICD-DEV-0007",
+              "port": "OUT",
+              "kind": "direct",
+              "wiring": "differential",
+              "errors": {
+                "offset": {
+                  "unit": "abs",
+                  "value": 0.01,
+                  "basis": "datasheet"
+                },
+                "gain": {
+                  "unit": "%FS",
+                  "value": 0.25,
+                  "basis": "datasheet"
+                },
+                "linearity": {
+                  "unit": "%FS",
+                  "value": 0.1,
+                  "basis": "datasheet"
+                },
+                "noise": {
+                  "unit": "abs",
+                  "value": 0.0002,
+                  "basis": "datasheet"
+                },
+                "offsetDrift": {
+                  "unit": "ppmFS/°C",
+                  "value": 20,
+                  "basis": "datasheet"
+                },
+                "tempC": {
+                  "min": -40,
+                  "max": 85,
+                  "statedAt": 25
+                }
+              },
+              "impedanceOhm": {
+                "value": 100,
+                "basis": "datasheet"
+              },
+              "range": {
+                "low": 0.5,
+                "high": 4.5
+              },
+              "responseMs": {
+                "nominal": 1,
+                "worst": 2,
+                "basis": "assumed",
+                "ref": "Typical for this kind of transducer, to be confirmed by the supplier"
+              },
+              "unpowered": "zero"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

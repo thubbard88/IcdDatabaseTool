@@ -1,9 +1,9 @@
 import { useId, useState } from 'react';
-import { bindingsOf, worked } from '../../lib/bindings/bound';
-import type { Column } from '../../lib/bindings/columns';
+import { worked } from '../../lib/bindings/bound';
+import { bindingsHere, type Column } from '../../lib/bindings/columns';
 import { isObserver, removeBinding } from '../../lib/bindings/edit';
-import { convert } from '../../lib/bindings/resolve/convert';
-import { rowText, type ValueRow } from '../../lib/bindings/rows';
+import { convert, wrongUnit } from '../../lib/bindings/resolve/convert';
+import { pathRowText, type PathRow } from '../../lib/bindings/rows';
 import { standingOf, standingText } from '../../lib/people';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
@@ -12,25 +12,27 @@ import { ObserverFields } from './ObserverFields';
 import { ObserverNames } from './ObserverNames';
 
 const TYPES = ['boolean', 'int8', 'uint8', 'int16', 'uint16', 'int32', 'uint32', 'int64', 'uint64', 'float32', 'float64'];
-const UNITS = ['m/s', 'kt', 'km/h', 'ft/s', 'ft/min', 'm/s^2', 'ft/s^2', 'kt/s', 'g', 'm', 'km', 'ft', 'NM', 'rad', 'deg', 'rad/s', 'deg/s', 'rad/s^2', 'deg/s^2', 'K', 'degC', 'degF', 'Pa', 'hPa', 'kPa', 'psi', 'inHg', 's', 'ms', 'Hz', 'kg', 'lbm', 'N', 'lbf', 'V', 'A', '%'];
+export const UNITS = ['m/s', 'kt', 'km/h', 'ft/s', 'ft/min', 'm/s^2', 'ft/s^2', 'kt/s', 'g', 'm', 'km', 'ft', 'NM', 'rad', 'deg', 'rad/s', 'deg/s', 'rad/s^2', 'deg/s^2', 'K', 'degC', 'degF', 'Pa', 'hPa', 'kPa', 'psi', 'inHg', 's', 'ms', 'Hz', 'kg', 'lbm', 'N', 'lbf', 'V', 'A', '%'];
 
 interface Props {
   project: Project;
-  row: ValueRow;
+  row: PathRow;
   column: Column;
-  onCommit: (row: ValueRow, column: Column, field: string, value: string) => void;
-  refusalOf: (row: ValueRow, column: Column, field: string, value: string) => string | undefined;
+  onCommit: (row: PathRow, column: Column, field: string, value: string) => void;
+  refusalOf: (row: PathRow, column: Column, field: string, value: string) => string | undefined;
   onLeave: () => void;
+  /** Which box a field is, so that what is typed in it is kept. */
+  boxFor: (column: Column, field: string) => string;
 }
 
 /** In the inspector, the binding of a target that is no part of the design. */
-export function TargetBinding({ project: p, row, column, onCommit, refusalOf, onLeave }: Props) {
+export function TargetBinding({ project: p, row, column, onCommit, refusalOf, onLeave, boxFor }: Props) {
   const { saved, update } = useProject();
   const [stating, setStating] = useState(false);
   const list = useId();
-  const [b, ...others] = bindingsOf(p, column.target, row);
+  const [b, ...others] = bindingsHere(p, column.target, row);
   const numeric = row.signal.type === 'float' || row.signal.type === 'uint';
-  const wrong = b && convert(row.signal, b, 'binding').problems.some((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible');
+  const wrong = b && !!wrongUnit(convert(row.signal, b, 'binding').problems);
   const open = numeric && !!b && (stating || !!b.conversion || wrong);
   // A recorder is written the ICD value, also of a value that the LRU sends.
   const records = isObserver(p, column.target);
@@ -40,7 +42,7 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
     <label className="field">
       <span>{label}</span>
       <DraftInput
-        className="bd-in mono" list={choices} aria-label={`${label} of ${rowText(row)}`} value={column.read(p, row, field)}
+        className="bd-in mono" place={boxFor(column, field)} list={choices} aria-label={`${label} of ${pathRowText(row)}`} value={column.read(p, row, field)}
         onCommit={(v) => onCommit(row, column, field, v)} refusal={(v) => refusalOf(row, column, field, v)} onLeave={onLeave}
       />
     </label>
@@ -48,7 +50,7 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
 
   return (
     <div className="stack">
-      {box('path', records ? 'Primary name' : 'Path')}
+      {box('path', records ? 'Primary name' : 'Name')}
       {records && b && <ObserverNames key={b.id} project={p} row={row} binding={b} />}
       <div className="bd-pair">
         {box('type', 'Type', `${list}t`)}
@@ -70,12 +72,12 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
           {b.conversion && <div><button type="button" className="btn" onClick={() => { setStating(false); onCommit(row, column, 'scale', ''); }}>Remove the stated conversion</button></div>}
         </fieldset>
       )}
-      {records && b && <ObserverFields project={p} row={row} binding={b} />}
+      {records && b && <ObserverFields project={p} row={row} binding={b} place={boxFor(column, 'rate')} />}
       {box('requirement', 'Requirement')}
       {box('note', 'Note')}
       {others.length > 0 && (
-        <section className="stack" aria-label="Other bindings of this value">
-          <h3>Other bindings of this value</h3>
+        <section className="stack" aria-label="Other bindings of this path">
+          <h3>Other bindings of this path</h3>
           {others.map((x) => (
             <div key={x.id} className="row">
               <span className="mono">{x.path}</span>

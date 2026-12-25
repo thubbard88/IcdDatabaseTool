@@ -18,6 +18,15 @@ export type Bound = Pick<SignalBinding, 'path' | 'type' | 'unit' | 'conversion'>
 /** `binding` is a binding of the integration data, `flight` and `simulation` what the design holds. */
 export type Kind = 'binding' | 'flight' | 'simulation';
 
+/**
+ * Of a unit that a name states for a signal that has none, for the inspector, Check connections and the command line. It
+ * follows "FCC-A, [Mach] in Flight software".
+ */
+export const noUnitText = (unit: string, mend = 'Take the unit out.'): string => `states the unit ${unit}, and the signal has no unit. ${mend}`;
+/** The first of the problems that keeps a unit from being converted. A place that takes a unit refuses it. */
+export const wrongUnit = (problems: Problem[]): Problem | undefined =>
+  problems.find((x) => x.level === 'error' && ['unit-unknown', 'unit-incompatible', 'signal-without-unit'].includes(x.code));
+
 export interface Problem { code: Code; level: Level; text: string }
 
 export interface Converted {
@@ -42,12 +51,15 @@ export function convert(s: Signal, b: Bound, kind: Kind): Converted {
   const problems: Problem[] = [];
   const add = (code: Code, level: Level, text: string) => problems.push({ code, level, text });
   const type = b.type?.trim();
+  // The design has no place for a stated conversion.
+  const mend = kind === 'flight' ? 'Correct the unit.' : 'Correct the unit, or state a conversion.';
   const made: Converted = { basis: 'none', problems, toIcd: { scale: 1, offset: 0 } };
 
-  if (!b.path.trim()) add('path-empty', 'error', 'has a binding without a path. Enter what the target calls it.');
+  if (!b.path.trim()) add('path-empty', 'error', 'has a binding without a name. Enter what the target calls it.');
   if (s.type === 'float' || s.type === 'uint') {
-    if (kind !== 'binding') {
-      // The design has no unit for a variable: it is the ICD unit, which is what its data means.
+    const flight = kind === 'flight' ? b.unit?.trim() : undefined;
+    if (kind !== 'binding' && (!flight || flight === s.unit?.trim())) {
+      // A variable of the design that states no unit is in the ICD unit. A simulation signal has none to state.
       Object.assign(made, { basis: 'units', unit: s.unit });
     } else if (b.conversion) {
       Object.assign(made, { basis: 'stated', unit: b.unit, toIcd: { scale: b.conversion.scale, offset: b.conversion.offset } });
@@ -57,12 +69,13 @@ export function convert(s: Signal, b: Bound, kind: Kind): Converted {
     } else {
       const c = conversion(b.unit, s.unit);
       Object.assign(made, { basis: 'units', unit: b.unit, toIcd: 'problem' in c ? undefined : c });
-      if ('problem' in c && c.problem === 'unit-unknown') {
-        const which = c.sides.map((x) => (x === 'from' ? `the unit ${b.unit} of the variable` : s.unit ? `the unit ${s.unit} of the ICD` : 'a signal without a unit')).join(' and ');
-        add('unit-unknown', 'error', `cannot be converted: the workbench does not know ${which}. Correct the unit, or state a conversion.`);
-      } else if ('problem' in c) add('unit-incompatible', 'error', `is in ${b.unit} and the ICD value in ${s.unit}, which measure different things. Correct the unit, or state a conversion.`);
+      if (!s.unit?.trim()) add('signal-without-unit', 'error', noUnitText(b.unit.trim(), kind === 'flight' ? undefined : 'Take the unit out, or state a conversion.'));
+      else if ('problem' in c && c.problem === 'unit-unknown') {
+        const which = c.sides.map((x) => (x === 'from' ? `the unit ${b.unit} of the variable` : `the unit ${s.unit} of the ICD`)).join(' and ');
+        add('unit-unknown', 'error', `cannot be converted: the workbench does not know ${which}. ${mend}`);
+      } else if ('problem' in c) add('unit-incompatible', 'error', `is in ${b.unit} and the ICD value in ${s.unit}, which measure different things. ${mend}`);
     }
-  }
+  } else if (b.unit?.trim()) add('signal-without-unit', 'warning', noUnitText(b.unit.trim()));
   const back = made.toIcd && inverse(made.toIcd);
   if (made.toIcd && !back) {
     add('unit-incompatible', 'error', 'has a stated conversion with a scale of 0, which gives every variable the same value. State another scale.');

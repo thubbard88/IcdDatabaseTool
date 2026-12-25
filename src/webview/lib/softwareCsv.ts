@@ -1,11 +1,15 @@
 import type { Project, SoftwareMapping } from '../model/types';
 import { deviceMessages } from './coverage';
 import { csvRows, toCsv } from './csv';
-import { withOwnMapping } from './bindings/ofSource';
+import { allTargets, BUILT_IN_TARGETS } from './bindings/data';
+import { FIELDS, withoutEmpty, type MappingField } from './bindings/ofSource';
+import { pathsOfLru, placeOf, type SignalPath, type ValuePaths } from './bindings/paths';
+import { pathText } from './bindings/pathText';
 import { separatorOf } from './sheets/files';
 import { softwareFor } from './signalCatalogue';
-import { otherSources, subscriptionOf } from './sources';
-import { allTargets, BUILT_IN_TARGETS } from './bindings/data';
+import { mappingFor, messageOf } from './sources';
+import { list } from './routing';
+import { signalById } from './lookup';
 
 /**
  * The CSV of earlier versions: one LRU's software mappings, keyed by signal ID, and no column `target`. Where the
@@ -14,7 +18,7 @@ import { allTargets, BUILT_IN_TARGETS } from './bindings/data';
  */
 
 export const CSV_HEADER = ['signal_id', 'signal', 'variable', 'type', 'requirement', 'simulation'];
-const FIELDS = ['variable', 'type', 'requirement', 'simulation'] as const;
+const COLUMNS = ['variable', 'type', 'requirement', 'simulation'] as const;
 
 const usesOf = (p: Project, device: string, signalId: string) => softwareFor(p, signalId).filter((u) => u.device === device);
 
@@ -30,7 +34,83 @@ export function mappingsToCsv(p: Project, device: string): string {
 /** A row that is not applied: its number as a spreadsheet shows it, and why. */
 export interface Refused { row: number; why: string }
 /** What one row makes another: each field that is different, before and after. */
-export interface Change { row: number; lru: string; signalId: string; source?: string; target: string; fields: { field: string; was: string; now: string }[] }
+export interface Change { row: number; lru: string; signalId: string; source?: string; /** The path of the name, in the words of the grid. */ where?: string; target: string; fields: { field: string; was: string; now: string }[] }
+
+/* ---------- Which path a row is for, and writing there ---------- */
+
+/** "CAN-A at CAN1 (frame ICD-PHY-0301-F1, port P1)": a path as a person can give it in a file. */
+export const pathForFile = (x: { bus: string; portName?: string; frameId: string; port?: string }): string =>
+  `${x.bus}${x.portName ? ` at ${x.portName}` : ''} (frame ${x.frameId}${x.port ? `, port ${x.port}` : ''})`;
+
+/**
+ * The path of values of one signal that a row without one means: only where there is exactly one, and no other that just
+ * a fault in the wiring takes away. Else the paths there are to choose from, which is none where nothing carries it.
+ */
+export function onlyPath(p: Project, values: ValuePaths[]): { path: SignalPath; choices?: never } | { path?: never; choices: string[] } {
+  const paths = values.flatMap((x) => x.paths);
+  const missing = values.flatMap(({ value }) => {
+    // The target only says that the value is meant as it is, and no other that names no source.
+    const place = placeOf(p, { device: value.lru, signalId: value.signal.id, subscriptionId: value.subscription, target: 'row' });
+    return place.at === 'several' || place.at === 'none' ? place.missing ?? [] : [];
+  });
+  if (paths.length === 1 && !missing.length) return { path: paths[0] };
+  return { choices: [...paths.map(pathForFile), ...missing.map((x) => `${pathForFile(x)}, which a fault in the wiring takes away`)] };
+}
+
+/** What a file says in the place of a path for a name that is marked as belonging to none. */
+export const NOT_ASSIGNED = 'not assigned';
+
+/** Where a name is that is on no path of the design: marked as not assigned, or set aside on a frame that is not there. */
+export type NoPath = Pick<SoftwareMapping, 'subscriptionId' | 'frameId' | 'port' | 'unassigned'>;
+
+/** What the preview of an import says of the names that it takes as not assigned. */
+export const notAssignedNote = (n: number): string =>
+  `${n === 1 ? 'One name is' : `${n} names are`} taken as not assigned: no frame carries the signal there, and the LRU has no name for it. ${n === 1 ? 'It stands' : 'They stand'} under Set aside until there is a path.`;
+
+/** The same of names for a frame or port that the LRU does not have, as after a slip in an ID. They would wait there without a word. */
+export const setAsideNote = (n: number): string =>
+  `${n === 1 ? 'One name is' : `${n} names are`} for a frame or port that the LRU does not get the signal by, and ${n === 1 ? 'is' : 'are'} set aside. If that is not meant, look at the frame and port in ${n === 1 ? 'its row' : 'their rows'}.`;
+
+/** One write of fields of a flight software variable: to the record that is there, or to a new one. */
+export interface VariableWrite {
+  /** By name. */
+  device: string;
+  signalId: string;
+  path?: SignalPath;
+  had?: SoftwareMapping;
+  /** Instead of `path`, for a name that is on none. */
+  place?: NoPath;
+  change: Partial<Record<MappingField, string>>;
+}
+
+/** All of them in one pass, however many. A record that is changed says its path from then on. */
+export function withVariables(p: Project, writes: VariableWrite[]): Project {
+  const merged = new Map<unknown, VariableWrite>();
+  for (const w of writes) {
+    const key = w.had ?? w.path?.key ?? JSON.stringify([w.device, w.signalId, w.place]);
+    const so = merged.get(key);
+    merged.set(key, so ? { ...so, change: { ...so.change, ...w.change } } : w);
+  }
+  const replaced = new Map<SoftwareMapping, SoftwareMapping | undefined>();
+  const added: SoftwareMapping[] = [];
+  for (const { device, signalId, path, place, had, change } of merged.values()) {
+    const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...had, ...place, ...change };
+    if (path) {
+      delete next.unassigned;
+      if (path.subscriptionId !== undefined) next.subscriptionId = path.subscriptionId;
+      next.frameId = path.frameId;
+      if (path.port !== undefined) next.port = path.port;
+    }
+    withoutEmpty(next);
+    const empty = FIELDS.every((f) => !next[f]);
+    if (had) replaced.set(had, empty ? undefined : next);
+    else if (!empty) added.push(next);
+  }
+  if (!replaced.size && !added.length) return p;
+  return { ...p, mappings: [...p.mappings.flatMap((m) => (replaced.has(m) ? replaced.get(m) ?? [] : m)), ...added] };
+}
+
+/* ---------- Reading ---------- */
 
 export interface CsvResult {
   mappings: SoftwareMapping[];
@@ -39,6 +119,7 @@ export interface CsvResult {
   skipped: number;
   refused: Refused[];
   changes: Change[];
+  note?: string;
 }
 
 /** The rows of a file with their numbers, the empty ones left out, and its heading in small letters. */
@@ -73,83 +154,87 @@ export function applyCsv(p: Project, device: string, text: string): { mappings: 
   return { mappings, applied, skipped };
 }
 
-/** The same, with what each row changes and why one is not applied. A column that is not in the file changes nothing. */
+/**
+ * The same, with what each row changes and why one is not applied. A column that is not in the file changes nothing.
+ * The file says no path, so a row is applied where the signal, and the source it names, have exactly one. Where nothing
+ * carries it and the LRU has no name for it, the name is taken as not assigned.
+ */
 export function readMappings(p: Project, device: string, text: string): CsvResult {
   const { head, body, open } = numbered(text);
   const col = (name: string) => head.indexOf(name);
   const [iId, iSub] = ['signal_id', 'subscription'].map(col);
-  const at = FIELDS.map(col);
+  const at = COLUMNS.map(col);
   const none = (why: string): CsvResult => ({ mappings: p.mappings, applied: 0, skipped: body.length, changes: [], refused: [{ row: open ?? 1, why }] });
   if (open !== undefined) return none('A quotation mark is opened here and never closed.');
   if (iId < 0 || at.every((i) => i < 0)) return none('The first row has to name the column signal_id, and one of variable, type, requirement and simulation.');
-  const valid = new Set(deviceMessages(p, device).flatMap((m) => m.signals.map((s) => s.signal.id)));
-  /** The use of the signal that a row is for. */
-  const useFor = (signalId: string, named: string) => {
-    const uses = usesOf(p, device, signalId);
-    if (named) return uses.find((u) => u.subscriptionId === named || (u.subscriptionId === undefined && u.messages.some((m) => subscriptionOf(p, m.id, device) === named)));
-    return uses.find((u) => u.subscriptionId === undefined) ?? (uses.length === 1 ? uses[0] : undefined);
-  };
-  /** The message of a row that names one of several sources in different messages: it changes that one alone. */
-  const ownMessage = (signalId: string, named: string) => (named ? otherSources(p, device, signalId).find((m) => subscriptionOf(p, m.id, device) === named) : undefined);
+  const valuesOf = new Map<string, ValuePaths[]>();
+  for (const x of pathsOfLru(p, device)) { const so = valuesOf.get(x.value.signal.id); if (so) so.push(x); else valuesOf.set(x.value.signal.id, [x]); }
 
   const rows = body.map(({ row, cells }) => {
     const signalId = (cells[iId] ?? '').trim();
     const named = iSub < 0 ? '' : (cells[iSub] ?? '').trim();
     /** Only what the file has a column for. */
-    const given: Partial<Record<(typeof FIELDS)[number], string>> = Object.fromEntries(FIELDS.flatMap((f, i) => (at[i] < 0 ? [] : [[f, cells[at[i]] ?? '']])));
+    const given: Partial<Record<(typeof COLUMNS)[number], string>> = Object.fromEntries(COLUMNS.flatMap((f, i) => (at[i] < 0 ? [] : [[f, cells[at[i]] ?? '']])));
     return { row, signalId, named, given, key: JSON.stringify([signalId, named]), says: JSON.stringify(given) };
   });
   const twice = atOdds(rows);
 
-  let mappings = p.mappings;
   let applied = 0;
   const refused: Refused[] = [];
   const changes: Change[] = [];
-  const noted = (row: number, signalId: string, source: string | undefined, before: SoftwareMapping | undefined, after: SoftwareMapping | undefined) => {
-    const fields = FIELDS.flatMap((f) => ((before?.[f] ?? '') === (after?.[f] ?? '') ? [] : [{ field: f, was: before?.[f] ?? '', now: after?.[f] ?? '' }]));
-    // The old simulation name stands in the same record, and is a target of its own.
-    for (const [t, of] of [[FSW, fields.filter((f) => f.field !== 'simulation')], [SIM, fields.filter((f) => f.field === 'simulation')]] as const) {
-      if (of.length) changes.push({ row, lru: device, signalId, source, target: allTargets(p).find((x) => x.id === t.id)!.name!, fields: of });
-    }
-  };
+  const writes: VariableWrite[] = [];
+  const written = new Set<string>();
+  let waiting = 0;
+  const nameOf = (id: string) => allTargets(p).find((x) => x.id === id)!.name!;
   for (const { row, signalId, named, given } of rows) {
     const no = (why: string) => refused.push({ row, why });
     if (twice.has(row)) { no(twice.get(row)!); continue; }
-    if (!valid.has(signalId)) { no(signalId ? `${device} neither sends nor receives ${signalId}.` : 'No signal_id.'); continue; }
-    const message = ownMessage(signalId, named);
-    if (message) {
-      const own = () => mappings.find((m) => m.device === device && m.signalId === signalId && m.subscriptionId === subscriptionOf(p, message.id, device));
-      const before = own() ?? softwareFor({ ...p, mappings }, signalId).find((u) => u.device === device && u.messages.includes(message))?.mapping;
-      const next = withOwnMapping({ ...p, mappings }, device, signalId, message.id, given).mappings;
-      if (next !== mappings) { mappings = next; noted(row, signalId, named, before, own()); }
-      applied++;
+    const all = valuesOf.get(signalId) ?? [];
+    const mine = p.mappings.filter((m) => m.device === device && m.signalId === signalId);
+    const says = Object.values(given).some((x) => x);
+    if (!all.length && (mine.length || !says || !signalById(p, signalId))) { no(signalId ? `${device} neither sends nor receives ${signalId}.` : 'No signal_id.'); continue; }
+    const values = named ? all.filter((x) => x.value.subscription === named) : all;
+    if (all.length && !values.length) { no(`${device} has no source ${named} of ${signalId}.`); continue; }
+    const found = onlyPath(p, values);
+    if (!found.path) {
+      if (!found.choices.length && !mine.length && says) {
+        applied++;
+        waiting++;
+        writes.push({ device, signalId, place: { unassigned: true, ...(named ? { subscriptionId: named } : {}) }, change: given });
+        changes.push({ row, lru: device, signalId, source: named || undefined, where: 'not assigned to a path', target: nameOf(FSW.id), fields: [{ field: 'frame', was: '', now: NOT_ASSIGNED }, ...COLUMNS.flatMap((f) => (given[f] ? [{ field: f, was: '', now: given[f]! }] : []))] });
+        continue;
+      }
+      // A row that says nothing, about a signal that has no name here, changes nothing wherever it is meant.
+      if (!says && !mine.length) { applied++; continue; }
+      const sources = values.flatMap(({ value }) => (value.subscription === undefined ? [] : [`${value.subscription} (from ${fromOf(p, value.subscription)})`]));
+      if (!named && values.length > 1 && sources.length === values.length) { no(`Does not say which source it is for. Give the column subscription: ${sources.join(' or ')}.`); continue; }
+      no(found.choices.length
+        ? `${signalId} has several paths at ${device}, and the file does not say which the row is for: ${found.choices.join(' or ')}. Import it as a file with the columns target, frame and port.`
+        : `${signalId} has no path at ${device} yet: no frame carries it there.`);
       continue;
     }
-    const use = useFor(signalId, named);
-    if (!use) {
-      const sources = usesOf(p, device, signalId).flatMap((u) => (u.subscriptionId === undefined ? [] : [`${u.subscriptionId} (from ${u.source})`]));
-      no(named ? `${device} has no source ${named} of ${signalId}.` : `Does not say which source it is for. Give the column subscription: ${sources.join(' or ')}.`);
-      continue;
-    }
+    const { path } = found;
     applied++;
-    // What the row takes the place of, also when an earlier row of the file put it there.
-    const source = use.subscriptionId ?? use.mapping?.subscriptionId;
-    const mine = (m: SoftwareMapping) => m.device === device && m.signalId === signalId && (m.subscriptionId === source || m === use.mapping);
-    const had = mappings.find(mine);
-    const next: SoftwareMapping = {
-      device, signalId,
-      variable: given.variable ?? had?.variable ?? '', type: given.type ?? had?.type ?? '', requirement: given.requirement ?? had?.requirement ?? '',
-    };
-    const simulation = given.simulation ?? had?.simulation;
-    if (simulation) next.simulation = simulation;
-    if (source !== undefined) next.subscriptionId = source;
-    const empty = !next.variable && !next.type && !next.requirement && !next.simulation;
-    // A row that says what is there writes nothing, so that the list stays as it is.
-    const same = had ? !empty && mappings.filter(mine).length === 1 && FIELDS.every((f) => (had[f] ?? '') === (next[f] ?? '')) && had.subscriptionId === next.subscriptionId : empty;
-    if (same) continue;
-    mappings = mappings.filter((m) => !mine(m));
-    if (!empty) mappings = [...mappings, next];
-    noted(row, signalId, named || undefined, had, empty ? undefined : next);
+    // Two rows of the file that say the same are one.
+    if (written.has(path.key)) continue;
+    written.add(path.key);
+    const had = mappingFor(p, path);
+    const shown = had ?? values[0].value.messages.map((m) => mappingFor(p, device, signalId, m.id)).find(Boolean);
+    const differs = COLUMNS.filter((f) => given[f] !== undefined && given[f] !== (shown?.[f] ?? ''));
+    if (!differs.length) continue;
+    // Also what the row does not say, of a variable that was shown here without being of this path.
+    const change = { ...(had || !shown ? {} : { variable: shown.variable, type: shown.type, unit: shown.unit ?? '', requirement: shown.requirement, simulation: shown.simulation ?? '' }), ...given };
+    writes.push({ device, signalId, path, had, change });
+    // The old simulation name stands in the same record, and is a target of its own.
+    for (const [t, mine] of [[FSW.id, differs.filter((f) => f !== 'simulation')], [SIM.id, differs.filter((f) => f === 'simulation')]] as const) {
+      if (mine.length) changes.push({ row, lru: device, signalId, source: named || undefined, where: pathText(p, path), target: nameOf(t), fields: mine.map((f) => ({ field: f, was: had?.[f] ?? '', now: given[f]! })) });
+    }
   }
-  return { mappings, applied, skipped: refused.length, refused, changes };
+  return { mappings: withVariables(p, writes).mappings, applied, skipped: refused.length, refused, changes, ...(waiting ? { note: notAssignedNote(waiting) } : {}) };
+}
+
+/** Who sends what a subscription brings. */
+function fromOf(p: Project, subscriptionId: string): string {
+  const message = messageOf(p, subscriptionId);
+  return list(Object.entries((message && p.roles[message]) || {}).flatMap(([lru, role]) => (role === 'P' ? [lru] : []))) || 'nobody';
 }

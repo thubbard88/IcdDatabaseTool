@@ -1,0 +1,18 @@
+{
+  "place": 6,
+  "order": 1,
+  "of": "ICD-DEF-0163",
+  "revision": {
+    "id": "ICD-DEF-0163-R1",
+    "name": "SurfaceSense_Left",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "flight",
+    "description": "Left surface position as sensed, before the data concentrator.",
+    "signalIds": [
+      "ICD-SIG-0670"
+    ],
+    "requirements": [],
+    "encodings": []
+  }
+}

@@ -22,10 +22,11 @@ export function NoSpecifiedDelay({ signal, text = 'Not set' }: { signal: Signal;
   return <Go to="signals" param={signal.id} target={useReviewTarget()} className="warn" aria-label={`${text}: set the specified delay of ${signal.name}`}>{text}</Go>;
 }
 
-/** Nominal / slowest. A known zero reads 0.0 ms, and an unknown says so. */
+/** Nominal / slowest, and one value for the Transmission Time, which is always the same for a frame. A known zero reads 0.0 ms, and an unknown says so. */
 export function Pair({ row, part }: { row: ReceiverDelay; part: DelayPart }) {
   const v = partOf(row, part);
   if ('none' in v) return v.none === 'No limit' ? <span className="error">No limit</span> : v.none === 'Not set' ? <NoSpecifiedDelay signal={row.path.signal} /> : <NotConfigured receiver={row.receiver} text={v.none} />;
+  if (part === 'frame') return <span className="mono">{ms1(v.worst)}</span>;
   return <span className="mono">{v.atLeast ? 'at least ' : ''}{ms1(v.nominal)} / {ms1(v.worst)}</span>;
 }
 
@@ -90,7 +91,7 @@ export function DelayTable({ rows, showSignal = true }: { rows: ReceiverDelay[];
               {showSignal && <th scope="col">Signal</th>}
               <th scope="col">To</th>
               <th scope="col">Sampling method</th>
-              {COLUMNS.map((c) => <th key={c} scope="col" aria-describedby={`${id}-${c}`}>{TERMS[c].label}<div className="tl-unit">nominal / slowest</div></th>)}
+              {COLUMNS.map((c) => <th key={c} scope="col" aria-describedby={`${id}-${c}`}>{TERMS[c].label}{c !== 'frame' && <div className="tl-unit">nominal / slowest</div>}</th>)}
               <th scope="col">Nominal modelled delay</th>
               <th scope="col">Slowest modelled delay</th>
               {head('margin')}
@@ -132,7 +133,7 @@ $$t_{nominal} = D + t_{frame} + \tfrac{1}{2}T_r + k_{n}\max(T_f, T_r)$$
 
 $D$ is the specified delay of the signal: the longest time from the new value until its message is in the output buffer. It covers everything inside the publisher, also the wait for the next transmission.
 
-$t_{access}$ is the wait for other frames, zero when nothing else is sent. $t_{frame}$ is the transmission time, bits divided by bit rate. A serial line sends each byte as a start bit, the data bits, a parity bit if there is one, and the stop bits. That is 10 bits with 8 data bits, no parity and one stop bit, and 11 with two stop bits. So 500 bytes at 500000 bit/s take 500 × 10 / 500000 = 10 ms with one stop bit, and 11 ms with two.
+$t_{access}$ is the wait for other frames, zero when nothing else is sent. $t_{frame}$ is the Transmission Time, bits divided by bit rate. A serial line sends each byte as a start bit, the data bits, a parity bit if there is one, and the stop bits. That is 10 bits with 8 data bits, no parity and one stop bit, and 11 with two stop bits. So 500 bytes at 500000 bit/s take 500 × 10 / 500000 = 10 ms with one stop bit, and 11 ms with two.
 
 $T_r = 1000/f_{LRU}$ is one sample period of the receiving LRU, in ms. The last term is what its sampling method adds, with frame period $T_f = 1000/f_{frame}$ and delay coefficient $k$ in samples. Frames and readings are not in step, so a new value can just miss a reading: two values the LRU uses are $\max(T_f, T_r)$ apart on average, and up to $T_f + T_r$. The term is zero for zero-order hold.
 
