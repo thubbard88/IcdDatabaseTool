@@ -164,7 +164,7 @@ Saving and committing are two steps, and Git is a third, outside the workbench.
 
 A good order: save while you work, commit when a change is complete, then `git commit` and push. The workbench never runs Git. With a [database](docs/database.md) there is no third step: Save shares your work with everyone who uses it.
 
-A **release** on Baselines is saved at once in the same way, and cannot be undone. When a commit or a release cannot be stored, there is none: your edits are still there, and the page says why. It also stops when somebody else has saved in the meantime. Their changes are then added to yours, for you to look at before you try again.
+A **release** on Baselines is saved at once in the same way, and cannot be undone. So is releasing a revision of a shared message definition or of an interface. When a commit or a release cannot be stored, there is none: your edits are still there, and the page says why. It also stops when somebody else has saved in the meantime. Their changes are then added to yours, for you to look at before you try again.
 
 ### Who changed what
 

@@ -8,7 +8,7 @@ export interface Kept {
 }
 
 /** What is stored at once, and is no edit. See lib/lasting.ts. */
-export type Act = 'commit' | 'release';
+export type Act = 'commit' | 'release' | 'revision';
 
 /** A page of the workbench. */
 export interface PageAddress {
@@ -27,7 +27,7 @@ export interface PageAddress {
  */
 export type ToHost =
   | { type: 'ready' }
-  /** With `act` it holds a commit or a release on top of the edits. Until it is stored there is none, so only the edits are kept meanwhile. */
+  /** With `act` it holds a commit or a release (of the project, or of revisions) on top of the edits. Until it is stored there is none, so only the edits are kept meanwhile. */
   | { type: 'save'; session: number; version: number; base: string; project: Sent; act?: Act }
   /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
   | { type: 'draft'; session: number; version: number; base: string; project?: Sent }

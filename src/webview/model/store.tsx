@@ -3,11 +3,11 @@ import { guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } 
 import { Analyst } from '../lib/analyst';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
-import { releasedChange } from '../lib/instances/edit';
+import { releasedChange, releasingChange } from '../lib/instances/edit';
 import { withWords, type ShownConflict } from '../lib/changes';
 import { conflictId, diff } from '../lib/diff';
 import { NUMBERS } from '../lib/newNumbers';
-import { NOT_DONE, onTopOf, UNSURE, withoutUsed } from '../lib/lasting';
+import { LOOK_IN, NOT_DONE, onTopOf, UNSURE, withoutUsed } from '../lib/lasting';
 import { cleanName, markChanges, withMarks } from '../lib/people';
 import { setBusTypes, withBusTypes } from '../lib/protocols';
 import { ask } from '../lib/askedActions';
@@ -160,6 +160,10 @@ function typingIn(): Element | null {
 
 const clashes = (saved: Project, working: Project, disk: Project): ShownConflict[] => mergeProjects(saved, working, disk).conflicts.map((c) => withWords(saved, c, [working, disk]));
 
+/** Why `next` cannot take the place of the working copy while a release is being stored. */
+const whileReleasing = (s: State, next: Project): string | undefined =>
+  s.saving?.settling && releasingChange(s.saving.settling.from.records, s.saving.project.records, s.working.records, next.records);
+
 export function ProjectProvider({ children, initial }: { children: ReactNode; initial?: Project }) {
   const link = initial ? undefined : host();
   // The ref is the truth; the state only makes React draw it. Work with side effects, such as posting a save, reads and
@@ -292,7 +296,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       /** Whatever has become of the edits, the commit or the release is not there. */
       const stopped = (why: string, unsure = false) => {
         if (!settling) return;
-        const text = unsure ? `${UNSURE[settling.act]} ${why} Look for it in the ${settling.act === 'commit' ? 'history' : 'list of baselines'} before you try again.` : `${NOT_DONE[settling.act]} ${why}`;
+        const text = unsure ? `${UNSURE[settling.act]} ${why} Look for it in the ${LOOK_IN[settling.act]} before you try again.` : `${NOT_DONE[settling.act]} ${why}`;
         // Also in the bar, as the screen that asked may be gone. After what was said about the stored files.
         setNotice((said) => [text, said].filter(Boolean).join(' '));
         settling.done({ ok: false, why: text });
@@ -370,7 +374,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const working = withBusTypes(s.working.busTypes, () => settled(change(s.working)));
     if (working === s.working) return true;
     const settles = s.unchecked && (working.history !== s.working.history || working.baselines !== s.working.baselines);
-    const why = settles ? 'The folder is still being checked. Commit or release once that is done.' : releasedChange(s.saved.records, s.working.records, working.records);
+    const why = settles ? 'The folder is still being checked. Commit or release once that is done.' : releasedChange(s.saved.records, s.working.records, working.records) ?? whileReleasing(s, working);
     if (why) { setNotice(why); refused?.(why); return false; }
     // Typing on in the same box extends the current undo step rather than adding one per keystroke.
     const past = sameBox && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);
@@ -384,7 +388,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const undo = useCallback(() => {
     lastTyped.current = null;
     const s = now.current;
-    if (s?.past.length) put({ ...s, working: s.past[s.past.length - 1], past: s.past.slice(0, -1), version: s.version + 1 });
+    if (!s?.past.length) return;
+    const working = s.past[s.past.length - 1];
+    const why = whileReleasing(s, working);
+    if (why) setNotice(why);
+    else put({ ...s, working, past: s.past.slice(0, -1), version: s.version + 1 });
   }, [put]);
 
   const discard = useCallback(() => {
