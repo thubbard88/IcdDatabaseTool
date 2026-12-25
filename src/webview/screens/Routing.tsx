@@ -12,10 +12,13 @@ import { SourceBar } from '../components/routing/SourceBar';
 import { ChipGroup, Page, PageHead } from '../components/ui';
 import { beginMessage } from '../lib/addMessageSession';
 import { connectionsOf } from '../lib/connections';
+import { planRoles, roleAt } from '../lib/bulkRoles';
 import { setOnPage } from '../lib/editPlaces';
 import { WhereChanged } from '../components/catalogue/WhereChanged';
 import { membersOf, type Family } from '../lib/instances/families';
-import { publishOwn, roleProblems, setRolesAt, stepFor, type Step } from '../lib/instances/roles';
+import type { InstanceDesign } from '../lib/instances/types';
+import { inputsOf } from '../lib/instances/values';
+import { publishOwn, setRolesAt, stepFor, type Step } from '../lib/instances/roles';
 import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
 import { cellKey, consequences, roleLabel, type RoleCellId } from '../lib/roleEdit';
 import { enterPanel, NARROW } from '../lib/panel';
@@ -34,7 +37,7 @@ import { refusal, whyNot } from '../lib/subscribeGuard';
 import { UnresolvedNeeds } from '../components/installed/Unresolved';
 import { Editing, useReadOnly } from '../components/readOnly/Editing';
 
-const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route. A receiver is chosen on Receives of the LRU.';
+const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route. Receivers of several LRUs can be set under Edit.';
 
 type Mode = 'review' | 'edit';
 const MODES: { value: Mode; label: string }[] = [{ value: 'review', label: 'View' }, { value: 'edit', label: 'Edit' }];
@@ -45,15 +48,18 @@ const FIRST = 20;
 const keyOf = (at: Inspected | undefined) => (at ? cellKey({ messageId: at.messageId, device: at.device ?? '' }) : '');
 
 /** Says what a role just set does and does not do, with the way to the drawing and to the ports. */
-function AfterRole({ project: p, messageId, device, name }: { project: Project; messageId: string; device: string; name?: string }) {
+function AfterRole({ project: p, design, messageId, device, name }: { project: Project; design: InstanceDesign; messageId: string; device: string; name?: string }) {
   const m = messageById(p, messageId);
   if (!m || !deviceById(p, device)) return null;
   const role = roleOf(p, messageId, device);
   if (!role) return <p className="callout">{device} has no role in {name ?? m.name} now.</p>;
   const buses = carrierBuses(p, messageId, device);
+  const uid = deviceById(p, device)!.uid;
+  const read = design.subscriptions.find((s) => s.device === uid && s.messageId === messageId)?.input;
+  const input = uid && read ? inputsOf(design, uid).find((i) => i.id === read)?.name : undefined;
   return (
     <p className={`callout${buses.length ? '' : ' warn'}`}>
-      {device} {role === 'P' ? 'now publishes' : 'is now a receiver of'} {name ?? m.name}.{' '}
+      {device} {role === 'P' ? 'now publishes' : 'is now a receiver of'} {name ?? m.name}{input && `, for ${input}`}.{' '}
       {buses.length ? `${role === 'P' ? 'It can send it' : 'It receives it'} on ${list(buses)}.` : `It is pending: no wiring carries it ${role === 'P' ? 'from' : 'to'} ${device} yet, because a role wires nothing.`}{' '}
       <Go to="topology" param={m.id} target={role === 'P' ? { publisher: device } : { receiver: device }}>Show on Topology</Go>
       {!buses.length && <> · <Go to="devices" param={device}>Wire the ports of {device}</Go></>}
@@ -101,7 +107,7 @@ export function Routing({ param, target }: ScreenProps) {
   const editing = mode === 'edit' && !readOnly;
   const members = useMemo(() => membersOf(design), [design]);
   const called = useCallback((m: Message) => calledWithSource(project, m), [project]);
-  const recordAt = (c: RoleCellId) => ({ messageId: c.messageId, device: deviceById(project, c.device)?.uid ?? c.device });
+  const recordAt = (c: RoleCellId & { input?: string }) => roleAt(project, c);
   /** The view with nothing in the way of a message, the heading of its definition included. */
   const showing = (v: MatrixView, messageId?: string): MatrixView => ({ ...unfiltered(v), folded: v.folded.filter((id) => id !== members.get(messageId ?? '')?.family.id) });
   // The properties beside the matrix apply nothing in View either.
@@ -298,10 +304,7 @@ export function Routing({ param, target }: ScreenProps) {
   };
 
   const nameOf = (id: string) => { const m = messageById(project, id); return m ? called(m) : id; };
-  const problems = useMemo(() => design && ((cells: RoleCellId[], role: Role) => {
-    const why = roleProblems(design, cells.map(recordAt), role);
-    return cells.map((c, i) => setOnPage(project, design, c.messageId, c.device, role) ?? why[i]);
-  }), [design, project]);
+  const plan = useCallback((cells: RoleCellId[], role: Role, inputs: Record<string, string>) => planRoles(project, design, cells, role, inputs), [project, design]);
   /** How many LRUs a device reads the message of this one from as well. */
   const sourcesAt = (m: Message, device: string) => members.get(m.id)?.family.messages.filter((id) => roleOf(project, id, device) === 'S').length;
   type FamilyEntry = Extract<MatrixEntry, { family: unknown }>;
@@ -357,7 +360,7 @@ export function Routing({ param, target }: ScreenProps) {
 
       {target?.finding && <p style={{ fontSize: 13 }}><Go to="checks" target={{ finding: target.finding }}>Back to the finding</Go></p>}
       {/* Empty, it takes no room. It has to be there before it says something, to be read out. */}
-      <div role="status" className={done?.holds(project) || (!done && changed) ? undefined : 'sr-only'}>{done ? done.holds(project) && <p className="callout">{done.text}</p> : changed && <AfterRole project={project} {...changed} name={nameOf(changed.messageId)} />}</div>
+      <div role="status" className={done?.holds(project) || (!done && changed) ? undefined : 'sr-only'}>{done ? done.holds(project) && <p className="callout">{done.text}</p> : changed && <AfterRole project={project} design={design} {...changed} name={nameOf(changed.messageId)} />}</div>
       {!at && notes.map((n) => <p key={n} className="callout warn" role="status">{n}</p>)}
 
       <section className="panel" style={{ padding: '12px 18px 14px' }}>
@@ -415,7 +418,7 @@ export function Routing({ param, target }: ScreenProps) {
             <BulkRoles
               project={project} cells={picked.shown} hidden={picked.hidden} withHidden={withHidden?.view === viewKey && withHidden.picks === picks}
               onWithHidden={(on) => setWithHidden(on ? { view: viewKey, picks } : undefined)} onCancel={() => { dropEdit(); if (at) reach(at); }}
-              problems={problems} nameOf={(x) => nameOf(x.messageId)}
+              plan={plan} nameOf={(x) => nameOf(x.messageId)}
               onApply={(change, role) => {
                 dropEdit();
                 setChanged(undefined);

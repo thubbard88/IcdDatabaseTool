@@ -1,6 +1,6 @@
 import { BindingEffect } from '../bindings/BindingEffect';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { cellKey, consequences, roleLabel, ROLES, setRoles, type BulkChange, type BulkRow, type RoleCellId } from '../../lib/roleEdit';
+import { cellKey, consequences, roleLabel, ROLES, type BulkChange, type BulkRow, type RoleCellId } from '../../lib/roleEdit';
 import { list, messageById, plural } from '../../lib/routing';
 import type { Project, Role } from '../../model/types';
 import { ChipGroup } from '../ui';
@@ -33,7 +33,7 @@ const rank = (r: BulkRow) => (!r.why ? 0 : r.same ? 2 : 1);
 const NOW: Record<Role, string> = { '': 'None', P: 'Publish', S: 'Receive' };
 
 /** Sets one role on all selected cells, after showing each of them and what becomes of it. */
-export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, problems, nameOf = (r) => r.name, onApply, onCancel }: {
+export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, plan, nameOf = (r) => r.name, onApply, onCancel }: {
   project: Project;
   /** Selected and in the matrix as it is filtered. */
   cells: RoleCellId[];
@@ -41,18 +41,19 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pr
   hidden: RoleCellId[];
   withHidden: boolean;
   onWithHidden: (on: boolean) => void;
-  /** Why the interface of an LRU does not permit the role, for each cell. */
-  problems?: (cells: RoleCellId[], role: Role) => (string | undefined)[];
+  /** What one Apply would do with each cell, and with the inputs chosen here. */
+  plan: (cells: RoleCellId[], role: Role, inputs: Record<string, string>) => BulkChange;
   /** What to call a message that shares its name. */
   nameOf?: (r: BulkRow) => string;
   onApply: (change: BulkChange, role: Role) => void;
   onCancel: () => void;
 }) {
   const [role, setRole] = useState<Role>();
+  const [inputs, setInputs] = useState<Record<string, string>>({});
   const change = useMemo(() => {
     const all = withHidden ? [...cells, ...hidden] : cells;
-    return role === undefined ? undefined : setRoles(project, all, role, problems?.(all, role));
-  }, [project, cells, hidden, withHidden, role, problems]);
+    return role === undefined ? undefined : plan(all, role, inputs);
+  }, [cells, hidden, withHidden, role, plan, inputs]);
   const shown = cells.length;
   const behind = useMemo(() => new Set(hidden.map(cellKey)), [hidden]);
   // What changes comes first, then what is refused.
@@ -85,7 +86,19 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pr
                     <th scope="row">{nameOf(r)}{behind.has(cellKey(r)) && <span className="warn"> (hidden)</span>}</th>
                     <td>{r.device}</td>
                     <td>{NOW[r.before]}</td>
-                    <td>{r.same ? <span className="muted">{r.why}</span> : r.why ? <span className="warn">Refused. {r.why}</span> : !role ? 'Role removed' : r.buses.length ? `${NOW[role]}, on ${list(r.buses)}` : `${NOW[role]}, pending`}</td>
+                    <td>
+                      {r.same ? <span className="muted">{r.why}</span> : r.why ? <span className="warn">Refused. {r.why}</span> : !role ? 'Role removed' : r.buses.length ? `${NOW[role]}, on ${list(r.buses)}` : `${NOW[role]}, pending`}
+                      {r.inputs?.length === 1 && !r.why && `, for ${r.inputs[0].name}`}
+                      {r.inputs && r.inputs.length > 1 && (
+                        <label className="row">
+                          Input
+                          <select aria-label={`Input of ${r.device} for ${nameOf(r)}`} value={r.input ?? ''} onChange={(e) => setInputs({ ...inputs, [cellKey(r)]: e.target.value })}>
+                            <option value="" disabled>Choose an input</option>
+                            {r.inputs.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+                          </select>
+                        </label>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
