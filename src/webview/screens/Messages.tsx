@@ -779,7 +779,7 @@ function MessageScreen({ param, target }: ScreenProps) {
         <MessageTools message={message} shared={shared} />
         {definition && (
           <DefinitionPage
-            key={definition.id} view={view} definition={definition} messageId={message?.id} onInstance={(id) => { due.current = true; open(id); }} onGone={() => navigate('messages')}
+            key={definition.id} view={view} definition={definition} messageId={message?.id} asked={wanted === undefined ? undefined : target} onInstance={(id) => { due.current = true; open(id); }} onGone={() => navigate('messages')}
             revisionId={wanted === undefined ? undefined : target?.revision} onRevision={(revision) => navigate('messages', undefined, { definition: definition.id, revision })}
           />
         )}

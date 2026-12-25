@@ -9,8 +9,8 @@ import { Ask } from './Ask';
 import { SignalChange, wayText } from './SignalChange';
 import { applied, leaving } from '../../lib/openEdits';
 
-/** How the box of each linked field begins. */
-const LINKED: Record<string, string> = { latencyMs: 'Specified delay', endToEndMs: 'End-to-end limit' };
+/** How the box of each linked field begins. The last five are those of lib/eligibility.ts. */
+const LINKED: Record<string, string> = { latencyMs: 'Specified delay', endToEndMs: 'End-to-end limit', type: 'Type', unit: 'Unit', range: 'Minimum', resolution: 'Resolution', rate: 'Update rate', values: 'Enumeration values' };
 
 /**
  * Edits, replaces or deletes a signal. Which of the first two depends on whether it is committed. `onMoved` is told where
@@ -39,7 +39,8 @@ export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', 
   useEffect(() => { if (wanted) setOpen(way); }, [route]);
   useEffect(() => {
     if (!wanted || open !== way) return;
-    const box = [...(bar.current?.querySelectorAll('label') ?? [])].find((l) => l.textContent?.startsWith(wanted))?.querySelector('input');
+    const box = wanted === LINKED.values ? bar.current?.querySelector<HTMLElement>('[data-field="enumValues"]')
+      : [...(bar.current?.querySelectorAll('label') ?? [])].find((l) => l.textContent?.startsWith(wanted))?.querySelector<HTMLElement>('input, select');
     box?.scrollIntoView?.({ block: 'center' });
     box?.focus();
   }, [route, open]);

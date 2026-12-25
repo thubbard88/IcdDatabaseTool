@@ -29,6 +29,7 @@ const WITH_SIGNAL = 'Add signal, on the Signals screen, also creates the message
 const NEEDS: Partial<Record<ScreenId, (p: Project) => Need | false>> = {
   signals: (p) => !p.signals.length && { title: 'No signals yet', text: 'Signals come first: messages, software and requirements all refer to them. Create one with Add signal.' },
   messages: (p) => !p.messages.length && { title: 'No messages yet', text: <>A message groups signals. Create one here with Add message. Or start on {signals}: Add signal can create the message along with the signal.</> },
+  descriptions: (p) => isEmptyProject(p) && { title: 'No LRU descriptions yet', text: 'A description says what the specification of an LRU says: its part and ports, and what it sends and needs. Start with either, below. No bus or installed LRU is needed.' },
   devices: (p) => !p.devices.length && { title: 'No LRUs yet', text: 'An LRU is a unit that sends or receives messages. Press Add LRU to define the first one with its ports. If several units share the same hardware, describe it once under LRU types.' },
   buses: (p) => !p.buses.length && { title: 'No buses yet', text: 'Press Add bus to create the first one and connect LRUs to it.' },
   discretes: (p) => !p.discreteLinks.length && { title: 'No discretes yet', text: p.devices.length ? 'A discrete is a single wire between two LRUs.' : <>A discrete is a single wire between two LRUs, so create the LRUs first on {devices}.</> },

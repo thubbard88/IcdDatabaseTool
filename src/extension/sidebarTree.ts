@@ -45,7 +45,7 @@ export interface Node {
 export interface Extras { pinned?: Ref[]; recent?: Ref[]; findings?: FindingIndex }
 
 const ICON: Record<ScreenId, string> = {
-  philosophy: 'book', signals: 'symbol-variable', messages: 'mail', routing: 'table', devices: 'server', buses: 'git-commit', discretes: 'symbol-boolean', analog: 'pulse',
+  philosophy: 'book', descriptions: 'note', signals: 'symbol-variable', messages: 'mail', routing: 'table', devices: 'server', buses: 'git-commit', discretes: 'symbol-boolean', analog: 'pulse',
   connectors: 'plug', topology: 'type-hierarchy', health: 'heart', checks: 'checklist', timing: 'watch', software: 'symbol-field', requirements: 'list-ordered', code: 'code',
   changes: 'diff', baselines: 'tag',
 };

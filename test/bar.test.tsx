@@ -20,7 +20,7 @@ const namesOf = (g: (typeof GROUPS)[number]) => [...g.screens, ...(g.parts ?? []
 describe('the one list of screens', () => {
   it('is the six workspaces, each with its screens', () => {
     expect(GROUPS.map((g) => [g.label, namesOf(g)])).toEqual([
-      ['Descriptions', ['LRU types', 'Interfaces']],
+      ['Descriptions', ['LRU descriptions', 'LRU types', 'Interfaces']],
       ['Aircraft', ['Installed LRUs', 'Connections', 'Discretes', 'Analog I/O', 'Topology']],
       ['Catalogue', ['Signals', 'Messages', 'Routing']],
       ['Analysis', ['Health', 'Checks', 'Timing']],
@@ -30,8 +30,8 @@ describe('the one list of screens', () => {
   });
 
   it('holds every screen once', () => {
-    expect(new Set(SCREENS.map((s) => s.id)).size).toBe(18);
-    expect(SCREENS).toHaveLength(18);
+    expect(new Set(SCREENS.map((s) => s.id)).size).toBe(19);
+    expect(SCREENS).toHaveLength(19);
   });
 
   it('gives the bar its groups, order and names', () => {
