@@ -7,12 +7,12 @@ import { Field } from './Field';
  * The signal in the bits that are being entered: one that exists, or a new one. This is the one place where the signal of
  * an entry is chosen.
  */
-export function SignalChoice({ signals, value, problems, onChange }: { signals: Signal[]; value: SignalPick; problems: Problems; onChange: (x: SignalPick) => void }) {
+export function SignalChoice({ legend = 'Signal in these bits', signals, value, problems, onChange }: { legend?: string; signals: Signal[]; value: SignalPick; problems: Problems; onChange: (x: SignalPick) => void }) {
   const { form } = value;
   const set = (change: Partial<SignalForm>) => onChange({ ...value, form: { ...form, ...change } });
   return (
     <fieldset className="entry-signal">
-      <legend>Signal in these bits</legend>
+      <legend>{legend}</legend>
       <div className="entry-fields">
         <Field label="Choose one, or make a new one" problem={problems.signal}>
           {(about) => (

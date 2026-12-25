@@ -5,7 +5,7 @@ import { assignmentProblems, buildAssignment, encodingBasis, isBnr, type Assignm
 import { forReading } from '../designEdits';
 import { messageProblems, NEW_SUBSYSTEM, subsystemId } from '../editMessage';
 import { asBus, encodingProtocols } from '../eligibility';
-import { frameAddress, frameSignals, placeOf } from '../frames';
+import { frameAddress, frameSignals, frameWord, placeOf } from '../frames';
 import { edit } from '../instances/edit';
 import { inTurn } from '../instances/sharedEdit';
 import { nextLabel } from '../instances/labels';
@@ -51,15 +51,15 @@ export function enumRows(text: string): SignalForm['enumValues'] {
 }
 
 /** The signal as the draft has it. A new one gets its rate from the word, and as its resolution the scale of the word. */
-function chosenSignal(p: Project, x: WordDraft, rate: string, out: Problems, newId: NewId): Signal | undefined {
-  const { id, form, values } = x.signal;
+export function chosenSignal(p: Project, pick: SignalPick, rate: string, scale: string, out: Problems, newId: NewId): Signal | undefined {
+  const { id, form, values } = pick;
   if (id) {
     const s = signalById(p, id);
     if (!s || s.retiredBy) out.signal = 'Choose a signal that is in the project.';
     return s;
   }
   const numeric = isNumeric(form.type);
-  const full: SignalForm = { ...form, rateHz: rate, update: 'periodic', resolution: numeric ? x.scale : '', enumValues: form.type === 'enum' ? enumRows(values) : [] };
+  const full: SignalForm = { ...form, rateHz: rate, update: 'periodic', resolution: numeric ? scale : '', enumValues: form.type === 'enum' ? enumRows(values) : [] };
   const wrong = formProblems(p, full);
   // The word shows its own problems with the rate and the scale.
   for (const [field, text] of Object.entries(wrong)) if (field !== 'rateHz' && field !== 'resolution') out[field.startsWith('enumValues') ? 'values' : field] ??= text;
@@ -80,10 +80,32 @@ const onProtocol = (p: Project, m: DefinitionRevision, o: InterfaceOutput, proto
 const NEW = 'entry';
 
 /** The port as a bus, for the rules that ask a bus: what they say then names the port. */
-const benchBus = (port: PortType) => ({ ...asBus(port.protocol), name: port.id });
+export const benchBus = (port: PortType) => ({ ...asBus(port.protocol), name: port.id });
+
+/** A signal in a message, as the rules of Add Signal are asked about it. */
+export const asMessage = (id: string, signalId: string) => asSignalDraft({
+  id, name: '', description: '', requirements: '', subsystem: '', newSubsystem: '', signals: [], publisher: '', receivers: [], staged: [], routes: {}, later: [], plans: {},
+} satisfies MessageDraft, signalId);
+
+/** The message that is chosen or to be made, and its packing for the port. Undefined where nothing can be entered at all. */
+export function messageOn(p: Project, d: InstanceDesign, place: Place, x: MessagePick, problems: Problems) {
+  const r = place.revisionId ? interfaceRevision(d, place.revisionId) : undefined;
+  if (r?.state === 'released') { problems.word = `${r.name} ${r.label} is released and cannot be changed. Make a new revision under Revisions.`; return undefined; }
+  const output = r?.outputs.find((o) => o.id === x.output);
+  const message = output && definitionRevision(d, output.definition);
+  if (x.output && !message) problems.message = 'Choose a message that the unit sends.';
+  if (!x.output) {
+    const wrong = messageProblems(byDefinition(p, d), { name: x.name, description: '', subsystem: x.subsystem, newSubsystem: x.newSubsystem });
+    if (wrong.name) problems.messageName = wrong.name;
+    if (wrong.subsystem) problems.subsystem = wrong.subsystem;
+    if (wrong.newSubsystem) problems.newSubsystem = wrong.newSubsystem;
+  }
+  return { output, message, encoding: message && onProtocol(p, message, output!, place.port.protocol)[0] };
+}
 
 /** The project in which the word is judged: a bus named after the port, with every word that the unit sends through it. */
-function bench(p: Project, d: InstanceDesign, place: Place, x: { output: string; signal: Signal; name: string }) {
+export function bench(p: Project, d: InstanceDesign, place: Place, x: { output: string; signals: Signal[]; name: string }) {
+  const ids = x.signals.map((s) => s.id);
   const bus = benchBus(place.port);
   const outputs = (place.revisionId ? interfaceRevision(d, place.revisionId)?.outputs : undefined) ?? [];
   const messages: Message[] = [];
@@ -91,11 +113,11 @@ function bench(p: Project, d: InstanceDesign, place: Place, x: { output: string;
   for (const o of outputs) {
     const m = definitionRevision(d, o.definition);
     if (!m || !(o.ports.includes(place.port.id) || o.id === x.output)) continue;
-    messages.push({ id: o.id, name: m.name, subsystemId: m.subsystemId, signalIds: o.id === x.output ? [...new Set([...m.signalIds, x.signal.id])] : m.signalIds, requirements: [] });
+    messages.push({ id: o.id, name: m.name, subsystemId: m.subsystemId, signalIds: o.id === x.output ? [...new Set([...m.signalIds, ...ids])] : m.signalIds, requirements: [] });
     for (const e of onProtocol(p, m, o, place.port.protocol)) realizations.push({ id: `${o.id} ${e.id}`, messageId: o.id, bus: bus.name, title: '', frames: e.frames as Frame[] });
   }
-  if (!x.output) messages.push({ id: NEW, name: x.name, subsystemId: '', signalIds: [x.signal.id], requirements: [] });
-  const project = forReading({ ...emptyProject(), ...(p.busTypes ? { busTypes: p.busTypes } : {}), signals: [...p.signals.filter((s) => s.id !== x.signal.id), x.signal], subsystems: p.subsystems, buses: [bus] }, { messages, realizations });
+  if (!x.output) messages.push({ id: NEW, name: x.name, subsystemId: '', signalIds: ids, requirements: [] });
+  const project = forReading({ ...emptyProject(), ...(p.busTypes ? { busTypes: p.busTypes } : {}), signals: [...p.signals.filter((s) => !ids.includes(s.id)), ...x.signals], subsystems: p.subsystems, buses: [bus] }, { messages, realizations });
   return { project };
 }
 
@@ -118,28 +140,20 @@ export interface Entry {
 export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDraft, newId: NewId): Entry {
   const problems: Problems = {};
   const refused = (): Entry => ({ problems, result: { design: d, problems: Object.values(problems), notes: [] } });
-  const r = place.revisionId ? interfaceRevision(d, place.revisionId) : undefined;
-  if (r?.state === 'released') { problems.word = `${r.name} ${r.label} is released and cannot be changed. Make a new revision under Revisions.`; return refused(); }
-  const output = r?.outputs.find((o) => o.id === x.message.output);
-  const message = output && definitionRevision(d, output.definition);
-  if (x.message.output && !message) problems.message = 'Choose a message that the unit sends.';
-  if (!x.message.output) {
-    const wrong = messageProblems(byDefinition(p, d), { name: x.message.name, description: '', subsystem: x.message.subsystem, newSubsystem: x.message.newSubsystem });
-    if (wrong.name) problems.messageName = wrong.name;
-    if (wrong.subsystem) problems.subsystem = wrong.subsystem;
-    if (wrong.newSubsystem) problems.newSubsystem = wrong.newSubsystem;
-  }
+  const on = messageOn(p, d, place, x.message, problems);
+  if (!on) return refused();
+  const { output, message, encoding } = on;
+
   const bus = benchBus(place.port);
-  const encoding = message && onProtocol(p, message, output, place.port.protocol)[0];
   const label = x.label.trim() ? addressNormal(bus, x.label) : '';
   /** A word of this message with this label: flags can be added to it. */
   const word = encoding?.frames.find((f) => label && addressesClash(bus, frameAddress(bus, f) ?? '', label)) as Frame | undefined;
   const bnr = isNumeric((x.signal.id ? signalById(p, x.signal.id)?.type : undefined) ?? x.signal.form.type);
   // A flag that joins a word is sent as often as the word is.
   const rate = word && !bnr ? String(word.rateHz) : x.rate.trim();
-  const signal = chosenSignal(p, x, rate, problems, newId);
+  const signal = chosenSignal(p, x.signal, rate, x.scale, problems, newId);
   if (!signal) return refused();
-  const { project } = bench(p, d, place, { output: message ? output.id : '', signal, name: x.message.name.trim() || 'New message' });
+  const { project } = bench(p, d, place, { output: message ? output!.id : '', signals: [signal], name: x.message.name.trim() || 'New message' });
   if (!label) problems.label = 'Give the word a label.';
   const placed = encoding?.frames.find((f) => placeOf(f.layout, signal.id));
   if (placed) problems.signal = `${signal.name} is in label ${frameAddress(bus, placed as Frame)?.replace(/^0/, '') ?? placed.id} of ${message!.name} already.`;
@@ -164,9 +178,7 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
     bus: bus.name, realizationId: word ? `${output!.id} ${encoding!.id}` : NEW, frameId: word?.id ?? `${NEW}-F1`, newFrame: !word, label: x.label.trim(), address: '', rateHz: rate, payloadBytes: '4',
     raw: width <= 8 ? 'u8' : width <= 16 ? 'u16' : 'u32', start: String(first! - 1), width: String(width), scale, offset: '0', invalid: '', reserved: '', byteOrder: '', basis: encodingBasis(signal),
   };
-  const draft = asSignalDraft({
-    id: message ? output.id : NEW, name: '', description: '', requirements: '', subsystem: '', newSubsystem: '', signals: [], publisher: '', receivers: [], staged: [], routes: {}, later: [], plans: {},
-  } satisfies MessageDraft, signal.id);
+  const draft = asMessage(message ? output!.id : NEW, signal.id);
   for (const { field, text } of assignmentProblems(project, draft, a)) {
     const key = field?.slice(bus.name.length + 1) ?? '';
     problems[key === 'width' && bnr ? 'first' : FIELD[key] ?? 'word'] ??= text;
@@ -175,16 +187,16 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
   if (!built) { if (!Object.keys(problems).length) problems.word = 'The word cannot be laid out from this.'; return refused(); }
   const frame: Frame = word ? { ...built, id: word.id } : said(said({ ...built, id: '' }, 'SDI', 'bits 9–10', x.sdi), 'SSM', 'bits 30–31', x.ssm);
 
-  return { problems, result: apply(p, d, place, x, signal, frame, newId) };
+  return { problems, result: apply(p, d, place, x.message, x.signal.id ? [] : [signal], [signal.id], frame, newId) };
 }
 
 /** The records, each step on what the one before left. */
-function apply(p: Project, d: InstanceDesign, place: Place, x: WordDraft, signal: Signal, frame: Frame, newId: NewId): Edited {
+export function apply(p: Project, d: InstanceDesign, place: Place, x: MessagePick, fresh: Signal[], signalIds: string[], frame: Frame, newId: NewId): Edited {
   const protocol = place.port.protocol;
-  let subsystem = x.message.subsystem;
+  let subsystem = x.subsystem;
   let revisionId = place.revisionId;
   const steps: ((so: InstanceDesign) => Edited)[] = [];
-  if (!x.signal.id) steps.push((so) => edit(so, (next) => { next.signals.push(signal); }));
+  if (fresh.length) steps.push((so) => edit(so, (next) => { next.signals.push(...fresh); }));
   if (!revisionId) {
     steps.push((so) => {
       const next = addInterface(so, { name: place.type.name, typeIds: [place.type.id], outputs: [], inputs: [] }, '1.0', newId);
@@ -192,31 +204,31 @@ function apply(p: Project, d: InstanceDesign, place: Place, x: WordDraft, signal
       return next;
     });
   }
-  if (!x.message.output) {
+  if (!x.output) {
     if (subsystem === NEW_SUBSYSTEM) {
-      subsystem = subsystemId(p, x.message.newSubsystem);
-      steps.push((so) => edit(so, (next) => { next.subsystems.push({ id: subsystem, name: x.message.newSubsystem.trim() }); }));
+      subsystem = subsystemId(p, x.newSubsystem);
+      steps.push((so) => edit(so, (next) => { next.subsystems.push({ id: subsystem, name: x.newSubsystem.trim() }); }));
     }
     let definition: DefinitionRevision;
     steps.push((so) => {
-      const next = addDefinition(so, { name: x.message.name.trim(), subsystemId: subsystem, signalIds: [signal.id], requirements: [], encodings: [{ id: '', name: protocol, frames: [frame] }] }, '1.0', newId);
+      const next = addDefinition(so, { name: x.name.trim(), subsystemId: subsystem, signalIds, requirements: [], encodings: [{ id: '', name: protocol, frames: [frame] }] }, '1.0', newId);
       definition = next.design.definitions.at(-1)!.revisions[0];
       return next;
     });
     steps.push((so) => editInterface(so, revisionId!, (y) => ({ ...y, outputs: [...y.outputs, { id: '', definition: definition.id, required: true, ports: [place.port.id], encodings: [definition.encodings[0].id], configurable: [] }] }), newId));
-  } else steps.push((so) => extend(p, so, revisionId!, x.message.output, place.port, signal, frame, newId));
+  } else steps.push((so) => extend(p, so, revisionId!, x.output, place.port, signalIds, frame, newId));
   return inTurn(steps.map((step) => (so: InstanceDesign) => step(so)))(d, newId);
 }
 
 /** Puts the word into a message that the unit sends. A released revision of the message stays, and a new one is made. */
-function extend(p: Project, d: InstanceDesign, revisionId: string, outputId: string, port: PortType, signal: Signal, frame: Frame, newId: NewId): Edited {
+function extend(p: Project, d: InstanceDesign, revisionId: string, outputId: string, port: PortType, signalIds: string[], frame: Frame, newId: NewId): Edited {
   const output = interfaceRevision(d, revisionId)!.outputs.find((o) => o.id === outputId)!;
   const was = definitionRevision(d, output.definition)!;
   const encoding = onProtocol(p, was, output, port.protocol)[0];
   const change = (content: DefinitionContent): DefinitionContent => {
     const y = explicit(content);
     return {
-      ...y, signalIds: [...new Set([...y.signalIds, signal.id])],
+      ...y, signalIds: [...new Set([...y.signalIds, ...signalIds])],
       encodings: encoding
         ? y.encodings.map((e) => (e.id !== encoding.id ? e : { ...e, frames: frame.id ? e.frames.map((f) => (f.id === frame.id ? frame : f)) : [...e.frames, frame] }))
         : [...y.encodings, { id: '', name: port.protocol, frames: [frame] }],
@@ -267,9 +279,10 @@ export function created(before: InstanceDesign, after: InstanceDesign): string[]
       if (!had) out.push(`the ${e.name ?? e.id} packing of ${now.name}`);
       for (const f of e.frames) {
         const g = had?.frames.find((y) => y.id === f.id);
-        const word = `label ${f.label ?? f.address ?? f.id}`;
-        if (!g) out.push(`the word ${word} of ${now.name}, at ${f.rateHz} Hz`);
-        else for (const id of (f.signalIds ?? []).filter((y) => !(g.signalIds ?? was!.signalIds).includes(y))) out.push(`${signalName(id)} in the word ${word}`);
+        const unit = frameWord(asBus(e.name ?? ''));
+        const word = unit === 'word' ? `label ${f.label ?? f.address ?? f.id}` : f.address ?? f.label ?? f.id;
+        if (!g) out.push(`the ${unit} ${word} of ${now.name}, at ${f.rateHz} Hz`);
+        else for (const id of (f.signalIds ?? []).filter((y) => !(g.signalIds ?? was!.signalIds).includes(y))) out.push(`${signalName(id)} in the ${unit} ${word}`);
       }
     }
   }
