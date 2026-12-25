@@ -20,6 +20,8 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { Software } from '../src/webview/screens/Software';
+import { loadReadOnly } from '../src/storage/readOnly';
+import { opened } from '../src/storage/records';
 import { folderOf, scratch } from './cliFolder';
 import { made, seeded } from './integrationFixture';
 
@@ -137,9 +139,10 @@ describe('icd-workbench names', () => {
   it('exports the catalogue of the page, and resolves a list with the same function', async () => {
     const { p, target } = recorded();
     const out = join(scratch(), 'names.json');
-    const exported = await run(['names', 'export', await folderOf(p), '--target', 'FTI', '--out', out]);
+    const folder = await folderOf(p);
+    const exported = await run(['names', 'export', folder, '--target', 'FTI', '--out', out]);
     expect(exported.code, exported.stderr).toBe(0);
-    expect(readCatalogue(readFileSync(out, 'utf8')).catalogue.names).toEqual(catalogueOf(p, target).catalogue.names);
+    expect(readCatalogue(readFileSync(out, 'utf8')).catalogue.names).toEqual(catalogueOf(named(opened((await loadReadOnly(folder))!.project)), target).catalogue.names);
 
     const found = await run(['names', 'resolve', '--catalogue', out, '--channels', file('a.txt', `${THIRD}\n${SECOND}`), '--json']);
     expect(found.code).toBe(0);

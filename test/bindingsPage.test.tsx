@@ -4,13 +4,15 @@ import { named } from '../src/storage/names';
 import { recordsBehind } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
 import { BindingsGrid } from '../src/webview/components/bindings/BindingsGrid';
+import { RecorderNames } from '../src/webview/components/bindings/RecorderNames';
 import { bindingsAt } from '../src/webview/lib/bindings/bound';
-import { cellsOf } from '../src/webview/lib/bindings/cells';
+import { cellsOf, runOf } from '../src/webview/lib/bindings/cells';
 import { choosePaths, receiverPaths } from '../src/webview/lib/bindings/choosePaths';
 import { columnsOf } from '../src/webview/lib/bindings/columns';
 import { setAside, variablesAside } from '../src/webview/lib/bindings/follow';
 import { moveNames, together } from '../src/webview/lib/bindings/moveNames';
 import { pathsOfLru } from '../src/webview/lib/bindings/paths';
+import { resolve } from '../src/webview/lib/bindings/resolve';
 import { pathRows } from '../src/webview/lib/bindings/rows';
 import { nameText, waitingNames } from '../src/webview/lib/bindings/waiting';
 import { belongTo, navigate, travel, useHistory } from '../src/webview/lib/router';
@@ -171,8 +173,9 @@ describe('a signal without a path', () => {
       expect(document.querySelector('tbody input')).toBeNull();
       expect(screen.getByRole('alert').textContent).toMatch(/^Nothing carries this signal here yet.*Make a path on Routing$/);
     }
-    act(() => target().focus());
-    act(() => navigate('routing', 'ICD-MSG-0001'));
+    const link = within(screen.getByRole('alert')).getByRole('link', { name: 'Make a path on Routing' });
+    act(() => link.focus());
+    fireEvent.click(link);
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Routing/));
     act(() => travel(steps.back!));
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Signal bindings'));
@@ -298,6 +301,39 @@ describe('names that are not assigned', () => {
   });
 });
 
+describe('a recorder with a name that is not assigned', () => {
+  const p = twins();
+  const q: Project = { ...p, signalBindings: [bind(FTI, FCCA, CAS, 'REC_1', { ...at(p), point: 'wire' }), bind(FTI, FCCA, CAS, 'REC_OPEN', { subscriptionId: sub(p), unassigned: true, point: 'wire' })], configurations: [{ id: 'ICD-CFG-9', name: 'Bench', default: 'hardware', lrus: {}, observers: [FTI] }] };
+  it('keeps the cells of its paths free of that finding, and has it at the head of the signal', () => {
+    const [rows, columns] = [pathRows(q, 'FCC-A'), columnsOf(q)];
+    const resolved = resolve(q, q, 'ICD-CFG-9');
+    expect(resolved.diagnostics.map((d) => d.code)).toContain('path-not-assigned');
+    const cell = cellsOf(q, 'FCC-A', rows, columns, runOf(resolved, FCCA)).get(rows.find((x) => x.signal.id === CAS && x.path?.port === 'P1')!.key)![columns.findIndex((c) => c.target === FTI)];
+    expect(cell).toMatchObject({ path: 'REC_1' });
+    expect(cell.note).not.toBe('not assigned to a path');
+    expect(waitingNames(q).map((x) => nameText(x.record))).toEqual(['REC_OPEN']);
+  });
+  it('leads from the check to where it is assigned, also where it names no source', () => {
+    for (const more of [{ subscriptionId: sub(p) }, {}]) {
+      const open_ = { ...q, signalBindings: [bind(FTI, FCCA, CAS, 'REC_OPEN', { ...more, unassigned: true, point: 'wire' })] };
+      open(open_, 'FCC-B');
+      fireEvent.change(screen.getByRole('combobox', { name: 'Configuration' }), { target: { value: 'ICD-CFG-9' } });
+      press('Check connections');
+      fireEvent.click(screen.getAllByRole('button', { name: /^Resolve: .*REC_OPEN/ })[0]);
+      expect(document.activeElement).toBe(cell('Recorder', 'CAN1'));
+      expect(within(screen.getByRole('region', { name: 'Not assigned to a path' })).getByRole('button', { name: 'Assign REC_OPEN to CAN2 · CAN-A · 0x100' })).toBeTruthy();
+      again();
+    }
+  });
+  it('is said to be left out of the catalogue', () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(<ProjectProvider initial={q}><RecorderNames target={q.targets!.find((t) => t.id === FTI)!} /></ProjectProvider>);
+    press('Export catalogue of Recorder');
+    expect(screen.getByRole('status').textContent).toContain('1 name. 1 name is not assigned to a path and is left out.');
+  });
+});
+
 describe('Set aside', () => {
   const lost = (): Project => {
     const p = twins();
@@ -345,12 +381,12 @@ describe('Set aside', () => {
 describe('a signal that has no unit', () => {
   it('is said for a variable and a binding that state one, and the stated unit is lost nowhere', () => {
     for (const kind of ['float', 'bool'] as const) {
-      const p = twins();
-      open(redo({ ...p, signals: p.signals.map((s) => (s.id === CAS ? { ...s, type: kind, unit: '' } : s)), mappings: [variable('v', { ...at(p), unit: 'kt' })], signalBindings: [bind(HIL, FCCA, CAS, 'H', at(p))] }));
+      const [p, type] = [twins(), kind === 'bool' ? 'bool' : 'float32'];
+      open(redo({ ...p, signals: p.signals.map((s) => (s.id === CAS ? { ...s, type: kind, unit: '' } : s)), mappings: [variable('v', { ...at(p), unit: 'kt', type })], signalBindings: [bind(HIL, FCCA, CAS, 'H', { ...at(p), type })] }));
       for (const column of ['Flight software', 'Bench HIL']) {
         act(() => cell(column).focus());
         expect(cell(column).textContent).toContain('the signal has no unit');
-        expect(screen.getAllByRole('status').some((x) => x.textContent!.includes('The signal has no unit'))).toBe(true);
+        expect(screen.getAllByRole('status').some((x) => x.textContent!.includes('the signal has no unit'))).toBe(true);
       }
       expect([project().mappings[0].unit, project().signalBindings![0].unit]).toEqual(['kt', 'kt']);
       again();

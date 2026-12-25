@@ -1,6 +1,5 @@
 import type { Project } from '../../model/types';
 import { openVariables, type OpenVariable } from '../sources';
-import { noUnit } from '../softwareUnit';
 import { valueOf } from './bound';
 import type { Column } from './columns';
 import { noteOf, RANK } from './findings';
@@ -38,7 +37,10 @@ export function runOf(resolved: Resolved, lru: string): Run {
   return { resolved, lru, target: resolved.lrus.find((l) => l.id === lru)?.target };
 }
 
-interface Said { code: Diagnostic['code']; level: Level; say: string; note?: string }
+/** Of names that are on no path. They are listed at the head of their signal or under Set aside, and say nothing of the cells. */
+const APART = new Set<Diagnostic['code']>(['set-aside', 'path-not-assigned']);
+
+interface Said { code: Diagnostic['code']; level: Level; say: string }
 
 /** Whether what was found is of this row. What says no path is of every path of its value. */
 export function isOf(x: object, row: ValueRow): boolean {
@@ -54,7 +56,7 @@ export function cellsOf(p: Project, device: string, rows: ValueRow[], columns: C
   const open = openVariables(p, device);
   const found = new Map<string, Diagnostic[]>();
   for (const d of run?.resolved.diagnostics ?? []) {
-    if (d.lru !== run!.lru || !d.signal || d.code === 'set-aside') continue;
+    if (d.lru !== run!.lru || !d.signal || APART.has(d.code)) continue;
     const key = keyOf(d.lru, d.signal, d.subscription);
     found.set(key, [...(found.get(key) ?? []), d]);
   }
@@ -86,17 +88,15 @@ export function cellsOf(p: Project, device: string, rows: ValueRow[], columns: C
       carried ??= !!row.path || placesOf(p, row).length > 0;
       if (!carried) return { state: 'problem', path, note: 'no frame carries it' };
       const what = `${row.device}, ${row.signal.name} in ${c.name}`;
-      let said: Said[] = mine.filter((d) => d.code !== 'unbound' && d.level !== 'note').map((d) => ({ code: d.code, level: d.level, say: d.message }));
+      const said: Said[] = mine.filter((d) => d.code !== 'unbound' && d.level !== 'note').map((d) => ({ code: d.code, level: d.level, say: d.message }));
       if (bound && !records && !(run && c.target === run.target && looked.get(key)?.some((v) => isOf(v, row)))) {
         if (bound.count > 1) said.push({ code: 'duplicate-binding', level: 'error', say: `${what} has ${bound.count} bindings, as after a Git merge. Remove all but one.` });
         said.push(...convert(row.signal, bound.bound, bound.kind).problems.map((x) => ({ code: x.code, level: x.level, say: `${what} ${x.text}` })));
       }
       if (bound && c.key === 'fsw' && bound.count > 1 && !said.some((x) => x.code === 'duplicate-binding')) said.push({ code: 'duplicate-binding', level: 'error', say: `${what} has ${bound.count} variables, as after a Git merge. Remove all but one.` });
-      const none = bound && noUnit(row.signal, bound.bound);
-      if (none) said = [{ code: 'unit-unknown', level: 'error', note: 'the signal has no unit', say: none }, ...said.filter((x) => !/^unit-(unknown|incompatible)$|^signal-without-unit$/.test(x.code))];
       const [worst] = said.sort((a, b) => RANK[a.level] - RANK[b.level]);
       if (!worst) return { state: 'bound', path };
-      return { state: worst.level === 'not-checked' ? 'unchecked' : 'problem', path, note: worst.note ?? noteOf(worst.code, !!bound?.bound.type?.trim()), say: worst.say };
+      return { state: worst.level === 'not-checked' ? 'unchecked' : 'problem', path, note: noteOf(worst.code, !!bound?.bound.type?.trim()), say: worst.say };
     })];
   }));
 }

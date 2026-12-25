@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { worked } from '../../lib/bindings/bound';
 import { bindingsHere, type Column } from '../../lib/bindings/columns';
 import { isObserver, removeBinding } from '../../lib/bindings/edit';
-import { convert } from '../../lib/bindings/resolve/convert';
+import { convert, wrongUnit } from '../../lib/bindings/resolve/convert';
 import { pathRowText, type PathRow } from '../../lib/bindings/rows';
 import { standingOf, standingText } from '../../lib/people';
 import { useProject } from '../../model/store';
@@ -32,7 +32,7 @@ export function TargetBinding({ project: p, row, column, onCommit, refusalOf, on
   const list = useId();
   const [b, ...others] = bindingsHere(p, column.target, row);
   const numeric = row.signal.type === 'float' || row.signal.type === 'uint';
-  const wrong = b && convert(row.signal, b, 'binding').problems.some((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible');
+  const wrong = b && !!wrongUnit(convert(row.signal, b, 'binding').problems);
   const open = numeric && !!b && (stating || !!b.conversion || wrong);
   // A recorder is written the ICD value, also of a value that the LRU sends.
   const records = isObserver(p, column.target);

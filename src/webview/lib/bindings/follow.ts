@@ -105,7 +105,7 @@ export interface Aside<R extends NameRecord = SignalBinding> {
 const carriers = once((p: Project) => new Map(p.realizations.flatMap((r) => carriersOf(p, r).map((c): [string, { r: Realization; signals: string[] }] => [c.id, { r, signals: c.signals }]))));
 
 /** Why a path is not there, although the LRU has the value. */
-function whyGone(p: Project, b: NameRecord & { signalId: string }): Reason {
+export function whyGone(p: Project, b: NameRecord & { signalId: string }): Reason {
   const c = carriers(p).get(b.frameId!);
   if (!c?.signals.includes(b.signalId)) return 'frame-gone';
   const chosen = b.subscriptionId === undefined ? undefined : recordsBehind(p).subscriptions.find((s) => s.id === b.subscriptionId)?.bindings;

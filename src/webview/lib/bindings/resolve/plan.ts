@@ -4,21 +4,22 @@ import { connectionsOf, sentBy, type Path } from '../../connections';
 import { encodingsOf } from '../../simulation/encodings';
 import { gapText } from '../../simulation/gaps';
 import { busByName, signalById } from '../../lookup';
+import { pathKey } from '../paths';
 import { compare, sortedBy, type Add } from './diagnostics';
 import { busId, carriersOf, liveRoute, lruOfName, portsOf } from './routes';
 import type { Analog, Delivery, External, Frame, Lru } from './types';
-import { keyOf, type Value } from './values';
+import type { Value } from './values';
 
 /** Step 8: the frames that software sends, what is delivered, and the ports at which real hardware takes part. */
 
 export interface Plan { frames: Frame[]; deliveries: Delivery[]; external: External[] }
 
+/** `variables` has the ID of the variable of each path that has one, by the key of the path. */
 export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, variables: Map<string, string>, add: Add): Plan {
   const frames: Frame[] = [];
   const deliveries = new Map<string, Delivery>();
   const external = new Map<string, External>();
   const runs = (lru: string) => lrus.get(lru)!.runs;
-  const variableOf = (lru: string, signal: string, subscription?: string) => variables.get(keyOf(lru, signal, subscription));
 
   const atPorts = (lru: string, ports: string[], bus: string, direction: External['direction'], frame: string) => {
     for (const port of ports) {
@@ -56,7 +57,7 @@ export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, v
           continue;
         }
         const fields = [...new Set(c.signals)].filter((s) => signalById(p, s)).sort(compare)
-          .map((signal) => { const variable = variableOf(lru, signal); return { signal, ...(variable ? { variable } : {}) }; });
+          .map((signal) => { const variable = variables.get(pathKey({ device: lru, signalId: signal, frameId: c.id })); return { signal, ...(variable ? { variable } : {}) }; });
         if (c.channel) noteUnscaled(c.channel, lru);
         else use(c.id, r.bus, lru);
         frames.push({ transmission: r.id, frame: c.id, ...analogOf(c.channel), lru, bus, ports, fields });
@@ -64,7 +65,7 @@ export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, v
     }
   }
 
-  // What each subscription brings, by each path.
+  // What each subscription brings, by each frame at each port.
   for (const v of values) {
     const subscription = v.subscription;
     if (subscription === undefined || runs(v.lru) === 'off') continue;
@@ -76,12 +77,14 @@ export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, v
     for (const path of route.paths) {
       for (const c of carriersOf(p, path.realization)) {
         if (!c.signals.includes(v.signal.id)) continue;
-        const d = delivery(p, deliveries, v, publisher, path, c.id, c.channel, hardware, hardware && sources.every((x) => runs(x) !== 'software'));
-        const variable = variableOf(v.lru, v.signal.id, subscription);
-        if (variable) d.writes.push({ signal: v.signal.id, variable });
+        for (const port of portsOf(p, path.to, v.device)) {
+          const d = delivery(p, deliveries, v, publisher, path, port, c.id, c.channel, hardware, hardware && sources.every((x) => runs(x) !== 'software'));
+          const variable = variables.get(pathKey({ device: v.lru, signalId: v.signal.id, subscriptionId: subscription, frameId: c.id, port }));
+          if (variable) d.writes.push({ signal: v.signal.id, variable });
+          if (hardware) atPorts(v.lru, [port], d.bus, 'receives', c.id);
+        }
         if (c.channel) noteUnscaled(c.channel, v.lru);
-        if (hardware) atPorts(v.lru, d.ports, d.bus, 'receives', c.id);
-        else if (!c.channel) use(c.id, path.realization.bus, v.lru);
+        if (!hardware && !c.channel) use(c.id, path.realization.bus, v.lru);
       }
     }
   }
@@ -90,7 +93,7 @@ export function buildPlan(p: Project, values: Value[], lrus: Map<string, Lru>, v
 
   return {
     frames: sortedBy(frames, (f) => f.transmission, (f) => f.frame, (f) => f.lru),
-    deliveries: sortedBy(deliveries.values(), (d) => d.subscription, (d) => d.transmission, (d) => d.frame).map((d) => ({ ...d, writes: sortedBy(d.writes, (w) => w.signal) })),
+    deliveries: sortedBy(deliveries.values(), (d) => d.subscription, (d) => d.transmission, (d) => d.frame, (d) => d.port).map((d) => ({ ...d, writes: sortedBy(d.writes, (w) => w.signal) })),
     external: sortedBy(external.values(), (e) => e.lru, (e) => e.port, (e) => e.bus, (e) => e.direction).map((e) => ({ ...e, frames: e.frames.sort(compare) })),
   };
 }
@@ -117,14 +120,14 @@ function notEncoded(p: Project, frames: Map<string, { bus: string; lru: string }
   }
 }
 
-function delivery(p: Project, all: Map<string, Delivery>, v: Value, publisher: string | undefined, path: Path, frame: string, channel: AnalogChannel | undefined, external: boolean, physical: boolean): Delivery {
+function delivery(p: Project, all: Map<string, Delivery>, v: Value, publisher: string | undefined, path: Path, port: string, frame: string, channel: AnalogChannel | undefined, external: boolean, physical: boolean): Delivery {
   const r = path.realization;
-  const key = JSON.stringify([v.subscription, r.id, r.bus, frame]);
+  const key = JSON.stringify([v.subscription, r.id, r.bus, frame, port]);
   let own = all.get(key);
   if (!own) {
     all.set(key, (own = {
       subscription: v.subscription!, transmission: r.id, frame, ...analogOf(channel), lru: v.lru,
-      ...(publisher ? { publisher } : {}), bus: busId(p, r.bus), ports: portsOf(p, path.to, v.device), writes: [], external, physical,
+      ...(publisher ? { publisher } : {}), bus: busId(p, r.bus), port, writes: [], external, physical,
     }));
   }
   return own;

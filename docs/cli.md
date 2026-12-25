@@ -131,7 +131,7 @@ With `--baseline` the design is that of the baseline. The targets, signal bindin
 
 A plan that is not ready is written too. The command says so, lists the errors and ends with exit code 20, which `--fail-on none` turns off. A file that is there with other content stays, with exit code 1, unless you add `--replace`.
 
-With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `errors` (each with `code`, `record` and `message`), `observerErrors` (the same for what recorders cannot record, which do not change `ready`) and `files`.
+With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `errors` (each with `code`, `record` and `message`, and for one path its `frame` and `port`), `observerErrors` (the same for what recorders cannot record, which do not change `ready`), `warnings` (the same, of both) and `files`. Warnings are printed too, and do not change the exit code.
 
 ### Names in flight-test files
 
@@ -142,7 +142,7 @@ icd-workbench names export <folder> --target <key or ID> --out <file> [--replace
 icd-workbench names resolve --catalogue <file> --channels <file>
 ```
 
-`names export` writes the catalogue of one recorder: `format` `icd-workbench-names`, `formatVersion` 1, the `target`, and `names` by signal binding ID, each with `primary`, `alternates`, `lru`, `signal`, `unit`, `type` and `optional`. The unit is that of the binding, or of the ICD where the binding states none. `sha256` is that of the file without it, as compact JSON with the members in this order: `format`, `formatVersion`, `target`, `names`. It is the identity of the catalogue: record it with each result, and keep the file to repeat one. There is no date and no revision number.
+`names export` writes the catalogue of one recorder: `format` `icd-workbench-names`, `formatVersion` 1, the `target`, and `names` by signal binding ID, each with `primary`, `alternates`, `lru`, `signal`, `unit`, `type` and `optional`, and with the path that the names are for: `bus`, `frame`, and at a receiver `subscription` and `port`. A name that is not assigned to a path is left out, since what its channel is cannot be told. The command says how many, with `--json` in `unassigned`. The unit is that of the binding, or of the ICD where the binding states none. `sha256` is that of the file without it, as compact JSON with the members in this order: `format`, `formatVersion`, `target`, `names`. It is the identity of the catalogue: record it with each result, and keep the file to repeat one. There is no date and no revision number.
 
 `names resolve` looks up each name of a catalogue among the channels of a recording, as **Test against a channel list** does under **Manage targets**. It takes no data folder. The channel list is a text file with one name on each line, or CSV with a name and, if wanted, a unit and a type; a first row with a column `name` is the heading.
 

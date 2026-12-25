@@ -45,9 +45,6 @@ export function ConnectionPreview({ project: p, resolved, configuration, row, pa
 
 interface Step { delivery: Delivery; publisher?: Device }
 
-/** The ports of a delivery, whether it holds one or all by which it arrives. */
-const portsOf = (d: Delivery): string[] => { const { port, ports } = d as { port?: string; ports?: string[] }; return ports ?? (port === undefined ? [] : [port]); };
-
 /** Each delivery by this path: for a signal that is sent, to every receiver; for one that is received, the one. */
 function stepsOf(p: Project, resolved: Resolved, row: PathRow): Step[] {
   const value = valueOf(p, row);
@@ -60,7 +57,7 @@ function stepsOf(p: Project, resolved: Resolved, row: PathRow): Step[] {
       // Only a frame or channel that carries the value is a path, not the others of its message.
       .filter((d) => (row.role === 'Sends' ? !d.publisher || d.publisher === uid(own!) : d.subscription === value.subscriptionId)
         && realizations.some((r) => r.id === d.transmission && carriersOf(p, r).some((c) => c.id === d.frame && c.signals.includes(row.signal.id))))
-      .filter((d) => !row.path || (d.frame === row.path.frameId && (row.path.port === undefined || !portsOf(d).length || portsOf(d).includes(row.path.port))))
+      .filter((d) => !row.path || (d.frame === row.path.frameId && (row.path.port === undefined || d.port === row.path.port)))
       .map((delivery) => ({ delivery, publisher: row.role === 'Sends' ? own : p.devices.find((d) => uid(d) === delivery.publisher) ?? sourceOfValue(p, resolved, row) }));
   });
 }
@@ -73,9 +70,6 @@ function sourceOfValue(p: Project, resolved: Resolved, row: PathRow): Device | u
   const named = (routeTo(p, row.messages[0].id, row.device)?.sources ?? []).flatMap((name) => p.devices.find((d) => d.id === name) ?? []);
   return named.find((d) => !isOff(resolved, d)) ?? named[0];
 }
-
-/** Of a variable at the other end: that of the same frame, as far as it says one. */
-const isAlong = (x: object, frame: string | undefined) => { const own = (x as { frame?: string }).frame; return own === undefined || frame === undefined || own === frame; };
 
 function Chain({ project: p, resolved, row }: { project: Project; resolved: Resolved; row: PathRow }) {
   const [picked, setPicked] = useState(0);
@@ -92,11 +86,11 @@ function Chain({ project: p, resolved, row }: { project: Project; resolved: Reso
     const lru = resolved.lrus.find((l) => l.id === uid(d));
     return !lru ? '' : lru.runs === 'software' ? choiceName(p, lru.target!) : lru.runs;
   };
-  const end = (role: 'Publisher' | 'Receiver', d: Device | undefined, subscription: string | undefined, ports: string[]) => {
+  const end = (role: 'Publisher' | 'Receiver', d: Device | undefined, subscription: string | undefined, ports: string[], port?: string) => {
     if (!d) return <Node title={role} main="Nobody" />;
     const as = runs(d);
     const software = as !== 'hardware' && as !== 'off';
-    const path = resolved.variables.find((v) => v.lru === uid(d) && v.signal === row.signal.id && v.subscription === subscription && (d === own ? isOf(v, row) : isAlong(v, step?.delivery.frame)))?.path;
+    const path = resolved.variables.find((v) => v.lru === uid(d) && v.signal === row.signal.id && v.subscription === subscription && (step ? v.frame === step.delivery.frame && v.port === port : d !== own || isOf(v, row)))?.path;
     const named = ports.map((id) => d.ports.find((x) => x.id === id)?.name ?? id).join(', ');
     return (
       <Node
@@ -120,7 +114,7 @@ function Chain({ project: p, resolved, row }: { project: Project; resolved: Reso
         <label className="row">Receiver {at + 1} of {steps.length}
           <select aria-label="Receiver" value={at} onChange={(e) => setPicked(Number(e.target.value))}>
             {steps.map((s, i) => (
-              <option key={i} value={i}>{[p.devices.find((d) => uid(d) === s.delivery.lru)?.id, portsOf(s.delivery).map((id) => p.devices.find((d) => uid(d) === s.delivery.lru)?.ports.find((x) => x.id === id)?.name ?? id).join(', ')].filter(Boolean).join(' · ')}</option>
+              <option key={i} value={i}>{[p.devices.find((d) => uid(d) === s.delivery.lru)?.id, p.devices.find((d) => uid(d) === s.delivery.lru)?.ports.find((x) => x.id === s.delivery.port)?.name ?? s.delivery.port].filter(Boolean).join(' · ')}</option>
             ))}
           </select>
         </label>
@@ -132,7 +126,7 @@ function Chain({ project: p, resolved, row }: { project: Project; resolved: Reso
           ? <Node title={`${bus(step.delivery.bus)} · ${step.delivery.frame}`} main={[place?.label, place?.rateHz === undefined ? undefined : `${place.rateHz} Hz`].filter(Boolean).join(' · ') || (step.delivery.channel ? 'Analog channel' : 'Frame')} />
           : <Node title="Not delivered" main="No frame reaches a receiver that is on" />}
         <span className="bd-arrow" aria-hidden="true">→</span>
-        {receiver ? end('Receiver', receiver, step?.delivery.subscription ?? valueOf(p, row).subscriptionId, step ? portsOf(step.delivery) : []) : <Node title="Receiver" main="Nobody who is on" />}
+        {receiver ? end('Receiver', receiver, step?.delivery.subscription ?? valueOf(p, row).subscriptionId, step ? [step.delivery.port] : [], step?.delivery.port) : <Node title="Receiver" main="Nobody who is on" />}
       </div>
       <div><Go to="routing" param={row.messages[0].id}>View routing</Go></div>
     </div>

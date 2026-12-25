@@ -9,8 +9,11 @@ import type { Delivery, Diagnostic, External, Frame, Line, Lru, Observation, Rea
  */
 
 export const FORMAT = 'icd-workbench-connections';
-/** Goes up when a reader of the old one would go wrong. A new field does not change it. */
-export const FORMAT_VERSION = 1;
+/**
+ * Goes up when a reader of the old one would go wrong. A new field does not change it. It is 2 since a value can have a
+ * variable for each of its paths: a reader of 1 finds a variable by LRU, signal and subscription.
+ */
+export const FORMAT_VERSION = 2;
 
 /** A conversion with where its numbers are from. */
 export type PlanLine = Line & { basis: Variable['basis'] };

@@ -33,7 +33,7 @@ import { enterCell } from '../lib/bindings/quickEntry';
 import type { Diagnostic } from '../lib/bindings/resolve';
 import { resolvedFor } from '../lib/bindings/resolved';
 import { isNoPath, pathRows, rowKeyOf, type PathRow } from '../lib/bindings/rows';
-import { targetOf, waitingNames } from '../lib/bindings/waiting';
+import { isBinding, targetOf, waitingNames } from '../lib/bindings/waiting';
 import { HINTS } from '../lib/hints';
 import { useNarrow } from '../lib/panel';
 import { cameBack, Go, navigate, showRecord, useRoute, type Route } from '../lib/router';
@@ -171,10 +171,10 @@ export function Software({ param, target }: ScreenProps) {
     el?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
     return focusHere(el);
   }, [toShow]);
-  // Back from Routing: to the cell, where nothing else on the page had the focus.
+  // Back from Routing: to the cell, where nothing else on the page had the focus than the link of the refusal.
   useEffect(() => {
     if (!cameBack() || !chosen) return;
-    const frame = requestAnimationFrame(() => { if (document.activeElement === document.body) cellNode(chosen)?.focus({ preventScroll: true }); });
+    const frame = requestAnimationFrame(() => { if (document.activeElement === document.body || document.activeElement?.closest('.bd-no')) cellNode(chosen)?.focus({ preventScroll: true }); });
     return () => cancelAnimationFrame(frame);
   }, []);
 
@@ -232,6 +232,19 @@ export function Software({ param, target }: ScreenProps) {
     const where = leadOf(project, d);
     if (where === 'configuration') return setEditing(true);
     if (where === 'target') return setTargets('manage');
+    /** To a cell of any LRU, whatever is filtered or hidden now. */
+    const toCell = (name: string, row: string, column: Column) => {
+      if (name !== device) pickDevice(name);
+      setFilter(ALL);
+      setHidden(hidden.filter((x) => x !== column.key));
+      setChosen({ row, col: column.key });
+      setToShow({ row, col: column.key });
+    };
+    // A name that waits for a path is assigned at its signal, and is not among those set aside.
+    const waits = where === 'aside' && waiting.find((x) => isBinding(x.record) && x.record.id === d.record);
+    const first = waits && pathRows(project, waits.lru).find((r) => r.value === waits.value);
+    const its = waits && all.find((c) => c.target === targetOf(waits.record));
+    if (waits && first && its) return toCell(waits.lru, first.key, its);
     if (where === 'aside') {
       const el = page.current?.querySelector<HTMLElement>('[role="region"][aria-label="Set aside"]');
       el?.scrollIntoView?.({ block: 'nearest' });
@@ -254,11 +267,7 @@ export function Software({ param, target }: ScreenProps) {
     const at = about.find((r) => of!.id === device && all.some((c) => c.target === d.target && ['needed', 'problem'].includes(cellOf(r, c).state))) ?? about[0];
     if (where === 'cell' && of && at) {
       const column = all.find((c) => c.target === d.target) ?? all.find((c) => c.target === (resolved && runOf(resolved, d.lru!).target)) ?? FLIGHT_SOFTWARE;
-      if (of.id !== device) pickDevice(of.id);
-      setFilter(ALL);
-      setHidden(hidden.filter((x) => x !== column.key));
-      setChosen({ row: at.key, col: column.key });
-      return setToShow({ row: at.key, col: column.key });
+      return toCell(of.id, at.key, column);
     }
     // Routing: the message of the value, or the realization that has the frame or channel.
     const holds = project.realizations.find((r) => r.frames.some((f) => f.id === d.record) || r.channels?.some((c) => c.id === d.record));

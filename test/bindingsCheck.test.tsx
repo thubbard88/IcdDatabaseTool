@@ -62,7 +62,7 @@ describe('the case of the mockup, through the page', () => {
     expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull();
     const design = pendingChanges(now);
     choose();
-    expect(result().textContent).toBe('⚠ Not ready. ADAHRS-L sends [Static Air Temp] and Bench HIL has no name for it. Enter a path.');
+    expect(result().textContent).toBe('⚠ Not ready. ADAHRS-L sends [Static Air Temp] in ICD-PHY-0001-F1 on CAN-A, and Bench HIL has no name for it there. Enter one.');
     expect(head('Bench HIL')).toContain('Runs here');
     expect(head('Bench HIL')).toContain('1 unbound');
     // Only what runs here asks for a name.

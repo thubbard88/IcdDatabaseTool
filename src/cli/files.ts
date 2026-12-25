@@ -2,6 +2,7 @@ import { basename } from 'node:path';
 import { exportProblem } from '../webview/lib/baselines';
 import { listsOf } from '../webview/lib/bindings/data';
 import { connectionPlan } from '../webview/lib/bindings/plan/build';
+import type { Level } from '../webview/lib/bindings/resolve';
 import { codegenBuses, generateHeader, headerBanner, headerFileName, type StructMode } from '../webview/lib/codegen';
 import { defaultTemplate, type CodeLanguage } from '../webview/lib/codeTemplates';
 import { reportCsv as checksCsv, sortFindings } from '../webview/lib/dispositions';
@@ -143,13 +144,15 @@ export async function connections(o: Opened, label: string | undefined, asked: s
   const { id } = configurationOf(o, asked);
   const { plan, text } = connectionPlan(o.project, id, b);
   const made = { key: 'connections', ...await put(out, basename(file), () => new TextEncoder().encode(text)) };
-  const of = (observer: boolean) => plan.diagnostics.filter((d) => d.level === 'error' && !!d.observer === observer).map(({ code, record, message }) => ({ code, record, message }));
-  const [errors, observerErrors] = [of(false), of(true)];
+  const of = (level: Level, observer?: boolean) => plan.diagnostics.filter((d) => d.level === level && (observer === undefined || !!d.observer === observer))
+    .map(({ code, record, frame, port, message }) => ({ code, record, ...(frame === undefined ? {} : { frame }), ...(port === undefined ? {} : { port }), message }));
+  const [errors, observerErrors, warnings] = [of('error', false), of('error', true), of('warning')];
   return {
-    data: { configuration: plan.configuration, ready: plan.ready, observersReady: plan.observersReady, errors, observerErrors, files: [made] },
+    data: { configuration: plan.configuration, ready: plan.ready, observersReady: plan.observersReady, errors, observerErrors, warnings, files: [made] },
     text: [
       ...section('Files', fileLines([made])), ...section('Errors', errors.map((e) => `${e.code}: ${e.message}`)),
       ...section('Not recorded', observerErrors.map((e) => `${e.code}: ${e.message}`)),
+      ...section('Warnings', warnings.map((e) => `${e.code}: ${e.message}`)),
       '', `Configuration "${plan.configuration.name}": the connections are ${plan.ready ? 'ready' : `not ready, ${plural(errors.length, 'error')}`}.`,
       ...(plan.observersReady ? [] : ['What the observers record is not ready.']),
     ],

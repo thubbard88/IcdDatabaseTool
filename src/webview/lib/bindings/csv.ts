@@ -5,7 +5,7 @@ import { atOdds, numbered, readMappings, type Change, type Refused } from '../so
 import { bindingsOf, valueOf } from './bound';
 import { allTargets, isBuiltIn, BUILT_IN_TARGETS } from './data';
 import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from './edit';
-import { convert } from './resolve/convert';
+import { convert, wrongUnit } from './resolve/convert';
 import { valueRows, withMapping, type MappingField, type ValueRow } from './rows';
 
 /**
@@ -146,7 +146,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     const { signal } = r.value;
     if (fields.unit && r.given.unit && r.given.unit !== signal.unit) {
       const wrong = signal.type !== 'float' && signal.type !== 'uint' ? `has no unit, and the row states ${r.given.unit}.`
-        : convert(signal, { path: 'x', unit: r.given.unit }, 'flight').problems.find((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible')?.text;
+        : wrongUnit(convert(signal, { path: 'x', unit: r.given.unit }, 'flight').problems)?.text;
       if (wrong) { refused.push({ row: r.row, why: `${signal.name} ${wrong}` }); return false; }
     }
     return true;
@@ -199,7 +199,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
       if (had?.conversion && 'unit' in patch) { no(`A conversion is stated for ${had.unit || 'this binding'}. Change the unit on the page, where the conversion can be changed with it.`); continue; }
       if (bound.unit && (!had || 'unit' in patch)) {
         if (signal.type !== 'float' && signal.type !== 'uint') { no(`${signal.name} has no unit, and the row states ${bound.unit}.`); continue; }
-        const wrong = convert(signal, bound, 'binding').problems.find((x) => x.code === 'unit-unknown' || x.code === 'unit-incompatible');
+        const wrong = wrongUnit(convert(signal, bound, 'binding').problems);
         if (wrong) { no(`${signal.name} ${wrong.text}`); continue; }
       }
       made = had ? changeBinding(project, had.id, patch) : addBinding(project, { target: r.target.id, ...valueOf(p, r.value), path: '', ...(isObserver(project, r.target.id) ? OBSERVED : {}), ...patch });
