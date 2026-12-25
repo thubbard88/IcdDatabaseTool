@@ -40,7 +40,7 @@ const of = (quantity: Quantity, factors: Record<string, number>): [string, Unit]
  */
 const UNITS = new Map<string, Unit>([
   ...of('speed', { 'm/s': 1, kn: NAUTICAL_MILE / 3600, 'km/h': 1000 / 3600, 'ft/s': FOOT, 'ft/min': FOOT / 60 }),
-  ...of('acceleration', { 'm/s^2': 1, 'ft/s^2': FOOT, 'kt/s': NAUTICAL_MILE / 3600, g: GRAVITY }),
+  ...of('acceleration', { 'm/s^2': 1, 'ft/s^2': FOOT, 'kn/s': NAUTICAL_MILE / 3600, g: GRAVITY }),
   ...of('length', { m: 1, mm: 1 / 1000, cm: 1 / 100, km: 1000, in: INCH, ft: FOOT, NM: NAUTICAL_MILE }),
   ...of('angle', { rad: 1, deg: DEGREE }),
   ...of('angular rate', { 'rad/s': 1, 'deg/s': DEGREE, rpm: (2 * Math.PI) / 60 }),
