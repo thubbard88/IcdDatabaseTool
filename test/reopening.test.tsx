@@ -141,6 +141,14 @@ describe('the page', () => {
     load({ session: 4, folder: '/c' });
     expect(router.currentRoute().screen).toBe('signals');
   });
+  it('goes to the first page for a project with nothing in it, where it says how to start (#297)', async () => {
+    await mount();
+    load();
+    act(() => router.navigate('buses'));
+    load({ session: 2, folder: '/empty', project: undefined });
+    expect(router.currentRoute().screen).toBe('philosophy');
+    expect(screen.getByRole('button', { name: 'Start with a signal' })).toBeTruthy();
+  });
   it('does not take an applied draft into another project, also from the page that says it was applied (#297)', async () => {
     await mount();
     load({ project: hardware({ without: ['ADC-1', 'FCC-A', 'FCC-B'] }) });

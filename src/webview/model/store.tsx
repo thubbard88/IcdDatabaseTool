@@ -21,7 +21,7 @@ import { numberProblems, refusal } from '../../storage/storable';
 import { CutOff } from '../components/CutOff';
 import { handoverLink, pageRun, watchHost } from './cutOff';
 import { host, onHostMessage } from './host';
-import { emptyProject } from './empty';
+import { emptyProject, isEmptyProject } from './empty';
 import { exampleProject } from './sample';
 import type { Project } from './types';
 
@@ -253,7 +253,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
           // Here and not once it is drawn, so that a link that comes right after is not lost with it.
           const same = m.folder !== undefined && m.folder === place.current.folder;
           if (s && !same) endApplied(s.working);
-          if (m.place && (!s || (!same && !guideAt(currentRoute())))) beginAt(routeOf(m.place));
+          // Whether a draft is on screen, which stays there whatever is opened.
+          const drafting = !!guideAt(currentRoute())?.current();
+          if (m.place && (!s || (!same && !drafting))) beginAt(routeOf(m.place));
+          // With nothing in it, the only page that says where to start is the first one.
+          else if (s && !same && !drafting && isEmptyProject(loaded)) beginAt({ screen: 'philosophy' });
           else if (s) forgetRecord((r) => same || !!guideAt(r));
           began.current = addressOf(currentRoute());
           place.current = { opening: {}, folder: m.folder };

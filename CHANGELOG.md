@@ -31,6 +31,7 @@
 - **A form on Buses or Baselines that was cancelled or discarded opens blank.** Attach LRU kept the typed port, and Release the typed name.
 - **A wrong value in “ID on the bus” is no longer dropped without a word** when you leave the page. You are asked whether to discard it.
 - **An applied draft is no longer announced as a draft in other projects.** It is finished once its page is left, by Close or by the menu.
+- **A project with nothing in it opens on Philosophy**, where the ways to start are, and not on the screen of the project before.
 
 ## 0.0.25
 
