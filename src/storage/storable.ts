@@ -15,12 +15,21 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const place = (path: string[]) => (path.length > 2 ? `${path[0]} ${path[1]}, ${path.slice(2).join(' › ')}` : path.join(' '));
 const step = (list: string, el: unknown, i: number) => keyOf(list, el) ?? `number ${i + 1}`;
 
+const hasOddNumber = (v: unknown): boolean => {
+  if (typeof v === 'number') return !Number.isFinite(v);
+  if (Array.isArray(v)) return v.some(hasOddNumber);
+  if (isObj(v)) for (const k of Object.keys(v)) if (hasOddNumber(v[k])) return true;
+  return false;
+};
+
 /**
  * Numbers that are not ordinary ones. JSON turns NaN and Infinity into null
  * without a word, and so does the way from the webview to the extension, so
  * the webview asks this before it sends a project off.
  */
 export function numberProblems(project: Project | StoredProject): string[] {
+  // Where they are takes far longer to say than that there are none.
+  if (!hasOddNumber(project)) return [];
   const out: string[] = [];
   const walk = (v: unknown, path: string[]) => {
     if (typeof v === 'number' && !Number.isFinite(v)) out.push(`${place(path)} is ${v}, which is not a number that can be stored.`);
