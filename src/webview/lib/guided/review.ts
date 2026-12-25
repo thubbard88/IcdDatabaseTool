@@ -63,10 +63,10 @@ export interface Outcome {
   open: Unassessed[];
 }
 const LEVELS = ['Error', 'Warning', 'Info'];
-/** A finding that reads as it did is not new, also when what it rests on has changed. One that is there in other words has not gone. */
-export function outcomeOf(was: CheckReport, now: CheckReport): Outcome {
-  const key = (f: Finding) => JSON.stringify([f.id, f.level, f.text]);
-  const [had, left] = [new Set(was.findings.map(key)), new Set(now.findings.map((f) => f.id))];
+/** A finding that reads as it did is not new, also when what it rests on has changed. One that is there in other words has not gone. `called` is `calledNow`. */
+export function outcomeOf(was: CheckReport, now: CheckReport, called = (text: string) => text): Outcome {
+  const key = (f: Finding, text = f.text) => JSON.stringify([f.id, f.level, text]);
+  const [had, left] = [new Set(was.findings.flatMap((f) => [key(f), key(f, called(f.text))])), new Set(now.findings.map((f) => f.id))];
   return {
     comes: now.findings.filter((f) => !had.has(key(f))).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level)),
     goes: was.findings.filter((f) => !left.has(f.id)), open: newlyOpen(was.unassessed, now.unassessed, undefined),
@@ -77,7 +77,7 @@ export function outcomeOf(was: CheckReport, now: CheckReport): Outcome {
  * How a finding of before reads now, where nothing but what a message is called differs: once a second LRU sends it, its
  * name says from which. Such a finding is the same one.
  */
-function calledNow(base: Project, candidate: Project): (text: string) => string {
+export function calledNow(base: Project, candidate: Project): (text: string) => string {
   const now = new Map(candidate.messages.map((m) => [m.id, m]));
   const renamed = base.messages.flatMap((m) => {
     const [was, is] = [messageText(base, m), now.has(m.id) ? messageText(candidate, now.get(m.id)!) : undefined];

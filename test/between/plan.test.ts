@@ -1,6 +1,8 @@
 import { runChecks } from '../../src/webview/lib/checks';
-import { effectOf } from '../../src/webview/lib/guided/review';
-import { install } from '../../src/webview/lib/instances/installations';
+import { calledNow, effectOf, outcomeOf } from '../../src/webview/lib/guided/review';
+import { install, publishDefinition, transmit } from '../../src/webview/lib/instances/installations';
+import type { InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
+import { done } from '../instances/fixtures';
 import { describe, expect, it } from 'vitest';
 import { keptDesign } from '../../src/storage/records';
 import { busesFor, firstBus, firstMessage, lrusFor, messagesFor, NEW_MESSAGE } from '../../src/webview/lib/between/choices';
@@ -212,4 +214,21 @@ it('does not call an old finding new because a second sender put a name into its
   expect(slow(base).map((f) => f.text)[0]).toContain('in RA_Height on CAN-B');
   expect(slow(next).map((f) => f.text)[0]).toContain('in RA_Height from RA-1 on CAN-B');
   expect(effectOf(base, next, () => undefined).added.map((x) => x.finding.id)).not.toContain(slow(next)[0].id);
+  expect(outcomeOf(runChecks(base), runChecks(next), calledNow(base, next)).comes.map((f) => f.id)).not.toContain(slow(next)[0].id);
+});
+
+it('calls a new clash new beside an old one of the same rule', () => {
+  const t = trial({ altimeters: 2 });
+  // Both computers send FCC_RA_Cmd, and it has the ID of RA_Height: an old clash for FCC-A, and a new one for RA-2.
+  const command = (d: InstanceDesign, name: string, newId: NewId) => { const x = done(publishDefinition(d, t.id(name), t.command, newId)); const m = x.messages.at(-1)!; return done(transmit(x, m.id, { bus: t.bus('CAN-B'), port: 'P1' }, newId)); };
+  const own = { ...t.p, deviceTypes: t.p.deviceTypes!.map((x) => (x.id === FCC ? { ...x, ports: x.ports.map((y) => ({ ...y, direction: 'Bidirectional' as const })) } : x)) };
+  const base = editRecords(own, (d, newId) => {
+    const same = { ...d, definitions: d.definitions.map((x) => ({ ...x, revisions: x.revisions.map((r) => (r.id === t.command ? { ...r, encodings: r.encodings.map((e) => ({ ...e, frames: e.frames.map((f) => ({ ...f, address: '0x320' })) })) } : r)) })) };
+    return { design: command(same, 'FCC-A', newId), problems: [], notes: [] };
+  }).project;
+  const next = editRecords(base, (d, newId) => transmit(d, d.messages.find((m) => m.publisher === t.id('RA-2'))!.id, { bus: t.bus('CAN-B'), port: 'P1' }, newId)).project;
+  const clashes = (p: Project) => runChecks(p).findings.filter((f) => f.rule === 'address-reused');
+  const old = new Set(clashes(base).map((f) => f.id));
+  expect([old.size, clashes(next).length]).toEqual([1, 2]);
+  expect(effectOf(base, next, () => undefined).added.filter((x) => x.finding.rule === 'address-reused').map((x) => old.has(x.finding.id))).toEqual([false]);
 });
