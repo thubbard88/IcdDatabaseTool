@@ -116,7 +116,7 @@ describe('range and resolution (#5)', () => {
     const alt = alter('[Baro Altitude]', { offset: 0 });
     expect(alt.findings.find((f) => f.item === '[Baro Altitude] on CAN-A')!.text).toMatch(/needs −2000 ft but the lowest it can hold is 0 ft/);
     const cas = alter('[Calibrated Airspeed]', { scale: 1 });
-    expect(cas.findings.find((f) => f.item === '[Calibrated Airspeed] on CAN-A')!.text).toMatch(/needs steps of 0\.0625 kt but each count is 1 kt/);
+    expect(cas.findings.find((f) => f.item === '[Calibrated Airspeed] on CAN-A')!.text).toMatch(/carries \[Calibrated Airspeed\] in steps of 1 kt; required is 0\.0625 kt\./);
     for (const r of [alt, cas]) expect(r.passing.some((x) => x.startsWith('Every field assessed'))).toBe(false);
   });
   it('is exact at the end of the range and fails one count past it', () => {

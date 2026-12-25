@@ -4,7 +4,7 @@ import { placeOf } from '../frames';
 import { emptyForm, isNumeric } from '../newSignal';
 import { signalById } from '../routing';
 import { benchBus, type SignalPick, type WordDraft } from './entry';
-import { asksByteOrder, type FrameDraft, type FrameRow } from './frameEntry';
+import { type FrameDraft, type FrameRow } from './frameEntry';
 
 /**
  * A word, frame or signal to begin another from: what its form is filled with. Nothing is copied that names it: the
@@ -63,5 +63,5 @@ export function copyOfFrame(p: Project, port: PortType, f: Frame, signalIds: str
     }];
   });
   if (!rows.length) return { why: 'It carries no signal that exists.' };
-  return { draft: { rate: String(f.rateHz), bytes: String(f.payloadBytes ?? 8), byteOrder: asksByteOrder(port) ? f.layout?.byteOrder ?? '' : '', rows } };
+  return { draft: { rate: String(f.rateHz), bytes: String(f.payloadBytes ?? 8), ...(f.layout?.byteOrder === 'big' ? { byteOrder: 'big' as const, numbering: 'top' as const } : { byteOrder: '' as const }), rows } };
 }

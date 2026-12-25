@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { RAW_LABEL, RAW_TYPES } from '../../lib/addSignalFrames';
-import { asksByteOrder, enterFrame, frameEdit, type FrameDraft, type FrameRow } from '../../lib/descriptions/frameEntry';
+import { enterFrame, frameEdit, motorolaStart, type FrameDraft, type FrameRow } from '../../lib/descriptions/frameEntry';
 import { frameItems } from '../../lib/frameSelection';
 import { position } from '../../lib/layout';
 import { trialIds } from '../../lib/instances/sharedEdit';
@@ -32,6 +32,7 @@ export const emptyFrame = (message: MessagePick, begin?: Partial<FrameDraft>): T
 export function FrameFields({ view, place, value: x, onChange, problems }: { view: InstanceView; place: Place; value: TypedFrame; onChange: (x: Partial<TypedFrame>) => void; problems: Problems }) {
   const { design: d, project } = view;
   const set = onChange;
+  const big = x.byteOrder === 'big';
   const setRow = (i: number, change: Partial<FrameRow>) => set({ rows: x.rows.map((r, n) => (n === i ? { ...r, ...change } : r)) });
   const layout = enterFrame(project, d, place, x, trialIds()).frame?.layout;
   return (
@@ -40,9 +41,12 @@ export function FrameFields({ view, place, value: x, onChange, problems }: { vie
         <Field label="Frame ID" problem={problems.address}>{(about) => <input {...about} autoFocus className="mono" placeholder="0x18F" value={x.address} onChange={(e) => set({ address: e.target.value })} />}</Field>
         <Field label="Length (bytes)" problem={problems.bytes}>{(about) => <input {...about} inputMode="numeric" value={x.bytes} onChange={(e) => set({ bytes: e.target.value })} />}</Field>
         <Field label="Rate (Hz)" problem={problems.rate}>{(about) => <input {...about} inputMode="decimal" value={x.rate} onChange={(e) => set({ rate: e.target.value })} />}</Field>
-        {asksByteOrder(place.port) && (
-          <Field label="Byte order" problem={problems.byteOrder}>
-            {(about) => <select {...about} value={x.byteOrder} onChange={(e) => set({ byteOrder: e.target.value as FrameDraft['byteOrder'] })}><option value="">Not chosen</option><option value="little">Little-endian</option><option value="big">Big-endian</option></select>}
+        <Field label="Byte order" problem={problems.byteOrder}>
+          {(about) => <select {...about} value={x.byteOrder || 'little'} onChange={(e) => set({ byteOrder: e.target.value as FrameDraft['byteOrder'] })}><option value="little">Intel (little)</option><option value="big">Motorola (big)</option></select>}
+        </Field>
+        {big && (
+          <Field label="Start bit counts">
+            {(about) => <select {...about} value={x.numbering ?? 'dbc'} onChange={(e) => set({ numbering: e.target.value as FrameDraft['numbering'] })}><option value="dbc">As in a DBC file (7 is the top bit of byte 0)</option><option value="top">From the top (0 is the top bit of byte 0)</option></select>}
           </Field>
         )}
       </div></Editing>
@@ -54,15 +58,15 @@ export function FrameFields({ view, place, value: x, onChange, problems }: { vie
         const type = signal?.type ?? row.signal.form.type;
         return (
           <div key={row.key} className="entry-row">
-            <SignalChoice place={place} legend={`Signal ${i + 1}`} view={view} wire={{
+            <SignalChoice place={place} message={x.message} legend={`Signal ${i + 1}`} view={view} wire={{
               at: `frame ${x.address.trim()}`, bits: row.start.trim() ? `from bit ${row.start.trim()}, ${row.width.trim() || (type === 'bool' ? '1' : 'no')} bits` : '',
               scale: isNumeric(type) ? row.scale.trim() || signal?.resolution || '' : '', offset: isNumeric(type) ? row.offset.trim() : '', rate: x.rate.trim(),
-              other: [row.raw && RAW_LABEL[row.raw], x.byteOrder && `${x.byteOrder}-endian`].filter(Boolean).join(', '),
+              other: [row.raw && RAW_LABEL[row.raw], big && 'big-endian'].filter(Boolean).join(', '),
             }} value={row.signal} problems={own} onChange={(signal) => setRow(i, { signal })} />
             {/* Apart from what the aircraft requires, which stands above it. */}
             <h4 className="entry-heading">Where the frame carries it</h4>
             <Editing><div className="entry-fields">
-              <Field label="Start bit, from 0" problem={own.start}>{(about) => <input {...about} inputMode="numeric" value={row.start} onChange={(e) => setRow(i, { start: e.target.value })} />}</Field>
+              <Field label={big ? 'Start bit (highest bit of the value)' : 'Start bit, from 0'} problem={own.start} hint={motorolaStart(x, row.start) === row.start.trim() ? undefined : `Bit ${motorolaStart(x, row.start)} in the picture`}>{(about) => <input {...about} inputMode="numeric" value={row.start} onChange={(e) => setRow(i, { start: e.target.value })} />}</Field>
               <Field label="Length in bits" problem={own.width}>{(about) => <input {...about} inputMode="numeric" placeholder={type === 'bool' ? '1' : ''} value={row.width} onChange={(e) => setRow(i, { width: e.target.value })} />}</Field>
               <Field label="Raw value" problem={own.raw}>
                 {(about) => <select {...about} value={row.raw} onChange={(e) => setRow(i, { raw: e.target.value as FrameRow['raw'] })}><option value="">By length and range</option>{RAW_TYPES.map((t) => <option key={t} value={t}>{RAW_LABEL[t]}</option>)}</select>}
@@ -96,7 +100,7 @@ export function FrameForm(props: EntryProps & { as?: EntryAs<TypedFrame> }) {
       about="frame" what={`frame ${x.address.trim()}`} typed={typed} pick={x.message} onPick={(message) => set({ message })}
       check={(design, newId) => (enter ? enter(design, newId, x) : enterFrame(project, design, place, x, newId))}
       edit={() => (enter ? (design, newId) => enter(design, newId, x).result : frameEdit(project, place, x))}
-      keep={{ frame: { rate: x.rate, bytes: x.bytes } }}
+      keep={{ frame: { rate: x.rate, bytes: x.bytes, byteOrder: x.byteOrder, numbering: x.numbering } }}
       footnote={unstatedText(x.rows.flatMap((r) => (r.signal.id ? [] : [r.signal.form])))}
     >
       {(problems) => <FrameFields view={view} place={place} value={x} onChange={set} problems={problems} />}

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { enterWord, wordEdit, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
+import { useId, useState } from 'react';
+import { enterWord, fullCode, joinedWord, SDI_USUAL, ssmUsual, wordEdit, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
 import type { InstanceView } from '../../lib/instances/view';
 import { emptyForm, isNumeric, type Problems } from '../../lib/newSignal';
 import { EntryForm, firstMessage, type EntryAs, type EntryProps } from './EntryForm';
@@ -16,19 +16,29 @@ export function WordFields({ view, place, value: x, onChange, problems }: { view
   const { project } = view;
   const signal = x.signal.id ? project.signals.find((s) => s.id === x.signal.id) : undefined;
   const numeric = isNumeric(signal?.type ?? x.signal.form.type);
+  const lists = useId();
+  /** A box for two bits and their meaning: the usual ones are offered, and others can be typed. */
+  const code = (part: 'sdi' | 'ssm', label: string, usual: string[]) => (
+    <Field label={label} problem={problems[part]} hint="Two bits = meaning">
+      {(about) => <>
+        <input {...about} list={lists + part} placeholder={usual[0]} value={x[part]} onChange={(e) => onChange({ [part]: e.target.value })} onBlur={(e) => { const full = fullCode(part, e.target.value, numeric); if (full !== e.target.value) onChange({ [part]: full }); }} />
+        <datalist id={lists + part}>{usual.map((y) => <option key={y} value={y} />)}</datalist>
+      </>}
+    </Field>
+  );
   return (
     <>
       <Editing><div className="entry-fields">
         <Field label="Label, octal" problem={problems.label}>{(about) => <input {...about} autoFocus className="mono" placeholder="206" value={x.label} onChange={(e) => onChange({ label: e.target.value })} />}</Field>
         <Field label="Rate (Hz)" problem={problems.rate}>{(about) => <input {...about} inputMode="decimal" value={x.rate} onChange={(e) => onChange({ rate: e.target.value })} />}</Field>
-        <Field label="SDI, bits 9–10" problem={problems.sdi}>{(about) => <input {...about} placeholder="00 = all receivers" value={x.sdi} onChange={(e) => onChange({ sdi: e.target.value })} />}</Field>
-        <Field label="SSM, bits 30–31" problem={problems.ssm}>{(about) => <input {...about} placeholder={numeric ? '11 = normal operation' : '00 = normal operation'} value={x.ssm} onChange={(e) => onChange({ ssm: e.target.value })} />}</Field>
+        {code('sdi', 'SDI, bits 9–10', SDI_USUAL)}
+        {code('ssm', 'SSM, bits 30–31', ssmUsual(numeric))}
         <Field label="First data bit" problem={problems.first}>{(about) => <input {...about} inputMode="numeric" placeholder="11" value={x.first} onChange={(e) => onChange({ first: e.target.value })} />}</Field>
         {!numeric && <Field label="Last data bit" problem={problems.last}>{(about) => <input {...about} inputMode="numeric" placeholder="The first" value={x.last} onChange={(e) => onChange({ last: e.target.value })} />}</Field>}
         {numeric && <Field label="Scale, per count" problem={problems.scale}>{(about) => <input {...about} inputMode="decimal" placeholder={signal?.resolution ?? ''} value={x.scale} onChange={(e) => onChange({ scale: e.target.value })} />}</Field>}
       </div></Editing>
       <p className="muted">{numeric ? 'Encoding BNR: the data ends at bit 28, and bit 29 is the sign.' : 'Encoding discrete: bool and enum signals can share a word.'}</p>
-      <SignalChoice view={view} place={place} wire={{
+      <SignalChoice view={view} place={place} message={x.message} wire={{
         at: `word, label ${x.label.trim()}`, bits: x.first.trim() ? (numeric ? `bits ${x.first.trim()}–28 and sign bit 29` : `bits ${x.first.trim()}–${x.last.trim() || x.first.trim()}`) : '',
         scale: numeric ? x.scale.trim() || signal?.resolution || '' : '', offset: '', rate: x.rate.trim(),
         other: [x.sdi.trim() && `SDI ${x.sdi.trim()}`, x.ssm.trim() && `SSM ${x.ssm.trim()}`].filter(Boolean).join(', '),
@@ -41,8 +51,15 @@ export function WordFields({ view, place, value: x, onChange, problems }: { view
 export function WordForm(props: EntryProps & { as?: EntryAs<WordDraft> }) {
   const { view, place, as } = props;
   const { project } = view;
-  const [x, setX] = useState<WordDraft>(() => emptyWord(firstMessage(props), { ...props.keep?.word, ...props.copy?.word }));
-  const set = (change: Partial<WordDraft>) => setX((y) => ({ ...y, ...change }));
+  const [typed, setX] = useState<WordDraft>(() => emptyWord(firstMessage(props), { ...props.keep?.word, ...props.copy?.word }));
+  // SDI and SSM that were kept from the word before, and have not been touched since.
+  const [kept, setKept] = useState(!!props.keep?.word);
+  const set = (change: Partial<WordDraft>) => {
+    if ('sdi' in change || 'ssm' in change) setKept(false);
+    setX((y) => ({ ...y, ...change }));
+  };
+  // A word that is joined has its SDI and SSM already, so what was kept is taken out of the boxes.
+  const x = kept && joinedWord(view.design, place, typed) ? { ...typed, sdi: '', ssm: '' } : typed;
   const enter = as?.enter;
   return (
     <EntryForm

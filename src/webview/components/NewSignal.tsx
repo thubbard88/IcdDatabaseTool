@@ -5,6 +5,7 @@ import { MAX_RATE_HELP } from '../lib/hints';
 import { perSecond } from '../lib/sampling';
 import type { Project, Signal } from '../model/types';
 import { Panel } from './ui';
+import { DELAY_LABEL, waitWarning } from '../lib/endToEndDelay';
 import './newSignal.css';
 import { useChanged, useUnapplied } from './Unapplied';
 import { applied } from '../lib/openEdits';
@@ -28,6 +29,8 @@ interface DefinitionProps {
   /** Does what the form is for, or returns why it cannot. */
   onSubmit: (form: SignalForm) => string | void;
   onCancel: () => void;
+  /** Frames that carry the signal already. A delay that one of them cannot meet is said as it is typed. */
+  frames?: { rateHz: number; bus?: string }[];
 }
 
 /** Asks for the logical definition of a new signal. */
@@ -42,7 +45,7 @@ export function NewSignal({ project, onCreate, onCancel }: { project: Project; o
 }
 
 /** The form for a signal's definition, new or not. What is typed stays here until it is submitted without a problem. */
-export function SignalDefinition({ title, note: aside, intro, initial, fixedName, problemsOf, submit: action, notYet, onSubmit, onCancel }: DefinitionProps) {
+export function SignalDefinition({ title, note: aside, intro, initial, fixedName, problemsOf, submit: action, notYet, onSubmit, onCancel, frames = [] }: DefinitionProps) {
   const [form, setForm] = useState(initial);
   useUnapplied('signal', title, useChanged(form));
   // Problems are shown from the first attempt on, so that an empty form does not open full of errors.
@@ -159,7 +162,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
             </select>
           </label>
           {form.update === 'periodic' && text('rateHz', 'Update rate (Hz)')}
-          {text('latencyMs', 'Specified delay (ms)', 'Longest time from a new value in the publishing LRU until its message is in its output buffer')}
+          {text('latencyMs', DELAY_LABEL, waitWarning(form.latencyMs, frames) || 'From a new value in the sending LRU until its message is in the output buffer')}
           {text('endToEndMs', 'End-to-end limit (ms)', 'Optional. Longest time from a new value at the publisher to its use at a receiver, the bus and the receiver included')}
           {isNumeric(form.type) && text('bandwidthHz', 'Bandwidth (Hz)')}
           {isNumeric(form.type) && text('maxRate', `Fastest change (${perSecond(form.unit)})`, MAX_RATE_HELP)}

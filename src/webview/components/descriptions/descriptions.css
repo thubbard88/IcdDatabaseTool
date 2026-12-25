@@ -29,8 +29,11 @@
 .entry-signal { border: 0; margin: 0; padding: 0; min-width: 0; }
 .entry-signal legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
 .entry-required { margin-top: 12px; }
-.entry-required h4, .entry-heading { margin: 0; }
+.entry-required summary, .entry-more summary { cursor: pointer; }
+.entry-required .entry-fields { margin-top: 8px; }
+.entry-heading { margin: 0; }
 .entry-required p { margin: 4px 0 8px; }
+.entry-hint { font-size: 12px; }
 .entry-preview ul { margin: 4px 0; padding-left: 20px; overflow-wrap: anywhere; }
 .desc-port .btn { margin-left: 8px; }
 .entry-row { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }

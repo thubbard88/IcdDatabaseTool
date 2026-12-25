@@ -40,6 +40,31 @@ export interface WordDraft {
 /** Whether what goes through a port is sent in words, as ARINC 429 is. */
 export const takesWords = (port: PortType): boolean => packingStyle(asBus(port.protocol)) === 'words';
 
+/** The usual SDI of a word. Other meanings are typed in the same way. */
+export const SDI_USUAL = ['00 = all receivers', '01 = unit 1', '10 = unit 2', '11 = unit 3'];
+/** The usual SSM, the one for normal operation first. */
+export const ssmUsual = (numeric: boolean): string[] => (numeric
+  ? ['11 = normal operation', '00 = failure warning', '01 = no computed data', '10 = functional test']
+  : ['00 = normal operation', '01 = no computed data', '10 = functional test', '11 = failure warning']);
+
+/** Two bits that are typed alone, with what they usually mean. An SDI other than 00 has no usual meaning, so it stays. */
+export function fullCode(part: 'sdi' | 'ssm', text: string, numeric: boolean): string {
+  const bits = text.trim();
+  if (!/^[01]{2}$/.test(bits)) return text;
+  if (part === 'sdi') return bits === '00' ? SDI_USUAL[0] : text;
+  return ssmUsual(numeric).find((x) => x.startsWith(`${bits} `)) ?? text;
+}
+
+/** The word of the chosen message that has the typed label, which flags can join. */
+export function joinedWord(d: InstanceDesign, place: Place, x: Pick<WordDraft, 'label' | 'message'>): Frame | undefined {
+  const bus = benchBus(place.port);
+  const output = place.revisionId ? interfaceRevision(d, place.revisionId)?.outputs.find((o) => o.id === x.message.output) : undefined;
+  const message = output && definitionRevision(d, output.definition);
+  if (!message || !x.label.trim()) return undefined;
+  const label = addressNormal(bus, x.label);
+  return message.encodings.filter((e) => output.encodings.includes(e.id)).flatMap((e) => e.frames).find((f) => addressesClash(bus, frameAddress(bus, f as Frame) ?? '', label)) as Frame | undefined;
+}
+
 /** "ADC1, ADC2" or "0 OFF, 1 ON": a value without a code follows the one before it. */
 export function enumRows(text: string): SignalForm['enumValues'] {
   let next = 0;
@@ -127,7 +152,8 @@ export function bench(p: Project, d: InstanceDesign, place: Place, x: { output: 
     for (const e of onProtocol(p, m, o, place.port.protocol)) realizations.push({ id: `${o.id} ${e.id}`, messageId: o.id, bus: bus.name, title: '', frames: e.frames as Frame[] });
   }
   if (!x.output) messages.push({ id: NEW, name: x.name, subsystemId: '', signalIds: ids, requirements: [] });
-  const project = forReading({ ...emptyProject(), ...(p.busTypes ? { busTypes: p.busTypes } : {}), signals: [...p.signals.filter((s) => !ids.includes(s.id)), ...x.signals], subsystems: p.subsystems, buses: [bus] }, { messages, realizations });
+  // Without what the aircraft requires: a word or frame that falls short of it is still what the specification says.
+  const project = forReading({ ...emptyProject(), ...(p.busTypes ? { busTypes: p.busTypes } : {}), signals: [...p.signals.filter((s) => !ids.includes(s.id)), ...x.signals].map(unrequired), subsystems: p.subsystems, buses: [bus] }, { messages, realizations });
   return { project };
 }
 
@@ -173,7 +199,7 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
   const rate = word && !bnr ? String(word.rateHz) : x.rate.trim();
   const signal = chosenSignal(p, x.signal, x.scale, problems, newId);
   if (!signal) return refused();
-  const { project } = bench(p, d, place, { output: message ? output!.id : '', signals: [x.signal.id ? signal : unrequired(signal)], name: x.message.name.trim() || 'New message' });
+  const { project } = bench(p, d, place, { output: message ? output!.id : '', signals: [signal], name: x.message.name.trim() || 'New message' });
   if (!label) problems.label = 'Give the word a label.';
   const placed = encoding?.frames.find((f) => placeOf(f.layout, signal.id));
   if (placed) problems.signal = `${signal.name} is in label ${frameAddress(bus, placed as Frame)?.replace(/^0/, '') ?? placed.id} of ${message!.name} already.`;
@@ -184,7 +210,8 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
   }
   // The SDI is read back from its note, so it has to have the form in which it is read.
   if (word && !bnr) for (const part of ['sdi', 'ssm'] as const) if (x[part].trim()) problems[part] = `Label ${x.label.trim()} has its ${part.toUpperCase()} already. Leave this blank.`;
-  if (x.sdi.trim() && !/^[01]{2}\s*=\s*[^·]+$/.test(x.sdi.trim())) problems.sdi ??= 'Enter the two bits and what they mean, such as 01 = this unit.';
+  const sdi = fullCode('sdi', x.sdi, bnr), ssm = fullCode('ssm', x.ssm, bnr);
+  if (sdi.trim() && !/^[01]{2}\s*=\s*[^·]+$/.test(sdi.trim())) problems.sdi ??= 'Enter the two bits and what they mean, such as 01 = unit 1.';
 
   const first = readNumber(x.first);
   const last = bnr ? 28 : x.last.trim() ? readNumber(x.last) : first;
@@ -205,7 +232,7 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
   }
   const built = Object.keys(problems).length ? undefined : buildAssignment(project, draft, a)?.frame;
   if (!built) { if (!Object.keys(problems).length) problems.word = 'The word cannot be laid out from this.'; return refused(); }
-  const frame: Frame = word ? { ...built, id: word.id } : said(said({ ...built, id: '' }, 'SDI', 'bits 9–10', x.sdi), 'SSM', 'bits 30–31', x.ssm);
+  const frame: Frame = word ? { ...built, id: word.id } : said(said({ ...built, id: '' }, 'SDI', 'bits 9–10', sdi), 'SSM', 'bits 30–31', ssm);
 
   return { problems, result: apply(p, d, place, x.message, x.signal.id ? [] : [signal], [signal.id], frame, newId) };
 }
