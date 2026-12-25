@@ -212,8 +212,8 @@ try {
   await has('LRU catalogue');
   done('Leaving a form with something typed in it asks first');
   await click('button', 'Quick add: basics only');
-  await until('the device form', () => ui(`return type('Name', 'SMOKE-1')`));
-  await click('button', 'Create device');
+  await until('the LRU form', () => ui(`return type('Name', 'SMOKE-1')`));
+  await click('button', 'Create LRU');
   await has('Created SMOKE-1.');
   await shot('0-new-device');
   await ask('Find Object', () => true);
@@ -226,8 +226,8 @@ try {
   done('Quick add creates a device and opens it, Find Object knows it before it is saved, and Undo takes it back');
   await goTo('LRUs');
   await click('button', 'Quick add: basics only');
-  await until('the device form', () => ui(`return type('Name', 'SMOKE-2')`));
-  await click('button', 'Create device');
+  await until('the LRU form', () => ui(`return type('Name', 'SMOKE-2')`));
+  await click('button', 'Create LRU');
   await click('button', 'Discard changes');
   await until('Keep editing has the focus', () => ui(`return d.activeElement.textContent === 'Keep editing'`));
   await shot('0-discard');
@@ -261,8 +261,8 @@ try {
   await click('main th a', 'FCC-A');
   await click('button', 'Replace FCC-A');
   await has('What FCC-A has now');
-  await until('the choice of a new device', () => ui(`const i = [...d.querySelectorAll('input[type=radio]')].find((x) => x.parentElement.textContent.startsWith('No, a new device')); if (!i) return false; i.click(); return true;`));
-  await until('its name', () => ui(`return type('Name of the new device', 'SMOKE-3')`));
+  await until('the choice of a new device', () => ui(`const i = [...d.querySelectorAll('input[type=radio]')].find((x) => x.parentElement.textContent.startsWith('No, a new LRU')); if (!i) return false; i.click(); return true;`));
+  await until('its name', () => ui(`return type('Name of the new LRU', 'SMOKE-3')`));
   await shot('0-replace-lru');
   await click('button', 'Cancel draft');
   await click('button', 'Discard the draft');
@@ -376,8 +376,8 @@ try {
   let page = await now.page();
   await page.goTo('LRUs');
   await page.click('button', 'Quick add: basics only');
-  await until('the device form', () => page.on(`return type('Name', 'SMOKE-KEPT')`));
-  await page.click('button', 'Create device');
+  await until('the LRU form', () => page.on(`return type('Name', 'SMOKE-KEPT')`));
+  await page.click('button', 'Create LRU');
   await page.has('Unsaved changes · 1 edit');
   await until('the edits on disk', () => kept().length === 1);
   await now.w.run('window.beforeReload = true');
