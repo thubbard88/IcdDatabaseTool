@@ -55,6 +55,19 @@ describe('saving an incomplete word', () => {
     fireEvent.change(form.getByLabelText('Label, octal'), { target: { value: '201' } });
     expect(form.getByText(/^Not saved\./).textContent).not.toContain('Label, octal');
   });
+
+  // Not in rounds: a person would mend some boxes, press again and find more.
+  it.each([
+    ['word', /^Add word/, /^Add a word on/, ['Label, octal', 'Rate (Hz)', 'First data bit', 'Scale, per count', 'Name of the new signal', 'Minimum']],
+    ['frame', /^Add frame/, /^Add a frame on/, ['Frame ID', 'Rate (Hz)', 'Start bit, from 0', 'Length in bits', 'Scale, per count', 'Name of the new signal', 'Minimum']],
+  ])('names every empty box of a %s at once', (what, add, name, boxes) => {
+    show(saved(described()), 'descriptions', undefined, { type: ADAHRS, tab: 'sends' });
+    fireEvent.click(screen.getAllByRole('button', { name: add })[0]);
+    const form = within(screen.getByRole('form', { name }));
+    fireEvent.click(form.getByRole('button', { name: `Save ${what}` }));
+    const line = form.getByText(/^Not saved\./).textContent;
+    for (const box of boxes) expect(line).toContain(box);
+  });
 });
 
 /** ADAHRS-L with its first bus port wired and nothing sent on it. */

@@ -63,7 +63,7 @@ describe('the form of a word', () => {
     expect(group.textContent).toContain('are what the LRU sends, and are not taken as a requirement');
     expect(box('Required rate (Hz)').value).toBe('');
     expect(box('Required resolution').value).toBe('');
-    fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(form()).getByRole('button', { name: 'Save word' }));
     const s = named_(saved(store.project), '[True Airspeed]');
     expect(s).toMatchObject({ min: 0, max: 100 });
     expect(s).not.toHaveProperty('rateHz');
@@ -76,14 +76,14 @@ describe('the form of a word', () => {
     word();
     set('Required rate (Hz)', '50'); set('Required resolution', '0.05');
     expect(form().textContent).toContain('25 Hz is slower than the 50 Hz required, and steps of 0.125 kt are coarser than the 0.05 kt required');
-    fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(form()).getByRole('button', { name: 'Save word' }));
     expect(named_(saved(store.project), '[True Airspeed]')).toMatchObject({ rateHz: 50, resolution: '0.05' });
   });
   it('says at the box itself what cannot be a requirement', () => {
     word();
     set('Required rate (Hz)', '0');
     const before = store.project.signals.length;
-    fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(form()).getByRole('button', { name: 'Save word' }));
     expect(store.project.signals).toHaveLength(before);
     expect(box('Required rate (Hz)').getAttribute('aria-invalid')).toBe('true');
   });
