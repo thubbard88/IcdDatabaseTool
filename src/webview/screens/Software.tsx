@@ -313,7 +313,7 @@ export function Software({ param, target }: ScreenProps) {
   const head = (
     <PageHead
       title="Signal bindings"
-      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths come from Routing and the layouts, and are changed there; the names are entered here."
+      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths come from Routing and the layouts, and are changed there; the names are entered here. Discretes are not covered yet, and have no row here."
     >
       <ConfigurationPicker device={device} editing={editing} onEditing={setEditing} />
       {device && (
