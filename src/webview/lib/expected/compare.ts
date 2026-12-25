@@ -1,9 +1,6 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Signal } from '../../model/types';
-import { codeSpan, representable } from '../encoding';
-import { byteOrderOf, type ByteOrder } from '../byteOrder';
-import { frameAddress, frameName, layoutSignals, placeOf, wordOn } from '../frames';
 import { position } from '../layout';
-import { isNumeric } from '../newSignal';
+import { byteOrderOf, codeSpan, frameAddress, frameName, isNumeric, layoutSignals, placeOf, representable, wordOn, type ByteOrder } from '../onWire';
 import { addressesClash, addressWords, carriesLevels, packingStyle, payloadRule, valueOf } from '../protocols';
 
 /**

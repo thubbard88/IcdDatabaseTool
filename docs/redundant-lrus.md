@@ -57,7 +57,9 @@ FCC-1 is to read the new one at **Air data 2**, which is free. The interface tak
 3. **Sends and reads.** Its `AirData_Status` goes out on that bus, with the layout, the rate and the CAN ID of the definition. ADC-C sends the CAN ID 0x18F there already, so press **Use 0x190**. Then tick who receives it: FCC-1 at Air data 2. An FCC can be ticked only at an input that is free. Nobody reads a new LRU by itself.
 4. **Review.** Then apply it.
 
-Two warnings are left. Give the new ports their pins on **Connections**, under **Connectors and pins**, and give FCC-1 variables for the new source on **Signal bindings**: "3 of 6 signals are not mapped to software."
+Three warnings are left. Give the new ports their pins on **Connections**, under **Connectors and pins**, and give FCC-1 variables for the new source on **Signal bindings**: "3 of 6 signals are not mapped to software."
+
+The third is about the ID: "ADC-S.AirData_Status does not come as FCC-1 expects it at Air data 2. ID 0x190, expected 0x18F." If the ID is set on each FCC, tick **ID set on each unit** at that input under **Needs**, and enter the ID of FCC-1 as **ID this unit is strapped to**. Otherwise accept the warning with a reason.
 
 If you keep an ID that is used twice, the review shows the error and asks you to tick **Apply with this error open**. Checks reports it until one of the two has another ID. An LRU can have an ID of its own only because the interface allows it. If it did not, you would need a new revision of the interface that does.
 
@@ -105,8 +107,8 @@ There are two ways, for two different needs.
 
 **Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Upgrade LRUs**, and take the ticks off the other two. On the page of ADC-C, **Upgrade LRUs** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
 
-- "FCC-2 does not accept this revision of ADC-C.AirData_Status at Air data 2."
-- "FCC-3 does not accept this revision of ADC-C.AirData_Status at Air data 1."
+- "FCC-2 does not accept this revision of ADC-C.AirData_Status at Air data 2. Rate 100 Hz, expected 50 Hz."
+- "FCC-3 does not accept this revision of ADC-C.AirData_Status at Air data 1. Rate 100 Hz, expected 50 Hz."
 - As a warning, for as long as they differ: "The LRUs of ADC do not all have the same interface and hardware."
 
 ## Take an interface from a supplier

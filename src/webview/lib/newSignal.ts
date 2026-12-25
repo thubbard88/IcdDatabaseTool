@@ -1,7 +1,10 @@
 import type { Project, Signal } from '../model/types';
 import { snake } from './autoAssign';
 import { faultText, nameAdvice, nameFault } from './codeNames';
+import { isNumeric } from './onWire';
 import { nextId } from './usedIds';
+
+export { isNumeric };
 
 /**
  * The rules behind Signals, Quick add: the logical definition alone.
@@ -37,8 +40,6 @@ export interface SignalForm {
 }
 
 export const emptyForm = (): SignalForm => ({ name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', accuracy: '', update: 'periodic', rateHz: '', latencyMs: '', endToEndMs: '', bandwidthHz: '', maxRate: '', enumValues: [] });
-
-export const isNumeric = (t: Signal['type']) => t === 'float' || t === 'uint';
 
 /** What to call the control a problem belongs to: a field, or a cell such as "enumValues.2.name". */
 export type Problems = Record<string, string>;
