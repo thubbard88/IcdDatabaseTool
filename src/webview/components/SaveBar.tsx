@@ -13,6 +13,8 @@ import { useProject, type Source } from '../model/store';
 import './saveBar.css';
 
 const SLOW_SAVE = 20_000;
+/** As after opening wrote paths into names: that is worked out again each time, so there is nothing to take back. */
+const NOTHING_OF_YOURS = 'You have made no edit that could be discarded. Save keeps what is unsaved.';
 
 /** One of the three actions. It can be reached while it does nothing, so that the reason is read out too. */
 function Action({ name, why, tip, onDo, primary, children }: { name: string; why?: string; tip: string; onDo: () => void; primary?: boolean; children?: ReactNode }) {
@@ -53,7 +55,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
     return () => clearTimeout(timer);
   }, [saving]);
   // The question goes when what it asked about has: saved, undone, or another project opened.
-  const asks = asking === opening && dirty && !saving;
+  const asks = asking === opening && dirty && !saving && (edits > 0 || blocked);
   useEffect(() => { if (asking && !asks) setAsking(undefined); }, [asking, asks]);
 
   const unsavable = !dirty ? 'There are no unsaved edits.' : source.unchecked ? WAITS : saving ? 'The save is under way.' : blocked ? 'Settle the conflicts first.' : undefined;
@@ -119,7 +121,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
           <button type="button" className="btn" aria-expanded={open} aria-controls={`${id}i`} onClick={() => setOpen(!open)}>Details</button>
           <Action name="Undo" why={edits === 0 ? 'There is nothing to undo.' : undefined} tip="Takes back the last edit (Ctrl/Cmd+Z)" onDo={undo} />
           <span className="savebar-discard">
-            <Action name="Discard changes" why={!dirty ? 'There are no unsaved edits.' : saving ? 'The save is under way.' : undefined} tip="Gives up every unsaved edit. Asks first" onDo={() => setAsking(opening)} />
+            <Action name="Discard changes" why={!dirty ? 'There are no unsaved edits.' : saving ? 'The save is under way.' : !edits && !blocked ? NOTHING_OF_YOURS : undefined} tip="Gives up every unsaved edit. Asks first" onDo={() => setAsking(opening)} />
           </span>
           {homeless
             ? <Action name="Save to a folder…" primary why={unsavable} tip="Asks for the folder to save this project in (Ctrl/Cmd+S)" onDo={store} />
