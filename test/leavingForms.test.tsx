@@ -376,11 +376,11 @@ describe('the rule', () => {
       asksFor(go, ID, '0x3AB');
     }
   });
-  it('asks before the form for all takes the place of the one for one LRU', () => {
+  it('asks before the way to the values of one LRU leaves the form for all', () => {
     show(shared(), 'messages');
-    press(/^Set ID or rate for/);
+    press(/^Edit for all/);
     type(ID, '0x3AB');
-    asksFor(() => press(/^Edit for all/), ID, '0x3AB');
+    asksFor(() => fireEvent.click(main().getAllByRole('link', { name: /^Set ID or rate on/ })[0]), ID, '0x3AB');
   });
   it('asks before another type, method or bus type takes the place of the open one', () => {
     show({ ...shared(), samplingMethods: [{ id: 'mine', label: 'Mine', summary: '', delay: { nominal: 1, worst: 1 }, error: { order: 1, nominal: 1, worst: 1 } }] }, 'descriptions');

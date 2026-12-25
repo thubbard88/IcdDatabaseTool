@@ -6,9 +6,10 @@ import type { InstanceView } from '../../lib/instances/view';
 import { frameText, forNeed, receiveRows, type ForNeed, type ReceiveRow } from '../../lib/receives';
 import { consequences } from '../../lib/roleEdit';
 import { arrivalAt } from '../../lib/routeCause';
-import { Go, useCameFrom } from '../../lib/router';
+import { Go, useCameFrom, useRoute } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { useView } from '../../lib/useView';
+import { useArrival } from '../useArrival';
 import { Ctx } from '../../model/store';
 import type { Project, Role } from '../../model/types';
 import { MessageNames } from '../bindings/MessageNames';
@@ -60,6 +61,8 @@ function Stored({ view, project, device }: Props) {
   const [failed, setFailed] = useState<string[]>([]);
   const [said, setSaid] = useState('');
   const line = useRef<HTMLParagraphElement>(null);
+  const route = useRoute();
+  const arrival = useArrival<HTMLDivElement>(route.target, route.target?.show === 'receives');
   const table = useRef<HTMLDivElement>(null);
   const [names, watchNames] = useNamesAfterEdit(project);
   const run: Run = (edit, text) => {
@@ -121,7 +124,7 @@ function Stored({ view, project, device }: Props) {
   };
 
   return (
-    <div className="stack rcv" role="region" aria-label="Receives">
+    <div ref={arrival} tabIndex={-1} className="stack rcv" role="region" aria-label="Receives">
       <div>
         <StepOf step={3} />
         <h2>Receives</h2>
