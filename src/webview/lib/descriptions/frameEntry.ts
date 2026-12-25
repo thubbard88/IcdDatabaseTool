@@ -1,7 +1,7 @@
 import type { Frame, PortType, Project, Signal } from '../../model/types';
 import { buildPlan, type Plan } from '../addMessagePlan';
 import { emptyLayout } from '../dbc/bits';
-import { asksOrder, encodingBasis, newLayout, type RawType } from '../addSignalFrames';
+import { encodingBasis, type RawType } from '../addSignalFrames';
 import { placeOf } from '../frames';
 import type { Edited, InstanceDesign, NewId } from '../instances/types';
 import { isNumeric, plainName, readNumber, type Problems } from '../newSignal';
@@ -38,8 +38,6 @@ export function motorolaStart(x: Pick<FrameDraft, 'byteOrder' | 'numbering'>, ty
 }
 
 export const takesFrames = (port: PortType): boolean => port.protocol === 'CAN' || port.protocol === 'CAN FD';
-/** Whether the frames of this port leave it open which byte of a value is first. */
-export const asksByteOrder = (port: PortType): boolean => asksOrder(benchBus(port), newLayout(benchBus(port), 1, '', false));
 
 function rawFor(row: FrameRow, s: Signal): RawType {
   if (row.raw) return row.raw;
