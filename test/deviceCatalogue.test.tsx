@@ -101,7 +101,7 @@ describe('the LRUs screen', () => {
     fireEvent.click(screen.getByRole('link', { name: 'FCC-B' }));
     expect(heading()).toBe('FCC-B');
     expect(screen.queryByRole('button', { name: 'ADC-1' })).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'Device catalogue' }));
+    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
     expect(listed()).toEqual(['FCC-B', 'FCC-A']);
     expect(screen.getByText('2 of ' + p.devices.length + ' LRUs')).toBeTruthy();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'zzz' } });
@@ -118,7 +118,7 @@ describe('the LRUs screen', () => {
     }
     open('#/devices/NOBODY');
     expect(screen.getByText(/NOBODY is not an LRU/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Device catalogue' }));
+    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
     expect(heading()).toBe('LRU catalogue');
   });
 

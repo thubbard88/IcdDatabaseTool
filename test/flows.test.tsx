@@ -143,7 +143,7 @@ describe('a role set on Routing', () => {
 
   it('says so when a link names something that is not there', () => {
     open('#/topology/ICD-MSG-9999');
-    expect(screen.getByRole('alert').textContent).toMatch(/^ICD-MSG-9999 is not a device, bus or message/);
+    expect(screen.getByRole('alert').textContent).toMatch(/^ICD-MSG-9999 is not an LRU, bus or message/);
   });
 });
 

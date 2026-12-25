@@ -21,7 +21,7 @@ import { shade, tint } from '../lib/shade';
 import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, lineD, linkLabel, topology, type BusEntry } from '../lib/topology';
 
 const LEDE = 'How the LRUs are wired. Bars are shared buses; arrows are single-transmitter links. A role set on Routing wires nothing: until wiring delivers it, it shows here as a dashed line of its own.';
-const NOTE = 'Select a device or bus to see its properties. Its name opens its page. A dashed line lists its messages below.';
+const NOTE = 'Select an LRU or bus to see its properties. Its name opens its page. A dashed line lists its messages below.';
 /** The drawing shrinks to fit the panel down to this, where its text is still readable. Below it, it scrolls. */
 const SMALLEST = 0.75;
 
@@ -33,7 +33,7 @@ const selectedRing: CSSProperties = { outline: '2px solid var(--text)', outlineO
 function describe(e: BusEntry): string {
   if (e.shape === 'link' && e.from && e.to) return `${e.kind}. Link from ${e.from} to ${e.to}.`;
   const draft = e.draft ? ' Draft.' : '';
-  if (!e.devices.length) return `${e.kind}.${draft} No devices attached.`;
+  if (!e.devices.length) return `${e.kind}.${draft} No LRUs attached.`;
   return `${e.kind}.${draft} ${e.shape === 'bar' ? 'Shared by' : 'Attached to'} ${list(e.devices)}.`;
 }
 
@@ -124,13 +124,13 @@ export function Topology({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="Device connectivity" lede={LEDE}>
+      <PageHead title="LRU connectivity" lede={LEDE}>
         <button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology', ...(param ? { param } : {}) })}>Add bus</button>
         <Go to="routing" style={{ fontSize: 14 }}>Set roles on Routing</Go>
         <Go to="messages" style={{ fontSize: 14 }}>Open message editor</Go>
       </PageHead>
 
-      {unknown && <p className="callout warn" role="alert">{param} is not a device, bus or message in this project. The whole drawing is shown.</p>}
+      {unknown && <p className="callout warn" role="alert">{param} is not an LRU, bus or message in this project. The whole drawing is shown.</p>}
       {message && (
         <div className="callout row" role="group" aria-label="Message shown" style={{ justifyContent: 'space-between' }}>
           <span>
@@ -145,7 +145,7 @@ export function Topology({ param, target }: ScreenProps) {
       <section className="panel" aria-label="Buses shown">
         <div className="panel-head" style={choosable ? undefined : { marginBottom: 0, alignItems: 'center', justifyContent: 'flex-start' }}>
           {choosable && <h2>Buses shown</h2>}
-          <span className="note" role="status">{visible.size} of {plural(all.length, 'bus', 'buses')} shown, {plural(g.cards.length, 'device')}</span>
+          <span className="note" role="status">{visible.size} of {plural(all.length, 'bus', 'buses')} shown, {plural(g.cards.length, 'LRU')}</span>
           <div className="row">
             {choosable && <>
                 <button type="button" className="btn" onClick={() => setHidden(new Set())} disabled={hidden.size === 0}>Show all</button>
@@ -177,7 +177,7 @@ export function Topology({ param, target }: ScreenProps) {
                       <input type="checkbox" checked={visible.has(bus.name)} onChange={(e) => toggle([bus.name], e.target.checked)} />
                       <span className="dot" style={{ background: shade(bus.color) }} aria-hidden="true" />
                       <span>{bus.name}</span>
-                      <span className="muted">{plural(devicesOn(project, bus.name).length, 'device')}{bus.draft ? ', draft' : ''}</span>
+                      <span className="muted">{plural(devicesOn(project, bus.name).length, 'LRU')}{bus.draft ? ', draft' : ''}</span>
                     </label>
                   ))}
                 </fieldset>
@@ -186,7 +186,7 @@ export function Topology({ param, target }: ScreenProps) {
           </div>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 13 }}>
             <input type="checkbox" checked={onlyConnected} onChange={(e) => setOnlyConnected(e.target.checked)} />
-            Hide devices that are on none of the buses shown
+            Hide LRUs that are on none of the buses shown
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13 }}>
             <input type="checkbox" checked={!!message || showFlows} disabled={!!message} onChange={(e) => { setShowFlows(e.target.checked); setPair(undefined); }} />
@@ -326,7 +326,7 @@ export function Topology({ param, target }: ScreenProps) {
             project={project} all={flows} headingRef={flowHeading} marked={marked}
             title={picked ? `Not delivered from ${picked.from} to ${picked.to}` : message ? `Routes of ${calledWithSource(project, message)}` : 'On Routing, not delivered yet'}
             flows={picked ? picked.flows : about ?? open}
-            empty={message ? 'It needs a publisher and a subscriber on Routing before there is a route.' : flows.length ? 'Wiring delivers every message to every device that subscribes to it.' : 'No message has both a publisher and a subscriber on Routing yet.'}
+            empty={message ? 'It needs a publisher and a subscriber on Routing before there is a route.' : flows.length ? 'Wiring delivers every message to every LRU that subscribes to it.' : 'No message has both a publisher and a subscriber on Routing yet.'}
             onSelect={(f) => select({ message: f.message.id, publisher: f.publisher, receiver: f.receiver })}
             onAll={picked ? () => setPair(undefined) : undefined}
           />
@@ -336,7 +336,7 @@ export function Topology({ param, target }: ScreenProps) {
 
       {/* For a screen reader. The same links are in the drawing, so Tab does not stop here, where nobody sees it. */}
       <section className="sr-only" aria-labelledby={`${uid}-alt`}>
-        <h2 id={`${uid}-alt`}>Buses and attached devices</h2>
+        <h2 id={`${uid}-alt`}>Buses and attached LRUs</h2>
         <ul data-testid="topology-text">
           {g.entries.map((e) => (
             <li key={e.bus}><Go to={busScreen(project, e.bus)} param={e.bus} tabIndex={-1}>{e.bus}</Go>: {describe(e)}</li>

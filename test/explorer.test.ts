@@ -32,11 +32,11 @@ describe('ports in the side bar', () => {
   const device = (name: string) => find(tree, name);
 
   it('shows direction from the hardware, and what is missing', () => {
-    const fcc = kids(top(tree, 'Devices')).find((n) => n.label === 'FCC-A')!;
+    const fcc = kids(top(tree, 'LRUs')).find((n) => n.label === 'FCC-A')!;
     const can = kids(fcc).find((n) => n.label === 'CAN1')!;
     expect(can.description).toMatch(/^sends and receives · to CAN-A/);
     expect(can.icon).toBe('arrow-swap');
-    const adc = kids(top(tree, 'Devices')).find((n) => n.label === 'ADC-1')!;
+    const adc = kids(top(tree, 'LRUs')).find((n) => n.label === 'ADC-1')!;
     expect(kids(adc).find((n) => n.label === 'CAN1')!.description).toMatch(/^sends · to CAN-A/);
     const gone = kids(adc).find((n) => n.label === 'A429 TX3')!;
     expect(gone.description).toContain('not in its LRU type');
@@ -45,18 +45,18 @@ describe('ports in the side bar', () => {
   });
 
   it('puts the ports that are wired to nothing together, with the ones the type lists and the installation does not', () => {
-    const fcc = kids(top(tree, 'Devices')).find((n) => n.label === 'FCC-A')!;
+    const fcc = kids(top(tree, 'LRUs')).find((n) => n.label === 'FCC-A')!;
     const unused = kids(fcc).find((n) => n.label === 'Unconnected ports')!;
     expect(unused.description).toBe('1 port');
     expect(kids(unused).map((n) => [n.label, n.description])).toEqual([['SPARE', 'receives · not wired · capabilities not defined']]);
     // A device with all its ports wired has no such heading.
-    expect(kids(kids(top(tree, 'Devices')).find((n) => n.label === 'DCU')!).some((n) => n.label === 'Unconnected ports')).toBe(false);
+    expect(kids(kids(top(tree, 'LRUs')).find((n) => n.label === 'DCU')!).some((n) => n.label === 'Unconnected ports')).toBe(false);
   });
 
   it('keeps a bus that travels with no port of the LRU findable', () => {
     const p = sampleProject();
     const loose = { ...p, devices: p.devices.map((d) => (d.id === 'FCC-A' ? { ...d, ports: d.ports.filter((x) => x.bus !== 'DISC-J4') } : d)) };
-    const fcc = kids(top(sidebarTree(loose), 'Devices')).find((n) => n.label === 'FCC-A')!;
+    const fcc = kids(top(sidebarTree(loose), 'LRUs')).find((n) => n.label === 'FCC-A')!;
     const can = kids(fcc).find((n) => n.label === 'DISC-J4');
     expect(can?.description).toBe('no port');
     expect(kids(can!).length).toBeGreaterThan(0);
@@ -83,7 +83,7 @@ describe('badges from the checks', () => {
     const withCounts = walk(tree).filter((n) => n.counts);
     expect(withCounts.length).toBeGreaterThan(2);
     for (const n of withCounts) expect(n.description).toMatch(/\b(error|errors|warning|warnings)\b/);
-    expect(top(tree, 'Devices').description).toContain(countText(index.byKind.get('device')!));
+    expect(top(tree, 'LRUs').description).toContain(countText(index.byKind.get('device')!));
     expect(kids(find(tree, 'Analysis and review')).find((n) => n.label === 'Checks')!.description).toBe(countText(index.total));
   });
 
@@ -158,7 +158,7 @@ describe('context actions', () => {
   const node = (label: string) => find(tree, label);
 
   it('asks for the forms the workbench has, and for no other', () => {
-    expect(actionFor('add', top(tree, 'Devices'))).toEqual({ action: 'add', kind: 'device' });
+    expect(actionFor('add', top(tree, 'LRUs'))).toEqual({ action: 'add', kind: 'device' });
     expect(actionFor('add', node('ADC-1'))).toEqual({ action: 'add', kind: 'device' });
     expect(actionFor('quick', node('ADC-1'))).toEqual({ action: 'quick', kind: 'device' });
     expect(actionFor('quick', node('Screens'))).toBeUndefined();

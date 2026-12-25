@@ -1,4 +1,8 @@
 const SAID: [RegExp, string][] = [
+  // Not in the ID of a finding, which keeps the old words.
+  [/(?<!\/)\bRefers to device\b/g, 'Refers to LRU'],
+  [/(?<!\/)\bMore than one device has\b/g, 'More than one LRU has'],
+  [/,"Devices",/g, ',"LRUs",'],
   [/\b(\d+) device(s?)\b/g, '$1 LRU$2'],
   [/\bOnly one device is attached\b/g, 'Only one LRU is attached'],
   [/\bno device subscribes\b/g, 'no LRU subscribes'],

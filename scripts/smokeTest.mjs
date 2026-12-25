@@ -124,7 +124,7 @@ try {
   await key('Enter');
   const view = await connect(await until('webview', async () => (await targets()).find((t) => t.type === 'iframe' && t.url.startsWith('vscode-webview:'))));
   const GROUPS = {
-    Define: ['Signals', 'Messages', 'Routing'], Hardware: ['Devices', 'Buses', 'Discretes', 'Analog I/O', 'Connectors', 'Topology'],
+    Define: ['Signals', 'Messages', 'Routing'], Hardware: ['LRUs', 'Buses', 'Discretes', 'Analog I/O', 'Connectors', 'Topology'],
     Analyse: ['Health', 'Checks', 'Timing'], Software: ['Software', 'Requirements', 'Code'], Release: ['Changes', 'Baselines'],
   };
   const D = `const d = document.getElementById('active-frame').contentDocument, w = d.defaultView;
@@ -153,7 +153,7 @@ try {
   // Typed, chosen, shown, and the part of the screen that then has the focus.
   for (const [title, choice, text, at] of [
     ['Find Object', 'ICD-PHY-0301-F1', 'Payload map'], ['Find Object', 'HLR-0611-020', 'Generated requirements', 'HLR-0611-020'], ['Find Object', 'FCC-A CAN1', 'FCC-A · ports', 'CAN1'],
-    ['Show Messages Published by Device', 'ADC-1', 'Messages it publishes', 'AirData_Rates'], ['Define Physical Interface', 'FCC-A', 'FCC-A · ports', 'Define a type from these ports'],
+    ['Show Messages Published by LRU', 'ADC-1', 'Messages it publishes', 'AirData_Rates'], ['Define Physical Interface', 'FCC-A', 'FCC-A · ports', 'Define a type from these ports'],
     ['Compare with Baseline', '2.2', 'Compare · 2.2 to working copy', 'Compare · 2.2'], ['Generate Latency Report', undefined, 'Whole project'], ['Change Signal Rate', 'ICD-SIG-0611', 'Propose a rate'], ['Resolve Late or Unassessed Delivery', '[Calibrated Airspeed] to FCC-A', 'Find out why'],
     ['Replace LRU', 'FCC-A', 'What FCC-A has now'], ['Prepare Release', undefined, 'Choose what to release'], ['Add Signal', undefined, 'Define the signal'], ['Add Message', undefined, 'Name the message and choose its signals'], ['Add LRU', undefined, 'Name the LRU and its hardware'], ['Add Bus', undefined, 'Choose the protocol and its settings'], ['Import DBC', undefined, 'Choose the DBC file and the bus'], ['Import Spreadsheet', undefined, 'Choose a workbook or CSV files'],
   ]) {
@@ -208,8 +208,8 @@ try {
   await click('nav[aria-label="Groups of screens"] a', 'Hardware');
   await until('the question about what was typed', () => ui(`return d.activeElement.textContent === 'Keep editing'`));
   await click('button', 'Discard the edits');
-  await goTo('Devices');
-  await has('Device catalogue');
+  await goTo('LRUs');
+  await has('LRU catalogue');
   done('Leaving a form with something typed in it asks first');
   await click('button', 'Quick add: basics only');
   await until('the device form', () => ui(`return type('Name', 'SMOKE-1')`));
@@ -224,7 +224,7 @@ try {
   await click('button', 'Undo');
   await has('No unsaved changes');
   done('Quick add creates a device and opens it, Find Object knows it before it is saved, and Undo takes it back');
-  await goTo('Devices');
+  await goTo('LRUs');
   await click('button', 'Quick add: basics only');
   await until('the device form', () => ui(`return type('Name', 'SMOKE-2')`));
   await click('button', 'Create device');
@@ -237,13 +237,13 @@ try {
   await click('button', 'Discard 1 unsaved edit');
   await has('No unsaved changes');
   done('Discard changes asks first, and then drops the edit');
-  await goTo('Devices');
+  await goTo('LRUs');
   await click('button', 'Add LRU');
   await until('the workflow', () => ui(`return d.body.textContent.includes('Sampling and wiring') && type('Name', 'SMOKE-2')`));
   await shot('0-add-lru');
   await click('button', 'Cancel draft');
   await click('button', 'Discard the draft');
-  await has('Device catalogue');
+  await has('LRU catalogue');
   await has('No unsaved changes');
   done('Add LRU opens its workflow, and cancelling leaves the project as it was');
   await goTo('Buses');
@@ -257,7 +257,7 @@ try {
   await has('Physical layer');
   await has('No unsaved changes');
   done('Add bus opens its workflow, and cancelling leaves the project as it was');
-  await goTo('Devices');
+  await goTo('LRUs');
   await click('main th a', 'FCC-A');
   await click('button', 'Replace FCC-A');
   await has('What FCC-A has now');
@@ -269,7 +269,7 @@ try {
   await has('FCC-A · ports');
   await has('No unsaved changes');
   done('Replace opens its workflow for a device, and cancelling leaves the project as it was');
-  await goTo('Devices');
+  await goTo('LRUs');
   await until('the search box', () => ui(`return type('Search', 'air data')`));
   await until('fewer devices', () => ui(`return !!by('main th a', 'ADC-1') && !by('main th a', 'DCU')`));
   await shot('0-devices');
@@ -295,7 +295,7 @@ try {
   await until('its properties again', () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === '[Calibrated Airspeed]'`));
   done('Selecting a signal shows its properties, and Back returns to them from a device');
   for (const [name, css, title] of [
-    ['Devices', '[data-record] td', 'ADC-1'], ['Routing', '[role=grid] button[aria-label^="FCC-A subscribes AirData_Status"]', 'AirData_Status at FCC-A'],
+    ['LRUs', '[data-record] td', 'ADC-1'], ['Routing', '[role=grid] button[aria-label^="FCC-A subscribes AirData_Status"]', 'AirData_Status at FCC-A'],
     ['Topology', '[data-testid=topology-canvas] [aria-label="CAN-A"]', 'CAN-A'], ['Messages', '[data-record="ICD-SIG-0613"] td', '[Mach]'],
   ]) {
     await goTo(name);
@@ -374,7 +374,7 @@ try {
   const stored = data();
   let now = await windowNow();
   let page = await now.page();
-  await page.goTo('Devices');
+  await page.goTo('LRUs');
   await page.click('button', 'Quick add: basics only');
   await until('the device form', () => page.on(`return type('Name', 'SMOKE-KEPT')`));
   await page.click('button', 'Create device');
@@ -385,7 +385,7 @@ try {
   now = await windowNow(async (c) => !(await c.run('!!window.beforeReload')) && c.run(`!!document.querySelector('.statusbar-item')`));
   await now.reopen();
   const words = await now.dialog('were not saved');
-  if (!words.includes('Device SMOKE-KEPT: added')) throw new Error('The question does not say what the edits are: ' + words);
+  if (!words.includes('LRU SMOKE-KEPT: added')) throw new Error('The question does not say what the edits are: ' + words);
   await now.shot('5-restore');
   await now.choose('Restore');
   page = await now.page();
@@ -413,7 +413,7 @@ try {
     await now.dialog('were not saved');
     await now.choose('Restore');
     page = await now.page();
-    await page.goTo('Devices');
+    await page.goTo('LRUs');
     await page.has('SMOKE-KEPT');
     done(`after ${how} and a new start too`);
   }
@@ -424,7 +424,7 @@ try {
   await now.press('Escape');
   await now.noDialog();
   page = await now.page();
-  await page.goTo('Devices');
+  await page.goTo('LRUs');
   await page.has('SMOKE-KEPT');
   await page.has('Unsaved changes');
   done('Escape goes back to the edits after the tab was closed');
@@ -435,7 +435,7 @@ try {
   await now.reopen();
   page = await now.page();
   await page.has('No unsaved changes');
-  await until('the catalogue, as the device is gone', () => page.on(`return d.querySelector('h1')?.textContent.includes('Device catalogue')`));
+  await until('the catalogue, as the device is gone', () => page.on(`return d.querySelector('h1')?.textContent.includes('LRU catalogue')`));
   if (data() !== stored) throw new Error('The data folder was changed without a save');
   done('Discard gives them up, and nothing is offered after it');
 

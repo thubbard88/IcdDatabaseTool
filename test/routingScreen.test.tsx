@@ -42,7 +42,7 @@ describe('Routing screen', () => {
 
   it('announces and shows which of the two layouts are on', () => {
     renderScreen();
-    for (const name of [/^Devices as rows$/, /^Larger cells$/]) {
+    for (const name of [/^LRUs as rows$/, /^Larger cells$/]) {
       expect(cell(name).getAttribute('aria-pressed')).toBe('false');
       fireEvent.click(cell(name));
       expect(cell(name).getAttribute('aria-pressed')).toBe('true');
@@ -167,12 +167,12 @@ describe('several LRUs that publish one definition', () => {
     fireEvent.change(screen.getByLabelText('Search messages'), { target: { value: 'adc-r' } });
     expect(head().closest('tr')!.textContent).toContain('1 of 3 sources');
     fireEvent.change(screen.getByLabelText('Search messages'), { target: { value: '' } });
-    fireEvent.click(cell(/^Devices as rows$/));
+    fireEvent.click(cell(/^LRUs as rows$/));
     expect(head().closest('th')!.getAttribute('scope')).toBe('col');
     fireEvent.click(head());
     expect(screen.queryByRole('link', { name: 'ADC-L.AirData_Status' })).toBeNull();
     fireEvent.click(head());
-    fireEvent.click(cell(/^Devices as rows$/));
+    fireEvent.click(cell(/^LRUs as rows$/));
   });
 
   it('unfold for a link to a cell', () => {

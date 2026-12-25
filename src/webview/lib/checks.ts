@@ -136,8 +136,8 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   const readersOf = (item: string) => { const id = item.slice(ROUTING_OF.length); return item.startsWith(ROUTING_OF) && !messageById(p, id) ? Object.entries(p.roles[id] ?? {}).flatMap(([d, role]) => (role === 'S' && deviceById(p, d) ? [d] : [])) : []; };
   rule('Every reference points to a record that exists', referenceProblems(p).filter((x) => !(x.where === 'signals' && x.text.startsWith('More than one'))).map((x) => {
     const readers = x.where === 'routing' ? readersOf(x.item) : [];
-    return finding('reference', `${x.item}/${x.text}`, {
-      item: x.item, level: 'Error', text: x.text + (readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'subscribes' : 'subscribe'} to it.` : ''), where: x.where, devices: readers,
+    return finding('reference', `${x.item}/${x.key ?? x.text}`, {
+      item: x.item, level: 'Error', ...(x.key === undefined ? {} : { evidence: x.key }), text: x.text + (readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'subscribes' : 'subscribe'} to it.` : ''), where: x.where, devices: readers,
       targets: [{ label: x.item, action: 'Open', screen: x.where, ...addressOf(p, x.where, x.item) }, ...readers.map((d) => ({ label: d, action: 'Open' as const, screen: 'devices' as const, param: d }))],
     });
   }));

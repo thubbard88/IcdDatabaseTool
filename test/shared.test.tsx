@@ -119,7 +119,7 @@ describe('screens', () => {
     navigate('devices');
     render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>);
     fireEvent.click(screen.getByRole('link', { name: 'FCC-B' }));
-    fireEvent.click(screen.getByRole('link', { name: 'Device catalogue' }));
+    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
     fireEvent.click(screen.getByRole('link', { name: 'ADC-1' }));
     expect(runChecks).toHaveBeenCalledTimes(1);
   });

@@ -357,30 +357,30 @@ export function Routing({ param, target }: ScreenProps) {
             </span>
           </div>
           <CatalogueToolbar
-            label="Search messages" search={view.search} placeholder="Name, ID, subsystem, signal, bus or device" onSearch={(search) => set({ search })}
+            label="Search messages" search={view.search} placeholder="Name, ID, subsystem, signal, bus or LRU" onSearch={(search) => set({ search })}
             groups={GROUPS} group={group} onGroup={(g) => set({ group: g })}
           >
             <label className="field" style={{ flex: '1 1 220px' }}>
-              <span>Search devices</span>
+              <span>Search LRUs</span>
               <input type="search" value={view.deviceSearch} placeholder="Name, title, type, bus or message" onChange={(e) => set({ deviceSearch: e.target.value })} />
             </label>
             {choice('Bus or link', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
             {choice('Protocol', 'protocol', 'All protocols', protocols.map((value) => ({ value })))}
             {choice('Subsystem', 'subsystem', 'All subsystems', project.subsystems.map((x) => ({ value: x.id, label: x.name })))}
-            {choice('Device', 'device', 'All devices', project.devices.map((d) => ({ value: d.id })))}
+            {choice('LRU', 'device', 'All LRUs', project.devices.map((d) => ({ value: d.id })))}
             <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
               <input type="checkbox" checked={openOnly} onChange={(e) => set({ openOnly: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
               Only messages with open checks
             </label>
             <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
               <input type="checkbox" checked={withRole} onChange={(e) => set({ withRole: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
-              Only devices with a role in these messages
+              Only LRUs with a role in these messages
             </label>
-            <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>Devices as rows</button>
+            <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>LRUs as rows</button>
             <button type="button" className="btn" aria-pressed={detailed} title="Buses and delivery in words in each cell" onClick={() => set({ detailed: !detailed })}>Larger cells</button>
           </CatalogueToolbar>
           <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
-            <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'device')}.</span>
+            <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'LRU')}.</span>
             <Legend detailed={detailed} />
             {at && !inView(at) && (
               <span className="warn"> The filters hide the selected {at.device ? 'cell' : 'message'}. <button type="button" className="sig-link" onClick={() => { toCell.current = true; setView(showing(view, at.messageId)); }}>Show it</button></span>

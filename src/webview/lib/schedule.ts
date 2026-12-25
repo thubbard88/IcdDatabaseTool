@@ -70,12 +70,12 @@ export function senderProblems(p: Project, bus: Bus): SenderProblem[] {
   const out: SenderProblem[] = [];
   if (devices.length > 1 || ports.length > 1) {
     const named = [...ports.map(portLabel), ...devices.filter((d) => !ports.some((x) => x.device === d))];
-    out.push({ level: 'error', devices, text: `${list(named)} all transmit on ${bus.name}, which takes one transmitter.`.replace(' all ', named.length === 2 ? ' both ' : ' all '), todo: 'Make the others receivers, or detach them under Attached devices.' });
-  } else if (!devices.length) out.push({ level: 'warn', devices: [], text: `No transmitter of ${bus.name} is known.`, todo: 'Attach the LRU that sends here, as Transmitter, under Attached devices.' });
+    out.push({ level: 'error', devices, text: `${list(named)} all transmit on ${bus.name}, which takes one transmitter.`.replace(' all ', named.length === 2 ? ' both ' : ' all '), todo: 'Make the others receivers, or detach them under Attached LRUs.' });
+  } else if (!devices.length) out.push({ level: 'warn', devices: [], text: `No transmitter of ${bus.name} is known.`, todo: 'Attach the LRU that sends here, as Transmitter, under Attached LRUs.' });
   const told = bus.settings.find(([l]) => l === rule.senderSetting)?.[1].trim();
   const words = (s: string) => ` ${s.toLowerCase()} `;
   if (told && devices.length && !devices.some((d) => words(told).split(/[\s,;()/]+/).join(' ').includes(words(d)))) {
-    out.push({ level: 'warn', devices, text: `The setting ${rule.senderSetting} says ${told}, but the ports and messages say ${list(devices)}.`, todo: 'Correct the setting above, or the ports under Attached devices.' });
+    out.push({ level: 'warn', devices, text: `The setting ${rule.senderSetting} says ${told}, but the ports and messages say ${list(devices)}.`, todo: 'Correct the setting above, or the ports under Attached LRUs.' });
   }
   for (const r of on) {
     if (!devices.length || sendersHere(p, bus, r).length) continue;

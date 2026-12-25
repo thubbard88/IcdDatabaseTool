@@ -3,7 +3,7 @@
 ## Not released yet
 
 - **A new bus type made while a bus is added keeps what you typed for the bus**, and is chosen in that form. Before, the form started afresh and the name was lost.
-- Forms, messages and checks say LRU where some said device. File names, spreadsheet headings and generated files stay as they are, and a warning accepted before stays accepted.
+- **One word, LRU, for a box**, where the program said both LRU and device: the screen is now **LRUs** with its **LRU catalogue**, and the command is **Show Messages Published by LRU**. File names, spreadsheet headings, the latency report and generated files stay as they are, and a warning accepted before stays accepted.
 - **The 17 tabs are now five groups**: Define, Hardware, Analyse, Software and Release. The side bar has the same groups.
 - **The bar shows on every screen how much fails on Health and is open on Checks**, and has a search box that finds any record.
 - **Skip to content** is the first stop of the Tab key.

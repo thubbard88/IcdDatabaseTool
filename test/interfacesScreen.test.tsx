@@ -173,7 +173,7 @@ describe('interfaces on LRUs', () => {
   it('says when the LRU does not exist, and leads to the others', () => {
     open(sampleProject(), 'devices', 'GONE');
     expect(screen.getByText(/GONE is not an LRU in this project/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Device catalogue' }));
+    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
     fireEvent.click(screen.getByRole('link', { name: 'DCU' }));
     expect(screen.getByText('DCU · ports')).toBeTruthy();
   });

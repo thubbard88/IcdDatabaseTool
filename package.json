@@ -95,7 +95,7 @@
       },
       {
         "command": "icdWorkbench.showPublishedMessages",
-        "title": "ICD Workbench: Show Messages Published by Device"
+        "title": "ICD Workbench: Show Messages Published by LRU"
       },
       {
         "command": "icdWorkbench.showOverloadedBuses",

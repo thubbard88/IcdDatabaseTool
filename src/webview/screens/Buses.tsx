@@ -42,7 +42,7 @@ import { useChanged, useUnapplied } from '../components/Unapplied';
 import { leaving } from '../lib/openEdits';
 
 const LEDE =
-  'Define each bus, its electrical and protocol settings, and which device ports attach to it. Loading is computed from the messages assigned in Routing.';
+  'Define each bus, its electrical and protocol settings, and which LRU ports attach to it. Loading is computed from the messages assigned in Routing.';
 const ONE_DEVICE = 'Only one LRU is attached. A link needs at least two.';
 
 /** Buses that carry framed traffic, with or without a bit rate. Discrete and analog links have their own screens. */

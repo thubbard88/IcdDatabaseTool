@@ -50,7 +50,7 @@ export interface Desk {
 }
 
 const ICONS: Record<Kind, string> = {
-  Device: 'server', Bus: 'git-commit', Message: 'mail', Signal: 'symbol-variable', Port: 'plug', Frame: 'symbol-array', Discrete: 'symbol-boolean', Requirement: 'list-ordered',
+  LRU: 'server', Bus: 'git-commit', Message: 'mail', Signal: 'symbol-variable', Port: 'plug', Frame: 'symbol-array', Discrete: 'symbol-boolean', Requirement: 'list-ordered',
   Definition: 'symbol-structure', Interface: 'symbol-interface',
   Variable: 'symbol-field', 'Simulation signal': 'pulse',
 };

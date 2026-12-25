@@ -123,7 +123,7 @@ describe('the matrix of a large project', () => {
     const [receiver] = devicesWith(big, 'ICD-MSG-0903', 'S').map((d) => d.id);
     open(big);
     type('Search messages', 'message_12');
-    type('Search devices', 'zzz');
+    type('Search LRUs', 'zzz');
     act(() => navigate('routing', 'ICD-MSG-0903', { receiver }));
     expect(screen.getByRole('region', { name: `Message_903 at ${receiver}` })).toBeTruthy();
     expect(focused()).toMatch(new RegExp(`^${receiver} subscribes Message_903 on `));
@@ -141,12 +141,12 @@ describe('the matrix of a large project', () => {
   it('narrows both sides and counts what is left', async () => {
     open(big);
     type('Search messages', 'message_1499');
-    expect(await screen.findByText('1 of 1500 messages, 400 devices.')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Only devices with a role in these messages'));
+    expect(await screen.findByText('1 of 1500 messages, 400 LRUs.')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Only LRUs with a role in these messages'));
     const used = Object.values(big.roles['ICD-MSG-1499']).length;
-    expect(await screen.findByText(`1 of 1500 messages, ${used} of 400 devices.`)).toBeTruthy();
+    expect(await screen.findByText(`1 of 1500 messages, ${used} of 400 LRUs.`)).toBeTruthy();
     expect([grid().getAttribute('aria-rowcount'), grid().getAttribute('aria-colcount')]).toEqual(['2', String(used + 1)]);
-    type('Search devices', 'zzz');
+    type('Search LRUs', 'zzz');
     await waitFor(() => expect(grid().getAttribute('aria-colcount')).toBe('1'));
     type('Search messages', 'zzz');
     expect(await screen.findByText('No messages match the filter.')).toBeTruthy();

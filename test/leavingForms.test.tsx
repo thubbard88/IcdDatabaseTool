@@ -463,14 +463,14 @@ describe('the rule', () => {
     show(sampleProject(), 'messages');
     press('Edit message');
     type(/^Name/, 'Typed by hand');
-    menu('Devices');
+    menu('LRUs');
     act(() => navigate('buses'));
     answer('Discard the edits');
     expect(currentRoute().screen).toBe('buses');
     act(() => navigate('messages'));
     press('Edit message');
     type(/^Name/, 'Typed by hand');
-    menu('Devices');
+    menu('LRUs');
     fireEvent.click(main().getAllByRole('button', { name: 'Cancel' })[0]);
     expect(question()).toBeNull();
     expect(currentRoute().screen).toBe('messages');

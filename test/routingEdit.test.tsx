@@ -212,7 +212,7 @@ describe('several cells', () => {
 
   it('that a filter hides stay selected, are said to be hidden, and are left out unless asked for', () => {
     select();
-    choose('Device', 'DCU');
+    choose('LRU', 'DCU');
     const b = bar('Change several roles');
     fireEvent.click(b.getByRole('button', { name: 'None' }));
     expect(b.getAllByRole('row')).toHaveLength(2);
@@ -222,7 +222,7 @@ describe('several cells', () => {
     expect(b.getAllByRole('row')).toHaveLength(6);
     expect(b.getAllByText('(hidden)')).toHaveLength(4);
     // Another filter starts without them again.
-    choose('Device', 'FCC-A');
+    choose('LRU', 'FCC-A');
     expect(b.getAllByRole('row')).toHaveLength(2);
     expect((b.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
   });
@@ -258,7 +258,7 @@ describe('the selected cell', () => {
     const [m, d] = [q.messages[2], q.devices[4]];
     open(q);
     press(new RegExp(`^${d.id} (no role|publishes|subscribes) ${m.name}\\b`));
-    press('Devices as rows');
+    press('LRUs as rows');
     expect(inspected()).toBe(`${m.name} at ${d.id}`);
     expect([grid().getAttribute('aria-rowcount'), grid().getAttribute('aria-colcount')]).toEqual([String(q.devices.length + 1), String(q.messages.length + 1)]);
     const td = grid().querySelector('td.here')!;
@@ -271,7 +271,7 @@ describe('the selected cell', () => {
   it('stays selected behind a filter, and can be shown again', () => {
     open();
     press(/^FCC-A subscribes AirData_Status/);
-    choose('Device', 'DCU');
+    choose('LRU', 'DCU');
     expect(inspected()).toBe('AirData_Status at FCC-A');
     expect(screen.getByText(/The filters hide the selected cell/)).toBeTruthy();
     press('Show it');

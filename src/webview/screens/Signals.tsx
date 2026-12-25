@@ -121,7 +121,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
       <div className="page-head">
         <div>
           <h1>Signal catalogue</h1>
-          <Lede screen="Signal catalogue" text="Every signal, defined once and shared by every message, bus and device that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name." />
+          <Lede screen="Signal catalogue" text="Every signal, defined once and shared by every message, bus and LRU that uses it. Once committed, a specification is fixed, and changing it creates a new signal and retires the old one. Select a row to see its properties beside the list, or open a signal by its name." />
         </div>
         <div className="row">
           <button

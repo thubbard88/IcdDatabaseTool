@@ -300,7 +300,7 @@ describe('guided workflows', () => {
   it('have a name in the path, and a step back to the list', () => {
     const p = sampleProject();
     const labels = (param: string, at: ScreenId) => crumbsOf(p, { screen: at, param }).map((c) => c.label);
-    expect(labels('add:lru', 'devices')).toEqual(['Device catalogue', 'Adding an LRU']);
+    expect(labels('add:lru', 'devices')).toEqual(['LRU catalogue', 'Adding an LRU']);
     expect(labels('add:bus', 'buses')).toEqual(['Buses', 'Adding a bus']);
     expect(labels('add-signal', 'signals')).toEqual(['Signal catalogue', 'Adding a signal']);
     open('devices');
