@@ -1,6 +1,7 @@
 import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
 import { channelsOf } from './analogPolicy';
 import { setFrame } from './designEdits';
+import { rateEnough } from './endToEndDelay';
 import { addressChange, addressesClash, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, valueOf } from './protocols';
 import { extendedBus } from './protocols/can';
 import { numberAddress } from './protocols/read';
@@ -125,7 +126,10 @@ export function rateNote(p: Project, r: Realization): RateNote | undefined {
       if (s.onChange || !s.rateHz) continue;
       compared += 1;
       if (f.rateHz < s.rateHz) slow.push(`${s.name} is sent at ${hz(f.rateHz)} but needs ${hz(s.rateHz)}`);
-      else if (f.rateHz > s.rateHz) fast.push(`${s.name} ${Number((f.rateHz / s.rateHz).toPrecision(3))}×`);
+      else {
+        const enough = rateEnough(s, s.rateHz);
+        if (f.rateHz > enough) fast.push(`${s.name} ${Number((f.rateHz / enough).toPrecision(3))}×`);
+      }
     }
   }
   if (slow.length) return { ok: false, text: `${slow.join('; ')}.` };

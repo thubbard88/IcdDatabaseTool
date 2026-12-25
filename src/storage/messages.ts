@@ -57,9 +57,13 @@ export type ToWebview =
    * What is stored. `load`: a project was opened, replacing whatever was shown.
    * `external`: the same one changed from outside. `project` is absent when
    * nothing is stored yet; the webview then starts from an empty project. `folder` is
-   * where it is kept, as text to show, whichever backend keeps it. `place` comes with `load`: the page that was open last.
+   * where it is kept, as text to show, whichever backend keeps it. `place`, the page that
+   * was open last, comes with `load`, and once more when it is another one after a check. `unchecked`: it is how the folder was when it was last
+   * open here, shown until the folder has been read. Then `checked` follows, or what is stored now as `external`.
    */
-  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; place?: PageAddress } & Kept)
+  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress } & Kept)
+  /** What was shown `unchecked` is what is stored. */
+  | { type: 'checked'; session: number }
   /** Put back unsaved edits, made on the project just loaded. */
   | { type: 'restore'; session: number; project: Sent }
   /** Stored, with the marks of who changed what that the host put on it. */

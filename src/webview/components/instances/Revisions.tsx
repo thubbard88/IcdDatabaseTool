@@ -6,6 +6,7 @@ import type { Edited, InstanceDesign, InterfaceDefinition, MessageDefinition } f
 import type { InstanceView } from '../../lib/instances/view';
 import { cleanName } from '../../lib/people';
 import { plural } from '../../lib/routing';
+import { leaving } from '../../lib/openEdits';
 import { Ask } from '../logical/Ask';
 import { NameField, useYourName } from '../YourName';
 import './instances.css';
@@ -57,10 +58,12 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
   const revisions: AnyRevision[] = owner.revisions;
   const at = revisions.find((r) => r.id === open?.id);
   const ask = (what: Open['what'], id: string, from: HTMLElement) => {
-    asker.current = from;
-    setSaid('');
-    setFailed([]);
-    setOpen(open?.what === what && open.id === id ? undefined : { what, id });
+    leaving(() => {
+      asker.current = from;
+      setSaid('');
+      setFailed([]);
+      setOpen(open?.what === what && open.id === id ? undefined : { what, id });
+    }, 'release', 'revision');
   };
   const close = () => { setOpen(undefined); setFailed([]); asker.current?.focus(); };
   /** Carries out an edit. What stands in the way is shown, and the form stays. */

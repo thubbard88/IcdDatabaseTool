@@ -7,6 +7,7 @@ import { useProject } from '../../model/store';
 import { useReviewBox } from '../instances/ReviewParts';
 import { Problems } from '../instances/Revisions';
 import '../instances/installation.css';
+import { UntilChecked } from '../UntilChecked';
 
 /** A released interface as a file, for other projects to import. */
 export function ExportPackage({ design, revision: r, onDone, onCancel }: { design: InstanceDesign; revision: InterfaceRevision; onDone: (said: string) => void; onCancel: () => void }) {
@@ -46,7 +47,7 @@ export function ExportPackage({ design, revision: r, onDone, onCancel }: { desig
       <Problems title="It cannot be exported" problems={made.problems} />
       <Problems title="Nothing was exported" problems={failed} />
       <div className="row">
-        <button type="button" className="btn primary" disabled={!made.pack || (!r.origin && !from.supplier)} onClick={() => void save()}>Save file</button>
+        <UntilChecked><button type="button" className="btn primary" disabled={!made.pack || (!r.origin && !from.supplier)} onClick={() => void save()}>Save file</button></UntilChecked>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
     </section>

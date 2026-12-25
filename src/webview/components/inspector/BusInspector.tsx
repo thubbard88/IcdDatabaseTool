@@ -3,7 +3,8 @@ import { busLoad } from '../../lib/busLoad';
 import { endpointsOf, rateText } from '../../lib/ports';
 import { findingsOf } from '../../lib/recordFindings';
 import { Go, select } from '../../lib/router';
-import { busScreen, devicesOn, list, messageById, plural, publishersOf, realizationsOn } from '../../lib/routing';
+import { sendersOf } from '../../lib/connections';
+import { busScreen, devicesOn, list, messageById, plural, realizationsOn } from '../../lib/routing';
 import { busOf } from '../../lib/lookup';
 import { useProject } from '../../model/store';
 import { calledWithSource, publishedBy } from '../../lib/sources';
@@ -46,7 +47,7 @@ export function BusInspector({ id }: InspectorProps) {
         : (
           <Section title="Messages" note={plural(messages.length, 'message')}>
             {!messages.length && <p className="muted">Nothing is assigned to it.</p>}
-            <More label={`Messages on ${b.name}`} of={messages.map((m) => <li key={m.id}><Go to="messages" param={m.id}>{calledWithSource(p, m)}</Go> {!publishedBy(p, m) && <span className="muted">from {list(publishersOf(p, m)) || 'nobody'}</span>}</li>)} />
+            <More label={`Messages on ${b.name}`} of={messages.map((m) => <li key={m.id}><Go to="messages" param={m.id}>{calledWithSource(p, m)}</Go> {!publishedBy(p, m) && <span className="muted">from {list([...new Set(realizationsOn(p, b.name).filter((r) => r.messageId === m.id).flatMap((r) => sendersOf(p, r)))]) || 'nobody'}</span>}</li>)} />
           </Section>
         )}
       <Findings id={b.name} what="bus" of={about} />

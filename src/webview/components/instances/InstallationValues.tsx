@@ -62,7 +62,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
       {sent.map((r) => {
         const bus = d.buses.find((b) => b.id === r.bus);
         return (
-          <div key={r.id} className="stack" role="group" aria-label={`${r.id} on ${bus?.name ?? r.bus}`}>
+          <div key={r.id} className="stack" role="group" aria-label={`${revision.name} on ${bus?.name ?? r.bus}`}>
             <h4>{bus?.name ?? r.bus} <span className="mono muted">{r.id}</span></h4>
             {r.frames.map((f) => {
               const whole = effectiveFrame(d, r, f);

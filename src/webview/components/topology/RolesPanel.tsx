@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { flowsWith, receivedNote, sentNote, type Flow } from '../../lib/flows';
 import { messagesAt } from '../../lib/lookup';
 import { Go } from '../../lib/router';
+import { sendersOf } from '../../lib/connections';
 import { busScreen, list, messageById, publishersOf, realizationsOn, roleOf } from '../../lib/routing';
 import type { Bus, Device, Project, Role } from '../../model/types';
 import { Panel } from '../ui';
@@ -42,8 +43,9 @@ const BusRow = memo(function BusRow({ project: p, bus, flows, selected }: RowPro
       const from = [...new Set(here.map((f) => f.publisher))];
       const to = [...new Set(here.map((f) => f.receiver))];
       const pubs = publishersOf(p, m);
+      const senders = [...new Set(realizationsOn(p, bus.name).filter((r) => r.messageId === id).flatMap((r) => sendersOf(p, r)))];
       return [{
-        key: id, text: <><Go to="topology" param={id}>{m.name}</Go>{here.length ? ` from ${list(from)} to ${list(to)}` : pubs.length ? ` from ${list(pubs)}` : ''}</>,
+        key: id, text: <><Go to="topology" param={id}>{m.name}</Go>{here.length ? ` from ${list(from)} to ${list(to)}` : senders.length ? ` from ${list(senders)}` : pubs.length ? `, which ${list(pubs)} cannot send here` : ''}</>,
         note: here.length ? undefined : 'assigned here, but reaches no subscriber',
       }];
     });

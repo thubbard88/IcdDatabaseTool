@@ -30,14 +30,19 @@ function useNotCommitted(): number | undefined {
   return last?.opening === opening ? last.count : undefined;
 }
 
+/** Until the folder has been read it is the number for what is shown, which can be out of date. */
+const useDoubt = () => (useProject().source.unchecked ? ' (not checked yet)' : '');
+
 /** In Details, where it says so too when there is nothing. */
 export function NotCommitted() {
   const count = useNotCommitted();
-  return <>{count === undefined ? 'What is not committed is being counted' : `${plural(count, 'changed item')} not committed`}</>;
+  const doubt = useDoubt();
+  return <>{count === undefined ? 'What is not committed is being counted' : `${plural(count, 'changed item')} not committed${doubt}`}</>;
 }
 
 /** On every screen, as "No unsaved changes" alone reads as if all was done. */
 export function NotCommittedLink() {
   const count = useNotCommitted();
-  return count ? <Go to="changes" title="Since the last commit, unsaved edits included. Opens Changes">{plural(count, 'changed item')} not committed</Go> : null;
+  const doubt = useDoubt();
+  return count ? <Go to="changes" title="Since the last commit, unsaved edits included. Opens Changes">{plural(count, 'changed item')} not committed{doubt}</Go> : null;
 }

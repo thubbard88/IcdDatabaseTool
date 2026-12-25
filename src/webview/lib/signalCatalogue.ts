@@ -2,7 +2,7 @@ import type { AnalogChannel, Bus, CodeField, Frame, Layout, LayoutField, Message
 import { channelsOf } from './analogPolicy';
 import type { AnalogPath } from './analogDelay';
 import { grouped, hasWords, number, text, wordsOf, type Group as Rows } from './catalogue';
-import { connectionsOf, pathsTo, receiversOf } from './connections';
+import { connectionsOf, pathsTo, receiversOf, sendersOf } from './connections';
 import { coverage } from './coverage';
 import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
@@ -173,7 +173,9 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       const here = [frame ? frameName(bus, frame) : '', layout && field ? position(layout, field) : ''].filter(Boolean);
       const channel = carriesChannels(bus) ? channelsOf(p, realization).find((c) => c.signalId === signalId) : undefined;
       const timing = channel ? analogOf(p).find((x) => x.channel === channel && !!x.governing && hasDelay(signal)) : pathOf(realization.id, signalId);
-      const publishers = publishersOf(p, message).map((d) => endpoint(p, d, bus.name, signalId, message.id));
+      // Until somebody can send it here, whoever publishes it still has to.
+      const senders = realization.example ? [] : sendersOf(p, realization);
+      const publishers = (senders.length ? senders : publishersOf(p, message)).map((d) => endpoint(p, d, bus.name, signalId, message.id));
       if (channel) {
         const ends = [channel.source, ...channel.receivers].filter((e) => e.kind === 'converter');
         const rates = [channel.source.kind === 'converter' ? channel.source.updateRateHz : undefined, ...channel.receivers.map((r) => (r.kind === 'converter' ? r.sampleRateHz : undefined))].filter((x) => x !== undefined);

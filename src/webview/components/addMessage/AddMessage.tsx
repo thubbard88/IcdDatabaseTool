@@ -54,7 +54,7 @@ function Workflow({ session: s }: { session: MessageSession }) {
         const props = { base, draft, edit: messageGuide.edit, problems: shown };
         if (setup) {
           return (
-            <Setup key={JSON.stringify(setup)} base={check.project} draft={asSignalDraft(draft, draft.signals[0] ?? '')} check={check} target={setup} onBack={() => messageGuide.patch({ setup: undefined })}
+            <Setup key={JSON.stringify(setup)} base={check.project} stored={base} draft={asSignalDraft(draft, draft.signals[0] ?? '')} check={check} target={setup} onBack={() => messageGuide.patch({ setup: undefined })}
               onStage={(edits) => { messageGuide.edit((d) => ({ ...d, staged: [...d.staged, ...edits] })); messageGuide.patch({ setup: undefined }); }} />
           );
         }

@@ -58,7 +58,7 @@ describe('the host', () => {
     const s = memoryStorage();
     if (project) s.put(project);
     const posts: ToWebview[] = [];
-    const edits = { hold: () => {}, find: async (): Promise<Found[]> => found.map((u) => ({ file: 'f', time: new Date(), edits: u })), adopt: async () => true, drop: async () => {} };
+    const edits = { hold: () => {}, any: async () => found.length > 0, find: async (): Promise<Found[]> => found.map((u) => ({ file: 'f', time: new Date(), edits: u })), adopt: async () => true, drop: async () => {} };
     const h = new SessionHost(() => checked(s.open()), { post: (m) => posts.push(m), ask: async (_m, _d, ...c) => c[0], error: () => {}, show: () => {}, reopen: () => {} }, { known: 'me', need: async () => 'me' }, undefined, edits, places);
     await h.start(at('/x'));
     return { h, posts, load: posts.find((m) => m.type === 'project')! };

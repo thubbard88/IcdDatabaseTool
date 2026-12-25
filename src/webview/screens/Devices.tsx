@@ -92,7 +92,7 @@ export function Devices({ param, target }: ScreenProps) {
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         <AddButtons
           what="LRU" full="Its hardware, ports, wiring and sampling, step by step" quick="Only its name, title and LRU type, without wiring"
-          open={adding} onQuick={() => { setLast(undefined); setAdding(!adding); }}
+          open={adding} onQuick={() => leaving(() => { setLast(undefined); setAdding(!adding); }, 'device')}
           onFull={() => leaving(() => { setAdding(false); beginLru(project, { opening, folder: source.folder }, { screen: 'devices' }); })}
         />
       </PageHead>
@@ -119,7 +119,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
   const renameButton = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<TypeDraft>();
   const [asking, setAsking] = useState<'delete' | 'rename'>();
-  const ask = (what: 'delete' | 'rename') => { onDone(undefined); setAsking(asking === what ? undefined : what); };
+  const ask = (what: 'delete' | 'rename') => leaving(() => { onDone(undefined); setAsking(asking === what ? undefined : what); }, 'rename');
   useEffect(() => { if (target?.show === 'delete') setAsking('delete'); }, [target]);
   // A link that names this LRU as a receiver is about how it samples what it receives.
   useEffect(() => {

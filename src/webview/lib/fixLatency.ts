@@ -4,7 +4,7 @@ import { frameGap, invalidInputs } from './busLoad';
 import type { Finding } from './checks';
 import { signalNow } from './changeRate';
 import { partOf, plain, TERMS, type DelayPart } from './delayModel';
-import { withRecordsOf } from './connections';
+import { sendersOf, withRecordsOf } from './connections';
 import { forReading } from './designEdits';
 import { frameReach, meantFor, reachProblem, setFrameFor, type FrameReach } from './frameReach';
 import { designImpact, movedTerms, type DesignImpact } from './designImpact';
@@ -16,7 +16,7 @@ import { faultSentence, invalidInput, isPositive, limitFaults } from './inputFau
 import { budgetOf, missingInputs, type BudgetInput } from './latencyBudget';
 import { readNumber } from './newSignal';
 import { addressWords, delayRule, valueOf, withBusTypes } from './protocols';
-import { busByName, list, messageById, plural, publishersOf, realizationsOn, roleOf, signalById } from './routing';
+import { busByName, list, messageById, plural, realizationsOn, roleOf, signalById } from './routing';
 import { DEFAULT_METHOD, methodChoice, methodLabel, samplingMethods, setDeviceSampling } from './sampling';
 import { deliveriesOf } from './shared';
 import { timingPaths } from './timing';
@@ -264,12 +264,12 @@ function optionsIn(p: Project, r: ReceiverDelay, ref: PathRef): Options {
 
 /** What stands in the way of every supported change, said by the part that is too long by itself. */
 function constraintOf(p: Project, r: ReceiverDelay, options: Option[]): string {
-  const { signal, message, bus, bound } = r.path;
+  const { signal, bus, bound } = r.path;
   if (options.length) return `Each change that would be enough breaks another rule: ${[...new Set(options.flatMap((o) => o.blocking))].join(' ')}`;
   if (!r.knownMs) return `${bound.status === 'overload' ? bound.reason : `${bus.name} has no room for this frame.`} The load of ${bus.name} has to come down first.`;
   const limit = r.limitMs!;
   const fixed = (r.specifiedMs ?? 0) + r.frameMs;
-  const sender = list(publishersOf(p, message)) || 'the publisher';
+  const sender = list(sendersOf(p, r.path.realization)) || 'the publisher';
   const over = (ms: number) => (ms > limit ? `more than the limit of ${limit} ms` : `the whole limit of ${limit} ms, with nothing left for ${r.receiver} to read it`);
   if (fixed >= limit) return `The specified delay of ${signal.name}, ${plain(r.specifiedMs ?? 0)} ms, and the transmission, ${plain(r.frameMs)} ms, take ${over(fixed)}. No receiver, frame rate or frame ID can change that. ${sender} would have to be ready sooner, which is another specification.`;
   const toBus = (r.specifiedMs ?? 0) + r.busMs!.worst;

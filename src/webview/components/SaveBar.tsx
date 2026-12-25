@@ -3,6 +3,7 @@ import { latestLabel } from '../lib/commits';
 import { conflictId } from '../lib/diff';
 import { clashWords, namesFrom } from '../lib/changeLines';
 import { plural } from '../lib/routing';
+import { WAITS } from '../lib/saveFile';
 import { Go } from '../lib/router';
 import { NotCommitted, NotCommittedLink } from './NotCommitted';
 import { Stopped } from './Stopped';
@@ -42,7 +43,7 @@ export function SaveBar() {
   const asks = asking === opening && dirty && !saving;
   useEffect(() => { if (asking && !asks) setAsking(undefined); }, [asking, asks]);
 
-  const unsavable = !dirty ? 'There are no unsaved edits.' : saving ? 'The save is under way.' : blocked ? 'Settle the conflicts first.' : undefined;
+  const unsavable = !dirty ? 'There are no unsaved edits.' : source.unchecked ? WAITS : saving ? 'The save is under way.' : blocked ? 'Settle the conflicts first.' : undefined;
   const store = homeless ? chooseFolder : save;
 
   // Ctrl/Cmd+S saves. Ctrl/Cmd+Z undoes, except inside a text box, where it undoes typing.
@@ -93,6 +94,7 @@ export function SaveBar() {
           </span>
           {blocked && <button type="button" className="btn savebar-conflicts" onClick={toConflicts}>{plural(conflicts.length, 'conflict')} to settle</button>}
           {trouble && <span className="error" role="status">{trouble}</span>}
+          {source.unchecked && !trouble && <span role="status" className="warn">Checking the folder. This is how it was last time</span>}
           <span className="savebar-place" aria-live="polite"><span className="sr-only">Project: </span><Place source={source} />{!source.preview && source.folder && !source.stored && <span className="muted"> (nothing stored yet)</span>}</span>
           <Stopped what="The number of changes" of={[project]} instead={<Go to="changes">Review changes</Go>}><NotCommittedLink /></Stopped>
           <span className="savebar-more muted">{revision} · {project.baselineLabel}</span>
@@ -117,6 +119,7 @@ export function SaveBar() {
           <dl className="savebar-details">
             <dt>Project</dt><dd><Place source={source} /></dd>
             <dt>Kept in</dt><dd>{source.preview ? 'This page only. Nothing is stored' : homeless ? 'Memory only, until you save it to a folder' : source.kind === 'postgres' ? 'A database' : 'A folder of files'}</dd>
+            {source.unchecked && <><dt>State</dt><dd>How the folder was when it was last open here. {trouble ? 'It could not be read since then.' : 'It is being read now.'} Edits can begin. Save, commit, release and export wait for it.</dd></>}
             {source.trouble && <><dt>Problem</dt><dd className="error">{trouble}. {source.trouble.message} The last version read is shown.</dd></>}
             <dt>Last commit</dt><dd>{revision}. <Stopped what="The number of changes" of={[project]} instead="What is not committed could not be counted"><NotCommitted /></Stopped></dd>
             <dt>Baseline</dt><dd>{project.baselineLabel}</dd>

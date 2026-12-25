@@ -17,9 +17,11 @@ import { saveFile } from '../lib/saveFile';
 import type { Project } from '../model/types';
 import type { Analysis, Results } from '../lib/analyst';
 import { checksOf } from '../lib/shared';
+import { leaving } from '../lib/openEdits';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
 import { calledWithSource } from '../lib/sources';
+import { UntilChecked } from '../components/UntilChecked';
 
 const FILTERS: { value: Filter; label: string; noun: string }[] = [
   { value: 'all', label: 'All', noun: 'findings' }, { value: 'Error', label: 'Errors', noun: 'errors' },
@@ -204,7 +206,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
       )}
       <PageHead {...TITLE}>
         <Go to="health">What has been verified</Go>
-        <button type="button" className="btn" disabled={state === 'failed'} onClick={() => saveFile('icd-checks-report.csv', reportNow(current))}>Export report</button>
+        <UntilChecked><button type="button" className="btn" disabled={state === 'failed'} onClick={() => saveFile('icd-checks-report.csv', reportNow(current))}>Export report</button></UntilChecked>
       </PageHead>
       <AnalysisNote />
       <dl className="review-counts" aria-label="Whole project">
@@ -233,7 +235,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
               <FindingList
                 project={current} shown={shown} selected={selected?.id} earlier={earlier} isReviewed={isReviewed} onSelect={select} onLeave={leave}
                 onChoose={(f) => { change({ selected: f.id }); focusOn.current = { name: `target:${f.id}:0`, reveal: true }; }}
-                accepting={accepting} onAccept={(id) => { change({ selected: id }); setAccepting(id); }}
+                accepting={accepting} onAccept={(id) => { if (id !== accepting) leaving(() => { change({ selected: id }); setAccepting(id); }, 'accept'); }}
                 acceptForm={(f) => (
                   <AcceptForm
                     finding={f} onAccept={(reason, reviewer) => accept(f, reason, reviewer)}

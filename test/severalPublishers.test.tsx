@@ -44,16 +44,19 @@ describe('requirements of a message with several publishers', () => {
   it('never leave one out: whatever named the first in every signal of the message now names both', () => {
     const own = (p: Project) => new Map(p.messages.find((m) => m.id === AIR)!.signalIds.flatMap((id) => signalRequirements(p, id)).map((r) => [r.id, r]));
     const after = own(two());
-    let compared = 0;
+    let [compared, onlyHere] = [0, 0];
     for (const [id, r] of own(sampleProject())) {
       // One LRU's own software and simulation have a requirement each for DCU.
       if (/ software shall |^The simulation shall /.test(r.text)) continue;
       const now = after.get(id)!;
+      // DCU is not on this bus, so it sends nothing there.
+      if (id.includes('A429_TX3') || id.includes('A429-TX3')) { expect(now, id).toEqual(r); onlyHere += 1; continue; }
       expect(now.text.includes('DCU'), id).toBe(r.text.includes('ADC-1'));
       expect(now.allocatedTo, id).toBe(r.allocatedTo === 'ADC-1' ? 'ADC-1 and DCU' : r.allocatedTo);
       if (r.allocatedTo === 'ADC-1') compared += 1;
     }
-    expect(compared).toBeGreaterThan(60);
+    expect(compared).toBeGreaterThan(40);
+    expect(onlyHere).toBeGreaterThan(10);
     expect(after.get('LLR-0611-DCU-010')!.text).toContain('DCU software shall source');
   });
 

@@ -145,6 +145,16 @@ Good to know:
 - A newer version of the extension may keep them in a way that an older one cannot read. The older one says so, and leaves them.
 - When they cannot be written, for example because the disk is full, the workbench says so.
 
+## A large folder opens in two steps
+
+Reading a folder with tens of thousands of files takes seconds. When it took longer than one second, the workbench keeps a picture of the project on this computer. The next time it shows that at once, and reads the folder behind it. The bar at the top says **Checking the folder. This is how it was last time**.
+
+- You can look around and begin to edit. Save, commit, release, copy and export wait until the folder has been read.
+- What changed in the folder since then is taken in, and combined with your edits as when somebody else saves.
+- When the folder cannot be read, the picture stays, with the reason, and nothing can be saved from it.
+- There is no picture for a database, a folder in an older format, or one with an interrupted save or an unfinished Git merge. When there are unsaved edits to put back, the folder is read first.
+- It is one file for each folder, in a folder `pictures` beside `unsaved`. **It holds the whole project, not encrypted.** It goes after 30 days without use, and all of them together take no more than 300 MB. You can delete it at any time: the next opening is only slower.
+
 ## When something goes wrong
 
 | What you see | What happened | What to do |

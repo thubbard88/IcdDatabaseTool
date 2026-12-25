@@ -31,7 +31,7 @@ type Stored = StoredAs<StoredProject>;
  */
 
 const LOCK = '.icd-lock';
-const JOURNAL = '.icd-journal.json';
+export const JOURNAL = '.icd-journal.json';
 /** Saves take milliseconds; a lock this old was left by a program that stopped. */
 const STALE_MS = 30_000;
 /** How soon a folder that another program held is tried again. */

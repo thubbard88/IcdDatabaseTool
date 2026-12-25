@@ -20,6 +20,8 @@ let dir: string;
 let posted: ToHost[];
 let asked: { message: string; choices: string[] }[];
 let errors: string[];
+/** What is shown first the next time, while the folder is read. */
+let pictured: string[];
 let answer: string | undefined;
 /** What stands in the way of the next write of a file. */
 let onWrite: (() => Promise<void> | void) | undefined;
@@ -63,14 +65,14 @@ async function other(change: (p: Project) => Project) {
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'icd-lasting-'));
   writeFolder(dir, toFiles(stored(releasable())));
-  [posted, asked, errors, running] = [[], [], [], []];
+  [posted, asked, errors, running, pictured] = [[], [], [], [], []];
   [answer, onWrite] = [undefined, undefined];
   held = () => undefined;
   host = new SessionHost(() => checked(repository()), {
     post: (m: ToWebview) => void act(() => void window.dispatchEvent(new MessageEvent('message', { data: structuredClone(m) }))),
     ask: async (message, _detail, ...choices) => { asked.push({ message, choices }); return answer; },
     error: (m) => void errors.push(m), show: () => {}, reopen: () => {},
-  }, { known: 'Ann', need: async () => 'Ann' }, undefined, { hold: (of) => { held = of; }, find: async () => [], adopt: async () => true, drop: async () => {} });
+  }, { known: 'Ann', need: async () => 'Ann' }, undefined, { hold: (of) => { held = of; }, any: async () => false, find: async () => [], adopt: async () => true, drop: async () => {} }, undefined, { find: async () => undefined, keep: (_at, stored) => void pictured.push(label(stored.project)) });
   vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => {
     posted.push(m);
     running.push(m.type === 'ready' ? host.start({ kind: 'folder', path: dir }) : host.receive(structuredClone(m)));
@@ -210,6 +212,19 @@ describe('Commit', () => {
     act(() => void now.update(describeSignal('later', 1)));
     await settled();
     expect([label(now.project), now.project.commitDraft, now.edits]).toEqual(['r119 2.3', '', 1]);
+  });
+
+  it('is what the next opening shows first, and waits while the folder is being checked', async () => {
+    await mount('changes');
+    act(() => void now.update(describeSignal('mine')));
+    commit();
+    await settled();
+    expect(pictured.at(-1)).toBe('r119 2.3');
+    const { session, project } = now;
+    act(() => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'project', reason: 'load', session, revision: 'x', project: stored(project), folder: dir, unchecked: true } })));
+    const said: unknown[] = [];
+    act(() => now.settle({ act: 'release', seen: now.project, change: (p) => ({ ...p, nextRelease: 'x' }), done: (how) => said.push(how) }));
+    expect(said).toEqual([{ ok: false, why: 'Nothing was released. The folder is still being checked. Try again once that is done.' }]);
   });
 
   it('is made only of the project that was on screen', async () => {

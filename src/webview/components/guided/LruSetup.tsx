@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { freshId } from '../../lib/addSignal';
-import { sameType, typeEvidence, withStaged, type StagedEdit } from '../../lib/guided/hardware';
+import { NEED_NAMES, portNeeds, sameType, typeEvidence, withStaged, type PortUse, type StagedEdit } from '../../lib/guided/hardware';
 import { fillFromWiring, typeFromDevice, typeImpact } from '../../lib/interfaces';
 import { typeOf } from '../../lib/ports';
 import { deviceById, list } from '../../lib/routing';
@@ -32,7 +32,8 @@ export const problemsIn = (p: Project, edits: StagedEdit[]): string[] => withSta
 const NEW = '+';
 
 /** The hardware of one LRU: its type, the ports of that, and how it reads its inputs. */
-export function LruSetup({ device, hardware, receives, onStage, onBack }: { device: string; hardware: Project; receives: boolean; onStage: (edits: StagedEdit[]) => void; onBack: () => void }) {
+export function LruSetup({ device, stored, hardware, use, onStage, onBack }: { device: string; /** The project without what the draft has staged. */ stored: Project; hardware: Project; use: PortUse; onStage: (edits: StagedEdit[]) => void; onBack: () => void }) {
+  const { receives } = use;
   const d = deviceById(hardware, device);
   const current = d && typeOf(hardware, d);
   const types = hardware.deviceTypes ?? [];
@@ -64,12 +65,17 @@ export function LruSetup({ device, hardware, receives, onStage, onBack }: { devi
   const before = types.find((t) => t.id === type.id);
   const changed = shown && JSON.stringify(before) !== JSON.stringify(type);
   const evidence = changed && !typed.length ? typeEvidence(hardware, type) : undefined;
+  // Only LRUs of the project itself are changed behind anybody's back. Those of this draft are what it is about.
+  const asks = stored.devices.some((x) => x.typeId === type.id);
+  const review = asks ? accepted : evidence;
+  const needs = shown ? portNeeds(type.ports, use) : [];
+  const open = needs.map((x) => `${type.ports[x.index].id || `port ${x.index + 1}`} ${list(x.needs.map((k) => NEED_NAMES[k]))}`);
   const hz = rate.trim() ? Number(rate) : undefined;
   const sampled = receives && (hz !== d?.sampling?.rateHz || method !== (d?.sampling?.method ?? ''));
   const chosen = isNew ? type.id : typeId;
 
   const edits: StagedEdit[] = [
-    ...(changed ? [{ kind: 'type' as const, type, ...(accepted ? { accepted } : {}) }] : []),
+    ...(changed ? [{ kind: 'type' as const, type, ...(review ? { accepted: review } : {}) }] : []),
     ...(!d ? [{ kind: 'device' as const, id: device, title, typeId: chosen }] : current?.id !== chosen ? [{ kind: 'install' as const, device, typeId: chosen }] : []),
     ...(sampled ? [{ kind: 'sampling' as const, device, ...(hz === undefined ? {} : { rateHz: hz }), method }] : []),
   ];
@@ -94,7 +100,7 @@ export function LruSetup({ device, hardware, receives, onStage, onBack }: { devi
             {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}
             <option value={NEW}>New type</option>
           </Pick>
-          {receives && <Text numeric field="lru-rate" label="Reads its inputs at, Hz" value={rate} onChange={setRate} problems={[]} hint="Without it the delay cannot be completed" />}
+          {receives && <Text numeric field="lru-rate" label="Reads its inputs at, Hz" value={rate} onChange={setRate} problems={[]} hint="The delay needs it. It can also be filled in later" />}
           {receives && (
             <Pick field="lru-method" label="Sampling method" value={method} onChange={setMethod} problems={[]}>
               <option value="">Not chosen, the default is used</option>
@@ -107,17 +113,18 @@ export function LruSetup({ device, hardware, receives, onStage, onBack }: { devi
           <section aria-label="LRU type" className="stack">
             {others.length > 0 && <p className="callout warn">{list(others)} {others.length === 1 ? 'is' : 'are'} the same type. A change here applies to {others.length === 1 ? 'it' : 'them'} too. For hardware that really differs, choose New type and give it its own revision.</p>}
             <div className="as-form">{headField('name', 'Type name')}{headField('manufacturer', 'Manufacturer')}{headField('partNumber', 'Part number')}{headField('revision', 'Revision')}</div>
-            <PortTable rows={rows} onRows={(next) => { setAccepted(undefined); setRows(next); }} />
-            <div><button type="button" className="btn" onClick={() => { setAccepted(undefined); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); }}>Add port</button></div>
+            <PortTable rows={rows} needs={needs} onRows={(next) => { setAccepted(undefined); setRows(next); }} />
+            <div><button type="button" className="btn" onClick={() => { setAccepted(undefined); setRows([...rows, rowOf({ id: '', protocol: use.protocols[0] ?? 'CAN' }, false)]); }}>Add port</button></div>
           </section>
         )}
-        {impact && (
+        {open.length > 0 && <p role="status" className="warn">The route stays open until {open.length === 1 ? 'this is' : 'one of these is'} filled in: {open.join('; ')}.</p>}
+        {impact && (asks || others.length > 0) && (
           <div className="callout" role="group" aria-label="Effect of the change" style={{ fontSize: 13 }}>
             {impact.removed.length > 0 && <p className="warn">Removes {list(impact.removed)}.</p>}
             <p>Installations of this type:</p>
             <ul className="as-list">{impact.installations.map((x) => <li key={x.device}><strong>{x.device}</strong>: {x.notes.length ? x.notes.join(' ') : 'its wiring still fits.'}</li>)}</ul>
             <RouteChanges changes={impact.routes} />
-            <Check field="type-accepted" checked={accepted === evidence} onChange={(on) => setAccepted(on ? evidence : undefined)}>I have reviewed what this does to every installation</Check>
+            {asks && <Check field="type-accepted" checked={accepted === evidence} onChange={(on) => setAccepted(on ? evidence : undefined)}>I have reviewed what this does to every installation</Check>}
           </div>
         )}
       </Form>

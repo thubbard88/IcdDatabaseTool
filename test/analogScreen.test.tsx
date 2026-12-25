@@ -121,7 +121,7 @@ describe('Analog I/O screen', () => {
     expect(project.buses.at(-1)).toMatchObject({ name: 'ANA-X', protocol: 'Analog', draft: true });
     const c = project.realizations.at(-1)!.channels![0];
     expect(c.receivers.map((r) => r.device)).toEqual(['FCC-A']);
-    expect(button('Not stated: enter scaling of ' + c.id)).toBeTruthy();
+    expect(button('Not stated: enter scaling of ' + project.signals.find((s) => s.id === c.signalId)!.name)).toBeTruthy();
     fireEvent.click(button('Add FCC-B as an analog load'));
     expect(channelOf(project, c.id).receivers[1]).toMatchObject({ device: 'FCC-B', kind: 'direct' });
     fireEvent.click(button('Delete channel'));

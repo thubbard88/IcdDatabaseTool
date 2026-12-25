@@ -17,7 +17,7 @@ import type { Message } from '../../model/types';
 import { Panel } from '../ui';
 import { Ask } from './Ask';
 import { useChanged, useUnapplied } from '../Unapplied';
-import { applied } from '../../lib/openEdits';
+import { applied, leaving } from '../../lib/openEdits';
 
 type Open = 'new' | 'edit' | 'signals' | 'delete' | 'subsystems';
 
@@ -40,9 +40,11 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
   // A form about one message does not stay open over another.
   const open = shown && (shown.what === 'new' || shown.what === 'subsystems' || shown.for === m?.id) ? shown.what : undefined;
   const toggle = (what: Open, from: HTMLElement) => {
-    asker.current = from;
-    setSaid('');
-    setShown(open === what ? undefined : { what, for: m?.id });
+    leaving(() => {
+      asker.current = from;
+      setSaid('');
+      setShown(open === what ? undefined : { what, for: m?.id });
+    }, 'message', 'subsystem');
   };
   const close = () => {
     setShown(undefined);

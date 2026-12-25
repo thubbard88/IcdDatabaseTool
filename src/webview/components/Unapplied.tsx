@@ -1,20 +1,22 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { guideAt } from '../lib/guided/session';
-import { answer, opened, useQuestion } from '../lib/openEdits';
+import { answer, inPanel, opened, useQuestion } from '../lib/openEdits';
 import { useRoute } from '../lib/router';
 import { list } from '../lib/routing';
 import { Unfinished } from './inspector/unfinished';
 
 /**
  * For a form with an Apply or Save button of its own: while something in it is
- * changed, leaving it asks. The properties panel keeps its forms over a visit
- * to another page and a guided step keeps its draft, so there nothing is asked.
+ * changed, leaving it asks. A guided step keeps its draft, so there nothing is
+ * asked, and the properties panel keeps its forms over a visit to another page,
+ * so there only a button that closes the form asks.
  */
 export function useUnapplied(key: string, name: string, changed: boolean): void {
   const kept = useContext(Unfinished) !== undefined;
   const guided = guideAt(useRoute()) !== undefined;
-  const on = changed && !kept && !guided;
-  useLayoutEffect(() => (on ? opened({ key, name }) : undefined), [on, key, name]);
+  const on = changed && !guided;
+  const at = kept ? inPanel(key) : key;
+  useLayoutEffect(() => (on ? opened({ key: at, name }) : undefined), [on, at, name]);
 }
 
 /** Whether what is typed differs from what the form opened with. Undefined while it is closed; `about` tells which record it is open for. */

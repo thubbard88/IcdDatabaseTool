@@ -4,6 +4,7 @@ import { saveBytes } from '../lib/saveFile';
 import { simulationFiles } from '../lib/simulation/files';
 import { useProject } from '../model/store';
 import { Panel } from './ui';
+import { UntilChecked } from './UntilChecked';
 
 const WORKING = '';
 const SYSTEM = '';
@@ -42,7 +43,7 @@ export function SimulationExport() {
           <option value={SYSTEM}>Whole system</option>
           {files.flatMap((f) => (f.lru === undefined ? [] : [<option key={f.key} value={f.lru}>{f.lru}</option>]))}
         </select>
-        <button type="button" className="btn" disabled={!file} onClick={() => void save()}>Save simulation file</button>
+        <UntilChecked><button type="button" className="btn" disabled={!file} onClick={() => void save()}>Save simulation file</button></UntilChecked>
         <span role="status" className={said?.bad ? 'error' : 'secondary'} style={{ fontSize: 13 }}>{said?.text}</span>
       </div>
       {altered && <p className="callout error" style={{ marginTop: 10 }}>{altered}</p>}

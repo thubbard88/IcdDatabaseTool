@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { allReceivers, publisherOf } from '../../lib/addSignal';
 import type { Draft } from '../../lib/addSignalFrames';
 import type { RouteCheck, SetupTarget } from '../../lib/addSignalRoutes';
-import { editProblem, portKey, sameType, wireProblem, withStaged, type StagedEdit } from '../../lib/guided/hardware';
+import { editProblem, portKey, sameType, wireProblem, withStaged, type PortUse, type StagedEdit } from '../../lib/guided/hardware';
 import { addBus, isBusProtocol, suggestBusName } from '../../lib/busEdit';
-import { busProtocols, defaultsOf, portFits, valueOf } from '../../lib/protocols';
+import { busProtocols, carriesFrames, defaultsOf, portFits, valueOf } from '../../lib/protocols';
 import { rateSetting } from '../../lib/interfaces';
-import { endpointsOf, portLabel } from '../../lib/ports';
+import { endpointsOf, portLabel, protocolOf, receives as canReceive, sends as canSend } from '../../lib/ports';
 import { busByName, deviceById, list } from '../../lib/routing';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
@@ -17,6 +17,8 @@ import { Form, LruSetup, problemsIn } from '../guided/LruSetup';
 
 interface Props {
   base: Project;
+  /** The project as it is, where `base` already holds what the draft has staged. */
+  stored?: Project;
   draft: Draft;
   check: RouteCheck;
   target: SetupTarget;
@@ -29,9 +31,18 @@ export function Setup(props: Props) {
   // Judged in the hardware as staged so far, which is what the new edits will be applied to.
   const hardware = withStaged(props.base, props.draft.staged).project;
   const t = props.target;
-  if (t.screen === 'lru') return <LruSetup device={t.device} hardware={hardware} receives={allReceivers(props.base, props.draft).includes(t.device)} onStage={props.onStage} onBack={props.onBack} />;
+  if (t.screen === 'lru') return <LruSetup device={t.device} stored={props.stored ?? props.base} hardware={hardware} use={portUse(hardware, props.base, props.draft, t.device)} onStage={props.onStage} onBack={props.onBack} />;
   if (t.screen === 'connect') return <ConnectSetup {...props} receiver={t.receiver} />;
   return t.bus ? <RateSetup {...props} bus={t.bus} hardware={hardware} /> : <BusSetup {...props} receiver={t.receiver} hardware={hardware} />;
+}
+
+/** What the route asks of this LRU: the protocols are those of the ports at the other end. */
+function portUse(hardware: Project, base: Project, draft: Draft, device: string): PortUse {
+  const [publisher, receivers] = [publisherOf(base, draft), allReceivers(base, draft)];
+  const receives = receivers.includes(device);
+  const others = receives ? [publisher] : receivers;
+  const ends = others.flatMap((id) => { const d = deviceById(hardware, id); return d ? endpointsOf(hardware, d) : []; }).filter((e) => (receives ? canSend(e) : canReceive(e)));
+  return { sends: device === publisher, receives, protocols: [...new Set(ends.flatMap((e) => protocolOf(hardware, e) ?? []))].filter((protocol) => carriesFrames({ protocol })) };
 }
 
 function ConnectSetup({ check, receiver, onStage, onBack }: Props & { receiver: string }) {

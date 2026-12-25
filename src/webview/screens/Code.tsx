@@ -17,6 +17,7 @@ import { codegenBuses, generateHeader, headerBanner, headerFileName, type Struct
 import { payloadBuses, sharedPayloads } from '../lib/codePayloads';
 import { BUILTIN_TEMPLATES, defaultTemplate, isBuiltin, PAYLOAD_TEMPLATES, type CodeLanguage, type CodeTemplate } from '../lib/codeTemplates';
 import { renderTemplate, tryRender } from '../lib/jinja';
+import { UntilChecked } from '../components/UntilChecked';
 
 const MAX_UPLOAD = 256 * 1024;
 
@@ -218,7 +219,7 @@ export function Code({ param, target }: ScreenProps) {
           </Panel>
         </div>
         <div style={{ flex: '1 1 480px', minWidth: 0 }}>
-          <Panel title="Generated header" actions={<button type="button" className={ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{ready ? 'Copy header' : 'Copy incomplete draft'}</button>}>
+          <Panel title="Generated header" actions={<UntilChecked><button type="button" className={ready ? 'btn primary' : 'btn'} disabled={nothing || !!error} onClick={copy}>{ready ? 'Copy header' : 'Copy incomplete draft'}</button></UntilChecked>}>
             {parts.length ? (
               <div style={{ marginBottom: 8 }}>
                 <PickOne label="File" options={[headerFileName(bus, lang), ...parts.map((h) => h.file)]} value={part?.file ?? headerFileName(bus, lang)} onChange={(v) => { setFile(v); say(''); }} />
