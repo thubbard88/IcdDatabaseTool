@@ -64,3 +64,6 @@
 .inspector .panel { padding: 12px; background: none; }
 .inspector .new-signal-grid { grid-template-columns: minmax(0, 1fr); }
 @media (forced-colors: active) { .inspector-divider:focus-visible { background: Highlight; } .origin { border-style: dotted; } }
+
+/* Reached by "Skip to content" only, and the whole page needs no ring. */
+.work-main:focus-visible { outline: 0; }

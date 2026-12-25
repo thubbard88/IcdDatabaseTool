@@ -16,6 +16,7 @@ import type { Project } from '../src/webview/model/types';
 import { beforeAnalog } from './analogFixture';
 import { named } from '../src/storage/names';
 import { jsonRepository } from './present';
+import { openScreen } from './bar';
 
 /** The sample without its analog links, which use the last pins of J4 on FCC-A. */
 const p = beforeAnalog();
@@ -324,7 +325,7 @@ describe('the form on Discretes', () => {
       rmSync(dir, { recursive: true });
     }
 
-    fireEvent.click(screen.getByRole('link', { name: 'Changes' }));
+    openScreen('Changes');
     expect(screen.getAllByText('DISC-A').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
     expect(now.project).toBe(p);

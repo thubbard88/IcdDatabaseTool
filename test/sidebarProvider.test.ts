@@ -52,7 +52,7 @@ describe('side bar provider', () => {
     const message = await down(sidebar, 'Physical architecture', 'Buses', 'CAN-A', 'AirData_Status');
     await sidebar.show(message.id);
     expect(reveal).toHaveBeenLastCalledWith(message, { select: true, focus: true, expand: true });
-    const leaf = await down(sidebar, 'Screens', 'Routing');
+    const leaf = await down(sidebar, 'Screens', 'Define', 'Routing');
     await sidebar.show(leaf.id);
     expect(reveal).toHaveBeenLastCalledWith(leaf, { select: true, focus: true, expand: false });
     await sidebar.show('not-there');
@@ -218,7 +218,7 @@ describe('the menus in package.json', () => {
     expect(offered(await item('Physical architecture', 'Buses', 'CAN-A')).sort()).toEqual(['addRecord', 'pin', 'quickRecord']);
     expect(offered(await item('Logical architecture', 'Messages', 'Air data', 'AirData_Status')).sort()).toEqual(['addRecord', 'deleteRecord', 'editRecord', 'pin', 'quickRecord']);
     expect(offered(await item('Physical architecture', 'Devices')).sort()).toEqual(['addRecord', 'quickRecord']);
-    expect(offered(await item('Screens', 'Routing'))).toEqual([]);
+    expect(offered(await item('Screens', 'Define', 'Routing'))).toEqual([]);
     const mark = { ...sampleProject() };
     const pinned = new Sidebar(async () => mark, { read: () => ({ pinned: [{ kind: 'bus', id: sampleProject().buses[0].id }], recent: [{ kind: 'bus', id: sampleProject().buses[0].id }] }), write: () => undefined });
     const top = await pinned.getChildren();

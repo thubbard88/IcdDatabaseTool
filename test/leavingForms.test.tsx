@@ -19,6 +19,7 @@ import type { Project } from '../src/webview/model/types';
 import { threeAdcs } from './instances/fixtures';
 import { analogProject } from './analogFixture';
 import { releasable } from './releaseFixture';
+import { groupOf } from '../src/webview/lib/screens';
 import { openScreen } from './bar';
 
 /* Leaving a form with values that are not applied asks first, whichever form and whichever way out (#262). */
@@ -127,8 +128,9 @@ describe('a form with values that are not applied', () => {
       expect(find(f).value, way).toBe(typed);
     }
     menu('Code');
+    // Asked at the group already, which then opens.
     answer('Discard the edits');
-    expect(currentRoute().screen).toBe('code');
+    expect(groupOf(currentRoute().screen)?.label).toBe('Software');
     expect(question()).toBeNull();
   });
   it.each(FORMS)('$name closes unasked while nothing is typed', (f) => {

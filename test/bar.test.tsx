@@ -100,7 +100,8 @@ describe('the search box in the bar', () => {
   const box = () => screen.getByRole('combobox', { name: 'Find anything' }) as HTMLInputElement;
   const type = (value: string) => fireEvent.change(box(), { target: { value } });
   const press = (key: string) => fireEvent.keyDown(box(), { key });
-  const options = () => screen.queryAllByRole('option').map((x) => x.firstElementChild!.textContent);
+  const found = () => within(screen.getByRole('listbox', { name: 'Found', hidden: true }));
+  const options = () => found().queryAllByRole('option').map((x) => x.firstElementChild!.textContent);
 
   it.each([['mach', '[Mach]', '#/signals/ICD-SIG-0613'], ['FCC-A', 'FCC-A', '#/devices/FCC-A'], ['adc_in.cas_kt', 'adc_in.cas_kt', '#/software']])('finds %s from any screen, and Enter opens it', (text, first, hash) => {
     open('#/baselines');
@@ -117,12 +118,12 @@ describe('the search box in the bar', () => {
     type('ad');
     const second = options()[1];
     press('ArrowDown');
-    const on = screen.getByRole('option', { selected: true });
+    const on = found().getByRole('option', { selected: true });
     expect(on.firstElementChild!.textContent).toBe(second);
     expect(box().getAttribute('aria-activedescendant')).toBe(on.id);
     press('ArrowUp');
     press('ArrowUp');
-    expect(screen.getAllByRole('option').at(-1)!.getAttribute('aria-selected')).toBe('true');
+    expect(found().getAllByRole('option').at(-1)!.getAttribute('aria-selected')).toBe('true');
     press('Escape');
     expect(options()).toEqual([]);
     expect(box().value).toBe('ad');
