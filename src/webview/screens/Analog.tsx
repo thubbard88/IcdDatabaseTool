@@ -1,3 +1,4 @@
+import { useNamesAfterEdit } from '../components/bindings/BindingEffect';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { AddAnalogLink } from '../components/analog/AddAnalogLink';
@@ -74,9 +75,11 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
   const [picked, setPicked] = useState<{ bus?: string; channel?: string; field?: string; opens?: number }>();
   const [adding, setAdding] = useState(false);
   const said = done?.project === p ? done.text : '';
+  const [names, watchNames] = useNamesAfterEdit(p);
   const apply = (change: (q: Project) => Project, text: string) => {
     const next = change(p);
     if (next === p) return;
+    watchNames();
     update((q) => (q === p ? next : change(q)));
     setDone({ text, project: next });
   };
@@ -114,6 +117,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
       </div>
       {adding && <AddAnalogLink project={p} onCancel={() => setAdding(false)} onCreate={(x) => { setAdding(false); pick(x.name.trim()); apply((q) => addAnalogLink(q, x), `Added ${x.name.trim()} as a provisional link. Its electrical figures are not stated yet.`); }} />}
       <p role="status" className={said ? 'secondary' : 'sr-only'} style={said ? { fontSize: 13, margin: 0 } : undefined}>{said}</p>
+      {names}
       {found.problem && <p role="alert" className="callout warn">{found.problem} {found.channel ? 'The channel itself is shown.' : links.length ? 'Nothing was opened in its place. Choose a link.' : ''}</p>}
       {renaming && renaming === bus?.name && <Rename key={renaming} kind="buses" name={renaming} onCancel={() => setRenaming(undefined)} onRename={(name) => { apply((q) => rename(q, 'buses', renaming, name), `Renamed ${renaming} to ${name}.`); setRenaming(undefined); setPicked({ bus: name, channel: channel?.id }); }} />}
       {about && <DeleteAnalog key={`${about.bus}/${about.channel}`} project={p} {...about} onDelete={confirm} onCancel={() => { setAsking(undefined); (opener.current?.isConnected ? opener.current : addButton.current)?.focus(); }} />}
@@ -142,7 +146,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
             )}
             {bus && !channel && realizations.length > 0 && <Panel><p className="muted">Choose a channel to see its ends, errors and delay.</p></Panel>}
             {bus && realization && channel && (
-              <ChannelDetail key={`${channel.id}/${picked?.opens ?? 0}`} project={p} bus={bus} realization={realization} channel={channel} receiver={picked ? undefined : target?.receiver} field={picked ? picked.field : target?.field} deleting={about?.channel === channel.id} onDelete={(e) => ask(e, { bus: bus.name, channel: channel.id })} />
+              <ChannelDetail key={`${channel.id}/${picked?.opens ?? 0}`} project={p} bus={bus} realization={realization} channel={channel} receiver={picked ? undefined : target?.receiver} field={picked ? picked.field : target?.field} onRemove={watchNames} deleting={about?.channel === channel.id} onDelete={(e) => ask(e, { bus: bus.name, channel: channel.id })} />
             )}
           </div>
         </div>
@@ -154,7 +158,7 @@ function AnalogScreen({ param, target, done, setDone }: ScreenProps & { done?: D
 const CLOSED = ['Filter', 'Faults', 'Errors'];
 const ACCURACY: AnalogField = { key: 'accuracy', label: 'Accuracy', help: 'Largest allowed error at the receiver, plus or minus.', parts: [{ name: '', label: 'Accuracy', type: 'number', min: 0, above: true }] };
 
-function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, field, deleting, onDelete }: { project: Project; bus: Bus; realization: Realization; channel: AnalogChannel; receiver?: string; field?: string; deleting: boolean; onDelete: (e: MouseEvent<HTMLElement>) => void }) {
+function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, field, deleting, onDelete, onRemove }: { onRemove: () => void; project: Project; bus: Bus; realization: Realization; channel: AnalogChannel; receiver?: string; field?: string; deleting: boolean; onDelete: (e: MouseEvent<HTMLElement>) => void }) {
   const { update } = useProject();
   const signal = signalById(p, c.signalId);
   const message = messageById(p, r.messageId);
@@ -197,7 +201,7 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
             <div key={e.device}>
               <h3>Receiver: <Go to="devices" param={e.device}>{e.device}</Go></h3><p className="muted">{endKind('receiver', e)}</p>
               <FieldGroups side={receiverSide(e.device)} name={e.device} node={e} groups={endFields('receiver', c, e, ports(e.device))} editing={editing} closed={CLOSED} />
-              <button type="button" className="btn danger" style={{ marginTop: 8 }} onClick={() => update((q) => removeReceiver(q, c.id, e.device))}>Remove {e.device} from this channel</button>
+              <button type="button" className="btn danger" style={{ marginTop: 8 }} onClick={() => { onRemove(); update((q) => removeReceiver(q, c.id, e.device)); }}>Remove {e.device} from this channel</button>
             </div>
           ))}
         </div>

@@ -213,11 +213,11 @@ describe('two branches', () => {
   beforeEach(() => { git('init', '-q', '-b', 'main'); git('config', 'user.name', 'test'); git('config', 'user.email', 'test@example.invalid'); });
 
   /** A variable for a value without one, by the nth LRU, named and committed by someone. */
-  const add = async (n: number, by: string, date: string) => {
+  const add = async (n: number, by: string, date: string, nth = 0) => {
     const { project, revision } = (await repo().load())!;
     const device = [...new Set(project.mappings.map((m) => m.device))].sort()[n];
     const taken = new Set(project.mappings.filter((m) => m.device === device).map((m) => m.signalId));
-    const m = variable(device, project.signals.find((s) => !taken.has(s.id))!.id, `added_by_${by}`);
+    const m = variable(device, project.signals.filter((s) => !taken.has(s.id))[nth].id, `added_by_${by}`);
     const next = named({ ...project, mappings: [...project.mappings, m], lastChanged: { ...project.lastChanged, [`mappings/${m.device}|${m.signalId}`]: { by, at: date } } });
     await repo().save(stored(commitChanges(next, pendingChanges(next).map(changeId), { author: by, message: `By ${by}`, date })), revision);
     keep(by);
@@ -245,6 +245,24 @@ describe('two branches', () => {
     expect(git('status', '--short')).toBe('');
   });
 
+  it('that each add to the same LRU are settled as docs/git.md says: keep both lines, with a comma between them', async () => {
+    await repo().save(sample, 'empty');
+    keep('start');
+    git('checkout', '-qb', 'ann');
+    await add(0, 'Ann', '2026-02-01T08:00:00.000Z');
+    git('checkout', '-q', 'main');
+    await add(0, 'Ben', '2026-02-02T08:00:00.000Z', 1);
+    const files = ['committed/software', 'software'].map((at) => `${at}/${[...new Set(sample.mappings.map((m) => m.device))].sort()[0]}.json`);
+    // The second takes another value, so this is two variables and not two names for one.
+    expect(merge('ann')).toEqual(files);
+    for (const n of files) writeFileSync(join(dir, n), readFileSync(join(dir, n), 'utf8').replace(/^<<<<<<< .*\n/m, '').replace(/\n=======\n/, ',\n').replace(/^>>>>>>> .*\n/m, ''));
+    const x = (await repo().load())!;
+    expect(x.warning).toBeUndefined();
+    for (const by of ['Ann', 'Ben']) expect(x.project.committed!.mappings).toContainEqual(x.project.mappings.find((y) => y.variable === `added_by_${by}`));
+    expect(x.project.mappings).toHaveLength(sample.mappings.length + 2);
+    expect(pendingChanges(named(x.project))).toEqual([]);
+  });
+
   it('of which one is still in format 4: one that left the variables alone merges, one that changed them is refused by name', async () => {
     writeFolder(dir, toFiles(sample, layoutOf(4)));
     keep('start');
@@ -270,7 +288,9 @@ describe('two branches', () => {
     git('merge', '--abort');
     git('checkout', '-q', 'busy');
     const late = (await repo().load())!;
-    await repo().save({ ...late.project, nextRelease: 'X' }, late.revision);
+    // Changed and changed back, as the message says to do: Save is then on, and writes the same project in the new form.
+    await repo().save({ ...late.project }, late.revision);
+    expect(existsSync(join(dir, 'software.json'))).toBe(false);
     keep('converted late');
     git('checkout', '-q', 'main');
     // Both sides made the file of that LRU, so Git stops there, at the one line that differs.

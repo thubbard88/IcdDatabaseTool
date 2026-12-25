@@ -1,4 +1,5 @@
 import { valueOf } from '../../lib/bindings/bound';
+import { isOf } from '../../lib/bindings/cells';
 import { choiceName } from '../../lib/bindings/configurations';
 import type { Observation, Resolved } from '../../lib/bindings/resolve';
 import { rowText, type ValueRow } from '../../lib/bindings/rows';
@@ -7,7 +8,7 @@ import type { Project } from '../../model/types';
 /** Beside the chain of the preview, a branch for each observer of the value: from where, how converted, how often, to what. */
 export function ObserverBranches({ project: p, resolved, row }: { project: Project; resolved: Resolved; row: ValueRow }) {
   const { device, signalId, subscriptionId } = valueOf(p, row);
-  const here = (x: { lru?: string; signal?: string; subscription?: string }) => x.lru === device && x.signal === signalId && x.subscription === subscriptionId;
+  const here = (x: { lru?: string; signal?: string; subscription?: string }) => x.lru === device && x.signal === signalId && x.subscription === subscriptionId && isOf(x, row);
   const recorded = resolved.observations.filter(here);
   // Those of which nothing is recorded, with why.
   const failed = resolved.diagnostics.filter((d) => d.observer && here(d) && (d.level === 'error' || d.level === 'warning') && !recorded.some((o) => o.id === d.record));
