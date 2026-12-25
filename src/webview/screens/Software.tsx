@@ -3,13 +3,16 @@ import type { ScreenProps } from '../App';
 import { BindingInspector } from '../components/bindings/BindingInspector';
 import { BindingsGrid, type At } from '../components/bindings/BindingsGrid';
 import { SetAside } from '../components/bindings/SetAside';
+import { ConfigurationPicker } from '../components/bindings/ConfigurationPicker';
 import '../components/bindings/bindings.css';
+import { useConfiguration } from '../components/bindings/useConfiguration';
 import { FindName } from '../components/FindName';
 import { Hint } from '../components/Hint';
 import { UntilChecked } from '../components/UntilChecked';
 import { useArrival, focusHere } from '../components/useArrival';
 import { ChipGroup, Columns, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { cellsOf, type Cell } from '../lib/bindings/cells';
+import { columnMarks } from '../lib/bindings/configurations';
 import { COLUMNS, FLIGHT_SOFTWARE, SIMULATION, type Column } from '../lib/bindings/columns';
 import { valueRows, type ValueRow } from '../lib/bindings/rows';
 import { HINTS } from '../lib/hints';
@@ -61,6 +64,9 @@ export function Software({ param, target }: ScreenProps) {
   const cellOf = (row: ValueRow, column: Column): Cell => cells.get(row.key)![COLUMNS.indexOf(column)];
   const unbound = (row: ValueRow) => COLUMNS.some((c) => c.needed && cellOf(row, c).state === 'needed');
   const listed = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.unbound || unbound(r) || r.key === kept));
+
+  const [configuration] = useConfiguration();
+  const lru = project.devices.find((d) => d.id === device);
 
   const narrow = useNarrow();
   const [drawer, setDrawer] = useState(false);
@@ -120,7 +126,9 @@ export function Software({ param, target }: ScreenProps) {
     <PageHead
       title="Signal bindings"
       lede="For one LRU, every value it sends or receives, and what software calls it. The list of values comes from Routing; the names belong to this LRU alone."
-    />
+    >
+      <ConfigurationPicker device={device} />
+    </PageHead>
   );
   if (!device) {
     return (
@@ -165,7 +173,7 @@ export function Software({ param, target }: ScreenProps) {
           </div>
         ) : (
           <BindingsGrid
-            device={device} rows={listed} columns={columns} cellOf={cellOf}
+            device={device} rows={listed} columns={columns} cellOf={cellOf} marks={columnMarks(configuration, lru?.uid ?? device)}
             openCount={(c) => rows.filter((r) => cellOf(r, c).state === 'needed').length}
             read={(r, c, f) => c.read(project, r, f)}
             chosen={chosen} onChoose={setChosen}
