@@ -28,7 +28,7 @@ export const GROUPS: ScreenGroup[] = [
     ],
   },
   { id: 'catalogue', label: 'Catalogue', screens: [{ id: 'signals', label: 'Signals' }, { id: 'messages', label: 'Messages' }, { id: 'routing', label: 'Routing' }] },
-  { id: 'analysis', label: 'Analysis', screens: [{ id: 'health', label: 'Health' }, { id: 'checks', label: 'Checks' }, { id: 'timing', label: 'Timing' }] },
+  { id: 'analysis', label: 'Analysis', screens: [{ id: 'endtoend', label: 'End to end' }, { id: 'health', label: 'Health' }, { id: 'checks', label: 'Checks' }, { id: 'timing', label: 'Timing' }] },
   { id: 'software', label: 'Software', screens: [{ id: 'software', label: 'Signal bindings' }, { id: 'requirements', label: 'Requirements' }, { id: 'code', label: 'Code' }] },
   { id: 'release', label: 'Release', screens: [{ id: 'changes', label: 'Changes' }, { id: 'baselines', label: 'Baselines' }] },
 ];
