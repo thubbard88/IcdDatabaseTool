@@ -1,9 +1,10 @@
 // @vitest-environment node
-import { chmodSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SessionHost } from '../src/extension/session';
+import { JsonRepository } from '../src/storage/jsonRepository';
 import type { Location } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
 import { connect } from '../src/storage/postgresDriver';
@@ -31,6 +32,28 @@ describe.each(servers)('the rights of an account on %s', (_name, start) => {
   it('are to edit, for the account that made the tables, and before a project is there', async () => {
     const repository = postgresRepository('none yet', { connect: server.connect, user: 'me' });
     expect(await repository.access!()).toEqual({ edit: true });
+  });
+});
+
+describe.each(servers)('a watch on %s', (_name, start) => {
+  let server: Server;
+  beforeAll(async () => { server = await start(); const c = await server.connect(); await setUpTables(c); c.close(); await postgresRepository('air', { connect: server.connect, user: 'me' }).save(project, EMPTY); }, 60_000);
+  afterAll(() => server?.stop());
+
+  it('that is turned away while reading says that nothing can be edited', async () => {
+    let turned = false;
+    const connecting = async () => {
+      const c = await server.connect();
+      // The rights are answered, and the reading after them is turned away.
+      return { close: () => c.close(), get lost() { return c.lost; }, query: (sql: string, values?: unknown[]) => (turned && !sql.includes('server_reads') ? Promise.reject(Object.assign(new Error('permission denied'), { code: '42501', severity: 'ERROR' })) : c.query(sql, values)) };
+    };
+    const repository = postgresRepository('air', { connect: connecting, user: 'me', pollMs: 10 });
+    await repository.load();
+    turned = true;
+    const seen: Access[] = [];
+    const watch = repository.watch!(() => {}, () => {}, undefined, (a) => seen.push(a));
+    tidy.push(() => watch.dispose());
+    await vi.waitFor(() => expect(seen).toContainEqual({ edit: false, why: expect.stringContaining('may not read') }));
   });
 });
 
@@ -100,9 +123,21 @@ describe.runIf(hasReal)('the rights of accounts on a server', () => {
     await vi.waitFor(() => expect(seen.at(-1)?.edit).toBe(false));
   });
 
-  it('are none with a password that is refused, and it is not tried again', async () => {
+  it('are only to read without the use of the schema, whatever the tables give', async () => {
+    const { name, repository } = await account('select, insert, update, delete');
+    await server.sql(`revoke usage on schema ${SCHEMA} from ${name}`);
+    expect(await repository().access!()).toMatchObject({ edit: false, why: expect.stringContaining('Editing needs the right to edit') });
+  });
+
+  it('are not known with a password that is refused, which is told as storage out of reach', async () => {
     const { repository } = await account('select');
-    expect(await repository('wrong').access!()).toMatchObject({ edit: false, why: expect.stringContaining('did not accept the password') });
+    await expect(repository('wrong').access!()).rejects.toBeInstanceOf(RefusedError);
+    const errors: Error[] = [];
+    const seen: Access[] = [];
+    const watch = repository('wrong').watch!(() => {}, (e) => errors.push(e), undefined, (a) => seen.push(a));
+    tidy.push(() => watch.dispose());
+    await vi.waitFor(() => expect(errors[0]).toBeInstanceOf(RefusedError));
+    expect(seen).toEqual([]);
     await expect(repository('wrong').load()).rejects.toBeInstanceOf(RefusedError);
   });
 });
@@ -133,6 +168,36 @@ folderTest('the rights to a folder', () => {
     chmodSync(f, 0o555);
     expect((await jsonRepository(f).access!()).edit).toBe(false);
     expect(await jsonRepository(f).load()).toBeDefined();
+  });
+
+  it('are not those of folders that hold nothing of the project', async () => {
+    const f = folder();
+    await jsonRepository(f).save(project, EMPTY);
+    mkdirSync(join(f, 'lost+found'));
+    chmodSync(join(f, 'lost+found'), 0o000);
+    tidy.push(() => chmodSync(join(f, 'lost+found'), 0o755));
+    expect(await jsonRepository(f).access!()).toEqual({ edit: true });
+  });
+
+  it.each(['committed/devices', 'integration/bindings'])('are those of %s', async (inner) => {
+    const f = folder();
+    await jsonRepository(f).save(project, EMPTY);
+    mkdirSync(join(f, inner), { recursive: true });
+    chmodSync(join(f, inner), 0o555);
+    tidy.push(() => chmodSync(join(f, inner), 0o755));
+    expect((await jsonRepository(f).access!()).edit).toBe(false);
+  });
+
+  it('are not asked again before the last question is answered', async () => {
+    const f = folder();
+    const repository = jsonRepository(f, { accessPollMs: 5 });
+    await repository.save(project, EMPTY);
+    const ask = vi.spyOn(JsonRepository.prototype, 'access').mockImplementation(() => new Promise<Access>(() => {}));
+    tidy.push(() => ask.mockRestore());
+    const watch = repository.watch!(() => {}, () => {}, undefined, () => {});
+    tidy.push(() => watch.dispose());
+    await new Promise((done) => setTimeout(done, 80));
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 
   it('are asked again while it is watched', async () => {
@@ -222,19 +287,60 @@ describe('a session', () => {
     expect(last('access').readOnly).toBe(WHY);
   });
 
-  it.each<[string, Error]>([['gives an answer that cannot be used', new Error('odd')], ['cannot be asked', new UnreachableError('away')]])('opens to read only where storage %s', async (_said, error) => {
-    access = async () => { throw error; };
-    await started();
-    expect(last('project').readOnly).toContain('cannot tell what you may do');
-    expect(last('project').readOnly).toContain(error.message);
+  it('keeps an edit that is made while it asks for the rights of the place being opened', async () => {
+    const h = await started();
+    let answer: ((a: Access) => void) | undefined;
+    access = () => new Promise<Access>((done) => { answer = done; });
+    const moving = h.switchTo({ kind: 'folder', path: '/b' });
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    const { session, revision } = last('project');
+    await h.receive({ type: 'draft', session, version: 1, base: revision, project: edited });
+    answer!({ edit: true });
+    // Asked what to do with the edit, and here nothing is chosen.
+    expect(await moving).toBe(false);
+    expect(h.unsaved).toBe(true);
   });
 
-  it('that shows a picture becomes read only when the password is refused, without asking once more', async () => {
+  it('shows the other place as read only when that is', async () => {
+    const h = await started();
+    access = async () => ({ edit: false, why: WHY });
+    expect(await h.switchTo({ kind: 'folder', path: '/b' })).toBe(true);
+    expect(last('project').readOnly).toBe(WHY);
+  });
+
+  it.each<[string, Error]>([['out of reach', new UnreachableError('away')], ['refusing the password', new RefusedError('not let in')]])('leaves editing on with storage %s, and tells the page of it', async (_said, error) => {
+    const h = await started();
+    access = async () => { throw error; };
+    load = async () => { throw error; };
+    await h.refresh();
+    expect(last('storage').trouble).toEqual({ offline: true, message: error.message });
+    expect(posts.filter((m) => m.type === 'access')).toEqual([]);
+    await save(h);
+    expect(last('saveFailed').message).toBe(error.message);
+    expect(stored()).toBe(project.baselineLabel);
+  });
+
+  it('tells a page that starts afresh that storage is out of reach', async () => {
+    access = async () => { throw new UnreachableError('away'); };
+    await started();
+    expect(last('project').readOnly).toBeUndefined();
+    expect(last('storage').trouble).toEqual({ offline: true, message: 'away' });
+  });
+
+  it('opens to read only where the answer of storage cannot be used', async () => {
+    access = async () => { throw new Error('odd'); };
+    await started();
+    expect(last('project').readOnly).toContain('cannot tell what you may do');
+    expect(last('project').readOnly).toContain('odd');
+  });
+
+  it('that shows a picture tells of a refused password, without asking once more', async () => {
     let asked = 0;
     access = async () => { asked++; return { edit: true }; };
     load = async () => { throw new RefusedError('The database did not accept the password for "me".'); };
     await started(true);
-    await vi.waitFor(() => expect(last('access')?.readOnly).toBe('The database did not accept the password for "me".'));
+    await vi.waitFor(() => expect(last('storage')?.trouble).toEqual({ offline: true, message: 'The database did not accept the password for "me".' }));
+    expect(posts.filter((m) => m.type === 'access')).toEqual([]);
     expect(asked).toBe(0);
   });
 

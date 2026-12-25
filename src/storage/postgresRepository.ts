@@ -310,8 +310,6 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
 
   access(): Promise<Access> {
     return this.run((c) => accessOn(c, this.options.user)).catch((e) => {
-      // A refused password is an answer: nothing can be edited until it is entered again.
-      if (e instanceof RefusedError) return { edit: false as const, why: e.message };
       if (e instanceof UnreachableError) throw e;
       return unknownAccess(e);
     });
@@ -411,7 +409,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
         else if (!this.refused && !stopped) onFine?.(false);
       } catch (e) {
         const error = this.explain(e, 'read') as Error;
-        if (!stopped && (e instanceof RefusedError || sqlState(e) === '42501')) onAccess?.({ edit: false, why: error.message });
+        if (!stopped && sqlState(e) === '42501') onAccess?.({ edit: false, why: error.message });
         if (!stopped && error.message !== said) onError(error);
         said = error.message;
       }

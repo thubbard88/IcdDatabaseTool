@@ -2,7 +2,6 @@ import { copyProject, type Copied } from '../storage/copyProject';
 import type { Act, Handover, PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { withDelta, type Delta } from '../webview/lib/delta';
-import { RefusedError } from '../storage/postgresRepository';
 import { keptToShow, received, type Sent } from '../storage/records';
 import { ConflictError, EMPTY, UnreachableError, unknownAccess, whyUnsure, type Access, type ProjectRepository, type Stored } from '../storage/repository';
 import { checkedHistory, historyWaits, stepHistory } from '../webview/lib/checks';
@@ -212,14 +211,16 @@ export class SessionHost {
     return access;
   }
 
-  /** The same for a project that is being shown, where no answer means no edits. */
+  /** The same for a project that is being shown. Storage that cannot be reached leaves the rights as they were, and is told of. */
   private lookAtAccess(s: Session): Promise<unknown> {
-    return this.askAccess(s).catch((e) => this.may(s, unknownAccess(e)));
+    return this.askAccess(s).catch((e: Error) => this.tell(s, e));
   }
 
   private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external', place?: PageAddress) {
     this.ui.show(stored?.project);
     this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(s.readOnly ? { readOnly: s.readOnly } : {}), ...(place ? { place } : {}) });
+    // The page starts afresh with a project, and this can be older than that.
+    if (s.trouble) this.ui.post({ type: 'storage', session: s.id, trouble: s.trouble });
     if (!s.unchecked) this.remark(s, stored);
   }
 
@@ -426,8 +427,6 @@ export class SessionHost {
     }).catch((e: Error) => {
       if (this.active !== s) return;
       // It stays unchecked, so nothing can be stored from it. Keep watching: the data may be mended.
-      // Not asked again: a refused password that is tried over and over can lock the account.
-      if (e instanceof RefusedError) this.may(s, { edit: false, why: e.message });
       this.ui.error(`The data in ${s.label} was not loaded, and has not been changed. ${e.message} What is shown is how it was when it was last open here. Until the folder can be read, nothing can be saved, committed or exported.`);
       this.tell(s, e);
       this.watch(s);
@@ -474,6 +473,8 @@ export class SessionHost {
       const repository = to ? this.open(to) : undefined;
       s = this.session(to, repository);
       stored = await repository?.load();
+      // Before the edits are looked at: nothing is waited for between that and the move.
+      if (repository?.access) await this.lookAtAccess(s);
     };
     try {
       await read();
@@ -516,8 +517,6 @@ export class SessionHost {
     }
     this.draft = undefined;
     this.restoring = undefined;
-    if (s!.repository?.access) await this.lookAtAccess(s!);
-    if (overtaken()) return false;
     await this.putBack(s!, stored, overtaken);
     if (overtaken()) return false;
     this.activate(s!, stored);
@@ -584,16 +583,15 @@ export class SessionHost {
     const s = this.active;
     if (!s?.repository) return;
     try {
+      // Before the reading, so that nothing is waited for between that and showing what was read.
+      if (s.repository.access) await this.askAccess(s);
       const stored = await s.repository.load();
-      if (this.active !== s) return;
-      if (s.repository.access) await this.lookAtAccess(s);
       if (this.active !== s || !stored) return;
       this.tell(s);
       if (stored.revision === s.revision && s.versions.size && !s.unchecked) return;
       this.takeIn(s, stored);
     } catch (e) {
       if (this.active !== s) return;
-      if (e instanceof RefusedError) this.may(s, { edit: false, why: e.message });
       this.ui.error((e as Error).message);
       if (s.versions.size) this.tell(s, e as Error);
     }
