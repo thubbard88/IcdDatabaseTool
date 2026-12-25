@@ -10,13 +10,14 @@ export const AT_ONCE = 'This takes effect at once and cannot be withdrawn. A lat
 
 /** The question before a release of a governed project, on Baselines. `why` is what stands in the way of any release now. */
 export function Release({ g, candidate, why, onDone, onCancel }: { g: Governed; candidate: Candidate; why?: string; onDone: (label: string) => void; onCancel: () => void }) {
-  const { project } = useProject();
+  const { project, saved } = useProject();
   const [label, setLabel] = useState(project.nextRelease);
   const bad = labelProblem(project, label);
   return (
     <ActForm
       label="Release" confirm="Confirm release" why={why ?? bad} changed={label !== project.nextRelease}
-      act={() => releaseAct(project, candidate, label, g, new Date().toISOString())}
+      // The server knows only the accepted warnings that are saved, and refuses a release that names another.
+      act={() => releaseAct({ ...project, dispositions: saved.dispositions }, candidate, label, g, new Date().toISOString())}
       onDone={() => onDone(label.trim())} onCancel={onCancel}
     >
       <p>This freezes revision <span className="mono">{candidate.revision}</span>, checksum <span className="mono">{candidate.checksum.slice(0, 12)}</span>. {AT_ONCE}</p>

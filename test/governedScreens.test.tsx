@@ -358,6 +358,26 @@ describe('release', () => {
     expect(screen.queryByRole('form', { name: 'Release' })).toBeNull();
   });
 
+  it('names no accepted warning that is not saved yet, on either way to release', async () => {
+    releaser();
+    const [warning] = runChecks(held.project).findings.filter((f) => f.level === 'Warning');
+    const accept = () => act(() => void now.update((p) => acceptWarning(p, warning, 'meant', ME, THEN)));
+    await open(baselines);
+    accept();
+    await press(`Release ${held.project.nextRelease}`);
+    await press('Confirm release');
+    cleanup();
+    releaser();
+    await prepare();
+    accept();
+    await settled();
+    const again = screen.queryByRole('button', { name: 'Check against the project now' });
+    if (again) fireEvent.click(again);
+    await toLast();
+    await press(`Release ${held.project.nextRelease}`);
+    expect(acts.map((a) => a.kind === 'release' && [a.release.validation!.accepted, a.release.validation!.decisions])).toEqual([[0, []], [0, []]]);
+  });
+
   it('is off with the reason: the right, then the approvals, then what blocks any release', async () => {
     releaser({ rights: [] });
     await open(baselines);

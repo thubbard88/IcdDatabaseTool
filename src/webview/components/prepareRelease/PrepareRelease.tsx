@@ -62,7 +62,8 @@ function Workflow() {
       server={governed && {
         why: off ?? releaseBlocker(governed),
         send: (done) => {
-          const got = releaseAct(project, draft.candidate, draft.label, governed, new Date().toISOString());
+          // Without the accepted warnings that are not saved: the server refuses a release that names one.
+          const got = releaseAct({ ...project, dispositions: saved.dispositions }, draft.candidate, draft.label, governed, new Date().toISOString());
           if ('error' in got) return got.error;
           releaseGuide.patch({ results: undefined, writing: undefined });
           govern(got.act, done);
