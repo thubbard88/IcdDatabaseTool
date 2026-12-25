@@ -96,7 +96,7 @@ export function eventText(e: GovernedEvent): string {
     case 'release': return `Released ${e.label} from ${e.revision}.`;
     case 'decide': return e.accepted ? `Accepted the warning ${e.about}.` : `Took back that the warning ${e.about} is accepted.`;
     case 'policy': return `Set the rules: ${list(e.required ?? [])} to approve. ${selfApprovalText(!!e.selfApproval)}`;
-    case 'right': return `${e.given ? 'Gave' : 'Took'} ${e.to} the right ${rightText({ right: e.right!, role: e.role ?? '' })}${e.given ? '' : ' away'}.`;
+    case 'right': return `${e.given ? 'Gave' : 'Took'} the right ${rightText({ right: e.right!, role: e.role ?? '' })} ${e.given ? 'to' : 'from'} ${e.to}.`;
   }
 }
 
