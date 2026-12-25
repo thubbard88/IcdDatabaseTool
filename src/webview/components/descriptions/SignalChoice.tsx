@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import type { Signal } from '../../model/types';
 import type { Wire } from '../../lib/descriptions/resembles';
 import type { InstanceView } from '../../lib/instances/view';
-import type { SignalPick } from '../../lib/descriptions/entry';
+import type { Place, SignalPick } from '../../lib/descriptions/entry';
 import { isNumeric, type Problems, type SignalForm } from '../../lib/newSignal';
 import { Field } from './Field';
 import { Required } from './Required';
@@ -13,7 +13,7 @@ import { Editing } from '../readOnly/Editing';
  * The signal in the bits that are being entered: one that exists, or a new one. This is the one place where the signal of
  * an entry is chosen.
  */
-export function SignalChoice({ legend = 'Signal in these bits', view, wire, value, problems, onChange }: { legend?: string; view: InstanceView; wire: Wire; value: SignalPick; problems: Problems; onChange: (x: SignalPick) => void }) {
+export function SignalChoice({ legend = 'Signal in these bits', view, place, wire, value, problems, onChange }: { legend?: string; view: InstanceView; place: Place; wire: Wire; value: SignalPick; problems: Problems; onChange: (x: SignalPick) => void }) {
   const { form } = value;
   const set = (change: Partial<SignalForm>) => onChange({ ...value, form: { ...form, ...change } });
   const { signals } = view.project;
