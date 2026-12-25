@@ -1,4 +1,4 @@
-import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
+import type { Configuration, Project, SignalBinding, SoftwareMapping, Target } from '../../model/types';
 import { checksum } from '../sha256';
 
 /**
@@ -40,6 +40,20 @@ export function tidied<P extends Integration>(p: P): P {
 
 /** Each list, empty where the project has none. */
 export const listsOf = (p: Integration): Required<Integration> => ({ targets: p.targets ?? [], signalBindings: p.signalBindings ?? [], configurations: p.configurations ?? [] });
+
+/** The bindings that are for a signal. One for a discrete is stored and kept, and has no row yet. */
+export const ofSignals = (p: Integration): SignalBinding[] => {
+  const all = p.signalBindings ?? [];
+  return all.some((b) => b.discreteId !== undefined) ? all.filter((b) => b.discreteId === undefined) : all;
+};
+
+/** Whether a record says a path, or that it has none: what a version up to 0.0.28 does not know. */
+export const saysPath = (x: { frameId?: unknown; port?: unknown; unassigned?: unknown; discreteId?: unknown }): boolean => [x.frameId, x.port, x.unassigned, x.discreteId].some((v) => v !== undefined);
+
+/** What a variable says of its path beside the source, for whoever puts the record together anew. */
+export const pathOf = (x: Pick<SoftwareMapping, 'frameId' | 'port' | 'unassigned'> | undefined): Pick<SoftwareMapping, 'frameId' | 'port' | 'unassigned'> => ({
+  ...(x?.frameId === undefined ? {} : { frameId: x.frameId }), ...(x?.port === undefined ? {} : { port: x.port }), ...(x?.unassigned === undefined ? {} : { unassigned: x.unassigned }),
+});
 
 /** Whether there is anything that a storage without a place for integration data would lose. */
 export const hasIntegration = (p: Integration & Pick<Project, 'integrationNewer'>): boolean => p.integrationNewer !== undefined || INTEGRATION_KEYS.some((k) => !!p[k]?.length);

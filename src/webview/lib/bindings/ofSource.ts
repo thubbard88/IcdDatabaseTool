@@ -17,19 +17,22 @@ export function withoutEmpty(m: SoftwareMapping): void {
  * theirs first, so that it stays theirs whatever becomes of this one. The same project where nothing changes.
  */
 export function withOwnMapping(p: Project, device: string, signalId: string, messageId: string, change: Partial<Record<MappingField, string>>): Project {
-  const cur = mappingFor(p, device, signalId, messageId);
-  if (FIELDS.every((f) => change[f] === undefined || (cur?.[f] ?? '') === change[f])) return p;
+  const found = mappingFor(p, device, signalId, messageId);
   const own = roleOf(p, messageId, device) === 'S' ? subscriptionOf(p, messageId, device) : undefined;
+  // The path of another source, or of what it sends, does not come along to this one.
+  const cur = found?.frameId !== undefined && found.subscriptionId !== own ? { ...found, frameId: undefined, port: undefined } : found;
+  if (FIELDS.every((f) => change[f] === undefined || (cur?.[f] ?? '') === change[f])) return p;
   const kept = otherSources(p, device, signalId).flatMap((m): SoftwareMapping[] => {
     const subscriptionId = subscriptionOf(p, m.id, device);
     const x = mappingFor(p, device, signalId, m.id);
-    return subscriptionId !== own && x && x.subscriptionId !== subscriptionId && (x === cur || !x.subscriptionId) ? [{ ...x, subscriptionId }] : [];
+    return subscriptionId !== own && x && x.frameId === undefined && x.subscriptionId !== subscriptionId && (x === cur || !x.subscriptionId) ? [{ ...x, subscriptionId }] : [];
   });
   const next: SoftwareMapping = { device, signalId, variable: '', type: '', requirement: '', ...cur, ...change, subscriptionId: own };
   if (own === undefined) delete next.subscriptionId;
+  for (const f of ['frameId', 'port'] as const) if (next[f] === undefined) delete next[f];
   withoutEmpty(next);
   // One that names no source stays only for what the LRU sends itself.
   const sends = messagesAt(p, device).some((m) => m.signalIds.includes(signalId) && roleOf(p, m.id, device) === 'P');
-  const goes = (m: SoftwareMapping) => m.device === device && m.signalId === signalId && (m.subscriptionId === own || (!m.subscriptionId && !sends));
+  const goes = (m: SoftwareMapping) => m.device === device && m.signalId === signalId && (m === cur || m.frameId === undefined) && (m.subscriptionId === own || (!m.subscriptionId && !sends));
   return { ...p, mappings: [...p.mappings.filter((m) => !goes(m)), ...kept, ...(FIELDS.some((f) => next[f]) ? [next] : [])] };
 }

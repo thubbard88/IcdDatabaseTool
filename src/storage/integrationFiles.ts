@@ -1,5 +1,5 @@
 import type { Configuration, SignalBinding, Target } from '../model/types';
-import { byId, INTEGRATION_KEYS } from '../model/integration';
+import { byId, INTEGRATION_KEYS, saysPath } from '../model/integration';
 import type { Held, Obj, RecordsPlace } from './layout';
 import { plainText } from './recordFiles';
 
@@ -9,7 +9,16 @@ import { plainText } from './recordFiles';
  * read, written nor removed, and the design opens all the same.
  */
 
-export const INTEGRATION_FORMAT = 1;
+export const INTEGRATION_FORMAT = 2;
+/** The format that these bindings need: 2 once one says a path, says that it has none, or is for a discrete. Versions up to 0.0.28 know 1, and would take two paths for one value. */
+const needed = (bindings: readonly object[]): number => (bindings.some(saysPath) ? 2 : 1);
+/** The text that says the format, with what else it holds. It rises to what the bindings need, and never goes back. */
+export function markerFor(stored: string | undefined, bindings: readonly object[], write: (x: Obj) => string = json): string {
+  const least = needed(bindings);
+  if (stored === undefined) return write({ format: least });
+  const held = JSON.parse(plainText(stored)) as Obj;
+  return (held.format as number) < least ? write({ ...held, format: least }) : plainText(stored);
+}
 const MARKER = 'integration/integration.json';
 const TARGET = /^integration\/targets\/(ICD-TGT-\d+)\.json$/;
 const BINDINGS = /^integration\/bindings\/(ICD-TGT-\d+)\/(ICD-DEV-\d+)\.json$/;
@@ -48,7 +57,7 @@ const FIELDS = {
   configuration: ['id', 'name', 'default', 'lrus', 'observers', 'changed'],
 };
 /** The fields of a record in the order in which the design lists them, then the rest. */
-const ORDER = ['id', 'key', 'name', 'kind', 'names', 'place', 'device', 'signalId', 'subscriptionId', 'field', 'path', 'type', 'unit', 'conversion', 'requirement', 'note', 'optional', 'point', 'via', 'sample', 'alternates', 'default', 'lrus', 'observers', 'description', 'adapter', 'retired'];
+const ORDER = ['id', 'key', 'name', 'kind', 'names', 'place', 'device', 'signalId', 'subscriptionId', 'frameId', 'port', 'unassigned', 'discreteId', 'field', 'path', 'type', 'unit', 'conversion', 'requirement', 'note', 'optional', 'point', 'via', 'sample', 'alternates', 'default', 'lrus', 'observers', 'description', 'adapter', 'retired'];
 const at = (k: string) => (ORDER.indexOf(k) + 1) || ORDER.length + 1;
 const inOrder = (x: object): Obj => Object.fromEntries(Object.entries(x).sort(([a], [b]) => at(a) - at(b) || (a < b ? -1 : 1)));
 const mine = (key: string) => (INTEGRATION_KEYS as readonly string[]).includes(key.split('/')[0]);
@@ -80,7 +89,7 @@ export const INTEGRATION: RecordsPlace = {
     }
     for (const [name, signalBindings] of rows) files[name] = bindingsText({ signalBindings });
     // Nothing is made in a folder that has none, and the format stays where there was one.
-    if (Object.keys(files).length || stored[MARKER] !== undefined) files[MARKER] = stored[MARKER] !== undefined ? plainText(stored[MARKER]) : json({ format: INTEGRATION_FORMAT });
+    if (Object.keys(files).length || stored[MARKER] !== undefined) files[MARKER] = markerFor(stored[MARKER], (project.signalBindings ?? []) as SignalBinding[]);
     return { files, marks: left };
   },
 

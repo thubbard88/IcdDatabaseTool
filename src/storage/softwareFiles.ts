@@ -1,4 +1,4 @@
-import { keyOf } from '../model/keys';
+import { keyOf, pairsOf } from '../model/keys';
 import { nameOf } from './instanceFiles';
 import { oneLine } from './integrationFiles';
 import type { Held, Obj, RecordsPlace } from './layout';
@@ -22,7 +22,7 @@ const OWN = /^software\/(?:ICD(?:[-.][A-Z0-9]+)+|x-[0-9a-f]{24})\.json$/;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 type Mapping = Obj & { device: string };
 
-const ORDER = ['device', 'signalId', 'subscriptionId', 'variable', 'type', 'unit', 'requirement', 'simulation'];
+const ORDER = ['device', 'signalId', 'subscriptionId', 'frameId', 'port', 'unassigned', 'variable', 'type', 'unit', 'requirement', 'simulation'];
 const at = (k: string) => (ORDER.indexOf(k) + 1) || ORDER.length + 1;
 const inOrder = (x: Obj): Obj => Object.fromEntries(Object.entries(x).sort(([a], [b]) => at(a) - at(b) || (a < b ? -1 : 1)));
 
@@ -30,11 +30,13 @@ const inOrder = (x: Obj): Obj => Object.fromEntries(Object.entries(x).sort(([a],
 const fileText = ({ mappings, ...more }: Obj): string =>
   `{ "mappings": [\n${(mappings as unknown[]).map(oneLine).join(',\n')}\n]${Object.entries(more).map(([k, v]) => `, ${JSON.stringify(k)}: ${oneLine(v)}`).join('')} }\n`;
 
+const idOf = (m: Obj) => JSON.stringify([m.device, m.signalId, m.subscriptionId ?? '', ...(m.frameId === undefined ? [] : [m.frameId, ...(m.port === undefined ? [] : [m.port])])]);
+
 /** Tells the variables apart. Only damaged data, or a Git merge, has two for one value: the later one gets a number, so that both are kept. */
 function named(): (m: Obj) => string {
   const seen = new Map<string, number>();
   return (m) => {
-    const id = JSON.stringify([m.device, m.signalId, m.subscriptionId ?? '']);
+    const id = idOf(m);
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);
     return n === 1 ? id : `${id}~${n}`;
@@ -66,11 +68,17 @@ export const SOFTWARE: RecordsPlace = {
     const id = named();
     const ids = all.map(id);
     const had = new Map<string, number>();
+    const old: Obj[] = [];
     const before = named();
     for (const name of Object.keys(stored).sort()) for (const row of rowsIn(stored[name])) {
       const own = before(row.mapping as Obj);
       if (typeof row.place === 'number') had.set(own, row.place);
+      old.push(row.mapping as Obj);
     }
+    // One that got its path is the same variable, and stays where it is among the others.
+    const now = new Map(all.map((m, i) => [keyOf('mappings', m), ids[i]]));
+    const was = new Map(old.map((m) => [keyOf('mappings', m), idOf(m)]));
+    for (const [from, to] of pairsOf(old, all)) { const place = had.get(was.get(from)!); if (place !== undefined) had.set(now.get(to)!, place); }
     const places = placesFor(ids, had);
     const rows = new Map<string, { id: string; row: Obj }[]>();
     all.forEach((m, i) => {

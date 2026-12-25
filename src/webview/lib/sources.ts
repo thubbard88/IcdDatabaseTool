@@ -136,7 +136,7 @@ export function openVariables(p: Project, device: string): OpenVariable[] {
   const several = severalSources(p, device);
   if (!several.size) return [];
   const all = messagesAt(p, device);
-  return p.mappings.filter((m) => m.device === device && !m.subscriptionId).flatMap((mapping) => {
+  return p.mappings.filter((m) => m.device === device && !m.subscriptionId && m.frameId === undefined).flatMap((mapping) => {
     const holding = all.filter((m) => m.signalIds.includes(mapping.signalId));
     if (holding.some((m) => roleOf(p, m.id, device) === 'P')) return [];
     const read = holding.filter((m) => several.has(m.id) && holding.some((x) => x !== m && definitionKey(p, x.id) === definitionKey(p, m.id)));

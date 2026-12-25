@@ -5,7 +5,7 @@ import { signalById } from '../lookup';
 import { sha256 } from '../sha256';
 import { separatorOf } from '../sheets/files';
 import { sameUnit } from '../units';
-import { allTargets } from './data';
+import { allTargets, ofSignals } from './data';
 import { renameBindings, type Renames } from './edit';
 import { compare } from './resolve/diagnostics';
 
@@ -46,7 +46,7 @@ export function catalogueOf(p: Project, targetId: string): { name: string; catal
   if (p.integrationNewer !== undefined) throw new Error(NEWER);
   const t = allTargets(p).find((x) => x.id === targetId && x.kind === 'observer');
   if (!t) throw new Error(`There is no recorder ${targetId}.`);
-  const own = (p.signalBindings ?? []).filter((b) => b.target === t.id && (b.field ?? 'value') === 'value').sort((a, b) => compare(a.id, b.id));
+  const own = ofSignals(p).filter((b) => b.target === t.id && (b.field ?? 'value') === 'value').sort((a, b) => compare(a.id, b.id));
   const names = Object.fromEntries(own.map((b): [string, Entry] => {
     // A binding that states no unit means the ICD unit.
     const unit = b.unit || signalById(p, b.signalId)?.unit;

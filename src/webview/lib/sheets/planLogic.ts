@@ -564,6 +564,8 @@ export function software(pl: Planner) {
     if ('problem' in s) { pl.out(r, shown, s.problem); continue; }
     const mine = (at.get(`${l.is}|${s.is}`) ?? []).map((i) => ({ i, m: all[i] }));
     const from = pl.text(r, 'sourceId');
+    const paths = mine.filter(({ m }) => m.frameId !== undefined && (from === undefined || m.subscriptionId === from || (m.subscriptionId !== undefined && m.subscriptionId === subscription.get(`${from}|${uid.get(l.is)}`))));
+    if (paths.length > 1 && paths.every(({ m }) => m.subscriptionId === paths[0].m.subscriptionId)) { pl.out(r, shown, `${l.is} has ${paths.length} variables for it, one for each path. The sheet does not say which path a row is for, so nothing is changed.`); continue; }
     let source: string | undefined;
     let old = from === undefined ? mine.find(({ m }) => m.subscriptionId === undefined) : mine.find(({ m }) => m.subscriptionId === from);
     if (from === undefined && !old && mine.length) {
@@ -586,7 +588,7 @@ export function software(pl: Planner) {
         r.details.push({ text: `${l.is} takes it from ${now} now, and the variable goes along.` });
       }
       if (source === undefined) { pl.out(r, shown, `${l.is} does not receive ${from}, so it cannot be the source of a variable.`); continue; }
-      old = mine.find((x) => x.m.subscriptionId === source) ?? mine.find((x) => x.m.subscriptionId === undefined && x.m.variable === pl.text(r, 'variable'));
+      old = mine.find((x) => x.m.subscriptionId === source) ?? mine.find((x) => x.m.subscriptionId === undefined && x.m.frameId === undefined && x.m.variable === pl.text(r, 'variable'));
     }
     const f = pl.fill(r, old?.m, old?.m ?? ({ device: l.is, signalId: s.is, variable: '', type: '', requirement: '' } as SoftwareMapping));
     for (const k of ['variable', 'type', 'requirement'] as const) f.next[k] ??= '';

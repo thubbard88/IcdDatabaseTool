@@ -1,5 +1,5 @@
 import { byId, INTEGRATION_KEYS, type IntegrationKey } from '../model/integration';
-import { INTEGRATION_FORMAT } from './integrationFiles';
+import { INTEGRATION_FORMAT, markerFor } from './integrationFiles';
 import type { Content } from './postgresRows';
 
 /**
@@ -54,7 +54,7 @@ export function fromIntegrationRows(rows: IntegrationRow[]): { lists: Content; n
   return { lists };
 }
 
-/** The rows for the lists of this content. The row of the format is made with the first of them, and stays. */
+/** The rows for the lists of this content. The row of the format is made with the first of them, stays, and rises as in a folder. */
 export function toIntegrationRows(content: Content, stored: IntegrationRow[]): IntegrationRow[] {
   const rows = INTEGRATION_KEYS.flatMap((key) => {
     const seen = new Set<string>();
@@ -65,7 +65,8 @@ export function toIntegrationRows(content: Content, stored: IntegrationRow[]): I
       return { kind: KINDS[key], id: x.id, data: JSON.stringify(x) };
     });
   });
-  const marker = stored.find((r) => r.kind === MARKER.kind) ?? (rows.length ? { ...MARKER, data: JSON.stringify({ format: INTEGRATION_FORMAT }) } : undefined);
+  const had = stored.find((r) => r.kind === MARKER.kind);
+  const marker = had || rows.length ? { ...(had ?? MARKER), data: markerFor(had?.data, (content.signalBindings ?? []) as object[], JSON.stringify) } : undefined;
   return marker ? [marker, ...rows] : rows;
 }
 

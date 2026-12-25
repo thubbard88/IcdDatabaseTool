@@ -44,6 +44,7 @@ import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import { leaving } from '../lib/openEdits';
 import type { Project, Signal, SoftwareMapping } from '../model/types';
+import { pathOf } from '../lib/bindings/data';
 import './signals/signals.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
 
@@ -430,14 +431,16 @@ function SoftwareVariables({ trace }: { trace: SignalTrace }) {
     }])));
   /** The project as it would be with what is in the boxes. */
   const withBoxes = (p: Project, boxes: Draft): Project => {
-    const others = p.mappings.filter((m) => !(m.signalId === s.id && (shownIn.get(m) ?? rowOf(m)) in boxes));
+    const others = p.mappings.filter((m) => !(m.signalId === s.id && (shownIn.get(m) ?? (m.frameId === undefined ? rowOf(m) : '')) in boxes));
     const mine = trace.software.flatMap((u): SoftwareMapping[] => {
       const d = boxes[rowOf(u)];
       if (!d) return [];
       const v = { variable: d.variable.trim(), type: d.type.trim(), requirement: d.requirement.trim(), simulation: d.simulation.trim() };
       if (!v.variable && !v.type && !v.requirement && !v.simulation) return [];
       const { simulation, ...rest } = v;
-      return [{ device: u.device, signalId: s.id, ...rest, ...(u.mapping?.unit ? { unit: u.mapping.unit } : {}), ...(simulation ? { simulation } : {}), ...(u.subscriptionId === undefined ? {} : { subscriptionId: u.subscriptionId }) }];
+      // A path is of one source, and is kept with it.
+      const source = u.mapping?.frameId === undefined ? u.subscriptionId : u.mapping.subscriptionId;
+      return [{ device: u.device, signalId: s.id, ...rest, ...(u.mapping?.unit ? { unit: u.mapping.unit } : {}), ...(simulation ? { simulation } : {}), ...(source === undefined ? {} : { subscriptionId: source }), ...pathOf(u.mapping) }];
     });
     return { ...p, mappings: [...others, ...mine] };
   };

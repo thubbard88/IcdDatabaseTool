@@ -489,8 +489,14 @@ export interface SoftwareMapping {
   unit?: string;
   /** Name of the signal in the simulation that stands in for this variable. */
   simulation?: string;
-  /** Subscription.id: which source the variable is for. Without one it is for the only one. */
+  /** Subscription.id: which source the variable is for. Without one it is for the only one, or for a value that the LRU sends. */
   subscriptionId?: string;
+  /** A frame ID or an analog channel ID: the physical path that the variable is for. Without one it is read by the paths there are. */
+  frameId?: string;
+  /** InstalledPort.id: where the LRU receives that frame. Absent for a value it sends. */
+  port?: string;
+  /** In place of `frameId`: it belongs to no path until a person gives it one. */
+  unassigned?: true;
 }
 
 export interface Discrete {
@@ -719,8 +725,17 @@ export interface SignalBinding {
   id: string;
   target: string;
   device: string;
+  /** Absent only beside a `discreteId`. Such a binding is stored and kept, and `ofSignals` in lib/bindings/data.ts leaves it out for all that show or read bindings. */
   signalId: string;
   subscriptionId?: string;
+  /** A frame ID or an analog channel ID: the physical path that the name is for. Without one it is read by the paths there are. */
+  frameId?: string;
+  /** InstalledPort.id: where the LRU receives that frame. Absent for a value it sends. */
+  port?: string;
+  /** In place of `frameId`: it belongs to no path until a person gives it one. */
+  unassigned?: true;
+  /** Discrete.id, in place of `signalId` and the path. */
+  discreteId?: string;
   field?: 'value';
   path: string;
   type?: string;
@@ -730,6 +745,7 @@ export interface SignalBinding {
   note?: string;
   optional?: boolean;
   point?: 'variable' | 'wire';
+  /** The transmission it reads from. Only in records without a `frameId`. */
   via?: string;
   sample?: 'update' | { rateHz: number };
   alternates?: string[];

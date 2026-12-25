@@ -160,7 +160,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     id: 'ID', name: 'Name', code: 'Name in requirement IDs', kept: KEPT, protocol: 'Protocol', kind: 'In short', bitRate: ['Bit rate', 'bit/s'], loadLimitPct: ['Load limit', '%'], settings: 'Settings', draft: 'Provisional', color: 'Colour', fill: 'Colour of the area',
     diagram: { label: 'Place on the diagram', parts: { ...place, w: 'Width', kind: { label: 'Drawn as', choices: { bar: 'A bar', link: 'A line between two LRUs', stub: 'A short bar' } }, route: { label: 'Line', choices: { over: 'Over the LRUs', straight: 'Straight' } } } },
   },
-  mappings: { device: 'LRU', signalId: 'Signal', variable: 'Software variable', type: 'Software type', unit: 'Software unit', requirement: 'Software requirement', simulation: 'Simulation signal', subscriptionId: 'Source', aside: KEPT },
+  mappings: { device: 'LRU', signalId: 'Signal', variable: 'Software variable', type: 'Software type', unit: 'Software unit', requirement: 'Software requirement', simulation: 'Simulation signal', subscriptionId: 'Source', frameId: 'Path', port: 'Port', unassigned: 'Not assigned to a path', aside: KEPT },
   unplaced: { messageId: 'Message', device: 'LRU', role: 'Role' },
   discreteLinks: {
     bus: 'Link', from: 'From', to: 'To', source: 'Source output', receiver: 'Receiver input',

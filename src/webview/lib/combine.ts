@@ -365,12 +365,12 @@ const keepVariables = (d: InstanceDesign, merging: string[]): Edited => edit(d, 
   }
 });
 
-/** What the calculations read, without what this is to change: the hardware, the names of these messages, and which source a variable is for. */
+/** What the calculations read, without what this is to change: the hardware, the names of these messages, and which source and path a variable is for. */
 const read = (d: InstanceDesign, ids: Set<string>) => {
   const { deviceTypes: _types, ...rest } = toMessages(d);
   return canonical({
     ...rest,
-    mappings: unique(d.mappings.map(({ subscriptionId: _source, ...m }) => canonical(m))).sort(),
+    mappings: unique(d.mappings.map(({ subscriptionId: _source, frameId: _frame, port: _port, unassigned: _none, ...m }) => canonical(m))).sort(),
     devices: rest.devices.map(({ typeId: _type, ...y }) => ({ ...y, ports: y.ports.map(({ portId: _port, ...p }) => p) })),
     messages: rest.messages.map((m) => (ids.has(m.id) ? { ...m, name: '' } : m)),
     realizations: rest.realizations.map((r) => (ids.has(r.messageId) ? { ...r, frames: r.frames.map((f) => (f.code ? { ...f, code: { ...f.code, name: '' } } : f)) } : r)),

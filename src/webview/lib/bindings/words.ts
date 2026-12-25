@@ -29,7 +29,7 @@ export function recordName(projects: Project[], key: IntegrationKey, id: string)
   return id;
 }
 
-const FIELD: Record<string, string> = { device: 'LRU', signalId: 'signal', subscriptionId: 'source', rateHz: 'rate', point: 'recorded from', via: 'path on the bus', lrus: 'LRUs', target: 'target', default: 'all other LRUs' };
+const FIELD: Record<string, string> = { device: 'LRU', signalId: 'signal', subscriptionId: 'source', frameId: 'frame', port: 'port', unassigned: 'not assigned to a path', discreteId: 'discrete', rateHz: 'rate', point: 'recorded from', via: 'path on the bus', lrus: 'LRUs', target: 'target', default: 'all other LRUs' };
 
 function value(p: Project, field: string, v: unknown): string {
   if (v === undefined) return 'none';
