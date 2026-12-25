@@ -1,13 +1,14 @@
 import type { Project } from '../../model/types';
 import { openVariables, type OpenVariable } from '../sources';
 import { valueOf } from './bound';
+import { noDiscretes } from './data';
 import type { Column } from './columns';
 import { noteOf, RANK } from './findings';
 import { placesOf } from './places';
 import type { Diagnostic, Level, Resolved } from './resolve';
 import { convert } from './resolve/convert';
 import { keyOf } from './resolve/values';
-import { isNoPath, type ValueRow } from './rows';
+import { isDiscrete, isNoPath, type AnyRow, type DiscreteRow, type ValueRow } from './rows';
 
 /** The five states of a cell (section 11). Each is shown by an icon and words, never by colour alone. */
 export type CellState = 'bound' | 'needed' | 'problem' | 'unchecked' | 'unneeded';
@@ -52,7 +53,24 @@ export function isOf(x: object, row: ValueRow): boolean {
  * The cell of each column, by row. In the column of the target that runs, what is wrong is what the resolver says. What
  * it did not look at, and every cell without a configuration, is checked by itself with the resolver's own functions.
  */
-export function cellsOf(p: Project, device: string, rows: ValueRow[], columns: Column[], run?: Run): Map<string, Cell[]> {
+/** The cell of a discrete. A column that cannot hold one says why, and is never open. */
+function discreteCell(p: Project, row: DiscreteRow, c: Column, run?: Run): Cell {
+  const why = noDiscretes(c.target);
+  if (why) return { state: 'unneeded', path: '', note: 'cannot be stored yet', say: why };
+  const path = c.read(p, row, c.fields[0].key);
+  const records = !!run?.resolved.recording.includes(c.target);
+  const mine = (run?.resolved.diagnostics ?? []).filter((d) => d.lru === run!.lru && d.discrete === row.discrete.id && !APART.has(d.code)
+    && (records ? d.observer && d.target === c.target : c.target === run!.target && !d.observer && d.target === c.target));
+  const bound = c.bound(p, row);
+  if (!bound) return { state: mine.some((d) => d.code === 'unbound') ? 'needed' : 'unneeded', path };
+  const said: Said[] = mine.filter((d) => d.code !== 'unbound' && d.level !== 'note').map((d) => ({ code: d.code, level: d.level, say: d.message }));
+  if (bound.count > 1 && !said.some((x) => x.code === 'duplicate-binding')) said.push({ code: 'duplicate-binding', level: 'error', say: `${row.device}, ${row.discrete.name} in ${c.name} has ${bound.count} bindings, as after a Git merge. Remove all but one.` });
+  const [worst] = said.sort((a, b) => RANK[a.level] - RANK[b.level]);
+  if (!worst) return { state: 'bound', path };
+  return { state: worst.level === 'not-checked' ? 'unchecked' : 'problem', path, note: noteOf(worst.code, false), say: worst.say };
+}
+
+export function cellsOf(p: Project, device: string, rows: AnyRow[], columns: Column[], run?: Run): Map<string, Cell[]> {
   const open = openVariables(p, device);
   const found = new Map<string, Diagnostic[]>();
   for (const d of run?.resolved.diagnostics ?? []) {
@@ -67,6 +85,7 @@ export function cellsOf(p: Project, device: string, rows: ValueRow[], columns: C
     looked.set(key, [...(looked.get(key) ?? []), v]);
   }
   return new Map(rows.map((row) => {
+    if (isDiscrete(row)) return [row.key, columns.map((c) => discreteCell(p, row, c, run))];
     let carried: boolean | undefined;
     const value = valueOf(p, row);
     const key = keyOf(value.device, value.signalId, value.subscriptionId);

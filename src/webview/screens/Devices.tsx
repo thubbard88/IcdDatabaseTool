@@ -13,6 +13,7 @@ import { NewDevice } from '../components/devices/NewDevice';
 import { Rename } from '../components/Rename';
 import { useArrival } from '../components/useArrival';
 import { Installation } from '../components/instances/Installation';
+import { Receives } from '../components/installed/Receives';
 import { Owner } from '../components/installed/Owner';
 import { Pinned } from '../components/installed/Pinned';
 import { StepOf } from '../components/workflow/StepOf';
@@ -227,6 +228,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                 </table>
               </div>
             </Panel>}
+            {!pinned && device.uid && instances.design.devices.some((x) => x.id === device.uid) && <Receives view={instances} project={project} device={device.uid} />}
           </>
         }
         aside={

@@ -5,7 +5,8 @@ import { choiceName } from '../../lib/bindings/configurations';
 import { placesOf } from '../../lib/bindings/places';
 import type { Delivery, Resolved } from '../../lib/bindings/resolve';
 import { carriersOf, routeTo } from '../../lib/bindings/resolve/routes';
-import { rowText, type PathRow } from '../../lib/bindings/rows';
+import { isDiscrete, rowText, type GridRow, type PathRow } from '../../lib/bindings/rows';
+import { DiscreteChain } from './DiscreteChain';
 import { sentBy } from '../../lib/connections';
 import { useNarrow } from '../../lib/panel';
 import { Go } from '../../lib/router';
@@ -18,9 +19,9 @@ import { ObserverBranches } from './ObserverBranches';
  * as. All of it is read from the resolver's result and the route it is about.
  */
 export function ConnectionPreview({ project: p, resolved, configuration, row, paths, onPath }: {
-  project: Project; resolved?: Resolved; configuration?: Configuration; row?: PathRow;
+  project: Project; resolved?: Resolved; configuration?: Configuration; row?: GridRow;
   /** The rows of the same signal, one for each path, and what chooses another of them. */
-  paths: PathRow[]; onPath: (row: PathRow) => void;
+  paths: GridRow[]; onPath: (row: GridRow) => void;
 }) {
   const narrow = useNarrow();
   return (
@@ -37,7 +38,8 @@ export function ConnectionPreview({ project: p, resolved, configuration, row, pa
         )}
         {!resolved ? <p className="muted">Choose or make a configuration.</p>
           : !row ? <p className="muted">Select a cell to see how its path is connected.</p>
-            : <><Chain key={row.key} project={p} resolved={resolved} row={row} /><ObserverBranches project={p} resolved={resolved} row={row} /></>}
+            : isDiscrete(row) ? <DiscreteChain project={p} resolved={resolved} row={row} />
+              : <><Chain key={row.key} project={p} resolved={resolved} row={row} /><ObserverBranches project={p} resolved={resolved} row={row} /></>}
       </details>
     </Panel>
   );

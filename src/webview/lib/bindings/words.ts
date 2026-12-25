@@ -24,7 +24,7 @@ export function recordName(projects: Project[], key: IntegrationKey, id: string)
     if (!x) continue;
     if (key !== 'signalBindings') return (x as Target | Configuration).name ?? id;
     const b = x as SignalBinding;
-    return [lruName(p, b.device), p.signals.find((s) => s.id === b.signalId)?.name ?? b.signalId, targetName(p, b.target)].join(' · ');
+    return [lruName(p, b.device), b.discreteId === undefined ? p.signals.find((s) => s.id === b.signalId)?.name ?? b.signalId : p.discreteLinks.flatMap((l) => l.discretes).find((x) => x.id === b.discreteId)?.name ?? b.discreteId, targetName(p, b.target)].join(' · ');
   }
   return id;
 }
@@ -61,7 +61,7 @@ function side(p: Project, x: object | undefined, fields: string[]): string | und
   return fields.map((f) => `${FIELD[f] ?? f}: ${value(p, f, (x as Record<string, unknown>)[f])}`).join(', ');
 }
 /** What the name of a record says already. */
-const IN_NAME: Record<IntegrationKey, string[]> = { signalBindings: ['id', 'device', 'signalId', 'target'], targets: ['id'], configurations: ['id'] };
+const IN_NAME: Record<IntegrationKey, string[]> = { signalBindings: ['id', 'device', 'signalId', 'discreteId', 'target'], targets: ['id'], configurations: ['id'] };
 
 /** What of the integration data differs from what is saved, record by record. */
 export function unsavedIntegration(saved: Project, working: Project): Unsaved[] {

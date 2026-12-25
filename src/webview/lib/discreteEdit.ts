@@ -95,7 +95,9 @@ const plain = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase(
 /** A new ID for a discrete, that none ever had: also none committed, baselined or since removed. */
 export function nextDiscreteId(p: Project, from = NUMBERS): string {
   const part = (d: Pick<Project, 'buses' | 'discreteLinks'>) => [d.buses.map((b) => b.id), d.discreteLinks];
-  const seen = JSON.stringify([part(p), part(p.committed), p.baselines.map((b) => b.snapshot && part(b.snapshot)), p.history.map((h) => h.changes)]);
+  const seen = JSON.stringify([part(p), part(p.committed), p.baselines.map((b) => b.snapshot && part(b.snapshot)), p.history.map((h) => h.changes),
+    // A name that is kept for one that is gone would be that of the new one.
+    p.signalBindings]);
   return from.source('ICD-DSC-', new Set([...seen.matchAll(/ICD-DSC-\d+/g)].map((m) => m[0])))();
 }
 

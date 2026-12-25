@@ -4,7 +4,7 @@ import { columnMarks } from '../../lib/bindings/configurations';
 import { columnsOf, FLIGHT_SOFTWARE, NO_PATH, SIMULATION, type Column } from '../../lib/bindings/columns';
 import { enterCell } from '../../lib/bindings/quickEntry';
 import { resolvedFor } from '../../lib/bindings/resolved';
-import { rowKeyOf, type PathRow } from '../../lib/bindings/rows';
+import { rowKeyOf, type GridRow, type PathRow } from '../../lib/bindings/rows';
 import { targetOf, waitingNames, type Waiting } from '../../lib/bindings/waiting';
 import { cameBack, Go } from '../../lib/router';
 import { list } from '../../lib/routing';
@@ -30,7 +30,7 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
   /** The LRU by name. */
   device: string;
   /** Those that the editor is about, whether all are listed or not. */
-  rows: PathRow[];
+  rows: GridRow[];
   /** Under which keys the chosen cell and the last refusal are kept while the folder is open. */
   view: string;
   /** Whether `rows` are only some of the LRU's, so that counts and jumps keep to them. */
@@ -59,7 +59,7 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
   const resolved = configuration && project.integrationNewer === undefined ? resolvedFor(project, configuration.id) : undefined;
   const run = useMemo(() => resolved && runOf(resolved, lru?.uid ?? device), [resolved, lru, device]);
   const cells = useMemo(() => cellsOf(project, device, rows, all, run), [project, device, rows, all, run]);
-  const cellOf = (row: PathRow, column: Column): Cell => cells.get(row.key)![all.indexOf(column)];
+  const cellOf = (row: GridRow, column: Column): Cell => cells.get(row.key)![all.indexOf(column)];
 
   const [drawer, setDrawer] = useState(false);
   const [status, setStatus] = useSaid();
@@ -87,7 +87,7 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const commit = (row: PathRow, column: Column, field: string, value: string) => {
+  const commit = (row: GridRow, column: Column, field: string, value: string) => {
     const why = column.write(project, row, field, value).refused;
     // The page never refuses without a word.
     setRefused(why === undefined ? undefined : { row: row.key, text: `${value} was not taken. ${why}` });
@@ -98,11 +98,11 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     setBound('');
   };
   const noPath = (row: PathRow) => setRefused({ row: row.key, text: NO_PATH, message: row.messages[0].id });
-  const refusalOf = (row: PathRow, column: Column, field: string, value: string) => column.write(project, row, field, value).refused;
+  const refusalOf = (row: GridRow, column: Column, field: string, value: string) => column.write(project, row, field, value).refused;
 
   /** An entry in a cell that begins with a key no target has, until a target is chosen. */
   const [asked, setAsked] = useState<Asked>();
-  const enter = (row: PathRow, column: Column, text: string) => {
+  const enter = (row: GridRow, column: Column, text: string) => {
     const entry = enterCell(project, all, row, column, text);
     if (entry.unknown !== undefined) {
       setAsked({ row, column, text, prefix: entry.unknown, path: entry.path });
@@ -114,7 +114,7 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     commit(row, entry.column, entry.column.fields[0].key, entry.path);
     if (entry.column !== column) boundElsewhere(row, entry.column, entry.path);
   };
-  const boundElsewhere = (row: PathRow, column: Column, path: string) => {
+  const boundElsewhere = (row: GridRow, column: Column, path: string) => {
     const field = column.fields[0].key;
     setBound(`Bound for ${column.name}: ${path}.`, (p) => column.read(p, row, field) === path);
     setHidden(hidden.filter((x) => x !== column.key));
@@ -160,7 +160,7 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
   };
 
   const counted: Waiting[] = waiting.filter((x) => x.lru === device && (!scoped || waitingAt.has(x.value)));
-  const grid = (listed: PathRow[], { grouped, onProperties }: { grouped: boolean; onProperties?: () => void }) => (
+  const grid = (listed: GridRow[], { grouped, onProperties }: { grouped: boolean; onProperties?: () => void }) => (
     <BindingsGrid
       device={device} label={label} rows={listed} grouped={grouped} columns={columns} cellOf={cellOf} marks={columnMarks(configuration, lru?.uid ?? device)}
       openCount={(c) => ({
@@ -177,7 +177,7 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     />
   );
   /** What the last entry did, or why it was not taken, below the grid. */
-  const said = (listed: PathRow[]): ReactNode => (
+  const said = (listed: GridRow[]): ReactNode => (
     <>
       {bound && <p className="bd-bound" role="status">{bound}</p>}
       {refused && listed.some((r) => r.key === refused.row) && (
@@ -186,7 +186,7 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     </>
   );
   /** The inspector shows the cell of a target: that of flight software while the signal or role of a row is chosen. */
-  const inspector = (listed: PathRow[]) => {
+  const inspector = (listed: GridRow[]) => {
     const row = listed.find((r) => r.key === chosen?.row);
     const column = columns.find((c) => c.key === chosen?.col) ?? columns[0] ?? all.find((c) => c.key === FLIGHT_SOFTWARE.key)!;
     const node = row ? (

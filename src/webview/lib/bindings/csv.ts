@@ -5,6 +5,7 @@ import { mappingFor } from '../sources';
 import { atOdds, NOT_ASSIGNED, notAssignedNote, numbered, onlyPath, pathForFile, readMappings, setAsideNote, withVariables, type Change, type NoPath, type Refused, type VariableWrite } from '../softwareCsv';
 import { bindingsAt, signalBindingsOf, valueOf } from './bound';
 import { allTargets, isBuiltIn, BUILT_IN_TARGETS } from './data';
+import { discreteLines, isDiscreteId, readDiscretes } from './discreteCsv';
 import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from './edit';
 import { givenPortIds } from './fixPaths';
 import { pathsOfLru, pathsOfValue, placeRecords, type SignalPath, type ValuePaths } from './paths';
@@ -91,12 +92,21 @@ export function bindingsToCsv(p: Project, device: string): string {
     const t = targets.find((x) => x.id === record.target);
     if (record.device === uid && t && !isBuiltIn(t.id) && (record.field ?? 'value') === 'value') off(record, t, bindingCells(record));
   }
+  lines.push(...discreteLines(p, device, SET_ASIDE));
   return toCsv([BINDING_HEADER, ...lines], { end: '\n' });
 }
 
 export function readCsv(p: Project, device: string, text: string): CsvRead {
   const file = numbered(text);
-  if (file.head.includes('target')) return readBindings(p, device, file);
+  if (file.head.includes('target')) {
+    const at = file.head.indexOf('signal_id');
+    const isDiscrete = ({ cells }: { cells: string[] }) => at >= 0 && isDiscreteId(p, (cells[at] ?? '').trim());
+    const [own, rest] = [file.body.filter(isDiscrete), file.body.filter((x) => !isDiscrete(x))];
+    const read = readBindings(p, device, { ...file, body: rest });
+    if (!own.length || file.open !== undefined) return read;
+    const more = readDiscretes(read.project, device, file.head, own, SET_ASIDE);
+    return { ...read, project: more.project, changes: [...read.changes, ...more.changes].sort((a, b) => a.row - b.row), refused: [...read.refused, ...more.refused].sort((a, b) => a.row - b.row) };
+  }
   const r = readMappings(p, device, text);
   return { project: r.mappings === p.mappings ? p : givenPortIds(p, { ...p, mappings: r.mappings }), changes: r.changes, refused: r.refused, ...(r.note ? { note: r.note } : {}) };
 }
