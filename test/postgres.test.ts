@@ -166,7 +166,7 @@ describe.each(servers)('on %s', (_name, start) => {
     tidy.push(() => watching.dispose());
     await server.sql(`delete from ${SCHEMA}.projects where name = $1`, [name]);
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-    expect(onError.mock.calls[0][0].message).toMatch(/gone from the database/);
+    expect(onError.mock.calls[0][0].message).toMatch(/gone from the database, or this account may no longer see it\./);
     await r.save(old, EMPTY);
     expect((await r.load())!.unknown).toEqual({ unknownThing: 1 });
   });

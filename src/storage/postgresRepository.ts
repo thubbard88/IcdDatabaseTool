@@ -3,6 +3,8 @@ import type { InstanceDesign } from '../model/instances';
 import type { StoredProject } from './storedProject';
 import { saysPath, tidied } from '../model/integration';
 import { checkFormat } from './jsonFiles';
+import { named } from './names';
+import { opened } from './records';
 import { deepText, RECORD_PARTS, tell, tooDeep, tooLong, workingCopy } from './acts';
 import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
@@ -266,6 +268,18 @@ async function accessOn(c: Connection, user: string, project: string): Promise<A
 const OVERTAKEN = new Set<unknown>(['40001', '40P01', '23505']);
 const ATTEMPTS = 5;
 
+/** The screens name an accepted warning by the names of LRUs and buses, and the server keeps it by their IDs. */
+function inStoredNames(act: GovernedAct, content: Content): GovernedAct {
+  if (act.kind !== 'withdraw' && act.kind !== 'release') return act;
+  const kept = (content.dispositions ?? []) as { finding: string }[];
+  const shown = named(opened(content as unknown as StoredProject)).dispositions ?? [];
+  const stored = (finding: string) => kept[shown.findIndex((d) => d.finding === finding)]?.finding ?? finding;
+  if (act.kind === 'withdraw') return { ...act, finding: stored(act.finding) };
+  const { validation } = act.release;
+  if (!validation?.decisions) return act;
+  return { ...act, release: { ...act.release, validation: { ...validation, decisions: validation.decisions.map((d) => ({ ...d, finding: stored(d.finding) })) } } };
+}
+
 export class PostgresRepository implements ProjectRepository<StoredProject> {
   private connection?: Connection;
   private watching = false;
@@ -476,7 +490,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
             // These are about what was on screen. The others name what they are about.
             if (!seen && ['approve', 'release', 'withdraw'].includes(act.kind)) throw new ConflictError(this.give(held));
             // The refusal is recorded in this transaction, so it is an answer and no error until that is over.
-            const refused = await carryOut(c, held.standing, act, held.content.committed as InstanceDesign).then(() => undefined, (e) => { if (e instanceof ActRefused) return e.message; throw e; });
+            const refused = await carryOut(c, held.standing, inStoredNames(act, held.content), held.content.committed as InstanceDesign).then(() => undefined, (e) => { if (e instanceof ActRefused) return e.message; throw e; });
             if (refused !== undefined) return { refused };
             const now = await read(c, this.name);
             // Without the right that was taken from oneself the project is out of sight.
@@ -518,7 +532,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       if (!held) {
         if (this.known === EMPTY) return undefined;
         this.known = EMPTY;
-        throw new Error('The project is gone from the database. What is on screen has been kept.');
+        throw new Error('The project is gone from the database, or this account may no longer see it. What is on screen has been kept.');
       }
       const stored = this.give(held);
       if (stored.revision === this.known) return undefined;

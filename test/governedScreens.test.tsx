@@ -603,6 +603,17 @@ describe('the page Protection', () => {
     expect(acts[2]).not.toHaveProperty('role', 'Safety');
   });
 
+  it('closes a form whose typed values are given up for another', async () => {
+    await protection();
+    await press('Give a right');
+    type('Account, as it signs in', 'sam');
+    await press('Take away Approve: Systems from rita');
+    // "Discard the edits", in the question that the frame around the screens shows.
+    const { answer } = await import('../src/webview/lib/openEdits');
+    act(() => answer(true));
+    expect(screen.getAllByRole('form').map((f) => f.getAttribute('aria-label'))).toEqual(['Take away Approve: Systems from rita']);
+  });
+
   it('takes one away, saying before what goes with it', async () => {
     await protection();
     await press('Take away Approve: Systems from rita');

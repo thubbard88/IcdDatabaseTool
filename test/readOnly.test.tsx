@@ -117,6 +117,14 @@ describe('an account that may only read', () => {
     expect([...document.querySelectorAll('.as input, .as textarea')].every((e) => e.matches(':disabled'))).toBe(true);
   });
 
+  // Its form has all of it off, Cancel included, so it must not open.
+  it('cannot start to accept a warning', async () => {
+    await mount(WHY);
+    go('checks');
+    const openers = await screen.findAllByRole('button', { name: /^Accept warning/ }, { timeout: 10_000 });
+    expect(openers.every((b) => b.matches(':disabled'))).toBe(true);
+  }, 20_000);
+
   it('can export, and is offered no commit and no release', async () => {
     await mount(WHY);
     go('checks');

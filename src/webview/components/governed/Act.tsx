@@ -73,7 +73,7 @@ export function ActForm({ label, confirm, act, reason, why, changed, before, onD
     return () => { if (document.activeElement === document.body && opener?.isConnected) opener.focus(); };
   }, [opener]);
   const key = `govern/${label}`;
-  useUnapplied(key, label, text !== '' || !!changed);
+  useUnapplied(key, label, text !== '' || !!changed, onCancel);
   const stop = off ?? why ?? (reason ? reasonProblem(text) : undefined);
   const send = () => {
     if (stop) return;

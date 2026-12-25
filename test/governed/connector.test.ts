@@ -19,6 +19,7 @@ import { candidateOf, release, releaseBlockers } from '../../src/webview/lib/bas
 import { changeId } from '../../src/webview/lib/diff';
 import { commitChanges, pendingChanges } from '../../src/webview/lib/changes';
 import { runChecks } from '../../src/webview/lib/checks';
+import { releaseAct } from '../../src/webview/lib/governed';
 import { historyProblems, mergeProjects } from '../../src/webview/lib/commits';
 import { acceptWarning, withdrawDecision } from '../../src/webview/lib/dispositions';
 import { rename } from '../../src/webview/lib/rename';
@@ -229,6 +230,23 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
     p = (await load('eve')).project;
     expect([p.dispositions, p.approvalRecords]).toEqual([[], []]);
     expect((await s.events(id, 'decide')).map((e) => [e.login, e.reason])).toEqual([[s.as('ann'), 'is meant so'], [s.as('ann'), 'it is wrong after all']]);
+  });
+
+  it('releases with, and withdraws, an accepted warning that names an LRU or a bus, which are stored by ID', async () => {
+    const start = (await load('ann')).project;
+    const finding = runChecks(start).findings.find((f) => f.level === 'Warning' && [...start.buses, ...start.devices].some((x) => f.id.includes(x.name!)))!;
+    await does('ann', (p) => acceptWarning(p, finding, 'is meant so', 'Typed Name', NOW));
+    const [kept] = await s.server.sql(`select record from ${SCHEMA}.dispositions where project_id = $1`, [id]);
+    expect(kept.record).not.toBe(finding.id);
+    await does('rita', (p) => given(p, 'Systems'));
+    await does('rolf', (p) => given(p, 'Safety'));
+    // As the screens ask for it: in names, and at once.
+    const { project: seen } = await load('max');
+    const got = releaseAct(seen, candidateOf(seen), '9.1', (await open('max').load())!.governed!, NOW);
+    if ('error' in got) throw new Error(got.error);
+    await acts('max', got.act);
+    expect((await load('eve')).project.baselines[0].validation!.decisions!.map((d) => d.finding)).toEqual([kept.record]);
+    expect((await acts('ann', { kind: 'withdraw', finding: finding.id, reason: 'it is wrong after all' }))!.project.dispositions).toEqual([]);
   });
 
   it('takes an approval back, and keeps that it was given', async () => {
