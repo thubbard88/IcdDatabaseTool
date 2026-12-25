@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { realizationText } from '../src/webview/lib/sources';
 import type { Project } from '../src/webview/model/types';
-import { formatAnswers, openFormat1, sameOrder } from './formatAnswers';
+import { formatAnswers, inWords, openFormat1, sameOrder } from './formatAnswers';
 import { toFiles } from './present';
 
 /**
@@ -22,7 +22,7 @@ const anyVersion = (text: string) => text.replace(/(ICD Workbench) \d+\.\d+\.\d+
 const RECEIVED = /^ICD-SIG-061[123568],/;
 const mendedSoftware = (devices: [string, string[]][]) => devices.map(([id, lines]) => [id, ['constructor', '__proto__'].includes(id) ? lines.filter((x) => !x.startsWith('ICD-SIG-') || RECEIVED.test(x)) : lines]);
 const answers = (file: string) => {
-  const was = sameOrder(JSON.parse(anyVersion(mended(readFileSync(file, 'utf8'))))) as Record<string, unknown>;
+  const was = sameOrder(JSON.parse(anyVersion(inWords(mended(readFileSync(file, 'utf8')))))) as Record<string, unknown>;
   return { ...was, software: mendedSoftware(was.software as [string, string[]][]) };
 };
 const answersNow = (p: ReturnType<typeof openFormat1>) => sameOrder(JSON.parse(anyVersion(JSON.stringify(formatAnswers(p))))) as Record<string, unknown>;

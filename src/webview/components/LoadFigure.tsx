@@ -4,6 +4,9 @@ import type { Bus } from '../model/types';
 /** Green only for a whole figure with a limit to be under. Without a message there is nothing that was found to fit. */
 export const loadTone = (bus: Bus, load: BusLoad) => (load.over ? 'error' : !load.rows.length && !load.unassessed ? 'muted' : bus.loadLimitPct === undefined || load.unassessed || load.understated ? 'warn' : 'ok');
 
+/** Never green while it is in doubt who sends on the bus. */
+export const doubted = (tone: ReturnType<typeof loadTone>, unverified?: boolean) => (unverified && tone === 'ok' ? 'warn' : tone);
+
 function LoadScale({ limit }: { limit: number | undefined }) {
   const at = limit === undefined ? undefined : Math.min(limit, 100);
   return (
@@ -17,17 +20,17 @@ function LoadScale({ limit }: { limit: number | undefined }) {
   );
 }
 
-/** The load of a bus as a figure and a bar with its limit, and what it leaves out or takes for granted. */
-export function LoadFigure({ bus, load }: { bus: Bus; load: BusLoad }) {
+/** The load of a bus as a figure and a bar with its limit, and what it leaves out or takes for granted. `unverified` when it is in doubt who sends. */
+export function LoadFigure({ bus, load, unverified }: { bus: Bus; load: BusLoad; unverified?: boolean }) {
   const limit = bus.loadLimitPct;
-  const tone = loadTone(bus, load);
+  const tone = doubted(loadTone(bus, load), unverified);
   const assumes = loadAssumption(bus);
   const width = Math.min(100, Math.max(load.pct, load.pct > 0 ? 0.5 : 0));
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 8 }}>
         <div className={tone} style={{ fontSize: 30, fontWeight: 600 }}>{load.text}</div>
-        <div className="secondary" style={{ fontSize: 13 }}>{load.detail}</div>
+        <div className="secondary" style={{ fontSize: 13 }}>{load.detail}{unverified && <span className="warn"> · Not verified</span>}</div>
       </div>
       <div
         role="img"

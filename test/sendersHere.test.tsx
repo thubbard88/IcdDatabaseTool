@@ -62,6 +62,8 @@ describe('a publisher on another bus', () => {
   it('is not named on Buses, in the panel of the bus, on Topology or at a field', () => {
     show(two(), 'buses', 'A429-TX3');
     const loading = within(screen.getByRole('heading', { name: 'Bus loading' }).closest('section')!);
+    expect(loading.getByText(/^ADC-1/).textContent).toContain('EICAS');
+    fireEvent.click(loading.getByRole('button', { name: 'By message' }));
     expect(loading.getByRole('row', { name: /AirData_Status/ }).textContent).toMatch(/ADC-1/);
     expect(loading.queryByText(/DCU/)).toBeNull();
     cleanup();

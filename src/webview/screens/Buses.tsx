@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { AddBus as AddBusGuided } from '../components/addBus/AddBus';
 import { BusTypes, newType, type TypeForm } from '../components/buses/BusTypes';
+import { AddWord } from '../components/buses/AddWord';
+import { ScheduleHead, WordSchedule } from '../components/buses/WordSchedule';
 import { SharedAddresses } from '../components/buses/SharedAddresses';
 import { ExportDbc } from '../components/dbc/ExportDbc';
 import { ImportDbc } from '../components/dbc/ImportDbc';
@@ -19,7 +21,7 @@ import {
   addBus, attachDevice, busInUse, busNameProblem, detachDevice, portProblem, removeBus, setBusDraft, setBusSetting,
   settingProblem, suggestBusName,
 } from '../lib/busEdit';
-import { LoadFigure, loadTone } from '../components/LoadFigure';
+import { doubted, LoadFigure, loadTone } from '../components/LoadFigure';
 import { busLoad } from '../lib/busLoad';
 import { busTypeOf, draftForUnknown, draftOfType } from '../lib/busTypes';
 import { currentName } from '../lib/currentName';
@@ -29,7 +31,8 @@ import { HINTS, settingHint } from '../lib/hints';
 import { membersOf } from '../lib/instances/families';
 import { busProtocols, carriesChannels, carriesFrames, isKnownProtocol, singleTransmitter } from '../lib/protocols';
 import { rename } from '../lib/rename';
-import { cameBack, Go, showRecord, type Target } from '../lib/router';
+import { cameBack, Go, select, showRecord, type Target } from '../lib/router';
+import { scheduleOf, senderProblems } from '../lib/schedule';
 import { busScreen, devicesOn, plural, trafficOn } from '../lib/routing';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
@@ -149,7 +152,7 @@ function BusCatalogue({ param, target }: ScreenProps) {
               >
                 <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: '100%' }}>
                   <span style={{ fontWeight: 600 }}>{b.name}</span>
-                  <span className={'mono ' + loadTone(b, load)}>{load.text}</span>
+                  <span className={'mono ' + doubted(loadTone(b, load), senderProblems(project, b).length > 0)}>{load.text}</span>
                 </span>
                 <span className="secondary" style={{ fontSize: 13 }}>
                   {b.kind}
@@ -221,6 +224,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
   const [renaming, setRenaming] = useState(false);
   const [exporting, setExporting] = useState(false);
   const renameButton = useRef<HTMLButtonElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState<{ was: string; name: string }>();
   const known = isKnownProtocol(bus.protocol);
   const own = busTypeOf(project, bus.protocol);
@@ -260,9 +264,38 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
     setAttaching(false);
   };
   const load = busLoad(project, bus);
+  const schedule = scheduleOf(project, bus);
+  const [adding, setAdding] = useState(false);
+  const newMessage = () => beginMessage(project, { opening, folder: source.folder }, { screen: 'buses', param: bus.name }, { bus: bus.name });
   const instances = useInstances();
   const members = membersOf(instances.design);
   const devices = devicesOn(project, bus.name);
+  const byMessage = (
+    <div className="scroll-x">
+      <table className="t" style={{ minWidth: 560 }}>
+        <thead>
+          <tr>
+            <th scope="col" style={{ width: '30%' }}>Message</th>
+            <th scope="col" style={{ width: '20%' }}>Publisher</th>
+            <th scope="col" style={{ width: '15%' }}>Rate</th>
+            <th scope="col" style={{ width: '20%' }}>On the wire</th>
+            <th scope="col" style={{ width: '15%' }}>Load</th>
+          </tr>
+        </thead>
+        <tbody>
+          {load.rows.map((r) => (
+            <tr key={r.message.id}>
+              <th scope="row"><Go to="messages" param={r.message.id}>{calledWithSource(project, r.message)}</Go>{members.has(r.message.id) && <div className="mono muted" style={{ fontWeight: 400 }}>{r.message.id}</div>}</th>
+              <td>{r.publisher}</td>
+              <td>{r.rate}</td>
+              <td className="mono">{r.wire}</td>
+              <td className="mono">{load.unassessed ? 'Unassessed' : `${r.pct.toFixed(2)}%`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   return (
     <>
@@ -278,7 +311,9 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
               </label>
               <Hint of={HINTS.draft} />
             </span>
-            {!carriesChannels(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={() => beginMessage(project, { opening, folder: source.folder }, { screen: 'buses', param: bus.name }, { bus: bus.name })}>Add message on this bus</button>}
+            {!carriesChannels(bus) && (schedule
+              ? <button ref={addButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={adding} onClick={() => setAdding(!adding)}>{schedule.rule.add}</button>
+              : <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} title={`A new message that goes on ${bus.name}, step by step`} onClick={newMessage}>Add message on this bus</button>)}
             {isDbcBus(bus) && <button type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={exporting} onClick={() => setExporting(!exporting)}>Export DBC</button>}
             <button ref={renameButton} type="button" className="btn" style={{ minHeight: 32, padding: '6px 12px' }} aria-expanded={renaming} onClick={() => { setSaid(undefined); setRenaming(!renaming); }}>Rename bus</button>
             <button
@@ -291,6 +326,7 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
           </span>
         }
       >
+        {adding && schedule && <AddWord bus={bus} rule={schedule.rule} onNew={newMessage} onClose={() => { setAdding(false); addButton.current?.focus(); }} onAdded={(at) => { setAdding(false); addButton.current?.focus(); showRecord(bus.name); select(at); }} />}
         <p role="status" className={said?.name === bus.name ? 'ok' : 'sr-only'}>{said?.name === bus.name ? `Renamed ${said.was} to ${said.name}.` : ''}</p>
         {renaming && <Rename kind="buses" name={bus.name} onCancel={() => { setRenaming(false); renameButton.current?.focus(); }} onRename={(name) => { update((p) => rename(p, 'buses', bus.name, name)); setRenaming(false); renameButton.current?.focus(); setSaid({ was: bus.name, name }); onRenamed(); }} />}
         {bus.code && (project.requirementIds ? calledInIds(project, bus) !== tag(bus.name) : bus.code !== bus.name) && <p className="muted" style={{ fontSize: 13 }}>IDs of requirements call it {project.requirementIds ? `${calledInIds(project, bus)}. That stays, whatever its name is.` : `${bus.code}, its first name.`}</p>}
@@ -324,31 +360,9 @@ function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }: { pro
       {exporting && isDbcBus(bus) && <ExportDbc bus={bus} onClose={() => setExporting(false)} />}
 
       <Panel title="Bus loading" hint={HINTS.load} actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
-        <LoadFigure bus={bus} load={load} />
-        <div className="scroll-x">
-          <table className="t" style={{ minWidth: 560 }}>
-            <thead>
-              <tr>
-                <th scope="col" style={{ width: '30%' }}>Message</th>
-                <th scope="col" style={{ width: '20%' }}>Publisher</th>
-                <th scope="col" style={{ width: '15%' }}>Rate</th>
-                <th scope="col" style={{ width: '20%' }}>On the wire</th>
-                <th scope="col" style={{ width: '15%' }}>Load</th>
-              </tr>
-            </thead>
-            <tbody>
-              {load.rows.map((r) => (
-                <tr key={r.message.id}>
-                  <th scope="row"><Go to="messages" param={r.message.id}>{calledWithSource(project, r.message)}</Go>{members.has(r.message.id) && <div className="mono muted" style={{ fontWeight: 400 }}>{r.message.id}</div>}</th>
-                  <td>{r.publisher}</td>
-                  <td>{r.rate}</td>
-                  <td className="mono">{r.wire}</td>
-                  <td className="mono">{load.unassessed ? 'Unassessed' : `${r.pct.toFixed(2)}%`}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <LoadFigure bus={bus} load={load} unverified={!!schedule?.problems.length} />
+        {schedule && <ScheduleHead bus={bus} schedule={schedule} />}
+        {schedule ? <WordSchedule bus={bus} load={load} schedule={schedule} target={target} byMessage={byMessage} /> : byMessage}
         {load.rows.length === 0 && (
           <div className="secondary" style={{ fontSize: 13, padding: '8px 10px' }}><p>No messages are assigned to this bus yet.</p><p>Whether its capacity is enough is not known until there are.</p></div>
         )}

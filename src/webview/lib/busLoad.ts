@@ -3,6 +3,7 @@ import { sendersOf } from './connections';
 import { frameName, frameSignals } from './frames';
 import { frameFaults, isPositive, type InputFault } from './inputFaults';
 import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, withBusTypes, type Load } from './protocols';
+import { transmittersOn } from './ports';
 import { list, messageById, plural, publishersOf, realizationsOn } from './routing';
 
 export { loadAssumption } from './framing';
@@ -73,6 +74,8 @@ const NO_LOAD: Load = { pct: 0, bitsPerSecond: 0, framesPerSecond: 0 };
 /** The frames of a realization as often as they are really sent: by each of its senders. A place in a schedule is taken once, whoever sends in it. */
 const sentWith = (p: Project, bus: Bus, r: Realization): Frame[] =>
   (valueOf(delayRule(bus.protocol))?.kind === 'schedule' ? r.frames : Array.from({ length: Math.max(1, sendersOf(p, r).length) }, () => r.frames).flat());
+/** Those of them that have a rate and a size to count with. */
+export const framesOf = (p: Project, bus: Bus, r: Realization): Frame[] => sentWith(p, bus, r).filter((f) => !invalidInputs(bus, f).some((x) => x.field === 'rateHz' || x.field === 'payloadBytes'));
 /** Every frame on a bus as often as it is sent. */
 export const framesSent = (p: Project, bus: Bus): Frame[] => realizationsOn(p, bus.name).flatMap((r) => sentWith(p, bus, r));
 
@@ -94,11 +97,13 @@ export function busLoad(p: Project, bus: Bus): BusLoad {
 
 function loadOn(p: Project, bus: Bus): BusLoad {
   const on = realizationsOn(p, bus.name).filter((r) => r.frames.length && messageById(p, r.messageId));
-  const sent = (r: Realization) => sentWith(p, bus, r).filter((f) => !invalidInputs(bus, f).some((x) => x.field === 'rateHz' || x.field === 'payloadBytes'));
+  const sent = (r: Realization) => framesOf(p, bus, r);
   const answer = loadOf(bus, on.flatMap(sent));
   const unassessed = answer.status === 'unassessed' ? notAssessed(bus) ?? answer.reason.replace(/\.$/, '') : undefined;
   const load = valueOf(answer) ?? NO_LOAD;
   const words = loadText(bus.protocol);
+  /** Two transmitters rule each other out, and then nobody is able to send. */
+  const rivals = new Set(transmittersOn(p, bus).map((x) => x.device));
   const gaps = new Map<string, string[]>();
   const rows = on.map((r): LoadRow => {
     const message = messageById(p, r.messageId)!;
@@ -108,7 +113,7 @@ function loadOn(p: Project, bus: Bus): BusLoad {
     const own = (!unassessed && valueOf(loadOf(bus, sent(r)))) || NO_LOAD;
     return {
       message,
-      publisher: list(sendersOf(p, r)) || (publishersOf(p, message).length ? `None: ${list(publishersOf(p, message))} cannot send here` : 'None'),
+      publisher: list(sendersOf(p, r)) || (rivals.size > 1 ? `Conflict: ${list([...rivals])} transmit here` : publishersOf(p, message).length ? `None: ${list(publishersOf(p, message))} cannot send here` : 'None'),
       rate: lo === hi ? hz(lo) : `${lo} to ${hi} Hz by ${words?.counts ?? 'frame'}`,
       wire: words?.row(r.frames, unassessed ? undefined : frameBits(bus, r.frames[0])) ?? '',
       bitsPerSecond: own.bitsPerSecond,
