@@ -258,7 +258,7 @@ export function Requirements({ param, target }: ScreenProps) {
             </>
           ) : (
             <>
-              <li>Identifiers come from the signal, bus and LRU (HLR-0611-050, LLR-0611-CAN-A-010), so they stay the same every time the requirements are generated. Where two would be the same, the others also name their message, realization or LRU.</li>
+              <li>Identifiers come from the signal, bus and LRU (HLR-0611-050, LLR-0611-CAN-A-010), so they stay the same every time the requirements are generated. Where two would be the same, the others also name their message, frame or LRU.</li>
               <li>When messages with different publishers carry a signal, HLRs 020 to 070 and 100 are for every one of them and keep their IDs. A stored or exported ID stands for the same statement, but its text can have gained a publisher, so compare both. HLR 010, 011 and so on are one for each message, numbered in the order of the message IDs.</li>
             </>
           )}

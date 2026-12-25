@@ -122,7 +122,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     id: 'ID', name: 'Name', subsystemId: 'Subsystem', description: 'Description', signalIds: 'Signals', requirements,
     definition: 'Definition', publisher: 'Publisher', output: 'Output of the interface', code: 'Ending of names in code', publishersToSettle: 'Publishers to settle',
   },
-  subscriptions: { id: 'ID', messageId: 'Message', device: 'LRU', input: 'Input', bindings: { label: 'Paths', one: 'Path', parts: { realizationId: 'Transmission', port: 'Port' } } },
+  subscriptions: { id: 'ID', messageId: 'Message', device: 'LRU', input: 'Input', bindings: { label: 'Paths', one: 'Path', parts: { realizationId: 'Message on a bus', port: 'Port' } } },
   realizations: {
     id: 'ID', messageId: 'Message', bus: 'Bus', example: 'Example', title: 'Title', rateNote: 'Rate note', note: 'Note', unassignedLayout: { ...layout, label: 'Layout set aside' }, port: 'Port', encodingId: 'Encoding', aside: KEPT,
     frames: { label: 'Frames', one: 'Frame', parts: { ...frame, of: 'Shared frame' } },
