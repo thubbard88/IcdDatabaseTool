@@ -705,10 +705,6 @@ function Editor({ message, target, shared }: { message: Message; target?: Target
           {shared ? <h2 data-instance tabIndex={-1} style={{ margin: '4px 0 6px', outline: 'none' }}>{called}</h2> : <h1 style={{ margin: '4px 0 6px' }}>{called}</h1>}
           {shared && <p className="secondary" style={{ maxWidth: 620 }}>From here down: the message as {publishedBy(p, message) || 'nobody'} sends it. Its signals and layout are those of {shared.name}{shared.lrus.length > 1 && `, so a change of them is for ${list(shared.lrus)}`}.</p>}
           {!shared && message.description && <p style={{ color: 'var(--text-2)', maxWidth: 620, lineHeight: 1.5 }}>{message.description}</p>}
-          <nav aria-label="On this page" className="row" style={{ marginTop: 6, fontSize: 13 }}>
-            <button type="button" className="jump" onClick={() => jumpTo('msg-bits', 'msg-layout')}>Bits and layout</button>
-            <button type="button" className="jump" onClick={() => jumpTo('msg-receivers')}>Receivers</button>
-          </nav>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 28px' }}>
           {stats.map(([label, value, tone]) => (
@@ -794,6 +790,13 @@ function MessageScreen({ param, target }: ScreenProps) {
       <Sidebar view={view} selected={definition?.id ?? message?.id} onPick={(x) => (x.definition ? navigate('messages', undefined, { definition: x.definition }) : open(x.id))} />
       <main ref={main} className="msg-main">
         <MessageTools message={message} shared={shared} />
+        {/* Above the definition too, which pushes the frames of the message far down. */}
+        {message && (
+          <nav aria-label="On this page" className="row" style={{ fontSize: 13 }}>
+            <button type="button" className="jump" onClick={() => jumpTo('msg-bits', 'msg-layout')}>Bits and layout</button>
+            <button type="button" className="jump" onClick={() => jumpTo('msg-receivers')}>Receivers</button>
+          </nav>
+        )}
         {definition && (
           <DefinitionPage
             key={definition.id} view={view} definition={definition} messageId={message?.id} asked={wanted === undefined ? undefined : target} onInstance={(id) => { due.current = true; open(id); }} onGone={() => navigate('messages')}

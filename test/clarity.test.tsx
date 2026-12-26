@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { AllConnections } from '../src/webview/components/connections/AllConnections';
+import { PortTable, rowOf } from '../src/webview/components/interfaces/PortTable';
 import { ratesProblem, parseRates } from '../src/webview/lib/interfaces';
 import { lruCounts } from '../src/webview/lib/lruCounts';
 import { settingProblem, withSetting } from '../src/webview/lib/protocols';
@@ -125,5 +126,13 @@ describe('Receives', () => {
     const ids = p.signals.slice(0, 5).map((s) => s.id);
     expect(signalNames(p, ids)).toBe(`${p.signals.slice(0, 3).map((s) => s.name).join(', ')} and 2 more`);
     expect(signalNames(p, ids.slice(0, 2))).toBe(p.signals.slice(0, 2).map((s) => s.name).join(', '));
+  });
+});
+
+describe('the port table of a description', () => {
+  it('asks at the field for the unit of a rate', () => {
+    const port = { id: 'CAN1', protocol: 'CAN' as const };
+    render(<PortTable rows={[{ ...rowOf(port, false), rates: '250' }]} onRows={() => {}} />);
+    expect(screen.getByRole('alert').textContent).toBe('250 has no unit. Type 250 kbit/s, or 250 bit/s.');
   });
 });
