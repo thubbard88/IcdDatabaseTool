@@ -120,7 +120,7 @@ export function SignalBindings({ trace }: { trace: SignalTrace }) {
                       <Go to="devices" param={device}>{device}</Go>
                       <div className="muted">{sends ? 'Sends' : 'Receives'}{who ? ` from ${who}` : ''}</div>
                     </th>
-                    <td>{r.path ? <span className="mono">{pathName(project, { frameId: r.path.frameId })}</span> : <span className="warn">No frame carries it</span>}</td>
+                    <td>{r.path ? <span className="mono whole">{pathName(project, { frameId: r.path.frameId })}</span> : <span className="warn">No frame carries it</span>}</td>
                     <td>{sends ? <span className="muted">Sent, not received</span> : r.path?.portName ?? <span className="muted">—</span>}</td>
                     {columns.map((column, i) => {
                       const found = cells.get(r.key)![i];

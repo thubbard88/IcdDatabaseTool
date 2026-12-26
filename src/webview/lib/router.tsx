@@ -411,12 +411,18 @@ export function forgetRecord(keepsParam: (r: Route) => boolean): void {
   tell();
 }
 
+/** Where a link's text is the name of an LRU or a bus. */
+const NAMED: ReadonlySet<ScreenId> = new Set(['devices', 'buses', 'analog', 'discretes', 'connectors']);
+
 /** A link to another screen. With `up` it leads from a record to the list it is in. */
 export function Go({ to, param, target, up, comeBack, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; up?: boolean; /** The link leads to mend something. */ comeBack?: ComeBack; children: ReactNode; ref?: Ref<HTMLAnchorElement> } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
+  // A name is not broken at its hyphen.
+  const whole = NAMED.has(to) && typeof children === 'string' && !/\s/.test(children);
   return (
     <a
       href={href(to, param, target)}
       {...rest}
+      className={whole ? [rest.className, 'whole'].filter(Boolean).join(' ') : rest.className}
       onClick={(e) => {
         onClick?.(e);
         // Leave modified clicks to the browser (open in new tab and so on).
