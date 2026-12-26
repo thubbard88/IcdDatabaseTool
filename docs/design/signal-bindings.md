@@ -534,7 +534,24 @@ The sheet **Software** of a spreadsheet goes by the same rules, with `Frame ID` 
 
 Search finds a name with its path, and the hit opens that row. **Copy from a like LRU** matches the output or input of the shared interface, the frame of the shared encoding and the type of the port. Where two paths fit, it proposes nothing. **Suggest** may show the name of a sibling path as an example, and never fills it in.
 
-**Name by a pattern...** (issue 370) stands above the grid with those two. It names every listed path that has no name from a pattern of `{signal}`, `{bus}`, `{lru}`, `{from}`, `{port}`, `{unit}` and `{message}`, with a type that holds the signal (`float32`, `bool`, `uint8`, `uint16` or larger) and the unit of the ICD. The preview lists every name, each can be changed, and a name that is taken, there twice or not valid in C is refused. Where a word such as `{from}` tells such names apart, a button beside Apply adds it to the pattern. One Apply, one Undo. A column copied from a spreadsheet can also be pasted onto the cells: it goes down from the chosen cell as one edit. Tab goes down the column to the next cell without a name.
+### Fill many
+
+**Fill many...** (issues 370 and 373) makes the variables of one endpoint at one LRU at once. It opens in place (`components/bindings/FillMany.tsx`) and takes the names from:
+
+| From | What it does |
+|---|---|
+| A pattern | Words `{signal}`, `{bus}`, `{lru}`, `{from}`, `{port}`, `{unit}` and `{message}` |
+| A pasted column | One line for each row of the preview, in its order. An empty line leaves its row |
+| A like LRU | As above under Copy from a like LRU |
+| A CSV file | Section 12, read for the chosen endpoint only (`readCsv` with `only`). Rows for other endpoints are counted and left |
+| Another endpoint | The names that it has for the same paths, with type, unit and conversion where they are stated. Flight software and Simulation too |
+| Suggestions | Section 9, each with its reason |
+
+A preview lists what would be written before anything changes, with a tick for each. A name that is taken, there twice or not valid in C is refused and not numbered. Where no type is stated, it is one that holds the signal (`float32`, `bool`, `uint8`, `uint16` or larger), and the unit is that of the ICD. For a pattern, a pasted column and another endpoint, **Only paths without a variable** can be unticked: a binding that is there then gets the new name and keeps its conversion, requirement and note.
+
+**One name for both buses of a signal that is sent** is a choice of the pattern. `{bus}` and `{port}` are then left out, with the `_`, `.` or `-` before them, and where one path has a name already, the others get it. It is off at an LRU that only receives: two paths that are received cannot write one variable. A pasted column and another endpoint may give the paths of one sent signal the same name without the choice. Where a word such as `{from}` tells refused names apart, a button adds it to the pattern.
+
+One Apply, one Undo. The first 100 rows of a long preview are drawn, with a button for the rest; all of them are written. A column copied from a spreadsheet can also be pasted onto the cells of the grid: it goes down from the chosen cell as one edit. Tab goes down the column to the next cell without a name.
 
 ### Requirement IDs and texts
 

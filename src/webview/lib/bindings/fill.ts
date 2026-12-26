@@ -4,7 +4,7 @@ import { withVariables, type VariableWrite } from '../softwareCsv';
 import { bindingsAt, valueOf } from './bound';
 import type { Column } from './columns';
 import { allTargets } from './data';
-import { addBinding } from './edit';
+import { addBinding, changeBinding } from './edit';
 import { asideOf, bindingsInUse } from './follow';
 import { givenPortIds } from './fixPaths';
 import type { MappingField } from './ofSource';
@@ -111,10 +111,10 @@ export const takenPaths = (p: Project, c: Column, device: string): Map<string, s
   new Map([...pathUsers(p, c, device)].map(([path, users]) => [path, users[0].who]));
 
 /**
- * Each binding, into the path that is empty. One that cannot be written is left out, and given back. The same project
- * where none can be written.
+ * Each binding, into the path that is empty, or with `replace` also in place of the name that is there. One that cannot
+ * be written is left out, and given back. The same project where none can be written.
  */
-export function written(p: Project, c: Column, made: Made[]): { project: Project; done: number; skipped: Made[] } {
+export function written(p: Project, c: Column, made: Made[], replace = false): { project: Project; done: number; skipped: Made[] } {
   let project = p;
   let done = 0;
   const skipped: Made[] = [];
@@ -123,11 +123,17 @@ export function written(p: Project, c: Column, made: Made[]): { project: Project
   for (const x of made) {
     const paths = x.on ? [x.on] : pathsOfValue(p, valueOf(p, x.row));
     const on = paths.length === 1 ? paths[0] : undefined;
-    if (!on || taken.has(on.key) || isBound(project, c, on)) { skipped.push(x); continue; }
+    if (!on || taken.has(on.key) || (!replace && isBound(project, c, on))) { skipped.push(x); continue; }
     if (inDesign(c)) {
       const had = mappingFor(p, on);
       const more = (f: 'type' | 'unit') => (x[f] && c.fields.some((y) => y.key === f) && !had?.[f] ? { [f]: x[f] } : {});
       variables.push({ device: x.row.device, signalId: x.row.signal.id, path: on, had, change: { [c.fields[0].key]: x.path, ...more('type'), ...more('unit') } });
+    } else if (replace && bindingsAt(project, c.target, on).length) {
+      // The binding stays, with its conversion, requirement and note. Of several, as after a Git merge, none is chosen.
+      const [had, ...more] = bindingsAt(project, c.target, on);
+      const r = more.length ? undefined : changeBinding(project, had.id, { path: x.path, type: x.type, unit: x.unit });
+      if (!r || r.refused !== undefined) { skipped.push(x); continue; }
+      project = r.project;
     } else {
       const { type, unit, conversion } = x;
       const at = { device: on.device, signalId: on.signalId, ...(on.subscriptionId === undefined ? {} : { subscriptionId: on.subscriptionId }), frameId: on.frameId, ...(on.port === undefined ? {} : { port: on.port }) };

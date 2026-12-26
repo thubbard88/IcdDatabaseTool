@@ -96,8 +96,31 @@ export function bindingsToCsv(p: Project, device: string): string {
   return toCsv([BINDING_HEADER, ...lines], { end: '\n' });
 }
 
-export function readCsv(p: Project, device: string, text: string): CsvRead {
-  const file = numbered(text);
+/** @param only the ID of a target: rows of the others are left as they are, and counted in the note. */
+export function readCsv(p: Project, device: string, text: string, only?: string): CsvRead {
+  const whole = numbered(text);
+  let file = whole;
+  let others = 0;
+  if (only !== undefined) {
+    const targets = allTargets(p);
+    const at = whole.head.indexOf('target');
+    // A file without the column is one of an earlier version, with the names of the design.
+    if (at < 0 && !isBuiltIn(only)) return { project: p, changes: [], refused: [{ row: 1, why: 'The file has no column target, so its names are those of Flight software and Simulation.' }] };
+    const elsewhere = ({ cells }: { cells: string[] }) => {
+      const t = targets.find((x) => x.key!.toLowerCase() === (cells[at] ?? '').trim().toLowerCase());
+      return at >= 0 && !!t && t.id !== only;
+    };
+    const body = whole.body.filter((x) => !elsewhere(x));
+    others = whole.body.length - body.length;
+    file = { ...whole, body };
+  }
+  const read = readFile(p, device, text, file);
+  if (!others) return read;
+  const left = `${others} ${others === 1 ? 'row is' : 'rows are'} for other endpoints and ${others === 1 ? 'is' : 'are'} not read.`;
+  return { ...read, note: [left, read.note].filter(Boolean).join(' ') };
+}
+
+function readFile(p: Project, device: string, text: string, file: ReturnType<typeof numbered>): CsvRead {
   if (file.head.includes('target')) {
     const at = file.head.indexOf('signal_id');
     const isDiscrete = ({ cells }: { cells: string[] }) => at >= 0 && isDiscreteId(p, (cells[at] ?? '').trim());

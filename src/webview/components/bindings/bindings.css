@@ -146,10 +146,14 @@
   .bd-grid thead .bd-role { font-size: 0; }
 }
 .bd-state.unneeded .bd-path { color: var(--muted); }
-.bd-fill { margin-bottom: 12px; }
+.bd-fill-open { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.bd-fill { margin-bottom: 12px; padding: 12px; border: 1px solid var(--accent); border-radius: 4px; }
+.bd-fill-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.bd-fill-for { max-width: 280px; }
+.btn.bd-way { border-color: var(--accent); background: var(--selected); }
 /* The names are what is approved, so their column takes all the width there is, and no name is cut. */
 .bd-names th:nth-child(2) { min-width: 14ch; }
-.bd-names th:nth-child(3), .bd-names td:nth-child(3) { width: 100%; }
-.bd-names td:nth-child(4) .bd-in { width: 10ch; }
-.bd-names td:nth-child(5) .bd-in { width: 7ch; }
+.bd-names th:nth-child(4), .bd-names td:nth-child(4) { width: 100%; }
+.bd-names td:nth-child(5) .bd-in { width: 10ch; }
+.bd-names td:nth-child(6) .bd-in { width: 7ch; }
 .bd-names th, .bd-names td { padding-inline: 4px; }
