@@ -7,7 +7,7 @@ import { editProblem, unstage, wireProblem, withStaged, type StagedEdit } from '
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState } from './guided/steps';
 import { delayFaults, faultSentence, isPositive } from './inputFaults';
-import { parseRates, ratesText, routeChanges, type RouteChange } from './interfaces';
+import { parseRates, ratesProblem, ratesText, routeChanges, type RouteChange } from './interfaces';
 import { busVariant, endpointsOf, gaps, type Endpoint } from './ports';
 import { carriesFrames, portFits, protocolNames } from './protocols';
 import { busByName, deviceById, devicesOn } from './routing';
@@ -181,7 +181,7 @@ export function portProblems(d: TypeForm): Problem[] {
     if (!id) out.push({ field: portField(x.key, 'id'), text: `${name} needs an ID, such as CAN1.` });
     else if (twin !== undefined) out.push({ field: portField(x.key, 'id'), text: `More than one port is called ${twin}. Give each its own ID.` });
     else seen.set(id.toLowerCase(), id);
-    if (hasRates(x.protocol) && !parseRates(x.rates)) out.push({ field: portField(x.key, 'rates'), text: `${name}: rates not understood. Write them like 125, 250, 500 kbit/s or High, low.` });
+    if (hasRates(x.protocol) && !parseRates(x.rates)) out.push({ field: portField(x.key, 'rates'), text: `${name}: ${ratesProblem(x.rates)}` });
     const most = readNumber(x.capacity);
     if (most !== undefined && !(Number.isInteger(most) && most > 0)) out.push({ field: portField(x.key, 'capacity'), text: `${name}: most messages must be a whole number above zero.` });
     return out;
