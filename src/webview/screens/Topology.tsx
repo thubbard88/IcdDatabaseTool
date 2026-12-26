@@ -211,10 +211,15 @@ function Drawing({ param, target }: ScreenProps) {
       </div>
 
       {sources.length > 0 && (
-        <p className="callout" role="status">
-          {chosen} reads {list([...new Set(sources.map((f) => members.get(f.message.id)!.family))].map((family) =>
-            `${family.name} from ${list(sources.filter((f) => members.get(f.message.id)!.family === family).map((f) => `${f.publisher} ${isOpen(f) ? '(not delivered)' : `(on ${list(f.buses)})`}`))}`))}.
-        </p>
+        <div className="callout" role="status">
+          {/* Only these: what a single LRU sends is in the Properties panel. */}
+          <h2>Messages {chosen} reads that several LRUs send</h2>
+          <ul className="topo-roles">
+            {[...new Set(sources.map((f) => members.get(f.message.id)!.family))].map((family) => (
+              <li key={family.name}>{family.name} from {list(sources.filter((f) => members.get(f.message.id)!.family === family).map((f) => `${f.publisher} ${isOpen(f) ? '(not delivered)' : `(on ${list(f.buses)})`}`))}</li>
+            ))}
+          </ul>
+        </div>
       )}
       <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--muted)', margin: 0 }}>
         {part.silent.length > 0 && <>Not drawn, although they are on the buses shown: {list(part.silent)}. {scoped ? `Nothing goes over these between them and ${near ?? subsystem!.name}.` : 'They do not take this message from them.'} </>}

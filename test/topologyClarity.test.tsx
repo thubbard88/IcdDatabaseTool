@@ -8,7 +8,10 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 
+import { named } from '../src/storage/names';
 import { manyDevices } from './largeProject';
+import { installed } from './lruFirstFixture';
+import { fromFiles, toFiles } from './present';
 
 /** The points under "Topology" of issue 372. */
 
@@ -81,5 +84,14 @@ describe('the kinds of bus over the compact drawing', () => {
       const own = g.kinds.filter((k) => k.level === level);
       own.slice(1).forEach((k, i) => expect(k.at - own[i].at).toBeGreaterThan((k.kind.length + own[i].kind.length) * 11 * 0.3));
     }
+  });
+});
+
+describe('the box under the drawing about an LRU', () => {
+  it('says what it lists', () => {
+    open(named(fromFiles(toFiles(installed()))), 'topology', 'FCC-A');
+    const box = screen.getByRole('heading', { name: 'Messages FCC-A reads that several LRUs send' }).parentElement!;
+    expect(box.querySelectorAll('li').length).toBeGreaterThan(0);
+    expect(box.querySelector('li')!.textContent).toMatch(/ from /);
   });
 });
