@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
@@ -37,6 +38,9 @@ describe('a message name', () => {
   it('is not broken at its hyphen, as no other name is', () => {
     const { getByRole } = render(<Go to="messages" param="ICD-MSG-1">FCC-1.FCC_Guidance</Go>);
     expect(getByRole('link').className).toBe('whole');
+  });
+  it('stays inside its box in the drawing of the connections, however long it is', () => {
+    expect(readFileSync('src/webview/components/devices/connections.css', 'utf8')).toMatch(/\.cx-flow \.whole \{[^}]*max-width: 100%[^}]*overflow-wrap: anywhere/);
   });
 });
 

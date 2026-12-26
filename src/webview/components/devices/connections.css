@@ -49,6 +49,8 @@ div.cx-flow > span { min-width: 0; }
 .cx-flow summary { cursor: pointer; }
 .cx-flow summary span { text-decoration: underline dotted; }
 .cx-flow ul { margin: 4px 0 0 24px !important; max-height: 220px; overflow-y: auto; }
+/* A name goes to a line of its own as a whole, and is broken only where it is longer than that. */
+.cx-flow .whole { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 /* An arrow points away from the LRU in the middle for what it sends, whichever side it is on. */
 .cx-arrow { flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
 .cx-side.right .cx-arrow.in, .cx-side.left .cx-arrow.out { transform: scaleX(-1); }
