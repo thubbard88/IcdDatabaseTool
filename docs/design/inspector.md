@@ -51,7 +51,7 @@ None of them is part of the project, so none is saved, undone or marked as a cha
 | Messages | A signal of the open message, from its table or its frame | `#/messages/<message>?realization=…&frame=…&signal=…` |
 | Devices | A device of the catalogue | `#/devices?device=…` |
 | Routing | A message at a device | `#/routing?message=…&device=…` |
-| Topology | A device, a bus, or a route of the list below the drawing | `#/topology?device=…`, `?bus=…`, `?message=…&receiver=…` |
+| Topology | A device, a bus, or a route of the list below the drawing | `#/topology?device=…`, `?bus=…`, `?message=…&receiver=…`. `subsystem=…` or `near=…` (an LRU) beside it draws only that part with its neighbours, and stays while something in it is chosen |
 
 - A link may also name the message as the page, `#/routing/<message>?receiver=…`. It then says so when the device has no such role any more. A cell that was chosen, `device`, claims no role.
 - On Messages the field inspector stays beside the frame: it is about bits and the panel about the signal. Spare and protocol bits have no signal, so the panel is empty for them.

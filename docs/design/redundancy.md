@@ -648,7 +648,7 @@ This changes 3 installations, 3 transmissions and 6 subscriptions.
                                                [Cancel]  [Change all 3]
 ```
 
-**Topology** draws the members of a redundancy group side by side in one frame. Selecting FCC-2 lights the paths from ADC-L and ADC-C, and shows the one from ADC-C as missing when it is cut.
+**Topology** draws the members of a redundancy group side by side in one frame. Selecting FCC-2 lights the paths from ADC-L and ADC-C, and shows the one from ADC-C as missing when it is cut. The compact drawing, of a part or of more than 20 LRUs, has no frames: it groups the LRUs by subsystem (`lib/lanes.ts`).
 
 ### Steps
 

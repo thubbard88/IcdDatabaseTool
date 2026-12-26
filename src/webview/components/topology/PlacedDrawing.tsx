@@ -7,7 +7,7 @@ import { Go } from '../../lib/router';
 import { busScreen, list, roleOf } from '../../lib/routing';
 import { shade, tint } from '../../lib/shade';
 import { calledWithSource } from '../../lib/sources';
-import { BAR_H, CARD_H, CARD_W, LABEL_H, lineD, type Bounds, type TopologyGeometry } from '../../lib/topology';
+import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, lineD, linkLabel, type Bounds, type Line, type TopologyGeometry } from '../../lib/topology';
 import { useProject } from '../../model/store';
 
 const selectedRing: CSSProperties = { outline: '2px solid var(--text)', outlineOffset: 3 };
@@ -35,6 +35,12 @@ export function PlacedDrawing({ g, b, frames, lines, lit, sent, sources, chosen,
   const markerId = (color: string) => `${uid}-arrow-${arrowColors.indexOf(color)}`;
   const at = (x: number, y: number): CSSProperties => ({ position: 'absolute', left: x - b.x, top: y - b.y });
   const tone = (on: boolean) => (!lit ? '' : on ? 'lit' : 'faint');
+  /** Whether a line joins what is chosen: to its bus, or two LRUs to each other. */
+  const met = ({ bus, label = '', arrow }: Line) => {
+    if (!lit?.buses.has(bus)) return !lit;
+    const own = [...lit.devices].filter((d) => lit.joined(d, bus));
+    return arrow ? own.some((a) => own.some((z) => label === linkLabel(a, z, bus))) : own.some((d) => label.startsWith(dropLabel(d, bus)));
+  };
   const roles = (id: string) => {
     const n = (role: 'P' | 'S') => messagesAt(project, id).filter((m) => roleOf(project, m.id, id) === role).length;
     return `Publishes ${n('P')}, receiver of ${n('S')}`;
@@ -60,9 +66,9 @@ export function PlacedDrawing({ g, b, frames, lines, lit, sent, sources, chosen,
           <path
             key={i}
             data-bus={l.bus}
-            className={tone(!lit || l.devices.every((d) => lit.joined(d, l.bus)))}
+            className={l.label && sent.has(l.label) ? undefined : tone(met(l))}
             d={lineD(l)}
-            style={l.label && sent.has(l.label) ? { strokeWidth: 5 } : undefined}
+            strokeWidth={l.label && sent.has(l.label) ? 5 : undefined}
             stroke={shade(l.color)}
             strokeLinecap={l.dashed ? undefined : 'round'}
             strokeLinejoin="round"

@@ -103,6 +103,8 @@ export const SLANT = 50;
 const PAD = 8;
 const EDGE = 26;
 const LEAST_STEP = 18;
+/** What the lines get before the boxes get room for more than their names. */
+const GOOD_STEP = 28;
 const FLAT_STEP = 132;
 const MOST_STEP = 190;
 /** Boxes and heads stand on a grid, that of the right side half a step lower, so that level lines from both sides never lie on each other. */
@@ -241,7 +243,7 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
   const right = columns[1].length > 0;
   const sides = right ? 2 : 1;
   // The names always have room. What a box is comes second to the lines between them.
-  const cardW = Math.max(names + 20, 110, Math.min(wanted + 20, 240, (width - 2 * PAD - count * LEAST_STEP) / sides - EDGE));
+  const cardW = Math.max(names + 20, 110, Math.min(wanted + 20, 240, (width - 2 * PAD - count * GOOD_STEP) / sides - EDGE));
 
   const between = width - 2 * PAD - sides * (cardW + EDGE);
   const step = Math.max(LEAST_STEP, Math.min(MOST_STEP, between / Math.max(1, count)));
