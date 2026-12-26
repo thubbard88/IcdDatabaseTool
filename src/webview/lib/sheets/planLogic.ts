@@ -20,6 +20,7 @@ import { list } from '../routing';
 import { samplingMethods } from '../sampling';
 import { CARD_H, CARD_W } from '../topology';
 import { heldOf, heldSignals, heldText } from './held';
+import { inUnit } from './inUnit';
 import { columnOf, sheetOf } from './columns';
 import type { FileRow } from './mapping';
 import { idKey, type Planner, type Rec } from './planner';
@@ -117,7 +118,7 @@ export function signals(pl: Planner) {
 
   const held = heldSignals(pl.base);
   const one = (given: Rec | undefined, id: string, was: Signal | undefined, rows: Rec[]) => {
-    const r = given && pl.inUnit(given, pl.text(given, 'unit') ?? was?.unit);
+    const r = given && inUnit(given, pl.text(given, 'unit') ?? was?.unit);
     const name = was?.name ?? bracketed(pl.text(r!, 'name') ?? '');
     const f = r ? pl.fill(r, was, was ?? ({ id, name } as Signal), (c) => c.key !== 'name') : { next: was!, changed: false, missing: [] as string[] };
     let next = f.next;

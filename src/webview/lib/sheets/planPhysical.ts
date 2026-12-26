@@ -16,6 +16,7 @@ import { columnOf, sheetOf, type Column } from './columns';
 import type { FileRow } from './mapping';
 import type { Planner, Rec } from './planner';
 import { heldText } from './held';
+import { inUnit } from './inUnit';
 import { align, OwnFrames, setWays, wayOf, type Way } from './planInstalled';
 import { at, isSpan, put } from './rows';
 
@@ -322,7 +323,7 @@ export function layoutWith(pl: Planner, f: Frame, message: Carrier, rows: FieldR
     const taken = new Set<CodeField>();
     const nextEntries = xs.flatMap(({ rec: given }, i): CodeField[] => {
       const id = ids[i];
-      const rec = pl.inUnit(given, id === undefined ? undefined : signalById(pl.q, id)?.unit);
+      const rec = inUnit(given, id === undefined ? undefined : signalById(pl.q, id)?.unit);
       const scale = rec.cells.get('code.scale');
       const name = pl.text(rec, 'code.name');
       const mine = entries.find((c) => !taken.has(c) && (xs.length === 1 && entries.length === 1 ? true : id !== undefined && c.signalId === id ? true : id === undefined && c.name === name));
