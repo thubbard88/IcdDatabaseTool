@@ -1,4 +1,4 @@
-import type { Configuration, SignalBinding, Target } from '../model/types';
+import type { Configuration, SignalBinding, SymbolList, Target } from '../model/types';
 import { byId, INTEGRATION_KEYS, saysPath } from '../model/integration';
 import type { Held, Obj, RecordsPlace } from './layout';
 import { plainText } from './recordFiles';
@@ -9,12 +9,14 @@ import { plainText } from './recordFiles';
  * read, written nor removed, and the design opens all the same.
  */
 
-export const INTEGRATION_FORMAT = 2;
+export const INTEGRATION_FORMAT = 3;
+/** The format of a folder that holds a list of names (issue 339). Versions that know 2 say that it is newer. */
+export const SYMBOLS_FORMAT = 3;
 /** The format that these bindings need: 2 once one says a path, says that it has none, or is for a discrete. Versions up to 0.0.28 know 1, and would take two paths for one value. */
-const needed = (bindings: readonly object[]): number => (bindings.some(saysPath) ? 2 : 1);
+export const needed = (bindings: readonly object[], lists = false): number => (lists ? SYMBOLS_FORMAT : bindings.some(saysPath) ? 2 : 1);
 /** The text that says the format, with what else it holds. It rises to what the bindings need, and never goes back. */
-export function markerFor(stored: string | undefined, bindings: readonly object[], write: (x: Obj) => string = json): string {
-  const least = needed(bindings);
+export function markerFor(stored: string | undefined, bindings: readonly object[], write: (x: Obj) => string = json, lists = false): string {
+  const least = needed(bindings, lists);
   if (stored === undefined) return write({ format: least });
   const held = JSON.parse(plainText(stored)) as Obj;
   return (held.format as number) < least ? write({ ...held, format: least }) : plainText(stored);
@@ -23,7 +25,8 @@ const MARKER = 'integration/integration.json';
 const TARGET = /^integration\/targets\/(ICD-TGT-\d+)\.json$/;
 const BINDINGS = /^integration\/bindings\/(ICD-TGT-\d+)\/(ICD-DEV-\d+)\.json$/;
 const CONFIGURATION = /^integration\/configurations\/(ICD-CFG-\d+)\.json$/;
-export const isIntegrationFile = (name: string): boolean => name === MARKER || TARGET.test(name) || BINDINGS.test(name) || CONFIGURATION.test(name);
+const SYMBOLS = /^integration\/symbols\/(ICD-TGT-\d+)\.json$/;
+export const isIntegrationFile = (name: string): boolean => name === MARKER || TARGET.test(name) || BINDINGS.test(name) || CONFIGURATION.test(name) || SYMBOLS.test(name);
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
@@ -36,8 +39,11 @@ export function oneLine(v: unknown): string {
   return all.length ? `{ ${all.map(([k, x]) => `${JSON.stringify(k)}: ${oneLine(x)}`).join(', ')} }` : '{}';
 }
 /** Bindings are one on each line, so that Git merges what two people add, and a conflict is about one binding. */
-const bindingsText = ({ signalBindings, ...more }: Obj): string =>
-  `{ "signalBindings": [\n${(signalBindings as unknown[]).map(oneLine).join(',\n')}\n]${Object.entries(more).map(([k, v]) => `, ${JSON.stringify(k)}: ${oneLine(v)}`).join('')} }\n`;
+const bindingsText = ({ signalBindings, ...more }: Obj): string => linesText('signalBindings', signalBindings, more);
+const linesText = (key: string, list: unknown, more: Obj): string =>
+  `{ "${key}": [\n${(list as unknown[]).map(oneLine).join(',\n')}\n]${Object.entries(more).map(([k, v]) => `, ${JSON.stringify(k)}: ${oneLine(v)}`).join('')} }\n`;
+/** A list of names, one on each line too. */
+const symbolsText = ({ symbols, ...more }: Obj): string => linesText('symbols', symbols, more);
 
 /** The format a folder's integration data says it has, when that is one from a newer version. */
 function newerFormat(stored: Record<string, string>): number | undefined {
@@ -51,10 +57,11 @@ function newerFormat(stored: Record<string, string>): number | undefined {
   }
 }
 
-const KINDS = { targets: 'software endpoint', signalBindings: 'signal binding', configurations: 'configuration' } as const;
+const KINDS = { targets: 'software endpoint', signalBindings: 'signal binding', configurations: 'configuration', symbolLists: 'list of names' } as const;
 const FIELDS = {
   target: ['id', 'key', 'name', 'kind', 'names', 'place', 'description', 'adapter', 'retired', 'changed'],
   configuration: ['id', 'name', 'default', 'lrus', 'observers', 'changed'],
+  symbols: ['id', 'file', 'read', 'symbols', 'changed'],
 };
 /** The fields of a record in the order in which the design lists them, then the rest. */
 const ORDER = ['id', 'key', 'name', 'kind', 'names', 'place', 'device', 'signalId', 'subscriptionId', 'frameId', 'port', 'unassigned', 'discreteId', 'field', 'path', 'type', 'unit', 'conversion', 'requirement', 'note', 'optional', 'point', 'via', 'sample', 'alternates', 'default', 'lrus', 'observers', 'description', 'adapter', 'retired'];
@@ -65,13 +72,13 @@ const mine = (key: string) => (INTEGRATION_KEYS as readonly string[]).includes(k
 export const INTEGRATION: RecordsPlace = {
   records: 'integration',
   keys: INTEGRATION_KEYS,
-  folders: ['integration/targets', 'integration/bindings', 'integration/configurations'],
+  folders: ['integration/targets', 'integration/bindings', 'integration/configurations', 'integration/symbols'],
   files: [MARKER],
   owns: isIntegrationFile,
   fixed: () => undefined,
   marked: [...INTEGRATION_KEYS],
   frozen: (stored) => (newerFormat(stored) === undefined ? undefined : [MARKER]),
-  format: (name, value) => (BINDINGS.test(name) ? bindingsText(value as Obj) : json(value)),
+  format: (name, value) => (BINDINGS.test(name) ? bindingsText(value as Obj) : SYMBOLS.test(name) ? symbolsText(value as Obj) : json(value)),
 
   write(project, stored, marks) {
     // A record has its mark in its file. That of one that was removed goes with it.
@@ -82,6 +89,8 @@ export const INTEGRATION: RecordsPlace = {
     const record = (key: 'targets' | 'configurations', x: { id: string }) => { files[`integration/${key}/${x.id}.json`] = json({ ...inOrder(x), ...mark(`${key}/${x.id}`) }); };
     for (const x of (project.targets ?? []) as Target[]) record('targets', x);
     for (const x of (project.configurations ?? []) as Configuration[]) record('configurations', x);
+    const lists = (project.symbolLists ?? []) as SymbolList[];
+    for (const x of lists) files[`integration/symbols/${x.id}.json`] = symbolsText({ ...x, ...mark(`symbolLists/${x.id}`) });
     const rows = new Map<string, Obj[]>();
     for (const { target, ...x } of byId((project.signalBindings ?? []) as SignalBinding[])) {
       const name = `integration/bindings/${target}/${x.device}.json`;
@@ -89,12 +98,12 @@ export const INTEGRATION: RecordsPlace = {
     }
     for (const [name, signalBindings] of rows) files[name] = bindingsText({ signalBindings });
     // Nothing is made in a folder that has none, and the format stays where there was one.
-    if (Object.keys(files).length || stored[MARKER] !== undefined) files[MARKER] = markerFor(stored[MARKER], (project.signalBindings ?? []) as SignalBinding[]);
+    if (Object.keys(files).length || stored[MARKER] !== undefined) files[MARKER] = markerFor(stored[MARKER], (project.signalBindings ?? []) as SignalBinding[], json, lists.length > 0);
     return { files, marks: left };
   },
 
   same: () => false,
-  known: (name) => (name === MARKER ? ['format'] : BINDINGS.test(name) ? ['signalBindings'] : FIELDS[TARGET.test(name) ? 'target' : 'configuration']),
+  known: (name) => (name === MARKER ? ['format'] : BINDINGS.test(name) ? ['signalBindings'] : FIELDS[TARGET.test(name) ? 'target' : SYMBOLS.test(name) ? 'symbols' : 'configuration']),
 
   read(held: Held[]) {
     const marker = held.find((f) => f.name === MARKER);
@@ -103,15 +112,17 @@ export const INTEGRATION: RecordsPlace = {
       if (typeof format !== 'number' || !Number.isInteger(format) || format < 1) throw new Error(`${MARKER} at format: expected a whole number from 1 up.`);
       if (format > INTEGRATION_FORMAT) return { design: { integrationNewer: format }, marks: {}, warnings: [], where: () => MARKER };
     }
-    const lists: Record<string, { record: Obj; file: string; at: string }[]> = { targets: [], signalBindings: [], configurations: [] };
+    const lists: Record<string, { record: Obj; file: string; at: string }[]> = { targets: [], signalBindings: [], configurations: [], symbolLists: [] };
     const marks: Obj = {};
     const seen = new Map<string, string>();
     const take = (key: keyof typeof KINDS, raw: unknown, file: string, at: string, more: Obj = {}) => {
       if (!isObj(raw)) throw new Error(`${file}${at}: expected an object.`);
       const { changed, ...record } = raw;
       const id = String(record.id);
-      if (seen.has(id)) throw new Error(`${file} holds the ${KINDS[key]} ${id}, which ${seen.get(id)} holds too. A Git merge can do that. Keep one of the two.`);
-      seen.set(id, file);
+      // A list of names has the ID of its endpoint.
+      const own = key === 'symbolLists' ? `symbols of ${id}` : id;
+      if (seen.has(own)) throw new Error(`${file} holds the ${KINDS[key]} ${id}, which ${seen.get(own)} holds too. A Git merge can do that. Keep one of the two.`);
+      seen.set(own, file);
       lists[key].push({ record: { ...record, ...more }, file, at });
       if (changed !== undefined) marks[`${key}/${id}`] = changed;
     };
@@ -124,8 +135,8 @@ export const INTEGRATION: RecordsPlace = {
         rows.forEach((row, i) => take('signalBindings', row, name, ` at signalBindings[${i}]`, { target: bindings[1] }));
         continue;
       }
-      const key = TARGET.test(name) ? 'targets' : 'configurations';
-      const id = (TARGET.exec(name) ?? CONFIGURATION.exec(name)!)[1];
+      const key = TARGET.test(name) ? 'targets' : SYMBOLS.test(name) ? 'symbolLists' : 'configurations';
+      const id = (TARGET.exec(name) ?? SYMBOLS.exec(name) ?? CONFIGURATION.exec(name)!)[1];
       if (!isObj(value) || value.id !== id) throw new Error(`${name} must hold the ${KINDS[key]} ${id}, as its name says.`);
       take(key, value, name, '');
     }

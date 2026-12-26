@@ -138,7 +138,7 @@ export function same(a: unknown, b: unknown): boolean {
  */
 const RECORDS = new Set([
   'signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'buses', 'mappings', 'discreteLinks', 'connectors',
-  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'targets', 'signalBindings', 'configurations',
+  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'targets', 'signalBindings', 'configurations', 'symbolLists',
 ]);
 const isRecords = (path: string[]) => RECORDS.has(path.at(-1) ?? '') && (path.length === 1 || (path.length === 2 && path[0] === 'committed'));
 

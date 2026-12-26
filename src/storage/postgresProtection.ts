@@ -1,6 +1,5 @@
 import { deepText, LIMITS, RECORD_PARTS, said, UNSEEN_SQL } from './acts';
 import { isOptional, STORED_KEYS } from './checked';
-import { INTEGRATION_FORMAT } from './integrationFiles';
 import { FORM } from './names';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
 import { INSTANCE_KEYS, RELEASES, shapeOf, VALIDATION } from './validate';
@@ -43,7 +42,7 @@ const listed = (key: string) => (shapeOf(key) as { list: unknown }).list;
 const SHAPES = once({
   closed: RECORD_PARTS, needed: STORED_KEYS.filter((k) => !isOptional(k)), design: INSTANCE_KEYS,
   tables: Object.fromEntries(Object.entries(TABLES).map(([k, { table, form }]) => [k, { table, form }])),
-  parts: Object.fromEntries([...new Set([...STORED_KEYS, ...Object.keys(TABLES)])].filter((k) => k !== 'baselines').map((k) => [k, shapeOf(k)])),
+  parts: Object.fromEntries([...new Set([...STORED_KEYS, ...Object.keys(TABLES)])].filter((k) => k !== 'baselines' && k !== 'symbolLists').map((k) => [k, shapeOf(k)])),
   integration: { target: listed('targets'), signalBinding: listed('signalBindings'), configuration: listed('configurations') },
   validation: VALIDATION, releases: RELEASES,
 });
@@ -54,8 +53,10 @@ const REFERENCE = STEPS.join('\n').replaceAll(SCHEMA, 'icd_expected');
 const PART_READS = `case x.kind when 'value' then known -> 'parts' -> x.name is null and icd_governed.sound(x.value) or icd_governed.readable(x.value, known -> 'parts' -> x.name)
           else x.kind is not distinct from known -> 'tables' -> x.name ->> 'form' end`;
 const ROW_READS = `icd_governed.readable(case t.form when 'map' then json_build_object(x.record, x.data) when 'revised' then json_build_array(json_build_object('id', x.data -> 'of', 'revisions', json_build_array(x.data -> 'revision'))) else json_build_array(x.data) end, known -> 'parts' -> t.key)`;
+/** The format of integration data that form 1 of the protection takes. A database keeps that SQL, so this is not the newest one. */
+const PROTECTED_INTEGRATION_FORMAT = 2;
 const INTEGRATION_READS = `case x.kind
-        when 'format' then coalesce(x.data ->> 'format' ~ '^[1-9][0-9]{0,8}$' and json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::integer <= ${INTEGRATION_FORMAT} and icd_governed.sound(x.data), false)
+        when 'format' then coalesce(x.data ->> 'format' ~ '^[1-9][0-9]{0,8}$' and json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::integer <= ${PROTECTED_INTEGRATION_FORMAT} and icd_governed.sound(x.data), false)
         else known -> 'integration' -> x.kind is null and icd_governed.sound(x.data) or x.data ->> 'id' is not distinct from x.id and icd_governed.readable(x.data, known -> 'integration' -> x.kind) end`;
 /**
  * How a script for an administrator begins. Whoever made the tables may have left something in the database that runs as soon as an

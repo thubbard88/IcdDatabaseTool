@@ -155,6 +155,7 @@ const COLLECTIONS: Record<string, Check> = {
     point: oneOf('variable', 'wire'), via: str, sample: either({ text: 'update' }, any, obj({ rateHz: num })), alternates: list(str),
   }), subject, either({ has: 'discreteId' }, any, pathFits))),
   configurations: list(obj({ id: idOf('CFG'), name: str, default: key, lrus: record(key) }, { observers: list(key) })),
+  symbolLists: list(obj({ id: idOf('TGT'), file: key, read: str, symbols: list(obj({ name: key }, { type: str, access: oneOf('read', 'write', 'both') })) })),
   integrationNewer: num,
   approvalRecords: list(approval),
   removedIds: record(str),

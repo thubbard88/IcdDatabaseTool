@@ -1,4 +1,5 @@
-import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
+import type { Configuration, Project, SignalBinding, SymbolList, Target } from '../../model/types';
+import { localDay } from '../day';
 import { same } from '../diff';
 import { list, plural } from '../routing';
 import { HOW } from './endpoints';
@@ -6,9 +7,9 @@ import { allTargets, INTEGRATION_KEYS, type IntegrationKey } from './data';
 
 /* Integration data in words: the names of its records, and what of it is not saved. */
 
-export const KIND_WORD: Record<IntegrationKey, string> = { signalBindings: 'Signal binding', targets: 'Software endpoint', configurations: 'Configuration' };
+export const KIND_WORD: Record<IntegrationKey, string> = { signalBindings: 'Signal binding', targets: 'Software endpoint', configurations: 'Configuration', symbolLists: 'List of names' };
 
-type Rec = SignalBinding | Target | Configuration;
+type Rec = SignalBinding | Target | Configuration | SymbolList;
 const lruName = (p: Project, id: string) => {
   // Named, as screens have it, an LRU has its name in id; as stored, its ID.
   const d = p.devices.find((x) => (x.uid ?? x.id) === id) as { id: string; name?: string } | undefined;
@@ -23,6 +24,8 @@ export function recordName(projects: Project[], key: IntegrationKey, id: string)
   for (const p of projects) {
     const x = key === 'targets' ? allTargets(p).find((t) => t.id === id) : p[key]?.find((r) => r.id === id);
     if (!x) continue;
+    // The ID of a list of names is that of its endpoint.
+    if (key === 'symbolLists') return targetName(p, id);
     if (key !== 'signalBindings') return (x as Target | Configuration).name ?? id;
     const b = x as SignalBinding;
     return [lruName(p, b.device), b.discreteId === undefined ? p.signals.find((s) => s.id === b.signalId)?.name ?? b.signalId : p.discreteLinks.flatMap((l) => l.discretes).find((x) => x.id === b.discreteId)?.name ?? b.discreteId, targetName(p, b.target)].join(' · ');
@@ -30,10 +33,12 @@ export function recordName(projects: Project[], key: IntegrationKey, id: string)
   return id;
 }
 
-const FIELD: Record<string, string> = { device: 'LRU', signalId: 'signal', subscriptionId: 'source', frameId: 'frame', port: 'port', unassigned: 'not assigned to a path', discreteId: 'discrete', rateHz: 'rate', point: 'recorded from', via: 'path on the bus', lrus: 'LRUs', target: 'endpoint', names: 'how it runs', default: 'all other LRUs' };
+const FIELD: Record<string, string> = { device: 'LRU', signalId: 'signal', subscriptionId: 'source', frameId: 'frame', port: 'port', unassigned: 'not assigned to a path', discreteId: 'discrete', rateHz: 'rate', point: 'recorded from', via: 'path on the bus', lrus: 'LRUs', target: 'endpoint', file: 'file', read: 'read', symbols: 'names', names: 'how it runs', default: 'all other LRUs' };
 
 function value(p: Project, field: string, v: unknown): string {
   if (v === undefined) return 'none';
+  if (field === 'symbols') return plural((v as unknown[]).length, 'name');
+  if (field === 'read') return localDay(v as string);
   if (field === 'device') return lruName(p, v as string);
   if (field === 'signalId') return p.signals.find((s) => s.id === v)?.name ?? String(v);
   if (field === 'target' || field === 'default') return runs(p, v as string);
@@ -63,11 +68,11 @@ function side(p: Project, x: object | undefined, fields: string[]): string | und
   return fields.map((f) => `${FIELD[f] ?? f}: ${value(p, f, (x as Record<string, unknown>)[f])}`).join(', ');
 }
 /** What the name of a record says already. */
-const IN_NAME: Record<IntegrationKey, string[]> = { signalBindings: ['id', 'device', 'signalId', 'discreteId', 'target'], targets: ['id'], configurations: ['id'] };
+const IN_NAME: Record<IntegrationKey, string[]> = { signalBindings: ['id', 'device', 'signalId', 'discreteId', 'target'], targets: ['id'], configurations: ['id'], symbolLists: ['id'] };
 
 /** What of the integration data differs from what is saved, record by record. */
 export function unsavedIntegration(saved: Project, working: Project): Unsaved[] {
-  return (['signalBindings', 'targets', 'configurations'] satisfies IntegrationKey[]).flatMap((key) => {
+  return (['signalBindings', 'targets', 'configurations', 'symbolLists'] satisfies IntegrationKey[]).flatMap((key) => {
     if (saved[key] === working[key]) return [];
     const was = new Map<string, Rec>((saved[key] ?? []).map((x) => [x.id, x]));
     const now = new Map<string, Rec>((working[key] ?? []).map((x) => [x.id, x]));
@@ -81,11 +86,11 @@ export function unsavedIntegration(saved: Project, working: Project): Unsaved[] 
   });
 }
 
-const MANY: Record<IntegrationKey, string> = { signalBindings: 'signal binding', targets: 'software endpoint', configurations: 'configuration' };
+const MANY: Record<IntegrationKey, string> = { signalBindings: 'signal binding', targets: 'software endpoint', configurations: 'configuration', symbolLists: 'list of names' };
 /** "3 signal bindings and 1 configuration" */
 export function countedWords(unsaved: Unsaved[]): string {
   const counts = INTEGRATION_KEYS.map((k) => [k, unsaved.filter((x) => x.key === k).length] as const).sort(([a], [b]) => Object.keys(MANY).indexOf(a) - Object.keys(MANY).indexOf(b));
-  return list(counts.filter(([, n]) => n).map(([k, n]) => plural(n, MANY[k])));
+  return list(counts.filter(([, n]) => n).map(([k, n]) => k === 'symbolLists' ? plural(n, MANY[k], 'lists of names') : plural(n, MANY[k])));
 }
 /** "3 signal bindings and 1 configuration not saved" */
 export const unsavedWords = (unsaved: Unsaved[]): string => `${countedWords(unsaved)} not saved`;

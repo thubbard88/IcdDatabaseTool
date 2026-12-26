@@ -1,4 +1,4 @@
-import type { Configuration, Project, SignalBinding, SoftwareMapping, Target } from '../../model/types';
+import type { Configuration, Project, SignalBinding, SoftwareMapping, SymbolList, Target } from '../../model/types';
 import { checksum } from '../sha256';
 
 /**
@@ -7,7 +7,7 @@ import { checksum } from '../sha256';
  * approval or a baseline. lib/bindings/edit.ts is the only place that changes it.
  */
 
-export const INTEGRATION_KEYS = ['targets', 'signalBindings', 'configurations'] as const;
+export const INTEGRATION_KEYS = ['targets', 'signalBindings', 'configurations', 'symbolLists'] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
 export type Integration = Pick<Project, IntegrationKey>;
 
@@ -39,7 +39,7 @@ export function tidied<P extends Integration>(p: P): P {
 }
 
 /** Each list, empty where the project has none. */
-export const listsOf = (p: Integration): Required<Integration> => ({ targets: p.targets ?? [], signalBindings: p.signalBindings ?? [], configurations: p.configurations ?? [] });
+export const listsOf = (p: Integration): Required<Integration> => ({ targets: p.targets ?? [], signalBindings: p.signalBindings ?? [], configurations: p.configurations ?? [], symbolLists: p.symbolLists ?? [] });
 
 /** The bindings that are for a discrete: in place of the signal and the path, they name the discrete. */
 export const ofDiscretes = (p: Integration): SignalBinding[] => (p.signalBindings ?? []).filter((b) => b.discreteId !== undefined);
@@ -73,5 +73,7 @@ export const hasIntegration = (p: Integration & Pick<Project, 'integrationNewer'
 /** SHA-256 of the integration data as canonical JSON, whatever order its lists are in. */
 export function integrationChecksum(p: Integration): string {
   const lists = listsOf(p);
-  return checksum({ targets: byId<Target>(lists.targets), signalBindings: byId<SignalBinding>(lists.signalBindings), configurations: byId<Configuration>(lists.configurations) });
+  // The lists of names only where there is one, so that the checksum of all else is as it was.
+  const symbols = lists.symbolLists.length ? { symbolLists: byId<SymbolList>(lists.symbolLists) } : {};
+  return checksum({ targets: byId<Target>(lists.targets), signalBindings: byId<SignalBinding>(lists.signalBindings), configurations: byId<Configuration>(lists.configurations), ...symbols });
 }

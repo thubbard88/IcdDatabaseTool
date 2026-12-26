@@ -19,7 +19,7 @@ export function designAlone(p: Project): Project {
   const fields = new Map<PropertyKey, unknown>(Object.entries(p).filter(([k, v]) => v !== undefined && !(INTEGRATION_KEYS as readonly string[]).includes(k)));
   let own = recent.find((x) => x.fields.size === fields.size && [...fields].every(([k, v]) => x.fields.get(k) === v));
   if (!own) {
-    const { targets: _t, signalBindings: _b, configurations: _c, ...design } = p;
+    const { targets: _t, signalBindings: _b, configurations: _c, symbolLists: _s, ...design } = p;
     own = { fields, view: design.records ? design : { ...design, records: recordsBehind(p) } };
   }
   const at = recent.indexOf(own);
