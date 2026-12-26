@@ -179,11 +179,11 @@ describe('where each finding is mended', () => {
     expect(screen.getByRole('dialog', { name: 'Configurations' })).toBeTruthy();
   });
 
-  it('opens the targets for a retired one', () => {
+  it('opens the endpoint that is retired', () => {
     setup(mockup((p) => ({ ...p, targets: p.targets!.map((t) => (t.id === HIL ? { ...t, retired: true } : t)) })));
     choose();
     press('Resolve');
-    expect(screen.getByRole('button', { name: 'Manage targets' }).getAttribute('aria-expanded')).toBe('true');
+    expect(window.location.hash).toBe(`#/endpoints/${HIL}`);
   });
 
   it('leads to Routing for what is missing there', () => {

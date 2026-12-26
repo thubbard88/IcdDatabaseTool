@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo } from 'react';
 import { pathRows, type PathRow } from '../../lib/bindings/rows';
 import { isBinding, waitingNames } from '../../lib/bindings/waiting';
 import { Go } from '../../lib/router';
@@ -69,7 +69,6 @@ function Editor({ device, rows, view, what }: { device: string; rows: PathRow[];
   const { all, hidden, setHidden, setChosen, setToShow, status, statusAt, drafts, page, grid, said, inspector, picker } = useBindingEditing({
     device, rows, view, scoped: true, label: `Names in software of ${device}: ${what}`,
   });
-  const [targets, setTargets] = useState<'manage' | 'add'>();
   const { row, column, node } = inspector(rows);
   // One is in the box that it was typed in, and needs no line while that box is on the page.
   const held = [...drafts.held].filter(([place]) => { const x = boxOf(place); return x.device === device && rows.some((r) => r.key === x.row) && (x.row !== row?.key || x.col !== column.key); });
@@ -85,7 +84,7 @@ function Editor({ device, rows, view, what }: { device: string; rows: PathRow[];
         <div className="bd-bar">
           <Go to="software" param={device}>All of {device} on Signal bindings</Go>
           {status && <span ref={statusAt} tabIndex={-1} role="status" className="muted">{status}</span>}
-          <TargetBar columns={all} hidden={hidden} onHidden={setHidden} open={targets} onOpen={setTargets} />
+          <TargetBar columns={all} hidden={hidden} onHidden={setHidden} />
         </div>
         <NotApplied held={held} onGo={toDraft} onDiscard={(place) => drafts.hold(place)} />
         {picker}

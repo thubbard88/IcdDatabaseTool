@@ -24,14 +24,14 @@ describe('the one list of screens', () => {
       ['Aircraft', ['Installed LRUs', 'Connections', 'Discretes', 'Analog I/O', 'Topology']],
       ['Catalogue', ['Signals', 'Messages', 'Routing']],
       ['Analysis', ['End to end', 'Health', 'Checks', 'Timing']],
-      ['Software', ['Signal bindings', 'Requirements', 'Code']],
+      ['Software', ['Endpoints', 'Signal bindings', 'Requirements', 'Code']],
       ['Release', ['Changes', 'Baselines']],
     ]);
   });
 
   it('holds every screen once', () => {
-    expect(new Set(SCREENS.map((s) => s.id)).size).toBe(20);
-    expect(SCREENS).toHaveLength(20);
+    expect(new Set(SCREENS.map((s) => s.id)).size).toBe(21);
+    expect(SCREENS).toHaveLength(21);
   });
 
   it('gives the bar its groups, order and names', () => {

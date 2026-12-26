@@ -1,3 +1,4 @@
+import { addEndpoint } from './addEndpoint';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
@@ -93,11 +94,7 @@ describe.each([['FCC-A', 'receives'], ['ADAHRS-L', 'sends']])('%s %s Calibrated 
 
   it('keeps alternates of FTI apart, over save and reopen', () => {
     installedPage(start(), device);
-    act(() => { fireEvent.click(screen.getByRole('button', { name: '+ Add target' })); });
-    act(() => { fireEvent.change(screen.getByLabelText('Name of the new target'), { target: { value: 'FTI recorder' } }); });
-    act(() => { fireEvent.change(screen.getByLabelText('Its key'), { target: { value: 'fti' } }); });
-    act(() => { fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'observer' } }); });
-    act(() => { fireEvent.submit(screen.getByLabelText('Name of the new target').closest('form')!); });
+    addEndpoint('FTI recorder', 'fti', 'recorder');
     const column = store.project.targets!.find((t) => t.key === 'fti')!.id;
     type(cell(device, 'can', column), 'CAN_CAS');
     type(cell(device, 'a429', column), 'A429_CAS');

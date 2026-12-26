@@ -1,5 +1,6 @@
 import { FILES } from './files';
 import { PROTECTION } from './governed';
+import { allTargets } from './bindings/data';
 import type { ScreenId } from './checks';
 import { screenLabel } from './screens';
 import { frameName } from './frames';
@@ -69,7 +70,7 @@ export function selectSignal(t: Target | undefined): void {
 }
 
 /** Screens that are a list while their address names no record, and what the list is called. */
-export const LISTS: Partial<Record<ScreenId, string>> = { signals: 'Signal catalogue', devices: 'Installed LRUs' };
+export const LISTS: Partial<Record<ScreenId, string>> = { signals: 'Signal catalogue', devices: 'Installed LRUs', endpoints: 'Endpoints' };
 
 export interface Crumb {
   label: string;
@@ -86,6 +87,7 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
   const orGone = (name: string | undefined, id: string) => name ?? `${id}, not in the project`;
   const guide = guideAt(r);
   if (guide) out.push({ label: guide.rules.doing });
+  else if (r.screen === 'endpoints' && r.param !== undefined) out.push({ label: allTargets(p).find((x) => x.id === r.param)?.name ?? orGone(undefined, r.param) });
   else if (r.param === FILES) out.push({ label: 'Import and export' });
   else if (r.param === PROTECTION) out.push({ label: 'Protection' });
   else if (r.param !== undefined) {

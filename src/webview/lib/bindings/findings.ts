@@ -6,7 +6,7 @@ import type { Code, Diagnostic, Level } from './resolve';
 /** What the page says of the resolver's diagnostics, and where each of them is mended. */
 
 /**
- * Where a person mends what is found: in a cell of the grid, under Edit configurations, under Manage targets, in
+ * Where a person mends what is found: in a cell of the grid, under Edit configurations, on the page Endpoints, in
  * Routing, or in Set aside below the grid. Every code has a place.
  */
 export type Where = 'cell' | 'configuration' | 'target' | 'routing' | 'aside';

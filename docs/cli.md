@@ -144,7 +144,7 @@ icd-workbench names resolve --catalogue <file> --channels <file>
 
 `names export` writes the catalogue of one recorder: `format` `icd-workbench-names`, `formatVersion` 1, the `target`, and `names` by signal binding ID, each with `primary`, `alternates`, `lru`, `signal`, `unit`, `type` and `optional`, and with the path that the names are for: `bus`, `frame`, and at a receiver `subscription` and `port`. A name that is not assigned to a path is left out, since what its channel is cannot be told. The command says how many, with `--json` in `unassigned`. The unit is that of the binding, or of the ICD where the binding states none. `sha256` is that of the file without it, as compact JSON with the members in this order: `format`, `formatVersion`, `target`, `names`. It is the identity of the catalogue: record it with each result, and keep the file to repeat one. There is no date and no revision number.
 
-`names resolve` looks up each name of a catalogue among the channels of a recording, as **Test against a channel list** does under **Manage targets**. It takes no data folder. The channel list is a text file with one name on each line, or CSV with a name and, if wanted, a unit and a type; a first row with a column `name` is the heading.
+`names resolve` looks up each name of a catalogue among the channels of a recording, as **Test against a channel list** does under **Names of channels…** on the page of the recorder, in **Software › Endpoints**. It takes no data folder. The channel list is a text file with one name on each line, or CSV with a name and, if wanted, a unit and a type; a first row with a column `name` is the heading.
 
 | `status` | Meaning |
 |---|---|

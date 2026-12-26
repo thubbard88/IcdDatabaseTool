@@ -38,6 +38,7 @@ import { Messages } from './screens/Messages';
 import { Routing } from './screens/Routing';
 import { Signals } from './screens/Signals';
 import { Software } from './screens/Software';
+import { Endpoints } from './screens/Endpoints';
 import { EndToEnd } from './screens/EndToEnd';
 import { Timing } from './screens/Timing';
 import { Topology } from './screens/Topology';
@@ -55,7 +56,7 @@ export interface ScreenProps {
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
   philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Connections, discretes: Io, analog: Io,
   connectors: Connections, descriptions: Descriptions, topology: Topology, routing: Routing, endtoend: EndToEnd, timing: Timing, software: Software,
-  code: Code, health: Health, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
+  endpoints: Endpoints,  code: Code, health: Health, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
 };
 
 /** The address with the names that devices and buses have now, as it may hold an earlier one, or an ID. The same object until either changes. */

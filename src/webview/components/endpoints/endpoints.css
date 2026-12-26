@@ -1,0 +1,19 @@
+/* Software endpoints: the list, the form that adds them, and the Details of one. */
+.ep-add { margin: 12px 0; padding: 14px; border: 1px solid var(--accent); border-radius: 4px; font-size: 13px; }
+.ep-add p { margin: 0; }
+.ep-add h3 { margin: 0; }
+.ep-add input, .ep-add select { min-height: 32px; box-sizing: border-box; max-width: 100%; }
+.ep-add .t input { width: 100%; min-width: 8em; }
+.ep-add .t select { min-width: 12em; }
+.ep-add > fieldset > * { margin-bottom: 12px; }
+.ep-own { align-items: flex-end; }
+.ep-own .field { flex: 1 1 240px; max-width: 360px; }
+.ep-add .ep-note { font-size: 12px; margin-top: 4px; max-width: 28em; }
+.ep-find { min-height: 32px; box-sizing: border-box; width: min(240px, 100%); }
+.ep-list tr.retired td, .ep-list tr.retired th { color: var(--muted); }
+.ep-list .badge { margin-top: 4px; white-space: nowrap; }
+.ep-list .order { white-space: nowrap; }
+.ep-fields .field { flex: 1 1 200px; max-width: 320px; min-width: 0; }
+.ep-fields input { width: 100%; min-height: 32px; box-sizing: border-box; }
+.ep-kicker { display: flex; gap: 8px; align-items: center; margin: 0; }
+.ep-foot { font-size: 12px; }
