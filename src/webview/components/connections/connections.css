@@ -10,6 +10,9 @@
 .bus-pick { display: flex; flex-direction: column; gap: 2px; text-align: left; width: 100%; background: none; border: 0; border-left: 3px solid transparent; color: var(--text); padding: 4px 8px; }
 .bus-pick[aria-pressed='true'] { border-left-color: var(--accent); background: var(--selected); }
 .bus-pick b { font-weight: 600; }
+.bus-pick { scroll-margin-top: 130px; }
+.t .bus-under > td { padding: 14px 0 24px 14px; border-left: 3px solid var(--accent); }
+.bus-under > td > * + * { margin-top: 16px; }
 .connect-parts { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--line); }
 .connect-parts a { padding: 6px 2px; border-bottom: 2px solid transparent; }
 .connect-parts a[aria-current] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
