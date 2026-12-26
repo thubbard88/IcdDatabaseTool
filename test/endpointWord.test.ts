@@ -28,7 +28,7 @@ function texts(file: string): string[] {
 
 describe('the word for a software endpoint (#373)', () => {
   it('is in no text that a user reads as "target"', () => {
-    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && !OTHER.some((o) => f.startsWith(o)));
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.tsx?$/.test(f) && !OTHER.some((o) => f.startsWith(o)));
     expect(files.length).toBeGreaterThan(200);
     const found = files.flatMap((f) => texts(join('src', f)).filter((t) => /\btargets?\b/i.test(t.replace(NAMES, ''))).map((t) => `${f}: ${t.trim()}`));
     expect(found).toEqual([]);
