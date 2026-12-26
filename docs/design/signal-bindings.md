@@ -392,7 +392,7 @@ It takes the place of **Software** in the group Software, under the old address,
 |---|---|
 | Head | Configuration selector, **Manage endpoints** (the list on Software › Endpoints, issue #373), **+ Add endpoint…**, **Import / export**, **Check connections** |
 | Filters | LRU, bus, Sends or Receives, target, search over signals, IDs, names and requirements of all LRUs (#267), **Unbound only**, **Not assigned only** |
-| Grid | One LRU. A row for each path: signal with port, bus and frame under it, role, for a received value "from ADC-L", then a column for each target. **Group by signal** puts the paths of one signal together, and is on at first. The head of a group is no row and takes no name. Signal and role stay while the rest scrolls. Each column head counts what is open: "1 unbound" |
+| Grid | One LRU. A row for each path: signal with port, bus and frame under it, role, for a received value "from ADC-L", then a column for each target. **Group by signal** puts the paths of one signal together, and is on at first. The head of a group is no row and takes no name. Signal and role stay while the rest scrolls. Each column head counts what is open: "1 unbound". Where signals that are sent on several paths make that more than the signals to name, it says both: "14 unbound, 8 to name" |
 | Inspector | The selected cell: target, name, type, unit, ICD unit, a worked conversion, requirement, the path (port, bus, frame or label, bits, rate, encoding), links to the route and layout, who changed it last |
 | Preview | The selected path in the chosen configuration: publisher, bus and frame, receivers, each with what it runs as. A switch to the other paths of the signal, which selects their row. Observers as branches |
 | Result line | Ready, or the first reason why not, with **Resolve** to the cell, and "2 of 5" to step through the rest |
@@ -457,6 +457,9 @@ The page of every installed LRU has the panel **Software variables** under its m
 - A name on one path of a signal that is sent is offered for the other with one button. It is not offered for a receiver, or for a recorder, which has one channel for each name.
 - A change of a cell that stands for several paths is one edit for all of them.
 - "—" says that the configurations that use the endpoint do not run this LRU as it. A name can be typed there all the same. An endpoint that no configuration uses takes names at every LRU.
+- Each count is said once beside the table. With one or two endpoints a line above it says what is open, and the head of a column has a count only where nothing is. With three or four the heads have the counts, and one line leads to what is open in each.
+- A name that is on no path is one line in its cell. **Assign…** opens the paths that it could be for.
+- Entering a name works out only the LRU of the page again. The paths of the design are kept while only names beside the ICD change (`lib/bindings/designAlone.ts`), and the number for the whole aircraft follows a moment later.
 - The head of an endpoint, and its row in **Status**, open the page of that endpoint with the group of this LRU open.
 
 ### The page of one endpoint
@@ -574,7 +577,7 @@ A preview lists what would be written before anything changes, with a tick for e
 
 **One name for both buses of a signal that is sent** is a choice of the pattern. `{bus}` and `{port}` are then left out, with the `_`, `.` or `-` before them, and where one path has a name already, the others get it, with its type, unit and conversion. It is off at an LRU that only receives: two paths that are received cannot write one variable. A pasted column and another endpoint may give the paths of one sent signal the same name without the choice. Where a word such as `{from}` tells refused names apart, a button adds it to the pattern.
 
-One Apply, one Undo. The first 100 rows of a long preview are drawn, and after them those that are refused or take the place of a name, with a button for the rest; all of them are written. A column copied from a spreadsheet can also be pasted onto the cells of the grid: it goes down from the chosen cell as one edit. Tab goes down the column to the next cell without a name.
+One Apply, one Undo. The first 100 rows of a long preview are drawn, and after them those that are refused or take the place of a name, with a button for the rest; all of them are written. Names that were typed or pasted here are kept nowhere until they are applied, so closing the form, taking the names from elsewhere, choosing another endpoint and leaving the page ask first. A column copied from a spreadsheet can also be pasted onto the cells of the grid: it goes down from the chosen cell as one edit. Tab goes down the column to the next cell without a name.
 
 ### Requirement IDs and texts
 

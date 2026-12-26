@@ -27,6 +27,9 @@ export function notHere(p: Project, target: string, device: string): string | un
   return at === 'runs' || at === 'unused' ? undefined : `${device} ${NOT_HERE[at]}`;
 }
 
+/** A long name goes on to the next line after a dot or an underscore, and within a word only where that is not enough. */
+const Breaks = ({ of }: { of: string }) => of.split(/(?<=[._])/).map((x, i) => <Fragment key={i}>{i > 0 && <wbr />}{x}</Fragment>);
+
 /** Names that are on no path: which they are, and on demand the paths that each could be for. */
 function Waits({ project, waiting, onAct }: { project: Project; waiting: Waiting[]; onAct: ActOnNames }) {
   const [open, setOpen] = useState(false);
@@ -121,7 +124,7 @@ export function VariableCell({ of, edit }: { of: TableCell; edit: VariableEditin
     <>
       <Editing>
         <button type="button" className="ep-name ep-has" onClick={() => start(field.key)} {...typing}>
-          <span className={'bd-state ' + cell.state} aria-hidden="true">{ICONS[cell.state]}</span> <span className="mono ep-path">{cell.path}</span><span className="sr-only">, {column.name} for {what}</span>
+          <span className={'bd-state ' + cell.state} aria-hidden="true">{ICONS[cell.state]}</span> <span className="mono ep-path"><Breaks of={cell.path} /></span><span className="sr-only">, {column.name} for {what}</span>
         </button>
         {facts.length > 0 && <span className="bd-detail">{facts.map((x, i) => <Fragment key={i}>{i > 0 && ' · '}{x}</Fragment>)}</span>}
       </Editing>

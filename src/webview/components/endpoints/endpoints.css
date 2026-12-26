@@ -20,7 +20,7 @@
   .ep-menu li label { grid-template-columns: auto minmax(0, 1fr); }
   .ep-menu li label > :nth-child(n + 3) { grid-column: 2; }
 }
-.ep-has { display: flex; gap: 4px; }
+.ep-name.ep-has { display: flex; gap: 4px; }
 .ep-has > .ep-path { min-width: 0; }
 /* Always there, so that what comes is announced, and without a gap while there is nothing. */
 .ep-live:empty { position: absolute; }
