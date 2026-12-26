@@ -143,7 +143,7 @@ export function Changes({ param }: ScreenProps) {
   return (
     <Page>
       <PageHead
-        title={n ? `Review ${n} changed ${n === 1 ? 'item' : 'items'}` : 'No pending changes'}
+        title={n ? `Review ${n} changed ${n === 1 ? 'item' : 'items'}${total === n ? '' : `, with ${plural(total, 'change')}`}` : 'No pending changes'}
         lede="Everything that differs from the last commit, worked out from the data. Every commit needs a message and records exactly what it changed."
       />
       <div role="status" aria-live="polite" className="muted" style={{ minHeight: notice ? undefined : 0 }}>{notice}</div>

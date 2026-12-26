@@ -189,6 +189,12 @@ describe('Changes screen', () => {
   const message = (text: string) => fireEvent.change(screen.getByLabelText(/Change message/), { target: { value: text } });
   const author = () => fireEvent.change(screen.getByLabelText(/Author/), { target: { value: 'me' } });
 
+  it('counts items and changes apart, and the button counts what the heading does (#381)', () => {
+    setup(editSignal(clean(), CAS, { desc: 'Another', unit: 'm/s' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Review 1 changed item, with 2 changes');
+    expect(screen.getByRole('button', { name: 'Commit 2 changes' })).toBeTruthy();
+  });
+
   it('needs a message and an author', () => {
     setup();
     message('  ');
