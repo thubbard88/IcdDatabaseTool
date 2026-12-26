@@ -216,7 +216,7 @@ function Stored({ view, project, device }: Props) {
                           </td>
                           <td role="cell" data-label={`For ${name} it is`} id={why}>
                             {row.unused ? <span className="muted">Not used here: {name} is not on {row.bus}</span> : <>
-                            <span className={`badge${row.reasons.length ? ' warn' : row.subscribed ? ' ok' : ''}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
+                            <span className={`badge${!row.subscribed ? '' : row.reasons.length ? ' warn' : ' ok'}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
                             {reader && <span className={chosen && reader !== chosen ? 'warn' : 'muted'}> for {chosen && reader !== chosen ? 'another need, ' : ''}{reader.name}</span>}
                             {row.wire?.same && <div className="muted">Same on the wire as {row.wire.input.name} expects</div>}
                             {row.wire?.accepted && differs(row.wire) && <div><span className="warn">Not as {row.wire.input.name} expects</span><WireTable wire={row.wire} what={label} back={{ label: `${name} › Receives`, row: row.key }} /></div>}

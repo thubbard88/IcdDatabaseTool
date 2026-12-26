@@ -63,6 +63,7 @@ describe('the count of unavailable paths', () => {
     act(() => { fireEvent.click(within(tile()).getByRole('button', { name: 'Show unavailable paths' })); });
     expect(screen.getByRole('button', { name: 'Unavailable · 3' }).getAttribute('aria-pressed')).toBe('true');
     expect(within(screen.getByRole('table', { name: 'Messages for FCC-A' })).getAllByRole('checkbox')).toHaveLength(3);
+    expect(screen.getAllByText('Unavailable', { selector: '.badge' }).map((x) => x.className)).toEqual(['badge', 'badge', 'badge']);
     expect(document.body.textContent).not.toContain('are not listed');
   });
   it('is amber, and says so in words, when a subscribed path is one of them', () => {
@@ -70,6 +71,7 @@ describe('the count of unavailable paths', () => {
     openLru(opened({ ...p, signals: p.signals.map((s) => (s.name === '[Mach]' ? { ...s, resolution: '0' } : s)) }));
     expect(tile().textContent).toMatch(/of them (is|are) subscribed/);
     expect(tile().className).toBe('rcv-tile rcv-open');
+    expect(document.querySelectorAll('.badge.warn').length).toBeGreaterThan(0);
   });
 });
 

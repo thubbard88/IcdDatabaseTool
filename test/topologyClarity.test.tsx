@@ -53,6 +53,17 @@ describe('the compact drawing beside the Properties panel', () => {
     expect(at(500).rows.some((r) => r.titled)).toBe(false);
   });
 
+  it('gives a subsystem name the width it needs in two lines, where the lines leave room', () => {
+    const named = { ...long, subsystems: [{ id: 's', name: 'Flight management and autopilot' }], devices: long.devices.map((d) => ({ ...d, subsystemId: 's' })) };
+    const width = (room: number) => laneDrawing(named, partOf(named, flowsOf(named), {}, new Set()), [], room);
+    const g = width(664);
+    expect(g.rows.some((r) => r.titled)).toBe(false);
+    // "Flight management" at 12 pixels.
+    expect(g.heads[0].w).toBeGreaterThanOrEqual(120);
+    expect(g.w).toBeLessThanOrEqual(664);
+    expect(width(500).heads[0].w).toBe(110);
+  });
+
   it('says a subsystem name in full, also to the mouse', () => {
     const named = { ...long, subsystems: [{ id: 's', name: 'Flight management and autopilot' }], devices: long.devices.map((d) => ({ ...d, subsystemId: 's' })) };
     open(named, 'topology', undefined, { show: 'drawing' });

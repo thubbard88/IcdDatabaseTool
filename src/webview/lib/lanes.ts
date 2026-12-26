@@ -140,6 +140,10 @@ export const LEAST_APART = 14;
 const BESIDE = 7;
 const kindOf = (b: Bus) => `${b.protocol}${b.draft ? ', provisional' : ''}`;
 const textWidth = (chars: number, px: number) => Math.ceil(chars * px * 0.6);
+/** The widest that a box gets for the name of its group. */
+const MOST_HEAD = 170;
+/** How wide a text is when it is broken at the best of its blanks. */
+const inTwoLines = (text: string, px: number) => Math.min(textWidth(text.length, px), ...[...text.matchAll(/ /g)].map((m) => textWidth(Math.max(m.index, text.length - m.index - 1), px)));
 
 export function pairsOf(flows: Flow[], devices: ReadonlySet<string>): Pair[] {
   const out = new Map<string, Pair>();
@@ -305,7 +309,10 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
   // With less room, as beside the Properties panel, the lines stand closer before a box loses what it is.
   const free = freeAt(GOOD_STEP) >= useful || freeAt(LEAST_STEP) < useful ? freeAt(GOOD_STEP) : useful;
   const titled = tall || free >= useful;
-  const cardW = Math.max(names + 28, 110, titled ? free : 0);
+  const least = Math.max(names + 28, 110, titled ? free : 0);
+  // The names of the groups in two lines, where the lines between the boxes leave room for that.
+  const headed = Math.min(MOST_HEAD, Math.max(least, ...columns.flat().map((x) => inTwoLines(x.name, 12))));
+  const cardW = Math.max(least, (width - 2 * PAD - sides * (headed + EDGE)) / Math.max(1, count) >= LEAST_STEP ? headed : 0);
 
   const between = width - 2 * PAD - sides * (cardW + EDGE);
   const step = Math.max(LEAST_STEP, Math.min(MOST_STEP, between / Math.max(1, count)));
