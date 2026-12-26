@@ -94,6 +94,9 @@ export interface Wire { device: string; y: number; from: number; to: number }
 export interface Pair { from: string; to: string; flows: Flow[] }
 export interface PairLane extends Pair { x: number; top: number; bottom: number; ends: [Joint, Joint] }
 
+/** The lines of one kind of bus, which stand together. `at` is where its word is centred, `level` 1 where it has to stand over its neighbour's. */
+export interface KindRun { kind: string; color: string; from: number; to: number; y: number; at: number; level: 0 | 1 }
+
 /** Around redundant LRUs that stand below each other. */
 export interface Frame { group: string; x: number; y: number; w: number; h: number }
 
@@ -102,6 +105,8 @@ export interface LaneGeometry {
   frames: Frame[];
   heads: Head[];
   lanes: Lane[];
+  /** Where the names stand so close that each cannot say its kind, the kind is said once over its lines. */
+  kinds: KindRun[];
   joints: Joint[];
   wires: Wire[];
   pairs: PairLane[];
@@ -124,6 +129,10 @@ const GOOD_STEP = 28;
 const TITLE = 110;
 const FLAT_STEP = 132;
 const MOST_STEP = 190;
+/** Closer than this, a slanted name with its kind lies over the next one. */
+const CROWDED = 24;
+/** Room between the names and the lines for the kinds, in two levels. */
+const KINDS = 30;
 /** Boxes and heads stand on a grid, that of the right side half a step lower, so that level lines from both sides never lie on each other. */
 const ROW = { small: { h: 26, pitch: 30, head: 30, lower: 15 }, tall: { h: 46, pitch: 56, head: 28, lower: 14 } };
 export const LEAST_APART = 14;
@@ -291,15 +300,21 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
   const right = columns[1].length > 0;
   const sides = right ? 2 : 1;
   // The names always have room. What a box is comes second to the lines between them.
-  const free = Math.min(wanted + 20, 240, (width - 2 * PAD - count * GOOD_STEP) / sides - EDGE);
-  const titled = tall || free >= Math.min(wanted + 20, names + TITLE);
+  const freeAt = (apart: number) => Math.min(wanted + 20, 240, (width - 2 * PAD - count * apart) / sides - EDGE);
+  const useful = Math.min(wanted + 20, names + TITLE);
+  // With less room, as beside the Properties panel, the lines stand closer before a box loses what it is.
+  const free = freeAt(GOOD_STEP) >= useful || freeAt(LEAST_STEP) < useful ? freeAt(GOOD_STEP) : useful;
+  const titled = tall || free >= useful;
   const cardW = Math.max(names + 28, 110, titled ? free : 0);
 
   const between = width - 2 * PAD - sides * (cardW + EDGE);
   const step = Math.max(LEAST_STEP, Math.min(MOST_STEP, between / Math.max(1, count)));
   const slant = step < FLAT_STEP;
-  const longest = Math.max(0, ...buses.map((b) => textWidth(b.name.length, 12.5) + 10 + textWidth(kindOf(b).length, 11)), ...(open.length ? [110] : []));
-  const top = PAD + (!count ? 0 : slant ? Math.ceil(longest * Math.sin((SLANT * Math.PI) / 180)) + 14 : 44);
+  const crowded = step < CROWDED && buses.length > 0;
+  /** What a name says beside itself. */
+  const said = (b: Bus) => (!crowded ? kindOf(b) : b.draft ? 'provisional' : '');
+  const longest = Math.max(0, ...buses.map((b) => textWidth(b.name.length, 12.5) + 10 + textWidth(said(b).length, 11)), ...(open.length ? [110] : []));
+  const top = PAD + (!count ? 0 : slant ? Math.ceil(longest * Math.sin((SLANT * Math.PI) / 180)) + 14 + (crowded ? KINDS : 0) : 44);
   const start = PAD + cardW + EDGE + step / 2;
   // Two or three lines stand in the middle, not at the left.
   const slack = Math.max(0, between - step * count) / 2;
@@ -343,6 +358,22 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
     joints.push(...own);
     return { bus: b.name, kind: kindOf(b), color: colours.get(b.protocol)!, draft: !!b.draft, x, top, bottom: Math.max(...own.map((j) => j.y)) };
   });
+  const kinds: KindRun[] = [];
+  if (crowded) {
+    const ends = [-Infinity, -Infinity];
+    for (let i = 0, j = 0; i < order.length; i = j) {
+      const kind = order[i].protocol;
+      while (j < order.length && order[j].protocol === kind) j++;
+      const [from, to] = [lanes[i].x - 6, lanes[j - 1].x + 6];
+      const half = textWidth(kind.length, 11) / 2 + 3;
+      const middle = Math.max(half, (from + to) / 2);
+      // The lower level if it is free there, else the one that ends first, and no further left than that.
+      const level = middle - half >= ends[0] || ends[0] <= ends[1] ? 0 : 1;
+      const at = Math.max(middle, ends[level] + half);
+      ends[level] = at + half;
+      kinds.push({ kind, color: lanes[i].color, from, to, y: top - 6, at, level });
+    }
+  }
   const pairs = open.map((pair, i): PairLane => {
     const x = laneX(order.length + i);
     const end = (id: string, sends: boolean): Joint => ({ device: id, bus: '', x, y: middle(id) + BESIDE, sends, receives: !sends, side: rowOf.get(id)!.side });
@@ -353,7 +384,7 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
     const at = joints.filter((j) => j.device === r.id).map((j) => j.x);
     return at.length ? [{ device: r.id, y: r.y + r.h / 2, from: r.side === 'left' ? r.x + r.w : r.x, to: r.side === 'left' ? Math.max(...at) : Math.min(...at) }] : [];
   });
-  return { rows, frames, heads, lanes, joints, wires, pairs, slant, top, w: right ? rightX + cardW + PAD : Math.max(rightX, laneX(count)), h: h + PAD };
+  return { rows, frames, heads, lanes, kinds, joints, wires, pairs, slant, top, w: right ? rightX + cardW + PAD : Math.max(rightX, laneX(count)), h: h + PAD };
 }
 
 /** The buses in words, for a screen reader, with all LRUs on them. */

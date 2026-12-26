@@ -1,4 +1,5 @@
 import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { beginBus } from '../../lib/addBusSession';
 import { kindColours } from '../../lib/busKinds';
 import { kindWords, missingWords, overviewOf, pairId, sentWords, type Group, type Missing, type Overview as Seen, type Pair, type Way } from '../../lib/overview';
 import { BOX_W, NAME_LINE, overviewDrawing, PAD, TEXT_LINE, type Drawing, type Line } from '../../lib/overviewDrawing';
@@ -10,6 +11,7 @@ import { calledWithSource } from '../../lib/sources';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import type { Bus, Message, Project } from '../../model/types';
+import { Editing } from '../readOnly/Editing';
 import { Level, Page, PageHead, Panel } from '../ui';
 import './overview.css';
 
@@ -26,7 +28,7 @@ type Choice = { group: string } | { pair: string } | undefined;
 
 /** The whole aircraft on one screen: a box for each subsystem, a line for each two that exchange messages. `onOpen` draws the LRUs of one. */
 export function Overview({ onOpen }: { onOpen: (subsystemId: string) => void }) {
-  const { project } = useProject();
+  const { project, opening, source } = useProject();
   const o = useMemo(() => overviewOf(project), [project]);
   const [view, setView] = useView<{ chosen?: Choice }>('topology/overview', {});
   const [room, setRoom] = useState(0);
@@ -55,7 +57,8 @@ export function Overview({ onOpen }: { onOpen: (subsystemId: string) => void }) 
 
   return (
     <Page>
-      <PageHead title="LRU connectivity" lede={LEDE}>
+      <PageHead title="Topology" lede={LEDE}>
+        <Editing><button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology' })}>Add bus</button></Editing>
         <Go to="topology" target={{ show: 'drawing' }} className="btn">Every LRU and bus</Go>
       </PageHead>
       <div ref={measure} className={`ov${beside ? '' : ' narrow'}`} onKeyDown={escape}>

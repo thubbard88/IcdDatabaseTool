@@ -707,7 +707,7 @@ Version 2. One row is one path. Which transmission a receiver takes, and at whic
 ## What a spreadsheet does not hold
 
 - Definitions of bus types, connector types and sampling methods that the project made itself. A file may use those the project it is read into has.
-- Places on the connectivity diagram, colours, and how a layout is drawn. A message definition that several LRUs send does come with its drawing and colours.
+- Places on Topology, colours, and how a layout is drawn. A message definition that several LRUs send does come with its drawing and colours.
 - What generated requirement IDs call an LRU or a bus.
 - A layout from an earlier version that belongs to no frame.
 - What a unit needs by its own description (slowest rate, time-out, enough resolution), the ID that it is strapped to, and why the ports of released hardware were changed. A project that has them keeps them.

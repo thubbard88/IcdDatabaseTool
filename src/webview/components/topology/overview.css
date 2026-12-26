@@ -27,8 +27,8 @@
 .ov-box .port.faint { color: var(--muted) !important; }
 .ov-tip { position: absolute; transform: translate(-50%, -50%); padding: 3px 8px; border: 1px solid var(--edge); border-radius: 4px; background: var(--ground); color: var(--text); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .ov-side { overflow-y: auto; font-size: 13px; display: flex; flex-direction: column; gap: 10px; }
-/* Below the drawing, what is chosen stays in sight at the bottom of the window. */
-.ov.narrow .ov-side.chosen { position: sticky; bottom: 0; max-height: 36vh; border-color: var(--edge); box-shadow: 0 -6px 18px var(--shadow); }
+/* Below the drawing, what is chosen stays in sight at the bottom of the window: low, so that the drawing stays in sight too. The rest of its list scrolls. */
+.ov.narrow .ov-side.chosen { position: sticky; bottom: 0; max-height: max(170px, 22vh); border-color: var(--edge); box-shadow: 0 -6px 18px var(--shadow); }
 .ov-side > * { flex-shrink: 0; }
 .ov-side h3 { font-size: 13px; font-weight: 600; }
 .ov-side .btn { align-self: flex-start; }
