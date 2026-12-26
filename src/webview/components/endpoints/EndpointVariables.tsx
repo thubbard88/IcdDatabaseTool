@@ -6,7 +6,7 @@ import { howOf, runsIn } from '../../lib/bindings/endpoints';
 import { endpointRows, findIn, firstRows, groupedBy, groupStanding, lruGroup, lruStanding, moreText, type EndpointRow, type Grouping, type PageGroup, type Show, type Standing } from '../../lib/bindings/endpointPage';
 import { resolvedFor } from '../../lib/bindings/resolved';
 import { idOf } from '../../lib/bindings/resolve/values';
-import { isDiscrete, isNoPath } from '../../lib/bindings/rows';
+import { isNoPath } from '../../lib/bindings/rows';
 import { leaving } from '../../lib/openEdits';
 import { Go, useRoute, type Route, type Target as Place } from '../../lib/router';
 import { plural } from '../../lib/routing';
@@ -69,7 +69,7 @@ export function EndpointVariables({ target: t, configuration, onConfiguration, b
   const groups = useMemo(() => groupedBy(listed, by), [listed, by]);
   const byName = useMemo(() => new Map(p.devices.map((d) => [d.id, counts.lrus.get(idOf(d))!])), [p, counts]);
   const whole = useMemo(() => new Map(groupedBy(rows, by).map((g) => [g.key, g])), [rows, by]);
-  const standings = useMemo(() => new Map([...whole.values()].map((g): [string, Standing] => [g.key, g.device !== undefined ? lruStanding(byName.get(g.device)!, configuration?.name) : groupStanding(p, column, g, cellOf)])), [whole, byName, configuration?.name, p, column, cellOf]);
+  const standings = useMemo(() => new Map([...whole.values()].map((g): [string, Standing] => [g.key, g.device !== undefined ? lruStanding(byName.get(g.device)!, configuration?.name) : groupStanding(p, column, g, cellOf, configuration?.name)])), [whole, byName, configuration?.name, p, column, cellOf]);
 
   /** The key under which a group is folded. While searching each begins open, whatever was folded before. */
   const foldKey = (g: PageGroup) => (searching ? `found ${g.key}` : g.key);
@@ -88,7 +88,7 @@ export function EndpointVariables({ target: t, configuration, onConfiguration, b
       for (const row of first) for (const line of row.row.lines) out.push({ kind: 'line', key: `ep ${row.row.key} ${line.paths[0].key}`, row, line });
       const drawn = new Set(first);
       const left = g.rows.filter((x) => !drawn.has(x));
-      const fill = by === 'LRU' && !recorder && p.integrationNewer === undefined && byName.get(g.device!)!.filled < byName.get(g.device!)!.total;
+      const fill = by === 'LRU' && p.integrationNewer === undefined && byName.get(g.device!)!.filled < byName.get(g.device!)!.total;
       if (left.length || fill || fold === 'whole') out.push({ kind: 'more', key: `ep more ${g.key}`, group: g, text: left.length ? moreText(g, left, found.facts) : undefined, all: g.rows.length, fill, less: !left.length && fold === 'whole' && !searching });
     };
     // Those without a variable are one line together, those that the configuration does not run as the endpoint another.
@@ -180,7 +180,7 @@ export function EndpointVariables({ target: t, configuration, onConfiguration, b
     if (said) edit.setStatus(said);
   };
   const narrowed = searching || show !== 'all';
-  const fillListed = narrowed && fillAt ? listed.filter((x) => x.device === fillAt).flatMap((x) => x.row.rows).filter((x) => !isDiscrete(x) && !isNoPath(x)).map((x) => x.key) : undefined;
+  const fillListed = narrowed && fillAt ? listed.filter((x) => x.device === fillAt).flatMap((x) => x.row.rows).filter((x) => !isNoPath(x)).map((x) => x.key) : undefined;
 
   const keys = useMemo(() => new Set(rows.flatMap((x) => x.row.rows.map((r) => r.key))), [rows]);
   const chips: { value: Show; label: string }[] = [

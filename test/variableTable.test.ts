@@ -4,7 +4,8 @@ import { columnOfTarget, columnsOf, FLIGHT_SOFTWARE } from '../src/webview/lib/b
 import { standingAt } from '../src/webview/lib/bindings/configurations';
 import { endpointCounts } from '../src/webview/lib/bindings/counts';
 import { addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
-import { copyNameTo, typeFrom, usableHere, writeNames } from '../src/webview/lib/bindings/entry';
+import { copyNameTo, usableHere, writeNames } from '../src/webview/lib/bindings/entry';
+import { softwareType } from '../src/webview/lib/bindings/namePattern';
 import { resolvedFor } from '../src/webview/lib/bindings/resolved';
 import { groupSays, missingSays, tableGroups } from '../src/webview/lib/bindings/table';
 import { sampleProject } from '../src/webview/model/sample';
@@ -80,7 +81,7 @@ describe('an entry', () => {
   });
 
   it('takes a type that holds the range', () => {
-    const of = (x: Partial<Signal>) => typeFrom({ id: 'S', name: 'S', type: 'uint', unit: '', min: 0, max: 100, rateHz: 1, latencyMs: 1, ...x } as Signal);
+    const of = (x: Partial<Signal>) => softwareType({ id: 'S', name: 'S', type: 'uint', unit: '', min: 0, max: 100, rateHz: 1, latencyMs: 1, ...x } as Signal);
     expect([of({}), of({ max: 100_000 }), of({ type: 'bool', max: 1 }), of({ type: 'enum', max: 3 }), of({ type: 'enum', enumValues: [{ value: 0, name: 'OFF', meaning: '' }, { value: 1000, name: 'ON', meaning: '' }] }), of({ type: 'float' })])
       .toEqual(['uint16', 'uint32', 'boolean', 'uint8', 'uint16', 'float32']);
   });

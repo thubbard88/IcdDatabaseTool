@@ -1,10 +1,12 @@
 import { memo, useCallback, useDeferredValue, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { columnsOf } from '../../lib/bindings/columns';
 import { conversionText, inDesign, spotsOf } from '../../lib/bindings/fill';
-import { byText, filled, fillResult, wordToAdd, type Choices, type Edits, type NameSource, type Planned } from '../../lib/bindings/fillMany';
+import { byText, discretesRefused, filled, fillResult, wordToAdd, type Choices, type Edits, type NameSource, type Planned } from '../../lib/bindings/fillMany';
 import { DEFAULT_PATTERN, patternProblem, PLACEHOLDERS } from '../../lib/bindings/namePattern';
+import { discreteRows } from '../../lib/bindings/discretes';
+import { isObserver } from '../../lib/bindings/edit';
 import { columnOf } from '../../lib/bindings/quickEntry';
-import { rowText } from '../../lib/bindings/rows';
+import { rowKeyOf, rowText } from '../../lib/bindings/rows';
 import { plural } from '../../lib/routing';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
@@ -39,11 +41,17 @@ export function FillNames({ column, device, from, listed, onDone }: FillOf & { f
   useUnapplied(FILLING, 'Fill many', pasted.trim() !== '' || Object.values(edits).some((x) => Object.keys(x).length > 0));
 
   const paths = useMemo(() => spotsOf(project, device).map((x) => x.on), [project, device]);
+  const discretes = useMemo(() => (discretesRefused(column.target) ? [] : discreteRows(project, device)), [project, column, device]);
   const receivesOnly = !paths.some((x) => x.subscriptionId === undefined);
+  const recorder = isObserver(project, column.target);
+  const total = paths.length + discretes.length;
   // What the page lists, where that is less than all. As text, since the page makes the list anew each time it is drawn.
   const [onlyListed, setOnlyListed] = useState(true);
-  const some = listed && listed.length < paths.length ? listed.join('\n') : undefined;
-  const oneName = from === 'pattern' && asOne && !receivesOnly;
+  const there = new Set([...paths.map(rowKeyOf), ...discretes.map((x) => x.key)]);
+  const shownHere = listed?.filter((x) => there.has(x));
+  const some = shownHere && shownHere.length < total ? shownHere.join('\n') : undefined;
+  const noOneName = recorder ? 'a recorder uses a name once' : !paths.length ? `not for ${device}: it has no signal to send` : receivesOnly ? `not for ${device}: it receives` : undefined;
+  const oneName = from === 'pattern' && asOne && !noOneName;
 
   // Typing stays quick where there are hundreds of paths: the preview follows.
   const typed = useDeferredValue(pattern);
@@ -86,6 +94,9 @@ export function FillNames({ column, device, from, listed, onDone }: FillOf & { f
 
   const already = result?.plan.already ?? 0;
   const none = result?.plan.none ?? 0;
+  const alreadyDiscretes = result?.plan.alreadyDiscretes ?? 0;
+  const noneDiscretes = result?.plan.noneDiscretes ?? 0;
+  const counted = (n: number, more: number) => [n && plural(n, 'path'), more && plural(more, 'discrete')].filter(Boolean).join(' and ');
   const without = over + (result?.plan.over ?? 0);
   const replaced = ready.filter((x) => x.was).length;
   const visible = all ? rows : [...rows.slice(0, SHOWN), ...rows.slice(SHOWN).filter((x) => refused.has(x.key) || x.was).slice(0, SHOWN)];
@@ -114,21 +125,21 @@ export function FillNames({ column, device, from, listed, onDone }: FillOf & { f
         : <p style={{ margin: 0 }}>There is no other software endpoint.</p>)}
       <div className="row">
         <label className="row"><input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> Only paths without a variable in {column.name}</label>
-        {some !== undefined && <label className="row"><input type="checkbox" checked={onlyListed} onChange={(e) => { anew(); setOnlyListed(e.target.checked); }} /> Only the {listed!.length} of {paths.length} paths that the page lists</label>}
+        {some !== undefined && <label className="row"><input type="checkbox" checked={onlyListed} onChange={(e) => { anew(); setOnlyListed(e.target.checked); }} /> Only the {shownHere!.length} of {total} {discretes.length ? 'paths and discretes' : 'paths'} that the page lists</label>}
         {from === 'pattern' && (
-          <label className={'row' + (receivesOnly ? ' muted' : '')}>
-            <input type="checkbox" checked={oneName} disabled={receivesOnly} onChange={(e) => { anew(); setAsOne(e.target.checked); }} />
-            One name for both buses of a signal that is sent{receivesOnly && ` (not for ${device}: it receives)`}
+          <label className={'row' + (noOneName ? ' muted' : '')}>
+            <input type="checkbox" checked={oneName} disabled={!!noOneName} onChange={(e) => { anew(); setAsOne(e.target.checked); }} />
+            One name for both buses of a signal that is sent{noOneName && ` (${noOneName})`}
           </label>
         )}
       </div>
       {problem && <p role="alert" className="error" style={{ margin: 0 }}>{problem}</p>}
       <p role="status" style={{ margin: 0 }}>
         <strong>{plural(ready.length, 'variable')} to make.</strong>
-        {already > 0 && ` ${plural(already, 'path')} ${already === 1 ? 'has' : 'have'} one already.`}
+        {already + alreadyDiscretes > 0 && ` ${counted(already, alreadyDiscretes)} ${already + alreadyDiscretes === 1 ? 'has' : 'have'} one already.`}
         {replaced > 0 && ` ${replaced} of them ${replaced === 1 ? 'takes' : 'take'} the place of a name.`}
         {refused.size > 0 && ` ${plural(refused.size, 'name')} refused.`}
-        {none > 0 && ` ${source?.name} has no name for ${plural(none, 'path')}.`}
+        {none + noneDiscretes > 0 && ` ${source?.name} has no name for ${counted(none, noneDiscretes)}.`}
         {without > 0 && ` ${plural(without, 'pasted line')} without a row.`} Nothing is changed yet.
       </p>
       {rows.length > 0 && (

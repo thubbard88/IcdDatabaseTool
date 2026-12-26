@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Fill many names discretes and recorders too**, and a typed name gets the same type and unit as a filled one. The same unit on both sides needs no conversion, and lb/h and kg/h are known. The page of an endpoint starts with a configuration that runs it, and the head of a group says how many are not needed there (#381).
 - **Names of variables are entered faster in a large project**, and nothing typed is lost: **Fill many** asks before names that were typed or pasted go, and its preview fits a narrow window. Beside the software variables of an LRU each count is said once, and **Signal bindings** also says how many signals are left to name where one is sent on several paths (#373).
 - **One word: software endpoint.** Screens, findings, messages and docs no longer say "target" for Flight software, a SIL, a HIL rig or a recorder. Files, their column names and command options are as before.
 - **Compare software endpoints side by side, and choose among many.** On the page of an LRU, **Choose endpoints** is a menu with a search that says for each endpoint how much of the LRU it names and where it runs it. Up to four stand side by side, each with its count at the head of its column, and the choice is kept when the project is opened again (#373).

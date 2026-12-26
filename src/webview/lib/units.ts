@@ -14,7 +14,7 @@ export const SPELT: Record<string, string> = {
 
 export type Quantity =
   | 'speed' | 'acceleration' | 'length' | 'angle' | 'angular rate' | 'angular acceleration' | 'temperature' | 'pressure' | 'time' | 'frequency'
-  | 'mass' | 'force' | 'voltage' | 'current' | 'ratio';
+  | 'mass' | 'mass flow' | 'force' | 'voltage' | 'current' | 'ratio';
 
 /** A straight line to the SI unit: SI = value × factor + zero. */
 interface Unit { quantity: Quantity; factor: number; zero: number }
@@ -53,6 +53,12 @@ const UNITS = new Map<string, Unit>([
   ...of('time', { s: 1, ms: 1 / 1000, us: 1 / 1e6, min: 60, h: 3600 }),
   ...of('frequency', { Hz: 1, kHz: 1000, MHz: 1e6 }),
   ...of('mass', { kg: 1, lbm: POUND }),
+  // "lb/h" is a flow, so its "lb" can only be the pound mass.
+  ...of('mass flow', {
+    'kg/s': 1, 'kg/min': 1 / 60, 'kg/h': 1 / 3600, 'kg/hr': 1 / 3600,
+    'lb/s': POUND, 'lb/min': POUND / 60, 'lb/h': POUND / 3600, 'lb/hr': POUND / 3600,
+    'lbm/s': POUND, 'lbm/min': POUND / 60, 'lbm/h': POUND / 3600, 'lbm/hr': POUND / 3600,
+  }),
   ...of('force', { N: 1, kN: 1000, lbf: POUND * GRAVITY }),
   ...of('voltage', { V: 1, mV: 1 / 1000, kV: 1000 }),
   ...of('current', { A: 1, mA: 1 / 1000, uA: 1 / 1e6 }),
@@ -69,7 +75,7 @@ const exact = (text: string) => UNITS.get(text.split('/').map(spelt).join('/'));
  * MHz, Pa and pA, g and G, NM and Nm, kN and the knot's kn) and single letters.
  */
 const CASELESS = new Map(
-  'kt kts knot knots km/h ft ft/s ft/sec ft/min deg deg/s deg/sec rad rad/s rad/sec kt/s kts/s ft/s^2 ft/sec^2 deg/s^2 deg/sec^2 rad/s^2 rad/sec^2 degC degF °C °F sec min Hz kHz hPa kPa psi inHg kg lbm lbf rpm nmi'
+  'kt kts knot knots km/h ft ft/s ft/sec ft/min deg deg/s deg/sec rad rad/s rad/sec kt/s kts/s ft/s^2 ft/sec^2 deg/s^2 deg/sec^2 rad/s^2 rad/sec^2 degC degF °C °F sec min Hz kHz hPa kPa psi inHg kg lbm lbf rpm nmi kg/h kg/hr lb/h lb/hr lbm/h lbm/hr'
     .split(' ')
     .map((x) => [x.toLowerCase(), x]),
 );
@@ -89,6 +95,9 @@ export type Conversion =
   | { problem: 'unit-incompatible' };
 
 export function conversion(fromUnit: string | undefined, toUnit: string | undefined): Conversion {
+  // The same unit needs no conversion, whether the table knows it or not.
+  const same = fromUnit?.trim();
+  if (same && same === toUnit?.trim()) return { scale: 1, offset: 0 };
   const from = read(fromUnit);
   const to = read(toUnit);
   if (!from || !to) return { problem: 'unit-unknown', sides: [...(from ? [] : ['from' as const]), ...(to ? [] : ['to' as const])] };
