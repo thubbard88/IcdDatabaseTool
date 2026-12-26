@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept, withDesign } from '../src/storage/records';
 import { sentBy } from '../src/webview/lib/descriptions/packings';
 import { progressOf } from '../src/webview/lib/descriptions/progress';
 import { currentRoute, navigate } from '../src/webview/lib/router';
@@ -25,10 +25,10 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe('the progress of a description', () => {
   it('is one line, and asks for nothing where an uninstalled unit is complete', () => {
     show(described());
-    expect(line().textContent).toBe('3 ports · Sends 2, all complete · Needs 2 · Signals with an encoding 12 of 12 · Supplier references none · No errors');
-    // A supplier reference is optional: missing, it is no error and no link.
+    expect(line().textContent).toBe('3 ports · Sends 2, all complete · Needs 2 · Signals with an encoding 12 of 12 · Supplier references none · Nothing missing');
+    // A supplier reference is optional: none is stated, and that is not counted as missing.
     expect(links()).toEqual([]);
-    expect(line().querySelector('.error')).toBeNull();
+    expect(line().querySelector('.warn')).toBeNull();
   });
 
   it('is the same once the unit is installed', () => {
@@ -41,16 +41,16 @@ describe('the progress of a description', () => {
 
   it('links a count to what it counts, and Back returns to the same place', () => {
     show(without(described()));
-    expect(links()).toEqual(['Sends 2, 1 incomplete', '1 error']);
-    fireEvent.click(within(line()).getByRole('link', { name: '1 error' }));
-    const list = () => screen.getByRole('heading', { name: 'Errors' }).closest('section')!;
+    expect(links()).toEqual(['Sends 2, 1 incomplete', '1 thing missing']);
+    fireEvent.click(within(line()).getByRole('link', { name: '1 thing missing' }));
+    const list = () => screen.getByRole('heading', { name: 'What is missing' }).closest('section')!;
     expect(within(list()).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['AirData 1.0: [Calibrated Airspeed] has no range']);
-    expect(currentRoute().target).toMatchObject({ tab: 'overview', show: 'errors' });
+    expect(currentRoute().target).toMatchObject({ tab: 'overview', show: 'missing' });
     act(() => { window.history.back(); window.dispatchEvent(new PopStateEvent('popstate')); });
     return vi.waitFor(() => {
       expect(currentRoute().target).toMatchObject({ type: ADAHRS, tab: 'overview' });
       expect(currentRoute().target!.show).toBeUndefined();
-      expect(screen.queryByRole('heading', { name: 'Errors' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'What is missing' })).toBeNull();
     });
   });
 
@@ -65,5 +65,61 @@ describe('the progress of a description', () => {
     expect(n.signals - n.unencoded.length).toBe(11);
     expect(n.unencoded.map((x) => x.text)).toEqual(['[Calibrated Airspeed] has no bits']);
     expect(n.openNeeds.map((x) => x.id)).toEqual([r.inputs[0].id]);
+  });
+
+  it('says what is missing wherever a message is incomplete, or has no port', () => {
+    const of = (change: (d: ReturnType<typeof designOfStored>) => void) => {
+      const p = described();
+      const d = structuredClone(designOfStored(kept(p)));
+      change(d);
+      const q = withDesign(p, d);
+      const r = d.interfaces[0].revisions[0];
+      return progressOf(q, d.deviceTypes![0], r, sentBy(q, d, r, d.deviceTypes![0]));
+    };
+    // The packing for CAN has no layout, and the message goes out at the ARINC 429 port alone.
+    const n = of((d) => { d.interfaces[0].revisions[0].outputs[0].ports = ['A429-TX1']; delete d.definitions[0].revisions[0].encodings[1].frames[0].layout; });
+    expect(n.incomplete).toBe(1);
+    expect(n.missing.length).toBeGreaterThan(0);
+    expect(of((d) => { d.interfaces[0].revisions[0].outputs[0].ports = []; }).missing.map((x) => x.text)).toContain('no port chosen');
+  });
+
+  it('keeps the needs out of the list of what the messages lack', () => {
+    show(without(open()), 'overview');
+    expect(links()).toEqual(['Sends 2, 1 incomplete', 'Needs 2, 1 without a message or port', '2 things missing']);
+    fireEvent.click(within(line()).getByRole('link', { name: 'Sends 2, 1 incomplete' }));
+    expect(within(screen.getByRole('heading', { name: 'What the messages lack' }).closest('section')!).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['AirData 1.0: [Calibrated Airspeed] has no range']);
+  });
+
+  /** The first need has no message, and nothing else is missing. */
+  const open = () => {
+    const p = described();
+    const d = structuredClone(designOfStored(kept(p)));
+    d.interfaces[0].revisions[0].inputs[0].accepts = [];
+    return withDesign(p, d);
+  };
+  it('lists the needs that are open, and counts them as missing', () => {
+    show(open(), 'ports');
+    expect(links()).toEqual(['Needs 2, 1 without a message or port', '1 thing missing']);
+    const items = (title: string) => within(screen.getByRole('heading', { name: title }).closest('section')!).getAllByRole('listitem').map((x) => x.textContent);
+    fireEvent.click(within(line()).getByRole('link', { name: '1 thing missing' }));
+    expect(items('What is missing')).toEqual(['Baro correction: no message chosen']);
+    fireEvent.click(within(line()).getByRole('link', { name: 'Needs 2, 1 without a message or port' }));
+    expect(items('Needs without a message or port')).toEqual(['Baro correction: no message chosen']);
+    expect(currentRoute().target).toMatchObject({ tab: 'needs', show: 'open-needs' });
+    expect(screen.getByRole('button', { name: 'Needs' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('heading', { name: 'Needs without a message or port' })).toBeNull();
+    expect(currentRoute().target).toMatchObject({ tab: 'needs' });
+  });
+
+  it('leads to where a thing is entered, and the way back is to the same list', async () => {
+    show(without(described()), 'sends');
+    fireEvent.click(within(line()).getByRole('link', { name: '1 thing missing' }));
+    const link = () => within(screen.getByRole('heading', { name: 'What is missing' }).closest('section')!).getByRole('link');
+    fireEvent.click(link());
+    expect(currentRoute().screen).toBe('signals');
+    fireEvent.click(screen.getByRole('button', { name: /Back to the description/ }));
+    await vi.waitFor(() => expect(currentRoute().target).toMatchObject({ type: ADAHRS, tab: 'sends', show: 'missing' }));
+    expect(link().textContent).toContain('has no range');
   });
 });
