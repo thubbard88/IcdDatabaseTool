@@ -284,9 +284,9 @@ export function buses(pl: Planner) {
     const given = new Map<string, string>();
     /** Speeds on Bus settings with no unit and none chosen. */
     const open: { x: Rec; text: string }[] = [];
-    // A number from the sheet Buses is the speed, whatever stands with no unit on Bus settings.
+    // The sheet Buses comes first: its number is the speed, and one with no unit is asked about there, once.
     const number = r?.cells.get('bitRate');
-    const numbered = !!number && 'value' in number;
+    const numbered = !!number && ('value' in number || ('bad' in number && number.bad === 'it has no unit'));
     /** Said once it is known that nothing else gave the speed. */
     const told = () => { if (b.bitRate === undefined) for (const o of open) pl.unread(o.x, columnOf('settings', 'value'), o.text, 'it has no unit', 'It is not set.'); return b; };
     if (!was) for (const s of valueOf(defaultsOf(b.protocol))?.settings ?? []) if (rows.length === 0) b = { ...b, settings: [...b.settings, [s.label, NOT_SET]] };
@@ -298,12 +298,13 @@ export function buses(pl: Planner) {
       const f = pl.fill(x, old && { value: old[1] }, { value: old?.[1] ?? '' });
       const written = f.next.value ?? '';
       const kept = !!was && !!old && !f.changed;
-      // As when it is typed: a small number with no unit is never taken as bit/s.
-      const bare = !kept && rate !== 'Baud rate' && label.toLowerCase() === rate?.toLowerCase() && lostUnit(written);
+      // As when it is typed: a small number with no unit is never taken as bit/s, unless the sheet Buses says just that.
+      const agreed = !!number && 'value' in number && parseBitRate(written) === number.value;
+      const bare = !kept && !agreed && rate !== 'Baud rate' && label.toLowerCase() === rate?.toLowerCase() && lostUnit(written);
       const unit = bare && !numbered ? pl.speedUnit(x, b.name, written) : undefined;
       const stays = bare && !unit && was?.bitRate !== undefined;
       if (stays) x.details.length = 0;
-      pl.close(x, was && old, stays ? { ...f, changed: false } : f, name);
+      pl.close(x, was && (old || stays), stays ? { ...f, changed: false } : f, name);
       if (kept) continue;
       if (stays) { if (!numbered) pl.unread(x, columnOf('settings', 'value'), written, 'it has no unit', 'It stays as it is.'); continue; }
       const text = unit ? `${written.trim()} ${unit}` : written;

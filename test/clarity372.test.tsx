@@ -4,6 +4,7 @@ import { Shell } from '../src/webview/App';
 import { FILES } from '../src/webview/lib/files';
 import { Go, navigate, parseHash } from '../src/webview/lib/router';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
+import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -11,6 +12,8 @@ import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows } from '../src/webview/
 import { named } from '../src/storage/names';
 import { editRecords } from '../src/webview/lib/editRecords';
 import { unsubscribe } from '../src/webview/lib/instances/subscriptions';
+import { readFile } from '../src/webview/lib/sheets/files';
+import { sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
 import { openUnits, propose } from '../src/webview/lib/sheets/mapping';
 import { UNREAD } from '../src/webview/lib/sheets/planner';
 import { csvOf, plan, planCsv, utf8 } from './sheetFixture';
@@ -134,6 +137,36 @@ describe('a bus speed with no unit in a spreadsheet', () => {
     const done = await planCsv(sampleProject(), { Buses: 'Name,Bus type,Speed\nCAN-Y,CAN,500', 'Bus settings': 'Bus,Setting,Value\nCAN-Y,Bit rate,500 kbit/s' });
     expect(done.speeds).toEqual([]);
     expect(bus(done.project, 'CAN-Y').bitRate).toBe(500_000);
+  });
+  it('is asked once where both sheets have it with no unit', async () => {
+    const sheets = { Buses: 'Name,Bus type,Speed\nCAN-Y,CAN,500', 'Bus settings': 'Bus,Setting,Value\nCAN-Y,Bit rate,500' };
+    const open = await planCsv(sampleProject(), sheets);
+    expect(open.speeds.map((x) => x.place)).toEqual(['Buses']);
+    expect(bus(open.project, 'CAN-Y').bitRate).toBeUndefined();
+    const chosen = await planCsv(sampleProject(), sheets, { answers: { [open.speeds[0].key]: 'kbit/s' } });
+    expect(bus(chosen.project, 'CAN-Y')).toMatchObject({ bitRate: 500_000, settings: [['Bit rate', '500 kbit/s']] });
+    expect(unread(chosen.notes)).toEqual([]);
+  });
+  it.each([['500', 500], ['500 kbit/s', 500_000], ['500', undefined]] as const)('comes back from an exported file as it was: %s, %s', async (text, bitRate) => {
+    const sample = sampleProject();
+    const p = { ...sample, buses: sample.buses.map((b) => (b.name === 'CAN-A' ? { ...b, bitRate, settings: b.settings.map(([l, v]): [string, string] => [l, l === 'Bit rate' ? text : v]) } : b)) };
+    const f = await xlsxFile('x', sheetsOf(p));
+    const files = [await readFile(f.name, f.bytes as Uint8Array)];
+    const same = plan(p, files);
+    expect(same).toMatchObject({ speeds: [], notes: [] });
+    expect(same.project).toBe(p);
+    const fresh = plan(emptyProject(), files);
+    // Not known there either, so it is asked.
+    expect(fresh.speeds).toHaveLength(bitRate ? 0 : 1);
+    expect(bus(fresh.project, 'CAN-A').bitRate).toBe(bitRate);
+    expect(bus(fresh.project, 'CAN-A').settings).toEqual(bus(p, 'CAN-A').settings);
+  });
+  it('is not told as a new setting where the project keeps its speed', async () => {
+    const sample = sampleProject();
+    const p = { ...sample, buses: sample.buses.map((b) => (b.name === 'CAN-A' ? { ...b, settings: b.settings.filter(([l]) => l !== 'Bit rate') } : b)) };
+    const open = await planCsv(p, { 'Bus settings': 'Bus,Setting,Value\nCAN-A,Bit rate,250' });
+    expect(open.rows.map((x) => x.state)).toEqual(['same']);
+    expect(bus(open.project, 'CAN-A').bitRate).toBe(500_000);
   });
   it('is said in the comparison, where the unit is chosen', async () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
