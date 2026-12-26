@@ -118,11 +118,18 @@ describe('the focus after a link inside a page', () => {
 
   it.each([
     ['#/devices', 'FCC-A'],
-    ['#/devices/FCC-A', 'CAN-A'],
+    ['#/devices/FCC-A', 'ADC-1'],
   ])('goes from %s by the link %s to the title of the new page', (hash, name) => {
     open(hash);
     follow(onPage(name));
     expect(document.activeElement).toBe(title());
+  });
+
+  it('goes to the row of the bus that the link names, with its settings under it', () => {
+    open('#/devices/FCC-A');
+    follow(onPage('CAN-A'));
+    expect(document.activeElement?.textContent).toMatch(/^CAN-A/);
+    expect(document.activeElement?.closest('tr')?.nextElementSibling?.textContent).toMatch(/^CAN-A · settings/);
   });
 
   it('stays on a link of the bars, which is still there', () => {

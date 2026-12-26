@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { busLoad } from '../../lib/busLoad';
 import { unconnected } from '../../lib/connect';
 import { connectorFor } from '../../lib/pins';
@@ -16,8 +16,8 @@ import './connections.css';
 /** Unconnected ports named, until all are asked for. */
 const SHOWN = 12;
 
-/** One row for each bus, and one for the ports on none. Choosing a bus shows it below, and Add connection stands above. */
-export function AllConnections({ selected, onPick, adding, onAdd }: { selected?: string; onPick: (bus: string) => void; adding: boolean; onAdd: () => void }) {
+/** One row for each bus, and one for the ports on none. The settings of a bus that was chosen stand under its row, and Add connection stands above. */
+export function AllConnections({ selected, onPick, adding, onAdd, detail }: { selected?: string; onPick: (bus: string) => void; adding: boolean; onAdd: () => void; /** Of the selected bus. */ detail?: ReactNode }) {
   const { project } = useProject();
   const [all, setAll] = useState(false);
   const ends = project.devices.flatMap((d) => endpointsOf(project, d));
@@ -38,7 +38,8 @@ export function AllConnections({ selected, onPick, adding, onAdd }: { selected?:
               const load = carriesFrames(b) ? busLoad(project, b) : undefined;
               const none = <span className="muted">No ports</span>;
               return (
-                <tr key={`${i} ${b.id}`} className={b.name === selected ? 'selected' : undefined}>
+                <Fragment key={`${i} ${b.id}`}>
+                <tr className={b.name === selected ? 'selected' : undefined}>
                   <th scope="row">
                     {load ? (
                       <button type="button" className="bus-pick" aria-pressed={b.name === selected} onClick={() => onPick(b.name)}>
@@ -55,6 +56,8 @@ export function AllConnections({ selected, onPick, adding, onAdd }: { selected?:
                     ? <span className="warn">Not entered: {unpinned.map((e, n) => <span key={portLabel(e)}>{n ? ', ' : ''}<Go to="connectors" param={e.device}>{portLabel(e)}</Go></span>)}</span>
                     : 'All entered'}</td>
                 </tr>
+                {detail && b.name === selected && <tr className="bus-under"><td colSpan={4}>{detail}</td></tr>}
+                </Fragment>
               );
             })}
             {open.length > 0 && (

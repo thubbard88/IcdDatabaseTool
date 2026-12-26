@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { deviceConnections, sides, type Partner, type PortLine } from '../../lib/deviceConnections';
+import { onTopology } from '../../lib/lanes';
 import { Go } from '../../lib/router';
 import { busScreen, list, plural } from '../../lib/routing';
 import { shade } from '../../lib/shade';
@@ -27,7 +28,7 @@ export function Connections({ device }: { device: Device }) {
   return (
     <Panel
       title="Connections" note={partners.size ? `Exchanges messages or discretes with ${plural(partners.size, 'LRU')}` : 'Exchanges nothing with another LRU yet'}
-      actions={<Go to="topology" target={{ device: device.uid ?? device.id }} style={{ fontSize: 13 }}>Show on Topology</Go>}
+      actions={<Go to="topology" target={onTopology(project, device)} style={{ fontSize: 13 }}>Show on Topology</Go>}
     >
       {c.ports.length === 0 ? <p className="muted">{device.id} has no ports yet, so it is connected to nothing.</p> : (
         <div className="cx-room">

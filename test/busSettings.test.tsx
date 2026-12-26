@@ -271,7 +271,7 @@ describe('Buses screen', () => {
     expect(notJudged(p, 'ETH-AV1')[0]).toMatchObject({ where: 'buses', param: 'ETH-AV1' });
     show(p, 'ETH-AV1');
     expect(screen.getByRole('heading', { name: 'ETH-AV1 · settings' })).toBeTruthy();
-    const row = within(screen.getByRole('group', { name: 'Buses' })).getByRole('button', { name: /ETH-AV1/ });
+    const row = within(screen.getByRole('group', { name: 'Buses' })).getByRole('button', { name: /^ETH-AV1/ });
     expect(row.textContent).toContain('Unassessed');
     expect(within(screen.getByRole('group', { name: 'Buses' })).queryByRole('button', { name: /DISC-J4/ })).toBeNull();
   });
