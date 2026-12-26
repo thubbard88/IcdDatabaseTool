@@ -457,6 +457,18 @@ The page of every installed LRU has the panel **Software variables** under its m
 - A name on one path of a signal that is sent is offered for the other with one button. It is not offered for a receiver, or for a recorder, which has one channel for each name.
 - A change of a cell that stands for several paths is one edit for all of them.
 - "—" says that the configurations that use the endpoint do not run this LRU as it. A name can be typed there all the same. An endpoint that no configuration uses takes names at every LRU.
+- The head of an endpoint, and its row in **Status**, open the page of that endpoint with the group of this LRU open.
+
+### The page of one endpoint
+
+**Software › Endpoints ›** one of them shows every variable that the endpoint has across the aircraft (issue #373). The records, the rows (`tableGroups`) and the cell are those of the table on the page of an LRU. What the page adds is in `lib/bindings/endpointPage.ts`: search, groups and what a row is listed for.
+
+- **Count what is open for** is the configuration that Signal bindings has too. Before one is chosen, the first that runs the endpoint is taken, for this page only. Flight software is counted without one.
+- Groups are by LRU, by message, or there is one list. A long group begins with ten rows, those with a variable first. LRUs without a variable are one line together, and those that the configuration does not run as the endpoint another. They stay where they are when one of them gets its first variable.
+- All numbers of variables and of what is open are from `counts.ts`. The configuration and the cells are those that it counts by.
+- **Status** has three checks, and none of its own: names used twice (`written-twice`, `read-and-written`, `channel-twice` of the resolver, so only where a configuration runs the endpoint), a type that differs (`type-mismatch`, `range-too-small`, at every LRU), and names that are set aside, which are seen to on Signal bindings.
+- **Export CSV…** writes the file of Signal bindings with the rows of this endpoint at every LRU. An LRU reads its own rows of it.
+- Of more than 300 lines only those in view are drawn, as on Signal bindings.
 
 ### Set aside
 

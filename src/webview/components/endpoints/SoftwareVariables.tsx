@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { FLIGHT_SOFTWARE, type Column } from '../../lib/bindings/columns';
 import { choiceName, runsAs } from '../../lib/bindings/configurations';
-import { countText, endpointCounts, openInConfiguration, type EndpointCount } from '../../lib/bindings/counts';
+import { countText, endpointCounts, haveText, openInConfiguration, type EndpointCount } from '../../lib/bindings/counts';
 import { allTargets } from '../../lib/bindings/data';
 import { hasPath, missingSays, tableGroups, type TableRow } from '../../lib/bindings/table';
 import { isBinding, targetOf, waitingNames } from '../../lib/bindings/waiting';
@@ -98,7 +98,7 @@ function OpenLine({ project: p, device, column, configurationId, listing, onList
   if (!listing && (!c || !c.total || c.filled === c.total || (!c.open && notHere(p, column.target, device)))) return null;
   return (
     <p>
-      <strong className={c!.open ? 'warn' : undefined}>{column.name}: {countText(c!)} {c!.total === 1 || (c!.unit !== 'both' && c!.filled === 1) ? 'has' : 'have'} a variable.</strong>{' '}
+      <strong className={c!.open ? 'warn' : undefined}>{column.name}: {haveText(c!)}.</strong>{' '}
       {c!.open > 0 && <>{c!.open} {c!.open === 1 ? 'is' : 'are'} open. </>}
       {waits > 0 && <>{waits} {waits === 1 ? 'has' : 'have'} a name that is not assigned to a path. </>}
       {listing ? <button type="button" className="jump" onClick={() => onList(false)}>Show all rows</button> : c!.open > 0 && <button type="button" className="jump" onClick={() => onList(true)}>Show the {c!.open} open<span className="sr-only"> of {column.name}</span></button>}

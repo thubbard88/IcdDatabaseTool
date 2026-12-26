@@ -56,9 +56,14 @@ const variableCells = (m: SoftwareMapping | undefined, sim: boolean) =>
  * The flight software variable for every path, so that it can be filled in; of the other targets what there is. After
  * them the names that are on no path: not assigned, or set aside.
  */
-export function bindingsToCsv(p: Project, device: string): string {
+export const bindingsToCsv = (p: Project, device: string): string => toCsv([BINDING_HEADER, ...linesOf(p, device)], { end: '\n' });
+/** The same for one endpoint, at every LRU. Each LRU reads its own rows of it. */
+export const endpointToCsv = (p: Project, target: string): string => toCsv([BINDING_HEADER, ...p.devices.flatMap((d) => linesOf(p, d.id, target))], { end: '\n' });
+
+/** @param only the ID of a target, for its rows alone. */
+function linesOf(p: Project, device: string, only?: string): string[][] {
   const rows = valueRows(p, device);
-  const targets = allTargets(p).filter((t) => !t.retired);
+  const targets = allTargets(p).filter((t) => !t.retired && (only === undefined || t.id === only));
   const lru = deviceById(p, device);
   const uid = lru ? idOf(lru) : device;
   const sources = new Map<string, string>();
@@ -92,8 +97,8 @@ export function bindingsToCsv(p: Project, device: string): string {
     const t = targets.find((x) => x.id === record.target);
     if (record.device === uid && t && !isBuiltIn(t.id) && (record.field ?? 'value') === 'value') off(record, t, bindingCells(record));
   }
-  lines.push(...discreteLines(p, device, SET_ASIDE));
-  return toCsv([BINDING_HEADER, ...lines], { end: '\n' });
+  lines.push(...discreteLines(p, device, SET_ASIDE, only));
+  return lines;
 }
 
 /** @param only the ID of a target: rows of other targets and of other LRUs are left as they are, and counted in the note. */

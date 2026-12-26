@@ -204,6 +204,7 @@ describe('names on the page', () => {
     // The names of its channels are under the Details of the recorder.
     cleanup();
     render(<ProjectProvider initial={now}><Spy /><Endpoints param={target} /></ProjectProvider>);
+    fireEvent.click(screen.getByRole('button', { name: /^Details of / }));
     click('Names of channels…');
     const give = async (label: string, name: string, text: string) => {
       await act(async () => { fireEvent.change(screen.getByLabelText(label), { target: { files: [new File([text], name)] } }); });

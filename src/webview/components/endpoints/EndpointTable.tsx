@@ -39,6 +39,14 @@ export function PathsOf({ project: p, paths, message }: { project: Project; path
   });
 }
 
+/** What the boxes for a type and a unit propose. A table of variables has it once. */
+export const TypesAndUnits = () => (
+  <>
+    <datalist id="ep-type">{TYPES.map((x) => <option key={x} value={x} />)}</datalist>
+    <datalist id="ep-unit">{UNITS.map((x) => <option key={x} value={x} />)}</datalist>
+  </>
+);
+
 /** "Sends AirData · 6 signals, each on CAN-A and on A429-TX3" */
 const headOf = (p: Project, g: TableGroup): string => {
   const what = g.kind === 'discretes' ? 'Discretes' : `${g.kind === 'sends' ? 'Sends' : 'Receives'} ${g.message ? (g.kind === 'sends' ? g.message.name : messageText(p, g.message)) : ''}`;
@@ -69,6 +77,9 @@ export function EndpointTable({ groups, columns, edit, label, only, head }: {
   const drawn = listed.flatMap((g) => { const rows = g.rows.slice(0, left); left -= rows.length; return rows.length ? [{ g, rows }] : []; });
   const count = drawn.reduce((n, x) => n + x.rows.length, 0);
   const paths = pathsHead(groups);
+  /** The head of an endpoint opens its page, with the LRU of this table open there. */
+  const lru = groups[0] && p.devices.find((d) => d.id === groups[0].device);
+  const there = lru && { device: lru.uid ?? lru.id };
 
   const line = (g: TableGroup, r: TableRow): ReactNode => r.lines.map(({ paths: of, cells }, i) => (
     <tr key={`${r.key} ${of[0].key}`} role="row" className={[r.rows[0].value === edit.edited ? 'selected' : '', i ? 'ep-next' : '', r.lines.length > i + 1 ? 'ep-goes-on' : ''].filter(Boolean).join(' ') || undefined}>
@@ -87,7 +98,7 @@ export function EndpointTable({ groups, columns, edit, label, only, head }: {
           <tr role="row">
             <th role="columnheader" scope="col">Signal</th>
             <th role="columnheader" scope="col">{paths}</th>
-            {columns.map((c) => <th key={c.key} role="columnheader" scope="col" data-head={c.key}>{c.name} <span className="bd-mark">{c.apart ? 'beside the ICD' : 'in the ICD'}</span>{head?.(c)}</th>)}
+            {columns.map((c) => <th key={c.key} role="columnheader" scope="col" data-head={c.key}><Go to="endpoints" param={c.target} target={there}>{c.name}</Go> <span className="bd-mark">{c.apart ? 'beside the ICD' : 'in the ICD'}</span>{head?.(c)}</th>)}
           </tr>
         </thead>
         {drawn.map(({ g, rows }) => (
@@ -98,8 +109,7 @@ export function EndpointTable({ groups, columns, edit, label, only, head }: {
         ))}
       </table>
       {count < total && <div className="row ep-more"><span className="muted">{count} of {total} rows are listed.</span><button type="button" className="btn" onClick={() => setMost(count + MORE)}>Show more</button><button type="button" className="btn" onClick={() => setMost(total)}>Show all {total}</button></div>}
-      <datalist id="ep-type">{TYPES.map((x) => <option key={x} value={x} />)}</datalist>
-      <datalist id="ep-unit">{UNITS.map((x) => <option key={x} value={x} />)}</datalist>
+      <TypesAndUnits />
     </div>
   );
 }

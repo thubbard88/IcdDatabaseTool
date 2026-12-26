@@ -197,6 +197,7 @@ describe('a recorder that is added on the page', () => {
     cleanup();
     render(<ProjectProvider initial={now}><Endpoints param={rec.id} /></ProjectProvider>);
     expect(document.body.textContent).toContain('Recorder, only records');
+    fireEvent.click(screen.getByRole('button', { name: /^Details of / }));
     expect(screen.getByRole('button', { name: 'Retire, keeps 1 variable' })).toBeTruthy();
   });
 });

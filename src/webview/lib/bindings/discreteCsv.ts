@@ -14,10 +14,10 @@ import { idOf } from './resolve/values';
 const cellsOf = (b: SignalBinding) => [b.path, '', '', '', b.alternates?.join('; ') ?? ''];
 
 /** The lines of the names that one LRU has for its discretes, those set aside among them. */
-export function discreteLines(p: Project, device: string, setAside: string): string[][] {
+export function discreteLines(p: Project, device: string, setAside: string, only?: string): string[][] {
   const lru = deviceById(p, device);
   if (!lru) return [];
-  const targets = allTargets(p).filter((t) => !t.retired);
+  const targets = allTargets(p).filter((t) => !t.retired && (only === undefined || t.id === only));
   const line = (b: SignalBinding, t: Target, name: string, from: string, bus: string) => [device, b.discreteId!, name, from, bus, '', '', t.key!, 'value', ...cellsOf(b)];
   const on = discreteRows(p, lru.id).flatMap((row) => targets.flatMap((t) =>
     noDiscretes(t.id) ? [] : bindingsOfDiscrete(p, t.id, row).map((b) => line(b, t, row.discrete.name, row.from ?? '', row.link))));

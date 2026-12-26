@@ -65,6 +65,37 @@
   .ep-table > table > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); }
 }
 
+/* The page of one endpoint. */
+.ep-bar { align-items: flex-end; gap: 12px; }
+.ep-bar .field { flex: 0 1 230px; min-width: 0; }
+.ep-bar .field select, .ep-filling > .field select { width: 100%; min-height: 36px; box-sizing: border-box; }
+.ep-filling > .field { max-width: 280px; }
+.ep-acts { margin-left: auto; }
+.ep-list-of:focus, .ep-filling:focus, .ep-one:focus { outline: none; }
+.ep-list-of, .ep-filling, .ep-one tr[data-line] { scroll-margin-top: 72px; }
+@media (max-width: 760px) { .ep-list-of, .ep-filling, .ep-one tr[data-line] { scroll-margin-top: 136px; } }
+.ep-what { margin: 0; font-size: 14px; }
+.ep-show { justify-content: space-between; }
+.ep-side { margin: 10px 0 0; font-size: 13px; line-height: 1.5; }
+.jump.warn { color: var(--warn); }
+.ep-one table[aria-rowcount] { overflow-anchor: none; }
+@container (min-width: 600px) {
+  .ep-one .t thead th:first-child { width: 29%; }
+  .ep-one .t thead th:nth-child(3) { width: 20%; }
+}
+.ep-one .t tbody .bd-room > td { padding: 0; border: 0; }
+.ep-head-of { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.ep-fold { min-width: 24px; min-height: 24px; margin: -4px 0 -4px -6px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; }
+.ep-fold::before { content: '▸'; content: '▸' / ''; }
+.ep-fold[aria-expanded='true']::before { content: '▾'; content: '▾' / ''; }
+.ep-fold:hover { background: var(--selected); }
+@container (max-width: 599px) {
+  .ep-table > table > tbody > tr.bd-room { padding: 0; border: 0; }
+  /* The variable beside its signal, and the message beside the paths. */
+  .ep-one > table > tbody > tr[data-line] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 2px 12px; }
+  .ep-one > table > tbody > tr > .ep-signal::before { content: 'Stands for the signal'; display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+}
+
 /* Software endpoints: the list, the form that adds them, and the Details of one. */
 .ep-form { margin: 12px 0; padding: 14px; border: 1px solid var(--accent); border-radius: 4px; font-size: 13px; }
 .ep-form p { margin: 0; }

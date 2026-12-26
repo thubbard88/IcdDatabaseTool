@@ -90,6 +90,7 @@ describe('Software › Endpoints', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('SIL');
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
     const before = now.signalBindings;
+    click('Details of SIL');
     click('Retire, keeps 1 variable');
     expect(now.targets!.find((t) => t.id === sil)!.retired).toBe(true);
     act(() => navigate('endpoints'));
@@ -99,6 +100,7 @@ describe('Software › Endpoints', () => {
     expect(now.signalBindings).toEqual(before);
     expect(now.targets!.find((t) => t.id === sil)!.retired).toBeUndefined();
     act(() => navigate('endpoints', hil));
+    click('Details of HIL');
     click('Delete');
     expect(screen.getByRole('table', { name: 'Software endpoints' })).toBeTruthy();
     expect(now.targets!.map((t) => t.id)).toEqual([sil]);
