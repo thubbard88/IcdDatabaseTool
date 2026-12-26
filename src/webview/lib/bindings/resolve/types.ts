@@ -15,6 +15,8 @@ export type Code =
   | 'written-twice' | 'read-and-written' | 'frame-not-received' | 'frame-not-encoded' | 'analog-not-encoded' | 'set-aside'
   // Of discretes.
   | 'discrete-not-stored' | 'discrete-not-wired'
+  // Against the list of names of an endpoint.
+  | 'name-not-listed' | 'name-read-only' | 'name-type-differs'
   // Step 9: of what observers record.
   | 'observer-no-source' | 'no-read-path' | 'tap-not-shown' | 'channel-twice' | 'faster-than-source';
 
@@ -43,6 +45,8 @@ export interface Diagnostic {
   /** Of the receiver. */
   port?: string;
   target?: string;
+  /** What the endpoint calls it. Only of what a list of names says. */
+  name?: string;
   /** Of `set-aside` only. */
   reason?: SetAside;
   /** It is about what an observer records: it never changes whether the connections are ready. */

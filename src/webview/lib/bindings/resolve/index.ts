@@ -14,6 +14,7 @@ import { observe } from './observers';
 import { buildPlan } from './plan';
 import { carries, isTwice, liveAt, liveRoute, lruOfName, required } from './routes';
 import { openText, setAside } from './setAside';
+import { checkSymbols } from './symbols';
 import type { Diagnostic, Resolved, Variable } from './types';
 import { calledAt, pathCell, pathsAt, valuesOf, whereText, type Value } from './values';
 
@@ -82,13 +83,14 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
       byPath.set(path.key, variable.id);
       if (!variable.path.trim()) continue;
       const source = v.subscription === undefined ? undefined : [...(liveRoute(p, path.messageId, v.device.id, on)?.sources ?? [])].sort().join(' and ') || 'nobody';
-      uses.push({ target, name: variable.path, access: variable.access, record: found.record, key: path.key, cell: pathCell(path), source, what: calledAt(p, v, path) });
+      uses.push({ target, name: variable.path, access: variable.access, type: variable.type, record: found.record, key: path.key, cell: pathCell(path), source, what: calledAt(p, v, path) });
     }
   }
   const discretes = connectDiscretes({ p, bindings: discreteBindings, configuration, targets, lrus, software, uses, add });
   collisions(uses, add);
+  checkSymbols(uses, listsOf(data).symbolLists, add);
   const plan = buildPlan(p, values, lrus, byPath, add);
-  const observations = observe({ p, configuration, targets, values, bindings: listsOf(data).signalBindings, names, lrus, software, add });
+  const observations = observe({ p, configuration, targets, values, bindings: listsOf(data).signalBindings, symbolLists: listsOf(data).symbolLists, names, lrus, software, add });
   const recording = new Set(configuration.observers ?? []);
   setAside({ ...asides, runs: (lru) => software.get(lru)?.id, recording });
   discretesAside({ p, bindings: discreteBindings, targets, recording, add });

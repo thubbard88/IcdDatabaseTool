@@ -8,6 +8,8 @@ export interface Use {
   /** What the target calls it. */
   name: string;
   access: 'read' | 'write';
+  /** As the variable states it, for the list of names. */
+  type?: string;
   record: string;
   /** The key of its path, by which the uses are sorted. */
   key: string;
