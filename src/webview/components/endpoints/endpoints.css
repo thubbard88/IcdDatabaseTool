@@ -132,3 +132,8 @@
 .ep-fields input { width: 100%; min-height: 32px; box-sizing: border-box; }
 .ep-kicker { display: flex; gap: 8px; align-items: center; margin: 0; }
 .ep-hint { font-size: 12px; }
+/* The list of names of an endpoint, and the names of it that are close to one it does not have. */
+.ep-closest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.ep-take { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.ep-preview ul { margin: 0; padding-left: 20px; }
+.ep-preview td, .ep-closest .mono { overflow-wrap: anywhere; }

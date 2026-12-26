@@ -1,5 +1,6 @@
 import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
 import { once } from '../once';
+import { list } from '../routing';
 import { signalBindingsOf } from './bound';
 import { columnsOf, type Column } from './columns';
 import { endpointCounts } from './counts';
@@ -9,6 +10,7 @@ import { addBindings, addTarget, isObserver, OBSERVED, type Edited } from './edi
 import { inDesign } from './fill';
 import { givenPortIds } from './fixPaths';
 import { movedTarget } from './targetList';
+import { listWords, symbolListOf } from './symbols';
 import { pathByKey, placeRecords, type PathAt } from './paths';
 import type { MappingField } from './ofSource';
 import { NUMBERS, type Numbers } from '../newNumbers';
@@ -244,4 +246,10 @@ export function movedInList(p: Project, id: string, by: -1 | 1): Edited {
     project = r.project;
   }
   return { project, id };
+}
+
+/** Which endpoints have their names checked against a list, for the line above what was found. */
+export function checkedWords(p: Project): string {
+  const lists = allTargets(p).filter((t) => !t.retired).flatMap((t) => { const list = symbolListOf(p, t.id); return list ? [`${t.name} (${listWords(list)})`] : []; });
+  return lists.length ? `Names are checked against a list for ${list(lists)}. No other endpoint has a list.` : 'Symbols are not checked.';
 }

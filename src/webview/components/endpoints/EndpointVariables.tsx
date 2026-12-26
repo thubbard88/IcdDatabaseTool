@@ -20,6 +20,7 @@ import { ChipGroup, Columns, Panel } from '../ui';
 import { AboutEndpoint, EndpointFindings } from './EndpointFindings';
 import { EndpointRows, headLine, type Item } from './EndpointRows';
 import { EntryLines } from './EntryLines';
+import { NameList } from './NameList';
 import { useVariableEditing } from './useVariableEditing';
 
 /** What the reader opened or folded, by the key of the group. */
@@ -27,7 +28,7 @@ type Folds = Record<string, 'open' | 'folded' | 'whole'>;
 /** The groups that were listed on demand: they stay where they are when one of them gets its first variable. */
 type Shown = Record<string, string[]>;
 /** Asked for from Status, and not one of the buttons that are always there. */
-const SPECIAL: Partial<Record<Show, string>> = { twice: 'Name used twice', type: 'Type differs', waits: 'Without a path' };
+const SPECIAL: Partial<Record<Show, string>> = { twice: 'Name used twice', type: 'Type differs', waits: 'Without a path', list: 'Not as the list of names says' };
 
 /** Every variable of one endpoint, by LRU, by message or in one list, with what is open, and Status beside it. */
 export function EndpointVariables({ target: t, configuration, onConfiguration, by, onBy, place, fillAt, onFill }: {
@@ -225,6 +226,7 @@ export function EndpointVariables({ target: t, configuration, onConfiguration, b
           <>
             <EndpointFindings target={t} configuration={configuration} counts={counts} found={found} onShow={(x) => showOnly(x, true)} />
             <AboutEndpoint target={t} />
+            <NameList key={`names ${id}`} target={t} />
           </>
         )}
       />

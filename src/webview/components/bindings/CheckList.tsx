@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LEVEL_WORD, RANK } from '../../lib/bindings/findings';
 import { lastName } from '../../lib/bindings/follow';
+import { checkedWords } from '../../lib/bindings/endpoints';
 import type { Diagnostic } from '../../lib/bindings/resolve';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
@@ -20,7 +21,7 @@ export function CheckList({ project: p, diagnostics, onResolve, onClose }: { pro
   const counts = (['error', 'warning', 'not-checked', 'note'] as const).map((level) => `${LEVEL_WORD[level]}: ${diagnostics.filter((d) => d.level === level).length}`);
   return (
     <Panel title="Check connections" note={<button type="button" className="btn" onClick={onClose}>Close</button>}>
-      <p className="muted">{counts.join(' · ')}. Symbols are not checked.</p>
+      <p className="muted">{counts.join(' · ')}. {checkedWords(p)}</p>
       {diagnostics.length === 0 && <p>Nothing is wrong with the connections.</p>}
       {[...groups].map(([title, items]) => <Group key={title} title={title} items={items} closed={diagnostics.length > MANY} onResolve={onResolve} />)}
     </Panel>
