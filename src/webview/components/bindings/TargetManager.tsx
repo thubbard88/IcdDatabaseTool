@@ -5,6 +5,7 @@ import { movedTarget } from '../../lib/bindings/targetList';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Project, Target } from '../../model/types';
+import { Editing } from '../readOnly/Editing';
 import { useUnapplied } from '../Unapplied';
 import { DraftInput } from './DraftInput';
 import { RecorderNames } from './RecorderNames';
@@ -13,7 +14,7 @@ const NEW = { name: '', key: '', kind: 'software' as 'software' | 'observer', na
 const KINDS = { software: 'Software, which can run an LRU', observer: 'Recorder, which only records' };
 const NAMES = { lru: 'One program per LRU', target: 'One program for all' };
 
-/** The targets: add, rename, change the key, order, retire and restore. Nothing is deleted. */
+/** The targets: add, rename, change the key, order, retire and restore. Nothing is deleted. Close stays on where the project cannot be edited. */
 export function TargetManager({ adding, onClose }: { adding: boolean; onClose: () => void }) {
   const { project: p, update } = useProject();
   const [draft, setDraft] = useState(NEW);
@@ -54,6 +55,7 @@ export function TargetManager({ adding, onClose }: { adding: boolean; onClose: (
         <h2>Targets</h2>
         <button type="button" className="btn" onClick={onClose}>Close</button>
       </div>
+      <Editing>
       <ul className="bd-targets">
         {targets.map((t, i) => (
           <li key={t.id} data-target={t.id} className={t.retired ? 'retired' : undefined}>
@@ -99,6 +101,7 @@ export function TargetManager({ adding, onClose }: { adding: boolean; onClose: (
         )}
         <button type="submit" className="btn primary">Add target</button>
       </form>
+      </Editing>
       {refused && <p className="bd-refused" role="alert">{refused}</p>}
       {status && <p className="muted" role="status">{status}</p>}
     </section>

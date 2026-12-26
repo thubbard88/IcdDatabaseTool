@@ -1,6 +1,6 @@
 import type { Configuration, Project } from '../../model/types';
 import { list } from '../routing';
-import { allTargets } from './data';
+import { allTargets, isBuiltIn } from './data';
 
 /**
  * Configurations (docs/design/signal-bindings.md, section 6): what each LRU runs as, and which recorders are on.
@@ -87,4 +87,20 @@ export function runsText(p: Project, c: Configuration, lru: { id: string; name: 
   const is = x === 'hardware' ? 'is real hardware' : x === 'off' ? 'is off' : `runs as ${choiceName(p, x)}`;
   const on = observerEntries(p, c).filter((o) => o.on).map((o) => o.name);
   return `${lru.name} ${is}.${on.length ? ` ${list(on)} ${on.length === 1 ? 'records' : 'record'}.` : ''}`;
+}
+
+/**
+ * How an endpoint stands to one LRU, over every configuration that uses it: one of them `runs` the LRU as the endpoint, or
+ * none does, and the LRU is `hardware`, `off` or run as an `other` endpoint in them. An endpoint that no configuration uses
+ * is `unused`, as one that was just added: it takes names at every LRU. So does Flight software, whose names are part of
+ * the ICD, and a recorder.
+ */
+export type Standing = 'runs' | 'hardware' | 'off' | 'other' | 'unused';
+export function standingAt(p: Project, target: string, lru: string): Standing {
+  const t = allTargets(p).find((x) => x.id === target);
+  if (!t || isBuiltIn(target) || t.kind === 'observer') return 'runs';
+  const uses = (p.configurations ?? []).filter((c) => p.devices.some((d) => runsAs(c, d.uid ?? d.id) === target));
+  if (!uses.length) return 'unused';
+  const as = uses.map((c) => runsAs(c, lru));
+  return as.includes(target) ? 'runs' : as.includes('hardware') ? 'hardware' : as.includes('off') ? 'off' : 'other';
 }

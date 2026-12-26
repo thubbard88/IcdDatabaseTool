@@ -26,7 +26,7 @@ export function TargetBar({ columns, hidden, onHidden, open, onOpen: setOpen }: 
       </div>
       <Editing><button type="button" className="btn" aria-expanded={open === 'manage'} onClick={() => toggle('manage')}>Manage targets</button>
       <button type="button" className="btn" aria-expanded={open === 'add'} onClick={() => toggle('add')}>+ Add target</button></Editing>
-      {open && <Editing><TargetManager key={open} adding={open === 'add'} onClose={() => show()} /></Editing>}
+      {open && <TargetManager key={open} adding={open === 'add'} onClose={() => show()} />}
       {!p.targets?.some((t) => !allTargets({}).some((x) => x.id === t.id)) && <p className="muted bd-whole">Add a target to name these signals in a simulation or on a bench.</p>}
     </>
   );

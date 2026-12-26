@@ -14,6 +14,9 @@ import { NewDevice } from '../components/devices/NewDevice';
 import { Rename } from '../components/Rename';
 import { useArrival } from '../components/useArrival';
 import { Installation } from '../components/instances/Installation';
+import { endpointStatus } from '../components/endpoints/endpointStatus';
+import { SoftwareVariables } from '../components/endpoints/SoftwareVariables';
+import { useConfiguration } from '../components/bindings/useConfiguration';
 import { Receives } from '../components/installed/Receives';
 import { SendButton } from '../components/between/SendButton';
 import { Pinned } from '../components/installed/Pinned';
@@ -29,7 +32,7 @@ import { INSTALL_LRU } from '../lib/installLruSession';
 import { beginReplace, REPLACE_LRU } from '../lib/replaceLruSession';
 import { errorCount, warningCount } from '../lib/checks';
 import { currentName } from '../lib/currentName';
-import { coverage, deviceMessages } from '../lib/coverage';
+import { deviceMessages } from '../lib/coverage';
 import { DEFAULT_DEVICE_VIEW } from '../lib/deviceCatalogue';
 import { typeFromDevice } from '../lib/interfaces';
 import type { InstanceView } from '../lib/instances/view';
@@ -131,7 +134,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
     renameButton.current?.focus();
   };
 
-  const cov = coverage(project, id);
+  const [configuration] = useConfiguration();
   const { results } = useAnalysis();
   // By its permanent ID, as it may have had another name when the checks were run.
   const was = results?.project.devices.find((d) => d.uid === device.uid)?.id ?? id;
@@ -228,6 +231,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                 </table>
               </div>
             </Panel></div>}
+            <SoftwareVariables key={`variables-${device.uid ?? id}`} device={id} />
             {!pinned && device.uid && instances.design.devices.some((x) => x.id === device.uid) && <Receives view={instances} project={project} device={device.uid} />}
           </>
         }
@@ -268,7 +272,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
             <Panel title="Status">
               <KeyValue
                 rows={[
-                  ['Paths with a variable', <span style={cov.mapped < cov.total ? { color: 'var(--warn)' } : undefined}>{cov.mapped} of {cov.total}</span>],
+                  ...endpointStatus(project, id, configuration?.id),
                   [
                     'Open checks',
                     <span style={checkTone ? { color: checkTone } : undefined}>
