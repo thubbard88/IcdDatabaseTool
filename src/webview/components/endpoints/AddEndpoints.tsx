@@ -18,7 +18,6 @@ const MEANS: Record<How, [string, string]> = {
   target: ['One model or bench program holds every LRU, for example one SIL executable.', 'belongs to one LRU only: adc1.valid and fcc1.valid. The same name in a second LRU is reported.'],
   recorder: ['It reads signals and never runs an LRU, for example a flight test recorder.', 'is the name of a recorded channel, and is used once.'],
 };
-const FORM = 'add-endpoint';
 
 /**
  * Adds software endpoints, one or several in one step of Undo. It opens in place, on the page Endpoints, on the page of an
@@ -30,7 +29,7 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
   const [own, setOwn] = useState('');
   const next = useRef(1);
   const title = useId();
-  useUnapplied(FORM, 'New software endpoint', rows.length > 0 || own.trim() !== '');
+  useUnapplied('add-endpoint', 'New software endpoint', rows.length > 0 || own.trim() !== '');
   // Where the form was opened from gets the focus back.
   const opener = useRef(document.activeElement as HTMLElement | null);
   const box = useRef<HTMLElement>(null);
@@ -64,7 +63,7 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
     <section ref={box} tabIndex={-1} className="ep-add stack" aria-labelledby={title}>
       <div className="panel-head">
         <h3 id={title}>Add software endpoints</h3>
-        <button type="button" className="btn" onClick={() => leaving(onClose, FORM)}>Close</button>
+        <button type="button" className="btn" onClick={() => leaving(onClose, 'add-endpoint')}>Close</button>
       </div>
       <p>A software endpoint is a program with its own names for signals: flight software, a SIL, a HIL rig, an iron bird, a recorder. Its variables are kept beside the ICD, and any number can be added.</p>
       <Editing>
@@ -131,7 +130,7 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
       <p className="muted">Start from makes a copy for each path that has a name there. The endpoint it is copied from is not changed, and neither is the ICD. The key is used in CSV files and in quick entry, and can be changed later.</p>
       <div className="row">
         <Editing><button type="button" className="btn primary" disabled={!ready} onClick={add}>{rows.length > 1 ? `Add ${rows.length} endpoints and show them` : rows.length ? 'Add 1 endpoint and show it' : 'Add endpoints'}</button></Editing>
-        <button type="button" className="btn" onClick={() => leaving(onClose, FORM)}>Cancel</button>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
         {rows.length > 1 && <span className="muted">One step of Undo takes them all back.</span>}
       </div>
     </section>
