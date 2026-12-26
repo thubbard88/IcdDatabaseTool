@@ -189,6 +189,10 @@ h1, h2, h3, p { margin: 0; }
 .page-head h1, h1 { font-size: 26px; font-weight: 600; line-height: 1.2; }
 .page-head .lede { margin-top: 6px; color: var(--text-2); max-width: 760px; }
 .lede-more { padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 13px; text-decoration: underline; }
+/* A name of an LRU or a bus, which is not broken at its hyphen. */
+.whole { white-space: nowrap; }
+/* A link to a part of the same page. */
+.jump { padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .cols > .main { flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
 .cols > .aside { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
