@@ -39,7 +39,7 @@ const byHand = run(made, revise(fcc, '1.1'), accept, revise(adc, '1.3'), send, m
 const project = (d: InstanceDesign) => withDesign(p, d);
 const errors = (x: Project) => checksOf(x).findings.filter((f) => f.level === 'Error').map((f) => f.text);
 
-const draft = (x: Project, part: Partial<UpgradeDraft> = {}): UpgradeDraft => ({ ...newUpgrade(x), ...part });
+const draft = (x: Project, part: Partial<UpgradeDraft> = {}): UpgradeDraft => ({ ...newUpgrade(x), on: keptDesign(x).devices.map((y) => y.id), ...part });
 const texts = (x: Project, d: UpgradeDraft) => { const all = upgradeProblems(d, planOf(x, d)); return [all[1], all[2], all[3]].map((y) => y.map((z) => z.text)); };
 
 let now: ReturnType<typeof useProject>;
@@ -65,6 +65,13 @@ describe('the redundant example from 50 to 100 Hz', () => {
     press('Continue');
     const boxes = screen.getAllByRole('checkbox').map((x) => x.closest('label')!.textContent);
     expect(boxes).toEqual(['FCC-1 on 1.0', 'FCC-2 on 1.0', 'FCC-3 on 1.0', 'FCC-4 on 1.0', 'ADC-L on 1.2', 'ADC-C on 1.2', 'ADC-R on 1.2']);
+    // Nobody moves without being chosen, and the review does not open before.
+    expect(screen.getAllByRole<HTMLInputElement>('checkbox').filter((x) => x.checked)).toEqual([]);
+    expect(screen.getByText('0 of 7 LRUs selected')).toBeTruthy();
+    press('Continue to review');
+    expect(screen.getAllByText('Tick at least one LRU.').length).toBeGreaterThan(0);
+    press('Select all');
+    expect(screen.getByText('7 of 7 LRUs selected')).toBeTruthy();
     press('Continue to review');
     expect(screen.queryByRole('checkbox', { name: /^Apply with/ })).toBeNull();
     expect(screen.getAllByText(/% becomes .*%/).length).toBeGreaterThanOrEqual(3);
@@ -159,6 +166,28 @@ describe('a draft that already goes to a new revision', () => {
   });
 });
 
+describe('one LRU of several', () => {
+  it('moves alone, and the others stay as they are', () => {
+    const x = draft(project(made), { on: [named(start, 'FCC-1')] });
+    const r = reviewUpgrade(project(made), x);
+    expect([r.blocking, r.plan.moved]).toEqual([[], [named(start, 'FCC-1')]]);
+    const [was, is] = [made, keptDesign(r.candidate)].map((d) => d.devices.filter((y) => y.name !== 'FCC-1'));
+    expect(is).toEqual(was);
+    expect(keptDesign(r.candidate).subscriptions).toEqual(made.subscriptions);
+  });
+  it('is not chosen by a draft from before, which held those that were not ticked', () => {
+    const at = { opening: {}, folder: '/a' };
+    upgradeGuide.open(p, at, { origin: { screen: 'messages' } });
+    upgradeGuide.edit((x) => ({ ...x, typed: { [rate]: '100' } }));
+    const kept = JSON.parse(JSON.stringify(upgradeGuide.kept(upgradeGuide.current()!)));
+    upgradeGuide.end();
+    for (const x of [kept.draft, kept.initial]) { delete x.on; x.off = []; }
+    expect(upgradeGuide.restore(kept, p, at)).toBe(true);
+    expect(upgradeGuide.current()!.draft).toMatchObject({ on: [], typed: { [rate]: '100' } });
+    expect(upgradeGuide.current()!.draft).not.toHaveProperty('off');
+  });
+});
+
 describe('a revision of an interface that is there already', () => {
   const half = run(made, revise(fcc, '1.1'), move(fcc, ['FCC-1']));
   it('is used, and says which LRUs have it and change too', () => {
@@ -191,17 +220,17 @@ describe('what is missing or wrong', () => {
     expect(texts(p, draft(p, { typed: { [rate]: '0' } }))[0]).toEqual(['Enter a rate above zero.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' }, label: '1.2' }))[0]).toEqual(['There is a revision 1.2 already. Choose another label.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' }, ways: { [adc]: { label: '1.2' } } }))[1]).toEqual(['ADC-500 air data: There is a revision 1.2 already. Choose another label.']);
-    expect(texts(p, draft(p, { typed: { [rate]: '100' }, off: start.devices.map((x) => x.id) }))).toEqual([[], [], ['Tick at least one LRU.']]);
+    expect(texts(p, draft(p, { typed: { [rate]: '100' }, on: [] }))).toEqual([[], [], ['Tick at least one LRU.']]);
     expect(texts(project(byHand), draft(project(byHand)))[0]).toEqual(['Every LRU with an interface is on 1.3 already. Choose another revision, or change a value.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' } }))).toEqual([[], [], []]);
   });
   it('names receivers that are not ticked, and holds the errors back until they are accepted', () => {
-    const x = draft(p, { typed: { [rate]: '100' }, off: lrus(start, fcc) });
+    const x = draft(p, { typed: { [rate]: '100' }, on: lrus(start, adc) });
     const r = reviewUpgrade(p, x);
     expect(r.plan.behind.flatMap((y) => y.lrus)).toEqual(['FCC-1', 'FCC-2', 'FCC-3', 'FCC-4']);
     expect(r.evidence).toBeTruthy();
     // Receivers alone can go ahead.
-    expect(reviewUpgrade(p, { ...x, off: lrus(start, adc) }).evidence).toBeUndefined();
+    expect(reviewUpgrade(p, { ...x, on: lrus(start, fcc) }).evidence).toBeUndefined();
   });
   it('leaves LRUs without an interface out, and says so', () => {
     const d = structuredClone(start);
