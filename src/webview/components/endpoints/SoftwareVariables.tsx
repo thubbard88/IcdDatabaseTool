@@ -28,9 +28,10 @@ import { notHere } from './VariableCell';
  */
 export function SoftwareVariables({ device }: { /** The LRU by name. */ device: string }) {
   const { project } = useProject();
-  const { all, shown, setShown } = useShownEndpoints();
+  const view = useShownEndpoints();
+  const { shown, show: showAlso } = view;
   const edit = useVariableEditing({ view: 'devices/variables', onElsewhere: (target) => show(target) });
-  const show = (target: string | undefined) => { if (target && !shown.some((c) => c.target === target)) setShown([...shown.map((c) => c.target), target]); };
+  const show = (target: string | undefined) => { if (target) showAlso([target]); };
   const groups = useMemo(() => tableGroups(project, device, shown), [project, device, shown]);
   /** The key of the endpoint of which only the open rows are listed. */
   const [openOf, setOpenOf] = useState<string>();
@@ -52,7 +53,7 @@ export function SoftwareVariables({ device }: { /** The LRU by name. */ device: 
       <div id="lru-variables" tabIndex={-1} className="jumped">
         <Panel title="Software variables" note={`What each software endpoint calls the signals that ${device} sends and receives`}>
           <div className="stack">
-            <ShownEndpoints all={all} shown={shown} onShown={setShown} />
+            <ShownEndpoints device={device} of={view} />
             <EntryLines edit={edit} has={(d, row) => d === device && keys.has(row)} onGo={(target) => { list(); show(target); }} />
             {rows.length === 0 ? <p className="muted">{device} sends and receives nothing yet, so there is no signal to name.</p> : (
               <>
@@ -61,7 +62,7 @@ export function SoftwareVariables({ device }: { /** The LRU by name. */ device: 
                   <Editing><button ref={fillAt} type="button" className="btn" aria-expanded={filling} onClick={() => setFilling(!filling)}>Fill many…</button></Editing>
                 </div>
                 {filling && <FillMany key={`fill ${device}`} device={device} endpoint={fillOf} onClose={(said) => { setFilling(false); if (said) edit.setStatus(said); fillAt.current?.focus(); }} />}
-                <EndpointTable key={device} groups={groups} columns={shown} edit={edit} label={`Software variables of ${device}`} only={isOpen} />
+                <EndpointTable key={device} groups={groups} columns={shown} edit={edit} label={`Software variables of ${device}`} only={isOpen} head={(c) => <HeadCount project={project} device={device} column={c} configurationId={edit.configuration?.id} />} />
                 <p className="muted ep-foot">{[missing, 'Click a cell to type a name.', beside.length ? `The variables of ${beside.map((c) => c.name).join(', ')} are kept beside the ICD: changing one changes no revision, baseline or approval.` : ''].filter(Boolean).join(' ')}</p>
               </>
             )}
@@ -77,6 +78,18 @@ export function SoftwareVariables({ device }: { /** The LRU by name. */ device: 
 const countAt = (p: Project, device: string, target: string, configurationId?: string): EndpointCount | undefined =>
   endpointCounts(p, target, configurationId).lrus.get(p.devices.find((d) => d.id === device)?.uid ?? device);
 const unitsOf = (c: EndpointCount, n: number) => plural(n, c.unit === 'signals' ? 'signal' : c.unit === 'paths' ? 'path' : 'name');
+
+/** Under the name of an endpoint at the head of its column: how far the LRU is, and whether it is run as it at all. */
+function HeadCount({ project: p, device, column, configurationId }: { project: Project; device: string; column: Column; configurationId?: string }) {
+  const c = countAt(p, device, column.target, configurationId);
+  const away = notHere(p, column.target, device);
+  return (
+    <span className="ep-of">
+      {away && <span className="muted">{away}</span>}
+      {c && c.total > 0 && (!away || c.filled > 0) && <span className={c.filled === c.total ? 'ok' : c.open ? 'warn' : 'muted'}>{countText(c)}</span>}
+    </span>
+  );
+}
 
 /** "SIL: 7 of 9 signals have a variable. 2 are open." Nothing where all have one, or the LRU does not run as the endpoint. */
 function OpenLine({ project: p, device, column, configurationId, listing, onList }: { project: Project; device: string; column: Column; configurationId?: string; listing: boolean; onList: (on: boolean) => void }) {

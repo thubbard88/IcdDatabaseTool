@@ -451,6 +451,7 @@ A cell is in one of five states. Each has an icon and words, never colour alone.
 
 The page of every installed LRU has the panel **Software variables** under its messages (issue #373). It shows and edits the same records as Signal bindings, with a column for each software endpoint that is chosen. That choice is one for the pages of all LRUs, and is no part of the project.
 
+- At most four endpoints are shown (`lib/bindings/shown.ts`). The editor keeps the choice for each data folder, as it keeps the configuration that was chosen. An endpoint that is added, or named with its key in a cell, is shown at once: where four are shown, the last column makes room, and the page says so. Undo of the adding brings that column back.
 - The rows are in `lib/bindings/table.ts`, by message. A signal that is sent is one row while its paths have the same name, type and details, or none. Where they differ in an endpoint that is shown, each path has a line, and the endpoints in which they are alike keep one cell over all of them. A signal that is received has a row for each path.
 - What an entry does is in `useNameEntry`, for Signal bindings and this table alike. In this table a new name also gets the type that the ICD says (`lib/bindings/entry.ts`). The unit is never stated by itself.
 - A name on one path of a signal that is sent is offered for the other with one button. It is not offered for a receiver, or for a recorder, which has one channel for each name.

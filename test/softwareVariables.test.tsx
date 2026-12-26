@@ -180,12 +180,13 @@ describe('the panel', () => {
     const { p } = withSil(sample());
     const q = addTarget(p, { key: 'hil', name: 'HIL', kind: 'software', names: 'lru' }).project!;
     const view = page(q, 'ADC-1');
-    const heads = () => within(document.getElementById('lru-variables')!).getAllByRole('columnheader').map((x) => x.textContent!.trim()).slice(2, 5);
+    // The name and the tag, without the count below them.
+    const heads = () => within(document.getElementById('lru-variables')!).getAllByRole('columnheader').map((x) => (x.querySelector('.ep-of') ? x.textContent!.replace(x.querySelector('.ep-of')!.textContent!, '') : x.textContent!).trim()).slice(2, 5);
     expect(heads().slice(0, 2)).toEqual(['Flight software in the ICD', 'SIL beside the ICD']);
     expect(document.querySelector('.ep-shown')!.textContent).toMatch(/^Software endpoints shown, 2 of 4/);
     press(button('Take Flight software off this page'));
     press(button('Choose endpoints'));
-    press(button('HIL'));
+    press(panel().getByRole('checkbox', { name: 'HIL' }));
     expect(heads().slice(0, 2)).toEqual(['SIL beside the ICD', 'HIL beside the ICD']);
     expect(store.dirty).toBe(false);
     // The page of another LRU, in the same project.
@@ -248,7 +249,7 @@ describe('the panel', () => {
     page(c.write(fti.project!, row, 'path', 'from.bindings').project!, 'ADC-1');
     expect(button('from.bindings, SIL for [Source Select]')).toBeTruthy();
     press(button('Choose endpoints'));
-    press(button('Recorder'));
+    press(panel().getByRole('checkbox', { name: 'Recorder' }));
     press(button('+ Add variable, Recorder for [Source Select]'));
     enter('REC');
     press(button(`+ Add variable, Recorder for ${VALID}`));

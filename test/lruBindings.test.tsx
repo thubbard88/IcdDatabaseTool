@@ -114,9 +114,7 @@ describe.each([['FCC-A', 'receives'], ['ADAHRS-L', 'sends']])('%s %s Calibrated 
     const project = opened(store.project);
     cleanup();
     installedPage(project, device);
-    // At first only software endpoints are shown.
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Choose endpoints' })); });
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'FTI recorder' })); });
+    // The recorder that was added on this page is still shown: the choice is kept.
     expect(here(device, 'can', column).textContent).toContain('CAN_CAS');
     expect(here(device, 'a429', column).textContent).toContain('A429_CAS');
   });
