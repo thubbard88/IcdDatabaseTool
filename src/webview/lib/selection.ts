@@ -92,6 +92,8 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
     out.push({ label: record(head) ?? head });
     if (signal) out.push({ label: record(signal) ?? signal });
   }
+  if (t.subsystem) out.push({ label: orGone(p.subsystems.find((x) => x.id === t.subsystem)?.name, t.subsystem) });
+  if (t.near) out.push({ label: `${orGone(deviceById(p, t.near)?.id, t.near)} and its neighbours` });
   if (t.signal && t.signal !== r.param) out.push({ label: orGone(record(t.signal), t.signal) });
   const home = p.realizations.find((x) => (t.realization ? x.id === t.realization : x.frames.some((f) => f.id === t.frame)));
   if (home) {
@@ -107,7 +109,7 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
     const r = x && revisionIn(x, t.revision);
     if (id) out.push({ label: orGone(r && `${r.name} ${r.label}`, id) });
   }
-  if (t.device) out.push({ label: `${t.message ? 'at ' : ''}${orGone(deviceById(p, t.device)?.id, t.device)}` });
+  if (t.device && t.device !== t.near) out.push({ label: `${t.message ? 'at ' : ''}${orGone(deviceById(p, t.device)?.id, t.device)}` });
   if (t.bus) out.push({ label: orGone(busByName(p, t.bus)?.name, t.bus) });
   // The LRU whose page this is, is named already.
   if (t.publisher && t.publisher !== r.param) out.push({ label: `from ${t.publisher}` });

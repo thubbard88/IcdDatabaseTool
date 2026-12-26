@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { coverage, deviceMessages } from '../../lib/coverage';
 import { endpointsOf, portLabel, typeOf } from '../../lib/ports';
+import { onTopology } from '../../lib/lanes';
 import { findingsOf } from '../../lib/recordFindings';
 import { Go, select } from '../../lib/router';
 import { busScreen, carrierBuses, list, plural } from '../../lib/routing';
@@ -70,7 +71,7 @@ export function DeviceInspector({ id }: InspectorProps) {
 
       <Findings id={d.id} what="device" of={about} />
       <div className="row">
-        <Go to="topology" param={d.id}>Show {d.id} on Topology</Go>
+        <Go to="topology" target={onTopology(p, d)}>Show {d.id} on Topology</Go>
         <Go to="routing" param={d.id}>Roles of {d.id} on Routing</Go>
         <Go to="connectors" param={d.id}>Connectors of {d.id}</Go>
       </div>

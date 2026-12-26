@@ -33,6 +33,10 @@ export interface Target {
   device?: string;
   /** The bus selected on such a screen, likewise. */
   bus?: string;
+  /** On Topology, Subsystem.id: only its LRUs and their neighbours are drawn. */
+  subsystem?: string;
+  /** On Topology, the permanent ID of an LRU, or its name: only that one and its neighbours are drawn. */
+  near?: string;
   /** Port.name on the device the link is about. */
   port?: string;
   /** ID of a generated requirement of the signal the link is about. */
@@ -50,7 +54,7 @@ export interface Target {
 }
 /** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types`, `interfaces` and `receives` on Devices, `new`, `describe` and `package` on Descriptions, `report` on Timing, `compare` on Baselines, `files` on Signal bindings and Code, `aside` and `lost` on Signal bindings, `simulation` on Code. */
 export type Show = 'new' | 'describe' | 'package' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost' | 'receives' | 'connect';
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'subsystem', 'near', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -270,11 +274,11 @@ export function navigate(screen: ScreenId, param?: string, target?: Target, link
   });
 }
 
-/** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays. Without `keepParam`, the address then names no other record. */
+/** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays, and so does the part that Topology draws. Without `keepParam`, the address then names no other record. */
 export function select(target: Target | undefined, keepParam = true): void {
-  const { finding, interface: shown } = snapshot().target ?? {};
+  const { finding, subsystem, near, interface: shown } = snapshot().target ?? {};
   const go = () => {
-    current = selected = routeOf(current.screen, keepParam ? current.param : undefined, { ...target, ...(finding ? { finding } : {}) });
+    current = selected = routeOf(current.screen, keepParam ? current.param : undefined, { ...(subsystem ? { subsystem } : {}), ...(near ? { near } : {}), ...target, ...(finding ? { finding } : {}) });
     entries[at] = { ...entries[at], route: current };
     writeHash('replaceState');
     tell();
