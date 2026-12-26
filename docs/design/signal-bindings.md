@@ -52,7 +52,7 @@ Every section of the issue was compared with this design. What is not listed her
 | Configurations revisioned | The hash of the integration data, in the plan | The same |
 | Adapter kind and version | `adapter`, free text | Nothing follows from it yet |
 | Fields `valid`, timestamp and status | Later. `field` is reserved for them | They need meanings that no reader has yet |
-| Symbol catalogue: existence, type, read and write access, "read-only RX destination" | Built as issue #339: a CSV list of names for each endpoint ([connections.md](../connections.md#lists-of-names)). Without one the plan says that symbols were not checked | ELF and A2L are not read |
+| Symbol catalogue: existence, type, read and write access, "read-only RX destination" | Built as issue #339: a CSV list of names for each endpoint ([connections.md](../connections.md#lists-of-names)). What was checked is in `symbolLists` of the plan | ELF and A2L are not read |
 | Templates with installation parameters | Not planned. **Copy from a like LRU** covers it | No such parameters exist |
 | Requirement links, plural | One text | As the variable has today |
 | Missing validity policy blocks a ready export | Not a diagnostic of the plan | The policy is part of the ICD, and is the same for every configuration. Checks is the place for it |
@@ -307,7 +307,7 @@ One function, without side effects. **In:** a design (the working copy or a base
 10. **Bindings of paths that are not in this design** → `set-aside`, a warning, with the reason: the signal, the LRU, the subscription, the frame or the port is gone, the frame no longer carries the signal, or the path is not chosen. For an observer that records, a binding that is set aside or not assigned is an error unless it is optional, and `observersReady` is false: nothing else would say that a value is no longer recorded, and that would be found after the flight. A name of the design is listed only where its LRU runs as that target.
 11. **Sort** everything by ID. `ready` is true when no connection has an error. `observersReady` is the same for observations.
 
-Each diagnostic has a code, a level (error, warning, note, not checked), the record, a sentence that says what to do, and a link to the cell. "Not checked" means it may be right and nothing confirms it. Names are held against the list of names of an endpoint where it has one (issue #339); without one the plan says "not checked".
+Each diagnostic has a code, a level (error, warning, note, not checked), the record, a sentence that says what to do, and a link to the cell. "Not checked" means it may be right and nothing confirms it. Names are held against the list of names of an endpoint where it has one (issue #339), and the plan says so in `symbolLists`.
 
 Sampling by an observer is fixed and stated in the plan: it takes the latest value at its own rate or on each update, with the time and validity of that value. A repeated sample has the time of the first. A stale source gives a stale record, never a held value marked fresh. The workbench only writes this down. The example reader shows it.
 

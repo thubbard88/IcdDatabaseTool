@@ -320,7 +320,11 @@ export function removeConfiguration(p: Project, id: string): Edited {
 /** One record as it was in `saved`, whatever was done to it since: added, changed or removed. */
 export function takeBack(p: Project, saved: Project, key: IntegrationKey, id: string): Edited {
   const was = listOf<Rec>(saved, key).find((x) => x.id === id);
-  if (was && key === 'signalBindings' && !allTargets(p).some((t) => t.id === (was as SignalBinding).target)) return { refused: 'Its endpoint was removed. Take that back first.' };
+  const of = key === 'signalBindings' ? (was as SignalBinding | undefined)?.target : key === 'symbolLists' ? id : undefined;
+  if (was && of !== undefined && !allTargets(p).some((t) => t.id === of)) return { refused: 'Its endpoint was removed. Take that back first.' };
   if (!was && key === 'targets' && !isBuiltIn(id) && p.signalBindings?.some((b) => b.target === id)) return { refused: 'Signal bindings were entered for this endpoint. Take those back first.' };
-  return put(p, key, id, was);
+  const r = put(p, key, id, was);
+  // An endpoint that comes or goes takes its list of names along, as removeTarget does.
+  if (key !== 'targets' || isBuiltIn(id) || !r.project || (was && p.targets?.some((x) => x.id === id))) return r;
+  return put(r.project, 'symbolLists', id, listOf<Rec>(saved, 'symbolLists').find((x) => x.id === id));
 }

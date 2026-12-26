@@ -18,11 +18,11 @@ export interface ReadList {
   refused?: string;
 }
 
-const ACCESS: Record<string, NonNullable<ListedSymbol['access']>> = Object.fromEntries(Object.entries({
+const ACCESS = new Map(Object.entries({
   read: ['read', 'r', 'ro', 'readonly'],
   write: ['write', 'w', 'wo', 'writeonly'],
   both: ['both', 'rw', 'wr', 'readwrite', 'writeread'],
-}).flatMap(([as, all]) => all.map((x) => [x, as as NonNullable<ListedSymbol['access']>])));
+}).flatMap(([as, all]) => all.map((x) => [x, as as NonNullable<ListedSymbol['access']>] as const)));
 
 /** Comma, semicolon or tab: the one that the heading row has most of. */
 function separatorOf(text: string): string {
@@ -31,9 +31,15 @@ function separatorOf(text: string): string {
   return [',', ';', '\t'].reduce((best, s) => (count(s) > count(best) ? s : best));
 }
 
+/** 50 000 names are about 3 MB. What is far larger is some other file. */
+export const MAX_LIST_BYTES = 20 * 1024 * 1024;
+/** What is in no name: control characters, and the sign that stands for a letter which is not UTF-8. */
+const ODD = /[\u0000-\u001f\u007f\ufffd]/;
+
 export function readSymbols(text: string): ReadList {
   const plain = text.replace(/^\uFEFF/, '');
   const none = (refused: string): ReadList => ({ symbols: [], problems: [], refused });
+  if (plain.includes('\0')) return none('It is not a text in UTF-8. Save it as a CSV file in UTF-8.');
   const { rows, open } = csvRows(plain, separatorOf(plain.trimStart()));
   if (open) return none(`A quotation mark in row ${open} is never closed.`);
   const at = rows.findIndex((r) => r.some((v) => v.trim() !== ''));
@@ -48,14 +54,15 @@ export function readSymbols(text: string): ReadList {
     const row = i + 1;
     const own = (cells[name] ?? '').trim();
     if (!own) return void problems.push({ row, why: 'It has no name, and is left out.' });
+    if (ODD.test(own)) return void problems.push({ row, why: 'Its name holds a character that no name has, as in a file that is not in UTF-8. It is left out.' });
     if (seen.has(own)) return void problems.push({ row, why: `${own} is in the file already. The first one counts.` });
     seen.add(own);
     const x: ListedSymbol = { name: own };
     const said = (cells[type] ?? '').trim();
-    if (said) x.type = said;
+    if (said && !ODD.test(said)) x.type = said;
     const word = (cells[access] ?? '').trim();
     if (word) {
-      const as = ACCESS[word.toLowerCase().replace(/[\s/_-]/g, '')];
+      const as = ACCESS.get(word.toLowerCase().replace(/[\s/_-]/g, ''));
       if (as) x.access = as;
       else problems.push({ row, why: `${own}: the access "${word}" is not known. It counts as not stated. Use read, write or both.` });
     }
@@ -70,25 +77,58 @@ export const fileName = (path: string): string => path.split(/[\\/]/).pop()!.tri
 export const symbolListOf = (p: Integration & { integrationNewer?: number }, target: string): SymbolList | undefined =>
   (p.integrationNewer === undefined ? p.symbolLists?.find((x) => x.id === target) : undefined);
 
-const byName = once((list: SymbolList) => new Map(list.symbols.map((x) => [x.name, x])));
+/** By name, and what the names are parts of: `adc` and `adc.bus` of `adc.bus[2]`. */
+const indexOf = once((list: SymbolList) => {
+  const names = new Map<string, ListedSymbol>();
+  const parents = new Set<string>();
+  for (const x of list.symbols) {
+    // After a Git merge one can be there twice. The first counts, as in a file that is read.
+    if (!names.has(x.name)) names.set(x.name, x);
+    for (const at of x.name.matchAll(/[.[]/g)) if (at.index) parents.add(x.name.slice(0, at.index));
+  }
+  return { names, parents };
+});
 
-/** What the list has for a variable: the exact text first, and then without its array indices. */
-export function listed(list: SymbolList, name: string): ListedSymbol | undefined {
-  const all = byName(list);
-  return all.get(name) ?? (name.includes('[') ? all.get(name.replace(/\[[^\]]*\]/g, '')) : undefined);
+const INDEX = /\[[^\]]*\]/g;
+/** The name as it is, then without some of its array indices, and then without any. */
+function formsOf(name: string): string[] {
+  const at = [...name.matchAll(INDEX)];
+  if (!at.length) return [name];
+  const none = name.replace(INDEX, '');
+  if (at.length > 4) return [name, none];
+  const less = at.flatMap((m) => formsOf(name.slice(0, m.index) + name.slice(m.index + m[0].length)));
+  return [...new Set([name, ...less.sort((a, b) => b.length - a.length)])];
 }
 
-const SAME_TYPE: Record<string, string> = {
-  float: 'float32', single: 'float32', real32: 'float32', f32: 'float32',
-  double: 'float64', real64: 'float64', f64: 'float64',
-  boolean: 'bool',
-  ...Object.fromEntries([8, 16, 32, 64].flatMap((n) => [[`u${n}`, `uint${n}`], [`i${n}`, `int${n}`], [`sint${n}`, `int${n}`]])),
-};
-/** One way of writing a type: `REAL32`, `float` and `float32_t` are float32. */
-const typeKey = (type: string): string => {
-  const t = type.trim().toLowerCase().replace(/\s+/g, '').replace(/_t$/, '');
-  return SAME_TYPE[t] ?? t;
-};
+/**
+ * What the list has for a variable: the exact text first, and then without array indices. A list that names a structure or
+ * an array and not what is in it, or the other way round, cannot say more of the variable than that: it has the name alone.
+ */
+export function listed(list: SymbolList, name: string): ListedSymbol | undefined {
+  const { names, parents } = indexOf(list);
+  const exact = names.get(name);
+  if (exact) return exact;
+  const forms = formsOf(name);
+  for (const form of forms.slice(1)) {
+    const x = names.get(form);
+    // The type of an element of `float32[8]` is float32.
+    if (x) return { ...x, ...(x.type ? { type: x.type.replace(INDEX, '') } : {}) };
+  }
+  if (forms.some((x) => parents.has(x))) return { name };
+  const inside = forms.some((form) => [...form.matchAll(/\./g)].some(({ index }) => {
+    const whole = names.get(form.slice(0, index));
+    return whole && !parents.has(whole.name) && !(whole.type && basic(whole.type));
+  }));
+  return inside ? { name } : undefined;
+}
+
+const BASIC = new Map<string, string>([
+  ['float', 'float32'], ['single', 'float32'], ['real32', 'float32'], ['f32', 'float32'], ['float32', 'float32'],
+  ['double', 'float64'], ['real64', 'float64'], ['f64', 'float64'], ['float64', 'float64'], ['boolean', 'bool'], ['bool', 'bool'],
+  ...[8, 16, 32, 64].flatMap((n) => [[`uint${n}`, `uint${n}`], [`u${n}`, `uint${n}`], [`int${n}`, `int${n}`], [`i${n}`, `int${n}`], [`sint${n}`, `int${n}`]] as [string, string][]),
+]);
+/** The basic type that a text means: `REAL32`, `float` and `float32_t` are float32. Nothing for a name that only the software knows, such as `AirSpeed_T`. */
+const basic = (type: string): string | undefined => BASIC.get(type.trim().toLowerCase().replace(/\s+/g, '').replace(/_t$/, ''));
 
 export type SymbolCode = Extract<Code, 'name-not-listed' | 'name-read-only' | 'name-type-differs'>;
 export interface Judged { code: SymbolCode; /** It follows "FCC-A, [Mach] in SIL". */ text: string }
@@ -103,12 +143,13 @@ export const listWords = (list: SymbolList): string => `${list.file}, read on ${
 export function judge(list: SymbolList, names: string[], type: string | undefined, written: boolean): Judged[] {
   const name = names[0];
   if (!name?.trim()) return [];
-  const found = names.map((x) => listed(list, x)).find(Boolean);
+  const found = names.map((x) => listed(list, x.trim())).find(Boolean);
   if (!found) return [{ code: 'name-not-listed', text: `is named ${name}, which is not in the list of names (${listWords(list)}).` }];
   const out: Judged[] = [];
   if (written && found.access === 'read') out.push({ code: 'name-read-only', text: `is written to ${name}, which the list of names (${list.file}) says is read-only.` });
   const said = type?.trim();
-  if (said && found.type && typeKey(said) !== typeKey(found.type)) out.push({ code: 'name-type-differs', text: `states the type ${said} for ${name}, and the list of names (${list.file}) says ${found.type}.` });
+  const [own, other] = [said && basic(said), found.type && basic(found.type)];
+  if (own && other && own !== other) out.push({ code: 'name-type-differs', text: `states the type ${said} for ${name}, and the list of names (${list.file}) says ${found.type}.` });
   return out;
 }
 

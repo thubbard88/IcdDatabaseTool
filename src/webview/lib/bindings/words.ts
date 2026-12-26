@@ -92,5 +92,7 @@ export function countedWords(unsaved: Unsaved[]): string {
   const counts = INTEGRATION_KEYS.map((k) => [k, unsaved.filter((x) => x.key === k).length] as const).sort(([a], [b]) => Object.keys(MANY).indexOf(a) - Object.keys(MANY).indexOf(b));
   return list(counts.filter(([, n]) => n).map(([k, n]) => k === 'symbolLists' ? plural(n, MANY[k], 'lists of names') : plural(n, MANY[k])));
 }
+/** "250 names from build_42.csv, read on 2026-12-26", where two people read one. */
+export const listSaid = (x: SymbolList): string => `${plural(x.symbols.length, 'name')} from ${x.file}, read on ${localDay(x.read)}`;
 /** "3 signal bindings and 1 configuration not saved" */
 export const unsavedWords = (unsaved: Unsaved[]): string => `${countedWords(unsaved)} not saved`;

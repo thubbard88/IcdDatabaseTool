@@ -274,9 +274,13 @@ For each LRU whether it runs as one software endpoint, is real hardware or is of
 
 It is no part of the design: no revision, checksum, approval or baseline changes with it. Deleting an endpoint removes its list.
 
+A list is one value. Where two people read one for the same endpoint, the workbench asks which of the two to keep. In Git both change the last line of the file, so a merge stops there: take the whole file of one side, or read the CSV file again, as the lines above may be from both. A list of an endpoint that is not in the project is not used, and opening the folder says so.
+
 ### Interrupted saves of integration data
 
 A save that touches `integration/` writes `"format": 5` into `.icd-journal.json`, also in a folder of format 4, as version 0.0.27 writes it. The number is the journal's own. It says nothing about the folder, whose format is in `project.json` alone, and finishing such a save converts nothing. It is there for version 0.0.25, which shares folders with later ones: that version leaves `integration/` alone when it opens and saves a folder, but if it met an interrupted save that names such files, it would set the journal aside and leave the save half done. With the 5 it refuses the folder, saying that a newer version wrote it, and leaves the journal in place. Open the folder once with the newer version, which finishes the save; 0.0.25 then opens it again.
+
+A save that touches `integration/symbols/` writes 6 for the same reason: versions 0.0.26 to 0.0.30 take a 5 and do not know those files.
 
 ## `project.json`
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { columnOfTarget } from '../src/webview/lib/bindings/columns';
-import { addConfiguration, addTarget, changeTarget } from '../src/webview/lib/bindings/edit';
+import { addConfiguration, addTarget, changeTarget, setSymbolList } from '../src/webview/lib/bindings/edit';
 import { pathRows } from '../src/webview/lib/bindings/rows';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -80,5 +80,24 @@ describe('the list of names of an endpoint', () => {
     const { p, sil } = start();
     open(changeTarget(p, sil, { retired: true }).project!, sil);
     expect(screen.queryByRole('heading', { name: 'List of names' })).toBeNull();
+  });
+
+  it('can be removed from a retired endpoint, and not replaced there', async () => {
+    const { p, sil } = start();
+    const listed = setSymbolList(p, { id: sil, file: 'x.csv', read: '2026-01-02T03:04:05.000Z', symbols: [{ name: 'a' }] }).project!;
+    open(changeTarget(listed, sil, { retired: true }).project!, sil);
+    expect(within(panel()).queryByRole('button', { name: /^Replace/ })).toBeNull();
+    act(() => { fireEvent.click(within(panel()).getByRole('button', { name: /^Remove/ })); });
+    expect(store.project.symbolLists).toBeUndefined();
+  });
+
+  it('is not read from a file that is far too large', async () => {
+    const { p, sil } = start();
+    open(p, sil);
+    const file = new File(['name\n'], 'dump.elf');
+    Object.defineProperty(file, 'size', { value: 21 * 1024 * 1024 });
+    await act(async () => { fireEvent.change(screen.getByLabelText('File with the list of names of SIL'), { target: { files: [file] } }); });
+    expect(panel().textContent).toContain('dump.elf is larger than 20 MB, so it is not read.');
+    expect(screen.queryByRole('region', { name: 'Preview of the list of names' })).toBeNull();
   });
 });

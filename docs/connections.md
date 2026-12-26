@@ -4,7 +4,7 @@ The connection plan says, for one configuration, which software variable fills w
 
 **It does not repeat the ICD.** Encodings, rates and what a receiver does with stale or lost data are in the file for simulation, under the same IDs. [The example harness](simulation.md#running-a-connection-plan) runs a plan with that file.
 
-**The variables are only as confirmed as the lists.** An endpoint can have a [list of the names](#lists-of-names) that its software has. Without one its names are not checked, and the plan says so in `symbols`. The workbench is not a qualified tool.
+**The variables are only as confirmed as the lists.** An endpoint can have a [list of the names](#lists-of-names) that its software has. What was checked is in `symbolLists`. An endpoint without a list is not checked. The workbench is not a qualified tool.
 
 ## How to make it
 
@@ -100,17 +100,19 @@ adc.ias,float32,read
 fcc.in.alt,float32,read/write
 ```
 
-The first row has the headings, in any order and case, separated by commas, semicolons or tabs. `name` is needed; `type` and `access` may be missing or empty. Access is `read`, `write` or both, also written `r`, `w`, `rw`, `ro`, `read-only` or `read/write`; another word is reported and counts as not stated. A name that is there twice is reported, and the first one counts. ELF and A2L files are not read.
+The first row has the headings, in any order and case, separated by commas, semicolons or tabs. `name` is needed; `type` and `access` may be missing or empty. Access is `read`, `write` or both, also written `r`, `w`, `rw`, `ro`, `read-only` or `read/write`; another word is reported and counts as not stated. A name that is there twice is reported, and the first one counts. A name with a control character, or from a file that is not in UTF-8, is reported and left out. A file may have up to 20 MB. ELF and A2L files are not read.
 
-A variable is looked up by its **exact text** first, and then **without its array indices**: `bus[3].ias` is found as `bus[3].ias`, or as `bus.ias`. The members of a structure are not taken apart: `adc.ias` needs `adc.ias` in the list. Capital and small letters differ.
+A variable is looked up by its **exact text** first, and then **without its array indices**: `bus[3].ias` is found as `bus[3].ias`, or as `bus.ias`. Of several indices some may be left out: `a[1].b[2]` is also found as `a[1].b`. Capital and small letters differ.
+
+Nothing is said where the list cannot tell: it has the structure `adc` and none of its members, and the variable is `adc.ias`; or it has the members or elements of `adc`, and the variable is `adc` itself. Where the list has other members of `adc`, `adc.ias` has to be among them.
 
 | Code | When (all are warnings) |
 |---|---|
 | `name-not-listed` | The name is not in the list. The page offers the closest names. For a recorder, one of its earlier names in the list is enough |
 | `name-read-only` | The software receives the value, so the bench writes there, and the list says `read` |
-| `name-type-differs` | The type of the variable is not that of the list. `float` and `float32`, `boolean` and `bool`, `uint16_t` and `uint16` are the same. Nothing is said where either states none |
+| `name-type-differs` | The type of the variable is not that of the list. `float` and `float32`, `boolean` and `bool`, `uint16_t` and `uint16` are the same, and of an array the type of its elements counts. Nothing is said where either states none, or one that is not a basic type, such as `AirSpeed_T` |
 
-`symbols` in the plan is `"not checked"` where none of its endpoints has a list. Else it has an entry for each endpoint that the configuration runs or records with: `target` and `checked`, and for a checked one the `list` (`file`, `read`, `names`) and `wrong` (`code`, `record`, `lru`, `name`). The sentences are in `diagnostics`, which also have `name`. What a list says never changes `ready`.
+`symbolLists` in the plan is there where at least one of its endpoints has a list, with an entry for each endpoint that the configuration runs or records with: `target` and `checked`, and for a checked one the `list` (`file`, `read`, `names`) and `wrong` (`code`, `record`, `lru`, `name`). The sentences are in `diagnostics`, which also have `name`. What a list says never changes `ready`. `symbols` is `"not checked"` in every plan, as before there were lists, so that a reader of format 2 or 3 goes on. Read `symbolLists` in its place.
 
 ### Diagnostics
 

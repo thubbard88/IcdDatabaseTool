@@ -45,8 +45,10 @@ export interface ConnectionPlan {
   configuration: { id: string; name: string };
   ready: boolean;
   observersReady: boolean;
-  /** `not checked` where none of its endpoints has a list of names, and else what was found of each. */
-  symbols: 'not checked' | PlanSymbols[];
+  /** Always this. What was held against a list of names is in `symbolLists`, a new field, so that a reader of this one goes on. */
+  symbols: 'not checked';
+  /** Of each endpoint that the configuration runs or records with. Absent where none of them has a list of names. */
+  symbolLists?: PlanSymbols[];
   lrus: (Lru & { name: string })[];
   targets: PlanTarget[];
   variables: PlanVariable[];

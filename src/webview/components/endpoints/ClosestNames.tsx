@@ -12,7 +12,7 @@ export function missingFrom(p: Project, column: Column, row: GridRow): { list: S
   const bound = list && column.bound(p, row)?.bound;
   if (!bound?.path.trim()) return undefined;
   const earlier = isObserver(p, column.target) ? (bound as Partial<SignalBinding>).alternates ?? [] : [];
-  return [bound.path, ...earlier].some((x) => listed(list!, x)) ? undefined : { list: list!, name: bound.path };
+  return [bound.path, ...earlier].some((x) => listed(list!, x.trim())) ? undefined : { list: list!, name: bound.path };
 }
 
 /**

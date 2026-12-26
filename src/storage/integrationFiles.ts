@@ -1,5 +1,5 @@
 import type { Configuration, SignalBinding, SymbolList, Target } from '../model/types';
-import { byId, INTEGRATION_KEYS, saysPath } from '../model/integration';
+import { BUILT_IN_TARGETS, byId, INTEGRATION_KEYS, saysPath } from '../model/integration';
 import type { Held, Obj, RecordsPlace } from './layout';
 import { plainText } from './recordFiles';
 
@@ -26,7 +26,8 @@ const TARGET = /^integration\/targets\/(ICD-TGT-\d+)\.json$/;
 const BINDINGS = /^integration\/bindings\/(ICD-TGT-\d+)\/(ICD-DEV-\d+)\.json$/;
 const CONFIGURATION = /^integration\/configurations\/(ICD-CFG-\d+)\.json$/;
 const SYMBOLS = /^integration\/symbols\/(ICD-TGT-\d+)\.json$/;
-export const isIntegrationFile = (name: string): boolean => name === MARKER || TARGET.test(name) || BINDINGS.test(name) || CONFIGURATION.test(name) || SYMBOLS.test(name);
+export const isSymbolsFile = (name: string): boolean => SYMBOLS.test(name);
+export const isIntegrationFile = (name: string): boolean => name === MARKER || TARGET.test(name) || BINDINGS.test(name) || CONFIGURATION.test(name) || isSymbolsFile(name);
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
@@ -140,11 +141,14 @@ export const INTEGRATION: RecordsPlace = {
       if (!isObj(value) || value.id !== id) throw new Error(`${name} must hold the ${KINDS[key]} ${id}, as its name says.`);
       take(key, value, name, '');
     }
+    // One side of a Git merge deleted the endpoint, and the other gave it a list. No screen has a place for that one.
+    const there = new Set([...BUILT_IN_TARGETS, ...lists.targets.map((x) => x.record)].map((x) => x.id));
+    const warnings = lists.symbolLists.filter((x) => !there.has(String(x.record.id))).map((x) => `${x.file} is the list of names of an endpoint that is not in the project, so it is not used. A Git merge can do that. Remove the file, or take the endpoint back.`);
     for (const list of Object.values(lists)) list.sort((a, b) => (String(a.record.id) < String(b.record.id) ? -1 : 1));
     return {
       design: Object.fromEntries(Object.entries(lists).filter(([, l]) => l.length).map(([k, l]) => [k, l.map((x) => x.record)])),
       marks,
-      warnings: [],
+      warnings,
       where: (key: string, path: string) => {
         const [, n, rest] = /^\[(\d+)\](.*)$/.exec(path) ?? [];
         const x = n === undefined ? undefined : lists[key][Number(n)];

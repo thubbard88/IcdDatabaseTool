@@ -53,6 +53,8 @@ export function keyOf(list: string, el: unknown): string | undefined {
     case 'fields': return text('tag');
     // The receiver ends of an analog channel.
     case 'receivers': return text('device');
+    // The names of a list are read from one file, and are one value.
+    case 'symbols': return undefined;
     default: return text('id') ?? text('name');
   }
 }

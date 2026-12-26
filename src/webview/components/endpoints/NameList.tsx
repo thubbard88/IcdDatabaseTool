@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { columnOfTarget } from '../../lib/bindings/columns';
 import { removeSymbolList, setSymbolList } from '../../lib/bindings/edit';
 import { listStanding } from '../../lib/bindings/endpointPage';
-import { fileName, readSymbols, symbolListOf } from '../../lib/bindings/symbols';
+import { fileName, MAX_LIST_BYTES, readSymbols, symbolListOf } from '../../lib/bindings/symbols';
 import { localDay } from '../../lib/day';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
@@ -21,9 +21,17 @@ export function NameList({ target: t }: { target: Target }) {
   const [chosen, setChosen] = useState<{ name: string; text: string }>();
   const [status, setStatus] = useState('');
   if (p.integrationNewer !== undefined) return null;
+  /** Of a governed project or a retired endpoint a list can only be removed. */
+  const may = !source.governed && !t.retired;
   const load = async (file: File) => {
     setStatus('');
-    setChosen({ name: fileName(file.name), text: await file.text() });
+    setChosen(undefined);
+    if (file.size > MAX_LIST_BYTES) { setStatus(`${file.name} is larger than ${MAX_LIST_BYTES / 1024 / 1024} MB, so it is not read. A list has one line for each name.`); return; }
+    try {
+      setChosen({ name: fileName(file.name), text: await file.text() });
+    } catch (e) {
+      setStatus(`${file.name} could not be read. ${e instanceof Error ? e.message : String(e)}`);
+    }
   };
   const remove = () => {
     update((x) => removeSymbolList(x, t.id).project ?? x);
@@ -35,16 +43,17 @@ export function NameList({ target: t }: { target: Target }) {
         {list
           ? <p>{plural(list.symbols.length, 'name')} from <span className="mono">{list.file}</span>, read on {localDay(list.read)}.</p>
           : <p className="muted">No list, so names of {t.name} are not checked. A list is a CSV file with the columns name, type and access.</p>}
-        {source.governed ? <p className="muted">This project is governed, and its server does not take lists of names yet.</p> : (
+        {source.governed && <p className="muted">This project is governed, and its server does not take lists of names yet.{list && ' Remove the list, or nothing can be saved.'}</p>}
+        {(may || list) && (
           <Editing>
             <div className="row">
-              <button type="button" className="btn" onClick={() => box.current?.click()}>{list ? 'Replace…' : 'Read a list…'}</button>
+              {may && <button type="button" className="btn" onClick={() => box.current?.click()}>{list ? 'Replace…' : 'Read a list…'}</button>}
               {list && <button type="button" className="btn" onClick={remove}>Remove<span className="sr-only"> the list of names</span></button>}
             </div>
-            <input ref={box} type="file" hidden accept=".csv,.tsv,.txt,text/csv" aria-label={`File with the list of names of ${t.name}`} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void load(file); }} />
+            {may && <input ref={box} type="file" hidden accept=".csv,.tsv,.txt,text/csv" aria-label={`File with the list of names of ${t.name}`} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void load(file); }} />}
           </Editing>
         )}
-        {chosen && <Preview key={`${chosen.name} ${chosen.text.length}`} target={t} file={chosen} onDone={(said) => { setChosen(undefined); setStatus(said ?? ''); }} />}
+        {chosen && may && <Preview key={`${chosen.name} ${chosen.text.length}`} target={t} file={chosen} onDone={(said) => { setChosen(undefined); setStatus(said ?? ''); }} />}
         <p role="status" className="muted">{status}</p>
       </div>
     </Panel>
@@ -58,6 +67,8 @@ function Preview({ target: t, file, onDone }: { target: Target; file: { name: st
   const list = useMemo(() => ({ id: t.id, file: file.name, read: new Date().toISOString(), symbols: read.symbols }), [t.id, file.name, read]);
   const counts = useMemo(() => listStanding(p, columnOfTarget(p, t.id)!, list), [p, t.id, list]);
   const take = () => {
+    const { refused } = setSymbolList(p, list);
+    if (refused !== undefined) { onDone(refused); return; }
     update((x) => setSymbolList(x, list).project ?? x);
     onDone(`The list of ${file.name} is used. Save to keep it.`);
   };
