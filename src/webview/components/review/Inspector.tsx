@@ -67,7 +67,7 @@ export function Inspector({ project, finding: f, earlier, reviewed, onLeave, onD
             {f.expected !== undefined && <div><dt>Expected</dt><dd>{f.expected}</dd></div>}
             <div><dt>Affected LRUs</dt><dd>{f.devices.length ? f.devices.join(', ') : 'None named by this rule'}</dd></div>
           </dl>
-          {f.wire && <WireTable wire={f.wire} what={f.item} back={{ label: 'Checks', row: f.id }} />}
+          {f.wire && <WireTable key={f.id} project={project} wire={f.wire} what={f.item} back={{ label: 'Checks', row: f.id }} />}
           {earlier && (
             <div className="callout warn">
               <p>{f.level === 'Error' ? 'This was accepted before. It is an error now, and errors cannot be accepted.' : 'Reopened: this has changed since it was accepted.'}</p>
