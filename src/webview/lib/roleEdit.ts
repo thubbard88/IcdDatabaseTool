@@ -59,6 +59,9 @@ export interface BulkRow extends RoleCellId {
   same?: boolean;
   /** Buses that carry it afterwards, for a cell that is changed to a role. */
   buses: string[];
+  /** For a new receiver with a description: the inputs that are free for it, and the one it gets. */
+  inputs?: { id: string; name: string }[];
+  input?: string;
 }
 
 export interface BulkChange {

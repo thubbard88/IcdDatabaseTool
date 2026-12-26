@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { keptDesign } from '../src/storage/records';
 import { applyMessage, newMessage, reviewMessage, withPlans } from '../src/webview/lib/addMessage';
+import { planBetween } from '../src/webview/lib/between/plan';
 import { newCombination, withPairs, withPorts, withSetting } from '../src/webview/lib/combine';
 import { reviewCombination } from '../src/webview/lib/combineReview';
 import { unavailableSubscriptions } from '../src/webview/lib/eligibility';
@@ -10,7 +11,6 @@ import { unsubscribe } from '../src/webview/lib/instances/subscriptions';
 import { upgradeWith } from '../src/webview/lib/instances/upgrade';
 import { reviseFrom } from '../src/webview/lib/instances/revisions';
 import { connectionsOf, LEAVE, newReplacement, replaced, withType } from '../src/webview/lib/replaceLru';
-import { lookUp, newSend, reviewSend } from '../src/webview/lib/sendDefinition';
 import { NOT_SUBSCRIBED, subscribeRefused } from '../src/webview/lib/subscribeGuard';
 import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
@@ -70,22 +70,24 @@ describe('what is made with other things', () => {
     expect(subscribeRefused(p, got.project)).toBeUndefined();
   });
 
-  it('says so in the review of a definition that another LRU sends', () => {
+  it('says so before a definition that another LRU sends is applied', () => {
     const s = threeAdcs();
     const right = s.d.devices.find((x) => x.name === 'ADC-R')!;
     const gone = done(removeDevice(s.d, right.id));
     // ADC-R is there and wired, and sends nothing. One signal has a resolution of zero.
     const [first] = gone.definitions.flatMap((x) => x.revisions).find((r) => r.id === s.definition)!.signalIds;
     const p = projectOf({ ...gone, devices: s.d.devices, signals: s.d.signals.map((x) => (x.id === first ? { ...x, resolution: '0' } : x)) });
-    const x = { ...newSend(p, { publisher: 'ADC-R' }), revision: s.definition };
-    const { readers } = lookUp(p, x);
-    expect(readers.length).toBeGreaterThan(0);
-    const r = reviewSend(p, { ...x, readers: readers.map((c) => c.key) });
-    expect(r.blocking).toEqual([]);
-    expect(r.left).toHaveLength(readers.length);
-    for (const l of r.left!) expect(l.why).toContain('no resolution');
-    expect(Object.values(r.candidate.roles[x.id])).toEqual(['P']);
-    expect(subscribeRefused(p, r.candidate)).toBeUndefined();
+    const design = keptDesign(p);
+    const at = { from: right.id, bus: p.buses.find((b) => b.name === 'CAN-C')!.id, what: { definition: s.definition } };
+    const reader = design.devices.find((x) => x.name === 'FCC-3')!.id;
+    const plan = planBetween(p, design, { ...at, to: [reader] });
+    expect(plan.problems).toHaveLength(1);
+    expect(plan.problems[0]).toContain('no resolution');
+    expect(plan.project).toBe(p);
+    // It can be sent while nobody receives it.
+    const alone = planBetween(p, design, { ...at, to: [] });
+    expect(alone.problems).toEqual([]);
+    expect(subscribeRefused(p, alone.project)).toBeUndefined();
   });
 
   it('refuses an upgrade that picks such a message for an input, and says why in the choice', () => {

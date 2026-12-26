@@ -111,7 +111,7 @@ export function inverse({ scale, offset }: Line): Line | undefined {
 const FLOAT32_MAX = (2 - 2 ** -23) * 2 ** 127;
 
 function limits(type: string): [number, number] | undefined {
-  if (type === 'boolean') return [0, 1];
+  if (type === 'boolean' || type === 'bool') return [0, 1];
   if (type === 'float32') return [-FLOAT32_MAX, FLOAT32_MAX];
   if (type === 'float64') return [-Number.MAX_VALUE, Number.MAX_VALUE];
   const [, unsigned, bits] = /^(u?)int(8|16|32|64)$/.exec(type) ?? [];

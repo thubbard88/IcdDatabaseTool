@@ -53,4 +53,7 @@ function subscribe(l: () => void) {
 }
 export const usePanel = () => useSyncExternalStore(subscribe, now);
 export const useNarrow = () => useSyncExternalStore(subscribe, () => window.innerWidth < NARROW);
+/** Where the panel would leave a wide matrix no room. Not known where nothing is laid out. */
+const TIGHT = 1300;
+export const useTight = () => useSyncExternalStore(subscribe, () => { const wide = document.documentElement.clientWidth; return wide > 0 && wide < TIGHT; });
 export const useWidest = () => useSyncExternalStore(subscribe, widest);

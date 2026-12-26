@@ -2,7 +2,7 @@ import { bindingEffect } from '../lib/bindings/follow';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Analyst, type Analysis } from '../lib/analyst';
 import type { CheckReport } from '../lib/checks';
-import { outcomeOf, type Outcome } from '../lib/guided/review';
+import { calledNow, outcomeOf, type Outcome } from '../lib/guided/review';
 import { useProject } from './store';
 import type { Project } from './types';
 
@@ -25,7 +25,7 @@ function useReport(project: Project): Omit<Analysis, 'retry'> {
 /** What an edit that is not made yet would do to all that Checks shows, for a review. In a large project it is worked out a moment later. */
 export function useOutcome(before: Project, after: Project = before): { state: Analysis['state']; outcome?: Outcome; error?: string; bindings: string[] } {
   const { state, reports: [a, b] = [], error } = useReports(before, after);
-  const outcome = useMemo(() => a && b && outcomeOf(a, b), [a, b]);
+  const outcome = useMemo(() => a && b && outcomeOf(a, b, calledNow(before, after)), [a, b, before, after]);
   const bindings = useMemo(() => bindingEffect(before, after), [before, after]);
   return { state, outcome, error, bindings };
 }

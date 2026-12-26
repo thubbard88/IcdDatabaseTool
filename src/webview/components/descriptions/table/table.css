@@ -1,0 +1,22 @@
+/* A long table scrolls in its own box, so that its headings, the names of its rows and Save stay in view. */
+.tbl-box { overflow: auto; max-height: 65vh; padding-bottom: 8px; scroll-padding: 40px 8px 8px 180px; }
+.tbl-box > .t { overflow: visible; }
+.tbl-box thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); }
+.tbl-box tbody th { position: sticky; left: 0; z-index: 1; min-width: 110px; max-width: 170px; background: var(--panel); overflow-wrap: anywhere; }
+.tbl th, .tbl td { padding: 4px 6px; }
+/* A box is as wide as its text: a figure that is cut reads as another. */
+.tbl input:not([type='checkbox']) { padding-inline: 8px; }
+.tbl th.tbl-wrap { width: 100%; min-width: 24ch; }
+.tbl textarea { display: block; width: 100%; min-width: 24ch; resize: vertical; }
+.tbl-keys { font-size: 12px; }
+.tbl select { min-width: 0; }
+.tbl-taken { background: var(--selected); }
+.tbl-off > th, .tbl-off > td { color: var(--muted); }
+.tbl-off input:not([type='checkbox']), .tbl-off select { opacity: 0.6; }
+.tbl-why { min-width: 18ch; max-width: 24ch; font-size: 12px; }
+.tbl-paste textarea { width: 100%; font-family: var(--mono, monospace); }
+/* The columns of a pasted table go on to a second line, so that none is off the edge. */
+.tbl-mapping, .tbl-mapping tbody { display: block; }
+.tbl-mapping tr { display: flex; flex-wrap: wrap; }
+.tbl-mapping td { vertical-align: top; }
+.tbl-settings:empty { display: none; }

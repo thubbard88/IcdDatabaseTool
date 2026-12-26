@@ -66,7 +66,7 @@ const GROUPS: { value: GroupKey; label: string }[] = [
 const COLUMNS: { key: SortKey; label: string; width: string }[] = [
   { key: 'name', label: 'Signal', width: '21%' },
   { key: 'type', label: 'Type', width: '8%' },
-  { key: 'rate', label: 'Rate', width: '7%' },
+  { key: 'rate', label: 'Required rate', width: '7%' },
   { key: 'latency', label: 'Specified delay', width: '7%' },
   { key: 'usedBy', label: 'Used by', width: '15%' },
   { key: 'buses', label: 'On bus', width: '12%' },
@@ -244,8 +244,9 @@ function ChainMarks({ stages }: { stages: Stage[] }) {
 function EndToEnd({ stages }: { stages: Stage[] }) {
   if (stages.every((x) => x.state === 'na')) return null;
   const done = stages.filter((x) => x.state === 'complete').length;
-  return (
-    <Panel title="Completeness" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
+  const gaps = stages.reduce((n, x) => n + x.gaps.length, 0);
+  const all = (
+    <>
       <ol className="sig-stages">
         {stages.map((x) => (
           <li key={x.key} className={'sig-stage ' + x.state}>
@@ -262,9 +263,18 @@ function EndToEnd({ stages }: { stages: Stage[] }) {
       <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
         Software variables and simulation signals are set per LRU, so two LRUs that handle this signal each have their own. Signal bindings, below, links to where each is set.
       </p>
+    </>
+  );
+  // A long list is one line until it is asked for.
+  return (
+    <Panel title="Completeness" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
+      {gaps > LONG ? <details><summary>Show {gaps} gaps</summary>{all}</details> : all}
     </Panel>
   );
 }
+
+/** Gaps listed before the card folds. */
+const LONG = 6;
 
 function SignalDetail({ trace }: { trace: SignalTrace }) {
   const { project, opening, source } = useProject();
@@ -295,10 +305,10 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
           </div>
           <div className="row" style={{ gap: 28 }}>
             <Stat label="Type" value={s.unit ? `${s.type} · ${s.unit}` : s.type} />
-            <Stat label="Functional range" value={s.range ?? 'Not set'} tone={s.range ? undefined : 'warn'} />
-            <Stat label="Resolution" value={s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')} />
+            <Stat label="Required range" value={s.range ?? 'Not set'} tone={s.range ? undefined : 'warn'} />
+            <Stat label="Required resolution" value={s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')} />
             {s.accuracy !== undefined && <Stat label="Accuracy" value={`±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`} />}
-            <Stat label="Update rate" value={rate(s) ?? NOT_STATED} />
+            <Stat label="Required rate" value={rate(s) ?? NOT_STATED} />
             <Stat label="Specified delay" value={num(s.latencyMs, 'ms') ?? '—'} />
             <Stat label="End-to-end limit" value={num(s.endToEndMs, 'ms') ?? '—'} />
             <Stat label="Status" value={trace.status} tone={tone} />
@@ -322,7 +332,6 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
       <Columns
         main={
           <>
-            <EndToEnd stages={endToEnd(project, trace)} />
             {sources.length > 0 && <SignalSources signal={s} sources={sources} />}
             <Description signal={s} />
             {s.enumValues && (
@@ -352,6 +361,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 {examples.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
               </Panel>
             )}
+            <EndToEnd stages={endToEnd(project, trace)} />
             <SignalBindings trace={trace} />
             {delays.length > 0 && (
               <Panel title="End-to-end delay" note="To each receiving LRU">
@@ -375,10 +385,10 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['ID', <span className="mono">{s.id}</span>],
                 ['Type', s.type],
                 ['Unit', s.unit ?? '—'],
-                ['Functional range', s.range],
-                ['Resolution', s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')],
+                ['Required range', s.range],
+                ['Required resolution', s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')],
                 ['Accuracy', s.accuracy === undefined ? '—' : `±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`],
-                ['Update rate', rate(s) ?? NOT_STATED],
+                ['Required rate', rate(s) ?? NOT_STATED],
                 ['Specified delay', num(s.latencyMs, 'ms') ?? '—'],
                 ['End-to-end limit', num(s.endToEndMs, 'ms') ?? 'Not set'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],

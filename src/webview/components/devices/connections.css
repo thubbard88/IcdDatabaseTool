@@ -3,12 +3,14 @@
 .cx { display: grid; grid-template-columns: minmax(0, 1fr) 128px minmax(0, 1fr); }
 .cx.one { grid-template-columns: 128px minmax(0, 1fr); }
 .cx ul, .cx-open ul { list-style: none; margin: 0; padding: 0; }
-.cx-lru { grid-column: 2; grid-row: 1; padding: 16px 8px; border: 2px solid var(--edge); border-radius: 6px; background: var(--ground); text-align: center; display: flex; flex-direction: column; justify-content: center; }
+.cx-lru { grid-column: 2; grid-row: 1; padding: 16px 8px; border: 2px solid var(--edge); border-radius: 6px; background: var(--ground); text-align: center; }
+/* The name is at the top of the box and stays in sight as far as the box goes, however many ports it has. */
+.cx-lru > div { position: sticky; top: calc(var(--bars, 80px) + 8px); }
 .cx.one .cx-lru { grid-column: 1; }
 .cx-lru strong, .cx-lru span { display: block; overflow-wrap: anywhere; }
 .cx-lru strong { font-size: 16px; }
 .cx-lru span { margin-top: 2px; color: var(--text-2); }
-.cx-side { grid-row: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding-block: 12px !important; }
+.cx-side { grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; padding-block: 12px !important; }
 .cx-side.left { grid-column: 1; }
 .cx-side.right { grid-column: 3; }
 .cx.one .cx-side.right { grid-column: 2; }
@@ -58,8 +60,12 @@ div.cx-flow > span { min-width: 0; }
 .cx-open .btn { margin-top: 10px; }
 .cx-note { margin-top: 12px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 
+/* What one LRU exchanges, under its name. */
+.lru-counts { margin-top: 6px; color: var(--text); line-height: 1.6; }
+.lru-counts .jump + .jump { margin-left: 0; }
+
 /* No room for two sides: the LRU above, and all its ports below it on one line. */
-@container (max-width: 640px) {
+@container (max-width: 760px) {
   .cx, .cx.one { display: block; }
   .cx-lru { padding: 10px; }
   .cx-side, .cx-side.left { margin-left: 16px !important; padding-block: 16px 0 !important; border-left: 2px solid var(--edge); }

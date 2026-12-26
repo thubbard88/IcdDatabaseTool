@@ -1,4 +1,8 @@
+import { keptDesign } from '../../storage/records';
 import type { Project } from '../model/types';
+import { editRecords } from './editRecords';
+import { transmit } from './instances/installations';
+import { plural } from './routing';
 import { encodingProtocols } from './eligibility';
 import { sentOf } from './instances/installed';
 import { waysToSend } from './instances/sendAs';
@@ -39,4 +43,40 @@ export function unsentOf(project: Project, d: InstanceDesign, device: string): U
       }),
     }];
   });
+}
+
+/** A described port that is on a bus and sends nothing there, with one message that it can send as it is. */
+export interface Offer {
+  key: string;
+  /** Permanent ID of the LRU. */
+  device: string;
+  message: string;
+  way: { bus: string; port: string; encodingId: string };
+  /** "RA-1 A429 TX1 is described with 4 words of RA_Height" */
+  text: string;
+}
+/** A port that is being wired: PortType.id, or its name. */
+export interface WiredPort { device: string; port: string }
+/** What these ports would send on a bus as they are described. A message that two of them can send goes once, by the first. */
+export function offersOn(p: Project, bus: string, wired: WiredPort[]): Offer[] {
+  if (!p.records?.interfaces.length) return [];
+  const d = keptDesign(p);
+  const offers = [...new Set(wired.map((x) => x.device))].flatMap((name) => {
+    const device = p.devices.find((x) => x.id === name);
+    const id = device && (device.uid ?? device.id);
+    const own = deviceOf(d, id ?? '')?.ports.filter((q) => wired.some((x) => x.device === name && (x.port === q.portId || x.port === q.name)));
+    return !id ? [] : unsentOf(p, d, id).filter((x) => x.bus.name === bus && own?.some((q) => q.name === x.port)).flatMap((x) => x.messages.flatMap((m): Offer[] => {
+      if (!m.way) return [];
+      const revision = definitionRevision(d, d.messages.find((y) => y.id === m.id)!.definition);
+      const frames = revision?.encodings.find((e) => e.id === m.way!.encodingId)?.frames.length ?? 0;
+      const what = d.buses.find((b) => b.id === x.bus.id)?.protocol === 'ARINC 429' ? plural(frames, 'word') : plural(frames, 'frame');
+      return [{ key: `${id} ${m.id}`, device: id, message: m.id, way: { bus: x.bus.id, ...m.way }, text: `${name} ${x.port} is described with ${what} of ${m.name}` }];
+    }));
+  });
+  return offers.filter((x, i) => offers.findIndex((y) => y.key === x.key) === i);
+}
+/** The project with the offered messages on the bus, but for those in `leftOff`, by their key. */
+export function withMessages(p: Project, bus: string, wired: WiredPort[], leftOff: string[] = []): Project {
+  return offersOn(p, bus, wired).filter((x) => !leftOff.includes(x.key))
+    .reduce((q, x) => editRecords(q, (d, newId) => transmit(d, x.message, x.way, newId)).project, p);
 }

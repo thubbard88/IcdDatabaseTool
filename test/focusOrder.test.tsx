@@ -33,10 +33,10 @@ describe('Tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change rate step by step' }));
     const names = stops(document.querySelector('main')!).map(nameOf);
     expect(names.indexOf('Rate, Hz')).toBeGreaterThan(-1);
-    expect(names.slice(-2)).toEqual(['Cancel draft', 'Continue']);
+    expect(names.slice(-2)).toEqual(['Discard draft', 'Continue']);
     fireEvent.change(screen.getByLabelText('Rate, Hz'), { target: { value: '100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
-    expect(stops(document.querySelector('main')!).map(nameOf).slice(-3)).toEqual(['Back', 'Cancel draft', 'Continue']);
+    expect(stops(document.querySelector('main')!).map(nameOf).slice(-3)).toEqual(['Back', 'Discard draft', 'Continue']);
   });
 });

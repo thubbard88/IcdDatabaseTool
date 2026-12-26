@@ -4,17 +4,21 @@ import { MessageNames, NamesElsewhere } from '../bindings/MessageNames';
 import { editRecords } from '../../lib/editRecords';
 import { connectionsOf } from '../../lib/connections';
 import { availability } from '../../lib/eligibility';
-import { realizationsOf } from '../../lib/lookup';
+import { messageById, realizationsOf } from '../../lib/lookup';
+import { signalNames } from '../../lib/signalNames';
 import { Receives } from '../installed/Receives';
 import { Why } from '../installed/Why';
+import { differsText } from '../../lib/expected/compare';
+import { verdictOn } from '../../lib/expected/source';
+import { LOST } from '../../lib/instances/findings';
 import { publishOutput, setValue } from '../../lib/instances/installations';
-import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, shownOf, sourceLabel, sourcesFor, type Needed, type Sent, type Shown } from '../../lib/instances/installed';
+import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, setStrapped, shownOf, sourceLabel, sourcesFor, type Needed, type Sent, type Shown } from '../../lib/instances/installed';
 import { inTurn } from '../../lib/instances/sharedEdit';
 import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
-import { sentFigure, specifiedFigure } from '../../lib/origin';
+import { describedTransmission, sentFigure } from '../../lib/origin';
 import { frameName } from '../../lib/frames';
-import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
+import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, interfaceRevision, messageLabel, messageOf, notAccepted } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { rateOn } from '../../lib/rateOn';
 import { Go, type Target } from '../../lib/router';
@@ -28,12 +32,14 @@ import { Problems } from './Revisions';
 import { InstallationValues } from './InstallationValues';
 import { UpgradeReview } from './UpgradeReview';
 import { SourcedValue } from './SourcedValue';
-import { Owner } from '../installed/Owner';
 import { Unsent } from '../installed/Unsent';
+import { SendButton } from '../between/SendButton';
 import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { unusedBuses } from '../../lib/receives';
 import { newUnavailable } from '../../lib/subscribeGuard';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 export type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
@@ -43,7 +49,7 @@ export function Installation({ view, project, device, target, apart }: { view: I
   const [upgrading, setUpgrading] = useState(false);
   const [labelling, setLabelling] = useState(false);
   const [failed, setFailed] = useState<string[]>([]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   const [names, watchNames] = useNamesAfterEdit(project);
   const x = deviceOf(design, device);
@@ -73,7 +79,6 @@ export function Installation({ view, project, device, target, apart }: { view: I
           {own?.state === 'working' && <p className="secondary">{own.label} is a working revision. An edit of it changes every LRU that uses it.</p>}
           <div className="row">
             <span>{x.redundancy ? <>Redundancy group {x.redundancy.group}, channel {x.redundancy.channel}</> : <span className="muted">In no redundancy group</span>}</span>
-            <Owner by="installation" />
             <Editing><button type="button" className="btn" aria-expanded={labelling} onClick={() => leaving(() => setLabelling(!labelling), 'group')}>{x.redundancy ? 'Change group' : 'Set group'}</button></Editing>
           </div>
           {labelling && <GroupForm key={name} device={x} onCancel={() => setLabelling(false)} onSet={(to) => { if (run((d) => setRedundancy(d, device, to), 'Group changed.')) setLabelling(false); }} />}
@@ -87,6 +92,17 @@ export function Installation({ view, project, device, target, apart }: { view: I
       <Sends view={view} project={project} device={device} run={run} target={target} />
       <Receives view={view} project={project} device={device} />
     </>
+  );
+}
+
+/** The ID of the source, where every unit has its own. */
+function Strapped({ value, label, onSet }: { value: string; label: string; onSet: (text: string) => void }) {
+  const [text, setText] = useState(value);
+  return (
+    <Editing><form className="row" onSubmit={(e) => { e.preventDefault(); onSet(text.trim()); }}>
+      <label className="field"><span>ID this unit is strapped to</span><input className="mono" size={8} placeholder="Not stated" value={text} aria-label={`ID this unit is strapped to, for ${label}`} onChange={(e) => setText(e.target.value)} /></label>
+      {text.trim() !== value && <button type="submit" className="btn">Set</button>}
+    </form></Editing>
   );
 }
 
@@ -129,11 +145,12 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
   /** The message whose values are set for this LRU alone. */
   const [setting, setSetting] = useState<string>();
   return (
-    <Panel title="Sends">
+    <div id="lru-sends" tabIndex={-1} className="jumped"><Panel title="Sends">
+      <SendButton view={view} device={device} way="send" />
       <Unsent view={view} device={device} run={run} />
       <div ref={arrival} tabIndex={-1} className="scroll-x bd-holds-names">
         <table className="t" aria-label="Sends" style={{ minWidth: 640 }}>
-          <thead><tr><th scope="col">Message<Owner by="inherited" /></th><th scope="col">Packing<Owner by="inherited" /></th><th scope="col">Port<Owner by="installation" /></th><th scope="col">Bus<Owner by="installation" /></th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
+          <thead><tr><th scope="col">Message</th><th scope="col">Packing</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={7} className="muted">Its description has no outputs.</td></tr>}
             {rows.map(({ message: m, output, transmission: r }: Sent, i) => {
@@ -172,7 +189,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
                     <>
                       <td><Packing view={view} transmission={r} /></td>
                       <td>{from ?? (wired.length ? list(wired) : <span className="error">Unconnected</span>)}{from !== undefined && !wired.includes(from) && <div className="error">Not wired to this bus</div>}</td>
-                      <td>{bus ? <Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go> : <span className="error">{r.bus} (does not exist)</span>}</td>
+                      <td>{bus ? <Go to={busScreen(project, bus.name)} param={bus.name} className="whole">{bus.name}</Go> : <span className="error">{r.bus} (does not exist)</span>}</td>
                       <td><Value view={view} transmission={r} setting="address" run={run} /></td>
                       <td>{r.frames.length ? <Value view={view} transmission={r} setting="rate" run={run} /> : bus ? rateOn(project, m.id, bus.name) : ''}</td>
                     </>
@@ -187,7 +204,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
         </table>
       </div>
       {setting !== undefined && rows.some((x) => x.message?.id === setting) && <div style={{ marginTop: 12 }}><InstallationValues key={setting} view={view} messageId={setting} onClose={() => setSetting(undefined)} /></div>}
-    </Panel>
+    </Panel></div>
   );
 }
 
@@ -205,13 +222,13 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
   const { design } = view;
   const m = messageOf(design, r.messageId);
   const from = m && definitionRevision(design, m.definition);
+  const specified = describedTransmission(design, r);
   const allowed = configurable(design, m).includes(setting);
   const values = shownOf(design, r, setting === 'address' ? 'address' : 'rateHz');
   if (!values.length) return <span className="muted">None</span>;
   const bus = design.buses.find((b) => b.id === r.bus);
   const frameOf = (id: string) => r.frames.find((f) => f.id === id)!;
   const named = (id: string) => { const whole = effectiveFrame(design, r, frameOf(id)); return (whole && frameName(bus, whole)) || id; };
-  const refused = values.some((v) => v.from === 'installation') && !allowed;
   /** Addresses that are not set here stand in one line, as they tell their frames apart by themselves. */
   const together = setting === 'address' ? values.filter((v) => v.from !== 'installation' && v.value !== undefined) : [];
   const figureOf = (v: Shown) => sentFigure(design, r, frameOf(v.frames[0]), setting, bus);
@@ -223,28 +240,21 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
       })}
       {values.filter((v) => !together.includes(v)).map((v) => {
         const figure = figureOf(v);
-        const specified = specifiedFigure(design, r, frameOf(v.frames[0]), setting, bus);
         return (
           <div key={v.frames[0]}>
             {/* The addresses of several frames are told apart by themselves. A rate is not. */}
             {setting === 'rate' && values.length > 1 && <div className="muted">For {list(v.frames.map(named))}</div>}
             {/* The address is shown as stored: frames that are told apart by their label only are one row here. */}
-            <SourcedValue figure={setting === 'address' ? { ...figure, text: v.value } : figure} mono={setting === 'address'} refused={v.from === 'installation' && !allowed} />
-            {v.from === 'installation' && (
-              <>
-                <div><SourcedValue figure={specified.text === undefined ? specified : { ...specified, text: v.inherited ?? specified.text }} mono={setting === 'address'} /></div>
-                {v.inherited !== undefined && (
-                  <Editing><button
-                    type="button" className="btn inst-small" aria-label={`Use ${v.inherited} for ${v.frames.join(', ')}`}
-                    onClick={() => run(inTurn(v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
-                  >Use {v.inherited}</button></Editing>
-                )}
-              </>
+            <SourcedValue figure={setting === 'address' ? { ...figure, text: v.value } : figure} mono={setting === 'address'} refused={v.from === 'installation' && !allowed} />{' '}
+            {v.from === 'installation' && v.inherited !== undefined && (
+              <Editing><button
+                type="button" className="btn inst-small" aria-label={`Use ${specified ? 'specified' : 'shared'} ${v.inherited} for ${v.frames.join(', ')}`}
+                onClick={() => run(inTurn(v.frames.map((f) => (y) => setValue(y, f, setting, undefined))), `${v.inherited} again, from ${from?.name} ${from?.label}.`)}
+              >Use {specified ? 'specified' : 'shared'} {v.inherited}</button></Editing>
             )}
           </div>
         );
       })}
-      {!refused && <div><Owner by={allowed ? 'configurable' : 'inherited'} /></div>}
     </>
   );
 }
@@ -260,7 +270,7 @@ export function NeedsTable({ view, project, device, run, chosen, onChoose, names
     <>
       <div className="rcv-table">
         <table className="t" role="table" aria-label="Needs">
-          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Need<Owner by="inherited" /></th><th scope="col" role="columnheader">Source<Owner by="installation" /></th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader"><span className="sr-only">Change</span></th></tr></thead>
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Need</th><th scope="col" role="columnheader">Source</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader"><span className="sr-only">Change</span></th></tr></thead>
           <tbody role="rowgroup">
             {rows.length === 0 && <tr role="row"><td role="cell" colSpan={4} className="muted">Its description has no needs.</td></tr>}
             {rows.map((x) => <NeedRow key={x.input?.id ?? x.sources[0].id} view={view} project={project} device={device} run={run} need={x} chosen={chosen} onChoose={onChoose} />)}
@@ -287,6 +297,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
   const own = interfaceRevision(design, deviceOf(design, device)?.interfaceRevision);
   const owner = own && design.interfaces.find((i) => i.revisions.some((r) => r.id === own.id));
   const label = input?.name ?? 'No input';
+  const strap = deviceOf(design, device)?.strapped?.find((x) => x.input === input?.id)?.address ?? '';
   // Each row has a form of its own.
   const key = `source${uid}`;
   useUnapplied(key, `Source of ${label}`, choosing !== undefined && picked !== '');
@@ -311,8 +322,13 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
     <th scope="row" role="rowheader" rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>
       {input ? <>{input.name} <span className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</span></> : <span className="error">Its description has no need for this</span>}
       {ports && ports.length > 0 && <div className="muted">Arrives at {ports.join(' or ')}</div>}
-      {accepts && <div className="muted">Accepts {list(accepts) || 'nothing'}</div>}
-      {input && onChoose && <div><button type="button" className="btn inst-small" aria-pressed={chosen === input.id} aria-label={`Show messages for ${input.name}`} onClick={() => onChoose(input.id)}>Show messages</button></div>}
+      {(accepts || (input && onChoose)) && (
+        <div className="muted">
+          {accepts && <>Accepts {list(accepts) || 'nothing'} </>}
+          {input && onChoose && <button type="button" className="jump" aria-pressed={chosen === input.id} aria-label={`Show messages for ${input.name}`} onClick={() => onChoose(input.id)}>{chosen === input.id ? 'Show all messages' : 'Show messages'}</button>}
+        </div>
+      )}
+      {input?.configurable?.includes('address') && <Strapped key={strap} value={strap} label={input.name} onSet={(text) => run((d) => setStrapped(d, device, input.id, text), text ? `${label} is strapped to ${text}.` : `${label} has no strapped ID stated.`)} />}
     </th>
   );
   return (
@@ -331,24 +347,34 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
         const buses = [...new Set(connectionsOf(project, s.messageId).routes.find((r) => r.receiver === name)?.paths.map((p) => p.bus) ?? [])];
         // Path by path, so that one that works does not hide one that does not.
         const sent = realizationsOf(project, s.messageId);
-        const broken = (sent.length ? sent : [undefined]).flatMap((r) => { const { reasons } = availability(project, name, s.messageId, r?.id); return reasons.length ? [{ r, reasons }] : []; });
+        const paths = sent.length ? sent : [undefined];
+        const failed = paths.flatMap((r) => { const { reasons } = availability(project, name, s.messageId, r?.id); return reasons.length ? [{ r, reasons }] : []; });
+        // A bus that the LRU has no port on is no fault while another path works.
+        const unused = unusedBuses(project, name, s.messageId);
+        const broken = failed.filter(({ r }) => !r || !unused.includes(r.bus));
+        // It arrives, and is not what the need expects: that is the state, and not that it is delivered.
+        const verdict = m && input ? verdictOn(design, input, deviceOf(design, device), m.id) : undefined;
+        const other = verdict ? [...new Set(verdict.paths.filter((x) => !x.compared.equal).map((x) => differsText(x.compared)).filter(Boolean))] : [];
+        const refused = !!verdict && !verdict.accepted;
         return (
           <tr key={s.id} role="row" data-place={`need ${s.id}`}>
             {i === 0 && first}
             <td role="cell" data-label="Source">
               {m ? <Go to="messages" param={m.id}>{source}</Go> : <span className="error">{source} (does not exist)</span>}
               {m && <span className="muted"> {definitionRevision(design, m.definition)?.label}</span>}
-              {m && input && !input.accepts.includes(m.definition) && <div className="error">This need does not accept this revision</div>}
+              {(messageById(project, s.messageId)?.signalIds.length ?? 0) > 0 && <div className="muted">{signalNames(project, messageById(project, s.messageId)!.signalIds)}</div>}
+              {m && input && refused && <div className="error">This need does not accept {notAccepted(design, input, m)}</div>}
               {i > 0 && <div className="error">A need takes one source</div>}
             </td>
             <td role="cell" data-label="State">
-              <div>{buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
+              <div>{buses.length && (refused || other.length) ? <span className={refused || verdict!.paths.some((x) => x.compared.rows.some((y) => !y.same && LOST.has(y.field))) ? 'error' : 'warn'}>Arrives on {list(buses)}, but not as expected{refused ? '' : `: ${other.join(' ')}`}</span> : buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
+              {unused.map((bus) => <div key={bus} className="muted">Not used here: {name} is not on {bus}</div>)}
               {broken.map(({ r, reasons }) => (
-                <div key={r?.id ?? ''} className="warn">Unavailable{r ? ` on ${r.bus}` : ''}:<Why project={project} lru={name} reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
+                <div key={r?.id ?? ''} className="warn">{r && buses.includes(r.bus) && reasons.every((x) => x.kind === 'revision') ? '' : `Unavailable${r ? ` on ${r.bus}` : ''}:`}<Why project={project} lru={name} reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
               ))}
             </td>
             <td role="cell">
-              <div className="row"><Editing>
+              <div className="row rcv-acts"><Editing>
                 {input && <button ref={button} type="button" className="btn" aria-label={`Change source of ${label}`} aria-expanded={choosing === s.id} onClick={() => start(s.id)}>Change source</button>}
                 {!input && inputsFor(design, s).map((to) => <button key={to.id} type="button" className="btn" onClick={() => run((d) => setInput(d, s.id, to.id), `${to.name} now reads ${source}.`)}>Read it at {to.name}</button>)}
                 <button type="button" className="btn" aria-label={`Take ${source} off`} onClick={() => run((d) => unsubscribe(d, s.id), `${name} no longer reads ${source}.`)}>Take off</button>

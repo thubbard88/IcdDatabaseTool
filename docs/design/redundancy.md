@@ -296,7 +296,11 @@ This is what the step "one function for connections, no change in results" (bran
 | Required, no subscription | Error: "ADC-R needs Aircraft_Configuration, and no source is assigned" |
 | Optional, no subscription | Information: "not used" |
 | Assigned, not delivered | Error for this source |
-| Assigned to a definition revision that it does not accept | Error |
+| Assigned to a definition revision that it does not accept, and that is not the same on the wire (issue 370) | Error, with what is sent and what is expected in each field that differs |
+| Accepted, and the sender has a label or ID of its own, and no other LRU sends that of the definition on the bus | Error, one for each sender, with the same list |
+| The same, where another LRU has the ID of the definition on that bus | Nothing: each has to have its own |
+| Accepted, and the sender has a slower rate or a layout of its own | Warning, with the same list |
+| The ID set on each unit differs from that of the source | Error. Information while nobody stated it |
 | More than one subscription | Refused (decision 1) |
 
 In the trial ADC-L and ADC-C took `Aircraft_Configuration` from two different units, and ADC-R was reported as unbound, apart from an optional input that was not used.
@@ -570,7 +574,7 @@ The list comes from searching the code for every use of roles, publishers, subsc
 |---|---|
 | Add LRU (#135) | "Install from an interface", several at once, each with ports and sources. Required outputs get their instances |
 | Replace LRU (#138) | Hardware is checked against the interface revision. Instances and subscriptions stay |
-| Add message (#137) | Existing definition or a new one |
+| Add message (#137) | Existing definition or a new one. An existing one is sent in the form of one message between LRUs (#370) |
 | Add signal | Adds to a definition, with the preview of section 4 |
 | Change rate, Fix latency | For the definition, or for one installation if `rate` is configurable |
 | Add bus | The realizations of a port that is wired |
@@ -644,7 +648,7 @@ This changes 3 installations, 3 transmissions and 6 subscriptions.
                                                [Cancel]  [Change all 3]
 ```
 
-**Topology** draws the members of a redundancy group side by side in one frame. Selecting FCC-2 lights the paths from ADC-L and ADC-C, and shows the one from ADC-C as missing when it is cut.
+**Topology** draws the members of a redundancy group side by side in one frame. Selecting FCC-2 lights the paths from ADC-L and ADC-C, and shows the one from ADC-C as missing when it is cut. The compact drawing, of a part or of more than 20 LRUs, groups the LRUs by subsystem and frames those of one redundancy group below each other (`lib/lanes.ts`). A group that is spread over subsystems, or not drawn whole, is named below the drawing.
 
 ### Steps
 

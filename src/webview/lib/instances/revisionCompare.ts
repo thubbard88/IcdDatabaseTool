@@ -1,5 +1,6 @@
 import { placeOf } from '../frames';
 import { position } from '../layout';
+import { limitsText } from '../expected/limits';
 import { list } from '../routing';
 import { canonical } from '../sha256';
 import type { DefinitionRevision, Encoding, InstanceDesign, InterfaceRevision } from './types';
@@ -103,6 +104,7 @@ export function compareRevisions(d: InstanceDesign, a: InterfaceRevision, b: Int
     if (x.required !== y.required) out.meaning.push(`${y.name} is ${y.required ? 'now required' : 'now optional'}.`);
     if (canonical(x.accepts) !== canonical(y.accepts)) out.meaning.push(`${y.name} accepts ${list(y.accepts.map(named)) || 'nothing'} instead of ${list(x.accepts.map(named)) || 'nothing'}.`);
     if (canonical(x.ports) !== canonical(y.ports)) out.packing.push(`${y.name}: it may arrive on other ports.`);
+    if (limitsText(d.signals, x) !== limitsText(d.signals, y)) out.meaning.push(`${y.name}: ${limitsText(d.signals, y) || 'no limit of its own'} instead of ${limitsText(d.signals, x) || 'no limit of its own'}.`);
   }
   return out;
 }

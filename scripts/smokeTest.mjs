@@ -170,7 +170,7 @@ try {
     if (at) await focused(at);
     await picture(`0-${title} ${choice ?? ''}`.trim().toLowerCase().replaceAll(' ', '-'));
   }
-  await click('button', 'Cancel draft');
+  await click('button', 'Discard draft');
   for (const [title, says] of [['Show Unassigned Signals', 'Every signal in use is in a message.'], ['Show Overloaded Buses', 'load limit']]) {
     await command(title);
     await until(says, () => win.run(`[...document.querySelectorAll('.notification-toast')].some((x) => x.textContent.includes(${JSON.stringify(says)}))`));
@@ -203,7 +203,7 @@ try {
   await click('button', 'Add signal');
   await until('the workflow', () => ui(`return !!d.querySelector('h1') && d.body.textContent.includes('Logical signal') && d.body.textContent.includes('Frame assignment')`));
   await shot('0-new-signal');
-  await click('button', 'Cancel draft');
+  await click('button', 'Discard draft');
   await goTo('signals');
   await click('button', 'Quick add: basics only');
   await until('the short form', () => ui(`return type('Name', 'Smoke Test Signal')`));
@@ -244,8 +244,8 @@ try {
   await click('button', 'Add LRU');
   await until('the workflow', () => ui(`return d.body.textContent.includes('Sampling and wiring') && type('Name', 'SMOKE-2')`));
   await shot('0-add-lru');
-  await click('button', 'Cancel draft');
-  await click('button', 'Discard the draft');
+  await click('button', 'Discard draft');
+  await click('button', 'Discard draft');
   await has('Installed LRUs');
   await has('No unsaved changes');
   done('Add LRU opens its workflow, and cancelling leaves the project as it was');
@@ -255,8 +255,8 @@ try {
   await click('button', 'Continue');
   await has('Ports for SMOKE-BUS');
   await shot('0-add-bus');
-  await click('button', 'Cancel draft');
-  await click('button', 'Discard the draft');
+  await click('button', 'Discard draft');
+  await click('button', 'Discard draft');
   await has('All connections');
   await has('No unsaved changes');
   done('Add bus opens its workflow, and cancelling leaves the project as it was');
@@ -267,8 +267,8 @@ try {
   await until('the choice of a new device', () => ui(`const i = [...d.querySelectorAll('input[type=radio]')].find((x) => x.parentElement.textContent.startsWith('No, a new LRU')); if (!i) return false; i.click(); return true;`));
   await until('its name', () => ui(`return type('Name of the new LRU', 'SMOKE-3')`));
   await shot('0-replace-lru');
-  await click('button', 'Cancel draft');
-  await click('button', 'Discard the draft');
+  await click('button', 'Discard draft');
+  await click('button', 'Discard draft');
   await has('FCC-A · ports');
   await has('No unsaved changes');
   done('Replace opens its workflow for a device, and cancelling leaves the project as it was');

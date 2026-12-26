@@ -29,7 +29,7 @@ function labelOf(f: Frame): FrameId {
   const is = (label: string): FrameId => ({ name: label, text: `0${label}` });
   const label = parseLabel(named);
   if (!id) return label ? is(label) : { doubt: notLabel(named!) };
-  const ask = 'Type the right label, in octal, in ID on the bus.';
+  const ask = 'Type the right label, in octal, in Frame ID.';
   const called = named ? `This frame is called ${label ? `label ${label}` : named}, but its ID` : 'The ID of this frame';
   const n = parseAddress(id);
   // A single digit up to 7 is the same number in octal and decimal.
@@ -48,7 +48,9 @@ function relabel(f: Frame, text: string): Partial<Frame> {
   const change: Partial<Frame> = { label, address: label && `0${label}` };
   const old = f.label?.trim();
   if (label && old) {
-    if (f.code?.name === `Label_${old}`) change.code = { ...f.code, name: `Label_${label}` };
+    // The name of one LRU has its end after it: Label_206_ADC_L.
+    const end = f.code?.name?.startsWith(`Label_${old}`) ? f.code.name.slice(`Label_${old}`.length) : undefined;
+    if (end === '' || end?.startsWith('_')) change.code = { ...f.code!, name: `Label_${label}${end}` };
     if (f.layout) change.layout = { ...f.layout, fields: f.layout.fields.map((x) => (x.tag === 'LBL' && x.detail?.endsWith(`octal ${old}`) ? { ...x, detail: x.detail.slice(0, -old.length) + label } : x)) };
   }
   return change;

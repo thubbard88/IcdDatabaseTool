@@ -3,8 +3,10 @@ import type { DeviceType, Frame, Message, PortType, Project, Realization, Signal
 import { asSignalDraft, type MessageDraft } from '../addMessage';
 import { assignmentProblems, buildAssignment, encodingBasis, isBnr, type Assignment } from '../addSignalFrames';
 import { forReading } from '../designEdits';
+import { limitsText } from '../expected/limits';
 import { messageProblems, NEW_SUBSYSTEM, subsystemId } from '../editMessage';
 import { asBus, encodingProtocols } from '../eligibility';
+import { carriersOf, expectsProblems, inputFor, isOnlyExpected, type Expects } from '../expected/carriers';
 import { frameAddress, frameSignals, frameWord, placeOf } from '../frames';
 import { edit } from '../instances/edit';
 import { inTurn } from '../instances/sharedEdit';
@@ -23,9 +25,9 @@ import { signalById } from '../routing';
  */
 
 /** Where it is entered. Without a revision, the description says only its ports so far, and the edit begins the rest. */
-export interface Place { type: DeviceType; port: PortType; revisionId?: string }
+export interface Place { type: DeviceType; port: PortType; revisionId?: string; /** Present where the unit expects it, and does not send it. */ expects?: Expects }
 /** A signal that exists, or with an empty ID a new one. */
-export interface SignalPick { id: string; form: SignalForm; /** Values of a new enumeration, as typed. */ values: string }
+export interface SignalPick { id: string; form: SignalForm; /** Values of a new enumeration, as typed. */ values: string; /** The signal that is there already, where a word or frame is changed. */ was?: string }
 /** A message that the description sends, or with an empty `output` a new one. */
 export interface MessagePick { output: string; name: string; subsystem: string; newSubsystem: string }
 export interface WordDraft {
@@ -35,10 +37,43 @@ export interface WordDraft {
   scale: string;
   signal: SignalPick;
   message: MessagePick;
+  /** The other flags of a word that is changed, with their bits. */
+  others?: { id: string; first: string; last: string }[];
 }
 
 /** Whether what goes through a port is sent in words, as ARINC 429 is. */
 export const takesWords = (port: PortType): boolean => packingStyle(asBus(port.protocol)) === 'words';
+
+/** The usual SDI of a word. Other meanings are typed in the same way. */
+export const SDI_USUAL = ['00 = all receivers', '01 = unit 1', '10 = unit 2', '11 = unit 3'];
+/** The usual SSM, the one for normal operation first. */
+export const ssmUsual = (numeric: boolean): string[] => (numeric
+  ? ['11 = normal operation', '00 = failure warning', '01 = no computed data', '10 = functional test']
+  : ['00 = normal operation', '01 = no computed data', '10 = functional test', '11 = failure warning']);
+
+/** Two bits that are typed alone, with what they usually mean. */
+export function fullCode(part: 'sdi' | 'ssm', text: string, numeric: boolean): string {
+  const bits = text.trim();
+  if (!/^[01]{2}$/.test(bits)) return text;
+  return (part === 'sdi' ? SDI_USUAL : ssmUsual(numeric)).find((x) => x.startsWith(`${bits} `)) ?? text;
+}
+
+/** A usual SSM of the word before, for a word of the other kind: the one with the same meaning, as its bits differ. One of its own has no such pair. */
+export function keptSsm(text: string, was: boolean, numeric: boolean): string {
+  if (was === numeric) return text;
+  const meaning = ssmUsual(was).find((x) => x === text.trim())?.slice(2);
+  return ssmUsual(numeric).find((x) => meaning && x.endsWith(meaning)) ?? '';
+}
+
+/** The word of the chosen message that has the typed label, which flags can join. */
+export function joinedWord(d: InstanceDesign, place: Place, x: Pick<WordDraft, 'label' | 'message'>): Frame | undefined {
+  const bus = benchBus(place.port);
+  const output = carriersOf(d, place).find((o) => o.id === x.message.output);
+  const message = output && definitionRevision(d, output.definition);
+  if (!message || !x.label.trim()) return undefined;
+  const label = addressNormal(bus, x.label);
+  return message.encodings.filter((e) => output.encodings.includes(e.id)).flatMap((e) => e.frames).find((f) => addressesClash(bus, frameAddress(bus, f as Frame) ?? '', label)) as Frame | undefined;
+}
 
 /** "ADC1, ADC2" or "0 OFF, 1 ON": a value without a code follows the one before it. */
 export function enumRows(text: string): SignalForm['enumValues'] {
@@ -81,8 +116,9 @@ export function chosenSignal(p: Project, pick: SignalPick, scale: string, out: P
 export const unrequired = ({ rateHz: _rate, resolution: _resolution, ...rest }: Signal): Signal => rest;
 
 /** Names of messages count once for each definition, however many LRUs send it, and also while none does. */
-const byDefinition = (p: Project, d: InstanceDesign): Project =>
-  forReading(p, { messages: d.definitions.map((x) => { const r = x.revisions.at(-1)!; return { id: x.id, name: r.name, subsystemId: r.subsystemId, signalIds: r.signalIds, requirements: [] }; }) });
+/** What is expected and what is sent may have one name: they are the two ends of one message. */
+const byDefinition = (p: Project, d: InstanceDesign, expects: boolean): Project =>
+  forReading(p, { messages: d.definitions.filter((x) => isOnlyExpected(d, x.revisions.at(-1)!.id) === expects).map((x) => { const r = x.revisions.at(-1)!; return { id: x.id, name: r.name, subsystemId: r.subsystemId, signalIds: r.signalIds, requirements: [] }; }) });
 
 const onProtocol = (p: Project, m: DefinitionRevision, o: InterfaceOutput, protocol: string): Encoding[] =>
   m.encodings.filter((e) => o.encodings.includes(e.id) && encodingProtocols(p, m, e).includes(protocol));
@@ -101,11 +137,12 @@ export const asMessage = (id: string, signalId: string) => asSignalDraft({
 export function messageOn(p: Project, d: InstanceDesign, place: Place, x: MessagePick, problems: Problems) {
   const r = place.revisionId ? interfaceRevision(d, place.revisionId) : undefined;
   if (r?.state === 'released') { problems.word = `${r.name} ${r.label} is released and cannot be changed. Make a new revision under Revisions.`; return undefined; }
-  const output = r?.outputs.find((o) => o.id === x.output);
+  expectsProblems(d, place, problems);
+  const output = carriersOf(d, place).find((o) => o.id === x.output);
   const message = output && definitionRevision(d, output.definition);
-  if (x.output && !message) problems.message = 'Choose a message that the unit sends.';
+  if (x.output && !message) problems.message = `Choose a message that the unit ${place.expects ? 'expects' : 'sends'}.`;
   if (!x.output) {
-    const wrong = messageProblems(byDefinition(p, d), { name: x.name, description: '', subsystem: x.subsystem, newSubsystem: x.newSubsystem });
+    const wrong = messageProblems(byDefinition(p, d, !!place.expects), { name: x.name, description: '', subsystem: x.subsystem, newSubsystem: x.newSubsystem });
     if (wrong.name) problems.messageName = wrong.name;
     if (wrong.subsystem) problems.subsystem = wrong.subsystem;
     if (wrong.newSubsystem) problems.newSubsystem = wrong.newSubsystem;
@@ -117,7 +154,8 @@ export function messageOn(p: Project, d: InstanceDesign, place: Place, x: Messag
 export function bench(p: Project, d: InstanceDesign, place: Place, x: { output: string; signals: Signal[]; name: string }) {
   const ids = x.signals.map((s) => s.id);
   const bus = benchBus(place.port);
-  const outputs = (place.revisionId ? interfaceRevision(d, place.revisionId)?.outputs : undefined) ?? [];
+  // Two inputs can expect one frame, each from a source of its own.
+  const outputs = carriersOf(d, place).filter((o) => !place.expects || o.id === x.output);
   const messages: Message[] = [];
   const realizations: Realization[] = [];
   for (const o of outputs) {
@@ -127,7 +165,8 @@ export function bench(p: Project, d: InstanceDesign, place: Place, x: { output: 
     for (const e of onProtocol(p, m, o, place.port.protocol)) realizations.push({ id: `${o.id} ${e.id}`, messageId: o.id, bus: bus.name, title: '', frames: e.frames as Frame[] });
   }
   if (!x.output) messages.push({ id: NEW, name: x.name, subsystemId: '', signalIds: ids, requirements: [] });
-  const project = forReading({ ...emptyProject(), ...(p.busTypes ? { busTypes: p.busTypes } : {}), signals: [...p.signals.filter((s) => !ids.includes(s.id)), ...x.signals], subsystems: p.subsystems, buses: [bus] }, { messages, realizations });
+  // Without what the aircraft requires: a word or frame that falls short of it is still what the specification says.
+  const project = forReading({ ...emptyProject(), ...(p.busTypes ? { busTypes: p.busTypes } : {}), signals: [...p.signals.filter((s) => !ids.includes(s.id)), ...x.signals].map(unrequired), subsystems: p.subsystems, buses: [bus] }, { messages, realizations });
   return { project };
 }
 
@@ -138,7 +177,7 @@ const said = (f: Frame, tag: string, bits: string, text: string): Frame => (!tex
 });
 
 /** A frame that says nothing of its signals carries all of the message. That is written down before the list changes, or it would seem to carry the new one too. */
-const explicit = (x: DefinitionContent): DefinitionContent =>
+export const explicit = (x: DefinitionContent): DefinitionContent =>
   ({ ...x, encodings: x.encodings.map((e) => (e.frames.length === 1 && !e.frames[0].signalIds ? { ...e, frames: [{ ...e.frames[0], signalIds: [...x.signalIds] }] } : e)) });
 
 export interface Entry {
@@ -173,7 +212,7 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
   const rate = word && !bnr ? String(word.rateHz) : x.rate.trim();
   const signal = chosenSignal(p, x.signal, x.scale, problems, newId);
   if (!signal) return refused();
-  const { project } = bench(p, d, place, { output: message ? output!.id : '', signals: [x.signal.id ? signal : unrequired(signal)], name: x.message.name.trim() || 'New message' });
+  const { project } = bench(p, d, place, { output: message ? output!.id : '', signals: [signal], name: x.message.name.trim() || 'New message' });
   if (!label) problems.label = 'Give the word a label.';
   const placed = encoding?.frames.find((f) => placeOf(f.layout, signal.id));
   if (placed) problems.signal = `${signal.name} is in label ${frameAddress(bus, placed as Frame)?.replace(/^0/, '') ?? placed.id} of ${message!.name} already.`;
@@ -184,7 +223,8 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
   }
   // The SDI is read back from its note, so it has to have the form in which it is read.
   if (word && !bnr) for (const part of ['sdi', 'ssm'] as const) if (x[part].trim()) problems[part] = `Label ${x.label.trim()} has its ${part.toUpperCase()} already. Leave this blank.`;
-  if (x.sdi.trim() && !/^[01]{2}\s*=\s*[^·]+$/.test(x.sdi.trim())) problems.sdi ??= 'Enter the two bits and what they mean, such as 01 = this unit.';
+  const sdi = fullCode('sdi', x.sdi, bnr), ssm = fullCode('ssm', x.ssm, bnr);
+  if (sdi.trim() && !/^[01]{2}\s*=\s*[^·]+$/.test(sdi.trim())) problems.sdi ??= 'Enter the two bits and what they mean, such as 01 = unit 1.';
 
   const first = readNumber(x.first);
   const last = bnr ? 28 : x.last.trim() ? readNumber(x.last) : first;
@@ -205,7 +245,7 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
   }
   const built = Object.keys(problems).length ? undefined : buildAssignment(project, draft, a)?.frame;
   if (!built) { if (!Object.keys(problems).length) problems.word = 'The word cannot be laid out from this.'; return refused(); }
-  const frame: Frame = word ? { ...built, id: word.id } : said(said({ ...built, id: '' }, 'SDI', 'bits 9–10', x.sdi), 'SSM', 'bits 30–31', x.ssm);
+  const frame: Frame = word ? { ...built, id: word.id } : said(said({ ...built, id: '' }, 'SDI', 'bits 9–10', sdi), 'SSM', 'bits 30–31', ssm);
 
   return { problems, result: apply(p, d, place, x.message, x.signal.id ? [] : [signal], [signal.id], frame, newId) };
 }
@@ -235,14 +275,15 @@ export function apply(p: Project, d: InstanceDesign, place: Place, x: MessagePic
       definition = next.design.definitions.at(-1)!.revisions[0];
       return next;
     });
-    steps.push((so) => editInterface(so, revisionId!, (y) => ({ ...y, outputs: [...y.outputs, { id: '', definition: definition.id, required: true, ports: [place.port.id], encodings: [definition.encodings[0].id], configurable: [] }] }), newId));
-  } else steps.push((so) => extend(p, so, revisionId!, x.output, place.port, signalIds, frame, newId));
+    steps.push((so) => editInterface(so, revisionId!, (y) => (place.expects ? { ...y, inputs: [...y.inputs, inputFor(place.expects, x.name.trim(), y.inputs, definition.id, place.port.id)] } : { ...y, outputs: [...y.outputs, { id: '', definition: definition.id, required: true, ports: [place.port.id], encodings: [definition.encodings[0].id], configurable: [] }] }), newId));
+  } else steps.push((so) => extend(p, so, { ...place, revisionId: revisionId! }, x.output, place.port, signalIds, frame, newId));
   return inTurn(steps.map((step) => (so: InstanceDesign) => step(so)))(d, newId);
 }
 
 /** Puts the word into a message that the unit sends. A released revision of the message stays, and a new one is made. */
-function extend(p: Project, d: InstanceDesign, revisionId: string, outputId: string, port: PortType, signalIds: string[], frame: Frame, newId: NewId): Edited {
-  const output = interfaceRevision(d, revisionId)!.outputs.find((o) => o.id === outputId)!;
+function extend(p: Project, d: InstanceDesign, place: Place & { revisionId: string }, outputId: string, port: PortType, signalIds: string[], frame: Frame, newId: NewId): Edited {
+  const { revisionId } = place;
+  const output = carriersOf(d, place).find((o) => o.id === outputId)!;
   const was = definitionRevision(d, output.definition)!;
   const encoding = onProtocol(p, was, output, port.protocol)[0];
   const change = (content: DefinitionContent): DefinitionContent => {
@@ -269,6 +310,7 @@ function extend(p: Project, d: InstanceDesign, revisionId: string, outputId: str
     const added = definitionRevision(so, definition)!.encodings.filter((e) => !was.encodings.some((o) => o.id === e.id)).map((e) => e.id);
     const next: InterfaceOutput = { ...output, definition, encodings: [...output.encodings, ...added], ports: [...new Set([...output.ports, port.id])] };
     if (next.definition === output.definition && !added.length && next.ports.length === output.ports.length) return { design: so, problems: [], notes: [] };
+    if (place.expects) return editInterface(so, revisionId, (y) => ({ ...y, inputs: y.inputs.map((i) => (i.id === outputId ? { ...i, accepts: i.accepts.map((a) => (a === was.id ? definition : a)), ports: next.ports } : i)) }), newId);
     return editInterface(so, revisionId, (y) => ({ ...y, outputs: y.outputs.map((o) => (o.id === outputId ? next : o)) }), newId);
   });
   return inTurn(steps.map((step) => (so: InstanceDesign) => step(so)))(d, newId);
@@ -314,6 +356,10 @@ export function created(before: InstanceDesign, after: InstanceDesign): string[]
       const ports = o.ports.filter((y) => !had?.ports.includes(y));
       if (ports.length) out.push(`${name} as sent through ${ports.join(' and ')}`);
     }
+  }
+  for (const i of interfaces) {
+    const old = oldInterfaces.find((y) => y.id === i.id);
+    for (const x of i.inputs) if (!old?.inputs.some((y) => y.id === x.id)) out.push(`the input ${x.name} at ${x.ports.join(' and ')}, ${x.required ? 'required' : 'optional'}${[limitsText(after.signals, x)].filter(Boolean).map((t) => `, ${t}`).join('')}`);
   }
   for (const m of fresh(before.messages, after.messages)) {
     const device = after.devices.find((y) => y.id === m.publisher);

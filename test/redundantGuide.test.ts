@@ -46,8 +46,8 @@ describe('the guide to redundant LRUs', () => {
     const made: Record<string, string> = {
       'Delete ADC-S': 'Delete {id}',
       'Combine ADC-L with others': 'Combine {id} with others', 'Let each LRU set its frame ID': 'Let each LRU set its {SETTING', 'Take the description off ADC-C': 'Take the description off {name}',
-      'Set ID or rate for ADC-C only': 'Set ID or rate for {nameOf(d, m)} only', 'Use 0x18F': 'Use {v.inherited}', 'Change 1.3, which is in work': "Change ${inThere}, which ${working.length === 1 ? 'is' : 'are'} in work", 'Make revision 1.3 with this change': 'Make revision ${labelFor(changes[0])} with this change',
-      'Use 0x190': 'Use {', 'Apply with this error open': 'Apply with {errors', 'Upgrade 4 LRUs': 'Upgrade ', 'It is from ADC-L': 'It is from {from(m)}', 'All are from ADC-L': 'All are from {from(m)}',
+      'Set ID or rate for ADC-C only': 'Set ID or rate for {nameOf(d, m)} only', 'Use specified 0x18F': "Use {specified ? 'specified' : 'shared'} {v.inherited}", 'Change 1.3, which is in work': "Change ${inThere}, which ${working.length === 1 ? 'is' : 'are'} in work", 'Make revision 1.3 with this change': 'Make revision ${labelFor(changes[0])} with this change',
+      'Use 0x190': 'Use {', 'Wire CAN2 of FCC-1 to CAN-B as well': 'Wire ${port.name} of ${here} to ${on} as well', 'Apply with this error open': 'Apply with {errors', 'Upgrade 4 LRUs': 'Upgrade ', 'It is from ADC-L': 'It is from {from(m)}', 'All are from ADC-L': 'All are from {from(m)}',
     };
     const data = ['Air data 1', 'Air data 2', 'AirData_Status 1', 'ADC-500 air data', 'FCC-700 air data'];
     // What a paragraph or a bullet begins with is a heading, and no name.

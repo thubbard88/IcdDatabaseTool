@@ -98,8 +98,8 @@ describe('from LRUs', () => {
     const p = hardware();
     open(p);
     toReview();
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect([now.project === p, now.edits, lruGuide.current()]).toEqual([true, 0, undefined]);
     expect(title()).toBe('Installed LRUs');
   });
@@ -140,7 +140,7 @@ describe('from LRUs', () => {
 describe('from a signal that names an LRU nobody has defined', () => {
   const nameIt = () => {
     press('Add signal');
-    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Minimum update rate, Hz', '20');
+    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     next();
     press('Create a message');
     type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Publisher', 'ADC-1');
@@ -187,8 +187,8 @@ describe('from a signal that names an LRU nobody has defined', () => {
     expect(screen.getByText('This draft waits for the LRU')).toBeTruthy();
     press('Go to the LRU');
     describeIt();
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect(title()).toBe('Choose the message');
     expect(currentDraft()!.draft.message).toMatchObject({ name: 'Probe_Health', receivers: ['HMU-1'] });
     expect(currentDraft()!.draft.staged).toEqual([]);
@@ -216,7 +216,7 @@ describe('closing the workbench', () => {
   it('keeps both the signal and the LRU it waits for', async () => {
     await start(hardware());
     press('Add signal');
-    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Minimum update rate, Hz', '20');
+    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     next();
     press('Create a message');
     type('Short name of the LRU', 'HMU-1'); press('Add as receiver');

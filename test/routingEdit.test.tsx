@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { installType, saveType } from '../src/webview/lib/interfaces';
 import { consequences, setRole, setRoles } from '../src/webview/lib/roleEdit';
@@ -122,13 +122,12 @@ describe('Edit', () => {
     expect(store.edits).toBe(1);
   });
 
-  it('leaves a receiver to Receives of the LRU, and says so', () => {
+  it('makes a receiver where the guard permits it, and else says why', () => {
     open();
     press('Edit');
-    fireEvent.click(inGrid('DCU no role AirData_Status'));
+    fireEvent.click(inGrid(/^SPT-L no role AirData_Status/));
     press('Receive');
-    expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain('Receivers are chosen on Receives of DCU.');
-    expect(screen.getByRole('link', { name: 'Open DCU › Receives' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain('SPT-L cannot be a receiver of AirData_Status. SPT-L is not connected to');
     expect(store.dirty).toBe(false);
   });
 
@@ -194,6 +193,18 @@ describe('Edit', () => {
   });
 });
 
+describe('a narrow window', () => {
+  afterEach(() => vi.restoreAllMocks());
+  it('leaves the matrix the width: the properties are closed and the filters fold (#370)', () => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1100);
+    open();
+    fireEvent.click(inGrid(/^ADC-1 publishes AirData_Status/));
+    expect(screen.queryByRole('region', { name: 'AirData_Status at ADC-1' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Properties' })).toBeTruthy();
+    expect(screen.getByText('Filters').closest('details')!.open).toBe(false);
+  });
+});
+
 describe('several cells', () => {
   const select = () => {
     open();
@@ -201,7 +212,7 @@ describe('several cells', () => {
     fireEvent.click(inGrid(/^ADC-1 publishes AirData_Status/));
     fireEvent.click(inGrid('DCU no role AirData_Status'), { shiftKey: true });
   };
-  it('are previewed one by one, and receivers are left to Receives', () => {
+  it('are previewed one by one, receivers included', () => {
     select();
     const between = p.devices.findIndex((d) => d.id === 'DCU') + 1;
     const b = bar('Change several roles');
@@ -209,9 +220,13 @@ describe('several cells', () => {
     expect(b.queryByRole('table')).toBeNull();
     fireEvent.click(b.getByRole('button', { name: 'Receive' }));
     expect(b.getAllByRole('row')).toHaveLength(between + 1);
-    expect(b.getAllByRole('row').map((r) => r.textContent).join()).toContain('Receivers are chosen on Receives of DCU.');
-    expect(b.getByText(/^0 cells change/)).toBeTruthy();
+    expect(b.getByText(/^\d+ cells? changes?.* refused$/)).toBeTruthy();
     expect(store.dirty).toBe(false);
+  });
+
+  it('offer no Publish for cells of one message, which has one publisher', () => {
+    select();
+    expect(bar('Change several roles').queryByRole('button', { name: 'Publish' })).toBeNull();
   });
 
   it('change publishers as one step', () => {

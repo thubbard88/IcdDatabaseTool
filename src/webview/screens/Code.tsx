@@ -245,7 +245,7 @@ export function Code({ param, target }: ScreenProps) {
             <thead>
               <tr>
                 <th scope="col" style={{ width: '26%' }}>{analog ? 'Channel' : 'Frame'}</th><th scope="col" style={{ width: '12%' }}>In the header</th>
-                <th scope="col" style={{ width: '22%' }}>ID on the bus</th><th scope="col">Why</th>
+                <th scope="col" style={{ width: '22%' }}>Frame ID</th><th scope="col">Why</th>
               </tr>
             </thead>
             <tbody>

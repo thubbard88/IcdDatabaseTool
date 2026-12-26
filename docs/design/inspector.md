@@ -41,7 +41,7 @@ None of them is part of the project, so none is saved, undone or marked as a cha
 - Mark what is not entered for this record: `<Mark kind="inherited" from="…">` and `<Mark kind="computed">`.
 - Use the editors the page of the record uses. Do not write a second one. An editor calls `useUnfinished(open)`. While it is open the panel keeps it, with what is typed, whatever is selected, and offers the way back to it.
 - Work out nothing for each row or each selection that is about the whole project. Take it from `lib/shared.ts`, or wrap it in `once`. Findings are shown by `Findings`. It asks `useAnalysis(true)`, which never holds the panel up: in a large project the checks run in a pause, and until then it says "Checking…".
-- The width, and whether it is collapsed, are the reader's and hold for every screen. Below 900 pixels the panel is a drawer over the page.
+- The width, and whether it is collapsed, are the reader's and hold for every screen. Below 900 pixels the panel is a drawer over the page, and on Routing already below 1300, so that the matrix keeps its width.
 
 ## What each screen selects
 
@@ -51,7 +51,7 @@ None of them is part of the project, so none is saved, undone or marked as a cha
 | Messages | A signal of the open message, from its table or its frame | `#/messages/<message>?realization=…&frame=…&signal=…` |
 | Devices | A device of the catalogue | `#/devices?device=…` |
 | Routing | A message at a device | `#/routing?message=…&device=…` |
-| Topology | A device, a bus, or a route of the list below the drawing | `#/topology?device=…`, `?bus=…`, `?message=…&receiver=…` |
+| Topology | A device, a bus, or a route of the list below the drawing | `#/topology?device=…`, `?bus=…`, `?message=…&receiver=…`. `subsystem=…` or `near=…` (an LRU) beside it draws only that part with its neighbours, and stays while something in it is chosen |
 
 - A link may also name the message as the page, `#/routing/<message>?receiver=…`. It then says so when the device has no such role any more. A cell that was chosen, `device`, claims no role.
 - On Messages the field inspector stays beside the frame: it is about bits and the panel about the signal. Spare and protocol bits have no signal, so the panel is empty for them.

@@ -170,7 +170,7 @@ export function signalProblems(p: Project, d: Logical): Problem[] {
     if (!f.falseMeaning.trim()) add('falseMeaning', 'Say what false means.');
     if (!f.trueMeaning.trim()) add('trueMeaning', 'Say what true means.');
   }
-  if (f.update === 'periodic') needed('rateHz', 'the minimum update rate');
+  if (f.update === 'periodic') needed('rateHz', 'the required rate');
 
   const stale = readNumber(f.staleMs);
   if (Number.isNaN(stale)) add('staleMs', `${f.staleMs.trim()} is not a number.`);

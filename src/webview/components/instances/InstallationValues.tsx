@@ -3,7 +3,7 @@ import { frameName } from '../../lib/frames';
 import { addressIsLabel, ownEdit, ownEffect, ownValue, trialIds, type OwnSetting, type OwnText } from '../../lib/instances/sharedEdit';
 import { setValue } from '../../lib/instances/installations';
 import type { Setting } from '../../lib/instances/types';
-import { configurable, definitionRevision, deviceName, effectiveFrame, messageOf, setHere } from '../../lib/instances/values';
+import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, messageOf, setHere } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { addressWords } from '../../lib/protocols';
 import { list } from '../../lib/routing';
@@ -13,8 +13,9 @@ import { ValueFrom } from './ValueFrom';
 import './instances.css';
 import { useUnapplied } from '../Unapplied';
 import { useReadOnly } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
-const WORD: Record<Setting, string> = { address: 'ID on the bus', rate: 'rate', layout: 'layout' };
+const WORD: Record<Setting, string> = { address: 'Frame ID', rate: 'rate', layout: 'layout' };
 
 /** The values that one LRU sends a message with, where it differs from the others: "Set for ADC-L". */
 export function InstallationValues({ view, messageId, onClose }: { view: InstanceView; messageId: string; onClose: () => void }) {
@@ -23,7 +24,7 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
   const uid = useId();
   const [typed, setTyped] = useState<OwnText>({});
   const [failed, setFailed] = useState<string[]>([]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const plan = useMemo(() => ownEdit(d, typed), [d, typed]);
   useUnapplied('installation', 'Values of this LRU', plan.differs || Object.keys(plan.problems).length > 0);
   const ready = plan.differs && !Object.keys(plan.problems).length;
@@ -58,7 +59,8 @@ export function InstallationValues({ view, messageId, onClose }: { view: Instanc
       <h3>Set for {who}</h3>
       <p className="secondary">
         {may.length ? `This changes ${revision.name} for ${who} only.` : `${who} takes every value from ${revision.name} ${revision.label}.`}
-        {refused.length > 0 && ` Its description does not let it set its own ${list(refused.map((s) => WORD[s]))}. To permit that, change the description, or make a new revision of it.`}
+        {refused.length > 0 && (deviceOf(d, m.publisher)?.interfaceRevision === undefined ? ` It has no description, which is what permits its own ${list(refused.map((s) => WORD[s]))}.`
+          : ` Its description does not let it set its own ${list(refused.map((s) => WORD[s]))}. To permit that, change the description, or make a new revision of it.`)}
       </p>
       {!sent.length && <p className="warn">{who} does not send it on any bus yet.</p>}
       {sent.map((r) => {

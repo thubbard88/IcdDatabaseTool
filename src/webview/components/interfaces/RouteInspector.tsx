@@ -54,7 +54,6 @@ export function RouteInspector({ at, notes, editable, locked, onSelect }: {
   onSelect: (at: Inspected) => void;
 }) {
   const { project } = useProject();
-  const { design } = useInstances();
   const message = messageById(project, at.messageId);
   if (!message) return null;
   const role = at.device ? roleOf(project, message.id, at.device) : '';
@@ -73,7 +72,7 @@ export function RouteInspector({ at, notes, editable, locked, onSelect }: {
         ? <Subscription key={`${message.id}/${at.device}`} messageId={message.id} receiver={at.device!} editable={editable} locked={locked} />
         : (
           <>
-            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message. {receiverOnPage(project, design, message.id, at.device) ? `It is made a receiver on Receives of ${at.device}. Another role is set in the matrix, under Edit.` : 'Set one in the matrix, under Edit.'}</p>}
+            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message.{!editable && ' Set one in the matrix, under Edit.'}</p>}
             <Sending project={project} at={at} onSelect={onSelect} />
           </>
         )}

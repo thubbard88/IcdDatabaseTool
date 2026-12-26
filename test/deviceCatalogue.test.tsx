@@ -163,7 +163,7 @@ describe('the LRUs screen', () => {
 
   it('leads to the descriptions, and defines a type from an LRU', () => {
     open('#/devices');
-    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'LRU descriptions' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Descriptions' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('LRU description');
     go('#/devices/DCU');
     press('Define a type from these ports');

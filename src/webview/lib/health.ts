@@ -4,14 +4,15 @@ import { analogChecks, figuresWith } from './analogChecks';
 import { busLoad, frameGap, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
 import type { CheckReport, Finding, ScreenId } from './checks';
-import { codegenBuses, generateHeader, type Definition } from './codegen';
+import { builtHeader, codegenBuses, type Definition } from './codegen';
 import type { Deliveries, DeliveryRoute, SignalDelivery } from './deliveries';
 import { sortFindings } from './dispositions';
 import { assessFrame } from './encoding';
+import { neededOn } from './expected/limits';
 import { definitionGaps } from './endToEnd';
 import { codeEntries, frameName, frameSignals } from './frames';
 import { carriesFrames } from './framing';
-import { carriesChannels } from './protocols';
+import { addressWords, carriesChannels } from './protocols';
 import type { Target } from './router';
 import { busByName, list, messageById, plural } from './routing';
 import { messageText } from './sources';
@@ -89,7 +90,7 @@ function sayRoute({ state, reasons, result }: DeliveryRoute): string {
 }
 
 /** Rules about where a frame or channel is put, by the record they name. */
-const PLACE_RULES = new Set(['invalid-input', 'address', 'address-reused', 'payload', 'unassigned-layout', 'analog-shape', 'analog-ends', 'analog-quantity']);
+const PLACE_RULES = new Set(['invalid-input', 'input-timeout', 'address', 'address-reused', 'payload', 'unassigned-layout', 'analog-shape', 'analog-ends', 'analog-quantity']);
 /** The same, for one signal in it. */
 const RATE_RULES = new Set(['rate', 'specified-delay', 'analog-rate']);
 const ENCODING_CASES = new Set(['analog-type', 'analog-scaling', 'analog-saturation', 'analog-resolution', 'analog-noise', 'analog-dnl', 'analog-accuracy']);
@@ -134,6 +135,9 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     const pins = new Map(design.interfaces.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
     const nameOf = new Map(p.devices.map((d) => [d.uid ?? d.id, d.id]));
     const found = (about: string) => { const f = byId.get(`instance-input:${about}`); return f && f.level !== 'Info' ? [failed(f)] : []; };
+    // One finding is of all who read the message.
+    const wires = report.findings.filter((f) => f.rule === 'instance-input' && f.id.endsWith('/wire'));
+    const astray = (messageId: string, receiver: string) => wires.filter((f) => f.id.startsWith(`instance-input:${messageId}/`) && f.devices.includes(receiver)).map((f) => failed(f));
     return design.devices.flatMap((d) => (pins.get(d.interfaceRevision ?? '')?.inputs ?? []).map((i): HealthItem => {
       const sources = design.subscriptions.filter((s) => s.device === d.id && s.input === i.id);
       const receiver = nameOf.get(d.id) ?? d.id;
@@ -146,7 +150,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       return itemOf(known, [
         ...found(`${d.id}/${i.id}`), ...found(`${d.id}/${i.id}/several`),
         ...sources.flatMap((s) => [
-          ...found(`${s.id}/revision`), ...found(`${s.id}/twice`), ...(s.bindings ?? []).flatMap((b) => found(`${s.id}/${b.realizationId}/${b.port}`)),
+          ...found(`${s.id}/revision`), ...found(`${s.id}/wire`), ...astray(s.messageId, receiver), ...found(`${s.id}/twice`), ...(s.bindings ?? []).flatMap((b) => found(`${s.id}/${b.realizationId}/${b.port}`)),
           ...deliveries.signals.filter((x) => x.message.id === s.messageId && x.receiver === receiver && (x.state === 'disconnected' || x.state === 'not carried')).map(lost),
         ]),
       ], { verdict: 'Verified', text: 'It has a source that it accepts, and the source reaches it.' });
@@ -210,7 +214,10 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       if (!carriers.length && !to.length) reasons.push({ verdict: 'Failed', text: 'No frame or channel is known to carry it.' });
       for (const { realization: r, bus, frame, channel } of carriers) {
         const name = frame ? `${frameName(bus, frame) || frame.id} on ${bus.name}` : `${channel!.id} on ${bus.name}`;
-        for (const f of [...about((frame ?? channel!).id, PLACE_RULES), ...about(r.id, PLACE_RULES)]) reasons.push(failed(f, `${name}: ${f.text}`));
+        for (const f of [...about((frame ?? channel!).id, PLACE_RULES), ...about(r.id, PLACE_RULES)]) {
+          const other = f.rule === 'address-reused' && f.record !== r.id;
+          reasons.push(failed(f, other ? `${name}: ${f.item} has the same ${addressWords(bus).noun}.` : `${name}: ${f.text}`));
+        }
         for (const f of about((frame ?? channel!).id, RATE_RULES)) if (channel || f.targets.some((t) => t.target?.signal === s.id)) reasons.push(failed(f, `${name}: ${f.text}`));
         reasons.push(...(ofBus.get(bus.name) ?? []));
         if (!frame) continue;
@@ -221,7 +228,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
       }
       // A rate that nothing asks for cannot have passed.
       const paced = carriers.some(({ frame, channel }) => frame || [channel!.source, ...channel!.receivers].some((e) => e.kind === 'converter'));
-      if (paced && !s.onChange && s.rateHz === undefined) reasons.push(open('No required rate is stated, so the rate it is sent at is not compared with anything.'));
+      if (paced && !s.onChange && carriers.some((c) => neededOn(p, c.realization)(s).signal.rateHz === undefined)) reasons.push(open('No required rate is stated, so the rate it is sent at is not compared with anything.'));
       const [first] = carriers;
       return itemOf({
         key: `${m.id}/${s.id}`, name: s.name, detail: `in ${messageText(p, m)}`,
@@ -266,7 +273,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     const name = `${frameName(bus, f) || f.id} on ${r.bus}`;
     const { layout } = f;
     const judged = new Map<string, ReturnType<typeof assessFrame>>();
-    for (const x of assessFrame(p, f)) push(judged, x.signal.id, x);
+    for (const x of assessFrame(p, f, (x) => neededOn(p, r)(x).signal)) push(judged, x.signal.id, x);
     const ids = new Set([...frameSignals(p, r, f).signalIds, ...judged.keys()]);
     return [...ids].flatMap((id): HealthItem[] => {
       const s = signalOf.get(id);
@@ -333,7 +340,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
     const kinds: Record<Definition['state'], Verdict> = { included: 'Verified', draft: 'Failed', blocked: 'Failed', omitted: 'Unassessed' };
     return codegenBuses(p).flatMap((b) => (['c', 'cpp'] as const).map((lang) => {
       // Structs of raw counts and of engineering values are the same frames, but can use other names.
-      const made = (['values', 'raw'] as const).map((mode) => generateHeader(p, b.name, lang, mode));
+      const made = (['values', 'raw'] as const).map((mode) => builtHeader(p, b.name, lang, mode));
       const parts = made.flatMap((h) => h.definitions.filter((d) => !d.example));
       const known: Known = {
         key: `${b.id || b.name}/${lang}`, name: b.name, detail: lang === 'c' ? 'C header' : 'C++ header', link: { label: 'Open in Code', screen: 'code', param: b.name },

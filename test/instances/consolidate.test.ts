@@ -191,12 +191,13 @@ describe('hardware and interfaces from what is there', () => {
     expect(instanceFindings(d).filter((f) => f.level === 'Error' && f.rule === 'input')).toEqual([]);
     expect(checksum(toMessages(d))).toBe(checksum(toMessages(typed)));
   });
-  it('reports receivers whose interface names the definition that is given up', () => {
+  it('keeps the definition that an interface of a receiver names, which accepts the other as the same on the wire', () => {
     let d = done(makeHardware(start, 'ICD-DEV-0005', 'FCC', newId));
     d = done(makeInterface(d, 'ICD-DEV-0005', { name: 'FCC', label: '1' }, newId));
     const got = consolidate(d, { into: STATUS[0], messages: [STATUS[2]] }, newId);
     expect(got.problems).toEqual([]);
-    expect(got.notes).toEqual([expect.objectContaining({ kind: 'source not accepted', device: 'ICD-DEV-0005' })]);
+    expect(got.notes).toEqual([]);
+    expect(instanceFindings(got.design).filter((f) => f.level === 'Error' && f.rule === 'input')).toEqual([]);
     // The interface still names it, so it stays.
     expect(got.design.definitions).toHaveLength(d.definitions.length);
   });

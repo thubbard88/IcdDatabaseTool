@@ -361,6 +361,7 @@ A piece of hardware, defined once and installed as many times as needed.
 | `revision` | text | no | Hardware revision |
 | `ports` | list of [port types](#port-type) | yes | What its ports can do |
 | `libraryIds` | list of text | no | IDs it has in [library packages](design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-LRU-0001`. Written by an import, as on a [signal](#signal) |
+| `portChanges` | list of objects | no | Changes of the direction or protocol of a port that were made while a released interface revision was in use on this hardware. Each has the `text` of the change and the `reason` that was given. Not in a library package |
 
 ### Port type
 
@@ -1092,6 +1093,7 @@ A device is one unit (LRU) that sends or receives.
 | `redundancy` | object | no | Which of several like it this one is. For people: nothing is routed or worked out by it |
 | `redundancy.group` | text | yes | "Air data". Required inside `redundancy`, as is `channel` |
 | `redundancy.channel` | text | yes | "L" |
+| `strapped` | list of objects | no | IDs that this unit is strapped to. Each has the `input` (ID of an [interface input](#interface-input) with `configurable`) and the `address`, such as `0x2A8` |
 | `sampling` | object | no | How it samples what it receives |
 | `sampling.method` | text | yes | ID of a sampling method, built in or from `project.json`. Required inside `sampling` |
 | `sampling.rateHz` | number | no | How often it samples. Above zero. Until it is set, timing results for this device are incomplete |
@@ -1146,6 +1148,12 @@ What every LRU of one kind sends and receives, defined once. A device names the 
 | `accepts` | list of text | yes | IDs of the definition revisions it can read |
 | `required` | true or false | yes | It has to be fed |
 | `ports` | list of text | yes | IDs of the port types it may be received on |
+| `minRateHz` | number | no | Slowest rate that is enough for this unit, by its own document, in Hz. Above zero. At a receiver with this input it takes the place of `rateHz` of each signal |
+| `timeoutMs` | number | no | The unit takes the value as lost when nothing came for this long, in ms. Above zero |
+| `resolution` | list of objects | no | Steps that are enough for this unit. Each has a `signalId` and a `value` above zero, in the unit of the signal. It takes the place of the `resolution` of the signal at this receiver |
+| `configurable` | list of text | no | `address`: each installed unit is strapped to an ID of its own, so the one in the definition is not what it expects. See `strapped` of a [device](#devices) |
+
+A definition that an input accepts and no output offers is what the unit **expects**. Nobody has to send it yet, and nothing marks it: it is worked out. A message of another definition fits the input too when it is the same on the wire: ID or label, SDI, SSM, length, rate (or faster), and for each expected signal its bits, sign, scale, offset, byte order and codes. What is expected has to say where each signal is, or nothing can be the same.
 
 ## `unplaced.json`
 
@@ -1565,6 +1573,8 @@ The number goes up when an extension that knows only the version before would mi
 - a new value has to be kept in step with others that the older extension can edit.
 
 It stays the same for an added value that can be ignored. It also stays the same for a new choice of an existing value, such as the protocol `Analog` and the `channels` of a realization on it: version 0.0.17 and earlier report a protocol they do not know and do not open the folder, and later ones keep such a bus as it is and show it as an unknown bus type. Neither can do harm. `formatVersion` itself always stays where it is.
+
+`minRateHz`, `timeoutMs`, `resolution` and `configurable` of an [interface input](#interface-input), `strapped` of a device and `portChanges` of an LRU type were added this way. A version that does not know them opens the folder, keeps them when it saves, and does not judge by them. It refuses a library package that has them, as a package holds nothing unknown.
 
 Version 0.0.15 and earlier do not look at the number. They open a folder of version 1 or 2 if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. They do not open a folder of version 3 or later, because `changes.json` is missing.
 

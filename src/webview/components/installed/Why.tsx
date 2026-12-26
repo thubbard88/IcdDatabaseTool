@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { unconnected } from '../../lib/connect';
 import type { Reason } from '../../lib/eligibility';
 import { carriesChannels } from '../../lib/protocols';
+import { WireTable } from './WireTable';
 import { Go, type ComeBack, type Target } from '../../lib/router';
 import type { Project } from '../../model/types';
 
@@ -19,7 +20,7 @@ export function Why({ project, lru, reasons, bus, what, back }: { project: Proje
               {i > 0 && ', '}
               <Go to={m.at.screen} param={m.at.param} target={m.at.target} comeBack={back} aria-label={`${m.about ? `${m.about} ${m.lacks}` : m.lacks}: mend ${what}`}>{m.about ? `${m.about} ${m.lacks}` : m.lacks}</Go>
             </Fragment>
-          )) : <>{x.text} <Mend project={project} lru={lru} reason={x} bus={bus} what={what} back={back} /></>}
+          )) : x.wire ? <>{x.text}<WireTable wire={x.wire} what={what} back={back} /></> : <>{x.text} <Mend project={project} lru={lru} reason={x} bus={bus} what={what} back={back} /></>}
         </li>
       ))}
     </ul>

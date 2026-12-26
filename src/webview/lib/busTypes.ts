@@ -1,8 +1,9 @@
 import type { Bus, BusType, BusTypeSetting, Project } from '../model/types';
-import { builtInProtocols, defaultsOf, isKnownProtocol, kindText, settingProblem, valueOf, withBusTypes } from './protocols';
+import { builtInProtocols, defaultsOf, isKnownProtocol, kindText, valueOf, withBusTypes } from './protocols';
 import { framingGaps, isNotSet, LOAD_LIMIT, settingText, stereotypeOf } from './protocols/custom';
 import { parseAddress, parseBitRate, parsePercent, rateText } from './protocols/read';
 import { plural } from './routing';
+import { typedProblem } from './typedSetting';
 
 /** Bus types a project defines itself: the form for one, and adding, changing and deleting them. All functions return a new project. */
 
@@ -129,7 +130,7 @@ export function readBusType(p: Project, d: BusTypeDraft, was?: string): ReadBusT
   // Values are held to what a bus is held to.
   const bus = { name, protocol: type.name || 'x', settings: settings.map((s): [string, string] => [s.name, settingText(s)]) };
   withBusTypes([{ ...type, name: bus.protocol }], () => {
-    for (const [label, value] of bus.settings) if (!isNotSet(value)) { const why = settingProblem(bus, label, value); if (why) problems.push(`${label}: ${why}`); }
+    for (const [label, value] of bus.settings) if (!isNotSet(value)) { const why = typedProblem(bus, label, value); if (why) problems.push(`${label}: ${why}`); }
   });
 
   if (stereotypeOf(d.base)) {

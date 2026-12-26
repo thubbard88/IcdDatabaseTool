@@ -1,4 +1,4 @@
-import { another, hardwareOf, installable, lruField, nameOf, withInterface, type LruForm } from '../../lib/installLru';
+import { another, hardwareOf, installable, lruField, nameOf, withHardware, withInterface, type LruForm } from '../../lib/installLru';
 import { definitionRevision } from '../../lib/instances/values';
 import { list, plural } from '../../lib/routing';
 import { controlId, Pick, Text } from '../guided/fields';
@@ -27,8 +27,7 @@ export function LrusStep({ at, draft, edit, editLru, problems }: StepProps) {
             </Pick>
             <Pick
               field="typeId" label="Hardware" value={draft.typeId} problems={problems} hint="Required"
-              // Other hardware has other ports, so what was wired is not carried over.
-              onChange={(typeId) => edit((x) => ({ ...x, typeId, lrus: x.lrus.map((l) => ({ ...l, wires: {}, sends: {} })) }))}
+              onChange={(typeId) => edit((x) => withHardware(p, x, typeId))}
             >
               <option value="">Choose the LRU type</option>
               {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}

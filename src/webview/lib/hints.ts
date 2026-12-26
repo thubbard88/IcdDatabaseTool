@@ -25,6 +25,8 @@ export function settingHint(protocol: string, label: string): Hint {
 }
 
 /** Shown under every box for the fastest change of a signal. */
+/** Under the box in which the specified delay is typed, wherever there is one. */
+export const DELAY_HELP = 'Longest wait at the source, one period of the frame included';
 export const MAX_RATE_HELP = 'The most it can change in one second. An airspeed may reach 10 kt/s. Used to work out how far the value moves between two samples.';
 
 export const HINTS = {
@@ -42,7 +44,7 @@ export const HINTS = {
   specification: {
     title: 'Specification',
     text: 'What every message and bus that carries this signal has to deliver.',
-    more: 'Range and resolution are checked against each field that holds the signal. Update rate is checked against the rate it is sent at, and against the specified delay, because a value can wait one period before it is sent. The specified delay is the LRU’s own; the delay to a receiver adds the bus and the receiver’s sampling, and is held against the end-to-end limit when one is given. Fastest change is the most the value can change in one second, for example 10 kt/s for an airspeed. It tells how far the value can move between two samples, which Timing shows as the value error. Bandwidth is needed for that too where the receiver draws a line through the samples. Accuracy is judged on analog links only.',
+    more: 'Range and resolution are checked against each field that holds the signal. The required rate is checked against the rate it is sent at, and against the specified delay, because a value can wait one period before it is sent. The specified delay is the LRU’s own; the delay to a receiver adds the bus and the receiver’s sampling, and is held against the end-to-end limit when one is given. Fastest change is the most the value can change in one second, for example 10 kt/s for an airspeed. It tells how far the value can move between two samples, which Timing shows as the value error. Bandwidth is needed for that too where the receiver draws a line through the samples. Accuracy is judged on analog links only.',
   },
   bitOrder: {
     title: 'Bit display order',

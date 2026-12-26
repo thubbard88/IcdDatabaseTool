@@ -18,6 +18,7 @@ import { UpgradeReview } from './UpgradeReview';
 import './installation.css';
 import { leaving } from '../../lib/openEdits';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 /** LRUs named in a row. The rest are counted. */
 const NAMED = 8;
@@ -43,7 +44,7 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
 }) {
   const { design } = view;
   const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade' | 'export'; id: string }>();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   // It stands below the header of the description.
   const heading = useArrival<HTMLHeadingElement>(undefined, arrive);

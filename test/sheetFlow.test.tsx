@@ -79,8 +79,8 @@ describe('import', () => {
     expect(title()).toBe('Compare it with the project');
     press('Continue to review');
     expect(title()).toBe('Review and apply');
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect(sheetGuide.current()).toBeUndefined();
     expect(now.project).toBe(p);
     expect(now.dirty).toBe(false);

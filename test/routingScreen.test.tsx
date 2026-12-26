@@ -93,10 +93,11 @@ describe('Routing screen', () => {
     expect(screen.getByRole('group', { name: 'Publish a message of its own' }).textContent).toContain('A published message has one publisher, so DCU is not added to it.');
     fireEvent.click(cell(/^Cancel$/));
 
-    // A receiver is chosen on Receives (issue 307), so the matrix keeps the publisher.
     choose(/^DCU no role Crew_Alerts$/, 'Receive');
-    expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain('Receivers are chosen on Receives of DCU.');
-    fireEvent.click(cell(/^Close$/));
+    expect(checks().queryByText('Published but no LRU is a receiver of it.')).toBeNull();
+    choose(/^DCU receives Crew_Alerts/, 'None');
+    const ask = screen.queryByRole('button', { name: 'Remove the role' });
+    if (ask) fireEvent.click(ask);
     expect(cell(/^DCU no role Crew_Alerts$/)).toBeTruthy();
 
     const [sender] = Object.entries(ALERTS.roles['ICD-MSG-0170']).find(([, r]) => r === 'P')!;
@@ -208,7 +209,7 @@ describe('several LRUs that publish one definition', () => {
     expect(document.activeElement!.getAttribute('aria-label')).toMatch(/^FCC-4 publishes FCC-4\.AirData_Status, pending/);
   });
 
-  it('are changed together, and receivers with a page of their own are refused', () => {
+  it('are changed together, and receivers are taken at the input of the description', () => {
     const s = withInputs();
     open(wired(s.d));
     fireEvent.click(cell(/^Edit$/));
@@ -216,8 +217,8 @@ describe('several LRUs that publish one definition', () => {
     fireEvent.click(cell(/^FCC-1 no role ADC-R\./), { ctrlKey: true });
     const bar = within(screen.getByRole('group', { name: 'Change several roles' }));
     fireEvent.click(bar.getByRole('button', { name: 'Receive' }));
-    expect(bar.getByText(/0 cells change.*2 refused/)).toBeTruthy();
-    expect(bar.getAllByText(/Receivers are chosen on Receives of FCC-1\./)).toHaveLength(2);
+    // FCC-1 has one input free for them, so it takes one of the two.
+    expect(bar.getByText(/1 cell changes.*1 refused/)).toBeTruthy();
   });
 
   it('are named with their source in the properties of a cell and of a bus', () => {

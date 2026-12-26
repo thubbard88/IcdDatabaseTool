@@ -6,10 +6,12 @@ import { connectionsOf, pathsTo } from './connections';
 import { DELIVERY_VERDICT, worstVerdict, type Verdict } from './verdict';
 import type { DeliveryRoute, DeliveryState } from './deliveries';
 import { carriersOf, type Carrier } from './bindings/resolve/routes';
+import { neededBy, timedOut } from './expected/limits';
 import { deliveriesOf as signalRows, type ValueRow } from './delivered';
 import type { ReceiverDelay } from './endToEndDelay';
 import type { Target } from './router';
 import { frameAddress, frameName } from './frames';
+import { addressWords } from './protocols';
 import { lostPathsTo, type LostPath } from './lostPaths';
 import { publishersOf, subscribersOf } from './routing';
 import { analogOf, deliveriesOf } from './shared';
@@ -123,7 +125,11 @@ export function txPorts(p: Project, c: Choice): string {
 export function frameText(p: Project, c: Choice): string {
   const bus = p.buses.find((b) => b.name === busOf(c));
   const frame = c.route?.frame ?? c.lost?.carrier.frame ?? p.realizations.find((r) => r.id === c.tx?.transmission)?.frames.find((f) => f.id === c.tx?.frameId);
-  if (frame && bus) return [...new Set([frameName(bus, frame), frameAddress(bus, frame)])].filter(Boolean).join(' · ') || frame.id;
+  if (frame && bus) {
+    const name = frameName(bus, frame), address = frameAddress(bus, frame);
+    // A word is called by its label, so the label is not said again.
+    return (addressWords(bus).isName ? name || address : [...new Set([name, address])].filter(Boolean).join(' · ')) || frame.id;
+  }
   const channel = c.route?.channel?.id ?? c.lost?.carrier.channel?.id ?? (c.tx?.channel ? c.tx.frameId : undefined);
   return channel ? `channel ${channel}` : '';
 }
@@ -135,10 +141,18 @@ export const isAnalog = (r: ReceiverDelay | AnalogDelay): r is AnalogDelay => 'k
  * what is sent. Where nothing arrives there is nothing to judge, so none of them is given, and never a pass. Of what no
  * LRU receives, only the rows that do not pass stay.
  */
+/** The send rate at a receiver that stops waiting before the next frame comes. */
+function lateFor(p: Project, c: Choice, row: ValueRow): ValueRow {
+  const f = row.key === 'rate' && c.receiver ? c.route?.realization.frames.find((x) => x.id === frameOf(c)) : undefined;
+  const late = f && timedOut(p, c.route!.realization, f.rateHz).find((x) => x.receiver === c.receiver);
+  return late ? { ...row, verdict: 'fails', text: `${row.verdict === 'fails' ? `${row.text} ` : ''}${c.receiver} times out after ${late.timeoutMs} ms, before the next one comes.` } : row;
+}
+
 export function valueRowsOf(p: Project, c: Choice): ValueRow[] {
   if (!c.route && c.receiver) return [];
   const frame = frameOf(c);
-  const rows = signalRows(p, c.message.id, c.signal).find((d) => (d.frame ?? d.channel)?.id === frame)?.rows ?? [];
+  const needs = c.receiver ? neededBy(p, c.message.id, [c.receiver], c.signal) : undefined;
+  const rows = (signalRows(p, c.message.id, needs?.signal ?? c.signal).find((d) => (d.frame ?? d.channel)?.id === frame)?.rows ?? []).map((r) => lateFor(p, c, r));
   // On an analog link there is a row for each LRU with a converter.
   return rows.filter((r) => c.route || r.verdict !== 'meets').filter((r) => !r.label.includes(' at ') || r.label.endsWith(` at ${c.receiver}`) || r.label.endsWith(` at ${c.sender}`));
 }
@@ -163,7 +177,7 @@ export interface Link { screen: ScreenId; param?: string; target?: Target; text:
 const uidOf = (p: Project, name: string) => p.devices.find((d) => d.id === name)?.uid ?? name;
 const FIELD_TEXT: Record<string, string> = {
   rateHz: 'Required rate', min: 'Required range', resolution: 'Required resolution', type: 'Type and values', accuracy: 'Required accuracy',
-  maxRate: 'Fastest change', latencyMs: 'Source delay', endToEndMs: 'End-to-end limit',
+  maxRate: 'Fastest change', latencyMs: 'Specified delay', endToEndMs: 'End-to-end limit',
 };
 export const onSignal = (c: Choice, field: string): Link => ({ screen: 'signals', param: c.signal.id, target: { field }, text: `${FIELD_TEXT[field]} on the signal` });
 export const onLru = (p: Project, name: string, what = name): Link => ({ screen: 'devices', param: uidOf(p, name), text: `Change on ${what}` });
@@ -183,7 +197,7 @@ export function missingOf(p: Project, c: Choice): Missing[] {
   const packing: Link = { screen: 'messages', param: message.id, text: 'Open the message' };
   const out = new Map<string, Link>();
   if (!sender) out.set('No LRU sends this message', routing);
-  // A receiver of a message that is sent is chosen on Receives of the LRU; the matrix takes it only while nobody sends it.
+  // A receiver of a message that is sent is chosen on Receives of the LRU.
   if (!receiver) out.set('No LRU receives this message, so there is no end-to-end delay', sender ? { screen: 'devices', text: 'Choose a receiver on Installed LRUs' } : routing);
   if (state === 'disconnected' && !c.lost) out.set(`No bus brings it from ${sender ?? 'a sender'} to ${receiver}`, routing);
   if (state === 'not carried' || (!route && !c.tx && state !== 'disconnected')) out.set('No frame or channel carries the signal there', packing);

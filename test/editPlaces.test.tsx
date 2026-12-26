@@ -2,17 +2,17 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
-import { publishOnPage, receiverOnPage, setOnPage, valuesOnPage } from '../src/webview/lib/editPlaces';
+import { publishOnPage, setOnPage, valuesOnPage } from '../src/webview/lib/editPlaces';
+import { planRoles } from '../src/webview/lib/bulkRoles';
 import { editRecords } from '../src/webview/lib/editRecords';
 import { edit } from '../src/webview/lib/instances/edit';
 import { publishOutput, setValue } from '../src/webview/lib/instances/installations';
-import { stepFor } from '../src/webview/lib/instances/roles';
+import { setRolesAt, stepFor } from '../src/webview/lib/instances/roles';
 import type { Edited, InstanceDesign } from '../src/webview/lib/instances/types';
 import { receiveRows } from '../src/webview/lib/receives';
 import type { ScreenId } from '../src/webview/lib/checks';
 import { navigate, type Target } from '../src/webview/lib/router';
 import { calledWithSource } from '../src/webview/lib/sources';
-import { whyNot } from '../src/webview/lib/subscribeGuard';
 import { useInstances } from '../src/webview/model/instances';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -37,7 +37,6 @@ function open(p: Project, at: ScreenId, param?: string, target?: Target) {
 }
 const click = (role: 'button' | 'link' | 'checkbox', name: string | RegExp) => act(() => { fireEvent.click(screen.getAllByRole(role, { name })[0]); });
 const has = (role: 'button' | 'link' | 'checkbox' | 'textbox', name: string | RegExp) => screen.queryAllByRole(role, { name }).length > 0;
-const main = () => within(screen.getByRole('main'));
 
 function edited(p: Project, edit: (d: InstanceDesign) => Edited): Project {
   const { project, result } = editRecords(p, edit);
@@ -66,32 +65,30 @@ beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.location.hash = ''; });
 
 describe.each(PROJECTS)('%s', (_, make) => {
-  it('gives each subscription of each LRU to exactly one of Routing and Receives', () => {
+  it('lets the matrix of Routing set and end each subscription that Receives of the LRU offers', () => {
     const p = make();
     open(p, 'routing');
     const d = view.design;
-    let moved = 0;
+    let listed = 0;
     for (const { id, uid } of p.devices) {
-      const listed = receiveRows(p, id);
-      for (const m of p.messages) {
-        const rows = listed.filter((r) => r.message.id === m.id);
-        const role = p.roles[m.id]?.[id] ?? '';
+      for (const row of receiveRows(p, id)) {
+        const m = row.message.id;
+        const role = p.roles[m]?.[id] ?? '';
         const change = role === 'S' ? '' : 'S';
-        // Offered on Receives exactly where the matrix hands it over.
-        expect([m.id, id, setOnPage(p, d, m.id, id, change) !== undefined]).toEqual([m.id, id, rows.length > 0]);
-        expect([m.id, id, receiverOnPage(p, d, m.id, id)]).toEqual([m.id, id, rows.length > 0]);
-        if (!rows.length) continue;
-        moved += 1;
-        // And nothing that the matrix could have made is refused there.
-        if (role !== 'S' && whyNot(p, m.id, id) === undefined && stepFor(d, { messageId: m.id, device: uid! }, 'S').kind !== 'refused') {
-          expect([m.id, id, rows.some((r) => !r.reasons.length)]).toEqual([m.id, id, true]);
-        }
+        expect([m, id, setOnPage(p, d, m, id, change)]).toEqual([m, id, undefined]);
+        listed += 1;
+        // Where one path is available, one Apply of the matrix makes the records that a tick on Receives makes.
+        if (change !== 'S' || row.reasons.length || stepFor(d, { messageId: m, device: uid! }, 'S').kind !== 'set') continue;
+        const matrix = editRecords(p, (x) => setRolesAt(x, [{ messageId: m, device: uid! }], 'S')).project;
+        const [planned] = planRoles(p, d, [{ messageId: m, device: id }], 'S').rows;
+        expect(planned.why).toBeUndefined();
+        expect(planRoles(p, d, [{ messageId: m, device: id }], 'S').project.records!.subscriptions).toEqual(matrix.records!.subscriptions);
       }
     }
-    expect(moved).toBeGreaterThan(0);
+    expect(listed).toBeGreaterThan(0);
   });
 
-  it('removes a subscription on Receives, and Routing only leads there', () => {
+  it('removes a subscription under Edit, as Receives does', () => {
     const p = make();
     const [messageId, receiver] = Object.entries(p.roles).flatMap(([m, row]) => Object.entries(row).filter(([, r]) => r === 'S').map(([x]) => [m, x]))
       .find(([m, x]) => receiveRows(p, x).some((r) => r.message.id === m))!;
@@ -100,14 +97,9 @@ describe.each(PROJECTS)('%s', (_, make) => {
     const called = calledWithSource(p, p.messages.find((x) => x.id === messageId)!);
     act(() => { fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: new RegExp(`^${receiver} receives ${called}\\b`) })); });
     click('button', /^None$/);
-    expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain(`Receivers are chosen on Receives of ${receiver}.`);
-    expect(store.dirty).toBe(false);
-    click('link', `Open ${receiver} › Receives`);
-    expect(screen.getByRole('region', { name: 'Receives' })).toBeTruthy();
-    const box = screen.getAllByRole<HTMLInputElement>('checkbox', { name: /^Subscribe to / }).filter((x) => x.checked && !x.disabled);
-    expect(box.length).toBeGreaterThan(0);
-    click('button', 'Back to Routing');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Routing');
+    if (screen.queryByRole('button', { name: 'Remove the role' })) click('button', 'Remove the role');
+    expect(store.project.roles[messageId]?.[receiver]).toBeUndefined();
+    expect(store.edits).toBe(1);
   });
 
   it('keeps on Messages and Signals what no other place can change', () => {
@@ -115,8 +107,7 @@ describe.each(PROJECTS)('%s', (_, make) => {
     const sent = p.realizations.find((r) => r.frames.some((f) => f.layout) && !r.example)!;
     open(p, 'messages', sent.messageId);
     for (const name of [/^Edit message/, /^Change signals/, /^Delete message/, /^Put on a bus$/, /^Take off /]) expect([String(name), has('button', name)]).toEqual([String(name), true]);
-    expect(main().getByText('A frame that exists is changed here, as an LRU description shows it but cannot change it.')).toBeTruthy();
-    expect(has('textbox', /^ID on the bus of /)).toBe(true);
+    expect(has('textbox', /^Frame ID of /)).toBe(true);
     const signal = p.messages.find((m) => m.id === sent.messageId)!.signalIds[0];
     open(p, 'signals');
     expect(has('button', /^Quick add/)).toBe(true);
@@ -139,7 +130,7 @@ describe.each(PROJECTS)('%s', (_, make) => {
 });
 
 describe('what an older project has and no other place can change', () => {
-  it('is set on Routing: the receiver of a message that nobody sends, which Receives does not list', () => {
+  it('is set on Routing: the receiver and the publisher of a message that nobody sends', () => {
     const p = older();
     const m = p.messages[0];
     const receiver = Object.entries(p.roles[m.id]).find(([, r]) => r === 'S')![0];
@@ -149,7 +140,7 @@ describe('what an older project has and no other place can change', () => {
     expect(setOnPage(p, view.design, m.id, other, 'S')).toBeUndefined();
     expect(setOnPage(p, view.design, m.id, other, 'P')).toBeUndefined();
     open(p, 'routing', undefined, { message: m.id, device: other });
-    expect(main().getByText(new RegExp(`^Its receiver is chosen here, as no LRU sends`))).toBeTruthy();
+    expect(has('link', other)).toBe(true);
   });
 });
 

@@ -4,6 +4,7 @@ import { neededOf } from '../../lib/instances/installed';
 import { deviceName, deviceOf, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { frameText, forNeed, pathTarget, receiveRows, type ForNeed, type ReceiveRow } from '../../lib/receives';
+import { differs } from '../../lib/expected/shown';
 import { consequences } from '../../lib/roleEdit';
 import { arrivalAt } from '../../lib/routeCause';
 import { Go, useCameFrom, useRoute } from '../../lib/router';
@@ -16,6 +17,7 @@ import { MessageNames } from '../bindings/MessageNames';
 import { useNamesAfterEdit } from '../bindings/BindingEffect';
 import { NeedsTable, type Run } from '../instances/Installation';
 import { Problems } from '../instances/Revisions';
+import { SendButton } from '../between/SendButton';
 import { RowLeft } from '../ReturnBar';
 import { ConfirmRole } from '../routing/EditBar';
 import { SourceBar } from '../routing/SourceBar';
@@ -23,8 +25,11 @@ import { ChipGroup, Panel } from '../ui';
 import { StepOf } from '../workflow/StepOf';
 import { BroughtSignals } from './BroughtSignals';
 import { Why } from './Why';
+import { WireTable } from './WireTable';
 import './receives.css';
+import { signalNames } from '../../lib/signalNames';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 interface Props { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string }
 
@@ -39,10 +44,10 @@ const FILTERS = ['all', 'available', 'subscribed', 'unavailable'] as const;
 type Filter = (typeof FILTERS)[number];
 const FILTER_NAMES: Record<Filter, string> = { all: 'All', available: 'Available', subscribed: 'Subscribed', unavailable: 'Unavailable' };
 const fits: Record<Filter, (r: ReceiveRow) => boolean> = {
-  all: () => true, available: (r) => !r.subscribed && !r.reasons.length, subscribed: (r) => r.subscribed, unavailable: (r) => r.reasons.length > 0,
+  all: () => true, available: (r) => !r.subscribed && !r.reasons.length, subscribed: (r) => r.subscribed, unavailable: (r) => r.reasons.length > 0 && !r.unused,
 };
 /** Subscribed first, then what can be chosen, each in the order of the project. */
-const order = (r: ReceiveRow) => (r.subscribed ? 0 : r.reasons.length ? 2 : 1);
+const order = (r: ReceiveRow) => (r.subscribed ? 0 : r.reasons.length && !r.unused ? 2 : 1);
 /** As many rows as are drawn at a time. */
 const MORE = 50;
 
@@ -60,11 +65,12 @@ function Stored({ view, project, device }: Props) {
   const [from, forget] = useCameFrom();
   const [asking, setAsking] = useState<Asking>();
   const [failed, setFailed] = useState<string[]>([]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   const route = useRoute();
   const arrival = useArrival<HTMLDivElement>(route.target, route.target?.show === 'receives');
   const table = useRef<HTMLDivElement>(null);
+  const list_ = useRef<HTMLDivElement>(null);
   const [names, watchNames] = useNamesAfterEdit(project);
   const run: Run = (edit, text) => {
     watchNames();
@@ -94,7 +100,7 @@ function Stored({ view, project, device }: Props) {
   const listsAll = !!chosen || words.length > 0;
   const matching = found.filter((r) => fits[filter](r.row));
   const listed = matching.filter((r) => listsAll || r.row.subscribed || !r.row.reasons.length).sort((a, b) => order(a.row) - order(b.row));
-  const held = matching.length - listed.length;
+  const held = matching.filter((r) => !r.row.unused && !listed.includes(r)).length;
   const count = (f: Filter) => found.filter((r) => fits[f](r.row)).length;
   // The row that a repair was started from, or the message it is of, should its path be another one now.
   const back = from === undefined ? undefined : all.find((r) => r.key === from) ?? all.find((r) => from.startsWith(`${r.message.id} `));
@@ -105,6 +111,13 @@ function Stored({ view, project, device }: Props) {
   const named = new Set<string>();
 
   const choose = (to: string) => { forget(); setNeed(to); setMost(MORE); };
+  // The messages of a need are listed below the needs, further down than the screen may reach.
+  const toNeed = (id: string) => {
+    choose(id === need ? '' : id);
+    if (id === need) return;
+    // Drawn by then.
+    setTimeout(() => { list_.current?.scrollIntoView?.({ block: 'start' }); list_.current?.focus({ preventScroll: true }); }, 0);
+  };
   const narrow = (to: Filter) => { forget(); setFilter(to); setMost(MORE); };
   const show = (row: ReceiveRow) => {
     setFilter('all'); setSearch(row.reasons.length && !chosen ? row.name : ''); forget();
@@ -127,15 +140,17 @@ function Stored({ view, project, device }: Props) {
   };
 
   return (
-    <div ref={arrival} tabIndex={-1} className="stack rcv" role="region" aria-label="Receives">
+    <div ref={arrival} id="lru-receives" tabIndex={-1} className="stack rcv jumped" role="region" aria-label="Receives">
       <div>
         <StepOf step={3} />
         <h2>Receives</h2>
       </div>
+      <SendButton view={view} device={device} way="receive" />
       <ul className="rcv-tiles" aria-label={`What ${name} receives`}>
         {own && <Tile value={`${required.filter((n) => n.sources.length).length} of ${required.length}`} text="required needs have a source" warn={required.some((n) => !n.sources.length)} />}
-        <Tile value={new Set(all.filter((r) => r.subscribed).map((r) => r.message.id)).size} text={`messages subscribed, on ${plural(all.filter((r) => r.subscribed).length, 'path')}`} />
-        <Tile value={count('unavailable')} text="unavailable paths, each with its reason" warn={count('unavailable') > 0} />
+        <Tile value={new Set(all.filter((r) => r.subscribed).map((r) => r.message.id)).size} text={`messages subscribed, on ${plural(all.filter((r) => r.subscribed && !r.unused).length, 'path')}`} />
+        {/* Of the LRU, whatever need or search narrows the list below. */}
+        <Tile value={all.filter(fits.unavailable).length} text="unavailable paths" warn={all.some(fits.unavailable)} />
       </ul>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       {names}
@@ -146,11 +161,11 @@ function Stored({ view, project, device }: Props) {
           title="Needs"
           actions={<Go className="btn" to="devices" target={{ interface: owner.id, revision: own.id, tab: 'needs' }} comeBack={{ label: `${name} › Receives` }} title="A need is part of the description, so every LRU of it has it. No source is needed to add one.">Add a need</Go>}
         >
-          <NeedsTable view={view} project={project} device={device} run={run} chosen={need} onChoose={(id) => choose(id === need ? '' : id)} />
+          <NeedsTable view={view} project={project} device={device} run={run} chosen={need} onChoose={toNeed} />
         </Panel>
       )}
 
-      <Panel title={chosen ? `For the need ${chosen.name}` : `What ${name} can receive`}>
+      <div ref={list_} tabIndex={-1} className="jumped"><Panel title={chosen ? `For the need ${chosen.name}` : `What ${name} can receive`}>
         <div className="stack">
           <div className="row">
             <label className="field"><span>Search messages</span><input type="search" value={search} placeholder="Message, sender, signal or bus" onChange={(e) => { forget(); setSearch(e.target.value); setMost(MORE); }} /></label>
@@ -163,7 +178,7 @@ function Stored({ view, project, device }: Props) {
           {shown.length === 0 ? <p className="muted">{chosen && !scoped.length ? `No LRU sends what ${chosen.name} accepts.` : all.length ? 'No message is listed.' : `No other LRU sends a message.`}</p> : (
             <div ref={table} className="rcv-table">
               <table className="t" role="table" aria-label={`Messages for ${name}`}>
-                <thead role="rowgroup"><tr role="row">{['Use', 'Message', 'From', `Path to ${name}`, `For ${name} it is`].map((h) => <th key={h} scope="col" role="columnheader">{h}</th>)}</tr></thead>
+                <thead role="rowgroup"><tr role="row">{['Use', 'Message', 'From', <>Path to <span className="whole">{name}</span></>, <>For <span className="whole">{name}</span> it is</>].map((h, i) => <th key={i} scope="col" role="columnheader">{h}</th>)}</tr></thead>
                 <tbody role="rowgroup">
                   {shown.map(({ row, held: taken }) => {
                     const step = chosen || row.subscribed || row.reasons.length ? undefined : stepFor(design, { messageId: row.message.id, device }, 'S');
@@ -182,20 +197,24 @@ function Stored({ view, project, device }: Props) {
                           <td role="cell" data-label="Use"><Editing><input type="checkbox" checked={row.subscribed} disabled={blocked} aria-label={`Subscribe to ${label}`} aria-describedby={why} onChange={(e) => toggle(row, e.target.checked)} /></Editing></td>
                           <th role="rowheader" scope="row">
                             <Go to="messages" param={row.message.id}>{row.name}</Go>
-                            <div><button type="button" className="btn fold inst-small" aria-expanded={unfolded} aria-label={`Signals of ${label}`} onClick={() => setOpen(unfolded ? open.filter((k) => k !== row.key) : [...open, row.key])}>{plural(row.message.signalIds.length, 'signal')}</button></div>
+                            <div><button type="button" className="btn fold rcv-signals" aria-expanded={unfolded} aria-label={`Signals of ${label}`} aria-describedby={`${why}-s`} onClick={() => setOpen(unfolded ? open.filter((k) => k !== row.key) : [...open, row.key])}><span id={`${why}-s`}>{signalNames(project, row.message.signalIds) || 'No signals'}</span></button></div>
                           </th>
-                          <td role="cell" data-label="From">{list(row.from) || <span className="muted">No LRU</span>}</td>
+                          <td role="cell" data-label="From">{row.from.length ? row.from.map((x, i) => <Fragment key={x}>{i === 0 ? '' : i === row.from.length - 1 ? ' and ' : ', '}<span className="whole">{x}</span></Fragment>) : <span className="muted">No LRU</span>}</td>
                           <td role="cell" data-label={`Path to ${name}`}>
                             {row.bus ? <>{[row.ports.join(' and '), row.bus, text!.frames].filter(Boolean).join(' · ')}<div className="muted">{text!.rate}</div></> : <span className="muted">On no bus</span>}
                             {row.silent.length > 0 && <div className="warn">Nothing arrives this way from {list(row.silent)}</div>}
                             {row.subscribed && <div><Go to="endtoend" param={name} target={pathTarget(project, name, row)} aria-label={`End to end: ${label}`}>End to end</Go></div>}
                           </td>
                           <td role="cell" data-label={`For ${name} it is`} id={why}>
+                            {row.unused ? <span className="muted">Not used here: {name} is not on {row.bus}</span> : <>
                             <span className={`badge${row.reasons.length ? ' warn' : row.subscribed ? ' ok' : ''}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
                             {reader && <span className={chosen && reader !== chosen ? 'warn' : 'muted'}> for {chosen && reader !== chosen ? 'another need, ' : ''}{reader.name}</span>}
+                            {row.wire?.same && <div className="muted">Same on the wire as {row.wire.input.name} expects</div>}
+                            {row.wire?.accepted && differs(row.wire) && <div><span className="warn">Not as {row.wire.input.name} expects</span><WireTable wire={row.wire} what={label} back={{ label: `${name} › Receives`, row: row.key }} /></div>}
                             {row.subscribed && row.reasons.length > 0 && <div className="warn">Unavailable on this path. Repair it, or untick to remove the subscription.</div>}
                             {row.reasons.length > 0 && <Why project={project} lru={name} reasons={row.reasons} bus={row.bus} what={label} back={{ label: `${name} › Receives`, row: row.key }} />}
                             {refused && <div className="muted">{refused}</div>}
+                            </>}
                           </td>
                         </tr>
                         {unfolded && <tr role="row"><td role="cell" colSpan={5}><BroughtSignals project={project} row={row} /></td></tr>}
@@ -211,7 +230,7 @@ function Stored({ view, project, device }: Props) {
           {asking?.step && <SourceBar key={asking.row.key} step={asking.step} device={name} messageId={asking.row.message.id} message={asking.row.message.name} label={asking.row.name} whyNot={(i) => arrivalAt(project, asking.row.message.id, name, i).why} onInput={(input) => apply(asking.row, 'S', input)} onOwn={close} onCancel={close} />}
           {asking && !asking.step && <ConfirmRole project={project} name={asking.row.name} cell={{ messageId: asking.row.message.id, device: name }} role={asking.role} onApply={() => apply(asking.row, asking.role)} onCancel={close} />}
         </div>
-      </Panel>
+      </Panel></div>
     </div>
   );
 }

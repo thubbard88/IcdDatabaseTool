@@ -1,13 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { applyBus, busStates, editsOf, hardwareOf, nameOfBus, problemsByStep, reviewBus, type BusDraft, type StepId } from '../../lib/addBus';
 import { busGuide, type BusSession } from '../../lib/addBusSession';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
-import { devicesOn, list } from '../../lib/routing';
+import { devicesOn, list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { LruSetup } from '../guided/LruSetup';
+import { UnsentOn } from '../installed/Unsent';
 import { KeyValue, Panel } from '../ui';
 import { ConnectivityStep } from './ConnectivityStep';
 import { PortsStep } from './PortsStep';
@@ -39,11 +40,13 @@ function Workflow({ session: s }: { session: BusSession }) {
   const { base, draft, step, confirmed, accepted, seen, setup } = s;
   const problems = useMemo(() => problemsByStep(base, draft), [base, draft]);
   const states = useMemo(() => busStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
-  const review = useMemo(() => (step === 4 ? reviewBus(base, draft) : undefined), [step, base, draft]);
+  // A bus for another draft is handed back with its wires only.
+  const send = !s.caller;
+  const review = useMemo(() => (step === 4 ? reviewBus(base, draft, send) : undefined), [step, base, draft, send]);
   return (
     <Frame
       guide={busGuide} states={states} problems={problems} head={HEAD} review={review}
-      apply={(live) => applyBus(live === seen, base, draft, accepted)} made={() => ({ id: nameOfBus(draft), edits: editsOf(draft) })}
+      apply={(live) => applyBus(live === seen, base, draft, accepted, send)} made={() => ({ id: nameOfBus(draft), edits: editsOf(draft) })}
       setup={setup && [`Define the ports of ${setup.device}`, 'Only what the connection needs. The bus draft is kept as it is.']} besides={draft.staged.length ? 'and everything staged in it' : undefined}
     >
       {(shown, go) => {
@@ -56,8 +59,8 @@ function Workflow({ session: s }: { session: BusSession }) {
         }
         switch (step) {
           case 1: return <SettingsStep {...props} />;
-          case 2: return <PortsStep {...props} seen={seen} ready={!problems[1].length} onSetup={(device) => busGuide.patch({ setup: { device } })} />;
-          case 3: return <ConnectivityStep base={base} draft={draft} />;
+          case 2: return <PortsStep {...props} seen={seen} ready={!problems[1].length} onSetup={(device) => busGuide.patch({ setup: { device } })} restOpen={s.restOpen} onRest={(restOpen) => busGuide.patch({ restOpen })} />;
+          case 3: return <ConnectivityStep base={base} draft={draft} send={send} edit={busGuide.edit} />;
           case 4: return review && <ReviewStep draft={draft} review={review} accepted={accepted} onAccept={(x) => busGuide.patch({ accepted: x })} onStep={go} />;
         }
       }}
@@ -83,9 +86,11 @@ function Done() {
       <Panel title="What was added">
         <KeyValue rows={[
           ['Bus', <span className="mono">{bus.id}</span>], ['Kind', bus.kind], ['Connects', list(devicesOn(project, bus.name).map((d) => d.id)) || 'Nothing yet'],
-          ['Bus load', <span className="warn">Not known, no message is assigned yet</span>],
+          ...(project.realizations.some((r) => r.bus === bus.name) ? [['Messages', plural(project.realizations.filter((r) => r.bus === bus.name).length, 'message')] as [string, string]]
+            : [['Bus load', <span className="warn">Not known, no message is assigned yet</span>] as [string, ReactNode]]),
         ]} />
       </Panel>
+      <UnsentOn bus={bus.name} />
     </Applied>
   );
 }

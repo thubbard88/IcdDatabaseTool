@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fillFromWiring, installType, routeChanges, saveType, typeImpact } from '../../lib/interfaces';
+import { fillFromWiring, installType, nextHardware, releasedPorts, routeChanges, saveType, typeImpact, withReason } from '../../lib/interfaces';
 import { deviceById, list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { DeviceType } from '../../model/types';
@@ -46,14 +46,20 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
   useUnapplied('type', before ? `Edit ${before.name}` : 'New LRU type', useChanged([head, rows]));
   const [reviewing, setReviewing] = useState(false);
   const [tried, setTried] = useState(false);
+  const [reason, setReason] = useState('');
   // The form opens below what was pressed, so take the focus, and with it the view, there.
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => form.current?.querySelector('input')?.focus(), []);
   const { type, problems } = readType(head, rows);
   const forDevice = draft.device ? deviceById(project, draft.device) : undefined;
 
-  const result = (p: typeof project) => (forDevice ? installType(saveType(p, type), forDevice.id, type.id) : saveType(p, type));
+  /** A part that no LRU has and none is being given: nothing is delivered differently, so there is nothing to preview. */
+  const fresh = !before && !forDevice;
+  const released = problems.length ? undefined : releasedPorts(project, type);
+  const kept = released ? withReason(type, released, reason) : type;
+  const result = (p: typeof project) => (forDevice ? installType(saveType(p, kept), forDevice.id, type.id) : saveType(p, kept));
   const impact = reviewing && !problems.length ? typeImpact(project, type) : undefined;
+  const asNew = () => { const made = nextHardware(project, type); update((p) => saveType(p, made)); onApplied?.(made.id); onClose(); };
   const fill = () => {
     if (problems.length) return setTried(true);
     setReviewing(false);
@@ -65,19 +71,32 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
   );
 
   return (
-    <form ref={form} className="callout" aria-label={before ? `Edit ${before.name}` : 'New LRU type'} style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); setTried(true); setReviewing(!problems.length); }}>
+    <form ref={form} className="callout" aria-label={before ? `Edit ${before.name}` : 'New LRU type'} style={{ marginTop: 14 }} onSubmit={(e) => {
+      e.preventDefault(); setTried(true);
+      if (!fresh) setReviewing(!problems.length);
+      else if (!problems.length) { update(result); onApplied?.(type.id); onClose(); }
+    }}>
       {draft.note && <p className="secondary" style={{ marginBottom: 10 }}>{draft.note}</p>}
       <Editing><div className="row" style={{ alignItems: 'flex-end' }}>{field('Name', 'name')}{field('Manufacturer', 'manufacturer')}{field('Part number', 'partNumber')}{field('Revision', 'revision')}</div>
       <PortTable rows={rows} onRows={(next) => { setReviewing(false); setRows(next); }} /></Editing>
       {tried && problems.length > 0 && <div className="error" role="alert" style={{ marginTop: 8 }}>{problems.map((x) => <p key={x}>{x}</p>)}</div>}
       <div className="row" style={{ marginTop: 10 }}>
         <Editing><button type="button" className="btn" onClick={() => { setReviewing(false); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); }}>Add port</button>
-        <button type="button" className="btn" onClick={fill}>Fill blanks from current wiring</button>
-        <button type="submit" className="btn primary">Preview changes</button></Editing>
+        {!fresh && <button type="button" className="btn" onClick={fill}>Fill blanks from current wiring</button>}
+        <button type="submit" className="btn primary">{fresh ? 'Apply' : 'Preview changes'}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
       {impact && (
         <div role="group" aria-label="Effect of the change" style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+          {released && (
+            <div className="callout warn stack">
+              <p><strong>{list(released.revisions)} {released.revisions.length === 1 ? 'is' : 'are'} released for this hardware.</strong> This changes {list(released.changes)}.</p>
+              <Editing><div className="row" style={{ alignItems: 'flex-end' }}>
+                <label className="field" style={{ flex: '1 1 260px' }}><span>Reason for the change</span><input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+                <button type="button" className="btn" onClick={asNew}>Make hardware revision {nextHardware(project, type).revision} instead</button>
+              </div></Editing>
+            </div>
+          )}
           {impact.removed.length > 0 && <p className="warn">Removes {list(impact.removed)}.</p>}
           {impact.changed.length > 0 && <p>Changes {list(impact.changed)}.</p>}
           {forDevice && <p>{forDevice.id} will be of this type.</p>}
@@ -86,7 +105,7 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
             {impact.installations.map((x) => <li key={x.device}><strong style={{ fontWeight: 600 }}>{x.device}</strong>: {x.notes.length ? x.notes.join(' ') : 'its wiring still fits.'}</li>)}
           </ul>
           <RouteChanges changes={forDevice ? routeChanges(project, result(project)) : impact.routes} />
-          <Editing><button type="button" className="btn primary" style={{ marginTop: 10 }} onClick={() => { update(result); onApplied?.(type.id); onClose(); }}>
+          <Editing><button type="button" className="btn primary" style={{ marginTop: 10 }} disabled={!!released && !reason.trim()} onClick={() => { update(result); onApplied?.(type.id); onClose(); }}>
             {impact.installations.length ? `Apply to ${plural(impact.installations.length, 'LRU')}` : 'Apply'}
           </button></Editing>
         </div>

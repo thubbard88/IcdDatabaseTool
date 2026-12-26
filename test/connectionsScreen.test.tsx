@@ -58,7 +58,7 @@ describe('a port that does not fit', () => {
     const bus = now.buses.at(-1)!;
     expect(bus.protocol).toBe('ARINC 429');
     expect(now.devices.find((d) => d.id === 'B')!.ports).toEqual([{ name: 'IN', bus: bus.name, portId: 'IN' }]);
-    expect(within(screen.getByRole('group', { name: 'Buses' })).getByRole('button', { name: new RegExp(bus.name) }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(screen.getByRole('group', { name: 'Buses' })).getByRole('button', { name: new RegExp(`^${bus.name}`) }).getAttribute('aria-pressed')).toBe('true');
   });
 });
 

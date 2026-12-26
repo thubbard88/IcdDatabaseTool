@@ -5,6 +5,7 @@ import type { ValueRow } from '../../lib/delivered';
 import { describedTransmission, NOT_STATED, requiredFigure, sentFigure, specifiedFigure, specifiedSignalFigure, specifiedStep, type Figure, type SignalField } from '../../lib/origin';
 import { delayText, marginText } from '../../lib/timing';
 import { sharedFrame } from '../../lib/instances/values';
+import { neededBy } from '../../lib/expected/limits';
 import { isNumeric } from '../../lib/newSignal';
 import { outcomeWords } from '../../lib/verdict';
 import type { InstanceDesign } from '../../lib/instances/types';
@@ -38,7 +39,13 @@ function rowsOf(p: Project, design: InstanceDesign, c: Choice, values: ValueRow[
   const s = c.signal;
   const of = (key: ValueRow['key']) => values.filter((r) => r.key === key);
   const specified = specifiedOf(design, c);
-  const required = (field: SignalField) => requiredFigure(s, field);
+  // What this receiver needs by its own description stands in place of the figure of the aircraft.
+  const needs = c.receiver ? neededBy(p, c.message.id, [c.receiver], s) : undefined;
+  const required = (field: SignalField): Figure => {
+    const own = field === 'rate' ? needs?.rateBy.length : field === 'resolution' ? needs?.stepBy.length : 0;
+    const figure = requiredFigure(own ? needs!.signal : s, field);
+    return own ? { ...figure, text: `${figure.text}, ${c.receiver}’s own` } : figure;
+  };
   const change = (field: string) => onSignal(c, field);
   const sender = c.sender ? [onLru(p, c.sender)] : [];
   const none: Figure = { origin: 'Specified' };
@@ -69,6 +76,10 @@ function rowsOf(p: Project, design: InstanceDesign, c: Choice, values: ValueRow[
   return rows;
 }
 
+/** A figure in the column that holds both kinds, so each says which it is: "50 Hz specified", "25 Hz set here". */
+export const Said = ({ figure: f }: { figure: Figure }) => (f.text === undefined ? <span className="muted">{NOT_STATED}</span>
+  : <><SourcedValue figure={f} />{!f.here && <span className="muted"> {f.origin.toLowerCase()}</span>}</>);
+
 export function Characteristics({ project, design, choice, values }: { project: Project; design: InstanceDesign; choice: Choice; values: ValueRow[] }) {
   return (
     <div className="scroll-x" tabIndex={0} role="region" aria-label="Characteristics">
@@ -81,7 +92,7 @@ export function Characteristics({ project, design, choice, values }: { project: 
             <tr key={x.name}>
               <th scope="row">{x.name}</th>
               <td>{x.required ? <SourcedValue figure={x.required} /> : <span className="muted">{NOT_STATED}</span>}</td>
-              <td>{x.specified.map((f, i) => <div key={i}>{f.text === undefined ? <span className="muted">{NOT_STATED}</span> : <SourcedValue figure={f} />}</div>)}</td>
+              <td>{x.specified.map((f, i) => <div key={i}><Said figure={f} /></div>)}</td>
               <td>{x.calculated === undefined ? <span className="muted">Not known</span> : <SourcedValue figure={{ origin: 'Calculated', text: x.calculated }} />}</td>
               <td>{x.result}</td>
               <td>{x.links.map((link) => <div key={link.screen + (link.target?.field ?? link.param)}><Mend link={link} about={x.name} /></div>)}</td>

@@ -1,20 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { connectionsOf } from '../../lib/connections';
+import { expectedText } from '../../lib/expected/carriers';
 import { valuesOnPage } from '../../lib/editPlaces';
-import { frameAddress, frameName } from '../../lib/frames';
+import { asBus, encodingProtocols } from '../../lib/eligibility';
+import { canRepack, type Packed } from '../../lib/descriptions/repack';
+import { frameAddress, frameName, frameWord } from '../../lib/frames';
 import { adoptionOf } from '../../lib/instances/adoption';
 import type { AnyRevision } from '../../lib/instances/edit';
 import { at as boxOf, ownValue, sampleOf } from '../../lib/instances/sharedEdit';
-import type { DefinitionRevision, FrameAssignment, InstanceDesign, MessageDefinition, PublishedMessage, Transmission } from '../../lib/instances/types';
-import { configurable, deviceName, deviceOf, effectiveFrame, notPermitted } from '../../lib/instances/values';
+import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, MessageDefinition, PublishedMessage, Transmission } from '../../lib/instances/types';
+import { configurable, deviceName, deviceOf, effectiveFrame, notPermitted, setHere } from '../../lib/instances/values';
 import { byInterface, upgradeWaits } from '../../lib/instances/move';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { upgradable } from '../../lib/upgradeLrus';
 import { beginUpgrade } from '../../lib/upgradeLrusSession';
+import { capital } from '../../lib/protocols/read';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Frame, PortType, Project } from '../../model/types';
+import { EditPacked } from '../descriptions/EditPacked';
+import { ENTRY_EDIT } from '../descriptions/EntryForm';
 import { leaving } from '../../lib/openEdits';
 import { Panel } from '../ui';
 import { DefinitionForm } from './DefinitionForm';
@@ -26,6 +32,7 @@ import { Revisions, RevisionState } from './Revisions';
 import { ValueFrom } from './ValueFrom';
 import './instances.css';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 const nameOf = (d: InstanceDesign, m: PublishedMessage) => (m.publisher ? deviceName(d, m.publisher) : m.id);
 
@@ -47,8 +54,8 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
   const { project, opening, source } = useProject();
   const { revisions } = definition;
   const [picked, setPicked] = useState<string>();
-  const [open, setOpen] = useState<{ what: 'all' | 'one' | 'move'; id: string }>();
-  const [said, setSaid] = useState('');
+  const [open, setOpen] = useState<{ what: 'all' | 'one' | 'move' | 'frame'; id: string }>();
+  const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   const asked = d.messages.find((m) => m.id === messageId)?.definition;
   const r = revisions.find((x) => x.id === (onRevision ? revisionId : picked)) ?? revisions.find((x) => x.id === asked) ?? revisions[revisions.length - 1];
@@ -75,8 +82,10 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
     return <>{who.length > 8 ? plural(who.length, 'LRU') : list(who)}{interfaces.length > 0 && <div className="muted">{list(interfaces)}</div>}</>;
   };
   /** The two forms of this page take each other's place. */
-  const leave = (go: () => void) => leaving(go, 'definition', 'installation');
+  const leave = (go: () => void) => leaving(go, 'definition', 'installation', ENTRY_EDIT);
   const editing = open?.what === 'all' && open.id === r.id && r.state === 'working';
+  const expected = expectedText(d, r.id);
+  const packed = open?.what === 'frame' ? packedAt(project, r, open.id) : undefined;
   return (
     <div className="stack definition-page">
       <div>
@@ -102,7 +111,12 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
       >
         {editing
           ? <DefinitionForm key={`${r.id} ${missing?.box ?? ''}`} view={view} revision={r} installations={installed.length} arrive={missing?.box && boxOf(...missing.box)} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} />
-          : <Content d={d} revision={r} />}
+          : <Content d={d} revision={r} onEdit={r.state === 'working' || r === revisions.at(-1) ? { can: (e) => !!portFor(project, r, e), open: (id) => leave(() => { setSaid(''); setOpen({ what: 'frame', id }); }) } : undefined} />}
+        {packed && <EditPacked key={open!.id} view={view} at={packed.at} name={packed.name} onClose={() => setOpen(undefined)} onDone={({ said: text, design }) => {
+          const now = design.definitions.find((x) => x.id === definition.id)!.revisions.at(-1)!;
+          if (r.state === 'released') select(now.id);
+          setOpen(undefined); setSaid(r.state === 'released' ? `${text} It is in the new revision ${now.label}, which no LRU sends yet.` : text); line.current?.focus();
+        }} />}
       </Panel>
       <Panel
         title="Sent by" note={plural(installed.length, 'installation')}
@@ -110,7 +124,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
       >
         {open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}
         {behind.length > 0 && <p className="muted">{list(behind.map((m) => nameOf(d, m)))} can send a newer revision, by a revision of {behind.length === 1 ? 'its interface. Upgrade it' : 'their interfaces. Upgrade them'} on <Go to="devices">Installed LRUs</Go>.</p>}
-        {!installed.length ? <p className="muted">No LRU sends this revision.</p> : (
+        {!installed.length ? <p className="muted">{expected ? `${capital(expected)}.` : 'No LRU sends this revision.'}</p> : (
           <Installations project={view.project} d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => leave(() => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); })} />
         )}
         {open?.what === 'one' && installed.some((m) => m.id === open.id) && <InstallationValues key={open.id} view={view} messageId={open.id} onClose={() => setOpen(undefined)} />}
@@ -119,13 +133,28 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
   );
 }
 
+/** The port that a word or frame of a packing is entered on, where no unit names one. Undefined where there is no form for it. */
+function portFor(p: Project, r: DefinitionRevision, e: Encoding): PortType | undefined {
+  const [protocol, ...others] = encodingProtocols(p, r, e);
+  const port = protocol !== undefined && !others.length ? { id: protocol, protocol } : undefined;
+  return port && canRepack(port) ? port : undefined;
+}
+function packedAt(p: Project, r: DefinitionRevision, frame: string): { at: Packed; name: string } | undefined {
+  const e = r.encodings.find((x) => x.frames.some((f) => f.id === frame));
+  const port = e && portFor(p, r, e);
+  if (!port) return undefined;
+  const f = e.frames.find((x) => x.id === frame) as Frame;
+  const bus = asBus(port.protocol);
+  return { at: { definition: r.id, encoding: e.id, frame, type: { id: '', name: r.name, ports: [port] }, port }, name: frameName(bus, f) || `${frameWord(bus)} ${frameAddress(bus, f) ?? f.id}` };
+}
+
 /** The shared part: signals, requirements, and the frames with their values. */
-function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRevision }) {
+function Content({ d, revision: r, onEdit }: { d: InstanceDesign; revision: DefinitionRevision; /** Absent for a released revision that has a newer one. */ onEdit?: { can: (e: Encoding) => boolean; open: (frame: string) => void } }) {
   return (
     <div className="stack">
       <div className="scroll-x">
         <table className="t" aria-label="Signals" style={{ minWidth: 480 }}>
-          <thead><tr><th scope="col">Signal</th><th scope="col">Unit</th><th scope="col">Range</th><th scope="col">Rate needed</th></tr></thead>
+          <thead><tr><th scope="col">Signal</th><th scope="col">Unit</th><th scope="col">Required range</th><th scope="col">Required rate</th></tr></thead>
           <tbody>
             {r.signalIds.map((id) => {
               const s = d.signals.find((x) => x.id === id);
@@ -145,7 +174,7 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
       {r.encodings.length === 0 ? <p className="muted">No frames yet. Enter them from a port of an LRU description that sends this message, or they are made when it is put on a bus.</p> : (
         <div className="scroll-x">
           <table className="t" aria-label="Frames" style={{ minWidth: 480 }}>
-            <thead><tr><th scope="col">Sent as</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Layout</th></tr></thead>
+            <thead><tr><th scope="col">Sent as</th><th scope="col">Frame ID</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Layout</th>{onEdit && <th scope="col"><span className="sr-only">Edit</span></th>}</tr></thead>
             <tbody>
               {r.encodings.flatMap((e) => {
                 const bus = sampleOf(d, e.id)?.bus;
@@ -156,6 +185,7 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
                     <td>{f.rateHz} Hz</td>
                     <td>{f.payloadBytes === undefined ? '—' : plural(f.payloadBytes, 'byte')}</td>
                     <td>{f.layout ? 'Defined' : <span className="warn">Not defined</span>}</td>
+                    {onEdit && <td>{onEdit.can(e) && <Editing><button type="button" className="btn inst-small" aria-label={`Edit ${frameName(bus, f) || frameAddress(bus, f) || f.id} of ${e.name ?? bus?.protocol ?? e.id}`} onClick={() => onEdit.open(f.id)}>Edit</button></Editing>}</td>}
                   </tr>
                 ));
               })}
@@ -167,11 +197,28 @@ function Content({ d, revision: r }: { d: InstanceDesign; revision: DefinitionRe
   );
 }
 
+/** For an LRU whose own page has no button for this. Where nothing can be set, the button says why. */
+function SetOwn({ d, message: m, open, onSet }: { d: InstanceDesign; message: PublishedMessage; open: boolean; onSet: () => void }) {
+  const why = useId();
+  const sent = d.realizations.filter((r) => r.messageId === m.id);
+  const refused = !sent.length ? 'It is on no bus.'
+    : configurable(d, m).some((c) => c !== 'layout') ? ''
+    : deviceOf(d, m.publisher)?.interfaceRevision === undefined ? 'It has no description, which is what permits this.' : 'Its description does not permit this.';
+  // A value that it has against that can be taken back.
+  const barred = !!refused && !sent.some((r) => r.frames.some((f) => setHere(f).length));
+  return (
+    <>
+      <Editing><button type="button" className="btn" aria-expanded={open} disabled={barred} aria-describedby={refused ? why : undefined} onClick={onSet}>Set ID or rate for {nameOf(d, m)} only</button></Editing>
+      {refused && <div id={why} className="muted">{refused}</div>}
+    </>
+  );
+}
+
 function Installations({ project, d, revision, installed, selected, open, onInstance, onSet }: { project: Project; d: InstanceDesign; revision: DefinitionRevision; installed: PublishedMessage[]; selected?: string; open?: string; onInstance?: (id: string) => void; onSet: (id: string) => void }) {
   return (
     <div className="scroll-x shared-rows">
       <table className="t" aria-label="Installations" style={{ minWidth: 720 }}>
-        <thead><tr><th scope="col">LRU</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Received by</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
+        <thead><tr><th scope="col">LRU</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">Frame ID</th><th scope="col">Rate</th><th scope="col">Received by</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
         <tbody>
           {installed.flatMap((m) => {
             const device = deviceOf(d, m.publisher);
@@ -207,12 +254,7 @@ function Installations({ project, d, revision, installed, selected, open, onInst
                       <td rowSpan={rows}>
                         {valuesOnPage(d, m.id) !== undefined
                           ? <Go className="btn" to="devices" param={nameOf(d, m)} target={{ show: 'published' }} comeBack={{ label: `${revision.name} ${revision.label}` }}>Set ID or rate on {nameOf(d, m)}</Go>
-                          : m.publisher && (
-                            <>
-                              <Editing><button type="button" className="btn" aria-expanded={open === m.id} onClick={() => onSet(m.id)}>Set ID or rate for {nameOf(d, m)} only</button></Editing>
-                              <div className="muted">Here, as its own page has no button for it: {configurable(d, m).some((c) => c !== 'layout') ? 'it sends it on no bus' : 'its interface does not let it set values of its own'}.</div>
-                            </>
-                          )}
+                          : m.publisher && <SetOwn d={d} message={m} open={open === m.id} onSet={() => onSet(m.id)} />}
                       </td>
                     </>
                   )}

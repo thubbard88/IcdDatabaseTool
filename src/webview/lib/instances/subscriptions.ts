@@ -1,9 +1,10 @@
+import { acceptsMessage } from '../expected/source';
 import { inputIsTaken } from './decisions';
 import { edit } from './edit';
 import { subscriptionId } from './form';
 import { permits } from './inputPorts';
 import type { Edited, InstanceDesign, Note, ReceiverBinding, SourceMapping, Subscription } from './types';
-import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision, messageLabel, messageOf } from './values';
+import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision, messageLabel, messageOf, notAccepted } from './values';
 
 /** The edits of who listens to whom. */
 
@@ -26,7 +27,7 @@ export function subscriptionProblems(d: InstanceDesign, x: NewSubscription, inst
   if (!interfaceRevision(d, device.interfaceRevision)) return x.input === undefined ? [] : [`${name} has no interface, so it has no inputs.`];
   const input = inputsOf(d, x.device).find((i) => i.id === x.input);
   if (!input) return [`Choose the input of ${name} that reads it.`];
-  if (!input.accepts.includes(m.definition)) return [`${input.name} of ${name} does not accept this revision of ${messageLabel(d, m)}.`];
+  if (!acceptsMessage(d, input, device, m.id)) return [`${input.name} of ${name} does not accept ${messageLabel(d, m)} ${notAccepted(d, input, m)}.`];
   return inputIsTaken(others.filter((s) => s.input === input.id)) ? [`${input.name} of ${name} has a source already.`] : [];
 }
 

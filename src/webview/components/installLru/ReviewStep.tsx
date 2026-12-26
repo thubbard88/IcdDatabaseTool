@@ -1,4 +1,5 @@
-import { alsoWired, nameOf, sendOf, isSent, readersFor, sourcesFor, type InstallDraft, type InstallReview, type Setup, type StepId } from '../../lib/installLru';
+import { alsoWired, nameOf, sendOf, isSent, readersFor, sourcesFor, stagedEdits, type InstallDraft, type InstallReview, type Setup, type StepId } from '../../lib/installLru';
+import { editText } from '../../lib/guided/hardware';
 import { definitionRevision, deviceName } from '../../lib/instances/values';
 import { list, plural } from '../../lib/routing';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
@@ -7,6 +8,7 @@ import { Panel } from '../ui';
 export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }: { at: Setup; draft: InstallDraft; review: InstallReview; accepted?: string; onAccept: (evidence: string | undefined) => void; onStep: (s: StepId) => void }) {
   const { own, type } = at;
   const also = alsoWired(at, draft, r.sent);
+  const made = stagedEdits(draft);
   return (
     <div className="as-body two">
       <div className="as-main">
@@ -14,19 +16,24 @@ export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }:
           <h3>Sends</h3>
           <div className="scroll-x">
             <table className="t" aria-label="What each sends" style={{ minWidth: 640 }}>
-              <thead><tr><th scope="col">LRU</th><th scope="col">Message</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">Address</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
+              <thead><tr><th scope="col">LRU</th><th scope="col">Message</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">ID</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
               <tbody>
                 {draft.lrus.flatMap((l, i) => (own?.outputs ?? []).filter((o) => isSent(l, o)).flatMap((o) => {
                   const revision = definitionRevision(at.d, o.definition);
                   const { readers } = sendOf(l, o.id);
-                  const who = list(readersFor(at, draft, r.sent, l, o).filter((c) => readers.includes(c.key)).map((c) => c.label)) || <span className="muted">Nobody yet</span>;
+                  const chosen = readersFor(at, draft, r.sent, l, o).filter((c) => readers.includes(c.key));
+                  /** Those that it arrives at by one bus. One that it arrives at by none is not made a receiver. */
+                  const who = (bus?: string) => {
+                    const names = [...chosen.filter((c) => bus && c.by.includes(bus)).map((c) => c.label), ...chosen.filter((c) => !c.by.length).map((c) => `${c.label} (left out)`)];
+                    return names.length ? list(names) : <span className="muted">Nobody yet</span>;
+                  };
                   const mine = r.sent.filter((s) => s.lru === l && s.output === o);
-                  if (!mine.length) return [<tr key={`${l.id} ${o.id}`}><th scope="row">{nameOf(l, i)}</th><td>{revision?.name}</td><td colSpan={4} className="warn">Not sent on any bus</td><td>{who}</td></tr>];
+                  if (!mine.length) return [<tr key={`${l.id} ${o.id}`}><th scope="row">{nameOf(l, i)}</th><td>{revision?.name}</td><td colSpan={4} className="warn">Not sent on any bus</td><td>{who()}</td></tr>];
                   return mine.map((s) => (
                     <tr key={`${l.id} ${o.id} ${s.port}`}>
                       <th scope="row">{nameOf(l, i)}</th><td>{revision?.name}</td><td>{s.port}</td><td>{s.bus.name}</td>
                       <td>{s.frames.map((f) => <div key={f.key}><span className="mono">{f.frame.address ?? f.shared ?? 'Not set'}</span> {f.frame.address === s.encoding.frames.find((x) => x.id === f.frame.id)?.address ? `from ${s.revision.label}` : 'set here'}{f.clash && <div className="warn">Also {f.clash}</div>}</div>)}</td>
-                      <td>{s.frames.map((f) => <div key={f.key}>{f.frame.rateHz} Hz</div>)}</td><td>{who}</td>
+                      <td>{s.frames.map((f) => <div key={f.key}>{f.frame.rateHz} Hz</div>)}</td><td>{who(s.bus.name)}</td>
                     </tr>
                   ));
                 }))}
@@ -52,6 +59,7 @@ export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }:
             <ul className="as-list">{also.map((w) => { const d = at.d.devices.find((x) => x.id === w.device)!; return <li key={`${w.device} ${w.port}`}>{d.ports.find((q) => q.id === w.port)?.name} of {deviceName(at.d, w.device)}, to {at.bus(w.bus)?.name}</li>; })}</ul>
           </>}
         </Panel>
+        {made.length > 0 && <Panel title="Made for it"><ul className="as-list">{made.map((e, i) => <li key={i}>{editText(r.candidate, e)}</li>)}</ul></Panel>}
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />
       </div>
       <aside className="as-side" aria-label="About the change">

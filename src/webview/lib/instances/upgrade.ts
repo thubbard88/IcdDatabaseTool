@@ -8,6 +8,7 @@ import type { Project } from '../../model/types';
 import type { Edited, InstanceDesign, NewId } from './types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, inputsOf, interfaceRevision, messageLabel, messageOf, notPermitted, outputOf } from './values';
 import { refusal, whyNot } from '../subscribeGuard';
+import { acceptsMessage } from '../expected/source';
 
 /** Moving installations to another revision of their interface, with what a person decides on the way, as one edit. */
 
@@ -63,7 +64,7 @@ function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[
       }
       for (const s of read) {
         const m = messageOf(d, s.messageId);
-        if (!m || input?.accepts.includes(m.definition)) continue;
+        if (!m || (input && acceptsMessage(d, input, deviceOf(d, device), m.id))) continue;
         if (input) {
           out.push({
             key: `source:${s.id}`, device, text: `${input.name} of ${name} does not accept ${sourceLabel(d, m)}.`, otherwise: keep,

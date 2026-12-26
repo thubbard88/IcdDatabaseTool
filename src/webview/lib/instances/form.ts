@@ -19,7 +19,7 @@ import { frameOver } from './values';
 export const NEW = {
   message: ['id', 'label', 'state', 'released', 'basedOn', 'origin', 'encodings', 'aside'],
   port: ['id', 'aside'],
-  device: ['interfaceRevision', 'redundancy', 'aside'],
+  device: ['interfaceRevision', 'redundancy', 'strapped', 'aside'],
   realization: ['port', 'encodingId', 'aside'],
   frame: ['of'],
   mapping: ['subscriptionId', 'frameId', 'port', 'unassigned', 'aside'],

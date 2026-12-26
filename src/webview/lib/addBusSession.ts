@@ -11,6 +11,8 @@ export const ADD_BUS = 'add:bus';
 interface More {
   /** The device whose ports are being defined inside step 2. */
   setup: { device: string };
+  /** The list of LRUs without a free port is open in step 2. */
+  restOpen: boolean;
 }
 export type BusSession = Session<BusDraft, StepId, BusStart> & Partial<More>;
 

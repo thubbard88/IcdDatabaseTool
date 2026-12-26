@@ -1,40 +1,73 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { reachedBy, type Packed } from '../../lib/descriptions/repack';
 import { created, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
 import type { FrameDraft } from '../../lib/descriptions/frameEntry';
+import { alsoExpected } from '../../lib/expected/ownCopy';
+import { carriersAfter, carriersOf } from '../../lib/expected/carriers';
 import { NEW_SUBSYSTEM } from '../../lib/editMessage';
 import { trialIds } from '../../lib/instances/sharedEdit';
 import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
-import { definitionRevision, interfaceRevision } from '../../lib/instances/values';
+import { definitionRevision } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import type { Problems as FieldProblems } from '../../lib/newSignal';
 import { applied } from '../../lib/openEdits';
 import { Problems } from '../instances/Revisions';
 import { SharedEdit } from '../instances/SharedEdit';
 import { useChanged, useUnapplied } from '../Unapplied';
-import { Field } from './Field';
+import { MessageFields } from './MessageFields';
 import { Editing } from '../readOnly/Editing';
 
 /** The key of the forms by which a word or a frame is entered. */
 export const ENTRY_EDIT = 'description/entry';
 
 /** What was applied: the output of the message, so that the next one can go into it, and whether another follows. */
-export interface Added { output: string; another: boolean; said: string }
+export interface Added { output: string; another: boolean; said: string; keep?: Kept; /** The design with the edit. */ design: InstanceDesign }
+export interface Kept { word?: Partial<WordDraft>; /** Whether that word held a number, which decides what its SSM means. */ numeric?: boolean; frame?: Partial<FrameDraft> }
+
+/** The same fields put to another use: another title, another button, and another edit for what is typed. */
+export interface EntryAs<T> {
+  title?: string; note?: string;
+  /** The text of the save button. With it there is no "Save and add another". */
+  save?: string;
+  enter?: (d: InstanceDesign, newId: NewId, typed: T) => { problems: FieldProblems; result: Edited };
+}
 
 export interface EntryProps {
   view: InstanceView; place: Place;
   /** InterfaceOutput.id to begin with: the message of the one before. */
   message?: string;
-  /** What a duplicate begins with, and what is said of it. */
-  copy?: { word?: Partial<WordDraft>; frame?: Partial<FrameDraft>; note: string };
+  /** What the form before had that the next one keeps (Save and add another). */
+  keep?: Kept;
+  /** What a duplicate or a change begins with, and what is said of it. */
+  copy?: { word?: Partial<WordDraft>; frame?: Partial<FrameDraft>; note?: string };
+  /** The word or frame that is changed. Its message stays, and nothing is created. */
+  edits?: Packed;
   onAdded: (x: Added) => void; onClose: () => void;
+  within?: Within;
+  /** Before the fields and after them, where the form is of something that the unit expects. */
+  head?: ReactNode; foot?: (problems: FieldProblems) => ReactNode;
+}
+
+/** Set where the fields are a part of a larger form that applies more than the entry. It says itself what will be created. */
+export interface Within {
+  /** What the one button says. */
+  save: string;
+  /** Why there is nothing to apply yet is told in `follows`. */
+  blocked: boolean;
+  /** Subsystem.id to begin with. */
+  subsystem?: string;
+  /** What follows from the entry. */
+  follows: ReactNode;
+  /** Told the edit of what is typed whenever that is complete, and undefined while it is not. Has to stay the same function. */
+  onTyped: (edit: ((d: InstanceDesign, newId: NewId) => Edited) | undefined) => void;
 }
 
 /** The message to begin with: the one before, else the only one that goes through the port. */
-export function firstMessage({ view: { design: d, project }, place, message }: Pick<EntryProps, 'view' | 'place' | 'message'>): MessagePick {
-  const here = place.revisionId ? interfaceRevision(d, place.revisionId)?.outputs.filter((o) => o.ports.includes(place.port.id)) ?? [] : [];
+export function firstMessage({ view: { design: d, project }, place, message, within }: Pick<EntryProps, 'view' | 'place' | 'message' | 'within'>): MessagePick {
+  const here = place.revisionId ? carriersOf(d, place).filter((o) => o.ports.includes(place.port.id)) : [];
   return {
     output: message ?? (here.length === 1 ? here[0].id : ''), name: '', newSubsystem: '',
-    subsystem: project.subsystems.length === 1 ? project.subsystems[0].id : project.subsystems.length ? '' : NEW_SUBSYSTEM,
+    subsystem: within?.subsystem ?? (project.subsystems.length === 1 ? project.subsystems[0].id : project.subsystems.length ? '' : NEW_SUBSYSTEM),
   };
 }
 
@@ -42,8 +75,10 @@ export function firstMessage({ view: { design: d, project }, place, message }: P
  * What the forms of a word and of a frame have in common: the message, the list of what will be created, and the three
  * buttons. The list is read from the very edit that is applied.
  */
-export function EntryForm({ view, place, copy, onAdded, onClose, title, note, what, pick, onPick, typed, check, edit: make, about, footnote, children }: EntryProps & {
+export function EntryForm({ view, place, copy, edits, onAdded, onClose, within, head, foot, title: sends, note: said, what, pick, onPick, typed, check, edit: make, about, footnote, save, keep, children }: EntryProps & {
   title: string; note: string;
+  /** Text of the save button in place of "Save word". */
+  save?: string;
   /** "label 206", "frame 0x18F" */
   what: string;
   pick: MessagePick; onPick: (x: MessagePick) => void;
@@ -58,18 +93,26 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
   children: (problems: FieldProblems) => ReactNode;
 }) {
   const { design: d, project } = view;
-  const outputs = place.revisionId ? interfaceRevision(d, place.revisionId)?.outputs ?? [] : [];
+  const outputs = carriersOf(d, place);
+  const { expects } = place;
+  const title = expects ? `Enter what it expects on ${place.port.id}` : sends;
+  const note = expects ? 'As its specification says. Nobody has to send it yet.' : said;
   const [tried, setTried] = useState(0);
   const [preview, setPreview] = useState<{ of: string; at: typeof project; edit: ReturnType<typeof make>; another: boolean }>();
   const [failed, setFailed] = useState<{ of: string; why: string[] }>();
   const form = useRef<HTMLFormElement>(null);
-  const now = JSON.stringify(typed);
-  useUnapplied('description/entry', title, useChanged(typed));
+  const now = JSON.stringify([typed, expects]);
+  const changed = useChanged([typed, expects]);
+  useUnapplied('description/entry', title, changed);
   const tryOut = useMemo(() => check(d, trialIds()), [project, d, place.type, place.port, place.revisionId, now]);
   const problems = tried ? tryOut.problems : {};
+  const complete = !Object.keys(tryOut.problems).length && !tryOut.result.problems.length;
+  const onTyped = within?.onTyped;
+  useEffect(() => { onTyped?.(complete ? make() : undefined); }, [onTyped, tryOut]);
   const list = tryOut.result.problems.length ? [] : created(d, tryOut.result.design);
-  const installed = d.devices.filter((y) => y.interfaceRevision !== undefined && y.interfaceRevision === place.revisionId).length;
-  const set = (change: Partial<MessagePick>) => onPick({ ...pick, ...change });
+  const installed = d.devices.some((y) => y.interfaceRevision !== undefined && y.interfaceRevision === place.revisionId);
+  /** The revision whose change is looked over first. */
+  const reached = !complete ? undefined : edits ? reachedBy(d, tryOut.result.design, edits) : installed || alsoExpected(d, tryOut.result.design).length ? place.revisionId : undefined;
   /** The boxes that are wrong, as the line at Save names them. */
   const [open, setOpen] = useState<{ name: string; box: HTMLElement }[]>([]);
   useLayoutEffect(() => {
@@ -88,59 +131,38 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
 
   const done = (result: Edited, another: boolean) => {
     applied(ENTRY_EDIT);
-    const after = result.design.interfaces.flatMap((i) => i.revisions).flatMap((y) => y.outputs);
+    const after = carriersAfter(result.design, place);
     const output = pick.output || after.find((o) => !outputs.some((y) => y.id === o.id) && definitionRevision(result.design, o.definition)?.name === pick.name.trim())?.id || '';
-    onAdded({ output, another, said: `Added ${what} on ${place.port.id}. Undo takes it back.` });
+    onAdded({ output, another, design: result.design, said: `${edits ? 'Changed' : 'Added'} ${what} on ${place.port.id}. Undo takes it back.`, ...(another ? { keep } : {}) });
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (edits && !changed) return onClose();
     // Enter in a box is Save.
     const another = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'another';
     setTried((n) => n + 1);
     if (Object.keys(tryOut.problems).length || tryOut.result.problems.length) return;
     const edit = make();
-    if (installed) return setPreview({ of: now, at: project, edit, another });
+    if (reached !== undefined) return setPreview({ of: now, at: project, edit, another });
     const result = view.run(edit);
     setFailed({ of: now, why: result.problems });
     if (!result.problems.length) done(result, another);
   };
   return (
-    <form ref={form} className="panel stack entry" aria-label={title} noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onClose(); }}>
-      <div className="panel-head"><h2>{title}</h2><span className="note">{note}</span></div>
-      {copy && <p className="callout">{copy.note}</p>}
+    <form ref={form} className={within ? 'stack' : 'panel stack entry'} aria-label={title} noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onClose(); }}>
+      {!within && <div className="panel-head"><h2>{title}</h2><span className="note">{note}</span></div>}
+      {copy?.note && <p className="callout">{copy.note}</p>}
+      {head}
       {children(problems)}
-      <Editing><div className="entry-fields">
-        <Field label="Message it belongs to" problem={problems.message}>
-          {(x) => (
-            <select {...x} value={pick.output} onChange={(e) => set({ output: e.target.value })}>
-              <option value="">New message</option>
-              {outputs.map((o) => <option key={o.id} value={o.id}>{definitionRevision(d, o.definition)?.name ?? o.definition}</option>)}
-            </select>
-          )}
-        </Field>
-        {!pick.output && <>
-          <Field label="Name of the new message" problem={problems.messageName}>{(x) => <input {...x} value={pick.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
-          {project.subsystems.length > 0 && (
-            <Field label="Subsystem" problem={problems.subsystem}>
-              {(x) => (
-                <select {...x} value={pick.subsystem} onChange={(e) => set({ subsystem: e.target.value })}>
-                  <option value="">Choose a subsystem</option>
-                  {project.subsystems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  <option value={NEW_SUBSYSTEM}>New subsystem</option>
-                </select>
-              )}
-            </Field>
-          )}
-          {pick.subsystem === NEW_SUBSYSTEM && <Field label="Name of the new subsystem" problem={problems.newSubsystem}>{(x) => <input {...x} value={pick.newSubsystem} onChange={(e) => set({ newSubsystem: e.target.value })} />}</Field>}
-        </>}
-      </div></Editing>
+      {!edits && <MessageFields view={view} place={place} pick={pick} problems={problems} onChange={onPick} onlyNew={!!within} />}
+      {foot?.(problems)}
       {(problems.word || problems.frame) && <p className="error" role="alert">{problems.word ?? problems.frame}</p>}
-      <div className="entry-preview" role="region" aria-label="What will be created">
+      {within ? within.follows : !edits && <div className="entry-preview" role="region" aria-label="What will be created">
         {list.length ? <><p><strong>Will be created:</strong></p><ul>{list.map((y) => <li key={y}>{y}</li>)}</ul></> : <p className="muted">What will be created is listed here once the {about} is complete.</p>}
         <p className="muted">Nothing is put on a bus.{footnote}</p>
-      </div>
+      </div>}
       {/* A change of the project takes it back too: the edit was made for the signals that were there. */}
-      {preview?.of === now && preview.at === project && place.revisionId && <SharedEdit view={view} revisionId={place.revisionId} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
+      {preview?.of === now && preview.at === project && reached !== undefined && <SharedEdit view={view} revisionId={reached} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
       <Problems title="Nothing was changed" problems={failed?.of === now ? failed.why : []} />
       {(open.length > 0 || other) && (
         <p className="error" role="status">
@@ -148,8 +170,8 @@ export function EntryForm({ view, place, copy, onAdded, onClose, title, note, wh
         </p>
       )}
       <div className="row">
-        <Editing><button type="submit" className="btn primary">Save {about}</button>
-        <button type="submit" className="btn" value="another">Save and add another</button></Editing>
+        <Editing><button type="submit" className="btn primary" disabled={within?.blocked}>{within?.save ?? save ?? `Save ${place.expects ? 'input' : about}`}</button>
+        {!within && !save && <button type="submit" className="btn" value="another">Save and add another</button>}</Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
     </form>

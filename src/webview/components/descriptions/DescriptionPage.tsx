@@ -21,10 +21,13 @@ import { NEED_EDIT, Needs } from './Needs';
 import { Overview } from './Overview';
 import { Ports } from './Ports';
 import { Sends } from './Sends';
-import { ENTRY_EDIT, type EntryProps } from './EntryForm';
+import { EditPacked } from './EditPacked';
+import { ENTRY_EDIT, type Added, type EntryProps } from './EntryForm';
 import { FrameForm } from './FrameForm';
+import { UseFor } from './UseFor';
 import { WordForm } from './WordForm';
 import { Editing as MayEdit } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 export type Section = 'overview' | 'ports' | 'sends' | 'needs' | 'revisions';
 export const SECTIONS: Section[] = ['overview', 'ports', 'sends', 'needs', 'revisions'];
@@ -47,8 +50,10 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
   const [editing, setEditing] = useState<Editing>();
   const [asked, setAsked] = useState<Target>();
   /** The word or frame being entered. `n` makes each one a form of its own. */
-  const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; n: number }>();
-  const [added, setAdded] = useState('');
+  const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; keep?: EntryProps['keep']; /** One that is there, to be changed. */ was?: { name: string; output: string; encoding: string; frame: string }; n: number }>();
+  const [added, setAdded] = useDone();
+  const [using, setUsing] = useState(false);
+  const [nowUsed, setNowUsed] = useState('');
   if (editPorts !== asked) {
     setAsked(editPorts);
     if (editPorts && x.type) setEditing({ what: 'type', draft: { type: x.type } });
@@ -79,11 +84,24 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
     const from = document.activeElement as HTMLElement;
     leaving(() => { opener.current = from; setAdded(''); setWord({ port, ...more, n: (word?.n ?? 0) + 1 }); }, ENTRY_EDIT);
   };
+  const change = (port: string, name: string, at: { output: string; encoding: string; frame: string }) => {
+    const from = document.activeElement as HTMLElement;
+    leaving(() => { opener.current = from; setAdded(''); setWord({ port, was: { name, ...at }, n: (word?.n ?? 0) + 1 }); }, ENTRY_EDIT);
+  };
   const wordPort = word && x.type?.ports.find((y) => y.id === word.port);
   const entered = !!x.type?.ports.some((y) => takesWords(y) || takesFrames(y));
   const Form = wordPort && takesWords(wordPort) ? WordForm : FrameForm;
   // The button that opened the form gets the focus back.
   const closeWord = () => { setWord(undefined); opener.current?.focus(); };
+  const changing = word?.was && r?.outputs.find((o) => o.id === word.was!.output);
+  /** What is released has a new revision then, which is the one to look at. */
+  const changed = ({ said, design }: Added) => {
+    closeWord();
+    const now = r && newest(design.interfaces.find((y) => y.id === x.owner!.id)!);
+    if (!now || now.id === r.id || r.state !== 'released') return setAdded(said);
+    setAdded(`${said} It is in the new revision ${now.label}.${x.installed.length ? ` Installed LRUs stay as they are until they are upgraded, under Revisions.` : ''}`);
+    to('sends', now.id);
+  };
   const install = () => leaving(() => (r && x.type ? beginInstall(project, at, here, { revision: r.id }) : beginLru(project, at, here, x.type ? { typeId: x.type.id } : undefined)));
   const sends = sent.length;
   const complete = sent.filter((s) => s.complete).length;
@@ -114,7 +132,14 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       </div>
       {shared.traffic.length > 0 && <p className="muted">{list(shared.traffic.map(titleOf))} {shared.traffic.length === 1 ? 'has' : 'have'} the same specification, so what is changed in what it sends and needs is changed there too.</p>}
       {shared.ports.length > 0 && <p className="muted">{list(shared.ports.map((y) => (y.owner ? newest(y.owner).name : titleOf(y))))} {shared.ports.length === 1 ? 'uses' : 'use'} the same part, so a change of its ports is a change there too.</p>}
-      {loose.length > 0 && <p className="callout">{list(loose.map((y) => y.name ?? y.id))} {loose.length === 1 ? 'is' : 'are'} of this hardware, but installed without this specification.</p>}
+      <p aria-live="polite" className={nowUsed ? 'ok' : 'sr-only'}>{nowUsed}</p>
+      {loose.length > 0 && !using && (
+        <div className="callout row">
+          <span>{list(loose.map((y) => y.name ?? y.id))} {loose.length === 1 ? 'is' : 'are'} of this hardware, but installed without this specification.</span>
+          {r && <MayEdit><button type="button" className="btn" onClick={() => { setNowUsed(''); setUsing(true); }}>Use this specification for…</button></MayEdit>}
+        </div>
+      )}
+      {using && r && loose.length > 0 && <UseFor key={r.id} view={view} revision={r} devices={loose} onDone={(said) => { setUsing(false); setNowUsed(said); }} onCancel={() => setUsing(false)} />}
       <ChipGroup label="Section" value={section} onChange={(tab) => to(tab)} options={SECTIONS.map((s) => ({ value: s, label: names[s] }))} />
       {editing?.what === 'type' && (
         <Panel title={x.type?.id === editing.draft.type.id ? 'Edit the part and its ports' : 'New LRU type'}>
@@ -148,16 +173,19 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       <div hidden={section !== 'sends'}>{drawn('sends') && <div className="stack">
         <p aria-live="polite" className={added ? 'ok' : 'sr-only'}>{added}</p>
         {!r && !entered && none('Sends')}
-        {(r || entered) ? <Sends d={d} revision={r} type={x.type} place={`descriptions/sends/${x.key}/${r?.id ?? ''}`} sent={sent} onAdd={x.type ? enter : undefined} onRevisions={() => to('revisions')} onDescribe={() => edit({ what: 'interface' })} /> : null}
-        {word && wordPort && r?.state !== 'released' && (
+        {(r || entered) ? <Sends view={view} onTable={() => setWord(undefined)} revision={r} type={x.type} place={`descriptions/sends/${x.key}/${r?.id ?? ''}`} sent={sent} onAdd={x.type ? enter : undefined} onEdit={r && (r.state !== 'released' || r === newest(x.owner!)) ? change : undefined} onRevisions={() => to('revisions')} onDescribe={() => edit({ what: 'interface' })} /> : null}
+        {word?.was && wordPort && changing && (
+          <EditPacked key={word.n} view={view} name={word.was.name} at={{ definition: changing.definition, encoding: word.was.encoding, frame: word.was.frame, type: x.type!, port: wordPort, revisionId: r!.id }} onDone={changed} onClose={closeWord} />
+        )}
+        {word && !word.was && wordPort && r?.state !== 'released' && (
           <Form
-            key={word.n} view={view} place={{ type: x.type!, port: wordPort, ...(r ? { revisionId: r.id } : {}) }} message={word.message} copy={word.copy} onClose={closeWord}
-            onAdded={({ output, another, said }) => { setAdded(said); if (another) setWord({ port: word.port, message: output, n: word.n + 1 }); else closeWord(); }}
+            key={word.n} view={view} place={{ type: x.type!, port: wordPort, ...(r ? { revisionId: r.id } : {}) }} message={word.message} copy={word.copy} keep={word.keep} onClose={closeWord}
+            onAdded={({ output, another, said, keep }) => { setAdded(said); if (another) setWord({ port: word.port, message: output, keep, n: word.n + 1 }); else closeWord(); }}
           />
         )}
         {r && <Complete sent={sent} />}
       </div>}</div>
-      <div hidden={section !== 'needs'}>{drawn('needs') && (r ? <Needs key={r.id} view={view} revision={r} /> : none('Needs'))}</div>
+      <div hidden={section !== 'needs'}>{drawn('needs') && (r || x.type ? <Needs key={!r || r === x.owner?.revisions[0] ? 'first' : r.id} view={view} revision={r} type={x.type} /> : none('Needs'))}</div>
       <div hidden={section !== 'revisions'}>{drawn('revisions') && (x.owner ? (
         <Panel title="Revisions" note="Release, compare, upgrade LRUs, export for other projects, and every setting in one form">
           <OneInterface

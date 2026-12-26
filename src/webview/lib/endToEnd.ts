@@ -42,7 +42,7 @@ function specification(s: Signal): [boolean, string][] {
   const spec: [boolean, string][] = [[!!s.description?.trim(), 'No description of what the signal is.']];
   if (s.type === 'float' || s.type === 'uint') spec.push([!!s.range, 'No functional range.'], [!!s.resolution, 'No required resolution.']);
   if (s.type === 'enum') spec.push([!!s.enumValues?.length, 'No enum values.']);
-  spec.push([s.onChange === true || s.rateHz !== undefined, 'No update rate.'], [s.latencyMs !== undefined, 'No specified delay.']);
+  spec.push([s.onChange === true || s.rateHz !== undefined, 'No required rate.'], [s.latencyMs !== undefined, 'No specified delay.']);
   return spec;
 }
 export const definitionGaps = (s: Signal) => specification(s).filter(([ok]) => !ok).map(([, text]) => text);

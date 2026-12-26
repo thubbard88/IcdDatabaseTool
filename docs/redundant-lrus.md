@@ -22,6 +22,8 @@ Nothing in it is wrong. Two notes are there on purpose: FCC-1 and FCC-4 do not u
 
 Definitions and interfaces have **revisions**. A *working* revision can be edited, and the edit reaches every LRU that uses it. A *released* one never changes. To change it, make a new revision, and move LRUs to it when you decide to. A release of the project may hold working revisions: it keeps an exact copy, and says how many there are.
 
+LRUs that were installed without the description of their hardware get it on **Descriptions**: open the description and press **Use this specification for…**. What they send and read now is added to it, unless you take out the tick. A released revision stays, and the next one is made.
+
 One LRU that is there once needs none of this. Its message has a definition, but you do not have to think about it.
 
 ## From three LRUs to one interface
@@ -50,14 +52,16 @@ Message IDs, frame IDs, buses, receivers and requirement IDs stay. The way back 
 
 On the **Installed LRUs** screen, press **Add LRU** and then **Install from an interface**. Several LRUs can be installed at once.
 
-FCC-1 is to read the new one at **Air data 2**, which is free. The interface takes that input at the port CAN2 only, and CAN2 of FCC-1 is not wired. So first open FCC-1 on the **Installed LRUs** screen and wire CAN2 to CAN-B. Then add the LRU:
+FCC-1 is to read the new one at **Air data 2**, which is free. The interface takes that input at the port CAN2 only, and CAN2 of FCC-1 is not wired. The wizard wires it to the new LRU's bus when you tick FCC-1, so nothing is needed first:
 
 1. **Interface and LRUs.** Choose ADC-500 air data 1.2, name the LRU ADC-S, and say what it is, such as "Air data computer, standby".
-2. **Wiring.** Wire its port CAN1 to CAN-B.
-3. **Sends and reads.** Its `AirData_Status` goes out on that bus, with the layout, the rate and the CAN ID of the definition. ADC-C sends the CAN ID 0x18F there already, so press **Use 0x190**. Then tick who receives it: FCC-1 at Air data 2. An FCC can be ticked only at an input that is free. Nobody reads a new LRU by itself.
+2. **Wiring.** Wire its port CAN1 to CAN-B. If the bus does not exist yet, choose **New bus for this port**.
+3. **Sends and reads.** Its `AirData_Status` goes out on that bus, with the layout, the rate and the CAN ID of the definition. ADC-C sends the CAN ID 0x18F there already, so press **Use 0x190**. Then tick who receives it: FCC-1 at Air data 2. **Wire CAN2 of FCC-1 to CAN-B as well** appears under it, ticked. An FCC can be ticked only at an input that is free. Nobody reads a new LRU by itself.
 4. **Review.** Then apply it.
 
 Two warnings are left. Give the new ports their pins on **Connections**, under **Connectors and pins**, and give FCC-1 variables for the new source on **Signal bindings**: "3 of 6 signals are not mapped to software."
+
+FCC-1 now has to read 0x190 at Air data 2. That is no finding, as ADC-C has the ID of the definition on that bus. If nobody sent the ID of the definition there, Checks would say that the message does not come as FCC-1 expects it. To have the ID itself checked, tick **ID set on each unit** at that input under **Needs**, and enter 0x190 as **ID this unit is strapped to**. Installing an LRU asks for that ID in step 3.
 
 If you keep an ID that is used twice, the review shows the error and asks you to tick **Apply with this error open**. Checks reports it until one of the two has another ID. An LRU can have an ID of its own only because the interface allows it. If it did not, you would need a new revision of the interface that does.
 
@@ -101,12 +105,12 @@ What an upgrade keeps: wiring, CAN IDs that are set for one LRU, who reads whom,
 
 There are two ways, for two different needs.
 
-**One value of one LRU**, such as its CAN ID: open its message and press **Set ID or rate for ADC-C only**, or press **Set values** on the page of ADC-C. The screens then show the value with the words "set here" and what the definition says, and **Use 0x18F** takes it back. Only what the interface allows can be set.
+**One value of one LRU**, such as its CAN ID: open its message and press **Set ID or rate for ADC-C only**, or press **Set values** on the page of ADC-C. The screens then show the value with the words "set here" and what the definition says, and **Use specified 0x18F** takes it back. Only what the interface allows can be set.
 
 **Another revision for one LRU**, such as a new software version that is tried on ADC-C first: make the new revisions as above, press **Upgrade LRUs**, and take the ticks off the other two. On the page of ADC-C, **Upgrade LRUs** does the same. The other two stay as they are. If the receivers do not accept the new revision yet, Checks reports:
 
-- "FCC-2 does not accept this revision of ADC-C.AirData_Status at Air data 2."
-- "FCC-3 does not accept this revision of ADC-C.AirData_Status at Air data 1."
+- "FCC-2 does not accept ADC-C.AirData_Status revision 1.3 at Air data 2; it accepts revision 1.2. Rate 100 Hz, expected 50 Hz."
+- "FCC-3 does not accept ADC-C.AirData_Status revision 1.3 at Air data 1; it accepts revision 1.2. Rate 100 Hz, expected 50 Hz."
 - As a warning, for as long as they differ: "The LRUs of ADC do not all have the same interface and hardware."
 
 ## Take an interface from a supplier

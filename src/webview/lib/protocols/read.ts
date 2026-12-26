@@ -25,6 +25,13 @@ export function parseBitRate(text: string): number | undefined {
   return value > 0 ? Math.round(value) : undefined;
 }
 
+/**
+ * A number typed with no unit and too small to be meant as bits per second, such as "250" for 250 kbit/s. It is asked
+ * back and never taken as it stands. What a file already holds is read as before: this is for what somebody types.
+ */
+export const lostUnit = (text: string): boolean => /^\s*\d+(\.\d+)?\s*$/.test(text) && Number(text) < 1000;
+export const askUnit = (text: string) => `${text.trim()} has no unit. Type ${text.trim()} kbit/s, or ${text.trim()} bit/s.`;
+
 /** "50%" or "50" → 50. Undefined unless it is above 0 and at most 100. */
 export function parsePercent(text: string): number | undefined {
   const m = /^\s*(\d+(?:\.\d+)?)\s*%?\s*$/.exec(text);

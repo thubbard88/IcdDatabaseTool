@@ -1,13 +1,14 @@
 import { calledInIds, tag } from '../../../storage/requirementCodes';
 import { useNamesAfterEdit } from '../bindings/BindingEffect';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { busInUse, removeBus, setBusDraft, setBusSetting, settingProblem, detachDevice } from '../../lib/busEdit';
+import { busInUse, removeBus, setBusDraft, detachDevice } from '../../lib/busEdit';
 import { connect, endpointFor, portsAgree, type Agreement } from '../../lib/connect';
 import { AddWord } from '../buses/AddWord';
 import { ScheduleHead, WordSchedule } from '../buses/WordSchedule';
 import { SharedAddresses } from '../buses/SharedAddresses';
 import { ExportDbc } from '../dbc/ExportDbc';
 import { Hint } from '../Hint';
+import { UnsentOn } from '../installed/Unsent';
 import { Rename } from '../Rename';
 import { Panel } from '../ui';
 import { focusHere } from '../useArrival';
@@ -32,6 +33,7 @@ import { leaving } from '../../lib/openEdits';
 import { AgreeList } from './AgreeList';
 import type { TypeForm } from '../buses/BusTypes';
 import { Editing } from '../readOnly/Editing';
+import { typedProblem, typeBusSetting } from '../../lib/typedSetting';
 
 const ONE_DEVICE = 'Only one LRU is attached. A link needs at least two.';
 
@@ -172,13 +174,13 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
         )}
         <Editing><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 16px', marginTop: 2 }}>
           {bus.settings.map(([label, value], i) => {
-            const problem = settingProblem(bus, label, value);
+            const problem = typedProblem(bus, label, value);
             return (
               <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, minWidth: 0 }}>
                 <span className="with-hint"><label htmlFor={`${uid}${i}`} className="muted">{label}</label><Hint of={settingHint(bus.protocol, label)} /></span>
                 <input
                   id={`${uid}${i}`} value={value} disabled={!known} aria-invalid={!!problem} style={{ width: '100%', padding: '8px 10px', fontSize: 14, borderColor: problem ? 'var(--error)' : undefined }}
-                  onChange={(e) => update((p) => setBusSetting(p, bus.name, label, e.target.value))}
+                  onChange={(e) => update((p) => typeBusSetting(p, bus.name, label, e.target.value))}
                 />
                 {problem && <span className="error" role="alert">{problem}</span>}
               </div>
@@ -192,6 +194,8 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
       </Panel>
 
       {exporting && isDbcBus(bus) && <ExportDbc bus={bus} onClose={() => setExporting(false)} />}
+
+      <UnsentOn bus={bus.name} />
 
       <Panel title="Bus loading" hint={HINTS.load} actions={<span className="secondary" style={{ fontSize: 13 }}>{load.basis}</span>}>
         <LoadFigure bus={bus} load={load} unverified={!!schedule?.problems.length} />

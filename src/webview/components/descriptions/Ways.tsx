@@ -16,15 +16,18 @@ const WAYS: Entry[] = [
   { key: 'sheets', label: 'Import spreadsheet', text: 'Brings the rows of a workbook or CSV files, which can hold LRUs and buses as well as descriptions. It needs an .xlsx workbook or CSV files. Message definitions and interfaces are sheets of the form that ICD Workbench writes.' },
 ];
 
+/** What each way is called, for the head of its form. */
+export const WAY_LABEL = Object.fromEntries(WAYS.map((x) => [x.key, x.label])) as Record<Way, string>;
+
 /** The ways in, each with what it brings and what it needs. */
-export function Ways({ open, onForm, onSheets }: { /** The form that is open. */ open?: string; onForm: (way: Way) => void; onSheets: () => void }) {
+export function Ways({ onForm, onSheets }: { onForm: (way: Way) => void; onSheets: () => void }) {
   const { project } = useProject();
   return (
     <>
       <ul className="desc-ways">
         {WAYS.map(({ key, label, text }) => (
           <li key={key}>
-            <Editing><button type="button" className="btn" aria-describedby={`desc-way-${key}`} aria-expanded={key === 'sheets' ? undefined : open === key} onClick={() => (key === 'sheets' ? onSheets() : onForm(key))}>{label}</button></Editing>
+            <Editing><button type="button" className="btn" aria-describedby={`desc-way-${key}`} onClick={() => (key === 'sheets' ? onSheets() : onForm(key))}>{label}</button></Editing>
             <p id={`desc-way-${key}`} className="secondary">{text}</p>
           </li>
         ))}

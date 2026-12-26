@@ -1,4 +1,5 @@
 import type { Role } from '../../model/types';
+import { acceptsMessage } from '../expected/source';
 import { inputIsTaken } from './decisions';
 import { edit } from './edit';
 import { subscriptionId } from './form';
@@ -11,7 +12,7 @@ import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision, 
 /** Setting a role in the routing matrix, where an LRU with an interface reads at its inputs and a message has one publisher. */
 
 /** By ID, as the records are. */
-export interface RoleAt { messageId: string; device: string }
+export interface RoleAt { messageId: string; device: string; /** The input to read it at, where one was chosen. */ input?: string }
 
 const nameOf = (d: InstanceDesign, messageId: string) => {
   const r = definitionRevision(d, messageOf(d, messageId)?.definition ?? '');
@@ -20,9 +21,8 @@ const nameOf = (d: InstanceDesign, messageId: string) => {
 
 /** The inputs of an LRU that a message can go to, or why there is none. */
 export function inputsFor(d: InstanceDesign, { messageId, device }: RoleAt): { free: InterfaceInput[]; why?: string } {
-  const definition = messageOf(d, messageId)?.definition ?? '';
   const name = deviceName(d, device);
-  const accepting = inputsOf(d, device).filter((i) => i.accepts.includes(definition));
+  const accepting = inputsOf(d, device).filter((i) => acceptsMessage(d, i, deviceOf(d, device), messageId));
   const sourcesOf = (i: InterfaceInput) => d.subscriptions.filter((s) => s.device === device && s.input === i.id);
   const reached = (i: InterfaceInput) => Number(isOnItsBus(d, deviceOf(d, device)!, i, messageId));
   const free = accepting.filter((i) => !inputIsTaken(sourcesOf(i))).sort((a, b) => reached(b) - reached(a));
@@ -104,7 +104,7 @@ function put(d: InstanceDesign, at: RoleAt, role: Role, input?: string): string 
   if (!role) { d.subscriptions = others; return undefined; }
   if (d.subscriptions.length !== others.length) return undefined;
   let why: string | undefined;
-  let to = input;
+  let to = input ?? at.input;
   if (pinned && to === undefined) {
     const { free, why: none } = inputsFor(d, at);
     if (free.length === 1) to = free[0].id;
@@ -121,6 +121,23 @@ function put(d: InstanceDesign, at: RoleAt, role: Role, input?: string): string 
 export function roleProblems(d: InstanceDesign, cells: RoleAt[], role: Role): (string | undefined)[] {
   const trial = { ...d, messages: [...d.messages] };
   return cells.map((c) => put(trial, c, role));
+}
+
+/**
+ * What becomes of each of these, made receivers one after another. `inputs` are those of the description that are free for
+ * it. Where several are, the one that the message arrives at is taken when it is the only such one, and else it has to be chosen.
+ */
+export function planReceivers(d: InstanceDesign, cells: RoleAt[]): { why?: string; input?: string; inputs?: InterfaceInput[] }[] {
+  const trial = { ...d, messages: [...d.messages] };
+  return cells.map((c) => {
+    const lru = deviceOf(d, c.device);
+    const inputs = lru?.interfaceRevision !== undefined ? inputsFor(trial, c).free : [];
+    if (!inputs.length) return { why: put(trial, c, 'S') };
+    const near = inputs.length > 1 ? inputs.filter((i) => isOnItsBus(d, lru!, i, c.messageId)) : inputs;
+    const input = inputs.some((i) => i.id === c.input) ? c.input : near.length === 1 ? near[0].id : undefined;
+    if (input === undefined) return { inputs, why: `${deviceName(d, c.device)} has several inputs for it. Choose one here.` };
+    return { inputs, input, why: put(trial, { ...c, input }, 'S') };
+  });
 }
 
 /** Sets one role in each cell, as one edit. `input` is the one that was chosen, for a single cell. */
