@@ -1,4 +1,4 @@
-import { shortNames, type Group, type Overview, type Pair } from './overview';
+import { missingWords, shortNames, type Group, type Missing, type Overview, type Pair } from './overview';
 
 /**
  * Places the overview: a box for each group in columns, those that mostly send on the left, and one line for each pair of
@@ -24,7 +24,7 @@ const HIGH = 660;
 const NAMES = 4;
 
 export interface Port { side: 'left' | 'right'; y: number; words: string; /** Lines arrive here, leave here, or both. */ way: 'in' | 'out' | 'both' | 'none'; state: Pair['state']; /** Pair.id of its lines. */ pairs: string[] }
-export interface Box { group: Group; x: number; y: number; h: number; name: string[]; lrus: string[]; /** Messages that should reach it, or pass inside it, and do not. */ missing: number; ports: Port[] }
+export interface Box { group: Group; x: number; y: number; h: number; name: string[]; lrus: string[]; /** What should reach it, or pass inside it, and does not: "1 message". */ missing: string; ports: Port[] }
 export interface Line { pair: Pair; d: string; /** Where its words go when it is pointed at. */ at: [number, number]; /** Arrow heads at its beginning and end. */ heads: [boolean, boolean]; }
 export interface Drawing { boxes: Box[]; lines: Line[]; w: number; h: number }
 
@@ -155,6 +155,9 @@ function settle(cols: Node[][]): void {
   }
 }
 
+/** There is no room for "1 message and 1 discrete link" in a box. */
+const short = (of: Missing[]) => { const links = new Set(of.flatMap((m) => m.links)).size; return links ? String(links + new Set(of.flatMap((m) => m.messages)).size) : missingWords(of); };
+
 /** What stands beside the lines at a box. */
 const wordsOf = (p: Pair) => (p.state === 'sent' ? p.kinds.join(', ') : p.state === 'missing' ? 'Not delivered' : `${[...new Set(p.silent!.buses.map((b) => b.protocol))].join(', ')}, no message`);
 
@@ -171,7 +174,7 @@ function placed(o: Overview, room: number, wish: Wish): { d: Drawing; cost: numb
   const gap = count === 1 ? 0 : Math.max(GAP_MIN, Math.min(GAP_MAX, (room - BULGE - count * BOX_W) / (count - 1)));
   const name = new Map(o.groups.map((g) => [g.id, wrap(g.name, BOX_W - 2 * PAD, 7.4).slice(0, 3)]));
   const lrus = new Map(o.groups.map((g) => [g.id, namesIn(g.lrus.map((d) => d.id))]));
-  const missing = new Map(o.groups.map((g) => [g.id, new Set(o.missing.filter((m) => m.to === g.id).flatMap((m) => m.messages)).size]));
+  const missing = new Map(o.groups.map((g) => [g.id, short(o.missing.filter((m) => m.to === g.id))]));
   const head = (id: string) => PAD + name.get(id)!.length * NAME_LINE + (lrus.get(id)!.length + (missing.get(id) ? 1 : 0)) * TEXT_LINE;
 
   // The direction of a line at one of its ends, and what tells the places on one side of a box apart.

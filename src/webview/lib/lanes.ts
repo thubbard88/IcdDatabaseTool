@@ -1,10 +1,11 @@
 import type { Bus, Device, Project } from '../model/types';
 import { isOpen, type Flow } from './flows';
 import { messagesAt } from './lookup';
-import { carrierBuses, devicesOn, roleOf } from './routing';
+import { carrierBuses, devicesOn, isAttached, roleOf } from './routing';
 import { kindColours } from './busKinds';
 import { groupOf, NO_SUBSYSTEM } from './overview';
 import type { Target } from './router';
+import { redundancyOf } from './redundancyFrames';
 import { linkEnds, type BusEntry } from './topology';
 
 /**
@@ -36,7 +37,7 @@ export interface Part {
   buses: ReadonlySet<string>;
   /** Those the drawing is about. The others are their neighbours. */
   main?: ReadonlySet<string>;
-  /** On the same buses, but nothing goes between them and those the drawing is about. */
+  /** On the same buses and not drawn: over these, nothing goes between them and what the drawing is about. */
   silent: string[];
 }
 
@@ -70,7 +71,15 @@ export function partOf(p: Project, flows: Flow[], scope: Scope, hidden: Readonly
   // A message that nothing delivers yet has two ends as well.
   if (!hidden.size) for (const f of flows) if (isOpen(f) && (main.has(f.publisher) || main.has(f.receiver))) for (const id of [f.publisher, f.receiver]) near.add(id);
   const devices = new Set(p.devices.filter((d) => main.has(d.id) || near.has(d.id)).map((d) => d.id));
-  return { devices, buses, main, silent: p.devices.filter((d) => !devices.has(d.id) && d.ports.some((x) => buses.has(x.bus))).map((d) => d.id) };
+  return { devices, buses, main, silent: leftOut(p, devices, buses) };
+}
+const leftOut = (p: Project, devices: ReadonlySet<string>, buses: ReadonlySet<string>) => p.devices.filter((d) => !devices.has(d.id) && d.ports.some((x) => buses.has(x.bus))).map((d) => d.id);
+
+/** The LRUs and buses of one message. */
+export function partOfMessage(p: Project, own: Flow[], hidden: ReadonlySet<string>): Part {
+  const devices = new Set(own.flatMap((f) => [f.publisher, f.receiver]));
+  const buses = new Set(own.flatMap((f) => f.buses).filter((b) => !hidden.has(b)));
+  return { devices, buses, silent: leftOut(p, devices, buses) };
 }
 
 /** What an LRU does on a bus. Neither: it is only wired to it. */
@@ -85,8 +94,12 @@ export interface Wire { device: string; y: number; from: number; to: number }
 export interface Pair { from: string; to: string; flows: Flow[] }
 export interface PairLane extends Pair { x: number; top: number; bottom: number; ends: [Joint, Joint] }
 
+/** Around redundant LRUs that stand below each other. */
+export interface Frame { group: string; x: number; y: number; w: number; h: number }
+
 export interface LaneGeometry {
   rows: Row[];
+  frames: Frame[];
   heads: Head[];
   lanes: Lane[];
   joints: Joint[];
@@ -143,10 +156,9 @@ function dutiesOf(p: Project, devices: Device[], buses: Bus[]): Map<string, Map<
     return [d.id, own] as const;
   }));
   // A discrete goes from one LRU to another without a message.
-  for (const b of buses) {
-    if (!p.discreteLinks.some((l) => l.bus === b.name)) continue;
-    const { from, to } = linkEnds(p, b);
-    const [a, z] = [from && out.get(from.id)?.get(b.name), to && out.get(to.id)?.get(b.name)];
+  for (const l of p.discreteLinks) {
+    if (!l.discretes.length || !p.devices.some((d) => d.id === l.from && isAttached(d, l.bus))) continue;
+    const [a, z] = [out.get(l.from)?.get(l.bus), out.get(l.to)?.get(l.bus)];
     if (a) a.sends = true;
     if (z) z.receives = true;
   }
@@ -155,6 +167,14 @@ function dutiesOf(p: Project, devices: Device[], buses: Bus[]): Map<string, Map<
 
 interface Group { key: string; name: string; subsystem?: string; members: Device[]; main: boolean }
 
+/** The LRUs of one redundancy group below each other, where the first of them is. */
+function together(devices: Device[]): Device[] {
+  const first = new Map<string, number>();
+  devices.forEach((d, i) => { if (d.redundancy && !first.has(d.redundancy.group)) first.set(d.redundancy.group, i); });
+  const at = new Map(devices.map((d, i) => [d, d.redundancy ? first.get(d.redundancy.group)! : i]));
+  return [...devices].sort((a, b) => at.get(a)! - at.get(b)!);
+}
+
 /** The LRUs in two columns: those that mostly send at the left, those that mostly receive at the right. */
 function columnsOf(p: Project, devices: Device[], part: Part, net: (d: Device) => number): [Group[], Group[]] {
   const groups: Group[] = [];
@@ -162,7 +182,7 @@ function columnsOf(p: Project, devices: Device[], part: Part, net: (d: Device) =
   for (const main of [true, false]) {
     const own = devices.filter((d) => !!part.main?.has(d.id) === main);
     for (const s of [...p.subsystems, { id: NO_SUBSYSTEM, name: grouped ? 'No subsystem' : 'LRUs' }]) {
-      const members = own.filter((d) => groupOf(p, d) === s.id);
+      const members = together(own.filter((d) => groupOf(p, d) === s.id));
       if (members.length) groups.push({ key: `${main} ${s.id}`, name: s.name, ...(grouped ? { subsystem: s.id } : {}), members, main });
     }
   }
@@ -179,8 +199,11 @@ function columnsOf(p: Project, devices: Device[], part: Part, net: (d: Device) =
     if (right.length || filled >= half || (over > size(g) / 2 && (filled > 0 || g.members.length < 2))) { right.push(g); continue; }
     // A group too large for one column goes on in the other.
     if (over > size(g) / 2 - 1 && !filled) {
-      const cut = Math.ceil(g.members.length / 2);
-      const sorted = [...g.members].sort((a, b) => net(b) - net(a));
+      const sorted = together([...g.members].sort((a, b) => net(b) - net(a)));
+      const half = Math.ceil(sorted.length / 2);
+      // Not between two redundant ones, unless all of them are.
+      const cuts = sorted.map((_, i) => i).slice(1).filter((i) => !sorted[i].redundancy || sorted[i].redundancy!.group !== sorted[i - 1].redundancy?.group);
+      const cut = cuts.length ? cuts.reduce((a, b) => (Math.abs(b - half) < Math.abs(a - half) ? b : a)) : half;
       left.push({ ...g, members: sorted.slice(0, cut) });
       right.push({ ...g, key: `${g.key} more`, members: sorted.slice(cut) });
     } else left.push(g);
@@ -200,30 +223,50 @@ function ordered(buses: Bus[], on: (bus: string) => { side: Side; row: number }[
   const kinds = [...new Set(buses.map((b) => b.protocol))].map((kind) => buses.filter((b) => b.protocol === kind).sort((a, b) => rightward(a) - rightward(b)));
   const mean = (xs: Bus[]) => xs.reduce((n, b) => n + rightward(b), 0) / xs.length;
   kinds.sort((a, b) => mean(a) - mean(b));
-  const crossings = (order: Bus[]) => {
-    const reach = new Map<string, { side: Side; row: number; at: Set<number>; to: number }>();
-    order.forEach((b, i) => ends.get(b.name)!.forEach((e) => {
-      const key = `${e.side}${e.row}`;
-      const r = reach.get(key) ?? { ...e, at: new Set<number>(), to: e.side === 'left' ? -1 : order.length };
-      r.at.add(i);
-      r.to = e.side === 'left' ? Math.max(r.to, i) : Math.min(r.to, i);
-      reach.set(key, r);
-    }));
+  // Of each LRU that is met, the side it stands on, its height, and the buses it is on.
+  const met = new Map<string, { left: boolean; row: number; on: Bus[] }>();
+  for (const b of buses) for (const { side, row } of ends.get(b.name)!) {
+    const own = met.get(`${side}${row}`);
+    if (own) own.on.push(b); else met.set(`${side}${row}`, { left: side === 'left', row, on: [b] });
+  }
+  const at = new Map(buses.map((b) => [b, [...met.values()].filter((r) => r.on.includes(b))]));
+  const place = new Map<Bus, number>();
+  const settle = () => kinds.flat().forEach((b, i) => place.set(b, i));
+  /** The last bus that the level line of an LRU goes to. */
+  const reach = (r: { left: boolean; on: Bus[] }) => { let to = place.get(r.on[0])!; for (const b of r.on) { const i = place.get(b)!; if (r.left ? i > to : i < to) to = i; } return to; };
+  const crosses = (r: { row: number; on: Bus[] }, b: Bus) => Number(last.get(b.name)! >= r.row && !r.on.includes(b));
+  const crossings = () => {
+    settle();
     let n = 0;
-    for (const r of reach.values()) for (let i = r.side === 'left' ? 0 : r.to; i < (r.side === 'left' ? r.to : order.length); i++) if (!r.at.has(i) && last.get(order[i].name)! >= r.row) n++;
+    for (const r of met.values()) { const to = reach(r); for (const b of buses) if (r.left ? place.get(b)! < to : place.get(b)! > to) n += crosses(r, b); }
     return n;
   };
-  let best = crossings(kinds.flat());
-  const attempt = (xs: unknown[], i: number) => {
-    [xs[i], xs[i + 1]] = [xs[i + 1], xs[i]];
-    const now = crossings(kinds.flat());
-    if (now < best) { best = now; return true; }
-    [xs[i], xs[i + 1]] = [xs[i + 1], xs[i]];
-    return false;
+  /** What it adds to the crossings when two neighbours change places. Only the lines that end at one of them change. */
+  const gain = (a: Bus, b: Bus) => {
+    let n = 0;
+    for (const r of at.get(a)!) if (reach(r) === place.get(a)) n += r.left ? crosses(r, b) : -crosses(r, b);
+    for (const r of at.get(b)!) if (reach(r) === place.get(b)) n += r.left ? -crosses(r, a) : crosses(r, a);
+    return n;
   };
+  const swap = (xs: unknown[], i: number) => { [xs[i], xs[i + 1]] = [xs[i + 1], xs[i]]; };
+  let best = crossings();
   for (let round = 0, better = true; better && round < 12; round++) {
     better = false;
-    for (const xs of [kinds, ...kinds] as unknown[][]) for (let i = 0; i + 1 < xs.length; i++) if (attempt(xs, i)) better = true;
+    for (let i = 0; i + 1 < kinds.length; i++) {
+      swap(kinds, i);
+      const now = crossings();
+      if (now < best) { best = now; better = true; } else swap(kinds, i);
+    }
+    settle();
+    for (const own of kinds) for (let i = 0; i + 1 < own.length; i++) {
+      const [a, b] = [own[i], own[i + 1]];
+      const more = gain(a, b);
+      if (more >= 0) continue;
+      swap(own, i);
+      place.set(a, place.get(a)! + 1).set(b, place.get(b)! - 1);
+      best += more;
+      better = true;
+    }
   }
   return kinds.flat();
 }
@@ -277,6 +320,17 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
     }
     h = Math.max(h, y);
   });
+  // Neighbours in one column are one frame. What one frame does not hold is said in words below the drawing.
+  const several = new Set(redundancyOf(p.devices).filter((x) => x.members.length > 1).map((x) => x.group));
+  const groupAt = new Map(devices.map((d) => [d.id, d.redundancy && several.has(d.redundancy.group) ? d.redundancy.group : undefined]));
+  const frames: Frame[] = [];
+  rows.forEach((r, i) => {
+    const group = groupAt.get(r.id);
+    const last = rows[i - 1];
+    if (group === undefined) return;
+    if (last && groupAt.get(last.id) === group && last.x === r.x && r.y - last.y === size.pitch) frames[frames.length - 1].h = r.y + r.h + 2 - frames[frames.length - 1].y;
+    else frames.push({ group, x: r.x - 5, y: r.y - 2, w: r.w + 10, h: r.h + 4 });
+  });
   const rowOf = new Map(rows.map((r) => [r.id, r]));
   const middle = (id: string) => rowOf.get(id)!.y + size.h / 2;
 
@@ -299,7 +353,7 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
     const at = joints.filter((j) => j.device === r.id).map((j) => j.x);
     return at.length ? [{ device: r.id, y: r.y + r.h / 2, from: r.side === 'left' ? r.x + r.w : r.x, to: r.side === 'left' ? Math.max(...at) : Math.min(...at) }] : [];
   });
-  return { rows, heads, lanes, joints, wires, pairs, slant, top, w: right ? rightX + cardW + PAD : Math.max(rightX, laneX(count)), h: h + PAD };
+  return { rows, frames, heads, lanes, joints, wires, pairs, slant, top, w: right ? rightX + cardW + PAD : Math.max(rightX, laneX(count)), h: h + PAD };
 }
 
 /** The buses in words, for a screen reader, with all LRUs on them. */

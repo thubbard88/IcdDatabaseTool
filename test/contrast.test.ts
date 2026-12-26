@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { builtInProtocols, defaultsOf, valueOf } from '../src/webview/lib/protocols';
 import { contrast as ratio, DARK_GROUND, LIGHT_GROUND, lchOf, shade, shadesOf, tint, tintOf } from '../src/webview/lib/shade';
+import { MORE_COLORS } from '../src/webview/lib/busKinds';
 import { SIGNAL_COLORS } from '../src/webview/lib/autoAssign';
 
 const css = readFileSync('src/webview/theme.css', 'utf8');
@@ -63,7 +64,7 @@ it('no screen has a colour of its own, which could not follow the theme', () => 
 
 describe('stored colours', () => {
   const protocols = builtInProtocols().flatMap((name) => valueOf(defaultsOf(name)) ?? []);
-  const offered = [...new Set([...SIGNAL_COLORS, ...protocols.map((p) => p.color)])];
+  const offered = [...new Set([...SIGNAL_COLORS, ...protocols.map((p) => p.color), ...MORE_COLORS])];
   const odd = ['#ffffff', '#000000', '#ffff00', '#0000ff', '#ff0000', '#00ff00', '#808080', '#17181c', '#FFEE88'];
 
   it('read at 4.5 to 1 on every ground of a page, and under the text on them', () => {

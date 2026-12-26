@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { NO_SCOPE } from '../../lib/overview';
 import { useProject } from '../../model/store';
 import { Go } from '../../lib/router';
-import { busScreen, list } from '../../lib/routing';
+import { messagesAt } from '../../lib/lookup';
+import { busScreen, devicesOn, list, plural, realizationsOn, roleOf } from '../../lib/routing';
 import { shade } from '../../lib/shade';
 import { calledWithSource } from '../../lib/sources';
 import { SLANT, type Joint, type LaneGeometry, type Lit, type Pair } from '../../lib/lanes';
@@ -33,6 +34,15 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
 }) {
   const { project } = useProject();
   const color = new Map(g.lanes.map((l) => [l.bus, shade(l.color)]));
+  /** For the mouse, what the boxes of the drawing with its own places say. */
+  const told = useMemo(() => new Map([
+    ...g.rows.map((r) => {
+      const n = (role: 'P' | 'S') => messagesAt(project, r.id).filter((m) => roleOf(project, m.id, r.id) === role).length;
+      const redundancy = project.devices.find((d) => d.id === r.id)?.redundancy;
+      return [r.id, `${r.id}, ${r.title}${redundancy ? `, ${redundancy.group} channel ${redundancy.channel}` : ''}. Publishes ${n('P')}, receiver of ${n('S')}`] as const;
+    }),
+    ...g.lanes.map((l) => [`bus ${l.bus}`, `${l.bus}, ${l.kind}, ${plural(devicesOn(project, l.bus).length, 'LRU')}, ${plural(new Set(realizationsOn(project, l.bus).map((r) => r.messageId)).size, 'message')}`] as const),
+  ]), [g, project]);
   const strong = (device: string, bus: string) => !lit || lit.joined(device, bus);
   const tone = (on: boolean) => (!lit ? '' : on ? ' lit' : ' faint');
   const lane = (on: boolean) => g.lanes.filter((l) => (!lit || lit.buses.has(l.bus)) === on).map((l) => {
@@ -65,7 +75,7 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
           return <g key={`${l.from}/${l.to}`} data-flow={`${l.from} to ${l.to}`} className={`topo-open${same ? ' picked' : ''}`}><path d={`M${l.x} ${l.top}V${Math.min(a.y, b.y)}M${box(a)} ${a.y}H${l.x}V${b.y}H${box(b)}`} /><path className="end" d={arrows(a) + arrows(b)} /></g>;
         })}
         {/* A line can be chosen where it is, and says its name to the mouse. */}
-        {g.lanes.map((l) => <path key={l.bus} className="topo-hit" d={`M${l.x} ${l.top}V${l.bottom}`} onClick={() => onBus(l.bus)}><title>{`${l.bus}, ${l.kind}`}</title></path>)}
+        {g.lanes.map((l) => <path key={l.bus} className="topo-hit" d={`M${l.x} ${l.top}V${l.bottom}`} onClick={() => onBus(l.bus)}><title>{told.get(`bus ${l.bus}`)}</title></path>)}
       </svg>
 
       {g.lanes.map((l) => (
@@ -84,6 +94,7 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
         </button>
       ))}
 
+      {g.frames.map((f) => <div key={`${f.group} ${f.y} ${f.x}`} aria-hidden="true" className="topo-group" style={{ left: f.x, top: f.y, width: f.w, height: f.h }} />)}
       {g.heads.map((x) => (
         <div key={x.key} className={`topo-head${x.main ? ' main' : ''}`} style={{ left: x.x, top: x.y, width: x.w }}>
           {x.subsystem !== undefined && (!x.main || near !== undefined) ? <Go to="topology" target={{ subsystem: x.subsystem || NO_SCOPE }} title={`Show ${x.name} and its neighbours`}>{x.name}</Go> : x.name}
@@ -91,7 +102,7 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
       ))}
       {g.rows.map((r) => (
         <div
-          key={r.id} {...pick(r.id)} aria-label={r.id} role="group" title={`${r.id}, ${r.title}`}
+          key={r.id} {...pick(r.id)} aria-label={r.id} role="group" title={told.get(r.id)}
           className={`topo-pick topo-row${r.h > 30 ? ' tall' : ''}${r.main ? ' main' : ''}${tone(!lit || lit.devices.has(r.id))}${chosen === r.id ? ' ringed' : ''}`}
           style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
         >
@@ -103,7 +114,7 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
 }
 
 /** What the signs of the drawing mean. */
-export function LaneKey() {
+export function LaneKey({ redundant }: { redundant: boolean }) {
   const sign = (sends: boolean, receives: boolean) => (
     <svg aria-hidden="true" width="34" height="12"><path d="M0 6H28" stroke="var(--edge)" strokeWidth="1.5" /><path d="M28 0V12" stroke="var(--text-2)" strokeWidth="2" /><path d={dot({ x: 28, y: 6 } as Joint, 4) + arrows({ x: 28, y: 6, side: 'left', sends, receives } as Joint)} fill="var(--text-2)" /></svg>
   );
@@ -113,6 +124,7 @@ export function LaneKey() {
       <span>{sign(false, true)}Receives from it</span>
       <span>{sign(true, true)}Both</span>
       <span>{sign(false, false)}Only wired to it</span>
+      {redundant && <span><span aria-hidden="true" className="topo-group" style={{ position: 'static', width: 28, height: 14, borderRadius: 4 }} />Redundant LRUs</span>}
       <span>Lines that cross without a dot are not joined.</span>
     </>
   );

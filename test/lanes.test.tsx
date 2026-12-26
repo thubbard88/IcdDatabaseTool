@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { flowsOf } from '../src/webview/lib/flows';
-import { isLarge, laneDrawing, LEAST_APART, litBy, onTopology, pairsOf, partOf, type LaneGeometry, type Scope } from '../src/webview/lib/lanes';
+import { kindColours } from '../src/webview/lib/busKinds';
+import { isLarge, laneDrawing, LEAST_APART, litBy, onTopology, pairsOf, partOf, partOfMessage, type LaneGeometry, type Scope } from '../src/webview/lib/lanes';
 import { navigate } from '../src/webview/lib/router';
 import { isAttached } from '../src/webview/lib/routing';
 import { sampleProject } from '../src/webview/model/sample';
@@ -93,14 +94,51 @@ describe('the compact drawing', () => {
     expect(g.rows.find((r) => r.main)!.id).toBe('ADC-1');
   });
 
-  it('is worked out fast for 200 LRUs', () => {
-    const p = madeUp(200, 40);
+  it('frames redundant LRUs below each other, also where they are apart in the project', () => {
+    const p = redundantExample();
+    const groups = [...new Set(p.devices.flatMap((d) => (d.redundancy ? [d.redundancy.group] : [])))];
+    const { g } = draw({ ...p, devices: [...p.devices.filter((_, i) => i % 2), ...p.devices.filter((_, i) => i % 2 === 0)] });
+    expect(g.frames.map((f) => f.group).sort()).toEqual(groups.sort());
+    for (const f of g.frames) {
+      const inside = g.rows.filter((r) => r.x > f.x && r.x + r.w < f.x + f.w && r.y > f.y && r.y + r.h < f.y + f.h + 1).map((r) => r.id);
+      expect(inside.sort()).toEqual(p.devices.filter((d) => d.redundancy?.group === f.group).map((d) => d.id).sort());
+    }
+  });
+
+  it('names the LRUs that are on the bus of a message and have no part in it', () => {
+    const p = sampleProject();
+    const flows = flowsOf(p);
+    const own = flows.filter((f) => f.message.id === flows.find((x) => x.buses.includes('CAN-A'))!.message.id);
+    const part = partOfMessage(p, own, new Set());
+    const on = p.devices.filter((d) => [...part.buses].some((b) => isAttached(d, b))).map((d) => d.id);
+    expect(new Set([...part.devices, ...part.silent])).toEqual(new Set([...part.devices, ...on]));
+    expect(part.silent.some((d) => part.devices.has(d))).toBe(false);
+  });
+
+  it('says that an LRU receives a discrete only where the other end is wired as well', () => {
+    const p = sampleProject();
+    const loose = { ...p, devices: p.devices.map((d) => (d.id === 'FCC-A' ? { ...d, ports: d.ports.filter((x) => x.bus !== 'DISC-J4') } : d)) };
+    expect(draw(p).g.joints.find((j) => j.bus === 'DISC-J4' && j.device === 'FCC-B')!.receives).toBe(true);
+    expect(draw(loose).g.joints.find((j) => j.bus === 'DISC-J4' && j.device === 'FCC-B')!.receives).toBe(false);
+  });
+
+  it('gives each kind of bus a colour of its own, whatever the buses have', () => {
+    const [b] = sampleProject().buses;
+    const kinds = [['FlexRay', '#d7a6f5'], ['Discrete', '#c9b79c'], ['Discrete', '#d7a6f5'], ['Analog', '#c9b79c'], ['CAN', '#6cb0ff'], ['CAN FD', '#6cb0ff'], ['CAN FD', '#8fd6e8']];
+    const colours = kindColours(kinds.map(([protocol, color]) => ({ ...b, protocol, color })));
+    expect(new Set(colours.values()).size).toBe(5);
+    expect([colours.get('FlexRay'), colours.get('Analog'), colours.get('CAN')]).toEqual(['#d7a6f5', '#c9b79c', '#6cb0ff']);
+  });
+
+  it('is worked out fast for 200 LRUs on 200 buses', () => {
+    const p = madeUp(200, 200);
     const part = partOf(p, flowsOf(p), {}, new Set());
     laneDrawing(p, part);
     const start = performance.now();
     laneDrawing(p, part);
     const took = performance.now() - start;
-    expect(took).toBeLessThan(400);
+    // The computers of CI are several times slower.
+    expect(took).toBeLessThan(process.env.CI ? 500 : 100);
   });
 
   it('lights up a bus with its LRUs, or an LRU with those it exchanges messages with', () => {
