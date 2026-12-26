@@ -3,6 +3,26 @@
 .ep-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 4px 0 12px; box-sizing: border-box; border: 1px solid var(--accent); border-radius: 4px; background: var(--selected); color: var(--strong); overflow-wrap: anywhere; }
 .ep-chip button { min-width: 28px; min-height: 28px; border: 0; border-radius: 4px; background: transparent; color: inherit; font-size: 16px; }
 .ep-chip button:hover { background: var(--panel); }
+/* The menu that chooses the endpoints: a line of its own under the chips. */
+.ep-choose { display: contents; }
+.ep-menu { order: 1; flex-basis: 100%; container-type: inline-size; box-sizing: border-box; max-width: 640px; min-width: 0; margin-right: max(0px, 100% - 640px); padding: 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--ground); }
+.ep-adding { order: 2; }
+.ep-menu > .ep-find { width: 100%; }
+.ep-menu p { margin: 8px 0; font-size: 12px; }
+.ep-menu ul { margin: 0 0 8px; padding: 0; list-style: none; max-height: 360px; overflow-y: auto; }
+.ep-menu li { border-top: 1px solid var(--line); }
+.ep-menu li label { display: grid; grid-template-columns: auto minmax(0, 2fr) 5em minmax(0, 2fr); gap: 4px 10px; align-items: center; min-height: 36px; padding: 2px 6px; overflow-wrap: anywhere; cursor: pointer; }
+.ep-menu li label:focus-within { background: var(--selected); }
+.ep-menu li label:has([aria-disabled]) { cursor: default; }
+.ep-menu li label:has([aria-disabled]) .ep-menu-name { color: var(--muted); }
+.ep-menu-name { font-weight: 600; }
+@container (max-width: 420px) {
+  .ep-menu li label { grid-template-columns: auto minmax(0, 1fr); }
+  .ep-menu li label > :nth-child(n + 3) { grid-column: 2; }
+}
+.ep-note-room { margin: 0; font-size: 13px; line-height: 1.5; }
+.ep-of { display: block; margin-top: 4px; font-weight: 400; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.ep-of > span { display: block; }
 .ep-counts { justify-content: space-between; align-items: flex-start; font-size: 14px; }
 .ep-counts p { margin: 4px 0; }
 .ep-foot, .ep-foot p { margin: 0; font-size: 13px; line-height: 1.5; }

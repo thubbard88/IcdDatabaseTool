@@ -49,13 +49,15 @@ const headOf = (p: Project, g: TableGroup): string => {
  * Software variables: a row for each signal that is sent and for each path that is received, a column for each endpoint
  * that is shown, by message. The rows can be of one LRU or of many. In a narrow window each row is a block of its own.
  */
-export function EndpointTable({ groups, columns, edit, label, only }: {
+export function EndpointTable({ groups, columns, edit, label, only, head }: {
   groups: TableGroup[];
   columns: Column[];
   edit: VariableEditing;
   label: string;
   /** Which rows are listed. All of them without it. */
   only?: (row: TableRow) => boolean;
+  /** What stands under the name of a column. */
+  head?: (column: Column) => ReactNode;
 }) {
   const { project: p, configuration } = edit;
   const [most, setMost] = useState(MORE);
@@ -85,7 +87,7 @@ export function EndpointTable({ groups, columns, edit, label, only }: {
           <tr role="row">
             <th role="columnheader" scope="col">Signal</th>
             <th role="columnheader" scope="col">{paths}</th>
-            {columns.map((c) => <th key={c.key} role="columnheader" scope="col" data-head={c.key}>{c.name} <span className="bd-mark">{c.apart ? 'beside the ICD' : 'in the ICD'}</span></th>)}
+            {columns.map((c) => <th key={c.key} role="columnheader" scope="col" data-head={c.key}>{c.name} <span className="bd-mark">{c.apart ? 'beside the ICD' : 'in the ICD'}</span>{head?.(c)}</th>)}
           </tr>
         </thead>
         {drawn.map(({ g, rows }) => (
