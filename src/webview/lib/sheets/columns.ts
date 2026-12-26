@@ -428,6 +428,7 @@ export const NOT_IN_IT = [
   'What generated requirement IDs call an LRU or a bus.',
   'A layout from an earlier version that belongs to no frame.',
   'What a unit needs by its own description (slowest rate, time-out, enough resolution), the ID that it is strapped to, and why the ports of released hardware were changed. A project that has them keeps them.',
+  'Flight software variables of discretes. A project that has them keeps them. The CSV of Signal bindings has them.',
   'Which library package a record came from. A project that has it already keeps it.',
   'Commits, releases, approvals, accepted warnings and who changed what.',
 ];

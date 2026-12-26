@@ -4,15 +4,14 @@ import { allTargets } from '../../lib/bindings/data';
 import { lastName, occupantOf, placesOf, setAside, toSuccessor, untargeted, variablesAside, keyOf, type Aside as AsideOf, type Free, type Value } from '../../lib/bindings/follow';
 import { chooseAgain } from '../../lib/bindings/choosePaths';
 import { bindingsOfDiscrete, discreteEnds, discreteRows } from '../../lib/bindings/discretes';
-import { changeBinding } from '../../lib/bindings/edit';
-import { matchNames, moveNames, removeNames, swapNames } from '../../lib/bindings/moveNames';
+import { matchNames, moveNames, moveToDiscrete, removeNames, swapNames } from '../../lib/bindings/moveNames';
 import { nameWhere, pathText } from '../../lib/bindings/pathText';
 import { rowText } from '../../lib/bindings/rows';
 import { isBinding, nameText, targetOf, waitingNames, type Name } from '../../lib/bindings/waiting';
 import { list, plural } from '../../lib/routing';
 import type { Target } from '../../lib/router';
 import { useProject } from '../../model/store';
-import type { Project, SignalBinding } from '../../model/types';
+import type { Project } from '../../model/types';
 import { Ask } from '../logical/Ask';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
@@ -33,7 +32,7 @@ export const asideNames = (p: Project): Aside[] => {
 
 /** "2 signal bindings", "1 software variable", or "3 names" of both. */
 const many = (all: Name[]) => plural(all.length, all.every(isBinding) ? 'signal binding' : all.some(isBinding) ? 'name' : 'software variable');
-const keyOfName = (x: Name) => (isBinding(x) ? x.id : JSON.stringify([x.device, x.signalId, x.subscriptionId, x.frameId, x.port, x.variable]));
+const keyOfName = (x: Name) => (isBinding(x) ? x.id : JSON.stringify([x.device, x.signalId ?? x.discreteId, x.subscriptionId, x.frameId, x.port, x.variable]));
 const anotherOne = (x: Name) => (isBinding(x) ? 'Another binding' : 'Another variable');
 const signalName = (p: Project, id: string) => p.signals.find((s) => s.id === id)?.name ?? p.removedIds?.[id] ?? id;
 /** An LRU that is gone is called by what it was last called, with its ID: by the last commit, what was removed since, or the old names. */
@@ -44,8 +43,7 @@ function lruName(p: Project, id: string): string {
   return was ? `${was} (${id})` : id;
 }
 const targetName = (p: Project, id: string) => allTargets(p).find((t) => t.id === id)?.name ?? id;
-const discreteOf = (x: Name) => (isBinding(x) ? x.discreteId : undefined);
-const subjectName = (p: Project, x: Name) => { const id = discreteOf(x); return id === undefined ? signalName(p, x.signalId) : discreteEnds(p).get(id)?.discrete.name ?? id; };
+const subjectName = (p: Project, x: Name) => { return x.discreteId === undefined ? signalName(p, x.signalId) : discreteEnds(p).get(x.discreteId)?.discrete.name ?? x.discreteId; };
 const calledAs = (p: Project, x: Aside) => `${lruName(p, x.binding.device)} · ${subjectName(p, x.binding)} · ${targetName(p, targetOf(x.binding))}`;
 /** What else the record says, so that nobody removes it unseen. */
 const detailOf = (x: Name) => [x.type, x.unit, x.requirement, !isBinding(x) && x.simulation && `simulation: ${x.simulation}`].filter(Boolean).join(' · ');
@@ -207,7 +205,7 @@ function Row({ project: p, aside: x, act, remove }: { project: Project; aside: A
         {reason === 'source-gone' && x.to.map((v) => <button key={keyOf(v)} type="button" className="btn" aria-label={`Use the one from ${v.row.from}${placeText(p, v).slice(rowText(v.row).length)}: ${name}`} onClick={() => move(v)}>Use the one from {v.row.from}{placeText(p, v).slice(rowText(v.row).length)}</button>)}
         {(reason === 'taken' || moved) && !x.to.length && x.occupied.map(({ by }) => <button key={keyOfName(by)} type="button" className="btn" aria-label={`Use this one instead of ${nameText(by)}: ${name}`} onClick={() => act((q) => swapNames(q, b, by), `${nameText(b)} is used instead of ${nameText(by)}, which is set aside`, [b])}>Use this one instead{x.occupied.length > 1 ? ` of ${nameText(by)}` : ''}</button>)}
         {picking && <Picker project={p} aside={x} name={name} onMove={move} />}
-        {discreteOf(b) !== undefined && <DiscretePicker project={p} binding={b as SignalBinding} name={name} act={act} />}
+        {b.discreteId !== undefined && <DiscretePicker project={p} binding={b} name={name} act={act} />}
         <button type="button" className="btn" aria-label={`Remove: ${name}`} onClick={() => remove([x])}>Remove</button>
       </div>
     </li>
@@ -215,16 +213,13 @@ function Row({ project: p, aside: x, act, remove }: { project: Project; aside: A
 }
 
 /** The discretes of the LRU that have no name in this target yet. */
-function DiscretePicker({ project: p, binding: b, name, act }: { project: Project; binding: SignalBinding; name: string; act: Act }) {
+function DiscretePicker({ project: p, binding: b, name, act }: { project: Project; binding: Name; name: string; act: Act }) {
   const [picked, setPicked] = useState('');
-  const lru = p.devices.find((d) => (d.uid ?? d.id) === b.device)?.id;
-  const free = lru === undefined ? [] : discreteRows(p, lru).filter((r) => r.discrete.id !== b.discreteId && !bindingsOfDiscrete(p, b.target, r).length);
+  const lru = p.devices.find((d) => (d.uid ?? d.id) === b.device || d.id === b.device)?.id;
+  const free = lru === undefined ? [] : discreteRows(p, lru).filter((r) => r.discrete.id !== b.discreteId && !(isBinding(b) ? bindingsOfDiscrete(p, b.target, r).length : r.mapping));
   const to = free.find((r) => r.discrete.id === picked);
   if (!free.length) return null;
-  const move = () => act((q) => {
-    const made = changeBinding(q, b.id, { discreteId: picked });
-    return made.refused === undefined ? { project: made.project, done: 1 } : { project: q, done: 0, refused: made.refused };
-  }, `Moved ${b.path} to ${to!.discrete.name}`, [b]);
+  const move = () => act((q) => moveToDiscrete(q, b, picked), `Moved ${nameText(b)} to ${to!.discrete.name}`, [b]);
   return (
     <>
       <select aria-label={`Move to: ${name}`} value={to ? picked : ''} onChange={(e) => setPicked(e.target.value)}>

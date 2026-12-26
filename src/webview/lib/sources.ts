@@ -5,6 +5,7 @@ import { pathKey, pathsByMessage, placeOf, placeRecords, type PathAt } from './b
 import { once } from './once';
 import { beyondPath, same } from './diff';
 import { list, publishersOf } from './routing';
+import { signalVariables } from './discreteVariables';
 
 /**
  * Several LRUs that send one message definition are the sources of its signals.
@@ -152,7 +153,7 @@ export function openVariables(p: Project, device: string): OpenVariable[] {
   const several = severalSources(p, device);
   if (!several.size) return [];
   const all = messagesAt(p, device);
-  return p.mappings.filter((m) => m.device === device && !m.subscriptionId && m.frameId === undefined && !m.unassigned).flatMap((mapping) => {
+  return signalVariables(p).filter((m) => m.device === device && !m.subscriptionId && m.frameId === undefined && !m.unassigned).flatMap((mapping) => {
     const holding = all.filter((m) => m.signalIds.includes(mapping.signalId));
     if (holding.some((m) => roleOf(p, m.id, device) === 'P')) return [];
     const read = holding.filter((m) => several.has(m.id) && holding.some((x) => x !== m && definitionKey(p, x.id) === definitionKey(p, m.id)));
@@ -189,7 +190,7 @@ export function lostVariables(p: Project, device: string): OpenVariable[] {
     const paths = pathsByMessage(p, device, m.signalId, x.id);
     return paths.length === 1 && !mappingFor(p, paths[0]);
   };
-  return p.mappings
+  return signalVariables(p)
     .filter((m) => m.device === device && (lost(m) || (m.subscriptionId ? !held.has(m.subscriptionId) : !all.some((x) => x.signalIds.includes(m.signalId)))))
     .map((mapping) => ({ mapping, sources: all.filter((x) => roleOf(p, x.id, device) === 'S' && x.signalIds.includes(mapping.signalId) && free(mapping, x)) }));
 }
@@ -213,7 +214,7 @@ function takesUnnamed(p: Project, device: string, signalId: string, messageId: s
  */
 export function takesOpen(p: Project, device: string, signalId: string, messageId: string): boolean {
   const subscription = roleOf(p, messageId, device) === 'P' ? undefined : subscriptionOf(p, messageId, device);
-  if (subscription !== undefined && bySource(p.mappings).get(pair(signalId, device))?.some((m) => m.subscriptionId === subscription)) return false;
+  if (subscription !== undefined && bySource(signalVariables(p)).get(pair(signalId, device))?.some((m) => m.subscriptionId === subscription)) return false;
   return !isShared(p, messageId) || takesUnnamed(p, device, signalId, messageId);
 }
 
@@ -228,10 +229,10 @@ export function mappingFor(p: Project, path: PathAt): SoftwareMapping | undefine
 export function mappingFor(p: Project, device: string, signalId: string, messageId: string): SoftwareMapping | undefined;
 export function mappingFor(p: Project, at: string | PathAt, signalId = '', messageId = ''): SoftwareMapping | undefined {
   if (typeof at !== 'string') {
-    const here = placeRecords(p, p.mappings).on.get(pathKey({ ...at, device: idOf(p, at.device) }));
+    const here = placeRecords(p, signalVariables(p)).on.get(pathKey({ ...at, device: idOf(p, at.device) }));
     return here?.find((m) => m.frameId !== undefined) ?? here?.[0];
   }
-  const all = bySource(p.mappings);
+  const all = bySource(signalVariables(p));
   // Asked for every signal of every LRU, so a project with nothing to tell apart is done here.
   if (!all.size && !isShared(p, messageId)) return mappingOf(p, at, signalId);
   const mine = all.size ? all.get(pair(signalId, at)) ?? [] : [mappingOf(p, at, signalId)].filter((m) => m !== undefined);

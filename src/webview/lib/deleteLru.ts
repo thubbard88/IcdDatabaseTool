@@ -41,7 +41,8 @@ export function reviewDelete(p: Project, d: InstanceDesign, id: string): DeleteR
   const label = (messageId: string) => { const m = messages.get(messageId); return m ? messageLabel(d, m) : messageId; };
   const signalsOf = (messageId: string) => revisions.get(messages.get(messageId)?.definition ?? '')?.signalIds ?? [];
   const signal = (s: string) => d.signals.find((x) => x.id === s)?.name ?? s;
-  const variables = (xs: SourceMapping[]) => list(xs.map((x) => `${x.variable || 'no variable yet'} for ${signal(x.signalId)}`));
+  const discrete = (s: string) => d.discreteLinks.flatMap((l) => l.discretes).find((x) => x.id === s)?.name ?? s;
+  const variables = (xs: SourceMapping[]) => list(xs.map((x) => `${x.variable || 'no variable yet'} for ${x.discreteId === undefined ? signal(x.signalId) : discrete(x.discreteId)}`));
 
   const own = d.messages.filter((m) => m.publisher === id);
   const goneIds = new Set(own.map((m) => m.id));

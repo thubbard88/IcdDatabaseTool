@@ -207,7 +207,7 @@ export function Software({ param, target }: ScreenProps) {
   const head = (
     <PageHead
       title="Signal bindings"
-      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths follow from the subscriptions, the wiring and the layouts, and are changed where those are set, such as on Receives of the LRU; the names are entered here. Discretes have names for endpoints and recorders only."
+      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths follow from the subscriptions, the wiring and the layouts, and are changed where those are set, such as on Receives of the LRU; the names are entered here. A discrete has a row at each LRU that it joins."
     >
       <ConfigurationPicker device={device} editing={editing} onEditing={setEditing} />
       {device && (

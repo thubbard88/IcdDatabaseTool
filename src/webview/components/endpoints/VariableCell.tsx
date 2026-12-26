@@ -81,7 +81,6 @@ export function VariableCell({ of, edit }: { of: TableCell; edit: VariableEditin
   const wait = waits.length > 0 && <Waits project={p} waiting={waits} onAct={edit.act} />;
 
   if (isNoPath(row)) return wait || <span className="muted">No path yet</span>;
-  if (cell.say && !cell.path && isDiscrete(row)) return <span className="muted" title={cell.say}><span aria-hidden="true">{ICONS.unneeded}</span> <span className="bd-note">{cell.note}</span></span>;
   const typing = { onKeyDown: (e: KeyboardEvent) => { if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); start(field.key, e.key); } } };
 
   if (!cell.path) {

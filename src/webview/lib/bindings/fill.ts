@@ -11,6 +11,8 @@ import type { MappingField } from './ofSource';
 import { pathsOfValue, type SignalPath } from './paths';
 import { idOf, keyOf, valuesOf } from './resolve/values';
 import { rowText, valueRows, type ValueRow } from './rows';
+import { discreteRows } from './discretes';
+import { signalVariables, variablesOfDiscrete } from '../discreteVariables';
 
 /**
  * What copying from a like LRU and the suggestions share: the paths of an LRU, which names are taken where one is used
@@ -86,7 +88,7 @@ export function pathUsers(p: Project, c: Column, device: string): Map<string, Us
   if (field === 'variable' || field === 'simulation') {
     // A name of the design, kept by the name of the LRU.
     const rows = new Map<string, ValueRow[]>();
-    for (const m of p.mappings) {
+    for (const m of signalVariables(p)) {
       if (!(everywhere || m.device === device) || !m[field]) continue;
       const of = rows.get(m.device) ?? rows.set(m.device, valueRows(p, m.device)).get(m.device)!;
       const roles = new Set(of.filter((r) => r.mapping === m).map((r) => r.role));
@@ -96,6 +98,7 @@ export function pathUsers(p: Project, c: Column, device: string): Map<string, Us
       if (roles.has('Sends') || !roles.size) add(m[field]!, { who, writes: false, one: m });
       if (roles.has('Receives')) add(m[field]!, { who, writes: true, one: m });
     }
+    for (const d of p.devices) if (everywhere || d.id === device) for (const row of discreteRows(p, d.id)) for (const m of variablesOfDiscrete(p, d.id, row.discrete.id)) add(m[field] ?? '', { who: `${d.id}, ${row.discrete.name}`, writes: row.role === 'Receives', one: m });
     return out;
   }
   const uid = lru ? idOf(lru) : device;

@@ -2,11 +2,11 @@ import { useId } from 'react';
 import type { Cell } from '../../lib/bindings/cells';
 import { FLIGHT_SOFTWARE, mappingsOf, SIMULATION, type Column } from '../../lib/bindings/columns';
 import { worked } from '../../lib/bindings/bound';
-import { removeNames } from '../../lib/bindings/moveNames';
+import { OtherVariables } from './OtherVariables';
 import { pathWords } from '../../lib/bindings/pathText';
 import { isDiscrete, isNoPath, pathRowText, type GridRow, type PathRow } from '../../lib/bindings/rows';
 import { DiscreteInspector } from './DiscreteInspector';
-import { nameText, targetOf, type Waiting } from '../../lib/bindings/waiting';
+import { targetOf, type Waiting } from '../../lib/bindings/waiting';
 import { Go } from '../../lib/router';
 import { noUnit, ownUnit } from '../../lib/softwareUnit';
 import { messageText, sourceOf } from '../../lib/sources';
@@ -97,18 +97,7 @@ function SignalInspector({ project: p, row, column, cell, simulationShown, waiti
       ))}
       {!column.apart && <datalist id={units}>{UNITS.map((x) => <option key={x} value={x} />)}</datalist>}
       {line && <p className="bd-worked"><span className="mono">{line}</span>, from the units</p>}
-      {others.length > 0 && (
-        <section className="stack" aria-label="Other variables of this path">
-          <h3>Other variables of this path</h3>
-          <p className="muted bd-says">A path has one variable, and a Git merge left more. Remove all but one here.</p>
-          {others.map((m, i) => (
-            <div key={i} className="row">
-              <span className="mono">{nameText(m)}</span>
-              <button type="button" className="btn danger" aria-label={`Remove the variable ${nameText(m)}`} onClick={() => onAct((q) => removeNames(q, [m]), `Removed ${nameText(m)}`, [m])}>Remove</button>
-            </div>
-          ))}
-        </section>
-      )}
+      <OtherVariables of="path" others={others} onAct={onAct} />
       {unassigned('Not assigned in other columns', 'Names of this signal that nobody has said the path of. Say it here.', waiting.filter((x) => !isOwn(x)))}
       <PathOf project={p} row={row} />
     </div>

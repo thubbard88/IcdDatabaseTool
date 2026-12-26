@@ -173,7 +173,7 @@ describe('the example reader with a connection plan', () => {
     const left = runPlan(read.file, read.plan, rows).leftOut.join('\n');
     expect(left).toContain('Analog channel ICD-PHY-0308-A1 of SPT-L: the file for simulation has no channels');
     expect(left).toContain(`Discrete ${plan.discretes![0].discrete}, which is not complete: the end at`);
-    expect(left).toContain('has no variable, and none can be stored for it yet');
+    expect(left).toContain('has no variable');
   });
 
   describe('from the command line', () => {

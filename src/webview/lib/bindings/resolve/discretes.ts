@@ -1,7 +1,7 @@
 import type { Configuration, Device, Project, SignalBinding, Target } from '../../../model/types';
 import { deviceById } from '../../lookup';
 import { joins } from '../../ports';
-import { noDiscretes } from '../data';
+import { isBuiltIn } from '../data';
 import { discreteEnds, discreteGone, type DiscreteEnds, type DiscreteGone } from '../discretes';
 import type { Use } from './collisions';
 import { compare, type Add } from './diagnostics';
@@ -16,7 +16,7 @@ import { idOf } from './values';
 
 interface Discretes {
   p: Project;
-  /** Those that are for a discrete. */
+  /** Those that are for a discrete, and the names of the design in the same form. */
   bindings: readonly SignalBinding[];
   configuration: Configuration;
   targets: Target[];
@@ -57,12 +57,6 @@ export function connectDiscretes(o: Discretes): DiscreteConnection[] {
       if (!t) continue;
       const cell = { lru, discrete: id, target: t.id };
       const what = `${device.id} ${access === 'read' ? 'sets' : 'reads'} ${ends.discrete.name} on ${ends.link}`;
-      const not = noDiscretes(t.id);
-      if (not) {
-        made.unnamed.push({ lru, target: t.id, reason: 'not-stored' });
-        add({ code: 'discrete-not-stored', level: 'warning', record: id, ...cell, message: `${what} as ${t.name}. ${not} So the connection is not complete.` });
-        continue;
-      }
       const all = namesAt(t.id, lru, id);
       const [b] = all;
       if (!b) {
@@ -72,7 +66,7 @@ export function connectDiscretes(o: Discretes): DiscreteConnection[] {
       }
       if (all.length > 1) {
         sound = false;
-        add({ code: 'duplicate-binding', level: 'error', record: all[1].id, ...cell, message: `${what}, and ${t.name} has ${all.length} bindings for it: ${all.map((x) => x.path).join(' and ')}. Remove all but one.` });
+        add({ code: 'duplicate-binding', level: 'error', record: all[1].id, ...cell, message: `${what}, and ${t.name} has ${all.length} names for it: ${all.map((x) => x.path).join(' and ')}. Remove all but one.` });
       }
       if (!b.path.trim()) {
         add({ code: 'path-empty', level: 'error', record: b.id, ...cell, message: `${what}, and ${t.name} has a binding without a name. Enter what the endpoint calls it.` });
@@ -138,7 +132,7 @@ export function discretesAside({ p, bindings, targets, recording, add }: { p: Pr
     if (!t) add({ code: 'target-gone', level: 'warning', ...cell, message: `${who}, ${b.path}: the binding is for ${b.target}, an endpoint that is not there. Restore the endpoint, or remove the binding.` });
     else if (reason) {
       const observed = recording.has(t.id) ? { level: b.optional ? 'warning' as const : 'error' as const, observer: true as const } : { level: 'warning' as const };
-      add({ code: 'set-aside', ...observed, ...cell, reason, message: `${who}, ${b.path}: the ${t.name} binding is set aside, because ${WHY[reason]}. Move it to another discrete, or remove it.` });
+      add({ code: 'set-aside', ...observed, ...cell, reason, message: `${who}, ${b.path}: the ${t.name} ${isBuiltIn(t.id) ? 'variable' : 'binding'} is set aside, because ${WHY[reason]}. Move it to another discrete, or remove it.` });
     }
   }
 }

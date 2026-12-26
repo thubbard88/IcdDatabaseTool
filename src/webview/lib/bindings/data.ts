@@ -44,15 +44,6 @@ export const listsOf = (p: Integration): Required<Integration> => ({ targets: p.
 /** The bindings that are for a discrete: in place of the signal and the path, they name the discrete. */
 export const ofDiscretes = (p: Integration): SignalBinding[] => (p.signalBindings ?? []).filter((b) => b.discreteId !== undefined);
 
-/**
- * The one place that says which columns take discretes: undefined where one does, and else why it cannot. The names of
- * flight software and of the simulation are part of the design, whose format has no place for one of a discrete.
- */
-export function noDiscretes(targetId: string): string | undefined {
-  if (!isBuiltIn(targetId)) return undefined;
-  return `A ${targetId === BUILT_IN_TARGETS[0].id ? 'flight software variable' : 'simulation signal'} of a discrete cannot be stored yet.`;
-}
-
 /** The bindings that are for a signal. */
 export const ofSignals = (p: Integration): SignalBinding[] => {
   const all = p.signalBindings ?? [];

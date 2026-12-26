@@ -4,6 +4,7 @@ import type { InterfaceRevision } from './instances/types';
 import { ofSignals } from './bindings/data';
 import { placeOf } from './bindings/paths';
 import { definitionRevision, deviceOf, interfaceRevision } from './instances/values';
+import { signalVariables } from './discreteVariables';
 
 /** What the interface of an LRU needs of its hardware, held against other hardware. */
 export interface InterfaceFit {
@@ -45,7 +46,7 @@ export function portsNamed(p: Project, device: string): Set<string> {
   const d = keptDesign(p);
   const own = new Set(d.messages.filter((m) => m.publisher === device).map((m) => m.id));
   const name = p.devices.find((x) => (x.uid ?? x.id) === device)?.id;
-  const names = [...p.mappings.filter((m) => m.device === name), ...ofSignals(p).filter((b) => b.device === device)];
+  const names = [...signalVariables(p).filter((m) => m.device === name), ...ofSignals(p).filter((b) => b.device === device)];
   return new Set([
     ...names.flatMap((x) => { const at = x.frameId === undefined ? placeOf(p, x) : undefined; return x.port ?? (at?.at === 'path' ? at.path.port : undefined) ?? []; }),
     ...d.realizations.flatMap((r) => (r.port !== undefined && own.has(r.messageId) ? [r.port] : [])),

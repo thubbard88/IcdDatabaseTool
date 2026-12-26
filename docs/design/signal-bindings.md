@@ -43,7 +43,7 @@ Every section of the issue was compared with this design. What is not listed her
 | "Software interface" | Target | An interface is already what every LRU of one kind sends and receives |
 | Bindings are baselined, **and** completing a HIL binding does not edit the ICD | Split, section 5 | Both cannot hold. An approval is for one checksum of the design |
 | Physical endpoint ID | The IDs of the frame and the port, no record of its own | They exist and are stable. A second record would have to be kept in step with them |
-| Discrete connections are bound at their link | The record can name a discrete from the first version of the new form, and each discrete has a row at both ends. Flight software and Simulation take none (#338): the design has no place for it | A discrete is not a signal: it has no type, unit or requirement text for software |
+| Discrete connections are bound at their link | The record can name a discrete from the first version of the new form, and each discrete has a row at both ends. The names of Flight software and Simulation are flight software variables with a `discreteId` (#338) | A discrete is not a signal: it has no type, unit or requirement text for software |
 | Observation point, "an implementation output before encoding, or a decoded receiver value" | `variable` at a row that is sent, or at one that is received. `wire` reads the bus | The row already says which |
 | Recording metadata of an observer | `note` | No metadata is named |
 | Observers enabled for each endpoint | For each configuration. A binding is the switch for one path | Two switches for one thing |
@@ -221,7 +221,7 @@ A file for a built-in target holds only what was changed of `name`, `key` and `p
 | `frameId` | ID | yes, for a new record | The frame, or the analog channel. Absent in a record from before: section 4 |
 | `port` | `P1` | for a received value with a `frameId` | The port of the receiver |
 | `unassigned` | true | no | In place of `frameId`: the paths changed and nobody has chosen one |
-| `discreteId` | ID | no | In place of `signalId` and `frameId`. Not for a built-in target: the variables of the design cannot name a discrete yet |
+| `discreteId` | ID | no | In place of `signalId` and `frameId`. The names of the built-in targets are in the design: a flight software variable has `discreteId` as well |
 | `subscriptionId` | ID | for a received value | Always written, also with one source. Absent: a sent value |
 | `field` | `value` | no | Absent means `value` |
 | `path` | text, not empty | yes | The name in the target, as `air.cas`. Kept to the letter: case, `.`, `[0]`, `::`. Never read for meaning |
@@ -255,10 +255,13 @@ Two branches that bind the same path give two bindings after the merge. That is 
 
 `{ device, signalId, subscriptionId?, frameId?, port?, unassigned?, variable, type, unit?, requirement, simulation? }`, in `software/<ID of the LRU>.json`, with who changed it last beside it (data format 5). A path has at most one. Its name, its type, its unit, its requirement and its simulation name are those of that path. Without a `unit` it is in the unit of the ICD.
 
+One of a discrete is `{ device, discreteId, variable, simulation? }` in the same file, at the LRU that sets it and at the one that reads it (#338). It is a bool as far as the design knows, so it says no type, unit or requirement. It is part of the ICD as the others are. Where the discrete is gone or runs between other LRUs, the record stays as it is and is listed as set aside.
+
 ### Storage
 
 - **Folder**: format 5 has a file of variables for each LRU, the unit and the path. It is asked for once, on the next save.
 - `integration/integration.json` holds `{ "format": 2 }`. Data in format 1 is read by the rule of section 4, and the save that first writes a path raises the number, also where the marker is there already. A version that knows less opens the design and shows the page as read-only with "made by a newer version". The design format is not raised for it.
+- **A variable of a discrete** needs form 6, in a folder and for the one project in a database. The files and tables are those of form 5. A project that holds none, also in no commit or release, stays in the form it has, and older versions go on opening it.
 - PostgreSQL: a project gets form 5 once a variable in it, also in a commit or a release, has a unit, a path or the mark `unassigned`, after the same question. The key of its row gets the path. Tables do not change. Integration data is one table `integration_records` (project, kind, id, data), a row for each target, configuration and binding, and one of kind `format`, whose number rises as in a folder. The table is made by the first save that needs it, or by Connect to Database, when a user agrees. A version that does not know the table refuses the whole database, so it cannot drop or overwrite the data. A format of integration data newer than known is neither read nor written, as in a folder.
 - What 0.0.28 does with each form is in section 12.
 - Size: 300 LRUs and four targets are at most 1,200 small files. A file for each binding would be near 100,000.

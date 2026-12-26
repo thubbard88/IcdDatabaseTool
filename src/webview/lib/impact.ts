@@ -135,7 +135,8 @@ function signalsOf(item: ChangedItem, versions: Project[]): string[] {
       }
       case 'messages': case 'roles': message(p, item.id); break;
       case 'realizations': message(p, p.realizations.find((r) => r.id === item.id)?.messageId); break;
-      case 'mappings': ids.add(item.id.split('|')[1]); break;
+      // The variable of a discrete concerns no signal.
+      case 'mappings': { const { signalId } = partsOfVariable(item.id); if (!signalId.startsWith('ICD-DSC-')) ids.add(signalId); break; }
       case 'devices': p.messages.filter((m) => p.roles[m.id]?.[item.id]).forEach((m) => message(p, m.id)); break;
       case 'buses': {
         const bus = p.buses.find((b) => b.id === item.id);

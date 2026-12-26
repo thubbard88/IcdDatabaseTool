@@ -27,6 +27,7 @@ import type { FileRow } from './mapping';
 import { idKey, type Planner, type Rec } from './planner';
 import { put } from './rows';
 import { Inputs, Published } from './planInstalled';
+import { signalVariables } from '../discreteVariables';
 
 /** What the rows about signals, messages, LRUs and buses do. Each function reads one sheet, or two that are about one record. */
 
@@ -592,7 +593,7 @@ export function software(pl: Planner) {
   const place = (m: SoftwareMapping, i: number) => { const key = `${m.device}|${m.signalId}`; const so = at.get(key); if (so) so.push(i); else at.set(key, [i]); };
   all.forEach(place);
   const where = new Map(q.mappings.map((m, i) => [m, i]));
-  const onPaths = placeRecords(q, q.mappings).on;
+  const onPaths = placeRecords(q, signalVariables(q)).on;
   let waiting = 0;
   for (const r of pl.recs('software', (x) => { const [l, s] = [pl.text(x, 'lru'), pl.text(x, 'signalId') ?? pl.text(x, 'signal')]; return l && s ? `${plainName(l)}|${plainName(s)}|${pl.text(x, 'sourceId') ?? ''}|${pl.text(x, 'frameId') ?? ''}|${pl.text(x, 'port') ?? ''}` : undefined; })) {
     const shown = pl.nameIn(r);

@@ -2,7 +2,6 @@ import type { Project } from '../../model/types';
 import { once } from '../once';
 import { openVariables, type OpenVariable } from '../sources';
 import { valueOf } from './bound';
-import { noDiscretes } from './data';
 import { discreteRows } from './discretes';
 import type { Column } from './columns';
 import { noteOf, RANK } from './findings';
@@ -56,16 +55,14 @@ export function isOf(x: object, row: ValueRow): boolean {
  * The cell of each column, by row. In the column of the target that runs, what is wrong is what the resolver says. What
  * it did not look at, and every cell without a configuration, is checked by itself with the resolver's own functions.
  */
-/** The cell of a discrete. A column that cannot hold one says why, and is never open. */
+/** The cell of a discrete. As for a signal, one that the flight software has no name for is open where no configuration is chosen. */
 function discreteCell(p: Project, row: DiscreteRow, c: Column, run?: Run): Cell {
-  const why = noDiscretes(c.target);
-  if (why) return { state: 'unneeded', path: '', note: 'cannot be stored yet', say: why };
   const path = c.read(p, row, c.fields[0].key);
   const records = !!run?.resolved.recording.includes(c.target);
   const mine = (run?.resolved.diagnostics ?? []).filter((d) => d.lru === run!.lru && d.discrete === row.discrete.id && !APART.has(d.code)
     && (records ? d.observer && d.target === c.target : c.target === run!.target && !d.observer && d.target === c.target));
   const bound = c.bound(p, row);
-  if (!bound) return { state: mine.some((d) => d.code === 'unbound') ? 'needed' : 'unneeded', path };
+  if (!bound) return { state: (run ? mine.some((d) => d.code === 'unbound') : c.needed) ? 'needed' : 'unneeded', path };
   const said: Said[] = mine.filter((d) => d.code !== 'unbound' && d.level !== 'note').map((d) => ({ code: d.code, level: d.level, say: d.message }));
   if (bound.count > 1 && !said.some((x) => x.code === 'duplicate-binding')) said.push({ code: 'duplicate-binding', level: 'error', say: `${row.device}, ${row.discrete.name} in ${c.name} has ${bound.count} bindings, as after a Git merge. Remove all but one.` });
   const [worst] = said.sort((a, b) => RANK[a.level] - RANK[b.level]);

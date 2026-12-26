@@ -13,6 +13,7 @@ import { nameWhere, pathText } from './pathText';
 import { convert, wrongUnit } from './resolve/convert';
 import { idOf } from './resolve/values';
 import { valueRows, type MappingField, type ValueRow } from './rows';
+import { signalVariables } from '../discreteVariables';
 
 /**
  * The CSV of Signal bindings (docs/design/signal-bindings.md, section 12): a row for each binding of one LRU, with the
@@ -86,7 +87,7 @@ function linesOf(p: Project, device: string, only?: string): string[][] {
     device, record.signalId, signalById(p, record.signalId)?.name ?? '', record.subscriptionId === undefined ? '' : sources.get(record.subscriptionId) ?? record.subscriptionId,
     record.frameId !== undefined ? SET_ASIDE : record.unassigned ? NOT_ASSIGNED : '', record.frameId ?? '', record.port ?? '', t.key!, 'value', ...cells,
   ]);
-  for (const { record } of placeRecords(p, p.mappings).off) {
+  for (const { record } of placeRecords(p, signalVariables(p)).off) {
     if (record.device !== device) continue;
     for (const t of targets) {
       if (t.id === FSW.id) off(record, t, variableCells(record, false));
@@ -215,7 +216,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     return out;
   });
   const valuesByKey = perLru((lru) => new Map(pathsOfLru(p, lru).map((x) => [keyOf({ signalId: x.value.signal.id, subscriptionId: x.value.subscription }), x.value])));
-  const offMappings = placeRecords(p, p.mappings).off.map((x) => x.record);
+  const offMappings = placeRecords(p, signalVariables(p)).off.map((x) => x.record);
   const offBindings = placeRecords(p, signalBindingsOf(p)).off.map((x) => x.record).filter((b) => (b.field ?? 'value') === 'value');
   const targets = allTargets(p);
   const refused: Refused[] = [];

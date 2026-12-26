@@ -4,6 +4,7 @@ import { messagesAt, roleOf, signalById } from '../lookup';
 import { once } from '../once';
 import { mappingFor } from '../sources';
 import { pathsByMessage, type SignalPath } from './paths';
+import { signalVariables } from '../discreteVariables';
 
 /**
  * The flight software variables of one LRU and signal as the requirements and the exports give them: one for the value, as
@@ -25,7 +26,7 @@ const withPaths = once((all: SoftwareMapping[]) => new Set(all.flatMap((m) => (m
 
 /** The paths by which these messages bring the signal, or take it, and the variable of each. A message without one of its own has that of the value. */
 function pathsWith(p: Project, device: string, signalId: string, messageIds: string[]): PathVariable[] | undefined {
-  if (!withPaths(p.mappings).has(at(device, signalId))) return undefined;
+  if (!withPaths(signalVariables(p)).has(at(device, signalId))) return undefined;
   let own = false;
   const all = messageIds.flatMap((id) => {
     const here = pathsByMessage(p, device, signalId, id).filter((x) => x.messageId === id).map((path): PathVariable => ({ path, mapping: mappingFor(p, path) }));
@@ -62,7 +63,7 @@ export type LeftOut = { device: string; signalId: string } & ({ why: 'unassigned
  */
 export const leftOutOf = once((p: Project): LeftOut[] => {
   const about = new Map<string, SoftwareMapping[]>();
-  for (const m of p.mappings) { const key = at(m.device, m.signalId); const own = about.get(key); if (own) own.push(m); else about.set(key, [m]); }
+  for (const m of signalVariables(p)) { const key = at(m.device, m.signalId); const own = about.get(key); if (own) own.push(m); else about.set(key, [m]); }
   return [...about.values()].flatMap((all) => {
     if (!all.some((m) => m.frameId !== undefined || m.unassigned)) return [];
     const { device, signalId } = all[0];

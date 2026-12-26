@@ -12,6 +12,8 @@ import { messageById, realizationsOf, signalById } from '../lookup';
 import { once } from '../once';
 import { withBusTypes } from '../protocols';
 import { canonical } from '../sha256';
+import { discreteEnds } from '../bindings/discretes';
+import { signalVariables } from '../discreteVariables';
 
 /**
  * What an edit touches, per installed LRU (issue 326): its paths, the names on them, and what it could no longer
@@ -91,13 +93,13 @@ function changed(p: Project, q: Project, was: SignalPath, is: SignalPath): { val
   return { values, short };
 }
 
-const nameKey = (x: NameRecord & { id?: string; variable?: string; path?: string }) => x.id ?? canonical([x.device, x.signalId, x.subscriptionId ?? null, x.frameId ?? null, x.port ?? null, x.variable ?? x.path]);
-type Name = NameRecord & { id?: string; variable?: string; path?: string };
+const nameKey = (x: Name) => x.id ?? canonical([x.device, x.signalId ?? x.discreteId, x.subscriptionId ?? null, x.frameId ?? null, x.port ?? null, x.variable ?? x.path]);
+type Name = NameRecord & { id?: string; variable?: string; path?: string; discreteId?: string };
 /** The names that are set aside, by key. */
 const asideIn = once((p: Project) => new Map([...setAside(p), ...variablesAside(p)].map((x) => [nameKey(x.binding as Name), x.binding as Name])));
 const targetNames = once((p: Project) => new Map(allTargets(p).map((t) => [t.id, t.name ?? t.id])));
 function nameText(p: Project, x: Name): string {
-  const signal = x.signalId === undefined ? '' : signalById(p, x.signalId)?.name ?? x.signalId;
+  const signal = x.discreteId !== undefined ? discreteEnds(p).get(x.discreteId)?.discrete.name ?? x.discreteId : x.signalId === undefined ? '' : signalById(p, x.signalId)?.name ?? x.signalId;
   return x.target === undefined ? `Software variable ${x.variable || '(not named)'} for ${signal}` : `${targetNames(p).get(x.target) ?? x.target} binding ${x.path || '(not named)'} for ${signal}`;
 }
 
@@ -130,7 +132,7 @@ export function touchedBy(p: Project, q: Project, also: readonly string[] = []):
     newlyAside.set(id, [...(newlyAside.get(id) ?? []), x]);
     lrus.add(id);
   }
-  const on = [placeRecords(p, bindingsInUse(p) as readonly Name[]).on, placeRecords(p, p.mappings as readonly Name[]).on];
+  const on = [placeRecords(p, bindingsInUse(p) as readonly Name[]).on, placeRecords(p, signalVariables(p) as readonly Name[]).on];
 
   const out = [...lrus].flatMap((id): TouchedLru[] => {
     const device = was.get(id) ?? now.get(id);

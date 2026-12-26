@@ -14,7 +14,7 @@ export type Code =
   | 'path-empty' | 'type-not-checked' | 'type-mismatch' | 'range-too-small' | 'unit-not-stated' | 'unit-unknown' | 'unit-incompatible' | 'signal-without-unit'
   | 'written-twice' | 'read-and-written' | 'frame-not-received' | 'frame-not-encoded' | 'analog-not-encoded' | 'set-aside'
   // Of discretes.
-  | 'discrete-not-stored' | 'discrete-not-wired'
+  | 'discrete-not-wired'
   // Step 9: of what observers record.
   | 'observer-no-source' | 'no-read-path' | 'tap-not-shown' | 'channel-twice' | 'faster-than-source';
 
@@ -185,7 +185,7 @@ export interface DiscreteConnection {
   /** `read` from the software that sets it, `write` into the software that reads it. */
   variables: { id: string; lru: string; target: string; access: 'read' | 'write'; path: string }[];
   /** The ends that are software and have no variable, each with why. */
-  unnamed: { lru: string; target: string; reason: 'not-entered' | 'not-stored' }[];
+  unnamed: { lru: string; target: string; reason: 'not-entered' }[];
   observed: { id: string; target: string; lru: string; path: string; point: 'variable' | 'wire'; sample: 'update' | { rateHz: number }; reads?: string; optional?: true }[];
 }
 

@@ -9,6 +9,7 @@ import { typeOf } from '../ports';
 import { subscriptionOf } from '../sources';
 import { placeOf, type NameRecord } from './paths';
 import { idOf } from './resolve/values';
+import { signalVariables } from '../discreteVariables';
 
 /**
  * Writing the physical path into a name at the edit that would change it (docs/design/signal-bindings.md, section 4,
@@ -81,16 +82,16 @@ const isBinding = (x: Named): x is SignalBinding => 'target' in x;
 
 /** Finds the record of before that one is now. A binding has an ID. A variable has none, and is known by what it is for. */
 function finder(before: Project, after: Project): (x: Named) => Named | undefined {
-  const same = new Set<Named>([...before.mappings, ...(before.signalBindings ?? [])]);
+  const same = new Set<Named>([...signalVariables(before), ...(before.signalBindings ?? [])]);
   let ids: Map<string, SignalBinding> | undefined;
   let variables: { left: Map<string, SoftwareMapping[]>; elsewhere: Map<string, SoftwareMapping[]>; exact: Map<string, SoftwareMapping> } | undefined;
   /** The LRU a variable is at, by the ID that it has now. */
   const lruIn = (p: Project, m: SoftwareMapping) => { const d = lruOf(p, m.device); return (d && (p === after ? wasOf(before, d) ?? d : d)) ?? { id: m.device } as Device; };
   const add = (to: Map<string, SoftwareMapping[]>, key: string, m: SoftwareMapping) => { const own = to.get(key); if (own) own.push(m); else to.set(key, [m]); };
   const index = () => {
-    const now = new Set(after.mappings.map((m) => keyOf(idOf(lruIn(after, m)), m)));
+    const now = new Set(signalVariables(after).map((m) => keyOf(idOf(lruIn(after, m)), m)));
     const out = { left: new Map<string, SoftwareMapping[]>(), elsewhere: new Map<string, SoftwareMapping[]>(), exact: new Map<string, SoftwareMapping>() };
-    for (const m of before.mappings) {
+    for (const m of signalVariables(before)) {
       const lru = idOf(lruIn(before, m));
       const key = keyOf(lru, m);
       if (!out.exact.has(key)) out.exact.set(key, m);
@@ -206,7 +207,7 @@ interface Written<T extends Named> { was: T; is: T; port?: { of: Device; name: s
  */
 export function fixPaths(after: Project, ...before: Project[]): Project {
   const versions = before.filter((b) => b !== after);
-  const open = [...after.mappings, ...(after.signalBindings ?? [])].filter(isOpen);
+  const open = [...signalVariables(after), ...(after.signalBindings ?? [])].filter(isOpen);
   if (!versions.length || !open.length) return after;
   const with_ = versions.map((p) => ({ p, find: finder(p, after), touched: toucher(p, after), variables: siblings(p, after) }));
   const written = new Map<Named, Written<Named>>();
@@ -234,7 +235,7 @@ export function fixPaths(after: Project, ...before: Project[]): Project {
         // A path has one variable. Where another names it already, this one waits, so that neither is lost.
         const lru = now ? idOf(now) : x.device;
         const idKey = isBinding(x) ? undefined : keyOf(lru, made);
-        taken ??= new Set(after.mappings.map((m) => { const d = lruOf(after, m.device); return keyOf(d ? idOf(d) : m.device, m); }));
+        taken ??= new Set(signalVariables(after).map((m) => { const d = lruOf(after, m.device); return keyOf(d ? idOf(d) : m.device, m); }));
         if (idKey === undefined || !taken.has(idKey)) { is = made; if (idKey !== undefined) taken.add(idKey); } else port = undefined;
       }
       written.set(x, { was: x, is, ...(port ? { port } : {}) });
@@ -284,9 +285,9 @@ function withPortIds(p: Project, waiting: Map<Named, { of: Device; name: string 
  * record says it by its name. Such a record and the port get the ID under which the port will be stored.
  */
 export function givenPortIds(before: Project, after: Project): Project {
-  const had = new Set<Named>([...before.mappings, ...(before.signalBindings ?? [])]);
+  const had = new Set<Named>([...signalVariables(before), ...(before.signalBindings ?? [])]);
   const waiting = new Map<Named, { of: Device; name: string }>();
-  for (const x of [...after.mappings, ...(after.signalBindings ?? [])]) {
+  for (const x of [...signalVariables(after), ...(after.signalBindings ?? [])]) {
     if (had.has(x) || x.port === undefined) continue;
     const of = lruOf(after, x.device);
     if (of?.ports.some((y) => y.id === undefined && y.name === x.port)) waiting.set(x, { of, name: x.port });
@@ -299,9 +300,9 @@ function siblings(before: Project, after: Project): (x: Named, now: Device | und
   if (before.mappings === after.mappings) return () => false;
   let changed: Set<string> | undefined;
   const find = () => {
-    const [was, is] = [new Set(before.mappings), new Set(after.mappings)];
+    const [was, is] = [new Set(signalVariables(before)), new Set(signalVariables(after))];
     const at = (p: Project, m: SoftwareMapping) => { const d = lruOf(p, m.device); return valueOf(d ? idOf(d) : m.device, m); };
-    return new Set([...before.mappings.filter((m) => !is.has(m)).map((m) => at(before, m)), ...after.mappings.filter((m) => !was.has(m)).map((m) => at(after, m))]);
+    return new Set([...signalVariables(before).filter((m) => !is.has(m)).map((m) => at(before, m)), ...signalVariables(after).filter((m) => !was.has(m)).map((m) => at(after, m))]);
   };
   return (x, now) => !isBinding(x) && x.subscriptionId === undefined && (changed ??= find()).has(valueOf(now ? idOf(now) : x.device, x));
 }
@@ -323,7 +324,7 @@ export function committedBefore(p: Project): Project | undefined {
  * name goes along with it. `before` is what was on screen until then, which knows more than the commit.
  */
 export function openedPaths(p: Project, ...before: Project[]): Project {
-  if (![...p.mappings, ...(p.signalBindings ?? [])].some(isOpen)) return p;
+  if (![...signalVariables(p), ...(p.signalBindings ?? [])].some(isOpen)) return p;
   const last = committedBefore(p);
   return fixPaths(p, ...before, ...(last ? [last] : []));
 }

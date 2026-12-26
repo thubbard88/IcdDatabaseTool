@@ -4,7 +4,6 @@ import { useReadOnly } from '../readOnly/Editing';
 import type { Cell } from '../../lib/bindings/cells';
 import type { Column } from '../../lib/bindings/columns';
 import { isDiscrete, isNoPath, pathRowText, rowText, subjectOf, type GridRow, type PathRow } from '../../lib/bindings/rows';
-import { noDiscretes } from '../../lib/bindings/data';
 import { HINTS } from '../../lib/hints';
 import { Go } from '../../lib/router';
 import { Hint } from '../Hint';
@@ -94,7 +93,7 @@ export function BindingsGrid({ device, rows, grouped, columns, cellOf, marks, op
     el.focus();
     el.scrollIntoView?.({ block: 'nearest' });
   });
-  const edit = (row: GridRow, col: string, seed?: string) => (isDiscrete(row) && noDiscretes(columns.find((c) => c.key === col)!.target) ? undefined : isNoPath(row) ? onNoPath(row as PathRow) : setEditing({ row: row.key, col, ...(seed === undefined ? {} : { seed }) }));
+  const edit = (row: GridRow, col: string, seed?: string) => (isNoPath(row) ? onNoPath(row as PathRow) : setEditing({ row: row.key, col, ...(seed === undefined ? {} : { seed }) }));
 
   const onKeyDown = (e: KeyboardEvent<HTMLTableElement>) => {
     const from = (e.target as HTMLElement).closest<HTMLTableCellElement>('tbody [data-col]');
@@ -139,7 +138,7 @@ export function BindingsGrid({ device, rows, grouped, columns, cellOf, marks, op
     const column = columns.find((x) => x.key === from.dataset.col);
     return r < 0 || !column ? undefined : { r, column, from };
   };
-  const nameless = (row: GridRow, column: Column) => !cellOf(row, column).path && !isNoPath(row) && !(isDiscrete(row) && noDiscretes(column.target));
+  const nameless = (row: GridRow, column: Column) => !cellOf(row, column).path && !isNoPath(row);
   // Tab goes down the column to the next cell that has no name, also out of the box of a cell. With none left it goes on as usual.
   const onTab = (e: KeyboardEvent<HTMLTableElement>) => {
     const at = e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey ? cellAt(e) : undefined;

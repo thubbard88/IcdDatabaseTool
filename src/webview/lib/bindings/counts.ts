@@ -4,9 +4,9 @@ import { plural } from '../routing';
 import { readerOf, rowsOfLru, type Cell } from './cells';
 import { columnOfTarget, type Column } from './columns';
 import { runsAs } from './configurations';
-import { allTargets, noDiscretes } from './data';
+import { allTargets } from './data';
 import { idOf } from './resolve/values';
-import { isDiscrete, isNoPath, type GridRow } from './rows';
+import { isNoPath, type GridRow } from './rows';
 
 /**
  * The only place that counts which variables a software endpoint has, and which are open. The page of an LRU, the page of
@@ -73,7 +73,7 @@ export function countUnits(p: Project, column: Column, units: readonly GridRow[]
   const counts = !t.retired && t.kind !== 'observer';
   const out = { total: 0, filled: 0, open: 0, openPaths: 0, variables: 0 };
   for (const rows of units) {
-    if (isNoPath(rows[0]) || (isDiscrete(rows[0]) && noDiscretes(column.target))) continue;
+    if (isNoPath(rows[0])) continue;
     const cells = rows.map((row) => cellOf(row, column));
     const open = counts ? cells.filter((x) => x.state === 'needed').length : 0;
     out.total += 1;
@@ -95,7 +95,6 @@ function countLru(p: Project, column: Column, d: Device, configurationId?: strin
   };
   const units = new Map<string, GridRow[]>();
   for (const row of rowsOfLru(p, d.id)) {
-    if (isDiscrete(row) && noDiscretes(target)) continue;
     if (isNoPath(row)) { out.noPath += 1; continue; }
     const key = row.role === 'Sends' ? row.value : row.key;
     const own = units.get(key);

@@ -45,7 +45,6 @@ export const LEADS: Record<Code, Where> = {
   'tap-not-shown': 'routing',
   'channel-twice': 'cell',
   'faster-than-source': 'cell',
-  'discrete-not-stored': 'cell',
   'discrete-not-wired': 'routing', // Under Discretes
 };
 

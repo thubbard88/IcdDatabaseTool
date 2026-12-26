@@ -62,11 +62,11 @@ A field without `variable` has nothing that fills it. `writes` is empty at real 
 
 A discrete is one wire between two LRUs, not a signal: it has no frame, type or unit, and is not in `variables`, `frames`, `deliveries` or `observations`. Where an entry has something in `variables` or `observed`, `formatVersion` is 3, so that a reader that does not know `discretes` refuses the plan instead of leaving them out without a word.
 
-Each entry has the `discrete`, its link (`bus`), who sets it (`from`) and who reads it (`to`), `activeState` and `unpoweredSource` of the wire, and `external` and `physical` as a delivery has them. In `variables` is what the adapter reads from the software that sets it (`access` is `read`) and writes into the software that reads it (`write`); the `id` is that of the signal binding. A value is true or false and passes unchanged.
+Each entry has the `discrete`, its link (`bus`), who sets it (`from`) and who reads it (`to`), `activeState` and `unpoweredSource` of the wire, and `external` and `physical` as a delivery has them. In `variables` is what the adapter reads from the software that sets it (`access` is `read`) and writes into the software that reads it (`write`); the `id` is that of the signal binding, or, for flight software and the simulation, made of the endpoint, the LRU and the discrete. A value is true or false and passes unchanged.
 
-`complete` is `false` where an end is off, not wired, or software without a variable. `unnamed` lists those ends: `not-entered`, or `not-stored` for flight software and the simulation, of which no variable of a discrete can be stored yet. `observed` is what the recorders take, as [observations](#observations) have it, with `reads` the `id` of the variable for the point `variable`.
+`complete` is `false` where an end is off, not wired, or software without a variable. `unnamed` lists those ends, with the reason `not-entered`. Plans of earlier versions can have `not-stored` there for flight software and the simulation, whose names of a discrete could not be stored then. `observed` is what the recorders take, as [observations](#observations) have it, with `reads` the `id` of the variable for the point `variable`.
 
-A discrete that is not complete is a warning (`unbound`, `discrete-not-stored`, `discrete-not-wired`, `source-off`), and does not make the plan not ready.
+A discrete that is not complete is a warning (`unbound`, `discrete-not-wired`, `source-off`), and does not make the plan not ready.
 
 ### Analog channels
 

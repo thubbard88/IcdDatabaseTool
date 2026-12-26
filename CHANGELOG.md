@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A discrete has a flight software variable, at the LRU that sets it and at the one that reads it.** Enter it on **Signal bindings**, on the page of the LRU or on the page of the endpoint, also for Simulation. It is part of the ICD and waits for a commit. The first one asks before it is saved, as versions up to 0.0.30 no longer open that project afterwards; every other project stays as it is. In a governed project the administrator first runs the script of `icd-workbench govern update` (#338).
 - **Names of variables are entered faster in a large project**, and nothing typed is lost: **Fill many** asks before names that were typed or pasted go, and its preview fits a narrow window. Beside the software variables of an LRU each count is said once, and **Signal bindings** also says how many signals are left to name where one is sent on several paths (#373).
 - **One word: software endpoint.** Screens, findings, messages and docs no longer say "target" for Flight software, a SIL, a HIL rig or a recorder. Files, their column names and command options are as before.
 - **Compare software endpoints side by side, and choose among many.** On the page of an LRU, **Choose endpoints** is a menu with a search that says for each endpoint how much of the LRU it names and where it runs it. Up to four stand side by side, each with its count at the head of its column, and the choice is kept when the project is opened again (#373).

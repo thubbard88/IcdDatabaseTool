@@ -2,11 +2,12 @@ import type { Project, SignalBinding, SoftwareMapping } from '../../model/types'
 import { deviceById, messageById } from '../lookup';
 import { list, publishersOf } from '../routing';
 import { allTargets, BUILT_IN_TARGETS } from './data';
-import { addBinding, moveBindings, removeBindings, swapBindings, type Many } from './edit';
+import { addBinding, changeBinding, moveBindings, removeBindings, swapBindings, type Many } from './edit';
 import { portWithId } from './fixPaths';
 import { matchAt, occupantOf } from './follow';
 import { pathKey, placeRecords, type SignalPath } from './paths';
 import { isBinding, targetOf, type Name, type Waiting } from './waiting';
+import { signalVariables, variablesOfDiscrete } from '../discreteVariables';
 
 /**
  * Moving, assigning and removing names, whether of flight software or of another target. Each is one ordinary edit of the
@@ -45,7 +46,7 @@ export function moveNames(p: Project, all: Move[]): Many {
   const { project: ready, moves } = withPorts(p, all);
   const made = moveBindings(ready, moves.flatMap(({ name, to }) => (isBinding(name) ? [{ id: name.id, to: { ...to, ...(to.unassigned ? { unassigned: true as const } : { unassigned: undefined }) } }] : [])));
   let { done, refused } = made;
-  const on = placeRecords(ready, ready.mappings).on;
+  const on = placeRecords(ready, signalVariables(ready)).on;
   const [next, taken] = [new Map<Name, SoftwareMapping>(), new Set<string>()];
   const there = new Set<Name>(p.mappings);
   for (const { name, to } of moves) {
@@ -63,6 +64,17 @@ export function moveNames(p: Project, all: Move[]): Many {
   return { project: done ? project : p, done, ...(refused ? { refused } : {}) };
 }
 
+/** A name of a discrete to another discrete of its LRU. A variable takes its simulation name along. */
+export function moveToDiscrete(p: Project, name: Name, discreteId: string): Many {
+  if (isBinding(name)) {
+    const made = changeBinding(p, name.id, { discreteId });
+    return made.refused === undefined ? { project: made.project, done: 1 } : { project: p, done: 0, refused: made.refused };
+  }
+  if (!p.mappings.includes(name)) return { project: p, done: 0, refused: 'That variable is not there any more.' };
+  if (variablesOfDiscrete(p, name.device, discreteId).length) return { project: p, done: 0, refused: TAKEN };
+  return { project: { ...p, mappings: p.mappings.map((m) => (m === name ? { ...m, discreteId } : m)) }, done: 1 };
+}
+
 export function removeNames(p: Project, names: Name[]): Many {
   const made = removeBindings(p, names.flatMap((x) => (isBinding(x) ? [x.id] : [])));
   const gone = new Set<Name>(names.filter((x) => !isBinding(x)));
@@ -77,7 +89,7 @@ export function swapNames(p: Project, a: Name, b: Name): Many {
   if (isBinding(a) || isBinding(b)) return { project: p, done: 0, refused: 'The two names are of different endpoints.' };
   const place = (m: SoftwareMapping): To => ({ ...m, device: deviceById(p, m.device)?.uid ?? m.device });
   // One that says no path gets the one that it is on.
-  const on = [...placeRecords(p, p.mappings).on].find(([, all]) => all.includes(b))?.[0];
+  const on = [...placeRecords(p, signalVariables(p)).on].find(([, all]) => all.includes(b))?.[0];
   const path = on === undefined ? undefined : JSON.parse(on) as string[];
   const { project, moves: [to] } = withPorts(p, [{ to: path ? { device: path[0], signalId: path[1], ...(path[2] ? { subscriptionId: path[2] } : {}), frameId: path[3], ...(path[4] ? { port: path[4] } : {}) } : place(b) }]);
   return { project: { ...project, mappings: project.mappings.map((m) => (m === a ? at(p, a, to.to) : m === b ? at(p, b, place(a)) : m)) }, done: 2 };

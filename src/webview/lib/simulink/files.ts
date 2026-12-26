@@ -2,6 +2,7 @@ import type { Baseline, Project } from '../../model/types';
 import { GENERATOR } from '../baselines';
 import { leftOutText } from '../bindings/pathVariables';
 import { busIdent } from '../codegen';
+import { discreteVariables } from '../discreteVariables';
 import { frameAddress } from '../frames';
 import { messagesAt, rolesOf } from '../lookup';
 import { withBusTypes } from '../protocols';
@@ -115,6 +116,7 @@ function script(p: Project, file: Omit<SimulinkFile, 'make'>, included: Part[], 
     ...(inOwnUnit ? ['% A variable with a unit here is in that unit and not in the one of the ICD: convert it. All others are in the unit of icd.signals.'] : []),
     ...(byPath ? ['% A variable with a frame here is only for the signal as it comes in that frame, at that port. One without is for the signal however it comes.'] : []),
     ...notMapped(p, included, lru).map((x) => remark(`% Not listed, ${{ none: 'no variable is stated for this path', aside: 'its path is gone', unassigned: 'not assigned to a path' }[x.why]}: ${x.device}, ${leftOutText(p, x)}`)),
+    ...discreteVariables(p).filter((m) => lru === m.device).map((m) => remark(`% Not listed, a discrete is on no bus: ${m.device}, ${m.variable || m.simulation} for ${p.discreteLinks.flatMap((l) => l.discretes).find((x) => x.id === m.discreteId)?.name ?? m.discreteId}`)),
     table('mappings', ['device', 'object', 'element', 'signal_id', ...(byPath ? ['frame', 'port'] : []), 'variable', 'type', ...(inOwnUnit ? ['unit'] : []), 'requirement', 'simulation'], named.map(({ part, device, element: e, signal, m, path }) =>
       [device, part.values!.name, e, signal.id, ...(byPath ? [path?.frameId ?? '', path?.port ?? ''] : []), m.variable, m.type, ...(inOwnUnit ? [ownUnit(signal, m) ?? ''] : []), m.requirement, m.simulation ?? ''].map(quoted))),
     '',

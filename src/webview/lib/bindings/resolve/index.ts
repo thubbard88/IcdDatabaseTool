@@ -16,6 +16,7 @@ import { carries, isTwice, liveAt, liveRoute, lruOfName, required } from './rout
 import { openText, setAside } from './setAside';
 import type { Diagnostic, Resolved, Variable } from './types';
 import { calledAt, pathCell, pathsAt, valuesOf, whereText, type Value } from './values';
+import { namesInDesign } from '../discretes';
 
 export type * from './types';
 export { RANGE_ROUNDING } from './convert';
@@ -50,6 +51,7 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
   const said = new Set<Loose>();
   const asides = { p, bindings: signalBindings, names, values, targets, said, add };
   const discreteBindings = ofDiscretes(data);
+  const inDesign = namesInDesign(p);
   const configuration = configurations.find((c) => c.id === configurationId);
   if (!configuration) {
     setAside({ ...asides, runs: () => undefined, recording: new Set() });
@@ -85,13 +87,14 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
       uses.push({ target, name: variable.path, access: variable.access, record: found.record, key: path.key, cell: pathCell(path), source, what: calledAt(p, v, path) });
     }
   }
-  const discretes = connectDiscretes({ p, bindings: discreteBindings, configuration, targets, lrus, software, uses, add });
+  const discretes = connectDiscretes({ p, bindings: [...discreteBindings, ...inDesign], configuration, targets, lrus, software, uses, add });
   collisions(uses, add);
   const plan = buildPlan(p, values, lrus, byPath, add);
   const observations = observe({ p, configuration, targets, values, bindings: listsOf(data).signalBindings, names, lrus, software, add });
   const recording = new Set(configuration.observers ?? []);
   setAside({ ...asides, runs: (lru) => software.get(lru)?.id, recording });
-  discretesAside({ p, bindings: discreteBindings, targets, recording, add });
+  // A name of the design is a matter of the design, unless it is the one that runs here.
+  discretesAside({ p, bindings: [...discreteBindings, ...inDesign.filter((b) => software.get(b.device)?.id === b.target)], targets, recording, add });
   const diagnostics = list();
   const failed = (observer: boolean) => diagnostics.some((d) => d.level === 'error' && !!d.observer === observer);
   return {

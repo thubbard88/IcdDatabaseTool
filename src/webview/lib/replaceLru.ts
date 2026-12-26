@@ -28,6 +28,7 @@ import { realizationText } from './sources';
 import { missingParts } from './targets';
 import { delayText, marginText } from './timing';
 import { keepRemoved, draftId, usedIds } from './usedIds';
+import { discreteEnds } from './bindings/discretes';
 
 /**
  * The draft behind Replace on a device: other hardware in the same place. Every
@@ -165,7 +166,7 @@ export function inventoryOf(p: Project, device: Device): Inventory {
   const mine = p.mappings.filter((m) => m.device === device.id);
   return {
     connections: connectionsOf(p, device), free: endpointsOf(p, device).filter((e) => !e.bus).map((e) => e.name), messages,
-    mappings: mine.map((m) => ({ signal: signalById(p, m.signalId)?.name ?? m.signalId, variable: m.variable, requirement: m.requirement, where: nameWhere(p, m) })),
+    mappings: mine.map((m) => ({ signal: (m.discreteId === undefined ? signalById(p, m.signalId) : discreteEnds(p).get(m.discreteId)?.discrete)?.name ?? m.signalId ?? m.discreteId, variable: m.variable, requirement: m.requirement ?? '', where: m.discreteId === undefined ? nameWhere(p, m) : undefined })),
     requirements: unique([...messages.flatMap((m) => m.message.requirements.map((r) => r.id)), ...mine.map((m) => m.requirement)].filter(Boolean)),
     discretes: p.discreteLinks.filter((l) => l.from === device.id || l.to === device.id).flatMap((l) => l.discretes.map((x) => `${x.name} on ${l.bus}`)),
     channels: analogItems(p).filter(({ channel: c }) => c.source.device === device.id || c.receivers.some((e) => e.device === device.id)).map((x) => `${x.signal?.name ?? x.channel.signalId} on ${x.realization.bus}`),

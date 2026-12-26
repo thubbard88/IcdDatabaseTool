@@ -12,6 +12,7 @@ import { placeRecords, type SignalPath } from './paths';
 import { idOf } from './resolve/values';
 import type { ValueRow } from './rows';
 import { mappingFor } from '../sources';
+import { signalVariables } from '../discreteVariables';
 
 /**
  * Copy from a like LRU (docs/design/signal-bindings.md, section 12): the bindings of one target, from an LRU of the same
@@ -152,7 +153,7 @@ export function copyPlan(p: Project, c: Column, { device, like, find, replace, o
     why: frameId === undefined ? `It is not assigned to a path at ${like}.` : `It is set aside at ${like}: its path is not there.`,
   });
   if (there && inDesign(c)) {
-    for (const { record: m } of placeRecords(p, p.mappings).off) {
+    for (const { record: m } of placeRecords(p, signalVariables(p)).off) {
       const name = m.device === like ? m[c.fields[0].key as MappingField] : undefined;
       if (name) offName(name, m.signalId, m.frameId);
     }

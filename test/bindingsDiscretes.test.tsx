@@ -6,10 +6,12 @@ import { SetAsideLine } from '../src/webview/components/bindings/SetAsideLine';
 import { bindingsToCsv, BINDING_HEADER, readCsv } from '../src/webview/lib/bindings/csv';
 import { bindingsOfDiscrete, discreteRows } from '../src/webview/lib/bindings/discretes';
 import { addBinding, addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
-import { bindingEffect, setAside } from '../src/webview/lib/bindings/follow';
+import { bindingEffect, setAside, variablesAside } from '../src/webview/lib/bindings/follow';
 import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
 import { resolve } from '../src/webview/lib/bindings/resolve';
 import { searchAll } from '../src/webview/lib/bindings/search';
+import { pendingChanges } from '../src/webview/lib/changes';
+import { withDiscreteName } from '../src/webview/lib/discreteVariables';
 import { nextDiscreteId } from '../src/webview/lib/discreteEdit';
 import { removeDiscrete } from '../src/webview/lib/discreteEdit';
 import { simulationFiles } from '../src/webview/lib/simulation/files';
@@ -92,32 +94,37 @@ describe('the grid and the inspector', () => {
     expect(now.signalBindings ?? []).toEqual([]);
   });
 
-  it('say in the flight software cell why nothing can be entered, and do not count it as unbound', () => {
+  it('take a name for flight software and the simulation, in one record of the ICD, which Undo takes back', () => {
     const { p } = bench();
     setup(p);
-    const at = cell('Flight software');
-    expect(at.textContent).toContain('cannot be stored yet');
-    fireEvent.keyDown(at, { key: 'Enter' });
-    fireEvent.click(at);
-    expect(within(at as HTMLElement).queryByRole('textbox')).toBeNull();
-    expect(screen.getByText('A flight software variable of a discrete cannot be stored yet.')).toBeTruthy();
-    const without = document.querySelector('[data-head="fsw"] .bd-count')?.textContent;
-    cleanup();
-    setup({ ...p, discreteLinks: [] });
-    expect(document.querySelector('[data-head="fsw"] .bd-count')?.textContent).toBe(without);
+    const open = () => document.querySelector('[data-head="fsw"] .bd-count')?.textContent;
+    const before = open();
+    enter(cell('Flight software'), 'dout.healthy');
+    expect(now.mappings.filter((m) => m.discreteId)).toEqual([{ device: 'FCC-A', discreteId: HEALTHY, variable: 'dout.healthy' }]);
+    expect(cell('Flight software').textContent).toContain('dout.healthy');
+    expect(open()).not.toBe(before);
+    expect(document.body.textContent).not.toContain('cannot be stored');
+    expect(pendingChanges(now).length).toBe(pendingChanges(p).length + 1);
+    // Beside the ICD nothing changes.
+    expect(now.signalBindings).toEqual(p.signalBindings);
+    act(() => history.undo());
+    expect(now.mappings).toEqual(p.mappings);
+    const both = withDiscreteName(withDiscreteName(p, 'FCC-A', HEALTHY, { variable: 'a' }), 'FCC-A', HEALTHY, { simulation: 'Sim/a' });
+    expect(both.mappings.filter((m) => m.discreteId)).toEqual([{ device: 'FCC-A', discreteId: HEALTHY, variable: 'a', simulation: 'Sim/a' }]);
+    expect(withDiscreteName(withDiscreteName(both, 'FCC-A', HEALTHY, { variable: '' }), 'FCC-A', HEALTHY, { simulation: '' }).mappings).toEqual(p.mappings);
   });
 
   it('refuse a type, a unit and a name in a target of the design', () => {
     const { p, hil } = bench();
     const no = (target: string, more: Partial<SignalBinding> = {}) => addBinding(p, { target, device: FCCA, discreteId: HEALTHY, path: 'x', ...more } as Omit<SignalBinding, 'id'>).refused;
-    expect(no(FSW)).toBe('A flight software variable of a discrete cannot be stored yet.');
-    expect(no(SIM)).toBe('A simulation signal of a discrete cannot be stored yet.');
+    expect(no(FSW)).toMatch(/part of the design/);
+    expect(no(SIM)).toMatch(/part of the design/);
     expect(no(hil, { type: 'boolean' })).toMatch(/no type, unit or requirement/);
   });
 });
 
 describe('readiness and checks', () => {
-  it('are not stopped by a flight software end, which is said and not complete', () => {
+  it('ask for the name of a flight software end, and are complete with both', () => {
     const { p, cfg } = bench();
     const q = { ...p, configurations: p.configurations!.map((c) => ({ ...c, lrus: { [FCCA]: FSW, [FCCB]: c.lrus[FCCB] }, observers: [] })) };
     const bare = found({ ...q, discreteLinks: [] }, cfg);
@@ -125,10 +132,14 @@ describe('readiness and checks', () => {
     expect(r.ready).toBe(bare.ready);
     const [x] = r.discretes;
     expect(x.complete).toBe(false);
-    expect(x.unnamed).toContainEqual({ lru: FCCA, target: FSW, reason: 'not-stored' });
+    expect(x.unnamed).toContainEqual({ lru: FCCA, target: FSW, reason: 'not-entered' });
     const mine = r.diagnostics.filter((d) => d.discrete === HEALTHY && d.lru === FCCA);
-    expect(mine.map((d) => [d.code, d.level])).toEqual([['discrete-not-stored', 'warning']]);
-    expect(mine[0].message).toContain('cannot be stored yet.');
+    expect(mine.map((d) => [d.code, d.level])).toEqual([['unbound', 'warning']]);
+    const all = { ...q, configurations: q.configurations.map((c) => ({ ...c, lrus: { [FCCA]: FSW, [FCCB]: FSW } })) };
+    const done = withDiscreteName(withDiscreteName(all, 'FCC-A', HEALTHY, { variable: 'dout.healthy' }), 'FCC-B', HEALTHY, { variable: 'din.healthy' });
+    expect(found(done, cfg).discretes[0]).toMatchObject({ complete: true, variables: [{ lru: FCCA, target: FSW, access: 'read', path: 'dout.healthy' }, { lru: FCCB, target: FSW, access: 'write', path: 'din.healthy' }] });
+    // A plan of a release has the names of that release.
+    expect(resolve(all, done, cfg).discretes[0].complete).toBe(false);
   });
 
   it('warn of an end without a name, and of two bindings and one name written twice', () => {
@@ -216,13 +227,23 @@ describe('CSV and search', () => {
     expect(fresh.changes).toHaveLength(1);
   });
 
-  it('says why, when a file gives a flight software variable of a discrete', () => {
+  it('takes a flight software variable of a discrete from a file, and gives it out', () => {
     const { p } = named();
     const file = toCsv([BINDING_HEADER, ['FCC-A', HEALTHY, '', '', '', '', '', 'fsw', 'value', 'healthy', '', '', '', '']]);
     const made = readCsv(p, 'FCC-A', file);
-    expect(made.refused).toEqual([{ row: 2, why: 'A flight software variable of a discrete cannot be stored yet.' }]);
-    expect(made.project).toBe(p);
-    expect(readCsv(p, 'FCC-A', `signal_id,variable\n${HEALTHY},healthy\n`).refused[0].why).toContain('cannot be stored yet');
+    expect(made.refused).toEqual([]);
+    expect(made.project.mappings.filter((m) => m.discreteId)).toEqual([{ device: 'FCC-A', discreteId: HEALTHY, variable: 'healthy' }]);
+    expect(readCsv(made.project, 'FCC-A', bindingsToCsv(made.project, 'FCC-A'))).toMatchObject({ changes: [], refused: [] });
+    expect(readCsv(p, 'FCC-A', bindingsToCsv(made.project, 'FCC-A')).project.mappings).toEqual(made.project.mappings);
+    const old = readCsv(p, 'FCC-A', `signal_id,variable\n${HEALTHY},healthy\n`);
+    expect([old.refused, old.project.mappings]).toEqual([[], made.project.mappings]);
+    const typed = toCsv([BINDING_HEADER, ['FCC-A', HEALTHY, '', '', '', '', '', 'fsw', 'value', 'healthy', 'float32', '', '', '']]);
+    expect(readCsv(p, 'FCC-A', typed).refused[0].why).toBe('A discrete has no type.');
+  });
+
+  it('finds a flight software variable of a discrete', () => {
+    const p = withDiscreteName(bench().p, 'FCC-A', HEALTHY, { variable: 'dout.healthy' });
+    expect(searchAll(p, 'dout.healthy')).toHaveLength(1);
   });
 
   it('finds a discrete by its name and by what a target calls it', () => {
@@ -245,6 +266,26 @@ describe('a name without a discrete', () => {
     expect(bindingEffect(p, q).join(' ')).toContain('set aside');
     const r = found({ ...q, records: recordsBehind(q) }, cfg);
     expect(r.diagnostics.filter((d) => d.code === 'set-aside').map((d) => d.reason)).toEqual(Array(many).fill(reason));
+  });
+
+  it('is set aside and kept as well when it is a flight software variable, moves, and comes back', () => {
+    const p = withDiscreteName(bench().p, 'FCC-A', HEALTHY, { variable: 'dout.healthy' });
+    for (const [change, reason] of [[deleted, 'discrete-gone'], [rewired, 'discrete-rewired']] as const) {
+      const q = change(p);
+      expect(q.mappings).toEqual(p.mappings);
+      // Rewired, FCC-A still sets it: only the name at the other end is set aside.
+      expect(variablesAside(q).map((x) => x.reason)).toEqual(reason === 'discrete-gone' ? [reason] : []);
+    }
+    const other = withDiscreteName(p, 'FCC-B', HEALTHY, { variable: 'din.healthy' });
+    expect(variablesAside(rewired(other)).map((x) => [x.binding.variable, x.reason])).toEqual([['din.healthy', 'discrete-rewired']]);
+    expect(variablesAside(other)).toEqual([]);
+    const renamed = { ...p, discreteLinks: p.discreteLinks.map((l) => ({ ...l, discretes: l.discretes.map((d) => (d.id === HEALTHY ? { ...d, name: '[Other]' } : d)) })) };
+    expect(variablesAside(renamed)).toEqual([]);
+    setup(deleted(p));
+    const list = screen.getByRole('region', { name: 'Set aside' });
+    fireEvent.change(within(list).getByLabelText(/^Move to: FCC-A /), { target: { value: CONTROL } });
+    fireEvent.click(within(list).getByRole('button', { name: 'Move' }));
+    expect(now.mappings.filter((m) => m.discreteId)).toEqual([{ device: 'FCC-A', discreteId: CONTROL, variable: 'dout.healthy' }]);
   });
 
   it('is listed, can be moved to another discrete, and comes back with it', () => {

@@ -4,6 +4,7 @@ import { GENERATOR } from '../baselines';
 import { leftOutOf, leftOutText, variablesAt } from '../bindings/pathVariables';
 import { busBounds, type BusBound } from '../busBound';
 import { connectionsOf } from '../connections';
+import { variablesOfDiscrete } from '../discreteVariables';
 import { frameAddress, frameName, frameProblem, frameSignals, parseAddress } from '../frames';
 import { delayFaults, isPositive } from '../inputFaults';
 import type { DefinitionRevision, InterfaceRevision, Records } from '../instances/types';
@@ -254,7 +255,10 @@ function subscriptionsTo(c: Context, s: Scope, m: Message): SubscriptionEntry[] 
 /** What the ICD has and the file has no place for. */
 function leftOut({ p, gaps }: Context, s: Scope): void {
   const ends = (l: Project['discreteLinks'][number]) => !s.lru || l.from === s.lru.id || l.to === s.lru.id;
-  for (const l of p.discreteLinks.filter(ends)) for (const x of l.discretes) gaps.open('discrete', 'discrete', x.id, `${x.name}, ${l.from} to ${l.to}.`);
+  for (const l of p.discreteLinks.filter(ends)) for (const x of l.discretes) {
+    const named = [l.from, l.to].filter((d) => !s.lru || d === s.lru.id).flatMap((d) => variablesOfDiscrete(p, d, x.id).map((m) => `${m.variable || m.simulation} on ${d}`));
+    gaps.open('discrete', 'discrete', x.id, `${x.name}, ${l.from} to ${l.to}.${named.length ? ` Its software variables are left out too: ${named.join(', ')}.` : ''}`);
+  }
   for (const x of leftOutOf(p)) {
     const d = s.devices.find((y) => y.id === x.device);
     // Of the other end in a file for one LRU, only what is about the messages in it.
