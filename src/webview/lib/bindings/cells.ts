@@ -2,13 +2,15 @@ import type { Project } from '../../model/types';
 import { openVariables, type OpenVariable } from '../sources';
 import { valueOf } from './bound';
 import { noDiscretes } from './data';
+import { discreteRows } from './discretes';
 import type { Column } from './columns';
 import { noteOf, RANK } from './findings';
 import { placesOf } from './places';
 import type { Diagnostic, Level, Resolved } from './resolve';
 import { convert } from './resolve/convert';
 import { keyOf } from './resolve/values';
-import { isDiscrete, isNoPath, type AnyRow, type DiscreteRow, type ValueRow } from './rows';
+import { resolvedFor } from './resolved';
+import { isDiscrete, isNoPath, pathRows, type AnyRow, type DiscreteRow, type GridRow, type ValueRow } from './rows';
 
 /** The five states of a cell (section 11). Each is shown by an icon and words, never by colour alone. */
 export type CellState = 'bound' | 'needed' | 'problem' | 'unchecked' | 'unneeded';
@@ -118,4 +120,24 @@ export function cellsOf(p: Project, device: string, rows: AnyRow[], columns: Col
       return { state: worst.level === 'not-checked' ? 'unchecked' : 'problem', path, note: noteOf(worst.code, !!bound?.bound.type?.trim()), say: worst.say };
     })];
   }));
+}
+
+/** Every row of one LRU, by name: its paths, and its discretes after them. */
+export const rowsOfLru = (p: Project, device: string): GridRow[] => [...pathRows(p, device), ...discreteRows(p, device)];
+
+/**
+ * The cells of any LRU, by row and column, for a page that shows several of them. Those of an LRU are worked out when the
+ * first of them is asked for. What a newer version made is not looked at with a configuration.
+ */
+export function cellReader(p: Project, columns: Column[], configurationId?: string): (row: GridRow, column: Column) => Cell {
+  const resolved = configurationId !== undefined && p.integrationNewer === undefined && p.configurations?.some((c) => c.id === configurationId) ? resolvedFor(p, configurationId) : undefined;
+  const byLru = new Map<string, Map<string, Cell[]>>();
+  return (row, column) => {
+    let own = byLru.get(row.device);
+    if (!own) {
+      const lru = p.devices.find((d) => d.id === row.device);
+      byLru.set(row.device, (own = cellsOf(p, row.device, rowsOfLru(p, row.device), columns, resolved && runOf(resolved, lru?.uid ?? row.device))));
+    }
+    return own.get(row.key)![columns.findIndex((c) => c.key === column.key)];
+  };
 }
