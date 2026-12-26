@@ -1,7 +1,7 @@
-import { recordsBehind } from '../../../../storage/records';
 import type { Project, Target } from '../../../model/types';
 import { withBusTypes } from '../../protocols';
 import { allTargets, listsOf, ofDiscretes, ofSignals, type Integration } from '../data';
+import { designAlone } from '../designAlone';
 import { lastName } from '../follow';
 import type { SignalPath } from '../paths';
 import { findBinding, namesIn, type Found, type Loose, type Names } from './bind';
@@ -27,7 +27,7 @@ export { RANGE_ROUNDING } from './convert';
  * The files beside this one are the steps of that section.
  */
 export function resolve(design: Project, data: Integration, configurationId: string): Resolved {
-  const p = design.records ? design : { ...design, records: recordsBehind(design) };
+  const p = designAlone(design);
   const found = withBusTypes(p.busTypes, () => resolved(p, data, configurationId));
   return { ...found, diagnostics: found.diagnostics.map((d) => byName(p, d)) };
 }

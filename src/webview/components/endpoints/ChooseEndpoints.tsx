@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { Column } from '../../lib/bindings/columns';
-import { endpointCounts } from '../../lib/bindings/counts';
+import { endpointCountAt } from '../../lib/bindings/counts';
 import { allTargets } from '../../lib/bindings/data';
 import { SIDE_BY_SIDE, whereRuns } from '../../lib/bindings/shown';
 import { Go } from '../../lib/router';
@@ -64,7 +64,7 @@ export function ChooseEndpoints({ device, all, shown, onShown, onAdd }: {
           <p className="muted" role="status">{shown.length} of {all.length} shown at {device}. {full ? 'Four fit side by side: untick one to show another.' : 'Up to four fit side by side.'}{text && ` ${listed.length} found.`}</p>
           <ul>
             {listed.map((c, i) => {
-              const n = endpointCounts(p, c.target, configuration?.id).lrus.get(lru);
+              const n = endpointCountAt(p, c.target, lru, configuration?.id);
               const on = shown.includes(c);
               const named = `${id}-${i}`;
               const recorder = allTargets(p).find((t) => t.id === c.target)?.kind === 'observer';

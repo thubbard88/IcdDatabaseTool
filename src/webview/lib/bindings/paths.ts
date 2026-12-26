@@ -1,4 +1,3 @@
-import { recordsBehind } from '../../../storage/records';
 import type { Device, Message, Project, Realization } from '../../model/types';
 import { pathsTo, sendsBy, sentBy, takesBy } from '../connections';
 import { devicesWith, messagesAt, realizationsOf, roleOf } from '../lookup';
@@ -6,6 +5,7 @@ import { once } from '../once';
 import { endpointsOf, portLabel, receives, sends, wiringFaults, type Endpoint } from '../ports';
 import { withBusTypes } from '../protocols';
 import { subscriptionOf, takesOpen } from '../sources';
+import { designAlone } from './designAlone';
 import { carriersOf, portId } from './resolve/routes';
 import { idOf, keyOf, valuesOfDevice, type Value } from './resolve/values';
 
@@ -78,7 +78,7 @@ function pathsOf(p: Project, v: { lru: string; device: Device; signalId: string;
 }
 
 /** As the resolver reads a design: with its records, which say by which subscription a value is received. */
-const read = once((p: Project): { p: Project } => ({ p: p.records ? p : { ...p, records: recordsBehind(p) } }));
+const read = (p: Project): { p: Project } => ({ p: designAlone(p) });
 
 /** By permanent ID and by name: a binding says the one, a flight software variable in memory the other. */
 const devices = once((p: Project) => {
@@ -285,7 +285,7 @@ export interface Placed<R extends NameRecord> {
 const placedIn = once((_p: Project) => new WeakMap<readonly NameRecord[], Placed<NameRecord>>());
 /** Each record of a list, such as the variables or the bindings of the project, at its path. Worked out once for each of both. */
 export function placeRecords<R extends NameRecord>(p: Project, records: readonly R[]): Placed<R> {
-  const all = placedIn(p);
+  const all = placedIn(designAlone(p));
   let own = all.get(records) as Placed<R> | undefined;
   if (!own) {
     own = { on: new Map(), off: [] };

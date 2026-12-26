@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { columnsOf } from '../../lib/bindings/columns';
 import { standingAt } from '../../lib/bindings/configurations';
-import { countText, endpointCounts } from '../../lib/bindings/counts';
+import { countText, endpointCountAt } from '../../lib/bindings/counts';
 import { Go } from '../../lib/router';
 import type { Project } from '../../model/types';
 
@@ -9,7 +9,7 @@ import type { Project } from '../../model/types';
 export function endpointStatus(p: Project, device: string, configurationId?: string): [string, ReactNode][] {
   const lru = p.devices.find((d) => d.id === device)?.uid ?? device;
   return columnsOf(p).filter((c) => c.shown(p)).map((c): [string, ReactNode] => {
-    const own = endpointCounts(p, c.target, configurationId).lrus.get(lru)!;
+    const own = endpointCountAt(p, c.target, lru, configurationId)!;
     const at = standingAt(p, c.target, lru);
     if (!own.variables && (at === 'hardware' || at === 'off')) return [c.name, <span className="muted">{at === 'off' ? 'Off here' : 'Hardware here'}</span>];
     if (!own.total) return [c.name, <span className="muted">Nothing to name</span>];

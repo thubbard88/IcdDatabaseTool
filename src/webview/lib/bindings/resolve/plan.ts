@@ -4,6 +4,7 @@ import { connectionsOf, sentBy, type Path } from '../../connections';
 import { encodingsOf } from '../../simulation/encodings';
 import { gapText } from '../../simulation/gaps';
 import { busByName, signalById } from '../../lookup';
+import { once } from '../../once';
 import { pathKey } from '../paths';
 import { compare, sortedBy, type Add } from './diagnostics';
 import { busId, carriersOf, liveRoute, lruOfName, portsOf } from './routes';
@@ -105,9 +106,11 @@ function analogOf(c: AnalogChannel | undefined): Analog {
   return { channel: true, quantity: c.quantity, ...(s ? { scaling: { engLow: s.engLow, engHigh: s.engHigh, elecLow: s.elecLow, elecHigh: s.elecHigh } } : {}) };
 }
 
+/** Of each bus, by name. Naming a variable changes no design, so these stay from one name to the next. */
+const encodings = once((_: Project) => new Map<string, ReturnType<typeof encodingsOf>>());
 /** A frame whose layout the file for simulation does not have, as that file says it: an adapter cannot know which bits to fill. */
 function notEncoded(p: Project, frames: Map<string, { bus: string; lru: string }>, add: Add): void {
-  const buses = new Map<string, ReturnType<typeof encodingsOf>>();
+  const buses = encodings(p);
   for (const [frame, { bus, lru }] of frames) {
     const own = busByName(p, bus);
     if (!own) continue;

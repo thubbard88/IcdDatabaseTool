@@ -34,8 +34,8 @@ export interface Analysis {
   retry: () => void;
 }
 
-/** Records from which a project counts as large. By size and not by time, so that a project always behaves the same. */
-const LARGE = 1000;
+/** Records from which a project counts as large: an aircraft of 60 LRUs has some 700, and the checks of it take longer than an edit may. By size and not by time, so that a project always behaves the same. */
+const LARGE = 500;
 export const isLarge = (p: Project) => p.signals.length + p.messages.length + p.realizations.length >= LARGE;
 /** How long nothing may change before the work starts, in milliseconds. */
 export const QUIET_MS = 300;

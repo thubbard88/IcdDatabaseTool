@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { FLIGHT_SOFTWARE, type Column } from '../../lib/bindings/columns';
 import { choiceName, runsAs } from '../../lib/bindings/configurations';
-import { countText, endpointCounts, haveText, openInConfiguration, type EndpointCount } from '../../lib/bindings/counts';
+import { countText, endpointCountAt, haveText, openInConfiguration, type EndpointCount } from '../../lib/bindings/counts';
 import { allTargets } from '../../lib/bindings/data';
 import { hasPath, missingSays, tableGroups, type TableRow } from '../../lib/bindings/table';
 import { isBinding, targetOf, waitingNames } from '../../lib/bindings/waiting';
@@ -76,7 +76,7 @@ export function SoftwareVariables({ device }: { /** The LRU by name. */ device: 
 }
 
 const countAt = (p: Project, device: string, target: string, configurationId?: string): EndpointCount | undefined =>
-  endpointCounts(p, target, configurationId).lrus.get(p.devices.find((d) => d.id === device)?.uid ?? device);
+  endpointCountAt(p, target, p.devices.find((d) => d.id === device)?.uid ?? device, configurationId);
 const unitsOf = (c: EndpointCount, n: number) => plural(n, c.unit === 'signals' ? 'signal' : c.unit === 'paths' ? 'path' : 'name');
 
 /** Under the name of an endpoint at the head of its column: how far the LRU is, and whether it is run as it at all. */
@@ -123,7 +123,9 @@ function NamesApart({ device }: { device: string }) {
 }
 
 /** What the chosen configuration runs the LRU as, and what is open in it. */
-function InConfiguration({ project: p, device }: { project: Project; device: string }) {
+function InConfiguration({ project, device }: { project: Project; device: string }) {
+  // The number for the whole aircraft follows a moment after a name was entered, and does not hold up the next one.
+  const p = useDeferredValue(project);
   const [chosen, choose] = useConfiguration();
   const uid = p.devices.find((d) => d.id === device)?.uid ?? device;
   const link = <Go to="software" param={device}>Check connections and export the plan on Signal bindings</Go>;

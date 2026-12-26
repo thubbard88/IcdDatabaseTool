@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Device, Project } from '../../model/types';
 import { once } from '../once';
 import { plural } from '../routing';
 import { readerOf, rowsOfLru, type Cell } from './cells';
@@ -85,38 +85,62 @@ export function countUnits(p: Project, column: Column, units: readonly GridRow[]
   return out;
 }
 
+function countLru(p: Project, column: Column, d: Device, configurationId?: string): EndpointCount {
+  const { target } = column;
+  const cellOf = readerOf(p, column, configurationId);
+  const lru = idOf(d);
+  const out: EndpointCount = {
+    lru, name: d.id, unit: 'signals', total: 0, filled: 0, open: 0, sends: { total: 0, filled: 0, open: 0 }, receives: { total: 0, filled: 0, open: 0 },
+    openPaths: 0, variables: 0, noPath: 0, runs: runsOf(p, target, lru, configurationId),
+  };
+  const units = new Map<string, GridRow[]>();
+  for (const row of rowsOfLru(p, d.id)) {
+    if (isDiscrete(row) && noDiscretes(target)) continue;
+    if (isNoPath(row)) { out.noPath += 1; continue; }
+    const key = row.role === 'Sends' ? row.value : row.key;
+    const own = units.get(key);
+    if (own) own.push(row); else units.set(key, [row]);
+  }
+  const all = [...units.values()];
+  for (const [into, role] of [[out.sends, 'Sends'], [out.receives, 'Receives']] as const) {
+    const { openPaths, variables, ...own } = countUnits(p, column, all.filter(([x]) => x.role === role), cellOf);
+    Object.assign(into, own);
+    out.openPaths += openPaths;
+    out.variables += variables;
+  }
+  for (const k of ['total', 'filled', 'open'] as const) out[k] = out.sends[k] + out.receives[k];
+  out.unit = !out.receives.total ? 'signals' : out.sends.total ? 'both' : 'paths';
+  return out;
+}
+
+const keyFor = (...x: (string | undefined)[]) => JSON.stringify(x.map((y) => y ?? ''));
+const knownAt = once((_: Project) => new Map<string, EndpointCount>());
+/**
+ * The same for one LRU, by permanent ID, and nothing if either is not there. The page of an LRU asks for no more than
+ * itself, so that it is quick after each name also where there are many LRUs.
+ */
+export function endpointCountAt(p: Project, target: string, lru: string, configurationId?: string): EndpointCount | undefined {
+  const all = knownAt(p);
+  const key = keyFor(target, lru, configurationId);
+  let own = all.get(key);
+  if (!own) {
+    const column = columnOfTarget(p, target);
+    const d = p.devices.find((x) => idOf(x) === lru);
+    if (!column || !d) return undefined;
+    all.set(key, (own = countLru(p, column, d, configurationId)));
+  }
+  return own;
+}
+
 function count(p: Project, target: string, configurationId?: string): EndpointCounts {
   const lrus = new Map<string, EndpointCount>();
   const totals = { total: 0, filled: 0, open: 0, openPaths: 0, variables: 0, lrus: 0 };
-  const column = columnOfTarget(p, target);
-  if (!column) return { lrus, totals };
-  const cellOf = readerOf(p, column, configurationId);
+  if (!columnOfTarget(p, target)) return { lrus, totals };
   for (const d of p.devices) {
-    const lru = idOf(d);
-    const out: EndpointCount = {
-      lru, name: d.id, unit: 'signals', total: 0, filled: 0, open: 0, sends: { total: 0, filled: 0, open: 0 }, receives: { total: 0, filled: 0, open: 0 },
-      openPaths: 0, variables: 0, noPath: 0, runs: runsOf(p, target, lru, configurationId),
-    };
-    const units = new Map<string, GridRow[]>();
-    for (const row of rowsOfLru(p, d.id)) {
-      if (isDiscrete(row) && noDiscretes(target)) continue;
-      if (isNoPath(row)) { out.noPath += 1; continue; }
-      const key = row.role === 'Sends' ? row.value : row.key;
-      const own = units.get(key);
-      if (own) own.push(row); else units.set(key, [row]);
-    }
-    const all = [...units.values()];
-    for (const [into, role] of [[out.sends, 'Sends'], [out.receives, 'Receives']] as const) {
-      const { openPaths, variables, ...own } = countUnits(p, column, all.filter(([x]) => x.role === role), cellOf);
-      Object.assign(into, own);
-      out.openPaths += openPaths;
-      out.variables += variables;
-    }
-    for (const k of ['total', 'filled', 'open'] as const) out[k] = out.sends[k] + out.receives[k];
-    out.unit = !out.receives.total ? 'signals' : out.sends.total ? 'both' : 'paths';
+    const out = endpointCountAt(p, target, idOf(d), configurationId)!;
     for (const k of ['total', 'filled', 'open', 'openPaths', 'variables'] as const) totals[k] += out[k];
     if (out.variables) totals.lrus += 1;
-    lrus.set(lru, out);
+    lrus.set(out.lru, out);
   }
   return { lrus, totals };
 }
@@ -130,7 +154,7 @@ const known = once((_: Project) => new Map<string, EndpointCounts>());
  */
 export function endpointCounts(p: Project, target: string, configurationId?: string): EndpointCounts {
   const all = known(p);
-  const key = JSON.stringify([target, configurationId ?? '']);
+  const key = keyFor(target, configurationId);
   let own = all.get(key);
   if (!own) all.set(key, (own = count(p, target, configurationId)));
   return own;
