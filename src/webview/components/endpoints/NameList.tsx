@@ -39,7 +39,7 @@ export function NameList({ target: t }: { target: Target }) {
   };
   return (
     <Panel title="List of names">
-      <div className="stack ep-side">
+      <div className="stack ep-side ep-names">
         {list
           ? <p>{plural(list.symbols.length, 'name')} from <span className="mono">{list.file}</span>, read on {localDay(list.read)}.</p>
           : <p className="muted">No list, so names of {t.name} are not checked. A list is a CSV file with the columns name, type and access.</p>}

@@ -134,6 +134,8 @@
 .ep-hint { font-size: 12px; }
 /* The list of names of an endpoint, and the names of it that are close to one it does not have. */
 .ep-closest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-.ep-take { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.ep-take { display: inline-block; max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .ep-preview ul { margin: 0; padding-left: 20px; }
 .ep-preview td, .ep-closest .mono { overflow-wrap: anywhere; }
+.ep-names { min-width: 0; overflow-wrap: anywhere; }
+.ep-names th { overflow-wrap: normal; }
