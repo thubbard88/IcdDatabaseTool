@@ -44,7 +44,8 @@
 .topo-name.faint a { font-weight: 400; color: var(--muted) !important; text-decoration: none; }
 .topo-name.faint span { display: none; }
 .topo-name.ringed, .topo-row.ringed { outline: 2px solid var(--text); outline-offset: 2px; }
-.topo-head { position: absolute; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+.topo-head { position: absolute; display: flex; flex-direction: column; justify-content: flex-end; box-sizing: border-box; height: 24px; padding-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 12px; }
+.topo-head > div { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .topo-head a { color: inherit; }
 .topo-head.main { color: var(--text); font-size: 13px; }
 .topo-row { position: absolute; box-sizing: border-box; display: flex; align-items: baseline; gap: 8px; overflow: hidden; padding: 0 9px; border: 1px solid var(--edge); border-radius: 5px; background: var(--panel); color: var(--text); font-size: 14px; line-height: 24px; white-space: nowrap; }

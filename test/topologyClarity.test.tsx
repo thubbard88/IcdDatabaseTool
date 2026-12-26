@@ -33,3 +33,25 @@ describe('the rows of the two sides of the compact drawing', () => {
     expect(striped.length).toBeGreaterThan(0);
   });
 });
+
+describe('the compact drawing beside the Properties panel', () => {
+  const p = manyDevices(30, 17, 60);
+  const long = { ...p, devices: p.devices.map((d) => ({ ...d, title: 'Flight control computer number one' })) };
+  const at = (room: number) => laneDrawing(long, partOf(long, flowsOf(long), {}, new Set()), [], room);
+
+  it('keeps what each LRU is by setting the lines closer, and never wider than the room', () => {
+    const g = at(860);
+    expect(g.rows.every((r) => r.titled)).toBe(true);
+    expect(g.w).toBeLessThanOrEqual(860);
+  });
+
+  it('gives it up only where the closest lines leave no room for it', () => {
+    expect(at(500).rows.some((r) => r.titled)).toBe(false);
+  });
+
+  it('says a subsystem name in full, also to the mouse', () => {
+    const named = { ...long, subsystems: [{ id: 's', name: 'Flight management and autopilot' }], devices: long.devices.map((d) => ({ ...d, subsystemId: 's' })) };
+    open(named, 'topology', undefined, { show: 'drawing' });
+    expect(document.querySelector('.topo-head > div')!.getAttribute('title')).toBe('Flight management and autopilot');
+  });
+});

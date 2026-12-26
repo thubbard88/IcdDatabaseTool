@@ -99,7 +99,8 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
       {g.frames.map((f) => <div key={`${f.group} ${f.y} ${f.x}`} aria-hidden="true" className="topo-group" style={{ left: f.x, top: f.y, width: f.w, height: f.h }} />)}
       {g.heads.map((x) => (
         <div key={x.key} className={`topo-head${x.main ? ' main' : ''}`} style={{ left: x.x, top: x.y, width: x.w }}>
-          {x.subsystem !== undefined && (!x.main || near !== undefined) ? <Go to="topology" target={{ subsystem: x.subsystem || NO_SCOPE }} title={`Show ${x.name} and its neighbours`}>{x.name}</Go> : x.name}
+          {/* A name too long for one line takes two. */}
+          <div title={x.name}>{x.subsystem !== undefined && (!x.main || near !== undefined) ? <Go to="topology" target={{ subsystem: x.subsystem || NO_SCOPE }} title={`Show ${x.name} and its neighbours`}>{x.name}</Go> : x.name}</div>
         </div>
       ))}
       {g.rows.map((r) => (

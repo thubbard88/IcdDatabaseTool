@@ -291,8 +291,11 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
   const right = columns[1].length > 0;
   const sides = right ? 2 : 1;
   // The names always have room. What a box is comes second to the lines between them.
-  const free = Math.min(wanted + 20, 240, (width - 2 * PAD - count * GOOD_STEP) / sides - EDGE);
-  const titled = tall || free >= Math.min(wanted + 20, names + TITLE);
+  const freeAt = (apart: number) => Math.min(wanted + 20, 240, (width - 2 * PAD - count * apart) / sides - EDGE);
+  const useful = Math.min(wanted + 20, names + TITLE);
+  // With less room, as beside the Properties panel, the lines stand closer before a box loses what it is.
+  const free = freeAt(GOOD_STEP) >= useful || freeAt(LEAST_STEP) < useful ? freeAt(GOOD_STEP) : useful;
+  const titled = tall || free >= useful;
   const cardW = Math.max(names + 28, 110, titled ? free : 0);
 
   const between = width - 2 * PAD - sides * (cardW + EDGE);
