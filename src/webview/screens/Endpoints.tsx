@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import type { ScreenProps } from '../App';
 import { AddEndpoints } from '../components/endpoints/AddEndpoints';
 import { EndpointDetails } from '../components/endpoints/EndpointDetails';
@@ -48,7 +49,12 @@ function List() {
   const text = find.trim().toLowerCase();
   const rows = listed.filter((t) => !text || t.name!.toLowerCase().includes(text) || t.key!.toLowerCase().includes(text));
   const newer = p.integrationNewer !== undefined;
-  const move = (t: Target, by: -1 | 1) => update((x) => movedInList(x, t.id, by).project ?? x);
+  /** At an end of the list the button that was pressed goes off, and the other one of the row has the focus. */
+  const move = (e: MouseEvent<HTMLButtonElement>, t: Target, by: -1 | 1) => {
+    const button = e.currentTarget;
+    flushSync(() => update((x) => movedInList(x, t.id, by).project ?? x));
+    if (button.disabled) button.parentElement?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+  };
 
   return (
     <Page>
@@ -64,39 +70,39 @@ function List() {
         )}
       >
         {adding && <AddEndpoints onClose={() => setAdding(false)} />}
-        <div className="scroll-x" tabIndex={0} role="region" aria-label="List of endpoints">
-          <table className="t ep-list" aria-label="Software endpoints">
-            <thead>
-              <tr>{['Order', 'Endpoint', 'Key', 'How it runs', 'Variables', 'Still open', 'Runs in'].map((h) => <th key={h} scope="col">{h}</th>)}</tr>
+        <div className="ep-table scroll-x" tabIndex={0} role="region" aria-label="List of endpoints">
+          <table role="table" className="t ep-list" aria-label="Software endpoints">
+            <thead role="rowgroup">
+              <tr role="row">{['Order', 'Endpoint', 'Key', 'How it runs', 'Variables', 'Still open', 'Runs in'].map((h) => <th key={h} role="columnheader" scope="col">{h}</th>)}</tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {rows.map((t) => {
                 const at = listed.indexOf(t);
                 const { count, lrus, kept } = variablesShown(p, t.id);
                 const open = stillOpen(p, t);
                 const runs = runsIn(p, t.id);
                 return (
-                  <tr key={t.id} data-endpoint={t.id} className={t.retired ? 'retired' : undefined}>
-                    <td className="order">
+                  <tr role="row" key={t.id} data-endpoint={t.id} className={t.retired ? 'retired' : undefined}>
+                    <td role="cell" className="order">
                       <Editing>
-                        <button type="button" className="btn" aria-label={`Move ${t.name} earlier`} disabled={newer || at === 0} onClick={() => move(t, -1)}>↑</button>{' '}
-                        <button type="button" className="btn" aria-label={`Move ${t.name} later`} disabled={newer || at === listed.length - 1} onClick={() => move(t, 1)}>↓</button>
+                        <button type="button" className="btn" aria-label={`Move ${t.name} earlier`} disabled={newer || at === 0} onClick={(e) => move(e, t, -1)}>↑</button>{' '}
+                        <button type="button" className="btn" aria-label={`Move ${t.name} later`} disabled={newer || at === listed.length - 1} onClick={(e) => move(e, t, 1)}>↓</button>
                       </Editing>
                     </td>
-                    <th scope="row"><Go to="endpoints" param={t.id}>{t.name}</Go><div><span className="badge">{tagOf(t)}</span></div></th>
-                    <td className="mono">{t.key}</td>
-                    <td>{HOW[howOf(t)]}</td>
-                    <td>
-                      {t.retired && (count || kept) ? `${count || kept}, kept and hidden`
-                        : count ? `${count} at ${plural(lrus, 'LRU')}`
-                          : kept ? `${kept} without a path or set aside` : <span className="muted">None</span>}
+                    <th role="rowheader" scope="row"><Go to="endpoints" param={t.id}>{t.name}</Go><div><span className="badge">{tagOf(t)}</span></div></th>
+                    <td role="cell" data-label="Key" className="mono">{t.key}</td>
+                    <td role="cell" data-label="How it runs">{HOW[howOf(t)]}</td>
+                    <td role="cell" data-label="Variables">
+                      {t.retired && (count || kept) ? `${count + kept}, kept and hidden`
+                        : count || kept ? <>{count > 0 && <div>{count} at {plural(lrus, 'LRU')}</div>}{kept > 0 && <div className="muted">{kept} without a path or set aside</div>}</>
+                          : <span className="muted">None</span>}
                     </td>
-                    <td>
+                    <td role="cell" data-label="Still open">
                       {open
                         ? open.map((x, i) => <div key={i} className={x.open ? 'warn' : 'ok'}>{x.open ? x.open : 'None'}{x.in ? ` in ${x.in}` : ''}</div>)
                         : <span className="muted">Not counted</span>}
                     </td>
-                    <td>{runs.length ? runs.map((c) => c.name).join(', ') : <span className="muted">No configuration</span>}</td>
+                    <td role="cell" data-label="Runs in">{runs.length ? runs.map((c) => c.name).join(', ') : <span className="muted">No configuration</span>}</td>
                   </tr>
                 );
               })}

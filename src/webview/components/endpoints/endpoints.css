@@ -9,10 +9,23 @@
 .ep-own { align-items: flex-end; }
 .ep-own .field { flex: 1 1 240px; max-width: 360px; }
 .ep-add .ep-note { font-size: 12px; margin-top: 4px; max-width: 28em; }
-.ep-find { min-height: 32px; box-sizing: border-box; width: min(240px, 100%); }
+.ep-find { min-height: 32px; box-sizing: border-box; width: 240px; max-width: 100%; }
 .ep-list tr.retired td, .ep-list tr.retired th { color: var(--muted); }
 .ep-list .badge { margin-top: 4px; white-space: nowrap; }
 .ep-list .order { white-space: nowrap; }
+/* The list and the rows to add need about 900px as a table. With less, each endpoint is a block of named fields, so that none is out of sight. */
+.ep-table { container-type: inline-size; }
+@container (max-width: 899px) {
+  .ep-table :is(table, tbody) { display: block; }
+  .ep-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ep-table tbody tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 10px 12px; align-items: start; padding-block: 12px; border-bottom: 1px solid var(--line); }
+  .ep-table tbody tr:last-child { border-bottom: 0; }
+  .ep-table .t tbody :is(td, th) { padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .ep-table .t td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; font-family: var(--font); font-size: 12px; color: var(--muted); }
+  /* Room for the longest way to run. */
+  .ep-add .ep-table tbody tr { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+  .ep-table .t :is(input, select) { width: 100%; min-width: 0; }
+}
 .ep-fields .field { flex: 1 1 200px; max-width: 320px; min-width: 0; }
 .ep-fields input { width: 100%; min-height: 32px; box-sizing: border-box; }
 .ep-kicker { display: flex; gap: 8px; align-items: center; margin: 0; }

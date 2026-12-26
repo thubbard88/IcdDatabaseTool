@@ -403,7 +403,7 @@ It takes the place of **Software** in the group Software, under the old address,
 |---|---|
 | No LRU in the project | "Add an LRU first", with the link |
 | The LRU sends and receives nothing | "Nothing is routed to or from FCC-A", link to Routing |
-| Only the built-in targets | The grid as Software is today, and one line: "Add a target to name these signals in a simulation or on a bench" |
+| Only the built-in targets | The grid as Software is today, and one line: "Add an endpoint to name these signals in a simulation or on a bench" |
 | No configuration | Preview and result line say "Choose or make a configuration". Bindings can be edited |
 | A filter or search finds nothing | What was searched, and **Clear filters** |
 | A cell without a binding | **+ Bind** in a needed cell of the running target, a quiet dash elsewhere |
