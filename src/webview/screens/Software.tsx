@@ -8,7 +8,7 @@ import { useBindingEditing } from '../components/bindings/useBindingEditing';
 import { boxOf } from '../components/bindings/useDrafts';
 import { CheckList } from '../components/bindings/CheckList';
 import { CsvPreview } from '../components/bindings/CsvPreview';
-import { FillBindings } from '../components/bindings/FillBindings';
+import { FillMany } from '../components/bindings/FillMany';
 import { ConnectionPreview } from '../components/bindings/ConnectionPreview';
 import { ExportPlan } from '../components/bindings/ExportPlan';
 import { ResultLine } from '../components/bindings/ResultLine';
@@ -22,6 +22,7 @@ import { useArrival } from '../components/useArrival';
 import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { isOf, runOf } from '../lib/bindings/cells';
 import { FLIGHT_SOFTWARE, type Column } from '../lib/bindings/columns';
+import { fillable } from '../lib/bindings/fill';
 import { valueOf } from '../lib/bindings/bound';
 import { leadOf } from '../lib/bindings/findings';
 import { setAside } from '../lib/bindings/follow';
@@ -106,6 +107,9 @@ export function Software({ param, target }: ScreenProps) {
   const buses = [...new Set(rows.flatMap((r) => busOf(r) ?? []))];
 
   const narrow = useNarrow();
+  /** The LRU for which Fill many is open. */
+  const [filling, setFilling] = useState<string>();
+  const fillButton = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const fileButton = useRef<HTMLButtonElement>(null);
 
@@ -246,7 +250,21 @@ export function Software({ param, target }: ScreenProps) {
       {picker}
       <Panel title={device} note={<span>{countOf(rows)}</span>}>
         {/* Above the grid, so that many names at once is seen before the first is typed. */}
-        {rows.length > 0 && <FillBindings key={device} device={device} listed={new Set(listed.map((r) => r.key))} onSaid={setStatus} />}
+        {rows.length > 0 && (
+          <div className="bd-fill-open">
+            <Editing><button ref={fillButton} type="button" className="btn" aria-expanded={filling === device} onClick={() => { setStatus(''); setFilling(filling === device ? undefined : device); }}>Fill many...</button></Editing>
+          </div>
+        )}
+        {rows.length > 0 && filling === device && (
+          <FillMany
+            key={device}
+            device={device}
+            // An endpoint of one's own comes first: flight software is often named already.
+            endpoint={fillable(project, all).find((c) => c.apart)?.target ?? FLIGHT_SOFTWARE.target}
+            listed={listed.flatMap((r) => (isDiscrete(r) || isNoPath(r) ? [] : [r.key]))}
+            onClose={(said) => { setFilling(undefined); setStatus(said ?? ''); fillButton.current?.focus(); }}
+          />
+        )}
         {rows.length === 0 ? (
           <p>Nothing is routed to or from {device}. What it receives is chosen on its Receives page. <Go to="devices" param={device}>Open {device}</Go> · <Go to="routing">Open Routing</Go></p>
         ) : listed.length === 0 ? (

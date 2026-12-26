@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named, stored } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { fits } from '../src/webview/lib/units';
-import { patternNames, patternProblem, softwareType, variableProblem } from '../src/webview/lib/bindings/namePattern';
+import { fillPlan } from '../src/webview/lib/bindings/fillMany';
+import { patternProblem, softwareType, variableProblem } from '../src/webview/lib/bindings/namePattern';
 import { FLIGHT_SOFTWARE } from '../src/webview/lib/bindings/columns';
 import { revisionWithId } from '../src/webview/lib/instances/values';
 import { sourceLabel } from '../src/webview/lib/instances/installed';
@@ -51,11 +52,11 @@ describe('Name by a pattern', () => {
     expect(paths.length).toBeGreaterThan(3);
     let clicks = 0;
     const click = (name: string | RegExp) => { clicks += 1; act(() => { fireEvent.click(screen.getByRole('button', { name })); }); };
-    click('Name by a pattern...');
+    click('Fill many...');
     act(() => { fireEvent.change(screen.getByRole('textbox', { name: 'Pattern' }), { target: { value: 'eicas_{signal}_{port}_{bus}' } }); });
     const preview = screen.getByRole('table', { name: 'Names to make' });
     expect(within(preview).getAllByRole('row').length - 1).toBe(paths.length);
-    click(/^Apply \d+ bindings$/);
+    click(/^Apply \d+ variables$/);
     expect(clicks).toBe(2);
     const made = store.project.mappings.filter((m) => m.device === device);
     expect(made).toHaveLength(paths.length);
@@ -67,14 +68,14 @@ describe('Name by a pattern', () => {
   it('leaves a path that has a name, and keeps what was changed in the preview', () => {
     const device = lru();
     open(unnamed(), device);
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Name by a pattern...' })); });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Fill many...' })); });
     const boxes = () => within(screen.getByRole('table', { name: 'Names to make' })).getAllByRole<HTMLInputElement>('textbox', { name: /^Name for / });
     const all = boxes().length;
     paste(boxes()[0], 'first_one\nsecond_one\n');
     expect(boxes()[1].value).toBe('second_one');
     act(() => { fireEvent.click(screen.getByRole('button', { name: /^Apply / })); });
     expect(namesOf(device)).toEqual(expect.arrayContaining(['first_one', 'second_one']));
-    expect(patternNames(store.project, FLIGHT_SOFTWARE, device, '{signal}').rows.length).toBe(0);
+    expect(fillPlan(store.project, FLIGHT_SOFTWARE, device, { from: 'pattern', pattern: '{signal}' }, { onlyOpen: true, oneName: false }).rows.length).toBe(0);
     expect(all).toBeGreaterThan(1);
   });
 
@@ -291,7 +292,7 @@ describe('what Name by a pattern gives', () => {
   it('marks what cannot be used before Apply, and says which pasted lines have no row', () => {
     const device = lru();
     open(unnamed(), device);
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Name by a pattern...' })); });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Fill many...' })); });
     const pattern = (value: string) => act(() => { fireEvent.change(screen.getByRole('textbox', { name: 'Pattern' }), { target: { value } }); });
     const apply = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Apply/ });
     pattern('one');
@@ -313,7 +314,7 @@ describe('what Name by a pattern gives', () => {
     open(unnamed(), device);
     paste(cell(0), 'kept\n\n');
     const [had] = store.project.mappings;
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Name by a pattern...' })); });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Fill many...' })); });
     act(() => { fireEvent.click(screen.getByRole('button', { name: /^Apply/ })); });
     expect(store.project.mappings.find((m) => m.variable === 'kept')).toEqual(had);
     const count = screen.getByRole('grid').querySelectorAll('tbody tr[data-row]').length;

@@ -7,9 +7,9 @@ const SHOWN = 200;
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 /** What a CSV file would do, before it does it. Read again from the project as it is now, so that it never goes stale. */
-export function CsvPreview({ device, name, text, onDone }: { device: string; name: string; text: string; onDone: (said?: string) => void }) {
+export function CsvPreview({ device, only, name, text, onDone }: { device: string; only?: string; name: string; text: string; onDone: (said?: string) => void }) {
   const { project, update } = useProject();
-  const read = useMemo(() => readCsv(project, device, text), [project, device, text]);
+  const read = useMemo(() => readCsv(project, device, text, only), [project, device, text, only]);
   const { changes, refused } = read;
   // A row of an earlier file can change two targets, and is listed for each.
   const rows = new Set(changes.map((c) => c.row)).size;
@@ -19,7 +19,7 @@ export function CsvPreview({ device, name, text, onDone }: { device: string; nam
     box.current?.focus();
   }, [text]);
   const apply = () => {
-    update((p) => readCsv(p, device, text).project);
+    update((p) => readCsv(p, device, text, only).project);
     onDone(`Applied ${count(rows, 'changed row')} of ${name}${refused.length ? `, ${refused.length} refused` : ''}. Save to keep them.`);
   };
   return (
@@ -40,7 +40,7 @@ export function CsvPreview({ device, name, text, onDone }: { device: string; nam
       {changes.length > 0 && (
         <div className="scroll-x bd-csv-list">
           <table className="t" aria-label="Changes of the file">
-            <thead><tr><th scope="col">Row</th><th scope="col">LRU</th><th scope="col">Signal</th><th scope="col">Path</th><th scope="col">Target</th><th scope="col">Change</th></tr></thead>
+            <thead><tr><th scope="col">Row</th><th scope="col">LRU</th><th scope="col">Signal</th><th scope="col">Path</th><th scope="col">Endpoint</th><th scope="col">Change</th></tr></thead>
             <tbody>
               {changes.slice(0, SHOWN).map((c) => (
                 <tr key={`${c.row} ${c.target}`}>

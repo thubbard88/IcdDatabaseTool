@@ -134,13 +134,14 @@ describe('copy from a like LRU and one path for several values', () => {
     expect(plan.shared).toMatchObject([{ path: 'BOTH', both: true }]);
     act(() => navigate('software', 'ADC-C'));
     render(<ProjectProvider initial={p}><Software param="ADC-C" /></ProjectProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Copy from a like LRU' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fill many...' }));
+    fireEvent.click(screen.getByRole('button', { name: 'A like LRU' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Copy from' }), { target: { value: 'ADC-L' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /another source/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'In the names, replace' }), { target: { value: 'CFG' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'with' }), { target: { value: 'BOTH' } });
     expect(within(screen.getByRole('list', { name: 'Names for several values' })).getByText(/both read and written, which Check connections warns of/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Apply 2 bindings' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Apply 2 variables' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

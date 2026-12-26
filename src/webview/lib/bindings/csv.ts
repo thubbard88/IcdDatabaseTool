@@ -96,8 +96,31 @@ export function bindingsToCsv(p: Project, device: string): string {
   return toCsv([BINDING_HEADER, ...lines], { end: '\n' });
 }
 
-export function readCsv(p: Project, device: string, text: string): CsvRead {
+/** @param only the ID of a target: rows of other targets and of other LRUs are left as they are, and counted in the note. */
+export function readCsv(p: Project, device: string, text: string, only?: string): CsvRead {
   const file = numbered(text);
+  if (only === undefined || file.open !== undefined) return readFile(p, device, text, file);
+  const [at, lru] = ['target', 'lru'].map((x) => file.head.indexOf(x));
+  // A file without the column is one of an earlier version, with the names of the design.
+  if (at < 0 && !isBuiltIn(only)) return { project: p, changes: [], refused: [{ row: 1, why: 'The file has no column target, so its names are those of Flight software and Simulation.' }] };
+  if (at < 0) return readFile(p, device, text, file, only);
+  const targets = allTargets(p);
+  const cell = (cells: string[], i: number) => (cells[i] ?? '').trim();
+  let [endpoints, lrus] = [0, 0];
+  const body = file.body.filter(({ cells }) => {
+    const t = targets.find((x) => x.key!.toLowerCase() === cell(cells, at).toLowerCase());
+    if (t && t.id !== only) { endpoints++; return false; }
+    // An LRU that is not there is refused with its reason.
+    if (cell(cells, lru) && cell(cells, lru) !== device && deviceById(p, cell(cells, lru))) { lrus++; return false; }
+    return true;
+  });
+  const left = (n: number, what: string) => n > 0 && `${n} ${n === 1 ? 'row is' : 'rows are'} for other ${what} and ${n === 1 ? 'is' : 'are'} not read.`;
+  const read = readFile(p, device, text, { ...file, body });
+  const note = [left(endpoints, 'endpoints'), left(lrus, 'LRUs'), read.note].filter(Boolean).join(' ');
+  return { ...read, ...(note ? { note } : {}) };
+}
+
+function readFile(p: Project, device: string, text: string, file: ReturnType<typeof numbered>, only?: string): CsvRead {
   if (file.head.includes('target')) {
     const at = file.head.indexOf('signal_id');
     const isDiscrete = ({ cells }: { cells: string[] }) => at >= 0 && isDiscreteId(p, (cells[at] ?? '').trim());
@@ -107,7 +130,7 @@ export function readCsv(p: Project, device: string, text: string): CsvRead {
     const more = readDiscretes(read.project, device, file.head, own, SET_ASIDE);
     return { ...read, project: more.project, changes: [...read.changes, ...more.changes].sort((a, b) => a.row - b.row), refused: [...read.refused, ...more.refused].sort((a, b) => a.row - b.row) };
   }
-  const r = readMappings(p, device, text);
+  const r = readMappings(p, device, text, only);
   return { project: r.mappings === p.mappings ? p : givenPortIds(p, { ...p, mappings: r.mappings }), changes: r.changes, refused: r.refused, ...(r.note ? { note: r.note } : {}) };
 }
 

@@ -1,16 +1,9 @@
-import type { Project, Signal } from '../../model/types';
+import type { Signal } from '../../model/types';
 import { refusedName } from '../codeNames';
 import { fits } from '../units';
-import type { Column } from './columns';
-import { isBound, spotsOf, takenPaths } from './fill';
-import { rowKeyOf } from './rows';
-import { refusedNames, type Suggestions } from './suggest';
+import type { Spot } from './fill';
 
-/**
- * Names for many paths of one LRU at once, made from a pattern such as `eicas_{signal}_{bus}`. Only a path without a
- * name is given one. The type and the unit come from the ICD. It gives what the suggestions give, so that one preview
- * shows, refuses and writes both.
- */
+/** The words of a pattern such as `eicas_{signal}_{bus}`, the name that it gives a path, and what a name may be in C. */
 
 /** What a pattern can hold, each in lower case with underscores. */
 export const PLACEHOLDERS = ['signal', 'bus', 'lru', 'from', 'port', 'unit', 'message'] as const;
@@ -39,33 +32,15 @@ export function patternProblem(pattern: string): string | undefined {
   return unknown ? `${unknown[0]} is not known. Use ${PLACEHOLDERS.map((x) => `{${x}}`).join(', ')}.` : undefined;
 }
 
-/** @param only the rows to name, by row key: those that are listed on the page. Without it, every path. */
-export function patternNames(p: Project, c: Column, device: string, pattern: string, only?: Set<string>): Suggestions {
-  const out: Suggestions = { rows: [], none: [], taken: takenPaths(p, c, device) };
-  if (patternProblem(pattern)) return out;
-  for (const { row, on, where } of spotsOf(p, device)) {
-    if ((only && !only.has(rowKeyOf(on))) || isBound(p, c, on)) continue;
-    const words: Record<(typeof PLACEHOLDERS)[number], string> = {
-      signal: row.signal.name, bus: on.bus, lru: device, from: row.from ?? device, port: on.portName ?? '', unit: row.signal.unit ?? '',
-      message: row.messages.find((m) => m.id === on.messageId)?.name ?? row.messages[0].name,
-    };
-    const path = pattern.trim().replace(/\{(\w+)\}/g, (_, k: (typeof PLACEHOLDERS)[number]) => slug(words[k]));
-    const type = c.fields.some((f) => f.key === 'type') ? row.mapping?.type || softwareType(row.signal) : undefined;
-    const unit = c.fields.some((f) => f.key === 'unit') ? row.mapping?.unit || (['float', 'uint'].includes(row.signal.type) ? row.signal.unit : '') || undefined : undefined;
-    out.rows.push({ row, ...(where ? { where } : {}), candidates: [{ row, on, ...(where ? { where } : {}), path, type, unit, why: '' }] });
-  }
-  return out;
-}
-
-/** The word that tells apart most of the paths that the pattern gives one name, such as `{from}` for what two LRUs send. Undefined when none helps. */
-export function wordToAdd(p: Project, c: Column, device: string, pattern: string, only?: Set<string>): string | undefined {
-  const refused = (x: string) => { const s = patternNames(p, c, device, x, only); return refusedNames(s, s.rows.map((r) => r.candidates[0])).size; };
-  let least = refused(pattern);
-  if (!least) return undefined;
-  let best: string | undefined;
-  for (const word of PLACEHOLDERS.map((x) => `{${x}}`).filter((x) => !pattern.includes(x))) {
-    const n = refused(`${pattern.trim()}_${word}`);
-    if (n < least) { least = n; best = word; }
-  }
-  return best;
+/**
+ * The name that the pattern gives one path. With `shared` it is one name for all paths of the value, so what tells them
+ * apart, the bus and the port, is left out with the sign before it.
+ */
+export function patternName(pattern: string, device: string, { row, on }: Spot, shared = false): string {
+  const words: Record<(typeof PLACEHOLDERS)[number], string> = {
+    signal: row.signal.name, bus: on.bus, lru: device, from: row.from ?? device, port: on.portName ?? '', unit: row.signal.unit ?? '',
+    message: row.messages.find((m) => m.id === on.messageId)?.name ?? row.messages[0].name,
+  };
+  const used = shared ? pattern.trim().replace(/[_.-]?\{(bus|port)\}/g, '').replace(/^[_.-]+/, '') : pattern.trim();
+  return used.replace(/\{(\w+)\}/g, (_, k: (typeof PLACEHOLDERS)[number]) => slug(words[k]));
 }

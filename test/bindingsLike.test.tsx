@@ -167,7 +167,8 @@ describe('on the page', () => {
   it('previews every binding, changes nothing before Apply, and one Undo takes all back', () => {
     const { p } = bound();
     show(p, 'ADC-C');
-    fireEvent.click(screen.getByRole('button', { name: 'Copy from a like LRU' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fill many...' }));
+    fireEvent.click(screen.getByRole('button', { name: 'A like LRU' }));
     const panel = within(screen.getByRole('region', { name: 'Copy from a like LRU' }));
     // Without a replacement, the received value of the other source would be written into a path that is taken.
     const other = panel.getByRole('checkbox', { name: /another source/ });
@@ -177,12 +178,12 @@ describe('on the page', () => {
     fireEvent.change(panel.getByLabelText('In the names, replace'), { target: { value: '_L_' } });
     fireEvent.change(panel.getByLabelText('with'), { target: { value: '_C_' } });
     fireEvent.click(other);
-    expect(within(panel.getByRole('table', { name: 'Bindings to make' })).getAllByRole('row')).toHaveLength(3);
+    expect(within(panel.getByRole('table', { name: 'Variables to make' })).getAllByRole('row')).toHaveLength(3);
     expect(within(panel.getByRole('table', { name: 'Left out' })).getAllByRole('row')).toHaveLength(2);
     expect(now.signalBindings).toHaveLength(3);
-    fireEvent.click(panel.getByRole('button', { name: 'Apply 2 bindings' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Apply 2 variables' }));
     expect(now.signalBindings).toHaveLength(5);
-    expect(screen.getByText(/Copied 2 signal bindings of Bench HIL from ADC-L to ADC-C/)).toBeTruthy();
+    expect(screen.getByText(/Copied 2 variables of Bench HIL from ADC-L to ADC-C/)).toBeTruthy();
     act(() => undo());
     expect(now.signalBindings).toEqual(p.signalBindings);
   });
@@ -190,13 +191,14 @@ describe('on the page', () => {
   it('suggests, leaves out what is unticked, and one Undo takes all back', () => {
     const { p } = target(base);
     show(p, 'ADC-C');
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest bindings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fill many...' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Suggestions' }));
     const panel = within(screen.getByRole('region', { name: 'Suggested bindings' }));
     const n = valueRows(p, 'ADC-C').length;
     expect(within(panel.getByRole('table', { name: 'Suggested names' })).getAllByRole('row')).toHaveLength(n + 1);
     expect(now.signalBindings).toBeUndefined();
     fireEvent.click(panel.getAllByRole('checkbox')[0]);
-    fireEvent.click(panel.getByRole('button', { name: `Apply ${n - 1} bindings` }));
+    fireEvent.click(panel.getByRole('button', { name: `Apply ${n - 1} variables` }));
     expect(now.signalBindings).toHaveLength(n - 1);
     act(() => undo());
     expect(now.signalBindings).toBeUndefined();
