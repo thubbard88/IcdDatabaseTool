@@ -21,7 +21,9 @@ export function legacyUses(file: ReadFile): Use[] {
   const heading = 4;
   const names = grid.rows.find((r) => r.n === heading)!.cells.map((c) => String(c?.value));
   const use = (to: SheetKey, columns: Record<string, string>, same: Record<string, string> = {}, units: Record<string, string> = {}): Use => ({ from, to, heading, columns: Object.fromEntries(Object.entries(columns).map(([h, key]) => [String(names.indexOf(h)), key])), units, same });
+  // A person says that the period of the table is also what is required.
   const signals = readAs(grid, from, 'signals');
+  signals.columns[String(names.indexOf('Refresh Period'))] = 'rateHz';
   const fields = readAs(grid, from, 'fields');
   return [
     { ...signals, units: { ...signals.units, rateHz: 'ms' } },

@@ -107,6 +107,8 @@ The second step shows every sheet, what it would be read as, and what each colum
 
 - **One table that holds several things**, such as signals with their message, frame ID and start bit, can be read several times: once as Signals, once as Message signals, once as Frame fields and so on. **Read this sheet as something else too** adds a reading.
 - **What the table does not say**, such as the bus that all of it is on, can be given once for every row under **The same for every row**.
+- **A required figure is not guessed.** A supplier writes “Update rate” and “Resolution” for what a unit sends. On a sheet that the workbench did not write, such a column is read as the sent rate or the resolution of the encoding where the same table is read as Frames or Frame fields. Otherwise it waits until you say what it is, or **Skip this column**. A heading with “Required” in it is read as what the aircraft requires.
+- **Columns** shows for each column an example value, where it goes and what that means. The project has no place for the file and column that a sent figure came from.
 - **What is not read** is listed: columns, sheets, rows above the headings, merged cells.
 
 ## Limits
@@ -139,9 +141,9 @@ One row is one signal. What each signal is, apart from any bus.
 | Minimum |  | Lowest value, in the unit. | Number |
 | Maximum |  | Highest value, in the unit. | Number |
 | Range |  | The range in words. Made from the minimum and maximum when both are given and this is not. | Text |
-| Resolution |  | Smallest step, in the unit. | Text |
+| Resolution |  | Required by the aircraft: the smallest step it needs, in the unit. | Text |
 | Accuracy |  | Largest error allowed at the receiver, plus or minus, in the unit. | Number |
-| Update rate (Hz) |  | How often a receiver needs a new value. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
+| Update rate (Hz) |  | Required by the aircraft: how often a receiver needs a new value. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
 | Sent on change |  | Yes when it is sent when it changes and not at a rate. | Yes or No |
 | Specified delay (ms) |  | Longest time the publishing LRU takes to put a new value in its message. | Number. A unit in the cell is read: ms; s; µs |
 | End-to-end limit (ms) |  | Longest time from a new value in the publisher to its use in a receiver. | Number. A unit in the cell is read: ms; s; µs |
@@ -341,7 +343,7 @@ One row is one frame. Every frame, word or datagram as it is on the bus.
 | Bus |  | The bus it is sent on. | Text |
 | ID on the bus |  | As a C number, 0x18F or 399. On ARINC 429 the octal label. | Text |
 | Short name |  | Tells the frames of one transmission apart. | Text |
-| Rate (Hz) | needed | How often it is sent. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
+| Rate (Hz) | needed | Sent: how often it is sent. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
 | Payload (bytes) |  | Size of what it carries. | Whole number |
 | Jitter (ms) |  | How late it can be queued after its period starts. | Number. A unit in the cell is read: ms; s; µs |
 | Priority |  | Order on a CAN bus, lowest first, while there is no ID. | Whole number |
@@ -380,7 +382,7 @@ One row is one field. Where each value is in its frame. Several rows with one st
 | Start | needed | First position, counted as the frame says. | Whole number |
 | Length | needed | How many positions it takes. | Whole number |
 | Raw type |  | Type of the raw number. | One of: u8; u16; u32; u64; i8; i16; i32; i64; float; double |
-| Scale |  | Engineering value of one raw count. | Number |
+| Scale |  | Sent: the resolution of the encoding, the engineering value of one raw count. | Number |
 | Offset |  | Engineering value of raw zero. | Number |
 | Unit in code |  | The unit as generated code writes it. | Text |
 | Name in code |  | Name in generated code. | Text |
@@ -596,7 +598,7 @@ Version 2. One row is one frame of a message definition. How each revision is pu
 | Definition frame ID |  | Permanent ID of the frame, such as ICD-DEF-0001-E1-F1. Leave it empty for a new one. | Text |
 | ID on the bus |  | As a C number, 0x18F or 399. On ARINC 429 the octal label. | Text |
 | Short name |  | Tells the frames of one transmission apart. | Text |
-| Rate (Hz) | needed | How often it is sent. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
+| Rate (Hz) | needed | Sent: how often it is sent. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
 | Payload (bytes) |  | Size of what it carries. | Whole number |
 | Jitter (ms) |  | How late it can be queued after its period starts. | Number. A unit in the cell is read: ms; s; µs |
 | Priority |  | Order on a CAN bus, lowest first, while there is no ID. | Whole number |
@@ -632,7 +634,7 @@ Version 2. One row is one field. Where each value is in a frame of a message def
 | Start | needed | First position, counted as the frame says. | Whole number |
 | Length | needed | How many positions it takes. | Whole number |
 | Raw type |  | Type of the raw number. | One of: u8; u16; u32; u64; i8; i16; i32; i64; float; double |
-| Scale |  | Engineering value of one raw count. | Number |
+| Scale |  | Sent: the resolution of the encoding, the engineering value of one raw count. | Number |
 | Offset |  | Engineering value of raw zero. | Number |
 | Unit in code |  | The unit as generated code writes it. | Text |
 | Name in code |  | Name in generated code. | Text |
