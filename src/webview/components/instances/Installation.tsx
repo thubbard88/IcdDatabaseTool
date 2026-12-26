@@ -4,7 +4,8 @@ import { MessageNames, NamesElsewhere } from '../bindings/MessageNames';
 import { editRecords } from '../../lib/editRecords';
 import { connectionsOf } from '../../lib/connections';
 import { availability } from '../../lib/eligibility';
-import { realizationsOf } from '../../lib/lookup';
+import { messageById, realizationsOf } from '../../lib/lookup';
+import { signalNames } from '../../lib/signalNames';
 import { Receives } from '../installed/Receives';
 import { Why } from '../installed/Why';
 import { differsText } from '../../lib/expected/compare';
@@ -144,7 +145,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
   /** The message whose values are set for this LRU alone. */
   const [setting, setSetting] = useState<string>();
   return (
-    <Panel title="Sends">
+    <div id="lru-sends" tabIndex={-1} className="jumped"><Panel title="Sends">
       <SendButton view={view} device={device} way="send" />
       <Unsent view={view} device={device} run={run} />
       <div ref={arrival} tabIndex={-1} className="scroll-x bd-holds-names">
@@ -188,7 +189,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
                     <>
                       <td><Packing view={view} transmission={r} /></td>
                       <td>{from ?? (wired.length ? list(wired) : <span className="error">Unconnected</span>)}{from !== undefined && !wired.includes(from) && <div className="error">Not wired to this bus</div>}</td>
-                      <td>{bus ? <Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go> : <span className="error">{r.bus} (does not exist)</span>}</td>
+                      <td>{bus ? <Go to={busScreen(project, bus.name)} param={bus.name} className="whole">{bus.name}</Go> : <span className="error">{r.bus} (does not exist)</span>}</td>
                       <td><Value view={view} transmission={r} setting="address" run={run} /></td>
                       <td>{r.frames.length ? <Value view={view} transmission={r} setting="rate" run={run} /> : bus ? rateOn(project, m.id, bus.name) : ''}</td>
                     </>
@@ -203,7 +204,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
         </table>
       </div>
       {setting !== undefined && rows.some((x) => x.message?.id === setting) && <div style={{ marginTop: 12 }}><InstallationValues key={setting} view={view} messageId={setting} onClose={() => setSetting(undefined)} /></div>}
-    </Panel>
+    </Panel></div>
   );
 }
 
@@ -321,9 +322,13 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
     <th scope="row" role="rowheader" rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>
       {input ? <>{input.name} <span className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</span></> : <span className="error">Its description has no need for this</span>}
       {ports && ports.length > 0 && <div className="muted">Arrives at {ports.join(' or ')}</div>}
-      {accepts && <div className="muted">Accepts {list(accepts) || 'nothing'}</div>}
+      {(accepts || (input && onChoose)) && (
+        <div className="muted">
+          {accepts && <>Accepts {list(accepts) || 'nothing'} </>}
+          {input && onChoose && <button type="button" className="jump" aria-pressed={chosen === input.id} aria-label={`Show messages for ${input.name}`} onClick={() => onChoose(input.id)}>{chosen === input.id ? 'Show all messages' : 'Show messages'}</button>}
+        </div>
+      )}
       {input?.configurable?.includes('address') && <Strapped key={strap} value={strap} label={input.name} onSet={(text) => run((d) => setStrapped(d, device, input.id, text), text ? `${label} is strapped to ${text}.` : `${label} has no strapped ID stated.`)} />}
-      {input && onChoose && <div><button type="button" className="btn inst-small" aria-pressed={chosen === input.id} aria-label={`Show messages for ${input.name}`} onClick={() => onChoose(input.id)}>Show messages</button></div>}
     </th>
   );
   return (
@@ -357,6 +362,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
             <td role="cell" data-label="Source">
               {m ? <Go to="messages" param={m.id}>{source}</Go> : <span className="error">{source} (does not exist)</span>}
               {m && <span className="muted"> {definitionRevision(design, m.definition)?.label}</span>}
+              {(messageById(project, s.messageId)?.signalIds.length ?? 0) > 0 && <div className="muted">{signalNames(project, messageById(project, s.messageId)!.signalIds)}</div>}
               {m && input && refused && <div className="error">This need does not accept {notAccepted(design, input, m)}</div>}
               {i > 0 && <div className="error">A need takes one source</div>}
             </td>
@@ -368,7 +374,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
               ))}
             </td>
             <td role="cell">
-              <div className="row"><Editing>
+              <div className="row rcv-acts"><Editing>
                 {input && <button ref={button} type="button" className="btn" aria-label={`Change source of ${label}`} aria-expanded={choosing === s.id} onClick={() => start(s.id)}>Change source</button>}
                 {!input && inputsFor(design, s).map((to) => <button key={to.id} type="button" className="btn" onClick={() => run((d) => setInput(d, s.id, to.id), `${to.name} now reads ${source}.`)}>Read it at {to.name}</button>)}
                 <button type="button" className="btn" aria-label={`Take ${source} off`} onClick={() => run((d) => unsubscribe(d, s.id), `${name} no longer reads ${source}.`)}>Take off</button>

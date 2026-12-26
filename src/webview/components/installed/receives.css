@@ -9,6 +9,9 @@
 .rcv-table { container-type: inline-size; }
 .rcv-table tbody td, .rcv-table tbody th { overflow-wrap: anywhere; }
 .rcv-table .btn { white-space: nowrap; }
+.rcv-table .btn.rcv-signals { white-space: normal; text-align: left; border: 0; background: transparent; padding: 2px 0; min-height: 0; font-weight: 400; font-size: 13px; align-items: flex-start; }
+.rcv-acts { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
+.rcv-acts .btn { min-height: 28px; padding: 3px 10px; }
 .rcv-table select { max-width: 100%; }
 @container (max-width: 699px) {
   .rcv-table > table, .rcv-table > table > tbody { display: block; }
