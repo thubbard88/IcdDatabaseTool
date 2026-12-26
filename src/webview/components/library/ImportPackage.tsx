@@ -105,6 +105,7 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
 function Untaken({ rows }: { rows: Row[] }) {
   const count = (x: Row['untaken']) => rows.filter((r) => r.untaken === x).length;
   const [fresh, kept] = [count('new'), count('kept')];
+  if (!fresh && !kept) return null;
   return (
     <>
       <p>The package states a rate, resolution, accuracy or end-to-end limit for signals. That is what the supplier says, not what the aircraft requires.</p>

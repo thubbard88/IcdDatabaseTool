@@ -89,9 +89,9 @@ function OneSheet({ at, use, uses, native, place, grid, again, folded, problems,
         <details open={open || wrong} onToggle={(e) => setOpen(e.currentTarget.open)} className="as-gap">
           <summary>Columns</summary>
           <div className="scroll-x as-gap">
-            <table className="t" aria-label={`Columns of ${place}, read as ${to.name}`} style={{ minWidth: 760 }}>
-              <thead><tr><th scope="col">Column</th><th scope="col">Heading</th><th scope="col">Example value</th><th scope="col">Read as</th><th scope="col">Meaning</th><th scope="col">Numbers are</th></tr></thead>
-              <tbody>
+            <table className="t as-columns" role="table" aria-label={`Columns of ${place}, read as ${to.name}`}>
+              <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Column</th><th scope="col" role="columnheader">Heading</th><th scope="col" role="columnheader">Example value</th><th scope="col" role="columnheader">Read as</th><th scope="col" role="columnheader">Meaning</th><th scope="col" role="columnheader">Numbers are</th></tr></thead>
+              <tbody role="rowgroup">
                 {columns.map(({ i, title, example }) => {
                   const c = to.columns.find((x) => x.key === use.columns[i]);
                   const units = c ? unitsOf(c) : [];
@@ -102,21 +102,21 @@ function OneSheet({ at, use, uses, native, place, grid, again, folded, problems,
                   const other = c ? undefined : elsewhere(i);
                   const unsaid = ask ? problemOf(problems, field(`col.${i}`)) : [];
                   return (
-                    <tr key={i}>
-                      <td className="mono">{columnName(Number(i))}</td><th scope="row">{title || <span className="muted">None</span>}</th><td style={{ overflowWrap: 'anywhere', maxWidth: 220 }}>{example}</td>
-                      <td>
+                    <tr key={i} role="row">
+                      <td role="cell" className="mono">{columnName(Number(i))}</td><th scope="row" role="rowheader">{title || <span className="muted">None</span>}</th><td role="cell" style={{ overflowWrap: 'anywhere', maxWidth: 220 }}>{example}</td>
+                      <td role="cell">
                         <select id={controlId(field(`col.${i}`))} aria-label={`Column ${name} is`} aria-invalid={unsaid.length > 0 || undefined} value={c?.key ?? (skipped ? SKIP : '')} onChange={(e) => onChange((u) => withColumn(u, grid, i, e.target.value))}>
-                          <option value="">{ask ? 'Choose' : 'Not read'}</option>
+                          <option value="">{ask ? 'Choose' : other ? 'Not read here' : 'Not read'}</option>
                           <option value={SKIP}>Skip this column</option>
                           {to.columns.map((x) => <option key={x.key} value={x.key}>{x.heading}{x.needed ? ' *' : ''}{Object.entries(use.columns).some(([j, k]) => k === x.key && j !== i) ? ' (from another column now)' : ''}</option>)}
                         </select>
                         {unsaid.map((x) => <div key={x} className="as-error">{x}</div>)}
                         {other && <div className="as-hint">Read as {other.to}</div>}
                       </td>
-                      <td className="as-hint" style={{ maxWidth: 300 }}>
+                      <td role="cell" className="as-hint" style={{ maxWidth: 300 }}>
                         {c ? c.about : other ? other.about : skipped ? 'Nothing is taken from it.' : ask ? <><strong>Not classified.</strong> {OPEN[ask.means]}</> : null}
                       </td>
-                      <td>
+                      <td role="cell">
                         {units.length > 0 && (
                           <>
                             <select id={controlId(field(`unit.${c!.key}`))} aria-label={`Numbers of column ${name} are`} aria-invalid={bad.length > 0 || undefined} value={use.units[c!.key] ?? ''} onChange={(e) => onChange((u) => { const { [c!.key]: _was, ...rest } = u.units; return { ...u, units: e.target.value ? { ...rest, [c!.key]: e.target.value } : rest }; })}>
