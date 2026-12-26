@@ -424,7 +424,7 @@ export const IN_ITS_UNIT: ReadonlySet<string> = new Set(['min', 'max', 'range', 
 /** What an ICD has that is not in the workbook. For docs/spreadsheet.md and the screen. */
 export const NOT_IN_IT = [
   'Definitions of bus types, connector types and sampling methods that the project made itself. A file may use those the project it is read into has.',
-  'Places on the connectivity diagram, colours, and how a layout is drawn. A message definition that several LRUs send does come with its drawing and colours.',
+  'Places on Topology, colours, and how a layout is drawn. A message definition that several LRUs send does come with its drawing and colours.',
   'What generated requirement IDs call an LRU or a bus.',
   'A layout from an earlier version that belongs to no frame.',
   'What a unit needs by its own description (slowest rate, time-out, enough resolution), the ID that it is strapped to, and why the ports of released hardware were changed. A project that has them keeps them.',

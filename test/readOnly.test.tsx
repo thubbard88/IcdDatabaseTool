@@ -583,3 +583,17 @@ describe('the page of a guide that has been applied', () => {
     expect(document.body.textContent).toContain(WHY);
   });
 });
+
+describe('Topology without the right to edit (#372)', () => {
+  it('opens the overview from Philosophy, where Add bus is off and says why', async () => {
+    const p: Project = { ...project, devices: project.devices.map((d, i) => ({ ...d, subsystemId: i % 2 ? 'flight' : 'air' })) };
+    await mount(WHY, p);
+    go('philosophy');
+    fireEvent.click(screen.getByRole('link', { name: 'Whole aircraft by subsystem' }));
+    expect(screen.getByTestId('overview-canvas')).toBeTruthy();
+    const add = screen.getByRole<HTMLButtonElement>('button', { name: 'Add bus' });
+    expect(add.closest('fieldset')).toMatchObject({ disabled: true, title: WHY });
+    rights();
+    expect(add.closest('fieldset')!.disabled).toBe(false);
+  });
+});

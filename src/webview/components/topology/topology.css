@@ -21,10 +21,13 @@
 .topo-filter select { max-width: 230px; }
 .topo-filter [role='status'] { font-size: 13px; color: var(--muted); }
 /* The compact drawing: boxes at both sides and a line for each bus between them. What is not joined to the choice is faint, by its width and weight as well as its shade. */
+.topo-band { fill: var(--text); opacity: 0.11; }
 .topo-wire { stroke: var(--muted); stroke-width: 1.5; }
 .topo-wire.lit { stroke: var(--text-2); stroke-width: 2; }
 .topo-wire.lit.own { stroke: var(--text); stroke-width: 3; }
 .topo-wire.faint { stroke: var(--line-strong); stroke-width: 1; opacity: 0.6; }
+.topo-run { stroke-width: 1.5; }
+.topo-kind { position: absolute; transform: translateX(-50%); color: var(--text-2); font-size: 11px; line-height: 14px; white-space: nowrap; }
 .topo-lane { stroke-width: 2.5; }
 .topo-lane .halo { stroke: var(--ground); stroke-width: 6; }
 .topo-lane.lit { stroke-width: 4; }
@@ -43,7 +46,8 @@
 .topo-name.faint a { font-weight: 400; color: var(--muted) !important; text-decoration: none; }
 .topo-name.faint span { display: none; }
 .topo-name.ringed, .topo-row.ringed { outline: 2px solid var(--text); outline-offset: 2px; }
-.topo-head { position: absolute; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+.topo-head { position: absolute; display: flex; flex-direction: column; justify-content: flex-end; box-sizing: border-box; height: 24px; padding-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 12px; }
+.topo-head > div { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .topo-head a { color: inherit; }
 .topo-head.main { color: var(--text); font-size: 13px; }
 .topo-row { position: absolute; box-sizing: border-box; display: flex; align-items: baseline; gap: 8px; overflow: hidden; padding: 0 9px; border: 1px solid var(--edge); border-radius: 5px; background: var(--panel); color: var(--text); font-size: 14px; line-height: 24px; white-space: nowrap; }

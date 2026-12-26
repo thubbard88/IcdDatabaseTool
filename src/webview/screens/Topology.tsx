@@ -167,7 +167,7 @@ function Drawing({ param, target }: ScreenProps) {
 
   return (
     <Page>
-      <PageHead title="LRU connectivity" lede={LEDE}>
+      <PageHead title="Topology" lede={LEDE}>
         <Editing><button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology', ...(param ? { param } : {}) })}>Add bus</button></Editing>
         {hasOverview(project) ? <Go to="topology" target={{ show: 'overview' }} className="btn">Whole aircraft by subsystem</Go> : scoped && <Go to="topology" className="btn">Whole aircraft</Go>}
         <Go to="routing" style={{ fontSize: 14 }}>Roles on Routing</Go>
@@ -200,7 +200,7 @@ function Drawing({ param, target }: ScreenProps) {
       </div>
       {lanes && pairs.length > MOST_PAIRS && <p className="warn" style={{ margin: 0, fontSize: 13 }}>Messages between {pairs.length} pairs of LRUs are not delivered by any wiring. They are listed below and not drawn.</p>}
       {part.devices.size === 0 && <p className="secondary">Nothing is shown. Choose a bus above.</p>}
-      <div ref={measure} data-scroll="topology" className={`topo-scroll${wider ? ' wider' : ''}`} role="region" aria-label="Connectivity diagram, scrolls horizontally" tabIndex={0}>
+      <div ref={measure} data-scroll="topology" className={`topo-scroll${wider ? ' wider' : ''}`} role="region" aria-label="Topology drawing, scrolls horizontally" tabIndex={0}>
         <div style={{ width: Math.floor(w * scale), height: Math.ceil(h * scale), overflow: 'hidden' }}>
         <div ref={canvas} data-testid="topology-canvas" className="topo-canvas" {...picks} style={{ position: 'relative', width: w, height: h, fontSize: 16, ...(scale < 1 ? { transform: `scale(${scale})`, transformOrigin: '0 0' } : {}) }}>
           {lanes
@@ -211,10 +211,15 @@ function Drawing({ param, target }: ScreenProps) {
       </div>
 
       {sources.length > 0 && (
-        <p className="callout" role="status">
-          {chosen} reads {list([...new Set(sources.map((f) => members.get(f.message.id)!.family))].map((family) =>
-            `${family.name} from ${list(sources.filter((f) => members.get(f.message.id)!.family === family).map((f) => `${f.publisher} ${isOpen(f) ? '(not delivered)' : `(on ${list(f.buses)})`}`))}`))}.
-        </p>
+        <div className="callout" role="status">
+          {/* Only these: what a single LRU sends is in the Properties panel. */}
+          <h2>Messages {chosen} reads that several LRUs send</h2>
+          <ul className="topo-roles">
+            {[...new Set(sources.map((f) => members.get(f.message.id)!.family))].map((family) => (
+              <li key={family.name}>{family.name} from {list(sources.filter((f) => members.get(f.message.id)!.family === family).map((f) => `${f.publisher} ${isOpen(f) ? '(not delivered)' : `(on ${list(f.buses)})`}`))}</li>
+            ))}
+          </ul>
+        </div>
       )}
       <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--muted)', margin: 0 }}>
         {part.silent.length > 0 && <>Not drawn, although they are on the buses shown: {list(part.silent)}. {scoped ? `Nothing goes over these between them and ${near ?? subsystem!.name}.` : 'They do not take this message from them.'} </>}

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Page, PageHead, Panel } from '../components/ui';
 import { SharedDrawing } from '../components/SharedDrawing';
+import { hasOverview } from '../lib/overview';
 import { AROUND, followable, GAPS, LAYERS, linesFor, SHARED } from '../lib/philosophy';
 import { Go } from '../lib/router';
 import { screenLabel } from '../lib/screens';
@@ -78,7 +79,7 @@ export function Philosophy() {
 
   return (
     <Page>
-      <PageHead title="Philosophy" lede="The workbench describes one system four times over, and each layer answers a different question. They are kept apart on purpose: where two of them disagree, there is something to fix."><Go to="health">Health of this project</Go></PageHead>
+      <PageHead title="Philosophy" lede="The workbench describes one system four times over, and each layer answers a different question. They are kept apart on purpose: where two of them disagree, there is something to fix.">{hasOverview(project) && <Go to="topology" target={{ show: 'overview' }}>Whole aircraft by subsystem</Go>}<Go to="health">Health of this project</Go></PageHead>
 
       <FourSteps installed={project.devices.length} />
 

@@ -45,7 +45,8 @@ describe('a redundancy group on Topology', () => {
   it('shows each source of a selected LRU, also the one that is cut off', () => {
     const { d } = cut();
     render(<Holding design={d}><Topology param="FCC-2" /></Holding>);
-    expect(screen.getByText(/^FCC-2 reads/).textContent).toBe('FCC-2 reads AirData_Status from ADC-L (on CAN-A) and ADC-C (not delivered).');
+    const box = screen.getByRole('heading', { name: 'Messages FCC-2 reads that several LRUs send' }).parentElement!;
+    expect([...box.querySelectorAll('li')].map((x) => x.textContent)).toEqual(['AirData_Status from ADC-L (on CAN-A) and ADC-C (not delivered)']);
     const wide = [...document.querySelectorAll('path[data-bus]')].filter((x) => x.getAttribute('stroke-width') === '5').map((x) => x.getAttribute('data-bus'));
     expect(wide).toEqual(['CAN-A', 'CAN-A']);
     expect(document.querySelector<SVGPathElement>('[data-flow="ADC-C to FCC-2"]')!.style.strokeWidth).toBe('4');

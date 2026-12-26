@@ -8,6 +8,7 @@ import type { ReadFile } from './files';
 import { columnName } from './grid';
 import { infoOf, missingColumns, openColumns, openUnits, propose, rowsIn, sourcesOf, unread, writtenHere, type Use } from './mapping';
 import { planImport, type Choices, type Plan } from './plan';
+import { SPEED } from './planner';
 
 /** The draft of an import: which files, how they are read, and what a person decided about them. */
 
@@ -130,6 +131,6 @@ export const isImported = (p: Project, d: SheetDraft): boolean => planOf(p, d)?.
 
 export function rebaseImport(p: Project, d: SheetDraft): { draft: SheetDraft; notes: string[] } {
   const draft = { ...d };
-  const [was, now] = [Object.keys(d.answers).length, planOf(p, draft)?.conflicts.filter((c) => c.choice).length ?? 0];
+  const [was, now] = [Object.keys(d.answers).filter((k) => !k.startsWith(SPEED)).length, planOf(p, draft)?.conflicts.filter((c) => c.choice).length ?? 0];
   return { draft, notes: filesOf(d) && now < was ? [`${plural(was - now, 'decision')} no longer ${was - now === 1 ? 'applies' : 'apply'}.`] : [] };
 }

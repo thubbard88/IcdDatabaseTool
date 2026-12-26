@@ -169,13 +169,13 @@ export function withColumn(use: Use, grid: Grid, at: string, key: string): Use {
   return { ...use, columns, units: { ...units, ...kept }, same, ...(use.skip ? { skip: use.skip.filter((i) => i !== at) } : {}) };
 }
 
-/** Columns that need a unit to be read and have none. Text with the unit in each cell needs no choice. */
+/** Columns that need a unit to be read and have none. Text with the unit in each cell needs no choice. A speed is asked about in the comparison. */
 export function openUnits(use: Use, grid: Grid): Column[] {
   if (!use.to) return [];
   const rows = grid.rows.filter((r) => r.n > use.heading);
   return Object.entries(use.columns).flatMap(([i, key]) => {
     const c = sheetOf(use.to as SheetKey).columns.find((x) => x.key === key);
-    if (!c || !unitsOf(c).length || use.units[key]) return [];
+    if (!c || c.measure === 'speed' || !unitsOf(c).length || use.units[key]) return [];
     return rows.some((r) => { const got = readCell(c, r.cells[Number(i)]); return got && 'bad' in got && (got.bad === 'it has no unit' || got.bad.startsWith('it is not said')); }) ? [c] : [];
   });
 }
