@@ -1,16 +1,15 @@
 import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
 import { once } from '../once';
-import { bindingsAt, signalBindingsOf } from './bound';
+import { signalBindingsOf } from './bound';
 import { columnsOf, type Column } from './columns';
 import { endpointCounts } from './counts';
-import { allTargets, BUILT_IN_TARGETS, isBuiltIn } from './data';
-import { addBindings, addTarget, OBSERVED, type Edited } from './edit';
-import { inDesign, nameAt, spotsOf, type Spot } from './fill';
-import { asideOf, bindingsInUse } from './follow';
+import { allTargets, BUILT_IN_TARGETS, isBuiltIn, ofDiscretes } from './data';
+import { discreteGone } from './discretes';
+import { addBindings, addTarget, isObserver, OBSERVED, type Edited } from './edit';
+import { inDesign } from './fill';
 import { givenPortIds } from './fixPaths';
 import { movedTarget } from './targetList';
-import { mappingFor } from '../sources';
-import { placeRecords } from './paths';
+import { pathByKey, placeRecords, type PathAt } from './paths';
 import type { MappingField } from './ofSource';
 import { NUMBERS, type Numbers } from '../newNumbers';
 
@@ -52,66 +51,66 @@ export interface NewEndpoint {
   from?: string;
 }
 
-/** Why each cannot be added, against those there are and the ones before it in the list. */
-export function problemsOf(p: Project, list: readonly NewEndpoint[]): (string | undefined)[] {
+/** Why each cannot be added, and by which of its boxes, against those there are and the ones before it in the list. */
+export function problemsOf(p: Project, list: readonly NewEndpoint[]): ({ of: 'name' | 'key'; why: string } | undefined)[] {
   const names = new Set(allTargets(p).map((t) => t.name));
   const keys = new Set(allTargets(p).map((t) => t.key!.toLowerCase()));
   return list.map((x) => {
     const [name, key] = [x.name.trim(), x.key.trim()];
-    const why = !name ? 'Give a name.' : !/^\w+$/.test(key) ? 'A key is letters, digits and _.'
-      : names.has(name) ? `An endpoint called ${name} is there already.` : keys.has(key.toLowerCase()) ? `The key ${key} is used already.` : undefined;
+    const ofName = !name ? 'Give a name.' : names.has(name) ? `An endpoint called ${name} is there already.` : undefined;
+    const ofKey = !/^\w+$/.test(key) ? 'A key is letters, digits and _.' : keys.has(key.toLowerCase()) ? `The key ${key} is used already.` : undefined;
     names.add(name);
     keys.add(key.toLowerCase());
-    return why;
+    return ofName ? { of: 'name', why: ofName } : ofKey ? { of: 'key', why: ofKey } : undefined;
   });
 }
 
 /* ---------- Start from the names of another ---------- */
 
-type CopiedName = Pick<SignalBinding, 'device' | 'signalId' | 'subscriptionId' | 'discreteId' | 'field' | 'frameId' | 'port' | 'path' | 'type' | 'unit' | 'conversion'>;
+type CopiedName = Pick<SignalBinding, 'device' | 'signalId' | 'subscriptionId' | 'discreteId' | 'field' | 'frameId' | 'port' | 'path' | 'type' | 'unit' | 'conversion'> & {
+  /** What only a recorder says, for a copy that is a recorder too. */
+  recorded?: Pick<SignalBinding, 'point' | 'sample' | 'optional' | 'alternates'>;
+};
 
 interface Names {
   names: CopiedName[];
-  /** Names that are on no path, so nothing says where the copy would go. */
+  /** Names that are on no path, or of a discrete that is set aside, so nothing says where the copy would go. */
   noPath: number;
-  /** Paths with two names, as after a Git merge. */
+  /** Names that share their path or discrete with another one, as after a Git merge. Nothing says which of them is right. */
   several: number;
 }
 
-const everySpot = once((p: Project): { all: Spot[] } => ({ all: p.devices.flatMap((d) => spotsOf(p, d.id)) }));
 const readNames = once((_p: Project) => new Map<string, Names>());
 
+/** Every name is in one of the three, so that what a copy leaves out can be said. */
 function namesOf(p: Project, c: Column): Names {
   const known = readNames(p);
   let out = known.get(c.target);
   if (out) return out;
-  out = { names: [], noPath: 0, several: 0 };
-  const design = inDesign(c);
-  const field = c.fields[0].key as MappingField;
-  for (const { on } of everySpot(p).all) {
-    if (!nameAt(p, c, on)) continue;
-    const at = {
-      device: on.device, signalId: on.signalId, frameId: on.frameId,
-      ...(on.subscriptionId === undefined ? {} : { subscriptionId: on.subscriptionId }), ...(on.port === undefined ? {} : { port: on.port }),
-    };
-    if (design) {
-      const m = mappingFor(p, on)!;
-      out.names.push({ ...at, path: m[field]!, ...(field === 'variable' ? { type: m.type || undefined, unit: m.unit } : {}) });
-    } else {
-      const [b, more] = bindingsAt(p, c.target, on);
-      if (more) out.several += 1;
-      else out.names.push({ ...at, path: b.path, type: b.type, unit: b.unit, conversion: b.conversion });
+  out = { names: [], noPath: offPath(p).get(c.target) ?? 0, several: 0 };
+  const add = <T,>(here: T[], copied: (x: T) => CopiedName) => {
+    if (here.length > 1) out!.several += here.length;
+    else if (here.length) out!.names.push(copied(here[0]));
+  };
+  const at = ({ device, signalId, subscriptionId, frameId, port }: PathAt) => ({ device, signalId, frameId, ...(subscriptionId === undefined ? {} : { subscriptionId }), ...(port === undefined ? {} : { port }) });
+  if (inDesign(c)) {
+    const field = c.fields[0].key as MappingField;
+    for (const [key, all] of placeRecords(p, p.mappings).on) {
+      add(all.filter((m) => m[field]), (m) => ({ ...at(pathByKey(p, key)!), path: m[field]!, ...(field === 'variable' ? { type: m.type || undefined, unit: m.unit } : {}) }));
     }
-  }
-  if (design) {
-    out.noPath = placeRecords(p, p.mappings).off.filter((x) => x.record[field]).length;
   } else {
-    const used = new Set(bindingsInUse(p));
-    out.noPath = placeRecords(p, signalBindingsOf(p)).off.filter((x) => x.record.target === c.target && used.has(x.record)).length;
-    for (const b of p.signalBindings ?? []) {
-      if (b.target !== c.target || b.discreteId === undefined || asideOf(p, b)) continue;
-      out.names.push({ device: b.device, signalId: b.signalId, discreteId: b.discreteId, field: b.field, path: b.path });
+    const records = isObserver(p, c.target);
+    const recorded = ({ point, sample, optional, alternates }: SignalBinding) => (records ? { recorded: { ...(point ? { point } : {}), ...(sample === undefined ? {} : { sample }), optional, alternates } } : {});
+    for (const [key, all] of placeRecords(p, signalBindingsOf(p)).on) {
+      add(all.filter((b) => b.target === c.target), (b) => ({ ...at(pathByKey(p, key)!), path: b.path, type: b.type, unit: b.unit, conversion: b.conversion, ...recorded(b) }));
     }
+    const discretes = new Map<string, SignalBinding[]>();
+    for (const b of ofDiscretes(p)) {
+      if (b.target !== c.target || discreteGone(p, b)) continue;
+      const key = JSON.stringify([b.device, b.discreteId]);
+      discretes.set(key, [...(discretes.get(key) ?? []), b]);
+    }
+    for (const all of discretes.values()) add(all, (b) => ({ device: b.device, signalId: b.signalId, discreteId: b.discreteId, field: b.field, path: b.path, ...recorded(b) }));
   }
   known.set(c.target, out);
   return out;
@@ -140,14 +139,15 @@ export function copyPlan(p: Project, from: string, how: How): CopyPlan {
   if (how === 'lru') return { ...all, twice: 0 };
   // One program: a name belongs to one LRU. A recorder: a name is one channel, so to one value.
   const owner = (x: CopiedName) => (how === 'target' ? x.device : JSON.stringify([x.device, x.signalId, x.subscriptionId, x.discreteId]));
+  const called = (x: CopiedName) => [x.path, ...((how === 'recorder' && x.recorded?.alternates) || [])];
   const owners = new Map<string, Set<string>>();
-  for (const x of all.names) (owners.get(x.path) ?? owners.set(x.path, new Set()).get(x.path)!).add(owner(x));
+  for (const x of all.names) for (const name of called(x)) (owners.get(name) ?? owners.set(name, new Set()).get(name)!).add(owner(x));
   const had = new Set<string>();
   const names = all.names.filter((x) => {
-    if (owners.get(x.path)!.size > 1) return false;
+    if (called(x).some((name) => owners.get(name)!.size > 1)) return false;
     if (how !== 'recorder') return true;
-    const first = !had.has(x.path);
-    had.add(x.path);
+    const first = !called(x).some((name) => had.has(name));
+    if (first) called(x).forEach((name) => had.add(name));
     return first;
   });
   return { ...all, names, twice: all.names.length - names.length };
@@ -165,9 +165,8 @@ export function addEndpoints(p: Project, list: readonly NewEndpoint[], numbers: 
     ids.push(made.id);
     if (!from) continue;
     // Read from the project as it was, which has not got the new ones.
-    for (const x of copyPlan(p, from, how).names) {
-      const observed = how === 'recorder' ? OBSERVED : {};
-      names.push({ ...observed, ...x, target: made.id });
+    for (const { recorded, ...x } of copyPlan(p, from, how).names) {
+      names.push({ ...x, ...(how === 'recorder' ? { ...OBSERVED, ...recorded } : {}), target: made.id });
     }
   }
   if (names.length) project = givenPortIds(p, addBindings(project, names, numbers).project);
@@ -193,11 +192,24 @@ export const variablesOf = once((p: Project): Map<string, Variables> => {
   return new Map(allTargets(p).map((t) => [t.id, { count: of.get(t.id)?.count ?? 0, lrus: of.get(t.id)?.lrus.size ?? 0 }]));
 });
 
-/** What a person is told it has: the variables as counts.ts counts them. `kept`: records that are on no path, or set aside. */
+/** How many names of each endpoint are on no path, or of a discrete that is set aside. No cell shows them. */
+const offPath = once((p: Project): Map<string, number> => {
+  const of = new Map<string, number>();
+  const add = (target: string) => of.set(target, (of.get(target) ?? 0) + 1);
+  for (const { record } of placeRecords(p, signalBindingsOf(p)).off) add(record.target);
+  for (const b of ofDiscretes(p)) if (discreteGone(p, b)) add(b.target);
+  for (const { record } of placeRecords(p, p.mappings).off) {
+    if (record.variable) add(BUILT_IN_TARGETS[0].id);
+    if (record.simulation) add(BUILT_IN_TARGETS[1].id);
+  }
+  return of;
+});
+
+/** What a person is told it has: the variables as counts.ts counts them, and `kept`, those beside them that no cell shows. */
 export function variablesShown(p: Project, id: string): Variables & { kept: number } {
-  const { variables, lrus } = endpointCounts(p, id).totals;
-  const records = variablesOf(p).get(id)!;
-  return variables ? { count: variables, lrus, kept: 0 } : { count: 0, lrus: 0, kept: records.count };
+  const { variables: count, lrus } = endpointCounts(p, id).totals;
+  // None is counted, and something is stored: it is said all the same, as it keeps the endpoint from being deleted.
+  return { count, lrus, kept: count ? offPath(p).get(id) ?? 0 : variablesOf(p).get(id)!.count };
 }
 
 /** How many are open, for each configuration that runs it. Undefined where they are not counted. */

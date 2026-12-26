@@ -89,11 +89,11 @@ export function addBindings(p: Project, list: Omit<SignalBinding, 'id'>[], numbe
   let refused: string | undefined;
   for (const fields of list) {
     const next: SignalBinding = without({ ...fields, id: numbers.take('ICD-BND-', used) });
-    const channel = targets.get(next.target)?.kind === 'observer' ? JSON.stringify([next.target, next.path]) : undefined;
-    const why = bindingProblem(p, next) ?? (channel && channels.has(channel) ? `Another binding of this recorder uses the name ${next.path}.` : undefined);
+    const own = targets.get(next.target)?.kind === 'observer' ? [next.path, ...(next.alternates ?? [])].map((n) => JSON.stringify([next.target, n])) : [];
+    const why = bindingProblem(p, next) ?? (own.some((n) => channels.has(n)) ? `Another binding of this recorder uses the name ${next.path}.` : undefined);
     if (why) { refused = why; continue; }
     used.add(next.id);
-    if (channel) channels.add(channel);
+    own.forEach((n) => channels.add(n));
     all.push(next);
     done += 1;
   }

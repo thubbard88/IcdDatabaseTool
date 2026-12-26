@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { allTargets } from '../../lib/bindings/data';
 import { addEndpoints, COMMON_ENDPOINTS, copyPlan, HOW, keyFor, problemsOf, startSources, type How, type NewEndpoint } from '../../lib/bindings/endpoints';
 import { leaving } from '../../lib/openEdits';
@@ -33,6 +34,7 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
   // Where the form was opened from gets the focus back.
   const opener = useRef(document.activeElement as HTMLElement | null);
   const box = useRef<HTMLElement>(null);
+  const ownBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const from = opener.current;
     box.current?.focus();
@@ -43,11 +45,19 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
   const list: NewEndpoint[] = [];
   for (const row of rows) list.push({ name: row.name, how: row.how, from: row.from || undefined, key: row.key ?? keyFor(row.name, [...taken.map((t) => t.key!), ...list.map((x) => x.key)]) });
   const problems = problemsOf(p, list);
+  const refused = (i: number, of: 'name' | 'key') => problems[i]?.of === of && <span className="bd-refused error" role="alert">{problems[i].why}</span>;
   const sources = useMemo(() => startSources(p), [p]);
-  const there = (name: string) => taken.some((t) => t.name!.toLowerCase() === name.toLowerCase());
+  const there = (name: string) => taken.find((t) => t.name!.toLowerCase() === name.toLowerCase());
   const put = (name: string, how: How, common?: string) => setRows((had) => [...had, { at: next.current++, name, how, from: '', common }]);
   const set = (at: number, patch: Partial<Row>) => setRows((had) => had.map((x) => (x.at === at ? { ...x, ...patch } : x)));
-  const ready = rows.length > 0 && problems.every((x) => !x);
+  const waits = own.trim();
+  const ready = rows.length > 0 && !waits && problems.every((x) => !x);
+  /** The focus goes to the row that takes its place, and to the box for a name after the last. */
+  const remove = (at: number, i: number) => {
+    flushSync(() => setRows(rows.filter((x) => x.at !== at)));
+    const buttons = box.current?.querySelectorAll<HTMLElement>('[data-remove]');
+    (buttons?.[Math.min(i, buttons.length - 1)] ?? ownBox.current)?.focus();
+  };
   const add = () => {
     const made = addEndpoints(p, list);
     if (made.refused !== undefined) return;
@@ -72,8 +82,9 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
           <button type="button" className="btn" disabled title="Flight software is always there.">✓ Flight software <span className="muted">is there</span></button>
           {COMMON_ENDPOINTS.map((c) => {
             const on = rows.some((x) => x.common === c.name);
-            return !on && there(c.name)
-              ? <button key={c.name} type="button" className="btn" disabled title={`${c.name} is there.`}>✓ {c.name} <span className="muted">is there</span></button>
+            const had = there(c.name);
+            return !on && had
+              ? <button key={c.name} type="button" className="btn" disabled title={had.retired ? `${had.name} is retired. Restore it on the page Endpoints.` : `${had.name} is there.`}>✓ {c.name} <span className="muted">{had.retired ? 'is retired' : 'is there'}</span></button>
               : (
                 <button key={c.name} type="button" className="btn" aria-pressed={on} onClick={() => (on ? setRows(rows.filter((x) => x.common !== c.name)) : put(c.name, c.how, c.name))}>
                   {on ? '✓' : '+'} {c.name}
@@ -84,35 +95,35 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
         <form className="row ep-own" onSubmit={(e) => { e.preventDefault(); if (own.trim()) { put(own.trim(), 'lru'); setOwn(''); } }}>
           <label className="field">
             <span>Or a name of your own</span>
-            <input value={own} placeholder="For example: Flight software, build B" onChange={(e) => setOwn(e.target.value)} />
+            <input ref={ownBox} value={own} placeholder="For example: Flight software, build B" onChange={(e) => setOwn(e.target.value)} />
           </label>
           <button type="submit" className="btn">Put on the list</button>
         </form>
         {rows.length > 0 && (
-          <div className="scroll-x">
-            <table className="t" aria-label="Endpoints to add">
-              <thead><tr><th scope="col">Name</th><th scope="col">Key, made from the name</th><th scope="col">How it runs</th><th scope="col">Start from</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
-              <tbody>
+          <div className="ep-table scroll-x">
+            <table role="table" className="t" aria-label="Endpoints to add">
+              <thead role="rowgroup"><tr role="row">{['Name', 'Key, made from the name', 'How it runs', 'Start from'].map((h) => <th key={h} role="columnheader" scope="col">{h}</th>)}<th role="columnheader" scope="col"><span className="sr-only">Remove</span></th></tr></thead>
+              <tbody role="rowgroup">
                 {rows.map((row, i) => (
-                  <tr key={row.at}>
-                    <td>
-                      <input aria-label={`Name of new endpoint ${i + 1}`} value={row.name} aria-invalid={problems[i] ? true : undefined} onChange={(e) => set(row.at, { name: e.target.value })} />
-                      {problems[i] && <span className="bd-refused error" role="alert">{problems[i]}</span>}
+                  <tr role="row" key={row.at}>
+                    <td role="cell" data-label="Name">
+                      <input aria-label={`Name of new endpoint ${i + 1}`} value={row.name} aria-invalid={problems[i]?.of === 'name' || undefined} onChange={(e) => set(row.at, { name: e.target.value })} />
+                      {refused(i, 'name')}
                     </td>
-                    <td><input className="mono" aria-label={`Key of new endpoint ${i + 1}`} value={list[i].key} onChange={(e) => set(row.at, { key: e.target.value })} /></td>
-                    <td>
+                    <td role="cell" data-label="Key, made from the name"><input className="mono" aria-label={`Key of new endpoint ${i + 1}`} value={list[i].key} aria-invalid={problems[i]?.of === 'key' || undefined} onChange={(e) => set(row.at, { key: e.target.value })} />{refused(i, 'key')}</td>
+                    <td role="cell" data-label="How it runs">
                       <select aria-label={`How new endpoint ${i + 1} runs`} value={row.how} onChange={(e) => set(row.at, { how: e.target.value as How })}>
                         {Object.entries(HOW).map(([v, words]) => <option key={v} value={v}>{words}</option>)}
                       </select>
                     </td>
-                    <td>
+                    <td role="cell" data-label="Start from">
                       <select aria-label={`Start new endpoint ${i + 1} from`} value={row.from} onChange={(e) => set(row.at, { from: e.target.value })}>
                         <option value="">Empty</option>
                         {sources.map((s) => <option key={s.id} value={s.id}>The names of {s.name} ({s.count})</option>)}
                       </select>
                       {row.from && <CopyNote project={p} from={row.from} how={row.how} />}
                     </td>
-                    <td><button type="button" className="btn" aria-label={`Remove new endpoint ${i + 1}`} onClick={() => setRows(rows.filter((x) => x.at !== row.at))}>Remove</button></td>
+                    <td role="cell"><button type="button" className="btn" data-remove aria-label={`Remove new endpoint ${i + 1}`} onClick={() => remove(row.at, i)}>Remove</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -131,7 +142,8 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
       <div className="row">
         <Editing><button type="button" className="btn primary" disabled={!ready} onClick={add}>{rows.length > 1 ? `Add ${rows.length} endpoints and show them` : rows.length ? 'Add 1 endpoint and show it' : 'Add endpoints'}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        {rows.length > 1 && <span className="muted">One step of Undo takes them all back.</span>}
+        {rows.length > 0 && waits && <span className="warn" role="status">{waits} is not on the list yet. Put it on the list, or clear the box.</span>}
+        {rows.length > 1 && !waits && <span className="muted">One step of Undo takes them all back.</span>}
       </div>
     </section>
   );
@@ -141,8 +153,8 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
 function CopyNote({ project, from, how }: { project: Project; from: string; how: How }) {
   const { names, noPath, several, twice } = useMemo(() => copyPlan(project, from, how), [project, from, how]);
   const left = [
-    noPath && `${noPath} with no path`,
-    several && `${plural(several, 'path')} with two names`,
+    noPath && `${noPath} without a path or set aside`,
+    several && `${several} on a path that has two names`,
     twice && `${twice} with a name that is used ${how === 'recorder' ? 'more than once' : 'in more than one LRU'}`,
   ].filter(Boolean);
   return (
