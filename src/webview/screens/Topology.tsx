@@ -18,6 +18,7 @@ import { beginBus } from '../lib/addBusSession';
 import { boundsWith, flowLines, flowsOf, isOpen, type Flow } from '../lib/flows';
 import { membersOf } from '../lib/instances/families';
 import { entriesOf, isLarge, laneDrawing, litBy, MOST_PAIRS, pairsOf, partOf, partOfMessage, type Pair, type Part, type Scope } from '../lib/lanes';
+import { arranged, isReadable } from '../lib/arrange';
 import { barsApart } from '../lib/barRows';
 import { boundsAround, redundancyOf, sideBySide } from '../lib/redundancyFrames';
 import { hasOverview, NO_SCOPE, NO_SUBSYSTEM, startsWithOverview } from '../lib/overview';
@@ -114,10 +115,13 @@ function Drawing({ param, target }: ScreenProps) {
   // A choice in the drawing draws the page again, and changes nothing of what is worked out here.
   const placed = useMemo(() => {
     if (!places) return undefined;
-    const g = topology(places.project);
+    const own = topology(places.project);
+    // The places that the project keeps, where they can be read and fit into the panel.
+    const at = isReadable(own) && !(room && own.bounds.w * SMALLEST > room) ? undefined : arranged(project, room);
+    const { g, frames, captions } = at ?? { g: own, frames: places.frames, captions: [] };
     // Room is kept for every line, so that nothing moves when they are switched on and off.
-    return { g, frames: places.frames, b: boundsAround(boundsWith(g.bounds, flowLines(g, flows)), places.frames) };
-  }, [places, flows]);
+    return { g, frames, captions, b: boundsAround(boundsWith(g.bounds, flowLines(g, flows)), frames) };
+  }, [places, flows, project, room]);
 
   const marked = (f: Flow) => !!target && (!!target.publisher || !!target.receiver) && (!target.message || target.message === f.message.id) && (!target.publisher || f.publisher === target.publisher) && (!target.receiver || f.receiver === target.receiver);
   useEffect(() => { setPair(undefined); }, [param, target]);

@@ -204,7 +204,7 @@ describe('one endpoint across the aircraft', () => {
     expect(window.location.hash).toBe(`#/endpoints/${fti}`);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Recorder');
     expect(document.querySelector('.ep-what')!.textContent).toContain('nothing is counted as open');
-    expect(screen.queryByRole('button', { name: 'Fill many…' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Fill many…' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Open, / })).toBeNull();
     pick('Endpoint', 'Flight software');
     expect(document.querySelector('.ep-foot')!.textContent).toContain('a change waits for a commit');

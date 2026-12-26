@@ -30,7 +30,8 @@ export function newDraft(p: Project, how?: SignalStart): Draft {
   const m = messageId ? messageById(p, messageId) : undefined;
   return {
     ids: { signal: draftId(p, 'signals'), message: draftId(p, 'messages') },
-    signal: emptySignal(),
+    // From a message the wish is a signal of the catalogue, so step 1 opens on that choice (issue 381).
+    signal: { ...emptySignal(), ...(m ? { mode: 'reuse' as const } : {}) },
     message: m ? { ...emptyMessage(), ...existingMessage(p, m.id) } : emptyMessage(),
     staged: [], routes: {}, assignments: {}, ...(typeof how === 'object' ? { alone: true as const } : {}),
   };

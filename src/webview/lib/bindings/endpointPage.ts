@@ -4,7 +4,7 @@ import { list, plural } from '../routing';
 import { valueOf } from './bound';
 import { isOf, type Cell } from './cells';
 import type { Column } from './columns';
-import { countUnits, haveText, type EndpointCount } from './counts';
+import { countUnits, haveText, type EndpointCount, type Tally } from './counts';
 import { BUILT_IN_TARGETS } from './data';
 import { isObserver } from './edit';
 import { judge, symbolListOf } from './symbols';
@@ -178,16 +178,25 @@ export function groupedBy(rows: EndpointRow[], by: Grouping): PageGroup[] {
 export interface Standing { variables: number; open: number; says: string; tone?: 'warn' | 'ok'; /** The LRU runs as the endpoint in the configuration, or no configuration is given. */ here: boolean }
 
 const AWAY = { hardware: 'hardware in', off: 'off in', other: 'runs as another endpoint in' };
+/**
+ * "4 open in HIL bench, 2 not needed there", where not all without a variable count as open. Nothing for a recorder, of
+ * which nothing is ever open.
+ */
+function notNeeded(c: Tally, configuration: string | undefined, recorder = false): string | undefined {
+  const not = c.total - c.filled - c.open;
+  return configuration === undefined || recorder || not <= 0 ? undefined : `${c.open} open in ${configuration}, ${not} not needed there`;
+}
 /** "7 of 9 signals have a variable", with why nothing is open where the configuration does not run the LRU as the endpoint. */
 export function lruStanding(c: EndpointCount, configuration: string | undefined): Standing {
   const { variables, open, runs } = c;
   const away = configuration !== undefined && runs in AWAY ? `${AWAY[runs as keyof typeof AWAY]} ${configuration}` : undefined;
-  const says = [c.total ? haveText(c) : 'no path yet', away].filter(Boolean).join(' · ');
+  const says = [c.total ? haveText(c) : 'no path yet', away, runs === 'here' ? notNeeded(c, configuration) : undefined].filter(Boolean).join(' · ');
   return { variables, open, says, tone: open ? 'warn' : c.total && c.filled === c.total ? 'ok' : undefined, here: !away };
 }
-export function groupStanding(p: Project, column: Column, g: PageGroup, cellOf: (row: GridRow, column: Column) => Cell): Standing {
+export function groupStanding(p: Project, column: Column, g: PageGroup, cellOf: (row: GridRow, column: Column) => Cell, configuration?: string): Standing {
   const c = countUnits(p, column, g.rows.map((x) => x.row.rows), cellOf);
-  const says = [c.variables ? plural(c.variables, 'variable') : 'no variable', c.open ? `${c.open} open` : ''].filter(Boolean).join(' · ');
+  const rest = notNeeded(c, configuration, isObserver(p, column.target));
+  const says = [c.variables ? plural(c.variables, 'variable') : 'no variable', rest ?? (c.open ? `${c.open} open` : '')].filter(Boolean).join(' · ');
   return { variables: c.variables, open: c.open, says, tone: c.open ? 'warn' : c.total && c.filled === c.total ? 'ok' : undefined, here: true };
 }
 

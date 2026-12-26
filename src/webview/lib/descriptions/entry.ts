@@ -14,7 +14,8 @@ import { nextLabel } from '../instances/labels';
 import { addDefinition, addInterface, editDefinition, editInterface, reviseFrom } from '../instances/revisions';
 import type { DefinitionContent, DefinitionRevision, Edited, Encoding, InstanceDesign, InterfaceOutput, NewId } from '../instances/types';
 import { definitionRevision, interfaceRevision } from '../instances/values';
-import { bracketed, formProblems, isNumeric, readNumber, signalOf, type Problems, type SignalForm } from '../newSignal';
+import { takeWaiting, waitingOf } from './waiting';
+import { bracketed, formProblems, isNumeric, plainName, readNumber, signalOf, type Problems, type SignalForm } from '../newSignal';
 import { addressesClash, addressNormal, packingStyle } from '../protocols';
 import { signalById } from '../routing';
 
@@ -29,7 +30,7 @@ export interface Place { type: DeviceType; port: PortType; revisionId?: string; 
 /** A signal that exists, or with an empty ID a new one. */
 export interface SignalPick { id: string; form: SignalForm; /** Values of a new enumeration, as typed. */ values: string; /** The signal that is there already, where a word or frame is changed. */ was?: string }
 /** A message that the description sends, or with an empty `output` a new one. */
-export interface MessagePick { output: string; name: string; subsystem: string; newSubsystem: string }
+export interface MessagePick { /** InterfaceOutput.id, or the revision of a message that waits for a description: see waiting.ts. */ output: string; name: string; subsystem: string; newSubsystem: string }
 export interface WordDraft {
   label: string; rate: string; sdi: string; ssm: string;
   /** ARINC bit numbers, 11 to 29. */
@@ -143,7 +144,10 @@ export function messageOn(p: Project, d: InstanceDesign, place: Place, x: Messag
   if (x.output && !message) problems.message = `Choose a message that the unit ${place.expects ? 'expects' : 'sends'}.`;
   if (!x.output) {
     const wrong = messageProblems(byDefinition(p, d, !!place.expects), { name: x.name, description: '', subsystem: x.subsystem, newSubsystem: x.newSubsystem });
-    if (wrong.name) problems.messageName = wrong.name;
+    if (wrong.name) {
+      const waits = waitingOf(d).find((r) => plainName(r.name) === plainName(x.name));
+      problems.messageName = waits ? `${waits.name} is in the project, and nobody sends it yet. Choose it under Message it belongs to.` : wrong.name;
+    }
     if (wrong.subsystem) problems.subsystem = wrong.subsystem;
     if (wrong.newSubsystem) problems.newSubsystem = wrong.newSubsystem;
   }
@@ -186,9 +190,22 @@ export interface Entry {
   result: Edited;
 }
 
+/** The entry into a message that waits for a description. The description takes the message first, in the same edit. */
+export function afterTaking<T extends { message: MessagePick }, E extends Entry>(p: Project, d: InstanceDesign, place: Place, x: T, newId: NewId, enter: (d: InstanceDesign, place: Place, x: T) => E): E | undefined {
+  const taken = x.message.output ? takeWaiting(p, d, place, x.message.output, newId) : undefined;
+  if (!taken || taken.problems.length) return undefined;
+  const problems: Problems = {};
+  expectsProblems(d, place, problems);
+  const got = enter(taken.design, taken.place, { ...x, message: { ...x.message, output: taken.carrier } });
+  const all = { ...got.problems, ...problems };
+  return { ...got, problems: all, result: Object.keys(all).length ? { ...got.result, design: d, problems: Object.values(all) } : got.result };
+}
+
 const FIRST_BIT = 'Enter the first data bit, 11 or above.';
 
 export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDraft, newId: NewId): Entry {
+  const taken = afterTaking(p, d, place, x, newId, (...now) => enterWord(p, ...now, newId));
+  if (taken) return taken;
   const problems: Problems = {};
   const bnr = isNumeric((x.signal.id ? signalById(p, x.signal.id)?.type : undefined) ?? x.signal.form.type);
   /** A word of this message with this label: flags can be added to it. */

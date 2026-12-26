@@ -12,6 +12,14 @@
 .topo-roles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 /* The LRUs of a redundancy group, behind their cards */
 .topo-group { position: absolute; box-sizing: border-box; border: 1px dashed var(--muted); border-radius: 8px; color: var(--text-2); font-size: 13px; font-weight: 600; line-height: 22px; }
+.topo-group.foot { display: flex; align-items: flex-end; }
+/* An LRU: its name on one line, what it is on two at most, so that all of it stays inside the box */
+.topo-card { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 8px; text-align: center; overflow: hidden; }
+.topo-card > * { flex: none; max-width: 100%; overflow: hidden; }
+.topo-card .name { color: inherit; font-size: 16px; font-weight: 700; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
+.topo-card .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--text-2); font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
+.topo-card .roles { color: var(--muted); font-size: 12px; line-height: 17px; white-space: nowrap; }
+.topo-head > div.one { -webkit-line-clamp: 1; }
 /* A card, a bar or a label that can be chosen */
 .topo-pick { cursor: pointer; }
 .topo-pick:hover { box-shadow: 0 0 0 2px var(--accent); }

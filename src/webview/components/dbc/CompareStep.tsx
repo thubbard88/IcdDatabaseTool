@@ -34,7 +34,7 @@ export function CompareStep({ base, draft, edit, problems }: StepProps) {
         onAnswer={(keys, value) => edit((d) => ({ ...d, answers: { ...d.answers, ...Object.fromEntries(keys.map((k) => [k, value])) } }))}
       />
       {makesMessages(base, plan) && (
-        <Panel title="Subsystem of the new messages" note="A DBC file has none">
+        <Panel title="Subsystem of the new messages and LRUs" note="A DBC file has none">
           <div className="as-form">
             <Pick field="subsystem" label="Subsystem" value={draft.subsystem} problems={problems} onChange={(v) => edit((d) => ({ ...d, subsystem: v }))}>
               <option value="">Choose a subsystem</option>

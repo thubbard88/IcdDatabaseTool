@@ -27,6 +27,7 @@ import { list } from './routing';
 import { draftId, usedIds } from './usedIds';
 import { withoutUnavailable } from './subscribeGuard';
 import { acceptsDefinition, acceptsMessage, lookupOf } from './expected/source';
+import { permitted } from './installPermit';
 import { typedProblem } from './typedSetting';
 
 /**
@@ -82,6 +83,8 @@ export interface InstallDraft {
   also?: Record<string, string>;
   /** Buses and ports that did not exist, made with the LRUs. */
   staged?: StagedEdit[];
+  /** Outputs, by InterfaceOutput.id, whose address the description is to let each LRU set. See `permitted`. */
+  permit?: string[];
 }
 export interface InstallStart {
   revision?: string;
@@ -136,7 +139,8 @@ export function withHardware(p: Project, d: InstallDraft, typeId: string): Insta
 export function withInterface(p: Project, d: InstallDraft, revision: string): InstallDraft {
   const types = hardwareOf(p, revision);
   const typeId = types.some((t) => t.id === d.typeId) ? d.typeId : types.length === 1 ? types[0].id : '';
-  const next = { ...d, revision, lrus: d.lrus.map((x) => ({ ...x, sends: {}, sources: {} })) };
+  const { permit: _of, ...rest } = d;
+  const next = { ...rest, revision, lrus: d.lrus.map((x) => ({ ...x, sends: {}, sources: {} })) };
   return typeId === d.typeId ? next : withHardware(p, next, typeId);
 }
 export function newInstall(p: Project, { revision, name = '', title = '' }: InstallStart = {}): InstallDraft {
@@ -160,9 +164,9 @@ export interface Setup {
   bus: (id: string | undefined) => Bus | undefined;
 }
 export function lookUp(base: Project, x: InstallDraft): Setup {
-  const p = stagedOn(base, x);
+  const { p, revision } = readyFor(base, x);
   const d = keptDesign(p);
-  return { p, d, own: interfaceRevision(d, x.revision), type: p.deviceTypes?.find((t) => t.id === x.typeId), bus: (id) => p.buses.find((b) => b.id === id) };
+  return { p, d, own: interfaceRevision(d, revision), type: p.deviceTypes?.find((t) => t.id === x.typeId), bus: (id) => p.buses.find((b) => b.id === id) };
 }
 
 // ---------------------------------------------------------------------------
@@ -199,6 +203,25 @@ export function stagedOn(p: Project, x: InstallDraft): Project {
   const receivers = receiversOf(x);
   return triedOut(p, `staged ${JSON.stringify([edits, receivers])}`, () => withAddedPorts(p, withStaged(p, edits).project, receivers));
 }
+
+/** The same with what the description is to permit, and the revision that the LRUs are installed from. */
+function readyFor(base: Project, x: InstallDraft): { p: Project; revision: string } {
+  const p = stagedOn(base, x);
+  if (!x.permit?.length) return { p, revision: x.revision };
+  const project = triedOut(p, JSON.stringify(['permit', x.revision, x.permit]), () => permitted(p, keptDesign(p), x.revision, x.permit!));
+  const before = new Set(p.records?.interfaces.flatMap((i) => i.revisions).map((r) => r.id));
+  return { p: project, revision: project.records?.interfaces.flatMap((i) => i.revisions).find((r) => !before.has(r.id))?.id ?? x.revision };
+}
+export const withPermit = (x: InstallDraft, output: string, on: boolean): InstallDraft => {
+  const { permit = [], ...rest } = x;
+  const left = on ? [...new Set([...permit, output])] : permit.filter((id) => id !== output);
+  return left.length ? { ...rest, permit: left } : rest;
+};
+/** The draft as it is once it was applied: what it had to make is there. */
+export const afterInstall = (p: Project, x: InstallDraft): InstallDraft => {
+  const { permit: _made, ...rest } = x;
+  return { ...rest, revision: p.devices.find((d) => x.lrus.some((l) => l.id === d.uid))?.interfaceRevision ?? x.revision };
+};
 
 /** The protocol of a bus made for this port, where one can be made. */
 export function busProtocolFor(port: PortType): string | undefined {
@@ -748,7 +771,7 @@ export function installAll(at: Setup, x: InstallDraft, newId: NewId, also?: Retu
     placed.push({ id: l.id, title: '', ports: [], diagram });
     const own: NewId = (kind, within) => (kind === 'device' ? l.id : newId(kind, within));
     run((d) => install(d, {
-      name: l.name.trim(), title: l.title.trim(), typeId: x.typeId, interfaceRevision: x.revision, ...(x.subsystem ? { subsystemId: x.subsystem } : {}),
+      name: l.name.trim(), title: l.title.trim(), typeId: x.typeId, interfaceRevision: at.own?.id ?? x.revision, ...(x.subsystem ? { subsystemId: x.subsystem } : {}),
       ...(x.group.trim() ? { redundancy: { group: x.group.trim(), channel: l.channel.trim() } } : {}), diagram,
     }, own));
     for (const [port, bus] of Object.entries(l.wires)) run((d) => wire(d, l.id, d.devices.find((y) => y.id === l.id)!.ports.find((q) => q.portId === port)?.id ?? port, bus));

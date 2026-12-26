@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { isObserver } from '../../lib/bindings/edit';
 import { copied, copyPlan, likeLrus, type CopyAsked } from '../../lib/bindings/like';
 import { rowText } from '../../lib/bindings/rows';
 import { plural } from '../../lib/routing';
@@ -41,7 +42,7 @@ export function CopyFrom({ column, device, onDone }: FillOf) {
           </p>
           {refused && (
             <div className="callout warn" role="alert">
-              <p style={{ margin: 0 }}>Refused: two received values would be written into one name. Nothing is copied while one would be.</p>
+              <p style={{ margin: 0 }}>Refused: {isObserver(project, column.target) ? 'a recorder uses each name once.' : 'two received values would be written into one name.'} Nothing is copied while one would be.</p>
               <ul aria-label="Names that would be there twice">{plan.twice.map((t) => <li key={t.path}><span className="mono">{t.path}</span>: {t.who.join('; ')}</li>)}</ul>
             </div>
           )}

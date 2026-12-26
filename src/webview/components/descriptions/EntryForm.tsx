@@ -132,7 +132,9 @@ export function EntryForm({ view, place, copy, edits, onAdded, onClose, within, 
   const done = (result: Edited, another: boolean) => {
     applied(ENTRY_EDIT);
     const after = carriersAfter(result.design, place);
-    const output = pick.output || after.find((o) => !outputs.some((y) => y.id === o.id) && definitionRevision(result.design, o.definition)?.name === pick.name.trim())?.id || '';
+    // A message that waited for a description, or a new one, is a new output, which is known by its name.
+    const name = pick.output ? definitionRevision(d, pick.output)?.name : pick.name.trim();
+    const output = after.find((o) => o.id === pick.output)?.id ?? after.find((o) => !outputs.some((y) => y.id === o.id) && definitionRevision(result.design, o.definition)?.name === name)?.id ?? '';
     onAdded({ output, another, design: result.design, said: `${edits ? 'Changed' : 'Added'} ${what} on ${place.port.id}. Undo takes it back.`, ...(another ? { keep } : {}) });
   };
   const submit = (e: FormEvent) => {

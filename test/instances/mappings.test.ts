@@ -100,7 +100,7 @@ describe('what Add signal says is still to do', () => {
   it('is in the review of a signal that joins a message of several LRUs', () => {
     const p = open(threeAdcs({ released: false }).d);
     const d = newDraft(p, s.messages[0]);
-    const { unmapped } = reviewOf(p, { ...d, message: { ...d.message, ...existingMessage(p, s.messages[0]) }, signal: { ...d.signal, name: '[New]', type: 'float' } });
+    const { unmapped } = reviewOf(p, { ...d, message: { ...d.message, ...existingMessage(p, s.messages[0]) }, signal: { ...d.signal, mode: 'new', name: '[New]', type: 'float' } });
     expect(unmapped).toEqual(expect.arrayContaining(['ADC-L', 'ADC-C', 'ADC-R', 'FCC-1', 'FCC-2 from ADC-L', 'FCC-2 from ADC-C', 'FCC-3 from ADC-C', 'FCC-3 from ADC-R', 'FCC-4']));
     expect(unmapped).toHaveLength(9);
   });

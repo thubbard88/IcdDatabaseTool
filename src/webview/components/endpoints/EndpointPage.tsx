@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { columnOfTarget } from '../../lib/bindings/columns';
 import { endpointCounts } from '../../lib/bindings/counts';
 import { endpointToCsv } from '../../lib/bindings/csv';
 import { allTargets, isBuiltIn } from '../../lib/bindings/data';
 import { howOf, listedEndpoints, runsIn, tagOf } from '../../lib/bindings/endpoints';
-import { fillable } from '../../lib/bindings/fill';
 import { GROUPINGS, type Grouping } from '../../lib/bindings/endpointPage';
 import { symbolListOf } from '../../lib/bindings/symbols';
 import { leaving } from '../../lib/openEdits';
@@ -32,6 +30,8 @@ export function EndpointPage({ id, target: place }: { id: string; target?: Place
   /** Of which endpoint Fill many is open, and Details. */
   const [filling, setFilling] = useState<{ of: string; at?: string }>();
   const [details, setDetails] = useState<string>();
+  /** The configuration chosen on this page, which counts even where it does not run the endpoint. */
+  const [picked, setPicked] = useView<string | undefined>(`endpoints/picked/${id}`, undefined);
   const t = allTargets(p).find((x) => x.id === id);
   // Restore is there, and Details stays open after it.
   if (t?.retired && details !== id) setDetails(id);
@@ -45,10 +45,15 @@ export function EndpointPage({ id, target: place }: { id: string; target?: Place
   }
   const newer = p.integrationNewer !== undefined;
   const all = newer ? [] : p.configurations ?? [];
-  // Before one is chosen, the first that runs the endpoint. Flight software is counted without one too, as on every page.
-  const configuration = newer ? undefined : chosen ?? (isBuiltIn(id) ? undefined : runsIn(p, id)[0]);
+  // What was chosen on this page counts, until another is chosen elsewhere. Else the chosen one only where it runs the
+  // endpoint, and else the first that does, or the first. Flight software is counted without one too, as on every page.
+  const runs = runsIn(p, id);
+  const fitting = chosen && runs.some((x) => x.id === chosen.id) ? chosen : runs[0] ?? all[0];
+  const configuration = newer ? undefined
+    : picked === (chosen?.id ?? '') ? chosen
+      : isBuiltIn(id) && !chosen ? undefined : fitting;
+  const pick = (next: string) => { setPicked(next); choose(next); };
   const listed = listedEndpoints(p);
-  const column = columnOfTarget(p, id)!;
   const recorder = howOf(t) === 'recorder';
   const unfolded = details === id;
   const at = filling?.of === id ? filling.at : undefined;
@@ -74,7 +79,7 @@ export function EndpointPage({ id, target: place }: { id: string; target?: Place
         {!t.retired && (
           <>
             <label className="field"><span>{recorder ? 'Check for' : 'Count what is open for'}</span>
-              <select value={configuration?.id ?? ''} disabled={!all.length} onChange={(e) => choose(e.target.value)}>
+              <select value={configuration?.id ?? ''} disabled={!all.length} onChange={(e) => pick(e.target.value)}>
                 {(!configuration || isBuiltIn(id)) && <option value="">{all.length ? 'None chosen' : 'No configuration yet'}</option>}
                 {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
@@ -83,7 +88,7 @@ export function EndpointPage({ id, target: place }: { id: string; target?: Place
               <select value={by} onChange={(e) => setBy(e.target.value as Grouping)}>{GROUPINGS.map((x) => <option key={x}>{x}</option>)}</select>
             </label>
             <div className="row ep-acts">
-              {fillable(p, [column]).length > 0 && !newer && <Editing><button type="button" id="ep-fill" className="btn" aria-expanded={!!at} onClick={() => (at ? leaving(() => setFilling(undefined), FILLING) : setFilling({ of: id, at: startAt() }))}>Fill many…</button></Editing>}
+              {!newer && <Editing><button type="button" id="ep-fill" className="btn" aria-expanded={!!at} onClick={() => (at ? leaving(() => setFilling(undefined), FILLING) : setFilling({ of: id, at: startAt() }))}>Fill many…</button></Editing>}
               <UntilChecked><button type="button" className="btn" onClick={() => saveFile(`${t.key}-variables.csv`, endpointToCsv(p, id))}>Export CSV…</button></UntilChecked>
             </div>
           </>
@@ -96,7 +101,7 @@ export function EndpointPage({ id, target: place }: { id: string; target?: Place
             {symbolListOf(p, id) && <NameList key={`names ${id}`} target={t} />}
           </>
         )
-        : <EndpointVariables key={`variables ${id}`} target={t} configuration={configuration} onConfiguration={choose} by={by} onBy={setBy} place={place} fillAt={at} onFill={(device) => setFilling(device === undefined ? undefined : { of: id, at: device })} />}
+        : <EndpointVariables key={`variables ${id}`} target={t} configuration={configuration} onConfiguration={pick} by={by} onBy={setBy} place={place} fillAt={at} onFill={(device) => setFilling(device === undefined ? undefined : { of: id, at: device })} />}
     </Page>
   );
 }

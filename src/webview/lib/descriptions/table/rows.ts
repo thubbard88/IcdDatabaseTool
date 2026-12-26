@@ -10,6 +10,7 @@ import { signalById } from '../../routing';
 import { encodingProtocols } from '../../eligibility';
 import { benchBus, enterWord, enumRows, SDI_USUAL, ssmUsual, takesWords, type MessagePick, type Place } from '../entry';
 import { enterFrame } from '../frameEntry';
+import { takeWaiting } from '../waiting';
 
 /**
  * Many words or frames on one port at once, one row for each signal. What a row leaves open is proposed, and the rows
@@ -275,7 +276,15 @@ export function enterRows(p: Project, d: InstanceDesign, place: Place, rows: Tab
     if (MESSAGE_KEYS.includes(field)) message[field] ??= text;
     (problems[key] ??= {})[MESSAGE_KEYS.includes(field) ? 'row' : NEW_COLS[field] ?? 'row'] ??= text;
   };
-  const chosen = rows.map((row, i) => ({ row, ...filled[i] })).filter((x) => on(x.row.key));
+  let chosen = rows.map((row, i) => ({ row, ...filled[i] })).filter((x) => on(x.row.key));
+  // A message that waits for a description is taken once, for all rows that go into it.
+  const waits = settings.message.output;
+  const taken = chosen.some((x) => x.row.output === waits) ? takeWaiting(p, d, place, waits, newId) : undefined;
+  if (taken && !taken.problems.length) {
+    design = taken.design;
+    at = taken.place;
+    chosen = chosen.map((x) => (x.row.output === waits ? { ...x, row: { ...x.row, output: taken.carrier } } : x));
+  }
   const names = new Set<string>();
   const groups: (typeof chosen)[] = [];
   const byId = new Map<string, typeof chosen>();

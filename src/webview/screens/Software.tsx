@@ -23,7 +23,7 @@ import { useArrival } from '../components/useArrival';
 import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { isOf, runOf } from '../lib/bindings/cells';
 import { FLIGHT_SOFTWARE, type Column } from '../lib/bindings/columns';
-import { fillable } from '../lib/bindings/fill';
+import { isObserver } from '../lib/bindings/edit';
 import { valueOf } from '../lib/bindings/bound';
 import { leadOf } from '../lib/bindings/findings';
 import { setAside } from '../lib/bindings/follow';
@@ -261,8 +261,8 @@ export function Software({ param, target }: ScreenProps) {
             key={device}
             device={device}
             // An endpoint of one's own comes first: flight software is often named already.
-            endpoint={fillable(project, all).find((c) => c.apart)?.target ?? FLIGHT_SOFTWARE.target}
-            listed={listed.flatMap((r) => (isDiscrete(r) || isNoPath(r) ? [] : [r.key]))}
+            endpoint={all.find((c) => c.apart && !isObserver(project, c.target))?.target ?? FLIGHT_SOFTWARE.target}
+            listed={listed.flatMap((r) => (isNoPath(r) ? [] : [r.key]))}
             onClose={(said) => { setFilling(undefined); setStatus(said ?? ''); fillButton.current?.focus(); }}
           />
         )}

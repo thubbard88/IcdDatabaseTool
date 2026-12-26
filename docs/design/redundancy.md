@@ -297,6 +297,7 @@ This is what the step "one function for connections, no change in results" (bran
 | Optional, no subscription | Information: "not used" |
 | Assigned, not delivered | Error for this source |
 | Assigned to a definition revision that it does not accept, and that is not the same on the wire (issue 370) | Error, with what is sent and what is expected in each field that differs |
+| All that differs is what an SSM means, and that is not known (issue 381) | Not assessed, no error |
 | Accepted, and the sender has a label or ID of its own, and no other LRU sends that of the definition on the bus | Error, one for each sender, with the same list |
 | The same, where another LRU has the ID of the definition on that bus | Nothing: each has to have its own |
 | Accepted, and the sender has a slower rate or a layout of its own | Warning, with the same list |

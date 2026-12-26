@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { descriptionsOf, typeName } from '../../lib/deviceCatalogue';
 import { coverage, deviceMessages } from '../../lib/coverage';
 import { endpointsOf, portLabel, typeOf } from '../../lib/ports';
 import { onTopology } from '../../lib/lanes';
@@ -42,7 +43,8 @@ export function DeviceInspector({ id }: InspectorProps) {
       <Section title="Identity">
         <Facts of={[
           { label: 'Permanent ID', value: d.uid && <span className="mono">{d.uid}</span> },
-          { label: 'LRU type', value: type ? `${type.name}${type.revision ? `, revision ${type.revision}` : ''}` : d.typeId && <span className="warn">{d.typeId}, not in the project</span>, absent: 'None', optional: true },
+          { label: 'Description', value: descriptionsOf(p).get(d.interfaceRevision ?? ''), absent: 'None', optional: true },
+          { label: 'LRU type', value: type ? typeName(type) : d.typeId && <span className="warn">{d.typeId}, not in the project</span>, absent: 'None', optional: true },
           { label: 'Supplier', ...part(d.supplier, type?.manufacturer) },
           { label: 'Hardware part', ...part(d.hardwarePart, type?.partNumber) },
           { label: 'Software part', value: d.softwarePart },

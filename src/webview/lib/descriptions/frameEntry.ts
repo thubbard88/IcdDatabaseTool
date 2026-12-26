@@ -5,7 +5,7 @@ import { encodingBasis, type RawType } from '../addSignalFrames';
 import { placeOf } from '../frames';
 import type { Edited, InstanceDesign, NewId } from '../instances/types';
 import { isNumeric, plainName, readNumber, type Problems } from '../newSignal';
-import { apply, asMessage, bench, benchBus, chosenSignal, messageOn, type MessagePick, type Place, type SignalPick } from './entry';
+import { afterTaking, apply, asMessage, bench, benchBus, chosenSignal, messageOn, type MessagePick, type Place, type SignalPick } from './entry';
 
 /**
  * Entering a CAN or CAN FD frame on a port of a description, with no bus. The frame and its signals are judged as a
@@ -79,6 +79,8 @@ export interface FrameEntry {
 }
 
 export function enterFrame(p: Project, d: InstanceDesign, place: Place, x: FrameDraft, newId: NewId): FrameEntry {
+  const taken = afterTaking(p, d, place, x, newId, (...now) => enterFrame(p, ...now, newId));
+  if (taken) return taken;
   const problems: Problems = {};
   let frame: Frame | undefined;
   const refused = (): FrameEntry => {

@@ -17,6 +17,8 @@ export interface RedundancyFrame {
   y: number;
   w: number;
   h: number;
+  /** Its name is at the bottom, as the lines to its LRUs come from above. */
+  foot?: boolean;
 }
 
 /** The redundancy groups of these LRUs, with the names of their members in this order. */

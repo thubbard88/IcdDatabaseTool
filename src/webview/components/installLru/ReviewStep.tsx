@@ -63,7 +63,7 @@ export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }:
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />
       </div>
       <aside className="as-side" aria-label="About the change">
-        <Panel title="What stays as it is"><p style={{ fontSize: 13 }}>{own?.name} {own?.label} and its messages are used as they are. {(() => { const n = at.p.devices.filter((d) => d.interfaceRevision === own?.id).length; return n ? `${plural(n, 'LRU')} installed from it before ${n === 1 ? 'does' : 'do'} not change.` : ''; })()}</p></Panel>
+        <Panel title="What stays as it is"><p style={{ fontSize: 13 }}>{draft.permit?.length ? <>{own?.name} {own?.label} is {own?.basedOn === draft.revision ? 'a new draft revision' : 'changed'}: each LRU may set its own address for {list(own!.outputs.filter((o) => draft.permit!.includes(o.id)).map((o) => definitionRevision(at.d, o.definition)?.name ?? o.id))}. Its messages are used as they are.</> : <>{own?.name} {own?.label} and its messages are used as they are.</>} {(() => { const n = at.p.devices.filter((d) => d.interfaceRevision === own?.id).length; return n ? `${plural(n, 'LRU')} installed from it before ${n === 1 ? 'does' : 'do'} not change.` : ''; })()}</p></Panel>
         <EditsPanel of={r} />
         <OneEdit />
       </aside>

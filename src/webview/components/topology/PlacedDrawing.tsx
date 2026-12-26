@@ -1,4 +1,5 @@
 import { useId, type CSSProperties } from 'react';
+import type { Caption } from '../../lib/arrange';
 import { curveD, type Flow, type FlowLine } from '../../lib/flows';
 import type { Lit } from '../../lib/lanes';
 import { messagesAt } from '../../lib/lookup';
@@ -13,10 +14,12 @@ import { useProject } from '../../model/store';
 const selectedRing: CSSProperties = { outline: '2px solid var(--text)', outlineOffset: 3 };
 
 /** The drawing of a small aircraft, with every LRU and bus at the place the project keeps for it. */
-export function PlacedDrawing({ g, b, frames, lines, lit, sent, sources, chosen, ringed, pick, picked, onPair }: {
+export function PlacedDrawing({ g, b, frames, captions = [], lines, lit, sent, sources, chosen, ringed, pick, picked, onPair }: {
   g: TopologyGeometry;
   b: Bounds;
   frames: RedundancyFrame[];
+  /** Names of the subsystems, where the LRUs stand by subsystem. */
+  captions?: Caption[];
   /** What nothing delivers yet. */
   lines: FlowLine[];
   lit?: Lit;
@@ -79,7 +82,13 @@ export function PlacedDrawing({ g, b, frames, lines, lit, sent, sources, chosen,
       </svg>
 
       {frames.map((f) => f.members.some((x) => g.cards.some((c) => c.id === x)) && (
-        <div key={f.group} aria-hidden="true" className="topo-group" style={{ ...at(f.x, f.y), width: f.w, height: f.h, padding: `4px ${FRAME_PAD}px` }}>{f.group}</div>
+        <div key={f.group} aria-hidden="true" className={`topo-group${f.foot ? ' foot' : ''}`} style={{ ...at(f.x, f.y), width: f.w, height: f.h, padding: `4px ${FRAME_PAD}px` }}>{f.group}</div>
+      ))}
+
+      {captions.map((c) => (
+        <div key={`${c.subsystem} ${c.x} ${c.y}`} className="topo-head" style={{ ...at(c.x, c.y), height: 20, width: c.w }}>
+          <div className="one" title={c.name}><Go to="topology" target={{ subsystem: c.subsystem }} title={`Show ${c.name} and its neighbours`}>{c.name}</Go></div>
+        </div>
       ))}
 
       {lines.length > 0 && (
@@ -118,16 +127,17 @@ export function PlacedDrawing({ g, b, frames, lines, lit, sent, sources, chosen,
 
       {g.cards.map((c) => (
         <div
-          key={c.id} {...pick(c.id)} className={`topo-pick topo-box ${tone(!lit || lit.devices.has(c.id))}`} aria-label={c.id} role="group"
+          key={c.id} {...pick(c.id)} className={`topo-pick topo-box topo-card ${tone(!lit || lit.devices.has(c.id))}`} aria-label={c.id} role="group"
           style={{
-            ...at(c.x, c.y), width: CARD_W, height: CARD_H, boxSizing: 'border-box', padding: 8,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
+            ...at(c.x, c.y), width: CARD_W, height: CARD_H,
             background: 'var(--panel)', border: '1px solid var(--edge)', borderRadius: 6,
             color: 'var(--text)',
             ...(chosen === c.id ? selectedRing : {}),
           }}
         >
-          <span><Go to="devices" param={c.id} aria-current={chosen === c.id ? 'true' : undefined} style={{ color: 'inherit', fontWeight: 700 }}>{c.id}</Go><br /><span style={{ fontSize: 14, color: 'var(--text-2)' }}>{c.title}</span><br /><span style={{ fontSize: 12, color: 'var(--muted)' }}>{roles(c.id)}</span></span>
+          <Go to="devices" param={c.id} aria-current={chosen === c.id ? 'true' : undefined} className="name" title={c.id}>{c.id}</Go>
+          <span className="title" title={c.title}>{c.title}</span>
+          <span className="roles">{roles(c.id)}</span>
         </div>
       ))}
 

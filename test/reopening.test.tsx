@@ -194,7 +194,7 @@ describe('the page', () => {
     load();
     for (const s of ['philosophy', 'messages', 'health'] as const) { act(() => router.navigate(s)); expect(link()!.textContent).toBe('8 changed items not committed'); }
     fireEvent.click(link()!);
-    expect(title()).toBe('Review 8 changed items');
+    expect(title()).toBe('Review 8 changed items, with 18 changes');
     act(() => void now.update((x) => ({ ...x, committed: { ...x } as unknown as Project['committed'] })));
     expect(link()).toBeNull();
   });

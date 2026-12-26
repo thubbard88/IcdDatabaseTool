@@ -170,7 +170,7 @@ describe('an analog channel', () => {
 });
 
 describe('a signal added to a message with several publishers', () => {
-  const draftFor = (p: Project) => { const d = newDraft(p, AIR); return { ...d, signal: { ...d.signal, ...SPEC } }; };
+  const draftFor = (p: Project) => { const d = newDraft(p, AIR); return { ...d, signal: { ...d.signal, mode: 'new' as const, ...SPEC } }; };
 
   it('names them all, takes none as the publisher and is refused', () => {
     const p = two();

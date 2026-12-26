@@ -94,7 +94,8 @@ export function suggestions(p: Project, c: Column, device: string): Suggestions 
     const pattern = patternOf(p, c, row, row.signal);
     if (pattern) {
       // Each path that is received is written into a name of its own.
-      const several = siblings.length > 0 && row.role === 'Receives';
+      // A recorder uses a name once, also for what is sent.
+      const several = siblings.length > 0 && (row.role === 'Receives' || target.kind === 'observer');
       const port = several && siblings.some((x) => x.on.bus === on.bus) ? `_${slug(on.portName ?? on.port ?? '')}` : '';
       make(several ? { path: `${pattern.path}_${slug(on.bus)}${port}`, type: pattern.type, why: `${pattern.why.slice(0, -1)}, and the bus: each path needs a name of its own.` } : { path: pattern.path, type: pattern.type, why: pattern.why });
     }
