@@ -47,10 +47,12 @@ export interface Target {
   finding?: string;
   /** The tab of the Timing screen to open. */
   tab?: string;
+  /** Subsystem.id whose LRUs Topology draws, with those they are joined to. */
+  scope?: string;
 }
-/** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types`, `interfaces` and `receives` on Devices, `new`, `describe` and `package` on Descriptions, `report` on Timing, `compare` on Baselines, `files` on Signal bindings and Code, `aside` and `lost` on Signal bindings, `simulation` on Code. */
-export type Show = 'new' | 'describe' | 'package' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost' | 'receives' | 'connect';
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
+/** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types`, `interfaces` and `receives` on Devices, `new`, `describe` and `package` on Descriptions, `report` on Timing, `compare` on Baselines, `files` on Signal bindings and Code, `aside` and `lost` on Signal bindings, `simulation` on Code, `overview` and `drawing` on Topology. */
+export type Show = 'new' | 'describe' | 'package' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost' | 'receives' | 'connect' | 'overview' | 'drawing';
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab', 'scope'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -272,9 +274,11 @@ export function navigate(screen: ScreenId, param?: string, target?: Target, link
 
 /** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays. Without `keepParam`, the address then names no other record. */
 export function select(target: Target | undefined, keepParam = true): void {
-  const { finding, interface: shown } = snapshot().target ?? {};
+  const { finding, interface: shown, scope, show } = snapshot().target ?? {};
+  // What Topology draws stays when something in it is chosen.
+  const drawn = current.screen === 'topology' ? { ...(scope ? { scope } : {}), ...(show ? { show } : {}) } : {};
   const go = () => {
-    current = selected = routeOf(current.screen, keepParam ? current.param : undefined, { ...target, ...(finding ? { finding } : {}) });
+    current = selected = routeOf(current.screen, keepParam ? current.param : undefined, { ...target, ...drawn, ...(finding ? { finding } : {}) });
     entries[at] = { ...entries[at], route: current };
     writeHash('replaceState');
     tell();

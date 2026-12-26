@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { ScreenProps } from '../App';
 import { rowProps, useRows } from '../components/inspector/rows';
+import { Overview } from '../components/topology/Overview';
 import { FlowPanel } from '../components/topology/FlowPanel';
 import { RolesPanel } from '../components/topology/RolesPanel';
 import '../components/topology/topology.css';
@@ -15,7 +16,8 @@ import { membersOf } from '../lib/instances/families';
 import { messagesAt } from '../lib/lookup';
 import { barsApart } from '../lib/barRows';
 import { boundsAround, FRAME_PAD, sideBySide } from '../lib/redundancyFrames';
-import { Go, select } from '../lib/router';
+import { hasOverview, NO_SCOPE, startsWithOverview } from '../lib/overview';
+import { Go, navigate, select } from '../lib/router';
 import { busByName, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, roleOf, subscribersOf } from '../lib/routing';
 import { shade, tint } from '../lib/shade';
 import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, lineD, linkLabel, topology, type BusEntry } from '../lib/topology';
@@ -52,7 +54,16 @@ function useRoom(): [number, (el: HTMLElement | null) => (() => void) | undefine
   return [room, measure];
 }
 
-export function Topology({ param, target }: ScreenProps) {
+/** The overview by subsystem, or the drawing of every LRU and bus. An address that names a record is about the drawing. */
+export function Topology(props: ScreenProps) {
+  const { project } = useProject();
+  const { show, ...named } = props.target ?? {};
+  const drawing = props.param !== undefined || Object.keys(named).length > 0 || (show ? show !== 'overview' : !startsWithOverview(project));
+  return drawing ? <Drawing {...props} />
+    : <Overview onOpen={(subsystem) => navigate('topology', undefined, { scope: subsystem || NO_SCOPE }, true)} />;
+}
+
+function Drawing({ param, target }: ScreenProps) {
   const { project, opening, source } = useProject();
   const [view, setView] = useView('topology', DEFAULT_VIEW);
   const { hidden, onlyConnected, showFlows } = view;
@@ -127,6 +138,7 @@ export function Topology({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="LRU connectivity" lede={LEDE}>
         <Editing><button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology', ...(param ? { param } : {}) })}>Add bus</button></Editing>
+        {hasOverview(project) && <Go to="topology" target={{ show: 'overview' }} className="btn">Whole aircraft by subsystem</Go>}
         <Go to="routing" style={{ fontSize: 14 }}>Roles on Routing</Go>
         <Go to="messages" style={{ fontSize: 14 }}>Open message editor</Go>
       </PageHead>
@@ -139,7 +151,7 @@ export function Topology({ param, target }: ScreenProps) {
             {carrying.size > 0 && ` ${list([...carrying])}, outlined, ${carrying.size === 1 ? 'delivers' : 'deliver'} it.`}
             {about!.some(isOpen) && ' A dashed line is a route that no wiring delivers yet.'}
           </span>
-          <Go to="topology" className="btn">Show every message</Go>
+          <Go to="topology" target={{ show: 'drawing' }} className="btn">Show every message</Go>
         </div>
       )}
 

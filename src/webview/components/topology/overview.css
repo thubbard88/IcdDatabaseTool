@@ -1,0 +1,59 @@
+/* The aircraft by subsystem: boxes, one line for each two that exchange messages, and the list of what is chosen */
+.ov { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.ov.narrow { grid-template-columns: minmax(0, 1fr); }
+.ov-scroll { overflow-x: auto; }
+.ov-canvas { position: relative; transform-origin: 0 0; }
+.ov-canvas > svg { position: absolute; inset: 0; overflow: visible; fill: none; pointer-events: none; }
+.ov-line { cursor: pointer; }
+.ov-line .hit { stroke: transparent; stroke-width: 11; pointer-events: stroke; }
+.ov-line .line { stroke-width: 1.5; opacity: 0.85; }
+.ov-line.strong .line { stroke-width: 2.5; opacity: 1; }
+.ov-line.faint .line { opacity: 0.18; }
+.ov-box { position: absolute; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; text-align: left; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); color: var(--text); font-size: 11.5px; overflow: hidden; }
+.ov-box span { display: block; white-space: nowrap; }
+.ov-box .name { font-size: 13px; font-weight: 600; }
+.ov-box .lrus { color: var(--muted); }
+.ov-box .lrus.error { color: var(--error); }
+.ov-box:hover { border-color: var(--accent); }
+.ov-box[aria-pressed='true'] { background: var(--selected); outline: 2px solid var(--text); outline-offset: 1px; }
+.ov-box[aria-pressed='true'] .lrus:not(.error) { color: var(--text-2); }
+.ov-box.near { border-color: var(--text-2); }
+.ov-box.far { border-color: var(--line); background: var(--ground); }
+.ov-box.far .name { color: var(--muted); font-weight: 500; }
+.ov-box .port { position: absolute; line-height: 16px; }
+.ov-box .port.left { left: 8px; }
+.ov-box .port.right { right: 8px; }
+.ov-box .port.strong { font-weight: 600; }
+.ov-box .port.faint { color: var(--muted) !important; }
+.ov-tip { position: absolute; transform: translate(-50%, -50%); padding: 3px 8px; border: 1px solid var(--edge); border-radius: 4px; background: var(--ground); color: var(--text); font-size: 12px; white-space: nowrap; pointer-events: none; }
+.ov-side { overflow-y: auto; font-size: 13px; display: flex; flex-direction: column; gap: 10px; }
+/* Below the drawing, what is chosen stays in sight at the bottom of the window. */
+.ov.narrow .ov-side.chosen { position: sticky; bottom: 0; max-height: 36vh; border-color: var(--edge); box-shadow: 0 -6px 18px var(--shadow); }
+.ov-side > * { flex-shrink: 0; }
+.ov-side h3 { font-size: 13px; font-weight: 600; }
+.ov-side .btn { align-self: flex-start; }
+.ov-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ov-head h2 { overflow-wrap: anywhere; }
+.ov-head .btn { min-height: 28px; padding: 3px 10px; }
+.ov-key, .ov-rows, .ov-msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ov-key { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.ov-key li { display: flex; align-items: center; gap: 8px; }
+.ov-rows { gap: 8px; }
+.ov-rows li { overflow-wrap: anywhere; }
+.ov-side a { display: inline-block; max-width: 100%; }
+.ov-msgs { gap: 2px; padding-left: 12px; }
+.ov-kind { padding-left: 12px; }
+.ov-link { padding: 0; border: 0; background: none; color: var(--accent); text-align: left; text-decoration: underline; font-weight: 600; }
+.ov-link:hover { color: var(--accent-hover); }
+.ov-table { border-collapse: separate; border-spacing: 0; font-size: 11px; }
+.ov-table th { font-weight: 600; text-align: left; vertical-align: bottom; }
+.ov-table thead span { display: block; writing-mode: vertical-rl; transform: rotate(180deg); height: 132px; line-height: 14px; white-space: normal; margin: 0 auto; }
+.ov-table thead th { padding: 0 2px 6px; }
+.ov-table :is(tbody th, thead th:first-child) { position: sticky; left: 0; z-index: 1; min-width: 170px; max-width: 210px; padding: 6px 10px 6px 0; background: var(--panel); font-size: 12px; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.ov-table thead th:first-child { vertical-align: bottom; }
+.ov-table td { min-width: 40px; padding: 0; border: solid var(--line); border-width: 0 0 1px 1px; text-align: center; }
+.ov-table td.own { background: var(--hover); }
+.ov-table td.chosen { background: var(--selected); }
+.ov-table td button { width: 100%; min-height: 32px; padding: 3px 2px; border: 0; background: none; line-height: 13px; font-size: 10.5px; white-space: nowrap; }
+.ov-table td button:hover { background: var(--selected); }
+.ov-table td button span { display: block; }
