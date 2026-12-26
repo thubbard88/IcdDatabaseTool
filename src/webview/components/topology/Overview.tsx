@@ -55,7 +55,7 @@ export function Overview({ onOpen }: { onOpen: (subsystemId: string) => void }) 
 
   return (
     <Page>
-      <PageHead title="LRU connectivity" lede={LEDE}>
+      <PageHead title="Topology" lede={LEDE}>
         <Go to="topology" target={{ show: 'drawing' }} className="btn">Every LRU and bus</Go>
       </PageHead>
       <div ref={measure} className={`ov${beside ? '' : ' narrow'}`} onKeyDown={escape}>
