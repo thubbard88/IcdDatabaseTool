@@ -199,7 +199,7 @@ describe('where each finding is mended', () => {
   it('lists a binding whose target is gone under Set aside, where it can be removed', () => {
     setup(mockup((p) => ({ ...p, signalBindings: [...p.signalBindings!, bind('ICD-TGT-999999', ADL, CAS, 'orphan')] })));
     const aside = () => within(screen.getByRole('region', { name: 'Set aside' }));
-    expect(aside().getByRole('heading', { name: 'Its target is not there (1)' })).toBeTruthy();
+    expect(aside().getByRole('heading', { name: 'Its endpoint is not there (1)' })).toBeTruthy();
     fireEvent.click(aside().getByRole('button', { name: /^Remove: / }));
     expect(now.signalBindings!.map((b) => b.path)).not.toContain('orphan');
   });

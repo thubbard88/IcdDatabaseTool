@@ -123,7 +123,7 @@ describe('a path that is gone', () => {
     expect(aside.map((x) => [x.record.path, x.from!.frameId, x.from!.portName, x.to])).toEqual([['ONE', F(1), 'CAN1', []], ['TWO', F(1), 'CAN2', []]]);
     expect(variables.map((x) => x.record.variable)).toEqual(['one', 'two']);
     expect(along).toEqual([]);
-    expect(bindingEffect(p, q)).toEqual(['2 signal bindings in 1 target will be set aside: Bench HIL 2. They are kept.', '2 software variables will be set aside: one of FCC-A and two of FCC-A. They are kept.']);
+    expect(bindingEffect(p, q)).toEqual(['2 signal bindings in 1 endpoint will be set aside: Bench HIL 2. They are kept.', '2 software variables will be set aside: one of FCC-A and two of FCC-A. They are kept.']);
     expect(both(q).map((x) => x[1])).toEqual(['frame-gone', 'frame-gone', 'frame-gone', 'frame-gone']);
     expect(q.mappings).toBe(p.mappings);
     expect(q.signalBindings).toBe(p.signalBindings);

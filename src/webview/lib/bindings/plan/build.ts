@@ -69,7 +69,7 @@ function planOf(design: Project, data: Integration, c: Configuration, baseline?:
  * today. A plan that is not ready is made as well. The page and the command line tool both come here.
  */
 export function connectionPlan(p: Project, configurationId: string, baseline?: Baseline): PlanExport {
-  if (p.integrationNewer !== undefined) throw new Error('The targets, signal bindings and configurations of this project were made by a newer version of ICD Workbench, and are not read here. Update to make a connection plan.');
+  if (p.integrationNewer !== undefined) throw new Error('The software endpoints, signal bindings and configurations of this project were made by a newer version of ICD Workbench, and are not read here. Update to make a connection plan.');
   const configuration = listsOf(p).configurations.find((c) => c.id === configurationId);
   if (!configuration) throw new Error(`There is no configuration ${configurationId}.`);
   const plan = planOf(baseline ? designOf(baseline) : p, p, configuration, baseline);

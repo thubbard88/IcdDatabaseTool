@@ -57,7 +57,7 @@ export function setAside({ p, bindings, names, values, targets, runs, recording,
   const whose = (lru: string, signal: string) => `${devices.get(lru)?.id ?? lru}, ${signalById(p, signal)?.name ?? signal}`;
   for (const b of bindings) {
     if (called.has(b.target)) continue;
-    add({ code: 'target-gone', level: 'warning', record: b.id, lru: b.device, signal: b.signalId, subscription: b.subscriptionId, frame: b.frameId, port: b.port, target: b.target, message: `${whose(b.device, b.signalId)}, ${b.path}: the binding is for ${b.target}, a target that is not there. Restore the target, or remove the binding.` });
+    add({ code: 'target-gone', level: 'warning', record: b.id, lru: b.device, signal: b.signalId, subscription: b.subscriptionId, frame: b.frameId, port: b.port, target: b.target, message: `${whose(b.device, b.signalId)}, ${b.path}: the binding is for ${b.target}, an endpoint that is not there. Restore the endpoint, or remove the binding.` });
   }
 
   /** By LRU and signal: the subscriptions of its values, undefined for one that is sent. */

@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **One word: software endpoint.** Screens, findings, messages and docs no longer say "target" for Flight software, a SIL, a HIL rig or a recorder. Files, their column names and command options are as before.
 - **Compare software endpoints side by side, and choose among many.** On the page of an LRU, **Choose endpoints** is a menu with a search that says for each endpoint how much of the LRU it names and where it runs it. Up to four stand side by side, each with its count at the head of its column, and the choice is kept when the project is opened again (#373).
 - **Many variables at once, in one place.** On **Signal bindings**, **Fill many...** takes the names from a pattern, a pasted column, a like LRU, a CSV file, another software endpoint or suggestions, shows what would be made before anything changes, and one Undo takes it back. A signal that is sent on two buses can get one name for both (#373).
 - **Software variables stand on the page of every installed LRU.** One table under the messages shows what Flight software, a SIL or any other software endpoint calls each signal, with the open ones counted. Click a cell, type the name and press Enter: the type comes from the ICD, and **Use ... here too** gives the name to the other bus of a signal that is sent on two. A line says whether the ICD changed. The names are the same as on **Signal bindings**. They take the place of the folded **Names in software**.

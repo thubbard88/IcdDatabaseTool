@@ -97,7 +97,7 @@ export function SignalBindings({ trace }: { trace: SignalTrace }) {
   return (
     <Panel title="Signal bindings" note={paths.length ? `${named} of ${plural(paths.length, 'path')} with a software variable` : undefined}>
       <p className="secondary sp-intro">
-        A signal binding is the name a program uses for this signal at one LRU: the variable in its flight software, or the name in a simulation or another target.
+        A signal binding is the name a program uses for this signal at one LRU: the variable in its flight software, or the name in a simulation or another software endpoint.
         Each row is one physical path of the signal. The names are set on Signal bindings, which each one below opens.
       </p>
       {rows.length === 0 ? <p className="muted">No LRU sends or receives this signal yet. Route its message to an LRU first.</p> : (

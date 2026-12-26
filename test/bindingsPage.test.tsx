@@ -273,7 +273,7 @@ describe('names that are not assigned', () => {
     const onB = together(q, waitingNames(q).filter((x) => x.lru === 'FCC-A')).find((x) => x.name === 'CAN-B')!;
     expect([onB.moves.map((m) => nameText(m.name)), onB.left]).toEqual([['FCC-A.1'], 1]);
     const forced = moveNames(q, [{ name: q.mappings[0], to: { device: FCCA, signalId: CAS, subscriptionId: sub(q), frameId: 'ICD-PHY-0002-F1', port: 'P2' } }]);
-    expect(forced).toMatchObject({ done: 0, refused: 'Another name of its target is there already.' });
+    expect(forced).toMatchObject({ done: 0, refused: 'Another name of its endpoint is there already.' });
     expect(forced.project).toBe(q);
     // Two ports on one bus: nobody can say for the reader which.
     expect(together(old(), waitingNames(old()))).toEqual([]);
@@ -474,7 +474,7 @@ describe('Paths on Routing', () => {
     expect(within(section()).queryByRole('checkbox')).toBeNull();
     edit();
     fireEvent.click(within(section()).getAllByRole('checkbox')[1]);
-    expect(section().textContent).toMatch(/2 signal bindings in 2 targets will be set aside: .*They are kept\./);
+    expect(section().textContent).toMatch(/2 signal bindings in 2 endpoints will be set aside: .*They are kept\./);
     expect(section().textContent).toContain('1 software variable will be set aside: same of FCC-A.');
     press('Use 1 path');
     expect(chosen()).toEqual([{ realizationId: 'ICD-PHY-0001', port: 'P1' }]);

@@ -148,7 +148,7 @@ describe('the names on the page of an installed LRU', () => {
     // One of its two paths has none.
     expect(panel.textContent).toContain('Flight software: 0 of 6 signals have a variable.');
     typeHere('ADAHRS-L', 'can', 'zz:cas');
-    expect(screen.getByRole('dialog', { name: 'Which target' }).textContent).toContain('zz');
+    expect(screen.getByRole('dialog', { name: 'Which endpoint' }).textContent).toContain('zz');
     typeHere('ADAHRS-L', 'can', 'can.cas');
     expect(panel.textContent).toContain('Flight software: 1 of 6 signals has a variable.');
   });

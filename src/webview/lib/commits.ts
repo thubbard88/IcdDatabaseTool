@@ -448,7 +448,7 @@ function integrationBeside(merged: StoredProject, before: Project, ours: Project
   const next: StoredProject = tidied({ ...merged, integrationNewer: theirs.integrationNewer });
   if (theirs.integrationNewer === undefined) { delete next.integrationNewer; return next; }
   for (const key of INTEGRATION_KEYS) delete next[key];
-  if (integrationChecksum(before) !== integrationChecksum(ours)) notes.push('The stored integration data is now from a newer version of ICD Workbench. Your unsaved edits of targets, signal bindings and configurations could not be combined with it, and are not kept.');
+  if (integrationChecksum(before) !== integrationChecksum(ours)) notes.push('The stored integration data is now from a newer version of ICD Workbench. Your unsaved edits of software endpoints, signal bindings and configurations could not be combined with it, and are not kept.');
   return next;
 }
 

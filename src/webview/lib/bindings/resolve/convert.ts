@@ -55,7 +55,7 @@ export function convert(s: Signal, b: Bound, kind: Kind): Converted {
   const mend = kind === 'flight' ? 'Correct the unit.' : 'Correct the unit, or state a conversion.';
   const made: Converted = { basis: 'none', problems, toIcd: { scale: 1, offset: 0 } };
 
-  if (!b.path.trim()) add('path-empty', 'error', 'has a binding without a name. Enter what the target calls it.');
+  if (!b.path.trim()) add('path-empty', 'error', 'has a binding without a name. Enter what the endpoint calls it.');
   if (s.type === 'float' || s.type === 'uint') {
     const flight = kind === 'flight' ? b.unit?.trim() : undefined;
     if (kind !== 'binding' && (!flight || flight === s.unit?.trim())) {

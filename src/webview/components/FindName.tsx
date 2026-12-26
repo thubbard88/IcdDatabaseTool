@@ -32,7 +32,7 @@ export function FindName({ search, onSearch, onOpen, onClear }: {
         <Panel title="Found" note={<span role="status">{found.length > SHOWN ? `${SHOWN} of ${found.length} shown, type to narrow` : `${found.length} found`}</span>}>
           {found.length === 0 ? (
             <div className="stack">
-              <p className="muted">Nothing matches “{search.trim()}” in any LRU. Searched: signal names and IDs, names in every target, and requirement IDs.</p>
+              <p className="muted">Nothing matches “{search.trim()}” in any LRU. Searched: signal names and IDs, names in every endpoint, and requirement IDs.</p>
               <div><button type="button" className="btn" onClick={onClear}>Clear filters</button></div>
             </div>
           ) : (

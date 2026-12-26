@@ -14,7 +14,7 @@ The connection plan says, for one configuration, which software variable fills w
 icd-workbench connections path/to/icd --configuration "HIL bench 01" --out bench/connections.json
 ```
 
-`--baseline <label>` takes the design of a baseline. Targets, signal bindings and configurations are not part of a baseline, so those of today are used. A value that the baseline has and that is gone since is still connected. The plan is not part of a release package.
+`--baseline <label>` takes the design of a baseline. Software endpoints, signal bindings and configurations are not part of a baseline, so those of today are used. A value that the baseline has and that is gone since is still connected. The plan is not part of a release package.
 
 To have both files from the same source, make the file for simulation with the same version of the workbench and the same `--baseline`. `simulationFile.sha256` is that of `icd-simulation.json`, the file for the whole system, so a reader can tell.
 
@@ -27,12 +27,12 @@ A plan is written also when something is wrong. Then `ready` is `false` and `dia
 | `format`, `formatVersion` | `icd-workbench-connections`, and 2 or 3 |
 | `generator` | The version of the workbench that made it |
 | `source` | As in the file for simulation: the baseline with its ID, revision and checksum, or the working copy with the checksum of its content |
-| `simulationFile`, `integration` | The SHA-256 of the file for simulation, and of the targets, signal bindings and configurations |
+| `simulationFile`, `integration` | The SHA-256 of the file for simulation, and of the software endpoints, signal bindings and configurations |
 | `configuration` | Its ID and name |
 | `ready` | No connection has an error |
 | `observersReady` | The same for what observers record. It never changes `ready` |
 | `lrus` | Each LRU with what it runs as: `software` with its `target`, `hardware` or `off` |
-| `targets` | The targets that the plan refers to, with `names`: a name is unique in each `lru`, or in the whole `target` |
+| `targets` | The software endpoints that the plan refers to, with `names`: a name is unique in each `lru`, or in the whole endpoint (`target`) |
 | `variables` | What the adapter reads from the software (`access` is `read`) and writes into it (`write`) |
 | `frames` | A frame, or analog channel, that software sends: once, however many receive it, with the variable that fills each field |
 | `deliveries` | One subscription by one frame at one `port`, with its `publisher` and the variables to write from the decoded fields |
@@ -46,9 +46,9 @@ Records refer to each other by their permanent IDs. [connections.schema.json](co
 
 ### Variables
 
-A variable is the name of one **path**: of a signal in the one `frame` it is sent in, or as it arrives in one `frame` at one `port` by one `subscription`. A signal that reaches an LRU by ARINC 429 and by CAN is two paths, so two variables, and so is one that an LRU sends in two frames. Take the variable that a field or a delivery names by its `id`, and do not look for one by LRU and signal: there can be several. `path` is what the target calls it. For an analog channel, `frame` is the ID of the channel.
+A variable is the name of one **path**: of a signal in the one `frame` it is sent in, or as it arrives in one `frame` at one `port` by one `subscription`. A signal that reaches an LRU by ARINC 429 and by CAN is two paths, so two variables, and so is one that an LRU sends in two frames. Take the variable that a field or a delivery names by its `id`, and do not look for one by LRU and signal: there can be several. `path` is what the endpoint calls it. For an analog channel, `frame` is the ID of the channel.
 
-The `id` of a variable is the ID of its signal binding. A variable of flight software or of the simulation is part of the design and has none: its `id` is made of target, LRU, signal, subscription, frame and port. `subscription` and `port` are there for a value that is received.
+The `id` of a variable is the ID of its signal binding. A variable of flight software or of the simulation is part of the design and has none: its `id` is made of endpoint, LRU, signal, subscription, frame and port. `subscription` and `port` are there for a value that is received.
 
 A variable that is read has `toIcd`: ICD value = variable × `scale` + `offset`. One that is written has `fromIcd`: variable = ICD value × `scale` + `offset`. `basis` says where the numbers are from: the `units`, a person (`stated`), the ICD unit `assumed`, or `none` needed. Without `toIcd` or `fromIcd` the conversion could not be worked out, and `diagnostics` says why.
 
@@ -105,7 +105,7 @@ An observer takes the latest value at its own rate, or at each update, with the 
 
 The file for simulation has codes of its own in `notModelled`, and they are not these. `variable-path` there is a flight software variable without a path in the design, whoever runs what: here that is `path-not-assigned` or `set-aside`. `path-variable` there is a path without a variable beside one that has its own: here that is `unbound`, and only where the configuration needs the path.
 
-A name of flight software or of the simulation that is set aside or not assigned is listed only where its LRU runs as that target. Signal bindings are listed whatever the configuration.
+A name of flight software or of the simulation that is set aside or not assigned is listed only where its LRU runs as that endpoint. Signal bindings are listed whatever the configuration.
 
 For a recorder that is on, `set-aside` and `path-not-assigned` are errors, unless the binding is optional: nothing else would say that a value is no longer recorded. `observersReady` is then `false`, and `ready` stays as it is.
 
@@ -119,7 +119,7 @@ The file for simulation describes the encodings of CAN, CAN FD and ARINC 429 fra
 
 ## The same bytes
 
-The same design, targets, signal bindings, configuration and version of the workbench give the same bytes. There is no date in the file.
+The same design, software endpoints, signal bindings, configuration and version of the workbench give the same bytes. There is no date in the file.
 
 `formatVersion` goes up when a field is removed, renamed or changes its meaning. A new field does not change it, so ignore what you do not know. A reader has to refuse a number that it does not know.
 

@@ -24,7 +24,7 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`history/`](#history) | one file for each commit |
 | [`baselines/`](#baselines) | one file for each release |
 | [`committed/`](#committed) | the design as last committed, in files like the ones above |
-| [`integration/`](#integration) | targets, signal bindings and configurations. No part of the design. Absent until one is entered |
+| [`integration/`](#integration) | software endpoints, signal bindings and configurations. No part of the design. Absent until one is entered |
 
 Older folders have other files, see [Version 5](#version-5), [Version 4](#version-4) and [Version 3](#version-3).
 
@@ -162,15 +162,15 @@ The folder is made with the first record. When the last one is removed, `integra
 
 `{ "format": 1 }` or `{ "format": 2 }`. The format of the folder `integration`, apart from that of the project.
 
-It is 2 once a signal binding has `frameId`, `port`, `unassigned` or `discreteId`, and 1 until then. The save that writes the first of these raises it, also where the file is there with a 1. It never goes back. Bindings of format 1 stay as they are, and are read as before. Version 0.0.28 and earlier know 1: they open the design, show no targets, and leave the files of format 2 as they are.
+It is 2 once a signal binding has `frameId`, `port`, `unassigned` or `discreteId`, and 1 until then. The save that writes the first of these raises it, also where the file is there with a 1. It never goes back. Bindings of format 1 stay as they are, and are read as before. Version 0.0.28 and earlier know 1: they open the design, show no software endpoints, and leave the files of format 2 as they are.
 
 ## `integration/targets/`
 
-One file for each target, `<id>.json`.
+One file for each software endpoint, `<id>.json`. The files and the fields call an endpoint a `target`.
 
 ### Target
 
-A target is a piece of software that has its own names for signals. Two are built in and read the design: Flight software (`ICD-TGT-0001`, key `fsw`) and Simulation (`ICD-TGT-0002`, key `sim`). A file for one of them holds only what was changed of `name`, `key` and `place`; every other file holds `key`, `name`, `kind`, `names` and `place`.
+A target is a software endpoint: a program that has its own names for signals. Two are built in and read the design: Flight software (`ICD-TGT-0001`, key `fsw`) and Simulation (`ICD-TGT-0002`, key `sim`). A file for one of them holds only what was changed of `name`, `key` and `place`; every other file holds `key`, `name`, `kind`, `names` and `place`.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -178,7 +178,7 @@ A target is a piece of software that has its own names for signals. Two are buil
 | `key` | text | no | Letters, digits and `_`. Prefix for quick entry and CSV |
 | `name` | text | no | Column heading |
 | `kind` | `software` or `observer` | no | Set once |
-| `names` | `lru` or `target` | no | `lru`: each LRU is a program of its own, so two may use one name. `target`: one program holds all |
+| `names` | `lru` or `target` | no | `lru`: each LRU is a program of its own, so two may use one name. `target`: one program holds all LRUs |
 | `place` | number | no | Order of columns |
 | `description` | text | no | For people |
 | `adapter` | text | no | For people |
@@ -186,7 +186,7 @@ A target is a piece of software that has its own names for signals. Two are buil
 
 ## `integration/bindings/`
 
-`<target>/<LRU>.json`: the signal bindings of one LRU in one target, sorted by `id`, one on each line.
+`<target>/<LRU>.json`: the signal bindings of one LRU in one endpoint, sorted by `id`, one on each line.
 
 ```json
 { "signalBindings": [
@@ -194,11 +194,11 @@ A target is a piece of software that has its own names for signals. Two are buil
 ] }
 ```
 
-Two people who enter bindings for different LRUs or targets change different files. In one file the lines are sorted by random ID, so two added lines are seldom neighbours. Where they are, or where both make the file of one LRU, Git stops: keep both lines, and put a comma between them.
+Two people who enter bindings for different LRUs or endpoints change different files. In one file the lines are sorted by random ID, so two added lines are seldom neighbours. Where they are, or where both make the file of one LRU, Git stops: keep both lines, and put a comma between them.
 
 ### Signal binding
 
-What one target calls one value at one LRU.
+What one endpoint calls one value at one LRU.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -212,7 +212,7 @@ What one target calls one value at one LRU.
 | `unassigned` | `true` | no | In place of `frameId`: the name belongs to no path until a person gives it one |
 | `discreteId` | ID | no | A [discrete](#discretesjson), in place of `signalId`, `subscriptionId` and the path, and without `type`, `unit`, `conversion` or `requirement`. Not for flight software or the simulation |
 | `field` | `value` | no | |
-| `path` | text, not empty | yes | The name: what the target calls the value, to the letter. The field, and the CSV column of the same name, are called `path`. That is not the physical path, which is `frameId` and `port` |
+| `path` | text, not empty | yes | The name: what the endpoint calls the value, to the letter. The field, and the CSV column of the same name, are called `path`. That is not the physical path, which is `frameId` and `port` |
 | `type` | text | no | Such as `float32` |
 | `unit` | text | no | |
 | `conversion` | object | no | ICD value = variable × `scale` + `offset` |
@@ -232,15 +232,15 @@ One file for each configuration, `<id>.json`.
 
 ### Configuration
 
-For each LRU whether it runs as software of one target, is real hardware or is off.
+For each LRU whether it runs as one software endpoint, is real hardware or is off.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | text | yes | `ICD-CFG-` and six digits |
 | `name` | text | yes | |
-| `default` | text | yes | A target's ID, `hardware` or `off`: what an LRU does that `lrus` does not name |
+| `default` | text | yes | An endpoint's ID, `hardware` or `off`: what an LRU does that `lrus` does not name |
 | `lrus` | object | yes | The same, by LRU ID |
-| `observers` | list of IDs | no | The observer targets that record |
+| `observers` | list of IDs | no | The recorder endpoints that record |
 
 ### Interrupted saves of integration data
 

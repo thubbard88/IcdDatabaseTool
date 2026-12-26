@@ -30,7 +30,7 @@ export const DELAY_HELP = 'Longest wait at the source, one period of the frame i
 export const MAX_RATE_HELP = 'The most it can change in one second. An airspeed may reach 10 kt/s. Used to work out how far the value moves between two samples.';
 
 export const HINTS = {
-  apartColumn: { title: 'this column', text: 'What this target calls each value is kept beside the design, in the folder integration.', changes: 'Saving it changes no design: no checksum, commit, approval or baseline.' },
+  apartColumn: { title: 'this column', text: 'What this endpoint calls each value is kept beside the design, in the folder integration.', changes: 'Saving it changes no design: no checksum, commit, approval or baseline.' },
   draft: {
     title: 'Provisional',
     text: 'A reminder that this bus is not settled yet. New buses start as provisional. Clear the box when the bus is agreed.',
@@ -73,7 +73,7 @@ export const HINTS = {
   },
   importCsv: {
     title: 'Import CSV',
-    text: 'Rows are matched by LRU, signal ID, source and target. A column that is not in the file changes nothing, an empty cell clears what was there, and an empty name, which is the column path, removes the binding. What the file does not name stays.',
+    text: 'Rows are matched by LRU, signal ID, source and endpoint (column target). A column that is not in the file changes nothing, an empty cell clears what was there, and an empty name, which is the column path, removes the binding. What the file does not name stays.',
     more: 'You see what would change, and which rows are refused and why, before anything is applied. A file without a target column, from an earlier version, is read for flight software and simulation. Undo takes an import back.',
   },
   workingCopy: {

@@ -15,7 +15,7 @@ export const NAMES_CLASSES: Classes = { unresolved: 'failing' };
 const because = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function namesExport(o: Opened, asked: string, out: Output, file: string): Promise<Result> {
-  if (o.project.integrationNewer !== undefined) throw new Refusal(EXIT.invalid, `${o.folder} has targets and signal bindings made by a newer version of ICD Workbench, which this one does not read.`);
+  if (o.project.integrationNewer !== undefined) throw new Refusal(EXIT.invalid, `${o.folder} has software endpoints and signal bindings made by a newer version of ICD Workbench, which this one does not read.`);
   const recorders = allTargets(o.project).filter((t) => t.kind === 'observer');
   const t = recorders.find((x) => x.id === asked || x.key!.toLowerCase() === asked.toLowerCase());
   if (!t) throw new Refusal(EXIT.usage, `There is no recorder "${asked}". ${recorders.length ? `There is ${recorders.map((x) => `${x.key} (${x.id})`).join(', ')}.` : 'The project has none yet.'}`);

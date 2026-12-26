@@ -75,7 +75,7 @@ export function connectDiscretes(o: Discretes): DiscreteConnection[] {
         add({ code: 'duplicate-binding', level: 'error', record: all[1].id, ...cell, message: `${what}, and ${t.name} has ${all.length} bindings for it: ${all.map((x) => x.path).join(' and ')}. Remove all but one.` });
       }
       if (!b.path.trim()) {
-        add({ code: 'path-empty', level: 'error', record: b.id, ...cell, message: `${what}, and ${t.name} has a binding without a name. Enter what the target calls it.` });
+        add({ code: 'path-empty', level: 'error', record: b.id, ...cell, message: `${what}, and ${t.name} has a binding without a name. Enter what the endpoint calls it.` });
         continue;
       }
       made.variables.push({ id: b.id, lru, target: t.id, access, path: b.path });
@@ -135,7 +135,7 @@ export function discretesAside({ p, bindings, targets, recording, add }: { p: Pr
     const lru = p.devices.find((d) => idOf(d) === b.device)?.id ?? b.device;
     const who = `${lru}, ${discreteEnds(p).get(b.discreteId!)?.discrete.name ?? b.discreteId}`;
     const cell = { record: b.id, lru: b.device, discrete: b.discreteId, target: b.target };
-    if (!t) add({ code: 'target-gone', level: 'warning', ...cell, message: `${who}, ${b.path}: the binding is for ${b.target}, a target that is not there. Restore the target, or remove the binding.` });
+    if (!t) add({ code: 'target-gone', level: 'warning', ...cell, message: `${who}, ${b.path}: the binding is for ${b.target}, an endpoint that is not there. Restore the endpoint, or remove the binding.` });
     else if (reason) {
       const observed = recording.has(t.id) ? { level: b.optional ? 'warning' as const : 'error' as const, observer: true as const } : { level: 'warning' as const };
       add({ code: 'set-aside', ...observed, ...cell, reason, message: `${who}, ${b.path}: the ${t.name} binding is set aside, because ${WHY[reason]}. Move it to another discrete, or remove it.` });

@@ -17,7 +17,7 @@ import { isBinding, targetOf, type Name, type Waiting } from './waiting';
 export interface To { device: string; signalId: string; subscriptionId?: string; frameId?: string; port?: string; unassigned?: boolean }
 export interface Move { name: Name; to: To }
 
-const TAKEN = 'Another name of its target is there already.';
+const TAKEN = 'Another name of its endpoint is there already.';
 const lruName = (p: Project, uid: string) => p.devices.find((d) => (d.uid ?? d.id) === uid)?.id ?? uid;
 const at = (p: Project, m: SoftwareMapping, to: To): SoftwareMapping => {
   const { subscriptionId: _s, frameId: _f, port: _p, unassigned: _u, ...rest } = m;
@@ -74,7 +74,7 @@ export function removeNames(p: Project, names: Name[]): Many {
 /** The one takes the place of the other: each gets the path of the other. */
 export function swapNames(p: Project, a: Name, b: Name): Many {
   if (isBinding(a) && isBinding(b)) return swapBindings(p, a.id, b.id);
-  if (isBinding(a) || isBinding(b)) return { project: p, done: 0, refused: 'The two names are of different targets.' };
+  if (isBinding(a) || isBinding(b)) return { project: p, done: 0, refused: 'The two names are of different endpoints.' };
   const place = (m: SoftwareMapping): To => ({ ...m, device: deviceById(p, m.device)?.uid ?? m.device });
   // One that says no path gets the one that it is on.
   const on = [...placeRecords(p, p.mappings).on].find(([, all]) => all.includes(b))?.[0];

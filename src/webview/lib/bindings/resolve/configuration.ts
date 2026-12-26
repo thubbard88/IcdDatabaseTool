@@ -25,8 +25,8 @@ export function readConfiguration(p: Project, c: Configuration, targets: Target[
     // What the default says is said once, and what is said for one LRU with that LRU.
     const at = { record: c.id, target: as, ...(named ? { lru: id } : {}) };
     const who = named ? d.id : 'every LRU that is not named';
-    if (!t) add({ code: 'target-gone', level: 'error', ...at, message: `${c.name} runs ${who} as ${as}, a target that is not there. Choose another in the configuration.` });
-    else if (t.kind === 'observer') add({ code: 'target-is-observer', level: 'error', ...at, message: `${c.name} runs ${who} as ${t.name}, which only records. Choose a software target.` });
+    if (!t) add({ code: 'target-gone', level: 'error', ...at, message: `${c.name} runs ${who} as ${as}, an endpoint that is not there. Choose another in the configuration.` });
+    else if (t.kind === 'observer') add({ code: 'target-is-observer', level: 'error', ...at, message: `${c.name} runs ${who} as ${t.name}, which only records. Choose an endpoint that runs software.` });
     else {
       software.set(id, t);
       if (t.retired) add({ code: 'target-retired', level: 'warning', ...at, message: `${c.name} runs ${who} as ${t.name}, which is retired. Restore it, or choose another.` });
