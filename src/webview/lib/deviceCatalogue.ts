@@ -10,6 +10,8 @@ export interface DeviceRow {
   device: Device;
   /** Its LRU type with the revision, or the ID it names when there is no such type. Absent when it names none. */
   type?: string;
+  /** The description that it is installed from, with its revision: "ADU-7 1.1". Absent when it has none. */
+  description?: string;
   /** What the LRU type says, or else the device itself. */
   partNumber?: string;
   /** Name of its subsystem. Absent when it names none that exists. */
@@ -30,16 +32,20 @@ export interface DeviceRow {
   hay: string;
 }
 
-const typeName = (t: DeviceType) => (t.revision ? `${t.name}, revision ${t.revision}` : t.name);
+export const typeName = (t: DeviceType) => (t.revision ? `${t.name}, hardware revision ${t.revision}` : t.name);
+
+/** Each revision of each description of the project, by its ID, as a person says it. */
+export const descriptionsOf = (p: Project): ReadonlyMap<string, string> => new Map((p.records?.interfaces ?? []).flatMap((x) => x.revisions.map((r) => [r.id, `${r.name} ${r.label}`] as const)));
 
 /** One pass over each collection, so that hundreds of devices and thousands of messages stay quick. */
 export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
   const types = new Map((p.deviceTypes ?? []).map((t) => [t.id, t]));
   const subsystems = new Map(p.subsystems.map((s) => [s.id, s.name]));
+  const described = descriptionsOf(p);
   const rows = new Map(p.devices.map((device): [string, DeviceRow] => {
     const type = types.get(device.typeId ?? '');
     return [device.id, {
-      device, subsystem: subsystems.get(device.subsystemId ?? ''), type: type ? typeName(type) : device.typeId, partNumber: type?.partNumber?.trim() || device.hardwarePart,
+      device, description: described.get(device.interfaceRevision ?? ''), subsystem: subsystems.get(device.subsystemId ?? ''), type: type ? typeName(type) : device.typeId, partNumber: type?.partNumber?.trim() || device.hardwarePart,
       buses: [...new Set(device.ports.map((port) => port.bus).filter(Boolean))],
       sends: [], receives: [], mapped: 0, signals: 0, errors: [], warnings: [], unsampled: false, hay: '',
     }];
@@ -64,7 +70,7 @@ export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
   for (const row of rows.values()) {
     const d = row.device;
     row.unsampled = row.receives.length > 0 && !d.sampling?.rateHz;
-    row.hay = [d.id, d.title, d.uid, row.type, row.partNumber, row.subsystem, d.hardwarePart, d.softwarePart, ...row.buses, ...[...row.sends, ...row.receives].flatMap((m) => [m.name, m.id])]
+    row.hay = [d.id, d.title, d.uid, row.description, row.type, row.partNumber, row.subsystem, d.hardwarePart, d.softwarePart, ...row.buses, ...[...row.sends, ...row.receives].flatMap((m) => [m.name, m.id])]
       .filter(Boolean).join(' ').toLowerCase();
   }
   return [...rows.values()];
