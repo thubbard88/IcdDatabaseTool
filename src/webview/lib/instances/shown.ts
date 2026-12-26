@@ -12,7 +12,7 @@ export function usesInstances(d: Pick<InstanceDesign, 'interfaces' | 'definition
   return d.interfaces.length > 0 || d.definitions.some((x) => x.revisions.length !== 1) || new Set(d.messages.map((m) => m.definition)).size < d.messages.length;
 }
 
-export type ShownFinding = Pick<Finding, 'item' | 'level' | 'text' | 'where' | 'devices' | 'wire'> & { rule: string; about: string; evidence?: string; targets: FindingTarget[] };
+export type ShownFinding = Pick<Finding, 'item' | 'level' | 'text' | 'where' | 'devices' | 'wire'> & { rule: string; about: string; evidence?: string; targets: FindingTarget[]; unassessed?: true };
 
 /** The screen where each is put right. */
 const WHERE: Record<InstanceFinding['rule'], 'messages' | 'devices' | 'routing' | 'software'> = {
@@ -42,6 +42,7 @@ export function shownFindings(p: Project, d: InstanceDesign): ShownFinding[] {
     const wire = f.wire === undefined ? undefined : wireAt(p, devices[0] ?? '', f.message ?? '', f.wire);
     return {
       ...(wire ? { wire } : {}),
+      ...(f.unassessed ? { unassessed: true as const } : {}),
       rule: `instance-${f.rule.replace(/ /g, '-')}`, about: f.about, evidence: f.evidence ?? f.about, level: f.level === 'Information' ? 'Info' : f.level, text: f.text, where, devices,
       item, targets: targets.length ? targets : [{ label: item, action: 'Open', screen: where }],
     };

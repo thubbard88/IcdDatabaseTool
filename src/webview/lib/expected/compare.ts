@@ -29,6 +29,11 @@ export interface WireRow {
 }
 /** Known to differ, and not only unknown. */
 export const isMismatch = (x: WireRow): boolean => !x.same && x.unassessed === undefined;
+/** All that is not the same is what an SSM means, and nobody knows that. It is not assessed, and not wrong (issue 381). */
+export const unknownSsmOnly = (rows: readonly WireRow[]): boolean => {
+  const off = rows.filter((x) => !x.same);
+  return off.length > 0 && off.every((x) => x.field === 'ssm' && x.unassessed !== undefined);
+};
 export type RowVerdict = 'Match' | 'Compatible' | 'Mismatch' | 'Unassessed';
 /** In a word, for a person. More often than expected is another value, and does no harm. */
 export const verdictOf = (x: WireRow): RowVerdict => (x.unassessed !== undefined ? 'Unassessed' : !x.same ? 'Mismatch' : x.atLeast && x.sent !== x.expected ? 'Compatible' : 'Match');
