@@ -3,6 +3,7 @@ import { affectedBy, type Movable } from '../../lib/instances/upgradeAffected';
 import type { InstanceView } from '../../lib/instances/view';
 import type { InstanceDesign } from '../../lib/instances/types';
 import { list, plural } from '../../lib/routing';
+import './installation.css';
 
 export interface Choosable extends Movable { name: string; /** Label of the revision it has. */ from?: string }
 
@@ -25,8 +26,8 @@ export function ChooseLrus({ view: { design, project }, label, rows, to, trial, 
   return (
     <div className="stack">
       <div className="row"><SelectAll every={every} onChange={(on) => onTicked(new Set(on ? rows.map((x) => x.id) : []))} /></div>
-      <div className="scroll-x">
-        <table className="t" aria-label={label} style={{ minWidth: 640 }}>
+      <div className="scroll-x inst-choose">
+        <table className="t" aria-label={label}>
           <thead><tr><th scope="col">LRU</th><th scope="col">Pinned revision</th><th scope="col">Proposed revision</th><th scope="col">Affected receivers</th><th scope="col">Affected bindings</th></tr></thead>
           <tbody>
             {rows.map((x) => {

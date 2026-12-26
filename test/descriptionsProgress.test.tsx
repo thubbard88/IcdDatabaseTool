@@ -28,7 +28,6 @@ describe('the progress of a description', () => {
     expect(line().textContent).toBe('3 ports · Sends 2, all complete · Needs 2 · Signals with an encoding 12 of 12 · Supplier references none · Nothing missing');
     // A supplier reference is optional: none is stated, and that is not counted as missing.
     expect(links()).toEqual([]);
-    expect(line().querySelector('.warn')).toBeNull();
   });
 
   it('is the same once the unit is installed', () => {

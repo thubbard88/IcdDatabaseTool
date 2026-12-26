@@ -1,14 +1,16 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { designOfStored, kept } from '../src/storage/records';
 import { UpgradeReview } from '../src/webview/components/instances/UpgradeReview';
 import { addBinding, addTarget } from '../src/webview/lib/bindings/edit';
 import { setAside, valuesOf } from '../src/webview/lib/bindings/follow';
+import { install } from '../src/webview/lib/instances/installations';
 import { editDefinition, editInterface, release, reviseFrom } from '../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
 import { useInstances } from '../src/webview/model/instances';
-import { ProjectProvider, useProject } from '../src/webview/model/store';
+import { Ctx, ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
 import { done, threeAdcs } from './instances/fixtures';
 import { projectOf } from './instances/project';
@@ -54,9 +56,11 @@ function held(p: Project, id: string) {
 }
 
 let now: Project;
+let store: ReturnType<typeof useProject>;
 let cancelled = 0;
 function Screen({ interfaceId, to }: { interfaceId: string; to: string }) {
-  now = useProject().project;
+  store = useProject();
+  now = store.project;
   return <UpgradeReview view={useInstances()} interfaceId={interfaceId} to={to} onDone={() => {}} onCancel={() => { cancelled++; }} />;
 }
 const open = () => {
@@ -106,5 +110,43 @@ describe('the fleet upgrade', () => {
     expect(now).toBe(p);
     const after = reopened();
     for (const id of s.adcs) expect(held(after, id)).toEqual(held(named(fromFiles(toFiles(p))), id));
+  });
+
+  it('is one step to take back, and no button is off under the focus', () => {
+    const { p, s } = open();
+    fireEvent.click(button('Select all'));
+    fireEvent.click(button('Clear selection'));
+    expect(button('Upgrade 0 LRUs').disabled).toBe(true);
+    fireEvent.click(button('Select all'));
+    tick('ADC-R');
+    fireEvent.click(button('Upgrade 2 LRUs'));
+    expect(s.adcs.map((id) => held(now, id).device!.interfaceRevision === held(p, id).device!.interfaceRevision)).toEqual([false, false, true]);
+    expect(store.edits).toBe(1);
+    act(() => store.undo());
+    expect(now).toBe(p);
+  });
+
+  it('can be looked at and not applied in a project that is only read', () => {
+    const f = fleet();
+    const Reader = ({ children }: { children: ReactNode }) => { const x = useProject(); return <Ctx.Provider value={{ ...x, source: { ...x.source, readOnly: 'You can only read this project.' } }}>{children}</Ctx.Provider>; };
+    render(<ProjectProvider initial={f.p}><Reader><Screen interfaceId={f.s.d.interfaces[0].id} to={f.next} /></Reader></ProjectProvider>);
+    fireEvent.click(button('Select all'));
+    expect(button('Upgrade 3 LRUs').matches(':disabled')).toBe(true);
+    expect(button('Cancel').matches(':disabled')).toBe(false);
+  });
+
+  it('is quick with 60 LRUs, and gives React a key for each row', () => {
+    const f = fleet();
+    let d = structuredClone(designOfStored(kept(f.p)));
+    const old = d.interfaces[0].revisions[0].id;
+    for (let i = 0; i < 57; i++) d = done(install(d, { name: `ADC-${i + 10}`, title: 'Air data computer', typeId: 'ICD-LRU-0500', interfaceRevision: old, diagram: { x: 0, y: 0 } }, f.s.newId));
+    const spy = vi.spyOn(console, 'error');
+    const start = performance.now();
+    render(<ProjectProvider initial={projectOf(d)}><Screen interfaceId={d.interfaces[0].id} to={f.next} /></ProjectProvider>);
+    fireEvent.click(button('Select all'));
+    expect(performance.now() - start).toBeLessThan(5000);
+    expect(rows()).toHaveLength(60);
+    expect(button('Upgrade 60 LRUs')).toBeTruthy();
+    expect(spy).not.toHaveBeenCalled();
   });
 });

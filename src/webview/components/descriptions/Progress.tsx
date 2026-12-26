@@ -18,7 +18,7 @@ export function Progress({ progress: n, here, section }: { progress: Counts; her
     n.openNeeds.length ? to({ show: 'open-needs', tab: 'needs' }, `Needs ${n.needs}, ${n.openNeeds.length} without a message or port`) : `Needs ${n.needs}`,
     ...(n.signals ? [n.unencoded.length ? to({ show: 'unencoded' }, `Signals with an encoding ${n.signals - n.unencoded.length} of ${n.signals}`) : `Signals with an encoding ${n.signals} of ${n.signals}`] : []),
     <span className="muted">Supplier references {n.references || 'none'}</span>,
-    ...(missing ? [<span className="warn">{to({ show: 'missing' }, `${plural(missing, 'thing')} missing`)}</span>] : nothing ? [] : ['Nothing missing']),
+    ...(missing ? [to({ show: 'missing' }, `${plural(missing, 'thing')} missing`)] : nothing ? [] : ['Nothing missing']),
   ];
   return <div className="desc-progress" role="group" aria-label="Progress">{items.map((x, i) => <Fragment key={i}>{i > 0 && ' · '}{x}</Fragment>)}</div>;
 }

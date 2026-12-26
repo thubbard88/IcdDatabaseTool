@@ -85,7 +85,7 @@ In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While 
 
 1. Say what changes: a new revision with other values, or a revision that is there already. Signals and layout are changed on **Messages**. **Change signals or layout on Messages** goes there, and **Back to the draft** comes back.
 2. Look over the interfaces. A new revision of each is proposed, or a working one that is there. If LRUs have that one already, they change too, and the step names them.
-3. Tick the LRUs that move. If a receiver is not ticked and could not read what it gets, it is named.
+3. Tick the LRUs that move, or press **Select all**. None is ticked at first. If a receiver is not ticked and could not read what it gets, it is named.
 4. Look over the changes, bus loads and findings, and press **Apply to working copy**. One Undo takes all of it back. Nothing is released.
 
 LRUs without an interface are not part of it. The same by hand:
