@@ -70,7 +70,7 @@ function SignalInspector({ project: p, row, column, cell, simulationShown, waiti
         <Id>{row.signal.id}</Id> · <span className="secondary">{row.role}{row.from !== undefined && ` from ${row.from}`}</span>
         <div className="secondary">{row.messages.map((m) => messageText(p, m)).join(', ')}</div>
       </div>
-      <KeyValue rows={[['Target', column.name], ['ICD type', row.signal.type], ['ICD unit', row.signal.unit || 'None']]} />
+      <KeyValue rows={[['Endpoint', column.name], ['ICD type', row.signal.type], ['ICD unit', row.signal.unit || 'None']]} />
       {unassigned('Not assigned to a path', 'Names of this signal here that nobody has said the path of. Say it here.', waiting.filter(isOwn))}
       {!none && cell.note && (
         <div className="callout warn stack" role="status">

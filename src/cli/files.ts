@@ -137,7 +137,7 @@ function configurationOf(o: Opened, asked: string) {
 
 /** The connection plan of one configuration, written whether it is ready or not. */
 export async function connections(o: Opened, label: string | undefined, asked: string, out: Output, file: string): Promise<Result> {
-  if (o.project.integrationNewer !== undefined) throw new Refusal(EXIT.invalid, `${o.folder} has targets, signal bindings and configurations made by a newer version of ICD Workbench, which this one does not read.`);
+  if (o.project.integrationNewer !== undefined) throw new Refusal(EXIT.invalid, `${o.folder} has software endpoints, signal bindings and configurations made by a newer version of ICD Workbench, which this one does not read.`);
   const b = label === undefined ? undefined : findBaseline(o, label);
   const problem = b && exportProblem(b);
   if (problem) throw new Refusal(EXIT.invalid, problem);

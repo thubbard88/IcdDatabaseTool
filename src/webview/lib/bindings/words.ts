@@ -1,11 +1,12 @@
 import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
 import { same } from '../diff';
 import { list, plural } from '../routing';
+import { HOW } from './endpoints';
 import { allTargets, INTEGRATION_KEYS, type IntegrationKey } from './data';
 
 /* Integration data in words: the names of its records, and what of it is not saved. */
 
-export const KIND_WORD: Record<IntegrationKey, string> = { signalBindings: 'Signal binding', targets: 'Target', configurations: 'Configuration' };
+export const KIND_WORD: Record<IntegrationKey, string> = { signalBindings: 'Signal binding', targets: 'Software endpoint', configurations: 'Configuration' };
 
 type Rec = SignalBinding | Target | Configuration;
 const lruName = (p: Project, id: string) => {
@@ -14,10 +15,10 @@ const lruName = (p: Project, id: string) => {
   return d?.name ?? d?.id ?? id;
 };
 const targetName = (p: Project, id: string) => allTargets(p).find((t) => t.id === id)?.name ?? id;
-/** `hardware`, `off` or a target. */
+/** `hardware`, `off` or the name of an endpoint. */
 const runs = (p: Project, x: string) => (x === 'hardware' || x === 'off' ? x : targetName(p, x));
 
-/** "FCC-A · Calibrated Airspeed · Bench HIL" for a binding, and its name for a target or configuration. */
+/** "FCC-A · Calibrated Airspeed · Bench HIL" for a binding, and its name for an endpoint or configuration. */
 export function recordName(projects: Project[], key: IntegrationKey, id: string): string {
   for (const p of projects) {
     const x = key === 'targets' ? allTargets(p).find((t) => t.id === id) : p[key]?.find((r) => r.id === id);
@@ -29,7 +30,7 @@ export function recordName(projects: Project[], key: IntegrationKey, id: string)
   return id;
 }
 
-const FIELD: Record<string, string> = { device: 'LRU', signalId: 'signal', subscriptionId: 'source', frameId: 'frame', port: 'port', unassigned: 'not assigned to a path', discreteId: 'discrete', rateHz: 'rate', point: 'recorded from', via: 'path on the bus', lrus: 'LRUs', target: 'target', default: 'all other LRUs' };
+const FIELD: Record<string, string> = { device: 'LRU', signalId: 'signal', subscriptionId: 'source', frameId: 'frame', port: 'port', unassigned: 'not assigned to a path', discreteId: 'discrete', rateHz: 'rate', point: 'recorded from', via: 'path on the bus', lrus: 'LRUs', target: 'endpoint', names: 'how it runs', default: 'all other LRUs' };
 
 function value(p: Project, field: string, v: unknown): string {
   if (v === undefined) return 'none';
@@ -37,6 +38,7 @@ function value(p: Project, field: string, v: unknown): string {
   if (field === 'signalId') return p.signals.find((s) => s.id === v)?.name ?? String(v);
   if (field === 'target' || field === 'default') return runs(p, v as string);
   if (field === 'lrus') return Object.entries(v as Record<string, string>).map(([d, x]) => `${lruName(p, d)}: ${runs(p, x)}`).join(', ') || 'none';
+  if (field === 'names') return HOW[v === 'target' ? 'target' : 'lru'];
   if (field === 'point') return v === 'variable' ? 'the variable inside the software' : 'the wire';
   if (field === 'via') return p.realizations.find((r) => r.id === v)?.bus ?? String(v);
   if (field === 'observers') return (v as string[]).map((x) => targetName(p, x)).join(', ');
@@ -79,7 +81,7 @@ export function unsavedIntegration(saved: Project, working: Project): Unsaved[] 
   });
 }
 
-const MANY: Record<IntegrationKey, string> = { signalBindings: 'signal binding', targets: 'target', configurations: 'configuration' };
+const MANY: Record<IntegrationKey, string> = { signalBindings: 'signal binding', targets: 'software endpoint', configurations: 'configuration' };
 /** "3 signal bindings and 1 configuration" */
 export function countedWords(unsaved: Unsaved[]): string {
   const counts = INTEGRATION_KEYS.map((k) => [k, unsaved.filter((x) => x.key === k).length] as const).sort(([a], [b]) => Object.keys(MANY).indexOf(a) - Object.keys(MANY).indexOf(b));

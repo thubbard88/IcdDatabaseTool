@@ -51,7 +51,7 @@ function newerFormat(stored: Record<string, string>): number | undefined {
   }
 }
 
-const KINDS = { targets: 'target', signalBindings: 'signal binding', configurations: 'configuration' } as const;
+const KINDS = { targets: 'software endpoint', signalBindings: 'signal binding', configurations: 'configuration' } as const;
 const FIELDS = {
   target: ['id', 'key', 'name', 'kind', 'names', 'place', 'description', 'adapter', 'retired', 'changed'],
   configuration: ['id', 'name', 'default', 'lrus', 'observers', 'changed'],

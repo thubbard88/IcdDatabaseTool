@@ -287,7 +287,7 @@ export function Software({ param, target }: ScreenProps) {
       <div ref={files} tabIndex={-1}>
         <Panel title="Bulk edit">
           <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
-            The bindings of {device}, of every target, can be filled in from a spreadsheet or a script: a row for each, keyed by signal ID. A file is shown before anything changes.
+            The bindings of {device}, of every endpoint, can be filled in from a spreadsheet or a script: a row for each, keyed by signal ID. A file is shown before anything changes.
           </div>
           <div className="row">
             <span className="with-hint"><Editing><button ref={fileButton} type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button></Editing><Hint of={HINTS.importCsv} /></span>

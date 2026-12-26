@@ -149,7 +149,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
             {source.readOnly && <><dt>Rights</dt><dd className="warn">Read only. {source.readOnly}</dd></>}
             <dt>Unsaved edits</dt><dd>{edits}</dd>
             <dt>Conflicts</dt><dd>{conflicts.length}</dd>
-            {project.integrationNewer !== undefined && <><dt>Targets and signal bindings</dt><dd className="warn">Made by a newer version of ICD Workbench. They are not read here, and saving leaves them as they are. Update the extension to see them.</dd></>}
+            {project.integrationNewer !== undefined && <><dt>Endpoints and signal bindings</dt><dd className="warn">Made by a newer version of ICD Workbench. They are not read here, and saving leaves them as they are. Update the extension to see them.</dd></>}
             {!source.preview && <><dt>Your name on changes</dt><dd>{who}. It is recorded as you gave it, and is not a login. <button type="button" className="btn" onClick={() => setName()}>Change it</button></dd></>}
             {source.governed && <><dt>Signed in as</dt><dd>{source.governed.account}. {SIGNED_IN} <Go to="baselines" param={PROTECTION}>Protection, rights and events</Go></dd></>}
           </dl>

@@ -173,7 +173,7 @@ describe('the other ways', () => {
     const text = ['signal_id,frame,port,target,path', row('sil', 'a'), row('hil', 'b'), row('nobody', 'c')].join('\n');
     const read = readCsv(p, 'FCC-A', text, SIL);
     expect(read.changes.map((c) => c.target)).toEqual(['Desktop SIL']);
-    expect(read.refused.map((r) => r.why)).toEqual(['No target has the key nobody.']);
+    expect(read.refused.map((r) => r.why)).toEqual(['No endpoint has the key nobody.']);
     expect(read.note).toBe('1 row is for other endpoints and is not read.');
     expect(read.project.signalBindings!.map((b) => b.target)).toEqual([SIL]);
     expect(readCsv(p, 'FCC-A', 'signal_id,variable\nx,y', SIL).refused[0].why).toContain('no column target');

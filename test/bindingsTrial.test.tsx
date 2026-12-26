@@ -175,10 +175,10 @@ describe('the question whether to restore', () => {
     const stored = sample();
     const project = bound(stored, ['ADC-1'], (s) => s === `[${CAS}]`);
     const ask = (from: Project, to: Project) => restoreQuestion({ time: new Date(), edits: { stored: from, project: to } } as unknown as Parameters<typeof restoreQuestion>[0], 'here', false).detail;
-    expect(ask(stored, project)).toContain('\n1 signal binding and 1 target\n');
+    expect(ask(stored, project)).toContain('\n1 signal binding and 1 software endpoint\n');
     const both = ask(stored, { ...project, library: 'x' } as unknown as Project);
     expect(both).not.toContain('Also 1 signal binding\n');
-    expect(ask(stored, { ...project, signals: project.signals.map((s, i) => (i ? s : { ...s, name: 'New' })) })).toContain('\nAlso 1 signal binding and 1 target\n');
+    expect(ask(stored, { ...project, signals: project.signals.map((s, i) => (i ? s : { ...s, name: 'New' })) })).toContain('\nAlso 1 signal binding and 1 software endpoint\n');
   });
 });
 

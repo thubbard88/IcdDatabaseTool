@@ -111,11 +111,11 @@ describe('Targets and their cells', () => {
     setup(withTargets('hil'));
     enter(FROM, 'HIL', 'model::cas');
     expect(paths()).toEqual(['hil:model::cas']);
-    expect(screen.queryByRole('dialog', { name: 'Which target' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Which endpoint' })).toBeNull();
     const before = now;
     enter('[Mach] from ADC-1', 'Flight software', 'bench:MACH');
-    const picker = () => screen.getByRole('dialog', { name: 'Which target' });
-    expect(picker().textContent).toContain('No target has the key bench');
+    const picker = () => screen.getByRole('dialog', { name: 'Which endpoint' });
+    expect(picker().textContent).toContain('No endpoint has the key bench');
     expect(now).toBe(before);
     fireEvent.click(within(picker()).getByRole('button', { name: 'HIL' }));
     expect(paths()).toEqual(['hil:MACH', 'hil:model::cas']);
@@ -124,7 +124,7 @@ describe('Targets and their cells', () => {
     expect(paths()).toContain('hil:ns:alt');
     enter('[Mach] from ADC-1', 'HIL', 'zz:x');
     fireEvent.keyDown(picker(), { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Which target' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Which endpoint' })).toBeNull();
     expect(paths()).toContain('hil:MACH');
     expect(document.activeElement).toBe(cell('[Mach] from ADC-1', 'HIL'));
   });
@@ -294,7 +294,7 @@ describe('Targets and their cells', () => {
     setup(withTargets('hil'));
     inspect(FROM, 'HIL');
     type(field('Type'), 'float32');
-    expect(screen.getByRole('alert').textContent).toBe('Give a name: what the target calls this signal.');
+    expect(screen.getByRole('alert').textContent).toBe('Give a name: what the endpoint calls this signal.');
     expect(field('Type').value).toBe('float32');
     expect(now.signalBindings).toBeUndefined();
   });

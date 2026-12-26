@@ -45,7 +45,7 @@ export function observe(o: Observing): Observation[] {
     const t = targets.find((x) => x.id === id);
     const at = { record: c.id, target: id };
     if (!t || t.kind !== 'observer') {
-      add({ code: 'target-gone', level: 'error', ...at, message: t ? `${c.name} records with ${t.name}, which does not record. Take it out of the configuration.` : `${c.name} records with ${id}, a target that is not there. Take it out of the configuration.` });
+      add({ code: 'target-gone', level: 'error', ...at, message: t ? `${c.name} records with ${t.name}, which does not record. Take it out of the configuration.` : `${c.name} records with ${id}, an endpoint that is not there. Take it out of the configuration.` });
       continue;
     }
     if (t.retired) add({ code: 'target-retired', level: 'warning', ...at, message: `${c.name} records with ${t.name}, which is retired. Restore it, or take it out of the configuration.` });
@@ -125,7 +125,7 @@ function readOf({ p, lrus, software, names }: Observing, v: Value, path: SignalP
   const { device } = v;
   if (lrus.get(v.lru)!.runs === 'off') return `has nothing to record: ${device.id} is off.`;
   const t = software.get(v.lru);
-  if (!t) return `has nothing to record: ${device.id} runs as no target that is there.`;
+  if (!t) return `has nothing to record: ${device.id} runs as no endpoint that is there.`;
   // What is wrong with the variable is said where it is connected.
   const found = findBinding(p, v, path, t, names, () => {});
   if (!found?.bound.path.trim()) return `has nothing to read: ${t.name}, which ${device.id} runs as, has no name for it there.`;

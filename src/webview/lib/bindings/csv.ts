@@ -238,7 +238,7 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
       : offBindings.filter((b) => b.target === target.id && b.device === idOf(at) && b.signalId === signalId);
     const signal = signalById(p, signalId);
     if (!signal) return signalId ? `${at.id} neither sends nor receives ${signalId}.` : 'No signal_id.';
-    if (!target) return key ? `No target has the key ${key}.` : 'No target.';
+    if (!target) return key ? `No endpoint has the key ${key}.` : 'No endpoint.';
     if (target.retired) return `${target.name} is retired. Restore it to change its bindings.`;
     const field = cell('field')?.trim();
     if (field && field !== 'value') return `${field} is not a field that can be bound yet. Leave it empty, or write value.`;

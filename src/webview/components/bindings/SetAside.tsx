@@ -68,7 +68,7 @@ function groupsOf(p: Project, all: Aside[]): Group[] {
     const { device, signalId } = x.binding;
     const [key, title] = x.reason === 'replaced' ? [`replaced ${signalId}`, replacedBy(p, signalId, x.successor!)]
       : x.reason === 'lru-gone' ? [`lru ${device}`, `The LRU ${lruName(p, device)} is gone`]
-        : [x.reason, { taken: 'Another name is in its place', 'source-gone': 'The source is gone, and the LRU has other sources of the signal', 'unassigned': 'Not assigned to a path yet', 'frame-gone': 'The frame is gone, or no longer carries the signal', 'port-gone': 'The port is gone, or is not on the bus', 'not-chosen': 'The path is not chosen in Routing', 'signal-gone': 'The signal is gone', 'not-handled': 'The LRU no longer sends or receives it', 'target-gone': 'Its target is not there', 'discrete-gone': 'The discrete is gone', 'discrete-rewired': 'The discrete no longer joins this LRU' }[x.reason]];
+        : [x.reason, { taken: 'Another name is in its place', 'source-gone': 'The source is gone, and the LRU has other sources of the signal', 'unassigned': 'Not assigned to a path yet', 'frame-gone': 'The frame is gone, or no longer carries the signal', 'port-gone': 'The port is gone, or is not on the bus', 'not-chosen': 'The path is not chosen in Routing', 'signal-gone': 'The signal is gone', 'not-handled': 'The LRU no longer sends or receives it', 'target-gone': 'Its endpoint is not there', 'discrete-gone': 'The discrete is gone', 'discrete-rewired': 'The discrete no longer joins this LRU' }[x.reason]];
     const group = groups.get(key) ?? { key, title, items: [] };
     group.items.push(x);
     groups.set(key, group);

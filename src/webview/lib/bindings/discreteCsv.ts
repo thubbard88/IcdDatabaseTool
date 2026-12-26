@@ -47,7 +47,7 @@ export function readDiscretes(p: Project, device: string, head: string[], body: 
     const id = cell('signal_id')!.trim();
     const key = cell('target')!.trim();
     const target = allTargets(p).find((t) => t.key!.toLowerCase() === key.toLowerCase());
-    if (!target) { no(key ? `No target has the key ${key}.` : 'No target.'); continue; }
+    if (!target) { no(key ? `No endpoint has the key ${key}.` : 'No endpoint.'); continue; }
     if (target.retired) { no(`${target.name} is retired. Restore it to change its bindings.`); continue; }
     const [path, alternates] = [cell('path'), cell('alternates')];
     const other = ['type', 'unit', 'requirement'].find((f) => cell(f)?.trim());

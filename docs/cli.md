@@ -127,7 +127,7 @@ icd-workbench connections <folder> --configuration <name or ID> [--baseline <lab
 
 Writes the [connection plan](connections.md) of one configuration, to the file that `--out` names. `--configuration` takes its ID, or its name when only one has it. An unknown name, or one that several have, ends with exit code 2 and lists the configurations.
 
-With `--baseline` the design is that of the baseline. The targets, signal bindings and configurations are always those of today.
+With `--baseline` the design is that of the baseline. The software endpoints, signal bindings and configurations are always those of today.
 
 A plan that is not ready is written too. The command says so, lists the errors and ends with exit code 20, which `--fail-on none` turns off. A file that is there with other content stays, with exit code 1, unless you add `--replace`.
 
@@ -135,7 +135,7 @@ With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observers
 
 ### Names in flight-test files
 
-A recorder is a target that only records. Its binding of a value has the name used now and earlier names, its alternates, so that old recordings can still be read.
+A recorder is a software endpoint that only records. Its binding of a value has the name used now and earlier names, its alternates, so that old recordings can still be read.
 
 ```sh
 icd-workbench names export <folder> --target <key or ID> --out <file> [--replace]

@@ -245,7 +245,7 @@ export function carried(p: Project, { devices = new Map(), subscriptions = new M
 /** "14 signal bindings in 3 targets", and "Bench HIL 6, Desktop SIL 6, FTI 2". */
 function byTarget(p: Project, bindings: SignalBinding[]) {
   const counts = allTargets(p).map((t) => [t.name!, bindings.filter((b) => b.target === t.id).length] as const).filter(([, n]) => n);
-  return { many: `${plural(bindings.length, 'signal binding')} in ${plural(counts.length, 'target')}`, each: counts.map(([name, n]) => `${name} ${n}`).join(', ') };
+  return { many: `${plural(bindings.length, 'signal binding')} in ${plural(counts.length, 'endpoint')}`, each: counts.map(([name, n]) => `${name} ${n}`).join(', ') };
 }
 
 /** Names that an edit takes the path from: each with the one it had, and those it can be moved to. */

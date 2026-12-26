@@ -43,7 +43,7 @@ export function fromIntegrationRows(rows: IntegrationRow[]): { lists: Content; n
   const marker = rows.find((r) => r.kind === MARKER.kind);
   if (marker) {
     const format = (JSON.parse(marker.data) as { format?: unknown } | null)?.format;
-    if (typeof format !== 'number' || !Number.isInteger(format) || format < 1) throw new Error('The format of the targets, signal bindings and configurations in the database: expected a whole number from 1 up.');
+    if (typeof format !== 'number' || !Number.isInteger(format) || format < 1) throw new Error('The format of the software endpoints, signal bindings and configurations in the database: expected a whole number from 1 up.');
     if (format > INTEGRATION_FORMAT) return { lists: {}, newer: format };
   }
   const lists: Content = {};

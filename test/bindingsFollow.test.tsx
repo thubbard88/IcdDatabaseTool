@@ -36,7 +36,7 @@ const type = (label: string | RegExp, value: string) => fireEvent.change(screen.
 const aside = () => screen.getByRole('region', { name: 'Set aside' });
 const text = () => document.body.textContent!;
 const bindings = () => now.project.signalBindings!;
-const COUNTS = (n: number) => `${n * 2} signal bindings in 2 targets will be set aside: Bench HIL ${n}, Desktop SIL ${n}. They are kept.`;
+const COUNTS = (n: number) => `${n * 2} signal bindings in 2 endpoints will be set aside: Bench HIL ${n}, Desktop SIL ${n}. They are kept.`;
 
 const endAll = () => { endDraft(); lruGuide.end(); replaceGuide.end(); };
 beforeEach(() => { endAll(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); window.location.hash = ''; });
@@ -82,7 +82,7 @@ describe('deleting a signal', () => {
     expect(text()).toContain('4 signal bindings were set aside. Show');
     go('signals', 'ICD-SIG-0999');
     press('Delete signal');
-    expect(text()).toContain('4 signal bindings in 2 targets are for this signal and will be set aside: Bench HIL 2, Desktop SIL 2. They are kept.');
+    expect(text()).toContain('4 signal bindings in 2 endpoints are for this signal and will be set aside: Bench HIL 2, Desktop SIL 2. They are kept.');
     press('Confirm deletion');
     fireEvent.click(screen.getByRole('link', { name: 'Show' }));
     expect(within(aside()).getByRole('heading', { name: 'The signal is gone (4)' })).toBeTruthy();
@@ -118,7 +118,7 @@ describe('deleting a frame', () => {
     // Whatever had a path is set aside, and it was said before, with the number.
     const lost = setAside(now.project).filter((x) => x.reason === 'frame-gone');
     expect(lost.length).toBeGreaterThan(0);
-    expect(said.join(' ')).toMatch(/\d+ signal bindings in 2 targets will be set aside: .*They are kept\./);
+    expect(said.join(' ')).toMatch(/\d+ signal bindings in 2 endpoints will be set aside: .*They are kept\./);
     go('software', 'FCC-A');
     expect(aside().textContent).toContain(`The frame is gone, or no longer carries the signal (${lost.length + variablesAside(now.project).filter((x) => x.reason === 'frame-gone').length})`);
     for (let i = 0; i < had; i += 1) act(() => now.undo());
@@ -142,7 +142,7 @@ describe('replacing an LRU', () => {
     type('New port for CAN1 on CAN-A', 'X1'); type('New port for CAN2 on CAN-B', 'X2');
     press('Continue');
     fireEvent.click(screen.getByRole('checkbox', { name: /I have looked these values/ })); press('Continue to review');
-    expect(text()).toContain(`${n * 2} signal bindings in 2 targets go along to the new place: Bench HIL ${n}, Desktop SIL ${n}.`);
+    expect(text()).toContain(`${n * 2} signal bindings in 2 endpoints go along to the new place: Bench HIL ${n}, Desktop SIL ${n}.`);
     const box = screen.queryByRole('checkbox', { name: /^Apply with th/ }); if (box) fireEvent.click(box);
     press('Apply to working copy');
     const now9 = uid(now.project, 'ADC-9');

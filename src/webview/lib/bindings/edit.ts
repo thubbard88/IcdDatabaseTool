@@ -43,7 +43,7 @@ function bindingProblem(p: Project, b: SignalBinding): string | undefined {
   const not = b.discreteId === undefined ? undefined : noDiscretes(target.id);
   if (not) return not;
   if (isBuiltIn(target.id)) return `The names of ${target.name} are part of the design, and are edited there.`;
-  if (!b.path) return 'Give a name: what the target calls this signal.';
+  if (!b.path) return 'Give a name: what the endpoint calls this signal.';
   if (!/^ICD-DEV-\d+$/.test(b.device) || !(b.signalId || b.discreteId)) return 'A binding is for one signal or discrete at one LRU.';
   if (b.discreteId !== undefined && (b.type || b.unit || b.conversion || b.requirement)) return 'A discrete has no type, unit or requirement text for software.';
   if (target.kind === 'observer' && (!b.point || b.sample === undefined)) return `${target.name} records, so a binding needs to say where it records and how often.`;
@@ -181,7 +181,7 @@ export function moveBindings(p: Project, moves: { id: string; to: Omit<At, 'via'
     if (!b) { refused = gone('signal binding'); continue; }
     const there = placeIn(p, b, to);
     const by = places.get(there);
-    if (by !== undefined && by !== id) { refused = 'Another binding of this target is there already.'; continue; }
+    if (by !== undefined && by !== id) { refused = 'Another binding of this endpoint is there already.'; continue; }
     const made = without({ ...(isObserver(p, b.target) ? OBSERVED : {}), ...b, ...atOf(to) });
     const why = bindingProblem(p, made);
     if (why) { refused = why; continue; }
@@ -272,7 +272,7 @@ export function removeTarget(p: Project, id: string): Edited {
 function configurationProblem(p: Project, c: Configuration): string | undefined {
   if (!c.name?.trim()) return 'Give a name.';
   if (p.configurations?.some((x) => x.id !== c.id && x.name === c.name)) return `Another configuration is called ${c.name}.`;
-  return c.default ? undefined : 'Say what an LRU does that is not named: run as software of a target, be real hardware, or be off.';
+  return c.default ? undefined : 'Say what an LRU does that is not named: run as a software endpoint, be real hardware, or be off.';
 }
 const configuration = ({ observers, ...c }: Configuration): Configuration => ({ ...c, ...(observers?.length ? { observers } : {}) });
 
@@ -302,7 +302,7 @@ export function removeConfiguration(p: Project, id: string): Edited {
 /** One record as it was in `saved`, whatever was done to it since: added, changed or removed. */
 export function takeBack(p: Project, saved: Project, key: IntegrationKey, id: string): Edited {
   const was = listOf<Rec>(saved, key).find((x) => x.id === id);
-  if (was && key === 'signalBindings' && !allTargets(p).some((t) => t.id === (was as SignalBinding).target)) return { refused: 'Its target was removed. Take that back first.' };
-  if (!was && key === 'targets' && !isBuiltIn(id) && p.signalBindings?.some((b) => b.target === id)) return { refused: 'Signal bindings were entered for this target. Take those back first.' };
+  if (was && key === 'signalBindings' && !allTargets(p).some((t) => t.id === (was as SignalBinding).target)) return { refused: 'Its endpoint was removed. Take that back first.' };
+  if (!was && key === 'targets' && !isBuiltIn(id) && p.signalBindings?.some((b) => b.target === id)) return { refused: 'Signal bindings were entered for this endpoint. Take those back first.' };
   return put(p, key, id, was);
 }

@@ -22,7 +22,7 @@ export function DiscreteInspector({ project: p, row, column, cell, onCommit, ref
         <Id>{d.id}</Id> · <span className="secondary">{row.role}{row.from !== undefined && ` from ${row.from}`}</span>
         <div className="secondary">Discrete on {row.link}, {row.role === 'Sends' ? 'to' : 'from'} {row.to}</div>
       </div>
-      <KeyValue rows={[['Target', column.name], ['Active when the wire is', d.activeState], ['Active means', d.trueLabel || 'Not set'], ['Otherwise', d.falseLabel || 'Not set']]} />
+      <KeyValue rows={[['Endpoint', column.name], ['Active when the wire is', d.activeState], ['Active means', d.trueLabel || 'Not set'], ['Otherwise', d.falseLabel || 'Not set']]} />
       {cell.say && <p className="callout warn" role="status">{cell.say}</p>}
       {column.apart && <TargetBinding key={`${row.key}|${column.key}`} project={p} row={row} column={column} onCommit={onCommit} refusalOf={refusalOf} onLeave={onLeave} boxFor={(of, field) => boxAt(row.device, row.key, of.key, field)} />}
     </div>

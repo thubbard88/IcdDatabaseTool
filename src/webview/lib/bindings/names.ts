@@ -49,7 +49,7 @@ export interface Catalogue {
 const hashOf = ({ format, formatVersion, target, names }: Omit<Catalogue, 'sha256'>): string =>
   sha256(new TextEncoder().encode(JSON.stringify({ format, formatVersion, target, names })));
 
-const NEWER = 'The targets and signal bindings of this project were made by a newer version of ICD Workbench, and are not read here.';
+const NEWER = 'The software endpoints and signal bindings of this project were made by a newer version of ICD Workbench, and are not read here.';
 
 /** What is said beside a catalogue of the names that it does not have, or nothing. */
 export const unassignedText = (unassigned: number): string =>
@@ -96,7 +96,7 @@ export function readCatalogue(text: string): { catalogue: Catalogue; edited: boo
   try { c = JSON.parse(text.replace(/^\uFEFF/, '')) as Catalogue; } catch { throw new Error('This is not a catalogue of names: it is not JSON.'); }
   if (c?.format !== FORMAT) throw new Error('This is not a catalogue of names made by ICD Workbench.');
   if (c.formatVersion !== FORMAT_VERSION) throw new Error(`The catalogue has format version ${c.formatVersion}, and this version reads ${FORMAT_VERSION}.`);
-  if (!isText(c.target?.id) || !c.names || typeof c.names !== 'object' || !Object.values(c.names).every(isEntry)) throw new Error('The catalogue is not complete: it needs a target, and a primary name and alternates for each binding.');
+  if (!isText(c.target?.id) || !c.names || typeof c.names !== 'object' || !Object.values(c.names).every(isEntry)) throw new Error('The catalogue is not complete: it needs its endpoint (target), and a primary name and alternates for each binding.');
   return { catalogue: c, edited: hashOf(c) !== c.sha256 };
 }
 
