@@ -159,12 +159,16 @@ export function applyCsv(p: Project, device: string, text: string): { mappings: 
  * The same, with what each row changes and why one is not applied. A column that is not in the file changes nothing.
  * The file says no path, so a row is applied where the signal, and the source it names, have exactly one. Where nothing
  * carries it and the LRU has no name for it, the name is taken as not assigned.
+ * @param only Flight software or Simulation: the columns of the other are taken as not there, and its names are counted.
  */
-export function readMappings(p: Project, device: string, text: string): CsvResult {
+export function readMappings(p: Project, device: string, text: string, only?: string): CsvResult {
   const { head, body, open } = numbered(text);
   const col = (name: string) => head.indexOf(name);
   const [iId, iSub] = ['signal_id', 'subscription'].map(col);
-  const at = COLUMNS.map(col);
+  const others = COLUMNS.filter((f) => only !== undefined && (f === 'simulation') !== (only === SIM.id));
+  const at = COLUMNS.map((f) => (others.includes(f) ? -1 : col(f)));
+  const name = others.length && col(others[0]) >= 0 ? body.filter(({ cells }) => cells[col(others[0])]?.trim()).length : 0;
+  const left = name ? `${name} ${name === 1 ? 'name' : 'names'} of ${allTargets(p).find((t) => t.id === (only === SIM.id ? FSW : SIM).id)!.name} ${name === 1 ? 'is' : 'are'} not read.` : '';
   const none = (why: string): CsvResult => ({ mappings: p.mappings, applied: 0, skipped: body.length, changes: [], refused: [{ row: open ?? 1, why }] });
   if (open !== undefined) return none('A quotation mark is opened here and never closed.');
   if (iId < 0 || at.every((i) => i < 0)) return none('The first row has to name the column signal_id, and one of variable, type, requirement and simulation.');
@@ -236,7 +240,7 @@ export function readMappings(p: Project, device: string, text: string): CsvResul
       if (mine.length) changes.push({ row, lru: device, signalId, source: named || undefined, where: pathText(p, path), target: nameOf(t), fields: mine.map((f) => ({ field: f, was: had?.[f] ?? '', now: given[f]! })) });
     }
   }
-  return { mappings: withVariables(p, writes).mappings, applied, skipped: refused.length, refused, changes, ...(waiting ? { note: notAssignedNote(waiting) } : {}) };
+  return { mappings: withVariables(p, writes).mappings, applied, skipped: refused.length, refused, changes, ...(waiting || left ? { note: [left, waiting && notAssignedNote(waiting)].filter(Boolean).join(' ') } : {}) };
 }
 
 /** Who sends what a subscription brings. */

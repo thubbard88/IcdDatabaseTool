@@ -189,6 +189,29 @@ describe('the other ways', () => {
   });
 });
 
+describe('a CSV file for one endpoint at one LRU', () => {
+  it('does not write Simulation where Flight software is asked for, and says so', () => {
+    const p = airData();
+    const text = `signal_id,variable,type,requirement,simulation\n${p.signals[0].id},a,float32,,s`;
+    const fsw = readCsv(p, 'FCC-A', text, 'ICD-TGT-0001');
+    expect(fsw.project.mappings).toMatchObject([{ variable: 'a' }]);
+    expect(fsw.project.mappings[0].simulation).toBeUndefined();
+    expect(fsw.note).toContain('1 name of Simulation is not read.');
+    const sim = readCsv(p, 'FCC-A', text, 'ICD-TGT-0002');
+    expect(sim.project.mappings).toMatchObject([{ variable: '', simulation: 's' }]);
+    expect(readCsv(p, 'FCC-A', text).project.mappings).toMatchObject([{ variable: 'a', simulation: 's' }]);
+  });
+
+  it('leaves the rows of other LRUs, and counts them', () => {
+    const p: Project = { ...airData(), targets: TARGETS };
+    const text = ['lru,signal_id,target,path', ...['FCC-A', 'FCC-B'].map((x) => `${x},${p.signals[0].id},sil,a`)].join('\n');
+    const read = readCsv(p, 'FCC-A', text, SIL);
+    expect(read.changes.map((c) => c.lru)).toEqual(['FCC-A']);
+    expect(read.note).toBe('1 row is for other LRUs and is not read.');
+    expect(readCsv(p, 'FCC-A', text).changes).toHaveLength(2);
+  });
+});
+
 it('stays quick for 300 paths', () => {
   const p = twoBuses(150);
   const source: NameSource = { from: 'pattern', pattern: 'sil.{signal}_{bus}' };
