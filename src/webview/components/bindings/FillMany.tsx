@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { columnsOf, FLIGHT_SOFTWARE, type Column } from '../../lib/bindings/columns';
-import { fillable, inDesign } from '../../lib/bindings/fill';
+import { inDesign } from '../../lib/bindings/fill';
+import { discretesLeft } from '../../lib/bindings/fillMany';
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';
 import { CsvPreview } from './CsvPreview';
@@ -21,7 +22,7 @@ type Way = (typeof WAYS)[number][0];
 
 export function FillMany({ device, endpoint, listed, onClose }: {
   device: string;
-  /** The ID of the endpoint that is chosen first. A recorder cannot be filled, and Flight software takes its place. */
+  /** The ID of the endpoint that is chosen first. */
   endpoint: string;
   /** The rows that the page lists now, by key, where it can list fewer than there are. */
   listed?: string[];
@@ -29,10 +30,12 @@ export function FillMany({ device, endpoint, listed, onClose }: {
   onClose: (said?: string) => void;
 }) {
   const { project } = useProject();
-  const columns = useMemo(() => fillable(project, columnsOf(project)), [project]);
+  const columns = useMemo(() => columnsOf(project), [project]);
   const [chosen, setChosen] = useState(endpoint);
   const column = columns.find((c) => c.target === chosen) ?? FLIGHT_SOFTWARE;
   const [way, setWay] = useState<Way>('pattern');
+  // A CSV file says of each of its rows why it cannot be taken.
+  const left = way === 'csv' ? undefined : discretesLeft(project, column, device, way);
   const close = () => leaving(() => onClose(), FILLING);
   return (
     <section className="stack bd-fill" aria-label={`Fill many variables of ${device}`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
@@ -46,6 +49,7 @@ export function FillMany({ device, endpoint, listed, onClose }: {
           {WAYS.map(([of, label]) => <button key={of} type="button" className={'btn' + (way === of ? ' bd-way' : '')} aria-pressed={way === of} onClick={() => { if (of !== way) leaving(() => setWay(of), FILLING); }}>{label}</button>)}
         </div>
         {inDesign(column) && <p className="callout warn" style={{ margin: 0 }}>Names of {column.name} are in the ICD. What is made here waits for a commit.</p>}
+        {left && <p className="muted" style={{ margin: 0 }}>Left out: {left.names.join(', ')}. {left.why}</p>}
         {project.integrationNewer !== undefined && !inDesign(column)
           ? <p className="callout warn" style={{ margin: 0 }}>The variables of {column.name} were made by a newer version of ICD Workbench, so nothing can be filled here. Update the extension.</p>
           : <Way key={`${column.target} ${way}`} way={way} column={column} device={device} listed={listed} onDone={onClose} />}

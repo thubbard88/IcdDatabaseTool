@@ -6,6 +6,7 @@ import { endpointsOf, sends, typeOf } from '../ports';
 import { bindingsAt, signalBindingsOf, valueOf } from './bound';
 import type { Column } from './columns';
 import { inDesign, isBound, nameAt, pathUsers, spotsOf, written, type Made, type Spot } from './fill';
+import { isObserver } from './edit';
 import { bindingsInUse } from './follow';
 import type { MappingField } from './ofSource';
 import { placeRecords, type SignalPath } from './paths';
@@ -173,7 +174,8 @@ export function copyPlan(p: Project, c: Column, { device, like, find, replace, o
     if (all.length < 2) continue;
     const who = [...new Set(all.map((u) => u.who))];
     const writers = new Set(all.filter((u) => u.writes).map((u) => u.one)).size;
-    if (writers > 1) twice.push({ path, who });
+    // A recorder uses a name once, whoever reads it.
+    if (writers > 1 || isObserver(p, c.target)) twice.push({ path, who });
     else shared.push({ path, who, both: writers === 1 && all.some((u) => !u.writes) });
   }
   const without = mine.filter((x) => !isBound(p, c, x.on) && !made.some((y) => y.on!.key === x.on.key)).length;

@@ -1,23 +1,14 @@
-import type { Project, Signal } from '../../model/types';
+import type { Project } from '../../model/types';
 import { list } from '../routing';
 import type { Column, Written } from './columns';
 import { isBuiltIn } from './data';
 import { isObserver } from './edit';
 import { pathWords } from './pathText';
-import { convert } from './resolve/convert';
+import { newTypeAndUnit } from './namePattern';
 import { isDiscrete, isNoPath, pathRows, subjectOf, type GridRow } from './rows';
 import { sameName } from './table';
 
 /** Entering the name of a variable for one path or for several, each time as one edit. columns.ts writes each of them. */
-
-/** From the usual type of each kind of signal to those that hold more. */
-const TYPES: Record<Signal['type'], string[]> = {
-  float: ['float32'], bool: ['boolean'],
-  enum: ['uint8', 'uint16', 'uint32', 'int8', 'int16', 'int32'], uint: ['uint16', 'uint32', 'uint64'],
-};
-/** The type of a new variable, taken from the type in the ICD: the usual one, or the first after it that holds the range. */
-export const typeFrom = (signal: Signal): string =>
-  TYPES[signal.type].find((type) => !convert(signal, { path: 'x', type }, 'binding').problems.some((x) => x.code === 'range-too-small')) ?? TYPES[signal.type][0];
 
 /** The paths that an entry in a cell is for: all of them while they have one name, and the first while none has one. */
 function pathsFor(p: Project, rows: GridRow[], column: Column): GridRow[] {
@@ -26,20 +17,24 @@ function pathsFor(p: Project, rows: GridRow[], column: Column): GridRow[] {
 
 /**
  * One field of what a cell holds, for each of the paths that it stands for. With `typed`, a name where none was is given
- * the type that the ICD says.
+ * the type and unit that Fill many would give it.
  */
 export function writeNames(p: Project, rows: GridRow[], column: Column, field: string, value: string, typed = false): Written {
   let project = p;
   const names = column.fields[0].key;
   for (const row of pathsFor(p, rows, column)) {
-    const fresh = typed && field === names && !!value.trim() && !column.read(p, row, names) && !isDiscrete(row) && column.fields.some((f) => f.key === 'type') && !column.read(p, row, 'type');
+    const fresh = typed && field === names && !!value.trim() && !column.read(p, row, names) && !isDiscrete(row);
     const made = column.write(project, row, field, value);
     if (made.refused !== undefined) return made;
     project = made.project;
     if (!fresh) continue;
-    const next = column.write(project, row, 'type', typeFrom(row.signal!));
-    if (next.refused !== undefined) return next;
-    project = next.project;
+    const given = newTypeAndUnit(row.signal, row.mapping);
+    for (const key of ['type', 'unit'] as const) {
+      if (!given[key] || !column.fields.some((f) => f.key === key) || column.read(p, row, key)) continue;
+      const next = column.write(project, row, key, given[key]!);
+      if (next.refused !== undefined) return next;
+      project = next.project;
+    }
   }
   return { project };
 }

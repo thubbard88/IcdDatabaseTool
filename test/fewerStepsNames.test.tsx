@@ -60,7 +60,7 @@ describe('Name by a pattern', () => {
     expect(clicks).toBe(2);
     const made = store.project.mappings.filter((m) => m.device === device);
     expect(made).toHaveLength(paths.length);
-    expect(made.every((m) => m.variable.startsWith('eicas_') && ['float32', 'bool', 'uint8', 'uint16'].includes(m.type))).toBe(true);
+    expect(made.every((m) => m.variable.startsWith('eicas_') && ['float32', 'boolean', 'uint8', 'uint16'].includes(m.type))).toBe(true);
     act(() => { store.undo(); });
     expect(store.project.mappings).toHaveLength(0);
   });
@@ -280,7 +280,7 @@ describe('what Name by a pattern gives', () => {
     expect(softwareType(signal({ type: 'uint' }))).toBe('uint16');
     expect(softwareType(signal({ type: 'enum', enumValues: [{ value: -1 }, { value: 300 }] }))).toBe('int16');
     expect(softwareType(signal({ type: 'enum', enumValues: [{ value: 0 }, { value: 3 }] }))).toBe('uint8');
-    expect(softwareType(signal({ type: 'bool' }))).toBe('bool');
+    expect(softwareType(signal({ type: 'bool' }))).toBe('boolean');
   });
   it('is a name that C can use', () => {
     expect(variableProblem('adc_in.cas_kt')).toBeUndefined();

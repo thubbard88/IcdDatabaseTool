@@ -3,8 +3,9 @@ import { mappingFor } from '../sources';
 import { withVariables, type VariableWrite } from '../softwareCsv';
 import { bindingsAt, valueOf } from './bound';
 import type { Column } from './columns';
+import { discreteEnds } from './discretes';
 import { allTargets } from './data';
-import { addBinding, changeBinding } from './edit';
+import { addBinding, changeBinding, isObserver, OBSERVED } from './edit';
 import { asideOf, bindingsInUse } from './follow';
 import { givenPortIds } from './fixPaths';
 import type { MappingField } from './ofSource';
@@ -63,10 +64,6 @@ export const nameAt = (p: Project, c: Column, on: SignalPath): string =>
 /** Whether the target has something for the path already, which then stays as it is. */
 export const isBound = (p: Project, c: Column, on: SignalPath): boolean => !!nameAt(p, c, on) || (!inDesign(c) && !!bindingsAt(p, c.target, on).length);
 
-/** Columns that can be filled: a recorder's binding also says where and how often it records, which is not made up here. */
-export const fillable = (p: Project, columns: Column[]): Column[] =>
-  columns.filter((c) => allTargets(p).find((t) => t.id === c.target)?.kind !== 'observer');
-
 export const targetOf = (p: Project, c: Column): Target => allTargets(p).find((t) => t.id === c.target)!;
 
 /** A value that has a path. `one` tells the variables apart: one variable of the design can hold two values. */
@@ -103,7 +100,13 @@ export function pathUsers(p: Project, c: Column, device: string): Map<string, Us
   for (const b of bindingsInUse(p)) {
     if (b.target !== c.target || (!everywhere && b.device !== uid) || asideOf(p, b)) continue;
     const of = values.get(keyOf(b.device, b.signalId, b.subscriptionId));
-    add(b.path, { who: of ? `${of.device.id}, ${of.signal.name}` : b.device, writes: b.subscriptionId !== undefined, one: b });
+    const at = b.discreteId === undefined ? undefined : discreteEnds(p).get(b.discreteId);
+    const own = p.devices.find((d) => idOf(d) === b.device)?.id;
+    const who = of ? `${of.device.id}, ${of.signal.name}` : at && own ? `${own}, ${at.discrete.name}` : b.device;
+    const writes = at ? at.to === own : b.subscriptionId !== undefined;
+    add(b.path, { who, writes, one: b });
+    // A recorder records under these too. They stay when the name changes, so they are never freed.
+    if (isObserver(p, c.target)) for (const x of b.alternates ?? []) add(x, { who, writes, one: {} });
   }
   return out;
 }
@@ -139,7 +142,7 @@ export function written(p: Project, c: Column, made: Made[], replace = false): {
     } else {
       const { type, unit, conversion } = x;
       const at = { device: on.device, signalId: on.signalId, ...(on.subscriptionId === undefined ? {} : { subscriptionId: on.subscriptionId }), frameId: on.frameId, ...(on.port === undefined ? {} : { port: on.port }) };
-      const r = addBinding(project, { target: c.target, ...at, path: x.path, type, unit, ...(conversion ? { conversion: { ...conversion } } : {}) });
+      const r = addBinding(project, { target: c.target, ...at, path: x.path, type, unit, ...(conversion ? { conversion: { ...conversion } } : {}), ...(isObserver(p, c.target) ? OBSERVED : {}) });
       if (r.refused !== undefined) { skipped.push(x); continue; }
       project = r.project;
     }
