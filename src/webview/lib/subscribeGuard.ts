@@ -4,6 +4,8 @@ import { carried } from './bindings/follow';
 import { publish, unsubscribe, type RoleCellId } from './designEdits';
 import { editRecords } from './editRecords';
 import { availability, type Reason } from './eligibility';
+import { isMismatch } from './expected/compare';
+import { inputsOnScreen } from './expected/shown';
 import type { Subscription } from './instances/types';
 import { deviceById, devicesWith, messageById } from './lookup';
 import { withBusTypes } from './protocols';
@@ -21,6 +23,21 @@ export interface LeftOut extends RoleCellId {
   name: string;
   /** The reasons, as sentences. */
   why: string;
+}
+
+/** Inputs that hold a signal of the message in something they accept, so that what is sent decides, once it is laid out. */
+function mayFit(p: Project, messageId: string, device: string): boolean {
+  const revisions = new Map(p.records?.definitions.flatMap((d) => d.revisions).map((r) => [r.id, r]));
+  const d = deviceById(p, device);
+  const sent = messageById(p, messageId)?.signalIds ?? [];
+  return !!d && inputsOnScreen(p, d).some((i) => i.accepts.some((id) => revisions.get(id)?.signalIds.some((s) => sent.includes(s))));
+}
+/** Whether a reason can still go once the message has its frames. The path itself is judged by the routes. */
+function mayGo(p: Project, messageId: string, device: string, x: Reason): boolean {
+  if (x.kind === 'connection') return true;
+  if (x.kind === 'incomplete') return !!x.missing?.every((m) => m.layer === 'physical' || m.field === 'rate' || m.field === 'resolution');
+  if (x.kind === 'revision') return x.wire ? !x.wire.rows.some(isMismatch) : mayFit(p, messageId, device);
+  return false;
 }
 
 const said = (x: Reason) => (x.kind === 'incomplete' ? `It is not completely defined. ${x.text}` : x.text);
@@ -57,6 +74,19 @@ function made(before: Project, after: Project): RoleCellId[] {
       return was.has(uid) ? old?.[was.get(uid)!] !== 'S' : !gone.some((d) => old?.[d] === 'S');
     }).map((device) => ({ messageId, device }));
   });
+}
+
+/**
+ * The same question as `newUnavailable`, before the message has its frames: only what no frame can mend is told. So a
+ * guided workflow says who cannot be a receiver where the receivers are checked, and not first in its review.
+ */
+export function barredReceivers(before: Project, after: Project): LeftOut[] {
+  return withBusTypes(after.busTypes, () => made(before, after).flatMap((x) => {
+    const m = messageById(after, x.messageId);
+    if (!m || !deviceById(after, x.device)) return [];
+    const stays = availability(after, x.device, x.messageId).reasons.filter((r) => !mayGo(after, x.messageId, x.device, r));
+    return stays.length ? [{ ...x, name: m.name, why: stays.map(said).join(' ') }] : [];
+  }));
 }
 
 /** Subscriptions that an edit makes to messages that are not available once it is done. */
