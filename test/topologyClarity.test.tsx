@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
@@ -93,5 +94,13 @@ describe('the box under the drawing about an LRU', () => {
     const box = screen.getByRole('heading', { name: 'Messages FCC-A reads that several LRUs send' }).parentElement!;
     expect(box.querySelectorAll('li').length).toBeGreaterThan(0);
     expect(box.querySelector('li')!.textContent).toMatch(/ from /);
+  });
+});
+
+describe('the panel over the overview in a narrow window', () => {
+  it('takes no more than a quarter of the window', () => {
+    const css = readFileSync('src/webview/components/topology/overview.css', 'utf8');
+    const rule = /\.ov\.narrow \.ov-side\.chosen \{[^}]*max-height: max\(170px, (\d+)vh\)/.exec(css);
+    expect(Number(rule?.[1])).toBeLessThanOrEqual(25);
   });
 });
