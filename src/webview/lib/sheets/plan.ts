@@ -6,11 +6,13 @@ import { withBusTypes } from '../protocols';
 import { recordsBehind } from '../../../storage/records';
 import { releasedChange } from '../instances/edit';
 import { NOT_SUBSCRIBED, refusal, withoutUnavailable, type LeftOut } from '../subscribeGuard';
+import { sheetOf } from './columns';
 import type { FileRow } from './mapping';
 import { Planner, type Choices, type OpenSpeed } from './planner';
 import { buses, lrus, members, messages, ports, requirements, routing, signals, software, subsystems, types } from './planLogic';
 import { paths } from './planInstalled';
 import { definitions, interfaces } from './planShared';
+import { bringBackUnsent, UNSENT, withoutUnsent, type KeptMessage } from './unsent';
 import { analog, connectors, discretes, frames, transmissions } from './planPhysical';
 
 export type { Choices } from './planner';
@@ -25,6 +27,8 @@ export interface Plan {
   notes: PreviewNote[];
   /** New revisions that come in as released, and by whom the file says. */
   released: { name: string; by: string }[];
+  /** Messages of which the file does not say who sends them. They come in as message definitions. */
+  unsent: KeptMessage[];
   /** What the project has and the file does not. */
   kept: string[];
   /** Why the outcome could not be stored. There should be none: every value was checked before. */
@@ -34,15 +38,18 @@ export interface Plan {
 /** Works out what the rows of a file would make of the project. Changes nothing. */
 export const planImport = (p: Project, rows: FileRow[], choices: Choices): Plan => withBusTypes(p.busTypes, () => {
   const pl = new Planner(p, rows, choices);
+  bringBackUnsent(pl);
   // In the order in which one needs the other.
   for (const step of [subsystems, signals, types, definitions, interfaces, buses, lrus, ports, messages, members, requirements, routing, transmissions, frames, paths, analog, software, connectors, discretes]) step(pl);
   // What a transmission of the file says of a message counts too, so this comes last.
   const { project: allowed, left } = withoutUnavailable(p, pl.q);
-  const project = settled(p, allowed);
+  const { project: sent, ids, kept: unsent } = withoutUnsent(p, allowed);
+  const project = settled(p, sent);
   const wrong = project === p ? undefined : releasedChange(recordsBehind(p), recordsBehind(p), recordsBehind(project));
-  return { project, rows: withLeftOut(pl, left), conflicts: pl.conflicts, speeds: [...pl.speeds.values()], notes: [...pl.notes, ...left.map((x) => ({ what: NOT_SUBSCRIBED, place: rowOf(pl, x)?.place ?? 'Routing', text: refusal(x) }))], released: pl.released, kept: pl.kept, faults: [...pl.faults, ...(wrong ? [wrong] : []), ...(project === p ? [] : storeProblems(project))] };
+  return { project, rows: withLeftOut(pl, left).map((r) => (r.kind === MESSAGES && r.state === 'new' && ids.has(r.id ?? '') ? { ...r, details: [...r.details, { text: UNSENT }] } : r)), unsent, conflicts: pl.conflicts, speeds: [...pl.speeds.values()], notes: [...pl.notes, ...left.map((x) => ({ what: NOT_SUBSCRIBED, place: rowOf(pl, x)?.place ?? 'Routing', text: refusal(x) }))], released: pl.released, kept: pl.kept, faults: [...pl.faults, ...(wrong ? [wrong] : []), ...(project === p ? [] : storeProblems(project))] };
 });
 
+const MESSAGES = sheetOf('messages').name;
 const rowOf = (pl: Planner, x: LeftOut) => pl.joining.get(`${x.messageId}|${x.device}`);
 
 /** The rows, where one that would make subscriptions says which are left out. */

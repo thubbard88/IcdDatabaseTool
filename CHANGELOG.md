@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A message of a supplier’s sheet that says no sender is kept, and is no error.** The import says so before you apply. Choose the message in **Add word**, **Add frame** or **Paste rows** of the description that sends it (#381).
 - **Two people can set up the same database at the same moment.** The second one could get the error `relation "meta" already exists`. Nothing was lost by it.
 - **A spreadsheet of a supplier does not set what the aircraft requires by itself.** “Update rate” and “Resolution” are read as what is sent, or wait until you say what they are, as “Accuracy” does. A figure in another unit than its signal is not taken, and the preview shows an example value, the destination and its meaning for each column (#374).
 - **A library package no longer sets what the aircraft requires.** The rate, resolution, accuracy and end-to-end limit it states for a signal are taken only when you tick the box, and never replace yours. The preview counts what is not taken (#374).
