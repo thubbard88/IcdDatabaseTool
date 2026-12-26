@@ -1,7 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { Go, parseHash } from '../src/webview/lib/router';
+import { FILES } from '../src/webview/lib/files';
+import { Go, navigate, parseHash } from '../src/webview/lib/router';
+import { sheetGuide } from '../src/webview/lib/sheets/session';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -9,6 +11,9 @@ import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows } from '../src/webview/
 import { named } from '../src/storage/names';
 import { editRecords } from '../src/webview/lib/editRecords';
 import { unsubscribe } from '../src/webview/lib/instances/subscriptions';
+import { openUnits, propose } from '../src/webview/lib/sheets/mapping';
+import { UNREAD } from '../src/webview/lib/sheets/planner';
+import { csvOf, plan, planCsv, utf8 } from './sheetFixture';
 import { installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 
@@ -88,5 +93,65 @@ describe('Installed LRUs', () => {
     const rows = deviceRows(grouped(), []);
     const names = arrangeDevices(rows, { ...DEFAULT_DEVICE_VIEW, descending: true }, [], ['Air data', 'Flight controls'])[0].rows.map((r) => r.device.id);
     expect(names).toEqual([...names].sort().reverse());
+  });
+});
+
+describe('a bus speed with no unit in a spreadsheet', () => {
+  const BUSES = 'Name,Bus type,Speed\nCAN-Y,CAN,500\nCAN-Z,CAN,250';
+  const bus = (p: Project, name: string) => p.buses.find((b) => b.name === name)!;
+  const rate = (p: Project) => ['CAN-Y', 'CAN-Z'].map((n) => bus(p, n).bitRate);
+  const unread = (notes: { what: string; place: string }[]) => notes.filter((n) => n.what === UNREAD).map((n) => n.place);
+
+  it('does not stop the import, and is asked once for the column', async () => {
+    const files = await csvOf({ Buses: BUSES });
+    expect(openUnits(propose(files)[0], files[0].grids[0])).toEqual([]);
+    const open = plan(sampleProject(), files);
+    expect(open.speeds).toEqual([{ key: 'speed/0/buses', place: 'Buses', speeds: ['CAN-Y 500', 'CAN-Z 250'] }]);
+    expect(rate(open.project)).toEqual([undefined, undefined]);
+    expect(unread(open.notes)).toEqual(['Buses, row 2, Bit rate (bit/s)', 'Buses, row 3, Bit rate (bit/s)']);
+    const chosen = plan(sampleProject(), files, { answers: { 'speed/0/buses': 'kbit/s' } });
+    expect(rate(chosen.project)).toEqual([500_000, 250_000]);
+    expect(unread(chosen.notes)).toEqual([]);
+  });
+  it('is not taken as bit/s on Bus settings either', async () => {
+    const sheets = { Buses: 'Name,Bus type\nCAN-Y,CAN\nCAN-Z,CAN', 'Bus settings': 'Bus,Setting,Value\nCAN-Y,Bit rate,500\nCAN-Z,Bit rate,250000' };
+    const open = await planCsv(sampleProject(), sheets);
+    expect(rate(open.project)).toEqual([undefined, 250_000]);
+    expect(open.speeds).toMatchObject([{ place: 'Bus settings', speeds: ['CAN-Y 500'] }]);
+    expect(unread(open.notes)).toEqual(['Bus settings, row 2, Value']);
+    const chosen = await planCsv(sampleProject(), sheets, { answers: { [open.speeds[0].key]: 'kbit/s' } });
+    expect(rate(chosen.project)).toEqual([500_000, 250_000]);
+    expect(bus(chosen.project, 'CAN-Y').settings).toContainEqual(['Bit rate', '500 kbit/s']);
+  });
+  it('leaves a speed that the project knows as it is', async () => {
+    const p = sampleProject();
+    const open = await planCsv(p, { 'Bus settings': 'Bus,Setting,Value\nCAN-A,Bit rate,250' });
+    expect(bus(open.project, 'CAN-A')).toEqual(bus(p, 'CAN-A'));
+    expect(unread(open.notes)).toEqual(['Bus settings, row 2, Value']);
+    expect(open.speeds).toHaveLength(1);
+  });
+  it('is not asked where the other sheet gives the speed with its unit', async () => {
+    const done = await planCsv(sampleProject(), { Buses: 'Name,Bus type,Speed\nCAN-Y,CAN,500', 'Bus settings': 'Bus,Setting,Value\nCAN-Y,Bit rate,500 kbit/s' });
+    expect(done.speeds).toEqual([]);
+    expect(bus(done.project, 'CAN-Y').bitRate).toBe(500_000);
+  });
+  it('is said in the comparison, where the unit is chosen', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    sheetGuide.end();
+    act(() => navigate('baselines', FILES));
+    open(sampleProject());
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const bytes = utf8(BUSES);
+    press('Import spreadsheet');
+    fireEvent.change(screen.getByLabelText('Spreadsheet to import'), { target: { files: [Object.assign(new File([BUSES], 'Buses.csv'), { arrayBuffer: () => Promise.resolve(bytes.slice().buffer) })] } });
+    await waitFor(() => expect(screen.queryByText('Reading…')).toBeNull());
+    press('Continue');
+    press('Continue');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Compare it with the project');
+    fireEvent.change(screen.getByRole('combobox', { name: /^Bus speeds on Buses: CAN-Y 500, CAN-Z 250/ }), { target: { value: 'kbit/s' } });
+    expect(screen.getByText('All chosen')).toBeTruthy();
+    press('Continue to review');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Review and apply');
+    sheetGuide.end();
   });
 });
