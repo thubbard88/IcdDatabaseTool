@@ -211,6 +211,8 @@ describe('Changes screen', () => {
     author();
     fireEvent.click(screen.getByRole('button', { name: /^Commit \d+ changes$/ }));
     expect(screen.getByText('No pending changes')).toBeTruthy();
+    // It leads on to the baselines (#381).
+    expect(screen.getByRole('link', { name: 'Baselines' }).getAttribute('href')).toBe('#/baselines');
     fireEvent.click(screen.getByRole('button', { name: 'r119' }));
     expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'First line\nmore')).toBeTruthy();
     expect(screen.getAllByText(/ICD-SIG-0618/).length).toBeGreaterThan(0);

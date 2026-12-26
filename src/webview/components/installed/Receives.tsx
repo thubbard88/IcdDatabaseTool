@@ -66,6 +66,9 @@ function Stored({ view, project, device }: Props) {
   const [asking, setAsking] = useState<Asking>();
   const [failed, setFailed] = useState<string[]>([]);
   const [said, setSaid] = useDone();
+  /** How many it was subscribed to before what `said` tells of. */
+  const [before, setBefore] = useState(0);
+  const subscribed = view.design.subscriptions.filter((s) => s.device === device).length;
   const line = useRef<HTMLParagraphElement>(null);
   const route = useRoute();
   const arrival = useArrival<HTMLDivElement>(route.target, route.target?.show === 'receives');
@@ -74,6 +77,7 @@ function Stored({ view, project, device }: Props) {
   const [names, watchNames] = useNamesAfterEdit(project);
   const run: Run = (edit, text) => {
     watchNames();
+    setBefore(subscribed);
     const { problems } = view.run(edit);
     setFailed(problems);
     setSaid(problems.length ? '' : text);
@@ -161,7 +165,7 @@ function Stored({ view, project, device }: Props) {
           {all.some(fits.unavailable) && <button type="button" className="jump" onClick={showUnavailable}>Show unavailable paths</button>}
         </Tile>
       </ul>
-      <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
+      <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}{said && subscribed > before && <> <Go to="software" param={name}>Software variables of {name}</Go></>}</p>
       {names}
       <Problems title="Nothing was changed" problems={failed} />
 
