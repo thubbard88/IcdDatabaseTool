@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { makesMessages, planOf } from '../../lib/dbc/draft';
 import type { Conflict, Plan, Receiver } from '../../lib/dbc/import';
 import { NEW_SUBSYSTEM } from '../../lib/editMessage';
@@ -45,7 +45,7 @@ export function CompareStep({ base, draft, edit, problems }: StepProps) {
           </div>
         </Panel>
       )}
-      <Receivers plan={plan} onTake={(key, on) => edit((d) => ({ ...d, without: on ? d.without.filter((k) => k !== key) : [...d.without, key] }))} />
+      <Receivers plan={plan} onTake={(keys, on) => edit((d) => ({ ...d, without: [...d.without.filter((k) => !keys.includes(k)), ...(on ? [] : keys)] }))} />
       <LeftOut plan={plan} />
       <PreviewRows
         title="Messages and nodes of the file" rows={rowsOf(plan)} without={draft.without}
@@ -59,17 +59,21 @@ export function CompareStep({ base, draft, edit, problems }: StepProps) {
 const HAPPENS: Record<Receiver['state'], string> = { add: 'Becomes a receiver', off: 'Not made a receiver', has: 'Receives it already', no: 'Cannot be a receiver' };
 
 /** The receivers that the file names, each to confirm or with why it cannot be one. Without `onTake` it only says. */
-export function Receivers({ plan, onTake }: { plan: Plan; onTake?: (key: string, on: boolean) => void }) {
+export function Receivers({ plan, onTake }: { plan: Plan; onTake?: (keys: string[], on: boolean) => void }) {
   const [page, setPage] = useState(0);
-  const all = plan.receivers;
+  // Those that cannot be made come first, as a list of many has pages. A tick moves no row.
+  const all = useMemo(() => { const at = (r: Receiver) => (r.state === 'no' ? 0 : r.state === 'has' ? 2 : 1); return [...plan.receivers].sort((a, b) => at(a) - at(b)); }, [plan]);
   if (!all.length) return null;
   const pages = pagesOf([all.length]);
   const at = Math.min(page, pages.length - 1);
   const count = (s: Receiver['state']) => all.filter((r) => r.state === s).length;
+  const open = all.filter((r) => r.state === 'add' || r.state === 'off');
+  const none = !count('add');
   const said = ([['add', 'to be made'], ['off', 'not to be made'], ['has', 'there already'], ['no', 'that cannot be']] as const).filter(([s]) => count(s)).map(([s, words]) => `${count(s)} ${words}`).join(', ');
   return (
     <Panel title="Receivers named by the file" note={plural(all.length, 'receiver')}>
       <p>{said}. The cycle time of a message is not taken as the rate that a receiver requires.</p>
+      {onTake && open.length > 1 && <div className="row as-gap"><button type="button" className="btn" onClick={() => onTake(open.map((r) => r.key), none)}>{none ? `Take all ${open.length}` : 'Take none'}</button></div>}
       <Paged what="receivers" pages={pages} page={at} onPage={setPage}>
         <div className="scroll-x as-gap">
           <table className="t" aria-label="Receivers named by the file">
@@ -77,8 +81,8 @@ export function Receivers({ plan, onTake }: { plan: Plan; onTake?: (key: string,
             <tbody>
               {pages[at].flatMap((s) => all.slice(s.from, s.to)).map((r) => (
                 <tr key={r.key}>
-                  {onTake && <td>{(r.state === 'add' || r.state === 'off') && <input type="checkbox" aria-label={`Make ${r.lru} a receiver of ${r.message}`} checked={r.state === 'add'} onChange={(e) => onTake(r.key, e.target.checked)} />}</td>}
-                  <th scope="row">{r.lru}</th><td>{r.message} <span className="muted">{line(r.line)}</span></td>
+                  {onTake && <td>{(r.state === 'add' || r.state === 'off') && <input type="checkbox" aria-label={`Make ${r.lru} a receiver of ${r.message}`} checked={r.state === 'add'} onChange={(e) => onTake([r.key], e.target.checked)} />}</td>}
+                  <th scope="row">{r.lru}{r.node && <div className="muted" style={{ fontWeight: 400 }}>{r.node} in the file</div>}</th><td>{r.message} <span className="muted">{line(r.line)}</span></td>
                   <td style={{ overflowWrap: 'anywhere' }}><span className={r.state === 'no' ? 'warn' : undefined}>{HAPPENS[r.state]}</span>{r.why && <div>{r.why}</div>}</td>
                 </tr>
               ))}

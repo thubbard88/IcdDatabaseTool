@@ -67,6 +67,8 @@ export interface Receiver {
   message: string;
   /** The LRU, or the node where it is not one. */
   lru: string;
+  /** What the file calls it, where that is another name. */
+  node?: string;
   /** `add`: it becomes a receiver. `off`: it could, and the person said not. */
   state: 'add' | 'off' | 'has' | 'no';
   /** Why not. */
@@ -298,9 +300,9 @@ const notSubscribed = (line: number, x: LeftOut): Note => ({ line, what: NOT_SUB
 export function planImport(base: Project, busName: string, dbc: Dbc, choices: Choices): Plan {
   const bus = busByName(base, busName);
   const plan: Plan = { project: base, rows: [], conflicts: [], notes: [...dbc.notes], kept: [], receivers: [] };
-  // By the row of the message and the node.
+  /** By Receiver.key. */
   const receipts = new Map<string, Receiver>();
-  const receipt = (row: Row, node: string, lru: string, state: Receiver['state'], why?: string) => receipts.set(`${row.key} ${node}`, { key: `receive:${row.key}:${node}`, line: row.line, message: row.name, lru, state, ...(why ? { why } : {}) });
+  const receipt = (row: Row, node: string, lru: string, state: Receiver['state'], why?: string) => { const key = receiverKey(row, node); receipts.set(key, { key, line: row.line, message: row.name, lru, ...(lru === node ? {} : { node }), state, ...(why ? { why } : {}) }); };
   if (!bus) return plan;
   plan.notes.push(...unusedAttributes(dbc), ...busNotes(bus, dbc));
   const ids = { devices: idSource(base, 'devices'), signals: idSource(base, 'signals'), messages: idSource(base, 'messages'), realizations: idSource(base, 'realizations') };
@@ -317,8 +319,13 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
   const called = nodesOn(base, bus);
   /** Device.id by the name in the file. */
   const devices = new Map<string, string>();
+  /** Two nodes that are one LRU are one receiver. */
+  const receiverKey = (row: Row, node: string) => `receive:${row.key}:${devices.get(node) ?? `node ${node}`}`;
+  /** The nodes that receive a message, each LRU once. */
+  const receiversOf = (m: DbcMessage) => { const of = (r: string) => devices.get(r) ?? `node ${r}`; const all = m.signals.flatMap((s) => s.receivers); return all.filter((r, i) => all.findIndex((x) => of(x) === of(r)) === i); };
   /** Nodes that wait for an answer. What they send and receive waits with them. */
   const undecided = new Set<string>();
+  const ours = dbc.nodes.some((n) => !!attribute(dbc, 'node', n, OWN_ID.node)?.value);
   for (const n of dbc.nodes) {
     const key = `node:${n.name}`;
     const row: Row = { key, kind: 'node', line: n.line, name: n.name, state: 'same', details: [] };
@@ -326,8 +333,9 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     const say = (text: string, line = n.line) => void row.details.push({ line, text });
     if (choices.without.includes(key)) { row.state = 'out'; say('You left it out. Messages it sends or receives do not name it.'); continue; }
     const own = attribute(dbc, 'node', n, OWN_ID.node)?.value;
-    const known = base.devices.filter((d) => (called.get(d.id) ?? ident(d.id)).toLowerCase() === n.name.toLowerCase() || alike(d.id, n.name));
-    const exact = known.find((d) => d.uid !== undefined && d.uid === own) ?? known.find((d) => called.get(d.id) === n.name) ?? known.find((d) => d.id === n.name) ?? (known.length === 1 ? known[0] : undefined);
+    // The name that an export gives to an LRU counts only in a file of ours: elsewhere FCC_1 can be FCC-1 or FCC_1.
+    const known = base.devices.filter((d) => (ours && called.get(d.id)?.toLowerCase() === n.name.toLowerCase()) || alike(d.id, n.name));
+    const exact = known.find((d) => d.uid !== undefined && d.uid === own) ?? (ours ? known.find((d) => called.get(d.id) === n.name) : undefined) ?? known.find((d) => d.id === n.name) ?? (known.length === 1 ? known[0] : undefined);
     let device = exact?.id;
     if (!device && known.length) {
       device = ask({ key: `device:${n.name}`, kind: 'device', line: n.line, item: n.name, text: `${list(known.map((d) => d.id))} could all be the node ${n.name}.`, options: known.map((d) => ({ value: d.id, label: `It is ${d.id}` })) });
@@ -749,9 +757,10 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       q = publish(unsubscribe(q, publishers.map((device) => ({ messageId: mid, device }))), [{ messageId: mid, device: publisher }]);
       say(m.line, `${publisher} publishes it.${publishers.length ? ` ${list(publishers)} no longer ${publishers.length === 1 ? 'does' : 'do'}.` : ''}`);
     }
-    const receivers = receiving.flatMap((r) => devices.get(r) ?? []);
+    const receivers = [...new Set(receiving.flatMap((r) => devices.get(r) ?? []))];
+    const each = receiversOf(m);
     const joining = receivers.filter((device) => roleOf(q, mid, device) === '');
-    for (const r of receiving) {
+    for (const r of each) {
       const device = devices.get(r);
       if (!device) receipt(row, r, r, 'no', dbc.nodes.some((n) => n.name === r) ? 'Its node is not taken over.' : 'It is not in the list of nodes.');
       else if (roleOf(q, mid, device) === 'P') receipt(row, r, device, 'no', 'It publishes the message, and an LRU has one role in a message.');
@@ -761,11 +770,11 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       const join = (devices: string[]) => subscribe(q, devices.map((device) => ({ messageId: mid, device })));
       const left = newUnavailable(q, join(joining));
       const joined: string[] = [];
-      for (const r of receiving) {
+      for (const r of each) {
         const device = devices.get(r);
         if (!device || !joining.includes(device)) continue;
         const why = left.find((x) => x.device === device)?.why;
-        const off = choices.without.includes(`receive:${row.key}:${r}`);
+        const off = choices.without.includes(receiverKey(row, r));
         receipt(row, r, device, why ? 'no' : off ? 'off' : 'add', why);
         if (!why && !off) joined.push(device);
         else if (!why) say(m.line, `${device} is named as a receiver and is not made one, as you chose.`);
@@ -809,11 +818,11 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
   plan.notes.push(...left.map((x) => notSubscribed(plan.rows.find((r) => r.kind === 'message' && r.name === x.name)?.line ?? 1, x)));
   plan.receivers = dbc.messages.flatMap((m) => {
     const row = rowOf.get(m)!;
-    return [...new Set(m.signals.flatMap((s) => s.receivers))].map((r): Receiver => {
+    return receiversOf(m).map((r): Receiver => {
       const lru = devices.get(r) ?? r;
       const why = row.state === 'out' ? 'The message is left out.' : row.state === 'conflict' ? 'The message waits for your decision.' : left.find((x) => x.name === row.name && x.device === lru)?.why;
       if (why) receipt(row, r, lru, 'no', why);
-      return receipts.get(`${row.key} ${r}`) ?? { key: `receive:${row.key}:${r}`, line: row.line, message: row.name, lru, state: 'no', why: 'The message is left out.' };
+      return receipts.get(receiverKey(row, r))!;
     });
   });
   plan.notes.sort((a, b) => a.line - b.line);

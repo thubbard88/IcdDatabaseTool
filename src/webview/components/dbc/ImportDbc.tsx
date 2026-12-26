@@ -4,6 +4,7 @@ import { dbcGuide } from '../../lib/dbc/session';
 import type { Session } from '../../lib/guided/session';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
+import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
@@ -35,10 +36,12 @@ function Workflow({ session: s }: { session: Session<DbcDraft, StepId, string> }
   const problems = useMemo(() => importProblems(base, draft), [base, draft]);
   const states = useMemo(() => importStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
   const review = useMemo(() => (step === 3 ? reviewImport(base, draft) : undefined), [step, base, draft]);
+  const receivers = review?.plan?.receivers.filter((r) => r.state === 'add').length ?? 0;
   return (
     <Frame
       guide={dbcGuide} states={states} problems={problems} head={HEAD} review={review}
       apply={(live) => applyImport(live === seen, base, draft, accepted)} made={() => ({ id: '', edits: [] })}
+      applyLabel={receivers ? `Apply to working copy, with ${plural(receivers, 'new receiver')}` : undefined}
     >
       {(shown, go) => {
         const props = { base, draft, edit: dbcGuide.edit, problems: shown };
