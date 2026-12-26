@@ -1,0 +1,143 @@
+import type { Project } from '../../model/types';
+import { once } from '../once';
+import { plural } from '../routing';
+import { cellReader, rowsOfLru } from './cells';
+import { columnOfTarget } from './columns';
+import { runsAs } from './configurations';
+import { allTargets, noDiscretes } from './data';
+import { idOf } from './resolve/values';
+import { isDiscrete, isNoPath, type GridRow } from './rows';
+
+/**
+ * The only place that counts which variables a software endpoint has, and which are open. The page of an LRU, the page of
+ * an endpoint and the list of endpoints all ask here, so that they say the same.
+ *
+ * What an LRU sends is counted in signals: one that is sent on two buses is one, and is filled once each of its paths has
+ * a name. What it receives is counted in paths, as each needs a name of its own. A signal that nothing carries cannot
+ * have a name, and is only in `noPath`. Whether a path is open is what its cell on Signal bindings says.
+ */
+export interface Tally {
+  total: number;
+  /** Every path of it has a name. */
+  filled: number;
+  /** A path of it needs a name and has none. Not the rest of `total`: where the LRU does not run as the endpoint, nothing is open. */
+  open: number;
+}
+
+/**
+ * What the configuration says of the LRU, seen from the endpoint: it runs `here`, is real `hardware`, is `off`, or runs as
+ * an `other` endpoint. `none`: no configuration is given. A recorder is `here` where the configuration has it on, and else `none`.
+ */
+export type RunsHere = 'here' | 'hardware' | 'off' | 'other' | 'none';
+
+export interface EndpointCount extends Tally {
+  /** The LRU, by permanent ID and by name. */
+  lru: string;
+  name: string;
+  /** Of `total`, `filled` and `open`. `both` where the LRU sends and receives: then say the two apart, as `countText` does. */
+  unit: 'signals' | 'paths' | 'both';
+  /** In signals, the discretes that it sets among them. */
+  sends: Tally;
+  /** In paths, the discretes that it reads among them. */
+  receives: Tally;
+  /** The same as `open`, but each path of a signal that is sent for itself: the number that Signal bindings shows. */
+  openPaths: number;
+  /** How many variables there are. The same name on several paths of a signal that is sent is one. */
+  variables: number;
+  /** Signals that nothing carries yet. They are in no other number. */
+  noPath: number;
+  runs: RunsHere;
+}
+
+export interface EndpointCounts {
+  /** By permanent ID, every LRU, in the order of the project. */
+  lrus: Map<string, EndpointCount>;
+  totals: Tally & { openPaths: number; variables: number; /** LRUs that have a variable. */ lrus: number };
+}
+
+function runsOf(p: Project, target: string, lru: string, configurationId?: string): RunsHere {
+  const c = p.integrationNewer === undefined ? p.configurations?.find((x) => x.id === configurationId) : undefined;
+  if (!c) return 'none';
+  if (allTargets(p).find((t) => t.id === target)?.kind === 'observer') return c.observers?.includes(target) ? 'here' : 'none';
+  const as = runsAs(c, lru);
+  return as === target ? 'here' : as === 'hardware' || as === 'off' ? as : 'other';
+}
+
+function count(p: Project, target: string, configurationId?: string): EndpointCounts {
+  const lrus = new Map<string, EndpointCount>();
+  const totals = { total: 0, filled: 0, open: 0, openPaths: 0, variables: 0, lrus: 0 };
+  const column = columnOfTarget(p, target);
+  if (!column) return { lrus, totals };
+  const t = allTargets(p).find((x) => x.id === target)!;
+  // What is retired is hidden everywhere, and a recorder may leave signals out: nothing of them is open.
+  const counts = !t.retired && t.kind !== 'observer';
+  const cellOf = cellReader(p, [column], configurationId);
+  for (const d of p.devices) {
+    const lru = idOf(d);
+    const out: EndpointCount = {
+      lru, name: d.id, unit: 'signals', total: 0, filled: 0, open: 0, sends: { total: 0, filled: 0, open: 0 }, receives: { total: 0, filled: 0, open: 0 },
+      openPaths: 0, variables: 0, noPath: 0, runs: runsOf(p, target, lru, configurationId),
+    };
+    const units = new Map<string, GridRow[]>();
+    for (const row of rowsOfLru(p, d.id)) {
+      if (isDiscrete(row) && noDiscretes(target)) continue;
+      if (isNoPath(row)) { out.noPath += 1; continue; }
+      const key = row.role === 'Sends' ? row.value : row.key;
+      const own = units.get(key);
+      if (own) own.push(row); else units.set(key, [row]);
+    }
+    for (const rows of units.values()) {
+      const cells = rows.map((row) => cellOf(row, column));
+      const open = counts ? cells.filter((x) => x.state === 'needed').length : 0;
+      const into = rows[0].role === 'Sends' ? out.sends : out.receives;
+      into.total += 1;
+      if (cells.every((x) => x.path)) into.filled += 1;
+      if (open) into.open += 1;
+      out.openPaths += open;
+      out.variables += new Set(cells.flatMap((x) => x.path || [])).size;
+    }
+    for (const k of ['total', 'filled', 'open'] as const) out[k] = out.sends[k] + out.receives[k];
+    out.unit = !out.receives.total ? 'signals' : out.sends.total ? 'both' : 'paths';
+    for (const k of ['total', 'filled', 'open', 'openPaths', 'variables'] as const) totals[k] += out[k];
+    if (out.variables) totals.lrus += 1;
+    lrus.set(lru, out);
+  }
+  return { lrus, totals };
+}
+
+const known = once((_: Project) => new Map<string, EndpointCounts>());
+
+/**
+ * The variables of one endpoint at every LRU. With a configuration, a variable is open only where an LRU runs as the
+ * endpoint. Without one, only those of Flight software are, as on Signal bindings. Worked out once for each version of
+ * the project.
+ */
+export function endpointCounts(p: Project, target: string, configurationId?: string): EndpointCounts {
+  const all = known(p);
+  const key = JSON.stringify([target, configurationId ?? '']);
+  let own = all.get(key);
+  if (!own) all.set(key, (own = count(p, target, configurationId)));
+  return own;
+}
+
+/** What is open in one configuration, over every endpoint that it runs: in all, and by the permanent ID of the LRU. */
+export function openInConfiguration(p: Project, configurationId: string): { open: number; lrus: Map<string, number> } {
+  const c = p.configurations?.find((x) => x.id === configurationId);
+  const lrus = new Map<string, number>();
+  let open = 0;
+  const used = c && p.integrationNewer === undefined ? new Set(p.devices.map((d) => runsAs(c, idOf(d)))) : new Set<string>();
+  for (const target of used) {
+    for (const x of endpointCounts(p, target, configurationId).lrus.values()) {
+      if (x.runs !== 'here') continue;
+      lrus.set(x.lru, x.open);
+      open += x.open;
+    }
+  }
+  return { open, lrus };
+}
+
+/** "7 of 9 signals", "1 of 32 paths", or "2 of 3 signals sent and 1 of 32 paths received". */
+export function countText(c: Pick<EndpointCount, 'unit' | 'sends' | 'receives'>): string {
+  const of = (x: Tally, what: string) => `${x.filled} of ${plural(x.total, what)}`;
+  return c.unit === 'both' ? `${of(c.sends, 'signal')} sent and ${of(c.receives, 'path')} received` : c.unit === 'signals' ? of(c.sends, 'signal') : of(c.receives, 'path');
+}
