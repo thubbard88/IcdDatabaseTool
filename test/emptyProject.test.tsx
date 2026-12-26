@@ -197,7 +197,7 @@ describe('a project without an LRU named FCC-A', () => {
     expect(screen.getByText('FCC-A is not an LRU in this project. Choose one below.')).toBeTruthy();
     expect(screen.queryByRole('grid')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'NAV-1' }));
-    expect(unbound()).toBe('11 unbound');
+    expect(unbound()).toBe('13 unbound');
   });
 });
 

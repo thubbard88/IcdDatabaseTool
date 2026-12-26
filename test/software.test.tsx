@@ -69,13 +69,13 @@ describe('Signal bindings', () => {
 
   it('counts what is unbound, and shows only that', () => {
     setup();
-    expect(unbound()).toBe('11 unbound');
+    expect(unbound()).toBe('13 unbound');
     fireEvent.click(screen.getByLabelText('Unbound only'));
-    expect(document.querySelectorAll('tbody tr[data-row]')).toHaveLength(11);
+    expect(document.querySelectorAll('tbody tr[data-row]')).toHaveLength(13);
     enter(cell('[Mach] from ADC-1'), 'adc_in.mach');
     // The row that was just bound stays until something else is done.
-    expect(document.querySelectorAll('tbody tr[data-row]')).toHaveLength(11);
-    expect(unbound()).toBe('10 unbound');
+    expect(document.querySelectorAll('tbody tr[data-row]')).toHaveLength(13);
+    expect(unbound()).toBe('12 unbound');
   });
 
   it('says what was filtered for when nothing is left, and clears', () => {

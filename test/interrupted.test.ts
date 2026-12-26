@@ -246,6 +246,6 @@ describe('a form with a folder of records', () => {
     const name = `committed/signals/${old.signals[2].id}.json`;
     writeFolder(dir, { ...data(), [name]: JSON.stringify({ place: 2, record: { ...old.signals[2], rateHz: 'fast' } }) });
     await expect(repo().load()).rejects.toThrow(`${name} at record.rateHz`);
-    await expect(jsonRepository(dir).load()).rejects.toThrow(/format 6.*up to 5/);
+    await expect(jsonRepository(dir).load()).rejects.toThrow(/format 7.*up to 6/);
   });
 });
