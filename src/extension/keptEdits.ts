@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isShared, readProject } from '../storage/checked';
 import { FORMAT } from '../storage/jsonFiles';
+import { formatFor, LAYOUT } from '../storage/layout';
 import { replaceFile } from '../storage/jsonRepository';
 import { accountOf, type Location } from '../storage/location';
 import { opened, toSend } from '../storage/records';
@@ -149,7 +150,7 @@ export class KeptEdits {
     const storedFile = sameBase ? own.storedFile : stored ? this.name(key, '.stored') : null;
     const text = !sameBase && stored ? toText(stored) : undefined;
     const set: Written = {
-      format: KEPT_FORMAT, projectFormat: FORMAT, generator: GENERATOR, pid: process.pid, time: new Date().toISOString(),
+      format: KEPT_FORMAT, projectFormat: formatFor(u.project, LAYOUT), generator: GENERATOR, pid: process.pid, time: new Date().toISOString(),
       base: u.base, stored: storedFile, delta: deltaOf(stored ?? {}, toSend(u.project)) ?? { o: {} },
     };
     const content = toText(set);
