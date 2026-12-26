@@ -145,7 +145,7 @@ describe('Update supplier ICD', () => {
     render(<ProjectProvider initial={p}><Screen /></ProjectProvider>);
     const start = store.project;
     fireEvent.click(screen.getByRole('button', { name: 'Update supplier ICD' }));
-    for (const name of ADAHRS_NAMES.slice(1)) fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(name) }));
+    fireEvent.click(screen.getByRole('checkbox', { name: ADAHRS_NAMES[0] }));
     expect(within(screen.getByRole('region', { name: 'Changes from 1.0 to 1.1' })).getByText('Meaning: no change')).toBeTruthy();
     const list = within(screen.getByRole('region', { name: 'Installed LRUs touched' }));
     expect(list.getByText('Installed LRUs touched: 5')).toBeTruthy();
@@ -154,7 +154,7 @@ describe('Update supplier ICD', () => {
     const row = list.getByText('FCC-A').closest('details')!;
     act(() => { row.open = true; fireEvent(row, new Event('toggle')); });
     expect(list.getByText(/slower than 50 Hz/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade ADAHRS-L' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upgrade 1 LRU' }));
     const on = () => ADAHRS_NAMES.map((n) => designOf(store.project).devices.find((x) => x.name === n || x.id === idOf(store.project, n))!.interfaceRevision);
     expect(new Set(on()).size).toBe(2);
     expect(on()[1]).toBe(on()[2]);

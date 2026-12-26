@@ -124,7 +124,7 @@ describe('words of a specification', () => {
     expect(d.interfaces[0].revisions[0].outputs.map((o) => o.ports)).toEqual([['A429-TX3'], ['A429-TX3']]);
     cleanup();
     show(reopened, 'descriptions', undefined, { type: d.deviceTypes![0].id, tab: 'sends' });
-    expect(document.querySelector('.desc-tiles')!.textContent).toContain('2 of 2');
+    expect(screen.getByLabelText('Progress').textContent).toContain('Sends 2, all complete');
   }, 60_000);
 
   it('are taken back one by one, each with all that it made', () => {
@@ -292,7 +292,7 @@ describe('frames of a specification', () => {
     expect(e.frames[0].layout!.fields.map((f) => (Array.isArray(f.code) ? undefined : f.code?.raw))).toEqual(['u16', 'i16', 'u8', 'u8']);
     cleanup();
     show(reopened, 'descriptions', undefined, { type: d.deviceTypes![0].id, tab: 'sends' });
-    expect(document.querySelector('.desc-tiles')!.textContent).toContain('1 of 1');
+    expect(screen.getByLabelText('Progress').textContent).toContain('Sends 1, all complete');
   }, 60_000);
 
   it('are taken back with all they made, and refused by the rules of a frame', () => {

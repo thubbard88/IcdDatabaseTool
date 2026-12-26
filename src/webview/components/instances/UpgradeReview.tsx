@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { receiversBehind } from '../../lib/instances/adoption';
 import { trialIds } from '../../lib/instances/sharedEdit';
 import { upgradeWith, type Picks } from '../../lib/instances/upgrade';
@@ -7,6 +7,7 @@ import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
+import { ChooseLrus } from './ChooseLrus';
 import { ReceiversFirst } from './NextSteps';
 import { AffectedBy } from '../library/AffectedBy';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
@@ -18,7 +19,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
   view: InstanceView;
   /** InterfaceDefinition.id */
   interfaceId: string;
-  /** The LRUs that are ticked at first. Without any, all that are not on the revision yet. */
+  /** The LRUs that are ticked at first: the one whose page the review was opened on. Without any, none is. */
   devices?: string[];
   /** The revision to go to. Without one, the newest. */
   to?: string;
@@ -30,11 +31,16 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
   const pinned = design.devices.filter((x) => revisions.some((r) => r.id === x.interfaceRevision));
   const [target, setTarget] = useState(to ?? revisions.at(-1)?.id ?? '');
   const movable = pinned.filter((x) => x.interfaceRevision !== target);
-  const [ticked, setTicked] = useState(() => new Set(devices ?? movable.map((x) => x.id)));
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(devices));
   const [picks, setPicks] = useState<Picks>({});
   const [failed, setFailed] = useState<string[]>([]);
   const box = useReviewBox();
 
+  const all = movable.map((x) => x.id).join(' ');
+  const everyone = useCallback(() => {
+    const done = upgradeWith(design, all ? all.split(' ') : [], target, {}, trialIds());
+    return done.problems.length ? undefined : done.design;
+  }, [design, all, target]);
   const chosen = movable.filter((x) => ticked.has(x.id)).map((x) => x.id);
   const key = chosen.join(' ');
   const trial = useMemo(() => {
@@ -47,7 +53,6 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
 
   const label = interfaceRevision(design, target)?.label ?? target;
   const name = interfaceRevision(design, target)?.name ?? interfaceId;
-  const tick = (id: string, on: boolean) => setTicked((was) => { const next = new Set(was); if (on) next.add(id); else next.delete(id); return next; });
   const apply = () => {
     const done = view.run((d, newId) => upgradeWith(d, chosen, target, picks, newId));
     setFailed(done.problems);
@@ -67,15 +72,10 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
         </select>
       </label>
       {movable.length === 0 ? <p>Every LRU with this interface is on {label} already.</p> : (
-        <fieldset className="inst-set">
-          <legend>LRUs to upgrade</legend>
-          {movable.map((x) => (
-            <label key={x.id} className="inst-tick">
-              <input type="checkbox" checked={ticked.has(x.id)} onChange={(e) => tick(x.id, e.target.checked)} />
-              <span>{x.name ?? x.id} <span className="muted">on {interfaceRevision(design, x.interfaceRevision)?.label}</span></span>
-            </label>
-          ))}
-        </fieldset>
+        <ChooseLrus
+          view={view} label="LRUs to upgrade" to={label} trial={everyone} ticked={ticked} onTicked={setTicked}
+          rows={movable.map((x) => ({ id: x.id, lru: x.id, name: x.name ?? x.id, from: interfaceRevision(design, x.interfaceRevision)?.label, messages: design.messages.filter((m) => m.publisher === x.id).map((m) => m.id) }))}
+        />
       )}
       {trial && <RevisionChanges design={design} from={chosen.flatMap((id) => design.devices.find((x) => x.id === id)?.interfaceRevision ?? [])} to={target} />}
       {trial && !trial.problems.length && <Touched from={project} to={trial.project} also={chosen} />}
@@ -84,7 +84,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
       {trial && !trial.problems.length && <AffectedBy before={design} after={trial.design} title="What else this affects" />}
       <ReviewEnd
         trial={trial} outcome={outcome} failed={failed} stays="Wiring, sources that still fit and values set here stay, unless you chose otherwise above."
-        apply={chosen.length === 1 ? `Upgrade ${deviceName(design, chosen[0])}` : `Upgrade ${plural(chosen.length, 'LRU')}`} onApply={apply} onCancel={onCancel}
+        apply={`Upgrade ${plural(chosen.length, 'LRU')}`} onApply={apply} onCancel={onCancel}
       />
     </section>
   );

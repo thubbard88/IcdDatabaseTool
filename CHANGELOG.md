@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **One line says how far an LRU description is**: ports, sends, needs, signals with an encoding, supplier references and what is still missing. A count that asks for something opens the list of just that. It replaces **Definitions complete** and the counts on the section buttons (#374).
+- **An upgrade of LRUs starts with none selected.** **Upgrade LRUs**, **Update supplier ICD** and **Move to another revision** list each LRU with the revision it has, the proposed one, the receivers and the bindings it reaches. Tick some or press **Select all**; the button says how many. **Upgrade step by step** starts with none selected too. On the page of one LRU that LRU is ticked (#374).
 - **The status bits of an ARINC 429 word are compared by what they mean.** A sender whose SSM 11 says “normal operation” no longer fits a receiver that takes 11 for a failure warning, and each code that differs is listed. “Valid” and “normal operation” are the same. A meaning that is missing or not known is **Unassessed**, with the reason: it is no mismatch, and the sender is not accepted by itself (#374).
 - **Which revision a receiver is taken to read no longer depends on the order of its list.** One that fits is always found. If none fits, you see the complete one with the fewest differences, and where only an incomplete one is accepted, what it does not state is named (#374).
 - **What is sent and what a receiver expects stand side by side for one path**, on Receives and Checks: the sender, port, bus, word or frame and need in one line, then each field with units and a verdict in words, **Match**, **Compatible**, **Mismatch** or **Unassessed**. Only the differences are shown at first, with how many matches are hidden (#374).
