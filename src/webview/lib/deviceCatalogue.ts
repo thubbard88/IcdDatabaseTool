@@ -12,6 +12,8 @@ export interface DeviceRow {
   type?: string;
   /** What the LRU type says, or else the device itself. */
   partNumber?: string;
+  /** Name of its subsystem. Absent when it names none that exists. */
+  subsystem?: string;
   /** Buses and links its ports are wired to. */
   buses: string[];
   /** Messages it has a role in, delivered or not. */
@@ -37,7 +39,7 @@ export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
   const rows = new Map(p.devices.map((device): [string, DeviceRow] => {
     const type = types.get(device.typeId ?? '');
     return [device.id, {
-      device, type: type ? typeName(type) : device.typeId, partNumber: type?.partNumber?.trim() || device.hardwarePart,
+      device, subsystem: subsystems.get(device.subsystemId ?? ''), type: type ? typeName(type) : device.typeId, partNumber: type?.partNumber?.trim() || device.hardwarePart,
       buses: [...new Set(device.ports.map((port) => port.bus).filter(Boolean))],
       sends: [], receives: [], mapped: 0, signals: 0, errors: [], warnings: [], unsampled: false, hay: '',
     }];
@@ -62,14 +64,14 @@ export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
   for (const row of rows.values()) {
     const d = row.device;
     row.unsampled = row.receives.length > 0 && !d.sampling?.rateHz;
-    row.hay = [d.id, d.title, d.uid, row.type, row.partNumber, subsystems.get(d.subsystemId ?? ''), d.hardwarePart, d.softwarePart, ...row.buses, ...[...row.sends, ...row.receives].flatMap((m) => [m.name, m.id])]
+    row.hay = [d.id, d.title, d.uid, row.type, row.partNumber, row.subsystem, d.hardwarePart, d.softwarePart, ...row.buses, ...[...row.sends, ...row.receives].flatMap((m) => [m.name, m.id])]
       .filter(Boolean).join(' ').toLowerCase();
   }
   return [...rows.values()];
 }
 
 export type DeviceSort = 'name' | 'type' | 'buses' | 'sends' | 'receives' | 'sampling' | 'mapped' | 'problems';
-export type DeviceGroup = 'none' | 'type' | 'bus';
+export type DeviceGroup = 'subsystem' | 'none' | 'type' | 'bus';
 export type DeviceFilter = 'all' | 'problems' | 'unsampled' | 'unconnected';
 
 export interface DeviceView {
@@ -80,7 +82,7 @@ export interface DeviceView {
   descending: boolean;
 }
 
-export const DEFAULT_DEVICE_VIEW: DeviceView = { search: '', filter: 'all', group: 'none', sort: 'name', descending: false };
+export const DEFAULT_DEVICE_VIEW: DeviceView = { search: '', filter: 'all', group: 'subsystem', sort: 'name', descending: false };
 
 export function passes(row: DeviceRow, filter: DeviceFilter): boolean {
   switch (filter) {
@@ -109,15 +111,19 @@ function compare(a: DeviceRow, b: DeviceRow, key: DeviceSort, descending: boolea
   }
 }
 
-const NOTHING: Record<DeviceGroup, string | undefined> = { none: undefined, type: 'No LRU type', bus: 'Not connected' };
+const NOTHING: Record<DeviceGroup, string | undefined> = { subsystem: 'No subsystem', none: undefined, type: 'No LRU type', bus: 'Not connected' };
 
-/** Filters, groups and sorts. A device on two buses is listed under each. */
-export function arrangeDevices(rows: DeviceRow[], view: DeviceView, buses: string[] = []): Group<DeviceRow>[] {
+/** How the rows are grouped. Without a subsystem on any LRU there is nothing to group by, and the list is as it was. */
+export const groupBy = (rows: DeviceRow[], group: DeviceGroup): DeviceGroup => (group === 'subsystem' && !rows.some((r) => r.subsystem !== undefined) ? 'none' : group);
+
+/** Filters, groups and sorts. A device on two buses is listed under each. Buses and subsystems are headed in the order of the project. */
+export function arrangeDevices(rows: DeviceRow[], view: DeviceView, buses: string[] = [], subsystems: string[] = []): Group<DeviceRow>[] {
   const words = wordsOf(view.search);
-  const titles = (r: DeviceRow) => (view.group === 'type' ? [r.type ?? NOTHING.type!] : view.group === 'bus' ? (r.buses.length ? r.buses : [NOTHING.bus!]) : ['']);
+  const group = groupBy(rows, view.group);
+  const titles = (r: DeviceRow) => (group === 'subsystem' ? [r.subsystem ?? NOTHING.subsystem!] : group === 'type' ? [r.type ?? NOTHING.type!] : group === 'bus' ? (r.buses.length ? r.buses : [NOTHING.bus!]) : ['']);
   return grouped(
     rows.filter((r) => passes(r, view.filter) && hasWords(r.hay, words)), titles,
     (a, b) => compare(a, b, view.sort, view.descending) || text(a.device.id, b.device.id),
-    view.group === 'bus' ? buses : [], NOTHING[view.group],
+    group === 'bus' ? buses : group === 'subsystem' ? subsystems : [], NOTHING[group],
   );
 }

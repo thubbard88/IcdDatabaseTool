@@ -5,6 +5,7 @@ import { Go, parseHash } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
+import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows } from '../src/webview/lib/deviceCatalogue';
 import { named } from '../src/storage/names';
 import { editRecords } from '../src/webview/lib/editRecords';
 import { unsubscribe } from '../src/webview/lib/instances/subscriptions';
@@ -61,5 +62,31 @@ describe('the count of unavailable paths', () => {
     openLru(opened({ ...p, signals: p.signals.map((s) => (s.name === '[Mach]' ? { ...s, resolution: '0' } : s)) }));
     expect(tile().textContent).toMatch(/of them (is|are) subscribed/);
     expect(tile().className).toBe('rcv-tile rcv-open');
+  });
+});
+
+describe('Installed LRUs', () => {
+  const list = () => screen.getByRole('table', { name: 'LRUs' });
+  const headings = () => [...list().querySelectorAll('.sig-group th')].map((x) => x.textContent);
+  const openList = (p: Project) => { window.location.hash = '#/devices'; open(p); };
+  it('is grouped by subsystem, in the order of the project, with those in none last', () => {
+    openList(grouped());
+    expect(headings()).toEqual(['Air data · 3', 'Flight controls · 3', 'No subsystem · 1']);
+    fireEvent.click(within(list()).getByRole('button', { name: 'LRU' }));
+    expect(headings()).toEqual(['Air data · 3', 'Flight controls · 3', 'No subsystem · 1']);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'fcc' } });
+    expect(headings().join()).toMatch(/^(Air data|Flight controls)/);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group by' }), { target: { value: 'none' } });
+    expect(headings()).toEqual([]);
+  });
+  it('is as before where no LRU has a subsystem', () => {
+    openList(sampleProject());
+    expect(headings()).toEqual([]);
+    expect([...(screen.getByRole('combobox', { name: 'Group by' }) as HTMLSelectElement).options].map((o) => o.value)).toEqual(['none', 'type', 'bus']);
+  });
+  it('sorts within a subsystem', () => {
+    const rows = deviceRows(grouped(), []);
+    const names = arrangeDevices(rows, { ...DEFAULT_DEVICE_VIEW, descending: true }, [], ['Air data', 'Flight controls'])[0].rows.map((r) => r.device.id);
+    expect(names).toEqual([...names].sort().reverse());
   });
 });
