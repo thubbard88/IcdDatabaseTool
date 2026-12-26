@@ -17,6 +17,7 @@ import { delayText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameSettings } from '../components/frame/FrameSettings';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
+import { jumpTo } from '../lib/jump';
 import { FrameAddress } from '../components/FrameAddress';
 import { RequirementLinks } from '../components/RequirementLinks';
 import { RemoveRealization, type Removing } from '../components/RemoveRealization';
@@ -476,7 +477,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
     }, 'realization');
   };
   return (
-    <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <section id="msg-layout" tabIndex={-1} className="panel jumped" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <StudioTabs
         active="messages" message={message} onLeave={(to) => { if (to === 'checks') forgetOther(finding); }}
         at={{ ...here, ...(item && 'field' in item ? { field: item.key } : {}), signal, receiver, finding }}
@@ -607,7 +608,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
               <FrameHeader message={message} realization={real} frame={frame} />
               <FrameSettings key={frame.id} realization={real} frame={frame} />
               {carried?.ambiguous && <p className="warn" style={{ fontSize: 13 }}>The data does not say which signals this frame carries.</p>}
-              <FrameView
+              <div id="msg-bits" tabIndex={-1} className="jumped"><FrameView
                 frame={frame} items={items} selected={item?.key} onSelect={(x) => want(wantItem(x))} note={real.note}
                 inspector={
                   <FieldInspector
@@ -616,7 +617,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
                     onReceiver={(id) => item && want({ ...wantItem(item), signal, receiver: id })}
                   />
                 }
-              />
+              /></div>
             </>
           )}
         </>
@@ -641,7 +642,7 @@ function PubSub({ message }: { message: Message }) {
   const { design } = useInstances();
   const rows = (['P', 'S'] as const).flatMap((role) => p.devices.filter((d) => roleOf(p, message.id, d.id) === role).map((d) => ({ role, device: d.id })));
   return (
-    <section className="panel">
+    <section className="panel jumped" id="msg-receivers" tabIndex={-1}>
       <h2 style={{ marginBottom: 12 }}>Publishers and receivers</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
         {rows.length === 0 && <div className="muted">No publisher or receiver assigned.</div>}
@@ -704,6 +705,10 @@ function Editor({ message, target, shared }: { message: Message; target?: Target
           {shared ? <h2 data-instance tabIndex={-1} style={{ margin: '4px 0 6px', outline: 'none' }}>{called}</h2> : <h1 style={{ margin: '4px 0 6px' }}>{called}</h1>}
           {shared && <p className="secondary" style={{ maxWidth: 620 }}>From here down: the message as {publishedBy(p, message) || 'nobody'} sends it. Its signals and layout are those of {shared.name}{shared.lrus.length > 1 && `, so a change of them is for ${list(shared.lrus)}`}.</p>}
           {!shared && message.description && <p style={{ color: 'var(--text-2)', maxWidth: 620, lineHeight: 1.5 }}>{message.description}</p>}
+          <nav aria-label="On this page" className="row" style={{ marginTop: 6, fontSize: 13 }}>
+            <button type="button" className="jump" onClick={() => jumpTo('msg-bits', 'msg-layout')}>Bits and layout</button>
+            <button type="button" className="jump" onClick={() => jumpTo('msg-receivers')}>Receivers</button>
+          </nav>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 28px' }}>
           {stats.map(([label, value, tone]) => (
