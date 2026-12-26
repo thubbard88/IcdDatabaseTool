@@ -52,7 +52,8 @@ const customer = (): Project => {
 };
 function taken(p: Project, pack: LibraryPackage): { p: Project; result: Imported } {
   let result!: Imported;
-  const { project } = editRecords(p, (d, newId) => (result = importPackage(d, pack, aroundOf(p), newId)));
+  // As somebody who takes the supplier's figures as what is required, so that the two projects stay alike.
+  const { project } = editRecords(p, (d, newId) => (result = importPackage(d, pack, aroundOf(p), newId, { asRequired: true })));
   return { p: project, result };
 }
 const fits = (p: Project, pack: LibraryPackage) => { const x = taken(p, pack); expect(x.result.rows.filter((r) => !['new', 'same', 'used'].includes(r.state))).toEqual([]); expect(x.result.problems).toEqual([]); return x; };
@@ -132,6 +133,61 @@ describe('one supplier interface in two projects', () => {
     expect(recordProblems(design(two.p))).toEqual([]);
     // And the next version of each finds its own.
     expect(states(fits(two.p, read(packed(s.d3, s.r3).text)).result)).toMatchObject({ new: 3 });
+  });
+});
+
+describe('what a package states of rates and resolutions', () => {
+  const s = supplier();
+  const pack = read(packed(s.d, s.interface).text);
+  const without = (p: Project) => { let result!: Imported; const { project } = editRecords(p, (d, newId) => (result = importPackage(d, pack, aroundOf(p), newId))); return { p: project, result }; };
+  const stated = pack.content.signals.filter((x) => x.rateHz !== undefined);
+
+  it('is not taken as required unless somebody says so, and the frames and where they are from are kept', () => {
+    expect(stated.length).toBeGreaterThan(0);
+    const { p, result } = without(customer());
+    expect(result.problems).toEqual([]);
+    expect(design(p).signals.filter((x) => x.rateHz !== undefined || x.resolution !== undefined)).toEqual([]);
+    expect(result.rows.find((r) => r.kind === 'Signal' && r.id === stated[0].id)!.text).toContain('Not taken as required by the aircraft.');
+    const revision = design(p).definitions[0].revisions[0];
+    expect(revision.origin).toMatchObject({ supplier: 'Example Avionics', source: 'ICD-500 rev C', hash: pack.hash });
+    expect(revision.encodings[0].frames[0].rateHz).toBe(pack.content.definitions[0].revisions[0].encodings[0].frames[0].rateHz);
+    expect(states(without(p).result)).toEqual({ same: result.rows.length });
+  });
+
+  it('is counted by signal, and is an accuracy or an end-to-end limit too', () => {
+    const more = forged(pack, (x) => { Object.assign(x.content.signals[0], { accuracy: 2, endToEndMs: 80, resolution: '0.125' }); });
+    const take = (asRequired: boolean) => { let r!: Imported; const { project } = editRecords(customer(), (d, newId) => (r = importPackage(d, more, aroundOf(customer()), newId, { asRequired }))); return { r, s: design(project).signals[0] }; };
+    const no = take(false);
+    expect([no.s.rateHz, no.s.resolution, no.s.accuracy, no.s.endToEndMs]).toEqual([undefined, undefined, undefined, undefined]);
+    expect(no.r.rows.filter((r) => r.untaken === 'new')).toHaveLength(more.content.signals.filter((x) => [x.rateHz, x.resolution, x.accuracy, x.endToEndMs].some((v) => v !== undefined)).length);
+    expect(no.r.rows.find((r) => r.id === more.content.signals[0].id)!.text).toMatch(/a resolution of 0\.125.*an accuracy of ±2.*an end-to-end limit of 80 ms/);
+    const yes = take(true);
+    expect(yes.s).toMatchObject({ accuracy: 2, endToEndMs: 80, resolution: '0.125' });
+    expect(yes.r.rows.filter((r) => r.untaken)).toEqual([]);
+  });
+
+  it('neither stops an import nor changes the requirement of a signal that the project has by that name', () => {
+    const own = { ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', rateHz: 25, resolution: '0.25' };
+    const faster = forged(pack, (x) => { Object.assign(x.content.signals.find((y) => y.name === own.name)!, { rateHz: 50, resolution: '0.125' }); });
+    for (const asRequired of [false, true]) {
+      let r!: Imported;
+      const start = projectOf({ ...design(customer()), signals: [own] });
+      const { project } = editRecords(start, (d, newId) => (r = importPackage(d, faster, aroundOf(start), newId, { asRequired })));
+      expect(r.problems).toEqual([]);
+      expect(design(project).signals.find((x) => x.id === own.id)).toMatchObject({ rateHz: 25, resolution: '0.25' });
+      const row = r.rows.find((x) => x.is === own.id)!;
+      expect([row.state, row.untaken]).toEqual(['used', 'kept']);
+      expect(row.text).toMatch(/states a rate of 50 Hz and a resolution of 0\.125 kt for it.*keeps what it requires: a rate of 25 Hz and a resolution of 0\.25/);
+    }
+  });
+
+  it('never takes the place of what the project requires', () => {
+    const { p } = without(customer());
+    const asked = made(p, (d) => ({ design: { ...d, signals: d.signals.map((x) => ({ ...x, rateHz: 1 })) }, problems: [], notes: [] }));
+    const again = without(asked);
+    expect(again.result.problems).toEqual([]);
+    expect(design(again.p).signals.map((x) => x.rateHz)).toEqual(design(asked).signals.map(() => 1));
+    expect(again.result.rows.find((r) => r.id === stated[0].id)!.text).toContain('The project keeps what it requires: a rate of 1 Hz');
   });
 });
 
@@ -219,8 +275,8 @@ describe('what stops an import', () => {
   it('is a signal with another specification, known or only of that name', () => {
     const other = forged(pack, (x) => { x.content.signals[0].unit = 'furlong'; });
     expect(refused(fits(customer(), pack).p, other)).toMatch(/conflict: .*another "Unit"/);
-    const named = projectOf({ ...design(customer()), signals: [{ ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', rateHz: 1 }] });
-    expect(refused(named, pack)).toMatch(/^conflict: .*another signal of that name, which differs in "Required rate"\..*$/);
+    const named = projectOf({ ...design(customer()), signals: [{ ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', unit: 'furlong' }] });
+    expect(refused(named, pack)).toMatch(/^conflict: .*another signal of that name, which differs in "Unit"\..*$/);
   });
   it('is hardware or a bus type that differs, while more ports do not matter', () => {
     const { p } = fits(customer(), pack);
@@ -273,7 +329,7 @@ describe('a signal that the supplier replaced', () => {
     const old = s.d3.signals.find((x) => definitionRevision(s.d3, s.definition)!.signalIds.includes(x.id))!;
     const next = forged(read(packed(s.d3, s.r3).text), (x) => {
       const was = `${library.namespace}/${old.id}`;
-      const fresh = { ...x.content.signals.find((y) => y.id === was)!, id: `${library.namespace}/ICD-SIG-0998`, rateHz: 77, replaces: was };
+      const fresh = { ...x.content.signals.find((y) => y.id === was)!, id: `${library.namespace}/ICD-SIG-0998`, unit: 'furlong', replaces: was };
       x.content.signals.push(fresh);
       const r = x.content.definitions[0].revisions[1];
       x.content.definitions[0].revisions[1] = JSON.parse(JSON.stringify(r).replaceAll(was, fresh.id));

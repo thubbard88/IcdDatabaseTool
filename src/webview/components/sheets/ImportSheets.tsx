@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { applyImport, importProblems, importStates, planOf, reviewImport, type SheetDraft, type StepId } from '../../lib/sheets/draft';
+import { UNITS } from '../../lib/sheets/cells';
 import type { Plan } from '../../lib/sheets/plan';
 import { sheetGuide } from '../../lib/sheets/session';
 import type { Session } from '../../lib/guided/session';
@@ -81,11 +82,30 @@ function CompareStep({ base, draft, edit, problems }: StepProps) {
     <div className="as-main">
       <PreviewCounts rows={plan.rows} />
       <ComeReleased released={plan.released} />
+      <Speeds speeds={plan.speeds} onChoose={(key, value) => edit((d) => { const { [key]: _was, ...rest } = d.answers; return { ...d, answers: value ? { ...rest, [key]: value } : rest }; })} />
       <PreviewConflicts conflicts={plan.conflicts} kinds={CONFLICTS} problems={problems} onAnswer={(keys, value) => edit((d) => ({ ...d, answers: { ...d.answers, ...Object.fromEntries(keys.map((k) => [k, value])) } }))} />
       <PreviewNotes notes={plan.notes} none={NONE_LEFT} />
       <PreviewRows title="Rows of the file" rows={plan.rows} without={draft.without} onTake={(key, on) => edit((d) => ({ ...d, without: on ? d.without.filter((k) => k !== key) : [...d.without, key] }))} />
       <PreviewKept kept={plan.kept} />
     </div>
+  );
+}
+
+/** A speed with no unit is never guessed. The rest of the import goes on either way. */
+function Speeds({ speeds, onChoose }: { speeds: Plan['speeds']; onChoose: (key: string, unit: string) => void }) {
+  if (!speeds.length) return null;
+  return (
+    <Panel title="Speeds with no unit" note={speeds.every((x) => x.value) ? 'All chosen' : 'Not known until chosen'}>
+      {speeds.map((x) => (
+        <label key={x.key} className="field as-gap" style={{ overflowWrap: 'anywhere' }}>
+          <span>Bus speeds on {x.place}: {x.speeds.slice(0, 5).join(', ')}{x.speeds.length > 5 && ` and ${x.speeds.length - 5} more`}</span>
+          <select value={x.value ?? ''} onChange={(e) => onChoose(x.key, e.target.value)}>
+            <option value="">Leave them unknown</option>
+            {UNITS.speed.map((u) => <option key={u.value} value={u.value}>They are in {u.label}</option>)}
+          </select>
+        </label>
+      ))}
+    </Panel>
   );
 }
 

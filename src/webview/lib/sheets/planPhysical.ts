@@ -16,6 +16,7 @@ import { columnOf, sheetOf, type Column } from './columns';
 import type { FileRow } from './mapping';
 import type { Planner, Rec } from './planner';
 import { heldText } from './held';
+import { inUnit } from './inUnit';
 import { align, OwnFrames, setWays, wayOf, type Way } from './planInstalled';
 import { at, isSpan, put } from './rows';
 
@@ -320,8 +321,10 @@ export function layoutWith(pl: Planner, f: Frame, message: Carrier, rows: FieldR
     const entries = old ? codeEntries(old) : [];
     let differs = false;
     const taken = new Set<CodeField>();
-    const nextEntries = xs.flatMap(({ rec }, i): CodeField[] => {
+    const nextEntries = xs.flatMap(({ rec: given }, i): CodeField[] => {
       const id = ids[i];
+      const rec = inUnit(given, id === undefined ? undefined : signalById(pl.q, id)?.unit);
+      const scale = rec.cells.get('code.scale');
       const name = pl.text(rec, 'code.name');
       const mine = entries.find((c) => !taken.has(c) && (xs.length === 1 && entries.length === 1 ? true : id !== undefined && c.signalId === id ? true : id === undefined && c.name === name));
       if (mine) taken.add(mine);
@@ -330,13 +333,16 @@ export function layoutWith(pl: Planner, f: Frame, message: Carrier, rows: FieldR
       let c = got.next.code as CodeField | undefined;
       let changed = got.changed;
       if (c && !mine && Object.keys(c).length) {
-        if (!c.raw) { pl.notes.push({ what: 'Encodings that are not taken', place: rec.place, text: `${field.name}: Raw type is missing, so it is not known how the bits are read. Its scale, offset and names in code are not taken.` }); c = undefined; } else {
+        if (!c.raw) { pl.notes.push({ what: 'Encodings that are not taken', place: rec.place, text: `${field.name}: Raw type is missing, so it is not known how the bits are read. Its scale, offset and names in code are not taken.` }); c = undefined; } else if (scale && 'bad' in scale) {
+          // Without a scale one count is one unit, which the file does not say.
+          pl.notes.push({ what: 'Encodings that are not taken', place: rec.place, text: `${field.name}: its scale cannot be read, so it is not known what a count stands for.` }); c = undefined;
+        } else {
           c = { ...c, name: c.name ?? (s ? snake(s.name) : snake(field.name)), value: c.value ?? (s ? valueType(s, c.raw) : c.raw), ...(xs.length > 1 && id ? { signalId: id } : {}) };
         }
       } else if (c && !Object.keys(c).length) c = undefined;
       if (mine && xs.length > 1 && id && c && c.signalId !== id) { c = { ...c, signalId: id }; changed = true; }
       if (changed) differs = true;
-      done.push({ rec, old: !!old && (xs.length === 1 || !!mine || !entries.length), changed: changed || (rec === first && (filled.changed || moved)), name: `${field.name} in ${message.within ?? f.id}` });
+      done.push({ rec: given, old: !!old && (xs.length === 1 || !!mine || !entries.length), changed: changed || (given === first && (filled.changed || moved)), name: `${field.name} in ${message.within ?? f.id}` });
       return c ? [c] : [];
     });
     // Values packed beside those of the file stay.
