@@ -1,7 +1,7 @@
 import { Fragment, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setRolesAt, stepFor, type Step } from '../../lib/instances/roles';
 import { neededOf } from '../../lib/instances/installed';
-import { deviceName, deviceOf, interfaceRevision, messageLabel, messageOf } from '../../lib/instances/values';
+import { deviceName, deviceOf, interfaceRevision } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { frameText, forNeed, pathTarget, receiveRows, type ForNeed, type ReceiveRow } from '../../lib/receives';
 import { differs } from '../../lib/expected/shown';
@@ -13,7 +13,6 @@ import { useView } from '../../lib/useView';
 import { useArrival } from '../useArrival';
 import { Ctx } from '../../model/store';
 import type { Project, Role } from '../../model/types';
-import { MessageNames } from '../bindings/MessageNames';
 import { useNamesAfterEdit } from '../bindings/BindingEffect';
 import { NeedsTable, type Run } from '../instances/Installation';
 import { Problems } from '../instances/Revisions';
@@ -37,7 +36,7 @@ interface Props { view: InstanceView; project: Project; /** InstalledDevice.id *
 export function Receives(props: Props) {
   // The page of an LRU is also drawn without a store, and then only the needs are shown.
   if (useContext(Ctx)) return <Stored {...props} />;
-  return <Panel title="Needs"><NeedsTable {...props} run={(edit) => !props.view.run(edit).problems.length} names /></Panel>;
+  return <Panel title="Needs"><NeedsTable {...props} run={(edit) => !props.view.run(edit).problems.length} /></Panel>;
 }
 
 const FILTERS = ['all', 'available', 'subscribed', 'unavailable'] as const;
@@ -107,8 +106,6 @@ function Stored({ view, project, device }: Props) {
   const left = back && !listed.some((r) => r.row.key === back.key) ? scoped.find((r) => r.row.key === back.key)?.row ?? back : undefined;
   const beyond = listed.findIndex((r) => r.row.key === back?.key);
   const shown = listed.slice(0, Math.max(most, beyond + 1));
-  // The names of a subscribed message stand under the first of its rows, and once.
-  const named = new Set<string>();
 
   const choose = (to: string) => { forget(); setNeed(to); setMost(MORE); };
   // The messages of a need are listed below the needs, further down than the screen may reach.
@@ -188,9 +185,7 @@ function Stored({ view, project, device }: Props) {
                     const why = `rcv-${row.key}`.replace(/\s/g, '-');
                     const unfolded = open.includes(row.key);
                     const text = row.realization && frameText(project, row.realization);
-                    const m = messageOf(design, row.message.id);
                     const reader = row.subscribed ? readFor(row.message.id) : undefined;
-                    const firstOfNames = row.subscribed && !named.has(row.message.id) && !!named.add(row.message.id);
                     return (
                       <Fragment key={row.key}>
                         <tr role="row" data-place={row.key} className={blocked ? 'rcv-blocked' : undefined}>
@@ -218,7 +213,6 @@ function Stored({ view, project, device }: Props) {
                           </td>
                         </tr>
                         {unfolded && <tr role="row"><td role="cell" colSpan={5}><BroughtSignals project={project} row={row} /></td></tr>}
-                        {firstOfNames && m && <tr role="row" aria-label="Names in software"><td role="cell" colSpan={5}><MessageNames device={name} messageId={row.message.id} what={messageLabel(design, m)} /></td></tr>}
                       </Fragment>
                     );
                   })}

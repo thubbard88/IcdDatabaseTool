@@ -23,8 +23,6 @@ export interface At {
 
 interface Props {
   device: string;
-  /** What the grid is called, where a page has several. */
-  label?: string;
   /** One for each path, those of one signal together where they are grouped. */
   rows: GridRow[];
   /** Whether the paths of a signal stand under its name. */
@@ -56,7 +54,7 @@ type Item = { kind: 'head'; row: GridRow; notice: ReactNode } | { kind: 'row'; r
 const lineOf = (x: Item) => (x.kind === 'head' ? `head ${x.row.value}` : x.row.key);
 
 /** One row for each path, one column for each target. Arrows move, Enter or F2 edits. */
-export function BindingsGrid({ device, label, rows, grouped, columns, cellOf, marks, openCount, read, notice, chosen, onChoose, onCommit, onPasteColumn, refusalOf, onNoPath, onProperties }: Props) {
+export function BindingsGrid({ device, rows, grouped, columns, cellOf, marks, openCount, read, notice, chosen, onChoose, onCommit, onPasteColumn, refusalOf, onNoPath, onProperties }: Props) {
   const readOnly = useReadOnly();
   const table = useRef<HTMLTableElement>(null);
   const body = useRef<HTMLTableSectionElement>(null);
@@ -253,7 +251,7 @@ export function BindingsGrid({ device, label, rows, grouped, columns, cellOf, ma
 
   return (
     <div className="bd-scroll" data-scroll="bindings">
-      <table ref={table} className="t bd-grid" role="grid" aria-label={label ?? `Signal bindings of ${device}`} aria-rowcount={drawn && rows.length + 1} onKeyDownCapture={onTab} onKeyDown={onKeyDown} onPaste={onPaste}>
+      <table ref={table} className="t bd-grid" role="grid" aria-label={`Signal bindings of ${device}`} aria-rowcount={drawn && rows.length + 1} onKeyDownCapture={onTab} onKeyDown={onKeyDown} onPaste={onPaste}>
         <thead>
           <tr>
             <th scope="col" className="bd-signal">Signal and path</th>

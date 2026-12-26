@@ -1,0 +1,135 @@
+import { useMemo, useState } from 'react';
+import type { Column } from '../../lib/bindings/columns';
+import { choiceName, runsAs } from '../../lib/bindings/configurations';
+import { countText, endpointCounts, openInConfiguration, type EndpointCount } from '../../lib/bindings/counts';
+import { allTargets } from '../../lib/bindings/data';
+import { hasPath, missingSays, tableGroups, type TableRow } from '../../lib/bindings/table';
+import { isBinding, waitingNames } from '../../lib/bindings/waiting';
+import { Go } from '../../lib/router';
+import { plural } from '../../lib/routing';
+import { useProject } from '../../model/store';
+import type { Project } from '../../model/types';
+import { Drafts } from '../bindings/DraftInput';
+import { FillBindings } from '../bindings/FillBindings';
+import { asideNames } from '../bindings/SetAside';
+import { useConfiguration } from '../bindings/useConfiguration';
+import { Editing } from '../readOnly/Editing';
+import { Panel } from '../ui';
+import { EndpointTable } from './EndpointTable';
+import { EntryLines } from './EntryLines';
+import { ShownEndpoints } from './ShownEndpoints';
+import { useShownEndpoints } from './useShownEndpoints';
+import { useVariableEditing } from './useVariableEditing';
+import { notHere } from './VariableCell';
+
+/**
+ * On the page of every installed LRU, below its messages: what each software endpoint calls the signals that it sends and
+ * receives. The names are the signal bindings and the flight software variables of Signal bindings, and no copy of them.
+ */
+export function SoftwareVariables({ device }: { /** The LRU by name. */ device: string }) {
+  const { project } = useProject();
+  const { all, shown, setShown } = useShownEndpoints();
+  const edit = useVariableEditing({ view: 'devices/variables', onElsewhere: (target) => show(target) });
+  const show = (target: string | undefined) => { if (target && !shown.some((c) => c.target === target)) setShown([...shown.map((c) => c.target), target]); };
+  const groups = useMemo(() => tableGroups(project, device, shown), [project, device, shown]);
+  /** The key of the endpoint of which only the open rows are listed. */
+  const [openOf, setOpenOf] = useState<string>();
+  const [filling, setFilling] = useState(false);
+  const only = shown.find((c) => c.key === openOf);
+  const { cellOf, kept, setKept } = edit;
+  const isOpen = useMemo(() => only && ((r: TableRow) => hasPath(r) && (r.rows.some((x) => cellOf(x, only).state === 'needed') || kept.has(r.rows[0].value))), [only, cellOf, kept]);
+  const list = (key?: string) => { setKept(new Set()); setOpenOf(key); };
+  const rows = groups.flatMap((g) => g.rows);
+  const keys = useMemo(() => new Set(rows.flatMap((r) => r.rows.map((x) => x.key))), [groups]);
+  const missing = missingSays(device, groups);
+  const beside = shown.filter((c) => c.apart);
+
+  return (
+    <Drafts value={edit.drafts}>
+      <div id="lru-variables" tabIndex={-1} className="jumped">
+        <Panel title="Software variables" note={`What each software endpoint calls the signals that ${device} sends and receives`}>
+          <div className="stack">
+            <ShownEndpoints all={all} shown={shown} onShown={setShown} />
+            <EntryLines edit={edit} has={(d, row) => d === device && keys.has(row)} onGo={(target) => { list(); show(target); }} />
+            {rows.length === 0 ? <p className="muted">{device} sends and receives nothing yet, so there is no signal to name.</p> : (
+              <>
+                <div className="row ep-counts">
+                  <div>{shown.map((c) => <OpenLine key={c.key} project={project} device={device} column={c} configurationId={edit.configuration?.id} listing={only === c} onList={(on) => list(on ? c.key : undefined)} />)}</div>
+                  <Editing><button type="button" className="btn" aria-expanded={filling} onClick={() => setFilling(!filling)}>Fill many…</button></Editing>
+                </div>
+                {filling && <FillBindings device={device} listed={keys} onSaid={edit.setStatus} />}
+                <EndpointTable key={device} groups={groups} columns={shown} edit={edit} label={`Software variables of ${device}`} only={isOpen} />
+                <p className="muted ep-foot">{[missing, 'Click a cell to type a name.', beside.length ? `The variables of ${beside.map((c) => c.name).join(', ')} are kept beside the ICD: changing one changes no revision, baseline or approval.` : ''].filter(Boolean).join(' ')}</p>
+              </>
+            )}
+            <NamesApart device={device} />
+            {project.integrationNewer === undefined && <InConfiguration project={project} device={device} />}
+          </div>
+        </Panel>
+      </div>
+    </Drafts>
+  );
+}
+
+const countAt = (p: Project, device: string, target: string, configurationId?: string): EndpointCount | undefined =>
+  endpointCounts(p, target, configurationId).lrus.get(p.devices.find((d) => d.id === device)?.uid ?? device);
+const unitsOf = (c: EndpointCount, n: number) => plural(n, c.unit === 'signals' ? 'signal' : c.unit === 'paths' ? 'path' : 'name');
+
+/** "SIL: 7 of 9 signals have a variable. 2 are open." Nothing where all have one, or the LRU does not run as the endpoint. */
+function OpenLine({ project: p, device, column, configurationId, listing, onList }: { project: Project; device: string; column: Column; configurationId?: string; listing: boolean; onList: (on: boolean) => void }) {
+  const c = countAt(p, device, column.target, configurationId);
+  if (!listing && (!c || !c.total || c.filled === c.total || (!c.open && notHere(p, column.target, device)))) return null;
+  return (
+    <p>
+      <strong className={c!.open ? 'warn' : undefined}>{column.name}: {countText(c!)} {c!.total === 1 || (c!.unit !== 'both' && c!.filled === 1) ? 'has' : 'have'} a variable.</strong>{' '}
+      {c!.open > 0 && <>{c!.open} {c!.open === 1 ? 'is' : 'are'} open. </>}
+      {listing ? <button type="button" className="jump" onClick={() => onList(false)}>Show all rows</button> : c!.open > 0 && <button type="button" className="jump" onClick={() => onList(true)}>Show the {c!.open} open<span className="sr-only"> of {column.name}</span></button>}
+    </p>
+  );
+}
+
+/** The names of this LRU that are on no path, or on one that the design has no longer, with the way to where they are seen to. */
+function NamesApart({ device }: { device: string }) {
+  const { project } = useProject();
+  const uid = project.devices.find((d) => d.id === device)?.uid;
+  const open = useMemo(() => waitingNames(project), [project]).filter((x) => x.lru === device);
+  const aside = useMemo(() => asideNames(project), [project]).filter((x) => x.binding.device === device || x.binding.device === uid);
+  if (!open.length && !aside.length) return null;
+  const what = plural(open.length, open.every((x) => isBinding(x.record)) ? 'signal binding' : 'name');
+  return (
+    <section className="callout warn" aria-label={`Names of ${device} to see to`}>
+      {open.length > 0 && <>{what} of {device} {open.length === 1 ? 'is' : 'are'} not assigned to a path. <Go to="software" param={device}>Assign on Signal bindings</Go> </>}
+      {aside.length > 0 && <>{plural(aside.length, 'name')} of {device} {aside.length === 1 ? 'is' : 'are'} set aside, as the path is not in the design now. <Go to="software" target={{ show: 'aside' }}>Show what is set aside</Go></>}
+    </section>
+  );
+}
+
+/** What the chosen configuration runs the LRU as, and what is open in it. */
+function InConfiguration({ project: p, device }: { project: Project; device: string }) {
+  const [chosen, choose] = useConfiguration();
+  const uid = p.devices.find((d) => d.id === device)?.uid ?? device;
+  const link = <Go to="software" param={device}>Check connections and export the plan on Signal bindings</Go>;
+  if (!p.configurations?.length) return <p className="muted ep-foot">No configuration says yet which endpoint runs each LRU, so what is open is counted for Flight software only. <Go to="software" param={device}>Make a configuration on Signal bindings</Go></p>;
+  const as = chosen && runsAs(chosen, uid);
+  const open = chosen && openInConfiguration(p, chosen.id);
+  const own = open?.lrus.get(uid) ?? 0;
+  const c = as && allTargets(p).some((t) => t.id === as) ? countAt(p, device, as, chosen.id) : undefined;
+  return (
+    <div className="callout ep-foot">
+      <p className="ep-in">
+        <label>Configuration{' '}
+          <select value={chosen?.id ?? ''} onChange={(e) => choose(e.target.value)}>
+            <option value="">None chosen</option>
+            {p.configurations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </label>{' '}
+        {!chosen || !open ? 'Choose one to count what is open in it.' : <>
+          {device} {as === 'hardware' ? 'is real hardware' : as === 'off' ? 'is off' : `runs as ${choiceName(p, as!)}`}.{' '}
+          {c && <><span className={own ? 'warn' : undefined}>{device}: {unitsOf(c, own)} open.</span>{' '}</>}
+          <span className="muted">Whole aircraft: {open.open} open.</span>
+        </>}
+      </p>
+      <p>{link}</p>
+    </div>
+  );
+}

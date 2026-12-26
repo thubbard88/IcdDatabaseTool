@@ -1,0 +1,46 @@
+/* Software variables: the table that the page of an LRU and that of an endpoint share, and what stands around it. */
+.ep-shown { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.ep-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 4px 0 12px; box-sizing: border-box; border: 1px solid var(--accent); border-radius: 4px; background: var(--selected); color: var(--strong); overflow-wrap: anywhere; }
+.ep-chip button { min-width: 28px; min-height: 28px; border: 0; border-radius: 4px; background: transparent; color: inherit; font-size: 16px; }
+.ep-chip button:hover { background: var(--panel); }
+.ep-counts { justify-content: space-between; align-items: flex-start; font-size: 14px; }
+.ep-counts p { margin: 4px 0; }
+.ep-foot, .ep-foot p { margin: 0; font-size: 13px; line-height: 1.5; }
+.ep-in { margin-bottom: 6px; }
+.ep-in select { max-width: 100%; }
+.ep-said { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--ok); border-radius: 4px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.ep-said > :first-child { color: var(--ok); }
+.ep-said.ep-waits-for, .ep-said.ep-no { border-color: var(--warn); }
+.ep-said.ep-waits-for > :first-child { color: var(--warn); }
+.ep-table { container-type: inline-size; min-width: 0; }
+.ep-table .t { table-layout: fixed; }
+.ep-table tbody td, .ep-table tbody th { overflow-wrap: anywhere; }
+.ep-table .bd-mark { display: inline-block; }
+.ep-table .t tbody:not(:last-of-type) > tr:last-child > * { border-bottom: 1px solid var(--line); }
+.ep-group > th { background: var(--ground); font-weight: 600; }
+.ep-paths { font-size: 12px; }
+.ep-paths > div + div { margin-top: 4px; }
+.ep-goes-on > .ep-paths { border-bottom-style: dashed; }
+.ep-cell:focus { outline: none; }
+.ep-name { display: block; width: 100%; box-sizing: border-box; margin: -4px 0 0 -6px; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+.ep-name:not(:disabled):hover { border-color: var(--accent); }
+.ep-name:disabled, .ep-fact:disabled { cursor: not-allowed; }
+.ep-path { font-size: 12px; }
+.ep-add { color: var(--accent); }
+.ep-open { color: var(--warn); font-weight: 600; }
+.ep-away { color: var(--muted); }
+.ep-fact { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-family: var(--mono); text-decoration: underline dotted; text-underline-offset: 2px; overflow-wrap: anywhere; text-align: left; }
+.ep-fact:not(:disabled):hover { color: var(--accent); }
+.btn.ep-too { min-height: 28px; padding: 4px 10px; margin: 0 6px 6px 0; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.ep-waits .mono { color: var(--muted); }
+.ep-waits .bd-waiting { margin: 0; }
+.ep-more { margin-top: 10px; }
+@container (max-width: 599px) {
+  .ep-table > table, .ep-table > table > tbody { display: block; }
+  .ep-table > table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ep-table > table > tbody > tr { display: block; padding: 10px 0; border-top: 1px solid var(--line); }
+  .ep-table > table > tbody > tr.ep-next { padding-left: 14px; border-top-style: dashed; }
+  .ep-table > table > tbody > tr > *, .ep-table > table > tbody:not(:last-of-type) > tr:last-child > * { display: block; padding: 3px 0; border: 0; }
+  .ep-table > table > tbody > tr.ep-group > th { padding: 6px 8px; }
+  .ep-table > table > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); }
+}

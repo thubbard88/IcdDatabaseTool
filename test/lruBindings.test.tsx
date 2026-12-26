@@ -26,15 +26,9 @@ function Watch() {
 }
 const uidOf = (p: Project, name: string) => p.devices.find((d) => d.id === name)!.uid!;
 
-/** The page of an installed LRU, with the names of AirData from ADAHRS-L open. */
+/** The page of an installed LRU, with the table of its software variables. */
 function installedPage(p: Project, name: string) {
   render(<ProjectProvider initial={p}><Watch /><Devices param={uidOf(p, name)} target={undefined} /></ProjectProvider>);
-  unfold();
-}
-/** FCC-A reads AirData from each ADAHRS, the left one first. ADAHRS-L sends it. */
-function unfold() {
-  const fold = screen.getAllByRole('button', { name: /^Names in software: / })[0];
-  if (fold.getAttribute('aria-expanded') !== 'true') act(() => { fireEvent.click(fold); });
 }
 function softwarePage(p: Project, name: string) {
   render(<ProjectProvider initial={p}><Watch /><Software param={name} target={undefined} /></ProjectProvider>);
@@ -53,6 +47,14 @@ function type(el: HTMLElement, text: string) {
   act(() => { fireEvent.change(box, { target: { value: text } }); });
   act(() => { fireEvent.keyDown(box, { key: 'Enter' }); });
 }
+/** The cell of that path on the page of the LRU. A signal that is sent has one for both paths until one of them has a name: that of the first, ARINC 429. */
+const here = (device: string, at: Where, col = 'fsw') => document.querySelector<HTMLElement>(`#lru-variables td[data-row="${CSS.escape(byPath(device)[at].key)}"][data-col="${col}"]`)!;
+function typeHere(device: string, at: Where, text: string, col?: string) {
+  act(() => { fireEvent.click(here(device, at, col).querySelector('button:not([data-too])')!); });
+  const box = here(device, at, col).querySelector('input')!;
+  act(() => { fireEvent.change(box, { target: { value: text } }); });
+  act(() => { fireEvent.keyDown(box, { key: 'Enter' }); });
+}
 /** What the project holds, by bus: the variable and the name for FTI of each path. */
 const held = (device: string) => Object.fromEntries((['can', 'a429'] as const).map((at) => {
   const { path, mapping } = byPath(device)[at];
@@ -65,8 +67,8 @@ describe.each([['FCC-A', 'receives'], ['ADAHRS-L', 'sends']])('%s %s Calibrated 
 
   it('has a row for each, edited independently on the installed LRU and on Signal bindings, in both directions', () => {
     installedPage(start(), device);
-    type(cell(device, 'can'), 'can.cas');
-    type(cell(device, 'a429'), 'a429.cas');
+    typeHere(device, 'a429', 'a429.cas');
+    typeHere(device, 'can', 'can.cas');
     expect(held(device)).toEqual({ can: 'can.cas', a429: 'a429.cas' });
     let project = store.project;
     cleanup();
@@ -84,41 +86,48 @@ describe.each([['FCC-A', 'receives'], ['ADAHRS-L', 'sends']])('%s %s Calibrated 
     cleanup();
 
     installedPage(project, device);
-    expect(cell(device, 'can').textContent).toContain('can.cas');
-    expect(cell(device, 'a429').textContent).toContain('a429.ias');
-    type(cell(device, 'can'), 'can.tas');
+    expect(here(device, 'can').textContent).toContain('can.cas');
+    expect(here(device, 'a429').textContent).toContain('a429.ias');
+    typeHere(device, 'can', 'can.tas');
+    expect(held(device)).toEqual({ can: 'can.tas', a429: 'a429.ias' });
     act(() => { store.undo(); });
     expect(held(device)).toEqual({ can: 'can.cas', a429: 'a429.ias' });
   });
 
   it('keeps alternates of FTI apart, over save and reopen', () => {
     installedPage(start(), device);
-    act(() => { fireEvent.click(screen.getByRole('button', { name: '+ Add target' })); });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: '+ Add endpoint' })); });
     act(() => { fireEvent.change(screen.getByLabelText('Name of the new target'), { target: { value: 'FTI recorder' } }); });
     act(() => { fireEvent.change(screen.getByLabelText('Its key'), { target: { value: 'fti' } }); });
     act(() => { fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'observer' } }); });
     act(() => { fireEvent.submit(screen.getByLabelText('Name of the new target').closest('form')!); });
     const column = store.project.targets!.find((t) => t.key === 'fti')!.id;
-    type(cell(device, 'can', column), 'CAN_CAS');
-    type(cell(device, 'a429', column), 'A429_CAS');
+    typeHere(device, 'a429', 'A429_CAS', column);
+    typeHere(device, 'can', 'CAN_CAS', column);
     const of = (at: Where) => (store.project.signalBindings ?? []).filter((b) => b.target === column && b.frameId === byPath(device)[at].path!.frameId && b.port === byPath(device)[at].path!.port);
     expect([of('can').map((b) => b.path), of('a429').map((b) => b.path)]).toEqual([['CAN_CAS'], ['A429_CAS']]);
+    // The other names of a channel are in the inspector of Signal bindings.
+    const entered = store.project;
+    cleanup();
+    softwarePage(entered, device);
     act(() => { cell(device, 'can', column).focus(); });
-    const inspector = () => screen.getByRole('region', { name: /^Binding of / });
-    act(() => { fireEvent.change(within(inspector()).getByLabelText(/^Another earlier name of /), { target: { value: 'CAN_CAS_OLD' } }); });
-    act(() => { fireEvent.click(within(inspector()).getByRole('button', { name: 'Add' })); });
+    act(() => { fireEvent.change(screen.getByLabelText(/^Another earlier name of /), { target: { value: 'CAN_CAS_OLD' } }); });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Add' })); });
     expect([of('can')[0].alternates, of('a429')[0].alternates]).toEqual([['CAN_CAS_OLD'], undefined]);
     const project = opened(store.project);
     cleanup();
     installedPage(project, device);
-    expect(cell(device, 'can', column).textContent).toContain('CAN_CAS');
-    expect(cell(device, 'a429', column).textContent).toContain('A429_CAS');
+    // At first only software endpoints are shown.
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Choose endpoints' })); });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'FTI recorder' })); });
+    expect(here(device, 'can', column).textContent).toContain('CAN_CAS');
+    expect(here(device, 'a429', column).textContent).toContain('A429_CAS');
   });
 
   it('does not move the name of a path that is removed to the other', () => {
     installedPage(start(), device);
-    type(cell(device, 'can'), 'can.cas');
-    type(cell(device, 'a429'), 'a429.cas');
+    typeHere(device, 'a429', 'a429.cas');
+    typeHere(device, 'can', 'can.cas');
     const { can } = byPath(device);
     // The CAN port is taken off its bus, which ends that path.
     const lru = instances.design.devices.find((d) => d.id === uidOf(store.project, device))!;
@@ -132,21 +141,20 @@ describe.each([['FCC-A', 'receives'], ['ADAHRS-L', 'sends']])('%s %s Calibrated 
 });
 
 describe('the names on the page of an installed LRU', () => {
-  it('are folded under each message, say what they hold, and refuse with the reason of the grid', () => {
+  it('stand in one table below the messages, say how many have a name, and ask about a key as Signal bindings does', () => {
     const p = opened(twoPaths());
-    render(<ProjectProvider initial={p}><Watch /><Devices param={uidOf(p, 'ADAHRS-L')} target={undefined} /></ProjectProvider>);
-    const fold = screen.getByRole('button', { name: 'Names in software: AirData' });
-    expect(fold.getAttribute('aria-expanded')).toBe('false');
-    expect(within(screen.getByRole('table', { name: 'Sends' })).getByRole('button', { name: 'Names in software: AirData' })).toBe(fold);
-    expect(fold.parentElement!.textContent).toContain('12 paths, 0 with a flight software variable');
-    expect(screen.queryByRole('grid')).toBeNull();
-    unfold();
-    expect(screen.getByRole('grid', { name: 'Names in software of ADAHRS-L: AirData' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'All of ADAHRS-L on Signal bindings' }).getAttribute('href')).toBe('#/software/ADAHRS-L');
-    type(cell('ADAHRS-L', 'can'), 'can.cas');
-    expect(fold.parentElement!.textContent).toContain('12 paths, 1 with a flight software variable');
-    type(cell('ADAHRS-L', 'a429'), 'zz:cas');
-    // A key that no target has asks, as on Signal bindings.
-    expect(document.body.textContent).toContain('zz');
+    installedPage(p, 'ADAHRS-L');
+    const panel = document.getElementById('lru-variables')!;
+    expect(within(panel).getByRole('table', { name: 'Software variables of ADAHRS-L' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Names in software/ })).toBeNull();
+    expect(panel.textContent).toContain('Flight software: 0 of 6 signals have a variable.');
+    expect([...panel.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toContain('#/software/ADAHRS-L');
+    typeHere('ADAHRS-L', 'a429', 'a429.cas');
+    // One of its two paths has none.
+    expect(panel.textContent).toContain('Flight software: 0 of 6 signals have a variable.');
+    typeHere('ADAHRS-L', 'can', 'zz:cas');
+    expect(screen.getByRole('dialog', { name: 'Which target' }).textContent).toContain('zz');
+    typeHere('ADAHRS-L', 'can', 'can.cas');
+    expect(panel.textContent).toContain('Flight software: 1 of 6 signals has a variable.');
   });
 });
