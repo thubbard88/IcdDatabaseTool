@@ -10,10 +10,11 @@ export function filterText(buses: Bus[], hidden: ReadonlySet<string>): string {
   const on = buses.filter((b) => !hidden.has(b.name));
   if (on.length === buses.length) return '';
   if (!on.length) return 'All buses are hidden.';
+  const off = buses.filter((b) => hidden.has(b.name)).map((b) => b.name);
+  if (off.length <= 4 && off.length < on.length) return `Without ${list(off)}.`;
   const kinds = [...new Set(on.map((b) => b.protocol))];
   if (kinds.every((k) => buses.every((b) => b.protocol !== k || !hidden.has(b.name)))) return `Only ${list(kinds)}.`;
-  const off = buses.filter((b) => hidden.has(b.name)).map((b) => b.name);
-  return on.length <= off.length && on.length <= 4 ? `Only ${list(on.map((b) => b.name))}.` : off.length <= 4 ? `Without ${list(off)}.` : `${off.length} buses are hidden.`;
+  return on.length <= 4 ? `Only ${list(on.map((b) => b.name))}.` : `${off.length} buses are hidden.`;
 }
 
 /** Which part of the aircraft is drawn, and which of its buses. */

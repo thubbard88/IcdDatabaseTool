@@ -70,7 +70,7 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
       {g.lanes.map((l) => (
         <div key={l.bus} {...pick(l.bus)} aria-label={l.bus} role="group" className={`topo-pick topo-name${g.slant ? '' : ' flat'}${tone(!lit || lit.buses.has(l.bus))}${ringed(l.bus) ? ' ringed' : ''}`} style={name(l.x)}>
           <Go to={busScreen(project, l.bus)} param={l.bus} aria-current={chosen === l.bus ? 'true' : undefined} style={{ color: color.get(l.bus) }}>{l.bus}</Go>
-          <span>{l.kind}{l.draft ? ', provisional' : ''}</span>
+          <span>{l.kind}</span>
         </div>
       ))}
       {g.pairs.map((l) => (

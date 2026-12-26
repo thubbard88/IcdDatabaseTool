@@ -108,6 +108,9 @@ const MOST_STEP = 190;
 /** Boxes and heads stand on a grid, that of the right side half a step lower, so that level lines from both sides never lie on each other. */
 const ROW = { small: { h: 26, pitch: 30, head: 30, lower: 15 }, tall: { h: 46, pitch: 56, head: 28, lower: 14 } };
 export const LEAST_APART = 14;
+/** How far under the level line of an LRU its messages that nothing delivers run. */
+const BESIDE = 7;
+const kindOf = (b: Bus) => `${b.protocol}${b.draft ? ', provisional' : ''}`;
 const textWidth = (chars: number, px: number) => Math.ceil(chars * px * 0.6);
 
 export function pairsOf(flows: Flow[], devices: ReadonlySet<string>): Pair[] {
@@ -153,7 +156,7 @@ function columnsOf(p: Project, devices: Device[], part: Part, net: (d: Device) =
     const own = devices.filter((d) => !!part.main?.has(d.id) === main);
     for (const s of [...p.subsystems, undefined]) {
       const members = own.filter((d) => (s ? d.subsystemId === s.id : !p.subsystems.some((x) => x.id === d.subsystemId)));
-      if (members.length) groups.push({ key: `${main} ${s?.id ?? ''}`, name: s?.name ?? (p.subsystems.length ? 'No subsystem' : 'LRUs'), ...(s ? { subsystem: s.id } : {}), members, main });
+      if (members.length) groups.push({ key: `${main} ${s?.id ?? ''}`, name: s?.name ?? (devices.some((d) => p.subsystems.some((x) => x.id === d.subsystemId)) ? 'No subsystem' : 'LRUs'), ...(s ? { subsystem: s.id } : {}), members, main });
     }
   }
   const mean = (g: Group) => g.members.reduce((n, d) => n + net(d), 0) / g.members.length;
@@ -243,7 +246,7 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
   const between = width - 2 * PAD - sides * (cardW + EDGE);
   const step = Math.max(LEAST_STEP, Math.min(MOST_STEP, between / Math.max(1, count)));
   const slant = step < FLAT_STEP;
-  const longest = Math.max(0, ...buses.map((b) => textWidth(b.name.length, 12.5) + 10 + textWidth(b.protocol.length, 11)), ...(open.length ? [110] : []));
+  const longest = Math.max(0, ...buses.map((b) => textWidth(b.name.length, 12.5) + 10 + textWidth(kindOf(b).length, 11)), ...(open.length ? [110] : []));
   const top = PAD + (!count ? 0 : slant ? Math.ceil(longest * Math.sin((SLANT * Math.PI) / 180)) + 14 : 44);
   const start = PAD + cardW + EDGE + step / 2;
   // Two or three lines stand in the middle, not at the left.
@@ -274,11 +277,11 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
     const x = laneX(i);
     const own = devices.flatMap((d): Joint[] => { const duty = duties.get(d.id)!.get(b.name); return duty ? [{ device: d.id, bus: b.name, x, y: middle(d.id), ...duty, side: rowOf.get(d.id)!.side }] : []; });
     joints.push(...own);
-    return { bus: b.name, kind: b.protocol, color: b.color, draft: !!b.draft, x, top, bottom: Math.max(...own.map((j) => j.y)) };
+    return { bus: b.name, kind: kindOf(b), color: b.color, draft: !!b.draft, x, top, bottom: Math.max(...own.map((j) => j.y)) };
   });
   const pairs = open.map((pair, i): PairLane => {
     const x = laneX(order.length + i);
-    const end = (id: string, sends: boolean): Joint => ({ device: id, bus: '', x, y: middle(id), sends, receives: !sends, side: rowOf.get(id)!.side });
+    const end = (id: string, sends: boolean): Joint => ({ device: id, bus: '', x, y: middle(id) + BESIDE, sends, receives: !sends, side: rowOf.get(id)!.side });
     const ends: PairLane['ends'] = [end(pair.from, true), end(pair.to, false)];
     return { ...pair, x, top, bottom: Math.max(ends[0].y, ends[1].y), ends };
   });
