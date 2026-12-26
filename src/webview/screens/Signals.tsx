@@ -244,8 +244,9 @@ function ChainMarks({ stages }: { stages: Stage[] }) {
 function EndToEnd({ stages }: { stages: Stage[] }) {
   if (stages.every((x) => x.state === 'na')) return null;
   const done = stages.filter((x) => x.state === 'complete').length;
-  return (
-    <Panel title="Completeness" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
+  const gaps = stages.reduce((n, x) => n + x.gaps.length, 0);
+  const all = (
+    <>
       <ol className="sig-stages">
         {stages.map((x) => (
           <li key={x.key} className={'sig-stage ' + x.state}>
@@ -262,9 +263,18 @@ function EndToEnd({ stages }: { stages: Stage[] }) {
       <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
         Software variables and simulation signals are set per LRU, so two LRUs that handle this signal each have their own. Signal bindings, below, links to where each is set.
       </p>
+    </>
+  );
+  // A long list is one line until it is asked for.
+  return (
+    <Panel title="Completeness" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
+      {gaps > LONG ? <details><summary>Show {gaps} gaps</summary>{all}</details> : all}
     </Panel>
   );
 }
+
+/** Gaps listed before the card folds. */
+const LONG = 6;
 
 function SignalDetail({ trace }: { trace: SignalTrace }) {
   const { project, opening, source } = useProject();
@@ -322,7 +332,6 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
       <Columns
         main={
           <>
-            <EndToEnd stages={endToEnd(project, trace)} />
             {sources.length > 0 && <SignalSources signal={s} sources={sources} />}
             <Description signal={s} />
             {s.enumValues && (
@@ -352,6 +361,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 {examples.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
               </Panel>
             )}
+            <EndToEnd stages={endToEnd(project, trace)} />
             <SignalBindings trace={trace} />
             {delays.length > 0 && (
               <Panel title="End-to-end delay" note="To each receiving LRU">

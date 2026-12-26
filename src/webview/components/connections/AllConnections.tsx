@@ -5,7 +5,7 @@ import { connectorFor } from '../../lib/pins';
 import { endpointsOf, portLabel, wiringFaults } from '../../lib/ports';
 import { carriesFrames, isKnownProtocol } from '../../lib/protocols';
 import { Go } from '../../lib/router';
-import { busScreen } from '../../lib/routing';
+import { busScreen, plural } from '../../lib/routing';
 import { senderProblems } from '../../lib/schedule';
 import { useProject } from '../../model/store';
 import { doubted, loadTone } from '../LoadFigure';
@@ -21,17 +21,33 @@ export function AllConnections({ selected, onPick, adding, onAdd, detail }: { se
   const { project } = useProject();
   const [all, setAll] = useState(false);
   const ends = project.devices.flatMap((d) => endpointsOf(project, d));
-  const open = unconnected(project).map(portLabel);
+  const [search, setSearch] = useState('');
+  const [kind, setKind] = useState('');
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (text: string) => words.every((w) => text.toLowerCase().includes(w));
+  const kinds = [...new Set(project.buses.map((b) => b.protocol))].sort();
+  // Found by its name, its kind, or the ports on it.
+  const found = new Set(project.buses.filter((b) => (!kind || b.protocol === kind) && matches([b.name, b.kind, ...ends.filter((e) => e.bus === b.name).map(portLabel)].join(' '))));
+  // The bus that is open stays in the list, with its settings, whatever is searched for.
+  const buses = project.buses.filter((b) => found.has(b) || b.name === selected);
+  const narrowed = words.length > 0 || kind !== '';
+  // A port on no bus is of no kind of bus.
+  const open = kind ? [] : unconnected(project).map(portLabel).filter(matches);
   return (
     <Panel
       title="All connections" note="one row for each bus"
       actions={<Editing><button type="button" className="btn" title="Join two ports, or a port and a bus, and see first whether they agree" aria-expanded={adding} onClick={onAdd}>Add connection</button></Editing>}
     >
+      <div className="row conn-find">
+        <label className="field"><span>Search buses</span><input type="search" value={search} placeholder="Bus, LRU or port" onChange={(e) => setSearch(e.target.value)} /></label>
+        <label className="field"><span>Kind of bus</span><select value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All kinds</option>{kinds.map((k) => <option key={k}>{k}</option>)}</select></label>
+        <span className="muted" role="status">{narrowed ? `${found.size} of ${plural(project.buses.length, 'bus', 'buses')}` : ''}</span>
+      </div>
       <div className="scroll-x" role="group" aria-label="Buses">
         <table className="t" style={{ minWidth: 640 }}>
           <thead><tr><th scope="col" style={{ width: '24%' }}>Bus</th><th scope="col" style={{ width: '34%' }}>Ports on it</th><th scope="col" style={{ width: '24%' }}>Ports agree</th><th scope="col">Pins</th></tr></thead>
           <tbody>
-            {project.buses.map((b, i) => {
+            {buses.map((b, i) => {
               const on = ends.filter((e) => e.bus === b.name);
               const faults = [...new Set(on.flatMap((e) => wiringFaults(project, e, b.name)))];
               const unpinned = on.filter((e) => !connectorFor(project, e.device, b.name));
@@ -49,7 +65,7 @@ export function AllConnections({ selected, onPick, adding, onAdd, detail }: { se
                       </button>
                     ) : <><Go to={busScreen(project, b.name)} param={b.name}>{b.name}</Go><div className="secondary">{b.kind}</div></>}
                   </th>
-                  <td>{on.length ? on.map(portLabel).join(', ') : none}</td>
+                  <td>{on.length ? on.map((e, n) => <Fragment key={portLabel(e)}>{n ? ', ' : ''}<span className="whole">{portLabel(e)}</span></Fragment>) : none}</td>
                   <td>{!on.length ? none : faults.length ? <span className="error">No. {faults.join(' ')}</span>
                     : on.some((e) => !e.type) ? <span className="warn">Not stated for every port</span> : <span className="ok">Yes</span>}</td>
                   <td>{!on.length ? none : unpinned.length

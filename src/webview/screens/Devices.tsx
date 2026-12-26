@@ -7,6 +7,7 @@ import { WayBack, type WayBackSaid } from '../components/combine/WayBack';
 import { InstallLru } from '../components/installLru/InstallLru';
 import { DeviceCatalogue } from '../components/devices/DeviceCatalogue';
 import { Connections } from '../components/devices/Connections';
+import { Exchanges } from '../components/devices/Exchanges';
 import { DeleteDevice, Lines } from '../components/devices/DeleteDevice';
 import { IdentityPanel, PowerPanel } from '../components/devices/DeviceFields';
 import { NewDevice } from '../components/devices/NewDevice';
@@ -172,6 +173,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
           <button type="button" className="btn" title="Make other LRUs of this kind installations of one interface with it" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices', param: device.uid ?? id }, device.uid)}>Combine {id} with others</button>
           <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button></Editing>
         </PageHead>
+        <Exchanges device={device} />
       </div>
       {pinned && <Pinned design={instances.design} device={device.uid!} />}
       {said}
@@ -180,14 +182,14 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
       <Columns
         main={
           <>
-            <Connections device={device} />
+            <div id="lru-connections" tabIndex={-1} className="jumped"><Connections device={device} /></div>
             <InterfacePanel
               key={id} device={device} port={port} target={target} owned={pinned} onDefine={define}
               onEdit={(typeId) => { const t = project.deviceTypes?.find((x) => x.id === typeId); if (t) setDraft({ type: t }); }}
             />
             {draft && <OneTypePanel draft={draft} onClose={() => setDraft(undefined)} />}
             {!pinned && device.uid && <WayBack view={instances} device={device.uid} said={apart} onSaid={setApart} />}
-            {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} apart={<WayBack bare view={instances} device={device.uid!} said={apart} onSaid={setApart} />} /> : <Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
+            {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} apart={<WayBack bare view={instances} device={device.uid!} said={apart} onSaid={setApart} />} /> : <div id="lru-sends" tabIndex={-1} className="jumped"><Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
               {device.uid && <SendButton view={instances} device={device.uid} way="send" />}
               {sent && <p style={{ marginBottom: 10, fontSize: 13 }}><Go to="devices" param={id}>Show those it receives too</Go></p>}
               <div ref={messages} tabIndex={-1} style={{ overflowX: 'auto' }}>
@@ -225,7 +227,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                   </tbody>
                 </table>
               </div>
-            </Panel>}
+            </Panel></div>}
             {!pinned && device.uid && instances.design.devices.some((x) => x.id === device.uid) && <Receives view={instances} project={project} device={device.uid} />}
           </>
         }

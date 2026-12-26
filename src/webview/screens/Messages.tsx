@@ -17,6 +17,7 @@ import { delayText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameSettings } from '../components/frame/FrameSettings';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
+import { jumpTo } from '../lib/jump';
 import { FrameAddress } from '../components/FrameAddress';
 import { RequirementLinks } from '../components/RequirementLinks';
 import { RemoveRealization, type Removing } from '../components/RemoveRealization';
@@ -476,7 +477,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
     }, 'realization');
   };
   return (
-    <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <section id="msg-layout" tabIndex={-1} className="panel jumped" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <StudioTabs
         active="messages" message={message} onLeave={(to) => { if (to === 'checks') forgetOther(finding); }}
         at={{ ...here, ...(item && 'field' in item ? { field: item.key } : {}), signal, receiver, finding }}
@@ -607,7 +608,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
               <FrameHeader message={message} realization={real} frame={frame} />
               <FrameSettings key={frame.id} realization={real} frame={frame} />
               {carried?.ambiguous && <p className="warn" style={{ fontSize: 13 }}>The data does not say which signals this frame carries.</p>}
-              <FrameView
+              <div id="msg-bits" tabIndex={-1} className="jumped"><FrameView
                 frame={frame} items={items} selected={item?.key} onSelect={(x) => want(wantItem(x))} note={real.note}
                 inspector={
                   <FieldInspector
@@ -616,7 +617,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
                     onReceiver={(id) => item && want({ ...wantItem(item), signal, receiver: id })}
                   />
                 }
-              />
+              /></div>
             </>
           )}
         </>
@@ -641,7 +642,7 @@ function PubSub({ message }: { message: Message }) {
   const { design } = useInstances();
   const rows = (['P', 'S'] as const).flatMap((role) => p.devices.filter((d) => roleOf(p, message.id, d.id) === role).map((d) => ({ role, device: d.id })));
   return (
-    <section className="panel">
+    <section className="panel jumped" id="msg-receivers" tabIndex={-1}>
       <h2 style={{ marginBottom: 12 }}>Publishers and receivers</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
         {rows.length === 0 && <div className="muted">No publisher or receiver assigned.</div>}
@@ -789,6 +790,13 @@ function MessageScreen({ param, target }: ScreenProps) {
       <Sidebar view={view} selected={definition?.id ?? message?.id} onPick={(x) => (x.definition ? navigate('messages', undefined, { definition: x.definition }) : open(x.id))} />
       <main ref={main} className="msg-main">
         <MessageTools message={message} shared={shared} />
+        {/* Above the definition too, which pushes the frames of the message far down. */}
+        {message && (
+          <nav aria-label="On this page" className="row" style={{ fontSize: 13 }}>
+            <button type="button" className="jump" onClick={() => jumpTo('msg-bits', 'msg-layout')}>Bits and layout</button>
+            <button type="button" className="jump" onClick={() => jumpTo('msg-receivers')}>Receivers</button>
+          </nav>
+        )}
         {definition && (
           <DefinitionPage
             key={definition.id} view={view} definition={definition} messageId={message?.id} asked={wanted === undefined ? undefined : target} onInstance={(id) => { due.current = true; open(id); }} onGone={() => navigate('messages')}

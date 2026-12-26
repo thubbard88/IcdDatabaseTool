@@ -16,3 +16,5 @@
 .connect-parts { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--line); }
 .connect-parts a { padding: 6px 2px; border-bottom: 2px solid transparent; }
 .connect-parts a[aria-current] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+
+.conn-find { align-items: flex-end; margin-bottom: 10px; }

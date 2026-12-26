@@ -1,5 +1,6 @@
 import { blankPort, hasRates, NEW_TYPE, portField, portLike, typeOfDraft, withCopy, type PortForm, type StepId } from '../../lib/addLru';
 import { lruGuide } from '../../lib/addLruSession';
+import { ratesProblem } from '../../lib/interfaces';
 import { isKnownProtocol, protocolNames } from '../../lib/protocols';
 import { navigate } from '../../lib/router';
 import { useProject } from '../../model/store';
@@ -109,7 +110,8 @@ function PortCard({ port: x, index, problems, onChange, onRepeat, onRemove }: { 
         <Pick field={portField(x.key, 'direction')} label="Direction" value={x.direction} onChange={(v) => onChange({ direction: v as PortForm['direction'] })} problems={problems}>
           <option value="">Not defined</option>{DIRECTIONS.map((y) => <option key={y}>{y}</option>)}
         </Pick>
-        {hasRates(x.protocol) && text('rates', 'Supported rates', 'For example 250, 500 kbit/s')}
+        {hasRates(x.protocol) && <Text field={portField(x.key, 'rates')} label="Supported rates" value={x.rates} onChange={(rates) => onChange({ rates })} hint="For example 250, 500 kbit/s"
+          problems={ratesProblem(x.rates) ? [{ field: portField(x.key, 'rates'), text: ratesProblem(x.rates)! }] : problems} />}
         {text('variant', 'Variants', 'For example CAN 2.0B')}
         {text('connectorPins', 'Connector and pins', 'For example J1 / 3-4')}
       </div>

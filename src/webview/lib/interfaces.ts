@@ -7,6 +7,7 @@ import { devicesWith } from './lookup';
 import { connectorFor } from './pins';
 import { busVariant, commonRates, endpointsOf, gaps, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint, portsDiffer, sharedProtocols, variantAsked } from './ports';
 import { busProtocols, carriesChannels, carriesLevels, defaultsOf, portFits, portRule, protocolNames, valueOf, withBusTypes } from './protocols';
+import { askUnit, lostUnit } from './protocols/read';
 import { busByName, carrierBuses, deviceById, list, messageById, realizationsOf, roleOf, type RoutingIssue } from './routing';
 import { messageText } from './sources';
 import { keepRemoved, nextId } from './usedIds';
@@ -493,6 +494,8 @@ export function parseRates(text: string): number[] | undefined {
     if (named) { out.push(named); continue; }
     const m = /^(\d+(?:\.\d+)?)\s*([a-zA-Z/]*)$/.exec(part);
     if (!m) return undefined;
+    // "250" with no unit after it: kbit/s and bit/s are a thousand apart.
+    if (!m[2] && !unit && lostUnit(m[1])) return undefined;
     if (m[2]) {
       if (!/^[kMG]?(bit\/s|bits\/s|bps|baud|b\/s)$/i.test(m[2])) return undefined;
       unit = m[2];
@@ -502,6 +505,13 @@ export function parseRates(text: string): number[] | undefined {
     out.push(rate);
   }
   return unique(out).sort((a, b) => a - b);
+}
+
+/** Why typed rates cannot be read, said at the field while it is typed in. */
+export function ratesProblem(text: string): string | undefined {
+  if (parseRates(text)) return undefined;
+  const bare = text.split(/,|;/).map((x) => x.trim()).find(lostUnit);
+  return bare ? askUnit(bare) : 'Rates not understood. Write them like 125, 250, 500 kbit/s or High, low.';
 }
 
 export const ratesText = (rates: number[] | undefined) => (rates ?? []).map(rateText).join(', ');
