@@ -24,6 +24,8 @@ export interface Row {
   is?: string;
   state: RowState;
   text?: string;
+  /** The package states a figure for this signal that the project does not take as required: a new signal has none, or another one stays. */
+  untaken?: 'new' | 'kept';
 }
 export const STOPS: RowState[] = ['conflict', 'missing', 'incompatible'];
 
@@ -62,12 +64,27 @@ const portsOff = (needed: DeviceType, has: DeviceType) => needed.ports.flatMap((
   return off.length ? [`port ${x.id} differs in ${list(off)}`] : [];
 });
 
+/**
+ * The rate, step, accuracy and end-to-end limit of a signal are what an aircraft requires of it. Those of a package are of the supplier's project,
+ * so they are taken only when a person says so, and never put on a signal that the project has.
+ */
+const REQUIRED = ['rateHz', 'resolution', 'accuracy', 'endToEndMs'] as const;
+const IDENTITY = SPEC.filter((k) => !(REQUIRED as readonly string[]).includes(k));
+const FIGURE: Record<(typeof REQUIRED)[number], (s: Signal) => string> = {
+  rateHz: (s) => `a rate of ${s.rateHz} Hz`, resolution: (s) => `a resolution of ${s.resolution}${s.unit ? ` ${s.unit}` : ''}`,
+  accuracy: (s) => `an accuracy of ±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`, endToEndMs: (s) => `an end-to-end limit of ${s.endToEndMs} ms`,
+};
+const figures = (s: Signal, keys: readonly (typeof REQUIRED)[number][] = REQUIRED) => list(keys.filter((k) => s[k] !== undefined).map((k) => FIGURE[k](s)));
+/** What a package states of a signal, and the project has otherwise or not at all. */
+const differing = (s: Signal, had: Signal) => REQUIRED.filter((k) => s[k] !== undefined && s[k] !== had[k]);
+export const statesRequired = (pack: LibraryPackage): boolean => pack.content.signals.some((s) => REQUIRED.some((k) => s[k] !== undefined));
+
 /** Works out the whole import on a copy. Without a row that stops it, `design` has everything in it, and the same call applies it. */
-export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: Around, newId: NewId): Imported {
+export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: Around, newId: NewId, { asRequired = false }: { asRequired?: boolean } = {}): Imported {
   const rows: Row[] = [];
   const { content: c } = pack;
   const listed = new Map(pack.dependencies.map((x) => [x.id, x.name]));
-  const say = (kind: Row['kind'], x: { id: string; name: string }, state: RowState, text?: string, is?: string) => { rows.push({ kind, id: x.id, name: x.name, state, ...(text ? { text } : {}), ...(is ? { is } : {}) }); };
+  const say = (kind: Row['kind'], x: { id: string; name: string }, state: RowState, text?: string, is?: string, untaken?: Row['untaken']) => { rows.push({ kind, id: x.id, name: x.name, state, ...(text ? { text } : {}), ...(is ? { is } : {}), ...(untaken ? { untaken } : {}) }); };
   const there = contentsOf(c).map((x) => x.id);
   // What is in the file and could not be taken has a row of its own that says why.
   const missing = new Set<string>(there);
@@ -160,6 +177,12 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     else { next.busTypes = [...(next.busTypes ?? []), t]; say('Bus type', row, 'new'); }
   }
 
+  /** What the project requires stays, whatever the package states. */
+  function kept(s: Signal, had: Signal): string {
+    const keys = differing(s, had);
+    return keys.length ? `The package states ${figures(s, keys)} for it. The project keeps what it requires: ${figures(had, keys) || 'nothing'}.` : '';
+  }
+
   function signal(all: Map<string, Signal>, twinOf: (s: Signal, not: string | undefined) => Signal | undefined, add: (s: Signal) => void, s: Signal): void {
     const replaces = s.replaces === undefined ? undefined : ids.get(s.replaces);
     if (s.replaces !== undefined && replaces === undefined) {
@@ -169,23 +192,29 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     const had = all.get(s.id);
     if (had) {
       ids.set(s.id, had.id);
-      const off = differ(FIELDS.signals, s, had, ['name', ...SPEC]);
+      const off = differ(FIELDS.signals, s, had, ['name', ...IDENTITY]);
       const words = (Object.keys(s) as (keyof Signal)[]).some((k) => !['id', 'name', 'replaces', 'libraryIds', 'retiredBy', ...SPEC].includes(k) && !same(s[k], had[k]));
       if (off.length) say('Signal', s, 'conflict', `The project has it with another ${list(off)}. A signal of a released interface does not change: the supplier has to make a new signal, or the project's was changed.`, had.id);
-      else say('Signal', s, 'same', words ? 'Its description and other remarks stay as the project has them.' : undefined, had.id);
+      else say('Signal', s, 'same', [words ? 'Its description and other remarks stay as the project has them.' : '', kept(s, had)].filter(Boolean).join(' ') || undefined, had.id, differing(s, had).length ? 'kept' : undefined);
       return;
     }
     const twin = twinOf(s, replaces);
     if (twin) {
-      const off = differ(FIELDS.signals, s, twin, SPEC);
+      const off = differ(FIELDS.signals, s, twin, IDENTITY);
       if (off.length) say('Signal', s, 'conflict', `The project has another signal of that name, which differs in ${list(off)}. Replace that one by a signal with these values first, or ask the supplier for another name.`, twin.id);
-      else { link(twin, s.id); say('Signal', s, 'used', 'The project has this signal already, with the same specification. It is used.', twin.id); }
+      else { link(twin, s.id); say('Signal', s, 'used', [differing(s, twin).length ? 'The project has this signal already. It is used.' : 'The project has this signal already, with the same specification. It is used.', kept(s, twin)].filter(Boolean).join(' '), twin.id, differing(s, twin).length ? 'kept' : undefined); }
       return;
     }
     const { libraryIds: _l, retiredBy: _r, replaces: _old, ...rest } = s;
     const id = place(s.id, 'ICD-SIG-', () => newId('signal'));
-    add({ ...rest, id, ...(replaces === undefined ? {} : { replaces }), libraryIds: [s.id] });
-    say('Signal', s, 'new', replaces === undefined ? undefined : `It takes the place of ${replaces} in newer revisions. That one stays for the older ones.`, id);
+    const made: Signal = { ...rest, id, ...(replaces === undefined ? {} : { replaces }), libraryIds: [s.id] };
+    const stated = REQUIRED.some((k) => s[k] !== undefined);
+    if (!asRequired) for (const k of REQUIRED) delete made[k];
+    add(made);
+    say('Signal', s, 'new', [
+      replaces === undefined ? '' : `It takes the place of ${replaces} in newer revisions. That one stays for the older ones.`,
+      !stated ? '' : asRequired ? `Its ${figures(s)} ${REQUIRED.filter((k) => s[k] !== undefined).length > 1 ? 'are' : 'is'} taken as required by the aircraft, as you chose.` : `The package states ${figures(s)} for it. Not taken as required by the aircraft.`,
+    ].filter(Boolean).join(' ') || undefined, id, stated && !asRequired ? 'new' : undefined);
   }
 
   function definitions(next: InstanceDesign): void {

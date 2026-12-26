@@ -7,7 +7,7 @@ import { recordsBehind } from '../../../storage/records';
 import { releasedChange } from '../instances/edit';
 import { NOT_SUBSCRIBED, refusal, withoutUnavailable, type LeftOut } from '../subscribeGuard';
 import type { FileRow } from './mapping';
-import { Planner, type Choices } from './planner';
+import { Planner, type Choices, type OpenSpeed } from './planner';
 import { buses, lrus, members, messages, ports, requirements, routing, signals, software, subsystems, types } from './planLogic';
 import { paths } from './planInstalled';
 import { definitions, interfaces } from './planShared';
@@ -20,6 +20,8 @@ export interface Plan {
   project: Project;
   rows: PreviewRow[];
   conflicts: PreviewConflict[];
+  /** Columns of speeds that name no unit, each with its choice if one is made. */
+  speeds: OpenSpeed[];
   notes: PreviewNote[];
   /** New revisions that come in as released, and by whom the file says. */
   released: { name: string; by: string }[];
@@ -38,7 +40,7 @@ export const planImport = (p: Project, rows: FileRow[], choices: Choices): Plan 
   const { project: allowed, left } = withoutUnavailable(p, pl.q);
   const project = settled(p, allowed);
   const wrong = project === p ? undefined : releasedChange(recordsBehind(p), recordsBehind(p), recordsBehind(project));
-  return { project, rows: withLeftOut(pl, left), conflicts: pl.conflicts, notes: [...pl.notes, ...left.map((x) => ({ what: NOT_SUBSCRIBED, place: rowOf(pl, x)?.place ?? 'Routing', text: refusal(x) }))], released: pl.released, kept: pl.kept, faults: [...pl.faults, ...(wrong ? [wrong] : []), ...(project === p ? [] : storeProblems(project))] };
+  return { project, rows: withLeftOut(pl, left), conflicts: pl.conflicts, speeds: [...pl.speeds.values()], notes: [...pl.notes, ...left.map((x) => ({ what: NOT_SUBSCRIBED, place: rowOf(pl, x)?.place ?? 'Routing', text: refusal(x) }))], released: pl.released, kept: pl.kept, faults: [...pl.faults, ...(wrong ? [wrong] : []), ...(project === p ? [] : storeProblems(project))] };
 });
 
 const rowOf = (pl: Planner, x: LeftOut) => pl.joining.get(`${x.messageId}|${x.device}`);

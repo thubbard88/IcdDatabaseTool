@@ -54,7 +54,7 @@ describe('import', () => {
     expect(title()).toBe('Review and apply');
     const box = screen.queryByRole('checkbox', { name: /^Apply with th/ });
     if (box) fireEvent.click(box);
-    press('Apply to working copy');
+    press('Apply to working copy, with 3 new receivers');
     expect(title()).toBe('engine.dbc is in the working copy');
     expect(now.project.messages.map((m) => m.name)).toEqual(['Engine_Speeds', 'Fuel_Data', 'Vibration', 'Display_Alive']);
     press('Undo this import');

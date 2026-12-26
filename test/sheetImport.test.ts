@@ -6,7 +6,7 @@ import { cryptoRandom, NUMBERS, numbers } from '../src/webview/lib/newNumbers';
 import { NONE, SHEETS } from '../src/webview/lib/sheets/columns';
 import { readFile } from '../src/webview/lib/sheets/files';
 import { newImport, withFiles, withUses } from '../src/webview/lib/sheets/draft';
-import { infoOf, missingColumns, openUnits, propose, readAs, sourcesOf, unread } from '../src/webview/lib/sheets/mapping';
+import { infoOf, missingColumns, openColumns, openUnits, propose, readAs, sourcesOf, unread, withColumn } from '../src/webview/lib/sheets/mapping';
 import { rowsOf } from '../src/webview/lib/sheets/rows';
 import { csvFiles, sheetsOf, template, xlsxFile } from '../src/webview/lib/sheets/workbook';
 import { NOT_SUBSCRIBED, withoutUnavailable } from '../src/webview/lib/subscribeGuard';
@@ -116,12 +116,12 @@ describe('what a cell says', () => {
   });
 
   it('reads units in a cell or a heading, and never assumes one', async () => {
-    const files = await csvOf({ Signals: 'Name,Type,Rate\nA,Float,50 ms\nB,Float,20 Hz\nC,Float,20' });
+    const files = await csvOf({ Signals: 'Name,Type,Required rate\nA,Float,50 ms\nB,Float,20 Hz\nC,Float,20' });
     const [use] = propose(files);
     expect(openUnits(use, files[0].grids[0]).map((c) => c.key)).toEqual(['rateHz']);
     const got = plan(emptyProject(), files, {}, [{ ...use, units: { rateHz: 'ms' } }]);
     expect(got.project.signals.map((s) => s.rateHz)).toEqual([20, 20, 50]);
-    const named = await csvOf({ Signals: 'Name,Type,Rate [ms]\nA,Float,50' });
+    const named = await csvOf({ Signals: 'Name,Type,Required rate [ms]\nA,Float,50' });
     expect(openUnits(propose(named)[0], named[0].grids[0])).toEqual([]);
     expect(plan(emptyProject(), named).project.signals[0].rateHz).toBe(20);
   });
@@ -263,7 +263,11 @@ describe('a legacy workbook', () => {
     expect(propose([f]).map((u) => [u.to, u.heading])).toEqual([['signals', 4], ['members', 4], ['fields', 4], ['', 1]]);
     expect(uses.flatMap(missingColumns)).toEqual([]);
     const { grid, from } = sourcesOf([f])[0];
-    expect(openUnits(readAs(grid, from, 'signals'), grid).map((c) => c.key)).toEqual(['rateHz']);
+    // Its period could be what is required or what is sent, so a person says which. Then what its numbers are in.
+    const signals = readAs(grid, from, 'signals');
+    const [open] = openColumns(propose([f]), signals, grid, false);
+    expect([open.heading, openUnits(signals, grid)]).toEqual(['Refresh Period', []]);
+    expect(openUnits(withColumn(signals, grid, open.at, 'rateHz'), grid).map((c) => c.key)).toEqual(['rateHz']);
     expect(unread([f], uses).map((n) => n.what)).toEqual(expect.arrayContaining(['Columns that are not read', 'Rows above the headings', 'Sheets that are not read']));
   });
 

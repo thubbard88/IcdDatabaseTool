@@ -1,3 +1,4 @@
+import { UNITS } from './cells';
 import { settled } from '../../../storage/names';
 import { recordsBehind } from '../../../storage/records';
 import type { Bus, Device, DeviceType, EnumValue, Message, Port, PortType, Project, Requirement, Role, Signal, SoftwareMapping, Subsystem } from '../../model/types';
@@ -13,13 +14,14 @@ import { changeProblems, fixedFor, fixedIn, formOf, replaceSignal, SPEC } from '
 import { bracketed, isNumeric, plainName } from '../newSignal';
 import { busByName, messageById, signalById } from '../lookup';
 import { carriesChannels, carriesLevels, defaultsOf, isKnownProtocol, kindText, protocolNames, valueOf, withSetting } from '../protocols';
-import { parseBitRate, parsePercent, rateText } from '../protocols/read';
+import { lostUnit, parseBitRate, parsePercent, rateText } from '../protocols/read';
 import { rename, renameProblem, nameTextProblem, type Renamable } from '../rename';
 import { webAddress } from '../requirementLinks';
 import { list } from '../routing';
 import { samplingMethods } from '../sampling';
 import { CARD_H, CARD_W } from '../topology';
 import { heldOf, heldSignals, heldText } from './held';
+import { inUnit } from './inUnit';
 import { columnOf, sheetOf } from './columns';
 import type { FileRow } from './mapping';
 import { idKey, type Planner, type Rec } from './planner';
@@ -116,7 +118,8 @@ export function signals(pl: Planner) {
   };
 
   const held = heldSignals(pl.base);
-  const one = (r: Rec | undefined, id: string, was: Signal | undefined, rows: Rec[]) => {
+  const one = (given: Rec | undefined, id: string, was: Signal | undefined, rows: Rec[]) => {
+    const r = given && inUnit(given, pl.text(given, 'unit') ?? was?.unit);
     const name = was?.name ?? bracketed(pl.text(r!, 'name') ?? '');
     const f = r ? pl.fill(r, was, was ?? ({ id, name } as Signal), (c) => c.key !== 'name') : { next: was!, changed: false, missing: [] as string[] };
     let next = f.next;
@@ -281,6 +284,13 @@ export function buses(pl: Planner) {
     let b = bus;
     const rate = valueOf(defaultsOf(b.protocol))?.rateLabel;
     const given = new Map<string, string>();
+    /** Speeds on Bus settings with no unit and none chosen. */
+    const open: { x: Rec; text: string }[] = [];
+    // The sheet Buses comes first: its number is the speed, and one with no unit is asked about there, once.
+    const number = r?.cells.get('bitRate');
+    const numbered = !!number && ('value' in number || ('bad' in number && number.bad === 'it has no unit'));
+    /** Said once it is known that nothing else gave the speed. */
+    const told = () => { if (b.bitRate === undefined) for (const o of open) pl.unread(o.x, columnOf('settings', 'value'), o.text, 'it has no unit', 'It is not set.'); return b; };
     if (!was) for (const s of valueOf(defaultsOf(b.protocol))?.settings ?? []) if (rows.length === 0) b = { ...b, settings: [...b.settings, [s.label, NOT_SET]] };
     for (const x of rows) {
       const label = pl.text(x, 'setting');
@@ -288,18 +298,36 @@ export function buses(pl: Planner) {
       if (!label) { pl.out(x, name, 'Setting is missing.'); continue; }
       const old = b.settings.find(([l]) => l.toLowerCase() === label.toLowerCase());
       const f = pl.fill(x, old && { value: old[1] }, { value: old?.[1] ?? '' });
-      pl.close(x, was && old, f, name);
-      if (old && !f.changed && was) continue;
-      const text = f.next.value ?? '';
+      const written = f.next.value ?? '';
+      const kept = !!was && !!old && !f.changed;
+      // As when it is typed: a small number with no unit is never taken as bit/s, unless the sheet Buses says just that.
+      const agreed = !!number && 'value' in number && parseBitRate(written) === number.value;
+      const bare = !kept && !agreed && rate !== 'Baud rate' && label.toLowerCase() === rate?.toLowerCase() && lostUnit(written);
+      const unit = bare && !numbered ? pl.speedUnit(x, b.name, written) : undefined;
+      const stays = bare && !unit && was?.bitRate !== undefined;
+      if (stays) x.details.length = 0;
+      pl.close(x, was && (old || stays), stays ? { ...f, changed: false } : f, name);
+      if (kept) continue;
+      if (stays) { if (!numbered) pl.unread(x, columnOf('settings', 'value'), written, 'it has no unit', 'It stays as it is.'); continue; }
+      const text = unit ? `${written.trim()} ${unit}` : written;
       if (!old) b = { ...b, settings: [...b.settings, [label, text]] };
       b = withSetting(b, old?.[0] ?? label, text);
-      given.set(old?.[0] ?? label, text);
+      if (bare && !unit) { b = { ...b, bitRate: undefined }; open.push({ x, text }); } else given.set(old?.[0] ?? label, text);
     }
-    if (!r) return b;
+    if (!r) return told();
     // The number and the text of a speed are one thing. Where the file changes only one of them, that one holds.
     for (const [key, label, read, write] of [['bitRate', rate, parseBitRate, rateText], ['loadLimitPct', 'Load limit', parsePercent, (n: number) => `${n}%`]] as const) {
       const got = r.cells.get(key);
-      const n = got && 'value' in got ? (got.value as number) : undefined;
+      let n = got && 'value' in got ? (got.value as number) : undefined;
+      if (key === 'bitRate' && got && 'bad' in got && got.bad === 'it has no unit') {
+        const text = label === undefined ? undefined : given.get(label);
+        // The sheet Bus settings says it with its unit.
+        if (text !== undefined && read(text) !== undefined) continue;
+        // A baud rate is a number of its own, such as 300.
+        const unit = label === 'Baud rate' ? 'bit/s' : pl.speedUnit(r, b.name, got.text);
+        const speed = UNITS.speed.find((u) => u.value === unit)?.read(Number(got.text.trim()));
+        if (speed !== undefined && speed > 0) n = speed;
+      }
       if (n === undefined) { if (got && 'bad' in got) pl.unread(r, columnOf('buses', key), got.text, got.bad, was?.[key] === undefined ? 'It is not set.' : 'It stays as it is.'); continue; }
       const text = label === undefined ? undefined : given.get(label);
       const says = text === undefined ? undefined : read(text);
@@ -313,7 +341,7 @@ export function buses(pl: Planner) {
       if (label !== undefined) { if (!b.settings.some(([l]) => l === label)) b = { ...b, settings: [...b.settings, [label, '']] }; b = withSetting(b, label, write(n)); }
       b = { ...b, [key]: n };
     }
-    return b;
+    return told();
   };
 
   for (const r of recs) {
