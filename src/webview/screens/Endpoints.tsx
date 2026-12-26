@@ -2,43 +2,19 @@ import { useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import type { ScreenProps } from '../App';
 import { AddEndpoints } from '../components/endpoints/AddEndpoints';
-import { EndpointDetails } from '../components/endpoints/EndpointDetails';
+import { EndpointPage, NEWER } from '../components/endpoints/EndpointPage';
 import '../components/endpoints/endpoints.css';
 import { Editing } from '../components/readOnly/Editing';
 import { Page, PageHead, Panel } from '../components/ui';
-import { allTargets } from '../lib/bindings/data';
 import { HOW, howOf, listedEndpoints, movedInList, runsIn, stillOpen, tagOf, variablesShown } from '../lib/bindings/endpoints';
 import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
 import { useProject } from '../model/store';
 import type { Target } from '../model/types';
 
-const NEWER = 'The endpoints and their variables were made by a newer version of ICD Workbench, so they can be looked at here and not changed. Update the extension.';
-
 /** Software › Endpoints: the one list of all software endpoints. With an ID in the address, the page of that one. */
-export function Endpoints({ param }: ScreenProps) {
-  return param === undefined ? <List /> : <One key={param} id={param} />;
-}
-
-function One({ id }: { id: string }) {
-  const { project: p } = useProject();
-  const t = allTargets(p).find((x) => x.id === id);
-  if (!t) {
-    return (
-      <Page>
-        <PageHead title="Software endpoint" />
-        <p className="callout warn" role="status">{id} is not an endpoint in this project. <Go to="endpoints">All endpoints</Go></p>
-      </Page>
-    );
-  }
-  return (
-    <Page>
-      <p className="ep-kicker"><span className="mono muted">{t.key}</span> <span className="badge">{tagOf(t)}</span></p>
-      <PageHead title={t.name!} lede={howOf(t) === 'recorder' ? 'A recorder reads signals. Its names are the names of recorded channels.' : 'A program with its own names for signals.'} />
-      {p.integrationNewer !== undefined && <p className="callout warn">{NEWER}</p>}
-      <EndpointDetails target={t} />
-    </Page>
-  );
+export function Endpoints({ param, target }: ScreenProps) {
+  return param === undefined ? <List /> : <EndpointPage id={param} target={target} />;
 }
 
 function List() {
@@ -58,7 +34,7 @@ function List() {
 
   return (
     <Page>
-      <PageHead title="Software endpoints" lede="Every program with its own names for signals. Open one to see its details." />
+      <PageHead title="Software endpoints" lede="Every program with its own names for signals. Open one to see every variable it has." />
       {newer && <p className="callout warn">{NEWER}</p>}
       <Panel
         title="Endpoints"
@@ -110,7 +86,7 @@ function List() {
           </table>
         </div>
         {!rows.length && <p>No endpoint matches “{find.trim()}”. <button type="button" className="btn" onClick={() => setFind('')}>Show all</button></p>}
-        <p className="muted ep-hint">Click a name to open the endpoint. Rename, retire and delete are on its page, under Details. <b>Still open</b> counts variables that are missing, and only where a configuration runs an LRU as that endpoint. A recorder may leave signals out, so it is not counted.</p>
+        <p className="muted ep-hint">Click a name to open the endpoint. Rename, retire and delete are on its page, under <b>Details</b>. <b>Still open</b> counts variables that are missing, and only where a configuration runs an LRU as that endpoint. A recorder may leave signals out, so it is not counted.</p>
       </Panel>
       <p className="callout">
         <b>Endpoint or configuration?</b> An endpoint is a program with its own names. A configuration says which endpoint runs each LRU, for example that Desktop SIL runs ADC-1 as SIL. <Go to="software">Open the configurations on Signal bindings</Go>

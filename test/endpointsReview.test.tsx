@@ -151,6 +151,7 @@ describe('by keyboard', () => {
   it('is at the title of the list after Delete', () => {
     const { p, id } = having(sample(), 'SIL');
     open(p, `#/endpoints/${id}`);
+    press('Details of SIL');
     press('Delete');
     expect(now.targets).toBeUndefined();
     expect(document.activeElement?.textContent).toBe('Software endpoints');
@@ -187,6 +188,7 @@ describe('on the page', () => {
   it('says that a common one is retired, and which configuration still runs one', () => {
     const { p, id } = having(sample(), 'HIL');
     open({ ...p, configurations: [{ id: 'ICD-CFG-100000', name: 'Desk', default: id, lrus: {} }] }, `#/endpoints/${id}`);
+    press('Details of HIL');
     press('Retire');
     expect(screen.getByText(/Desk still uses it/)).toBeTruthy();
     act(() => navigate('endpoints'));
@@ -199,6 +201,7 @@ describe('on the page', () => {
     open(withAll(p, [at(p, id, 'ADC-1', 0, 'a'), discrete(id, 'ICD-DSC-999999', 'x')]));
     expect(document.querySelector(`[data-endpoint="${id}"]`)!.textContent).toContain('1 at 1 LRU1 without a path or set aside');
     act(() => navigate('endpoints', id));
+    press('Details of HIL');
     expect(button('Retire, keeps 2 variables')).toBeTruthy();
   });
 });

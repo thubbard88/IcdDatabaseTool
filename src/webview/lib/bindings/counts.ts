@@ -1,8 +1,8 @@
 import type { Project } from '../../model/types';
 import { once } from '../once';
 import { plural } from '../routing';
-import { cellReader, rowsOfLru } from './cells';
-import { columnOfTarget } from './columns';
+import { readerOf, rowsOfLru, type Cell } from './cells';
+import { columnOfTarget, type Column } from './columns';
 import { runsAs } from './configurations';
 import { allTargets, noDiscretes } from './data';
 import { idOf } from './resolve/values';
@@ -63,15 +63,34 @@ function runsOf(p: Project, target: string, lru: string, configurationId?: strin
   return as === target ? 'here' : as === 'hardware' || as === 'off' ? as : 'other';
 }
 
+/**
+ * The same for any choice of rows, as those of one message: each unit is a signal that is sent with all its paths, or one
+ * path that is received. What cannot have a name of this endpoint is left out.
+ */
+export function countUnits(p: Project, column: Column, units: readonly GridRow[][], cellOf: (row: GridRow, column: Column) => Cell): Tally & { openPaths: number; variables: number } {
+  const t = allTargets(p).find((x) => x.id === column.target)!;
+  // What is retired is hidden everywhere, and a recorder may leave signals out: nothing of them is open.
+  const counts = !t.retired && t.kind !== 'observer';
+  const out = { total: 0, filled: 0, open: 0, openPaths: 0, variables: 0 };
+  for (const rows of units) {
+    if (isNoPath(rows[0]) || (isDiscrete(rows[0]) && noDiscretes(column.target))) continue;
+    const cells = rows.map((row) => cellOf(row, column));
+    const open = counts ? cells.filter((x) => x.state === 'needed').length : 0;
+    out.total += 1;
+    if (cells.every((x) => x.path)) out.filled += 1;
+    if (open) out.open += 1;
+    out.openPaths += open;
+    out.variables += new Set(cells.flatMap((x) => x.path || [])).size;
+  }
+  return out;
+}
+
 function count(p: Project, target: string, configurationId?: string): EndpointCounts {
   const lrus = new Map<string, EndpointCount>();
   const totals = { total: 0, filled: 0, open: 0, openPaths: 0, variables: 0, lrus: 0 };
   const column = columnOfTarget(p, target);
   if (!column) return { lrus, totals };
-  const t = allTargets(p).find((x) => x.id === target)!;
-  // What is retired is hidden everywhere, and a recorder may leave signals out: nothing of them is open.
-  const counts = !t.retired && t.kind !== 'observer';
-  const cellOf = cellReader(p, [column], configurationId);
+  const cellOf = readerOf(p, column, configurationId);
   for (const d of p.devices) {
     const lru = idOf(d);
     const out: EndpointCount = {
@@ -86,15 +105,12 @@ function count(p: Project, target: string, configurationId?: string): EndpointCo
       const own = units.get(key);
       if (own) own.push(row); else units.set(key, [row]);
     }
-    for (const rows of units.values()) {
-      const cells = rows.map((row) => cellOf(row, column));
-      const open = counts ? cells.filter((x) => x.state === 'needed').length : 0;
-      const into = rows[0].role === 'Sends' ? out.sends : out.receives;
-      into.total += 1;
-      if (cells.every((x) => x.path)) into.filled += 1;
-      if (open) into.open += 1;
-      out.openPaths += open;
-      out.variables += new Set(cells.flatMap((x) => x.path || [])).size;
+    const all = [...units.values()];
+    for (const [into, role] of [[out.sends, 'Sends'], [out.receives, 'Receives']] as const) {
+      const { openPaths, variables, ...own } = countUnits(p, column, all.filter(([x]) => x.role === role), cellOf);
+      Object.assign(into, own);
+      out.openPaths += openPaths;
+      out.variables += variables;
     }
     for (const k of ['total', 'filled', 'open'] as const) out[k] = out.sends[k] + out.receives[k];
     out.unit = !out.receives.total ? 'signals' : out.sends.total ? 'both' : 'paths';
@@ -141,3 +157,6 @@ export function countText(c: Pick<EndpointCount, 'unit' | 'sends' | 'receives'>)
   const of = (x: Tally, what: string) => `${x.filled} of ${plural(x.total, what)}`;
   return c.unit === 'both' ? `${of(c.sends, 'signal')} sent and ${of(c.receives, 'path')} received` : c.unit === 'signals' ? of(c.sends, 'signal') : of(c.receives, 'path');
 }
+/** "7 of 9 signals have a variable" */
+export const haveText = (c: Pick<EndpointCount, 'unit' | 'sends' | 'receives' | 'total' | 'filled'>): string =>
+  `${countText(c)} ${c.total === 1 || (c.unit !== 'both' && c.filled === 1) ? 'has' : 'have'} a variable`;

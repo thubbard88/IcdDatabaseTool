@@ -1,4 +1,5 @@
 import type { Project } from '../../model/types';
+import { once } from '../once';
 import { openVariables, type OpenVariable } from '../sources';
 import { valueOf } from './bound';
 import { noDiscretes } from './data';
@@ -140,4 +141,14 @@ export function cellReader(p: Project, columns: Column[], configurationId?: stri
     }
     return own.get(row.key)![columns.findIndex((c) => c.key === column.key)];
   };
+}
+
+const readers = once((_: Project) => new Map<string, ReturnType<typeof cellReader>>());
+/** The same for the one column of a target, once for each version of the project: the page of an endpoint counts by the cells that it shows. */
+export function readerOf(p: Project, column: Column, configurationId?: string): ReturnType<typeof cellReader> {
+  const all = readers(p);
+  const key = JSON.stringify([column.target, configurationId ?? '']);
+  let own = all.get(key);
+  if (!own) all.set(key, (own = cellReader(p, [column], configurationId)));
+  return own;
 }

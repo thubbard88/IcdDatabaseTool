@@ -1,12 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { cellReader } from '../../lib/bindings/cells';
-import { columnsOf } from '../../lib/bindings/columns';
+import { cellReader, readerOf } from '../../lib/bindings/cells';
+import { columnsOf, type Column } from '../../lib/bindings/columns';
 import { confirmation, copyNameTo, type Confirmed } from '../../lib/bindings/entry';
 import type { GridRow } from '../../lib/bindings/rows';
 import type { TableCell } from '../../lib/bindings/table';
 import { waitingAt, type Waiting, targetOf } from '../../lib/bindings/waiting';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Configuration, Project } from '../../model/types';
 import type { At } from '../bindings/BindingsGrid';
 import { useConfiguration } from '../bindings/useConfiguration';
 import { useDrafts } from '../bindings/useDrafts';
@@ -23,16 +23,21 @@ interface Edit { before: Project; after?: Project; rows: GridRow[]; column: Entr
  * Entering variables in a table of software variables: on the page of an LRU, for several endpoints, and on that of an
  * endpoint, for many LRUs. It knows neither, only cells. What an entry does is in useNameEntry, as on Signal bindings.
  */
-export function useVariableEditing({ view, onElsewhere }: {
+export function useVariableEditing({ view, onElsewhere, only, configuration: given }: {
   /** Under which key the last refusal is kept while the folder is open. */
   view: string;
   /** A name was entered for another endpoint than that of its cell, by the key of that endpoint. */
   onElsewhere?: (target: string) => void;
+  /** The one column that the page shows, so that no cell of another is worked out. */
+  only?: Column;
+  /** In place of the configuration that was chosen, where the page shows another. */
+  configuration?: Configuration;
 }) {
   const { project, update } = useProject();
   const all = useMemo(() => columnsOf(project), [project]);
-  const [configuration] = useConfiguration();
-  const cellOf = useMemo(() => cellReader(project, all, configuration?.id), [project, all, configuration?.id]);
+  const [chosen] = useConfiguration();
+  const configuration = given ?? chosen;
+  const cellOf = useMemo(() => (only ? readerOf(project, only, configuration?.id) : cellReader(project, all, configuration?.id)), [project, all, only, configuration?.id]);
   const [open, setOpen] = useState<Open>();
   const [edit, setEdit] = useState<Edit>();
   if (edit && !edit.after && edit.before !== project) setEdit({ ...edit, after: project });
