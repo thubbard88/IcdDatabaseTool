@@ -3,6 +3,7 @@ import { list } from '../routing';
 import type { Column, Written } from './columns';
 import { isBuiltIn } from './data';
 import { isObserver } from './edit';
+import { inDesign } from './fill';
 import { pathWords } from './pathText';
 import { newTypeAndUnit } from './namePattern';
 import { isDiscrete, isNoPath, pathRows, subjectOf, type GridRow } from './rows';
@@ -13,6 +14,12 @@ import { sameName } from './table';
 /** The paths that an entry in a cell is for: all of them while they have one name, and the first while none has one. */
 function pathsFor(p: Project, rows: GridRow[], column: Column): GridRow[] {
   return rows.length > 1 && column.read(p, rows[0], column.fields[0].key) && sameName(p, rows, column) ? rows : rows.slice(0, 1);
+}
+
+/** The variables that were just written, with the type and unit where they state none. */
+function stated(p: Project, before: Project, { type, unit }: ReturnType<typeof newTypeAndUnit>): Project {
+  const old = new Set(before.mappings);
+  return { ...p, mappings: p.mappings.map((m) => (old.has(m) ? m : { ...m, type: m.type || type, ...(!m.unit && unit ? { unit } : {}) })) };
 }
 
 /**
@@ -29,6 +36,11 @@ export function writeNames(p: Project, rows: GridRow[], column: Column, field: s
     project = made.project;
     if (!fresh) continue;
     const given = newTypeAndUnit(row.signal, row.mapping);
+    if (inDesign(column)) {
+      // In the edit of the name: each further edit of the design has every path worked out once more.
+      if (column.fields.some((f) => f.key === 'type')) project = stated(project, p, given);
+      continue;
+    }
     for (const key of ['type', 'unit'] as const) {
       if (!given[key] || !column.fields.some((f) => f.key === key) || column.read(p, row, key)) continue;
       const next = column.write(project, row, key, given[key]!);
