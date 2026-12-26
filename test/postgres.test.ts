@@ -331,6 +331,31 @@ describe.each(servers)('the tables, on %s', (_name, start) => {
   });
 });
 
+describe.skipIf(!hasReal)('tables that two people make at the same moment', () => {
+  it('are made once, also for one who looked for them before and then had to wait', async () => {
+    const server = await real();
+    const [first, second, holder] = await Promise.all([server.connect(), server.connect(), server.connect()]);
+    try {
+      expect(await tablesReady(second)).toBe(false);
+      // Someone holds the lock until both stand in line, so that the order is known.
+      await holder.query(`begin; select pg_advisory_xact_lock(hashtext('${SCHEMA}'))`);
+      const waiting = async (n: number) => {
+        await vi.waitFor(async () => expect((await server.sql("select 1 from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())")).length).toBe(n), { timeout: 5000 });
+      };
+      const one = setUpTables(first);
+      await waiting(1);
+      const two = setUpTables(second);
+      await waiting(2);
+      await holder.query('commit');
+      await Promise.all([one, two]);
+      expect(await tablesReady(second)).toBe(true);
+    } finally {
+      for (const c of [first, second, holder]) c.close();
+      await server.stop();
+    }
+  }, 60_000);
+});
+
 describe.skipIf(!hasReal)('what only a real server can show', () => {
   let server: Server;
   beforeAll(async () => { server = await withTables(await real()); }, 60_000);
