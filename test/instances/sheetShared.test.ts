@@ -522,7 +522,11 @@ describe('what a file cannot mix up', () => {
     expect(asked.conflicts[0].options.map((o) => o.value)).toContain('beside');
     const got = await planCsv(example, file, { answers: { [asked.conflicts[0].key]: 'beside' } });
     expect(got.faults).toEqual([]);
-    expect(got.project.messages.map((m) => m.id)).toEqual([...example.messages.map((m) => m.id), 'ICD-MSG-7777']);
+    // The file does not say who sends it, so it is added as a definition that a description can take (issue 381).
+    expect(got.unsent.map((m) => m.name)).toEqual(['AirData_Status']);
+    expect(got.project.messages.map((m) => m.id)).toEqual(example.messages.map((m) => m.id));
+    const defined = (p: Project) => keptDesign(p).definitions.filter((x) => x.revisions[0].name === 'AirData_Status').length;
+    expect(defined(got.project)).toBe(defined(example) + 1);
   });
   it('keeps a value set at the only transmission of a message apart from its definition', async () => {
     const d = copy(keptDesign(sample));
