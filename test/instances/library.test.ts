@@ -52,7 +52,8 @@ const customer = (): Project => {
 };
 function taken(p: Project, pack: LibraryPackage): { p: Project; result: Imported } {
   let result!: Imported;
-  const { project } = editRecords(p, (d, newId) => (result = importPackage(d, pack, aroundOf(p), newId)));
+  // As somebody who takes the supplier's figures as what is required, so that the two projects stay alike.
+  const { project } = editRecords(p, (d, newId) => (result = importPackage(d, pack, aroundOf(p), newId, { asRequired: true })));
   return { p: project, result };
 }
 const fits = (p: Project, pack: LibraryPackage) => { const x = taken(p, pack); expect(x.result.rows.filter((r) => !['new', 'same', 'used'].includes(r.state))).toEqual([]); expect(x.result.problems).toEqual([]); return x; };
@@ -132,6 +133,34 @@ describe('one supplier interface in two projects', () => {
     expect(recordProblems(design(two.p))).toEqual([]);
     // And the next version of each finds its own.
     expect(states(fits(two.p, read(packed(s.d3, s.r3).text)).result)).toMatchObject({ new: 3 });
+  });
+});
+
+describe('what a package states of rates and resolutions', () => {
+  const s = supplier();
+  const pack = read(packed(s.d, s.interface).text);
+  const without = (p: Project) => { let result!: Imported; const { project } = editRecords(p, (d, newId) => (result = importPackage(d, pack, aroundOf(p), newId))); return { p: project, result }; };
+  const stated = pack.content.signals.filter((x) => x.rateHz !== undefined);
+
+  it('is not taken as required unless somebody says so, and the frames and where they are from are kept', () => {
+    expect(stated.length).toBeGreaterThan(0);
+    const { p, result } = without(customer());
+    expect(result.problems).toEqual([]);
+    expect(design(p).signals.filter((x) => x.rateHz !== undefined || x.resolution !== undefined)).toEqual([]);
+    expect(result.rows.find((r) => r.kind === 'Signal' && r.id === stated[0].id)!.text).toContain('Not taken as required by the aircraft.');
+    const revision = design(p).definitions[0].revisions[0];
+    expect(revision.origin).toMatchObject({ supplier: 'Example Avionics', source: 'ICD-500 rev C', hash: pack.hash });
+    expect(revision.encodings[0].frames[0].rateHz).toBe(pack.content.definitions[0].revisions[0].encodings[0].frames[0].rateHz);
+    expect(states(without(p).result)).toEqual({ same: result.rows.length });
+  });
+
+  it('never takes the place of what the project requires', () => {
+    const { p } = without(customer());
+    const asked = made(p, (d) => ({ design: { ...d, signals: d.signals.map((x) => ({ ...x, rateHz: 1 })) }, problems: [], notes: [] }));
+    const again = without(asked);
+    expect(again.result.problems).toEqual([]);
+    expect(design(again.p).signals.map((x) => x.rateHz)).toEqual(design(asked).signals.map(() => 1));
+    expect(again.result.rows.find((r) => r.id === stated[0].id)!.text).toContain('The project keeps what it requires: a rate of 1 Hz');
   });
 });
 
