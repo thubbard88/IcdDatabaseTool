@@ -1,7 +1,7 @@
 import { allRevisions, revisionSum } from './edit';
 import { list } from '../routing';
 import { arrivesAt, permits, sentOn, wrongPortText } from './inputPorts';
-import { differsText } from '../expected/compare';
+import { differsText, isMismatch } from '../expected/compare';
 import { lookupOf, verdictOn } from '../expected/source';
 import type { DefinitionContent, InstalledDevice, InstalledPort, InstanceDesign, InterfaceInput, PublishedMessage, Subscription } from './types';
 import { notAccepted, notPermitted, setHere } from './values';
@@ -124,7 +124,8 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
 
   const look = lookupOf(d);
   // One cause is one finding, however many read the message.
-  const astray = new Map<string, { s: Subscription; input: InterfaceInput; m: PublishedMessage; lost: boolean; words: string }[]>();
+  const astray = new Map<string, { s: Subscription; input: InterfaceInput; m: PublishedMessage; lost: boolean; known: boolean; words: string }[]>();
+  const comes = (what: string, known: boolean, who: string) => (known ? `${what} does not come as ${who}` : `It is not known whether ${what} comes as ${who}`);
   /** What a source sends, against what the input expects: by the revision it names, or field by field. */
   function expected(s: Subscription, device: InstalledDevice, input: InterfaceInput, m: PublishedMessage, at: More): void {
     const v = verdictOn(d, input, device, m.id, look);
@@ -135,10 +136,11 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     const own = input.configurable?.includes('address') ? device.strapped?.find((x) => x.input === input.id)?.address : undefined;
     // Under another ID it never gets there. Any other difference comes, and is read wrongly or late.
     const lost = wrong.some((x) => x.compared.rows.some((y) => LOST.has(y.field) && !y.same));
-    if (words && own) say(lost ? 'Error' : 'Warning', 'input', s.id, `${s.id}/wire`, `${labelOf(m)} does not come as ${nameOf(s.device)} expects it at ${input.name}, which is strapped to ${own}. ${words}`, more);
+    const known = wrong.some((x) => x.compared.rows.some(isMismatch));
+    if (words && own) say(lost ? 'Error' : 'Warning', 'input', s.id, `${s.id}/wire`, `${comes(labelOf(m), known, `${nameOf(s.device)} expects`)} it at ${input.name}, which is strapped to ${own}. ${words}`, more);
     else if (words) {
       const about = `${m.id}/${wrong.map((x) => x.realization).join('+')}/wire`;
-      astray.set(about, [...(astray.get(about) ?? []), { s, input, m, lost, words }]);
+      astray.set(about, [...(astray.get(about) ?? []), { s, input, m, lost, known, words }]);
     }
     if (v.paths.some((x) => x.open)) say('Information', 'input', s.id, `${s.id}/strap`, own ? `The message has several frames, so the ID that ${nameOf(s.device)} is strapped to for ${input.name} is not checked.` : `The ID that ${nameOf(s.device)} is strapped to for ${input.name} is not stated, so the ID of its source is not checked.`, at);
   }
@@ -181,7 +183,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     const [{ s, input, m, words }] = all;
     const who = all.length === 1 ? `${nameOf(s.device)} expects it at ${input.name}` : `${list([...new Set(all.map((x) => nameOf(x.s.device)))])} expect it`;
     const devices = [...new Set(all.map((x) => x.s.device))];
-    say(all.some((x) => x.lost) ? 'Error' : 'Warning', 'input', s.id, about, `${labelOf(m)} does not come as ${who}. ${words}`, { devices, message: m.id, wire: input.id, evidence: [words, ...devices].join(' ') });
+    say(all.some((x) => x.lost) ? 'Error' : 'Warning', 'input', s.id, about, `${comes(labelOf(m), all.some((x) => x.known), who)}. ${words}`, { devices, message: m.id, wire: input.id, evidence: [words, ...devices].join(' ') });
   }
 
   // An LRU with an interface says which revisions it reads. Any other cannot, so somebody has to look.

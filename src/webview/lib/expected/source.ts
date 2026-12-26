@@ -101,7 +101,7 @@ function comparedWith(d: WireDesign, input: InterfaceInput, unit: Unit | undefin
     const made = only === undefined ? protocolOf(d, e) : bus.protocol;
     if (made !== undefined && made !== bus.protocol) return [];
     const { frames, open } = framesFor(input, unit, bus, e.frames);
-    const whole = compareOnWire(sent, frames, { bus, signals: d.signals, exactRate: only === undefined && look.siblings(own.id, expected.id) });
+    const whole = compareOnWire(sent, frames, { bus, signals: d.signals, oneRecord: only !== undefined, exactRate: only === undefined && look.siblings(own.id, expected.id) });
     // Nobody has said which ID this unit has, so none is wrong.
     const rows = open ? whole.rows.filter((x) => x.field !== 'address') : whole.rows;
     return rows.length ? [{ bus, expected, open, compared: { rows, equal: rows.every((x) => x.same) && (only !== undefined || isWhole(d, expected, frames)) } }] : [];

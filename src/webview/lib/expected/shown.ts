@@ -3,8 +3,8 @@ import type { InterfaceInput } from '../instances/types';
 import { deviceById } from '../lookup';
 import type { ScreenId } from '../checks';
 import type { Target } from '../router';
-import type { WireRow } from './compare';
-import { verdictIn, type Verdict } from './source';
+import { isMismatch, type WireRow } from './compare';
+import { verdictIn, type PathCompared, type Verdict } from './source';
 
 /** What is sent held against what an input expects, for a screen: every field, and where each side is changed. */
 export interface Wire {
@@ -26,8 +26,9 @@ const alike = (v: Verdict) => v.paths.flatMap((x) => x.compared.rows).filter((x)
 
 function wireOf(p: Project, input: InterfaceInput, messageId: string, v: Verdict, asked?: string): Wire | undefined {
   const own = asked === undefined ? undefined : v.paths.find((x) => x.realization === asked);
-  // Of a message, the path that differs most. Of one path itself, unless it is another one that is not accepted.
-  const path = asked !== undefined && (v.accepted || own?.compared.equal === false) ? own : [...v.paths].sort((a, b) => b.compared.rows.filter((x) => !x.same).length - a.compared.rows.filter((x) => !x.same).length)[0];
+  const count = (x: PathCompared, is: (r: WireRow) => boolean) => x.compared.rows.filter(is).length;
+  // Of a message, the path that differs most, and what is known to differ before what is only unknown. Of one path itself, unless it is another one that is not accepted.
+  const path = asked !== undefined && (v.accepted || own?.compared.equal === false) ? own : [...v.paths].sort((a, b) => count(b, isMismatch) - count(a, isMismatch) || count(b, (x) => !x.same) - count(a, (x) => !x.same))[0];
   const owner = path && p.records?.definitions.find((d) => d.revisions.some((r) => r.id === path.expected.id));
   if (!path || !owner) return undefined;
   return {
@@ -48,3 +49,8 @@ export function wireAt(p: Project, device: string, messageId: string, input?: st
 }
 /** Whether a field differs, so that somebody has to look. */
 export const differs = (w: Wire | undefined): w is Wire => !!w && w.rows.some((x) => !x.same);
+/** "it differs from what Air data L expects on CAN-A." Where nothing is known to differ, that is not said. */
+export const differsFrom = (w: Wire): string => {
+  const what = `what ${w.input.name} expects${w.on ? ` on ${w.on}` : ''}`;
+  return w.rows.some(isMismatch) ? `it differs from ${what}.` : `it cannot be compared with all of ${what}.`;
+};

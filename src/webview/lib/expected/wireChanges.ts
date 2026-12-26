@@ -16,7 +16,7 @@ const UNSTATED: ReadonlySet<WireField> = new Set(['address', 'sdi', 'ssm', 'leng
 /** One field after the other, as a receiver of the frames would notice it. */
 function changed(name: string, before: Frame[], after: Frame[], bus: Bus, signals: InstanceDesign['signals']): WireChange[] {
   if (!isCompared(bus)) return [];
-  const at = { bus, signals, exactRate: true };
+  const at = { bus, signals, exactRate: true, oneRecord: true };
   const text = (r: WireRow) => `${name}${r.about ? ` · ${r.about}` : ''} · ${r.label}`;
   const status = (r: WireRow) => r.field === 'ssm' && r.sent !== r.expected;
   const gone = compareOnWire(after, before, at).rows.filter((r) => !r.same || status(r)).map((r) => ({ what: text(r), before: r.sent === 'not sent' ? 'sent' : r.expected, after: r.sent }));
