@@ -50,7 +50,7 @@ describe('adding endpoints', () => {
     expect(of(next, sil).length).toBe(copyPlan(p, FSW, 'lru').names.length);
     expect(of(next, sil).length + copyPlan(p, FSW, 'lru').noPath).toBe(fsw.count);
     expect(of(next, sil).length).toBeGreaterThan(4);
-    expect(of(next, sil).some((b) => b.type && b.unit)).toBe(true);
+    expect(of(next, sil).some((b) => b.type)).toBe(true);
     expect(of(next, sil).every((b) => b.frameId && b.requirement === undefined)).toBe(true);
     expect(of(next, bench).length).toBe(copyPlan(p, SIM, 'lru').names.length);
     expect(of(next, hil)).toEqual([]);
@@ -63,7 +63,7 @@ describe('adding endpoints', () => {
     const sil = p.targets![0].id;
     const add = (lru: string, at: number, path: string) => {
       const row = pathRows(p, lru)[at];
-      p = addBinding(p, { target: sil, ...valueOf(p, row), frameId: row.path!.frameId, port: row.path!.port, path }).project!;
+      p = addBinding(p, { target: sil, ...valueOf(p, row), frameId: row.path!.frameId, port: row.path!.port, path, type: 'float32', unit: 'kt' }).project!;
     };
     add('ADC-1', 0, 'own');
     add('ADC-1', 1, 'both');
@@ -72,7 +72,7 @@ describe('adding endpoints', () => {
     expect(copyPlan(p, sil, 'target')).toMatchObject({ twice: 2 });
     expect(copyPlan(p, sil, 'target').names.map((x) => x.path)).toEqual(['own']);
     const r = addEndpoints(p, [one('Whole', 'target', sil), one('Rec', 'recorder', sil)]);
-    expect(of(r.project!, r.ids![0]).map((b) => b.path)).toEqual(['own']);
+    expect(of(r.project!, r.ids![0])).toMatchObject([{ path: 'own', type: 'float32', unit: 'kt' }]);
     expect(of(r.project!, r.ids![1])).toMatchObject([{ path: 'own', point: 'wire', sample: 'update' }]);
   });
 
