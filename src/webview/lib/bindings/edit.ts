@@ -39,7 +39,7 @@ export const isObserver = (p: Project, target: string): boolean => allTargets(p)
 
 function bindingProblem(p: Project, b: SignalBinding): string | undefined {
   const target = allTargets(p).find((t) => t.id === b.target);
-  if (!target) return gone('target');
+  if (!target) return gone('endpoint');
   const not = b.discreteId === undefined ? undefined : noDiscretes(target.id);
   if (not) return not;
   if (isBuiltIn(target.id)) return `The names of ${target.name} are part of the design, and are edited there.`;
@@ -72,6 +72,32 @@ export function addBinding(p: Project, fields: Omit<SignalBinding, 'id'>, number
   const next: SignalBinding = without({ ...fields, id: take('ICD-BND-', p.signalBindings ?? [], numbers) });
   const refused = bindingProblem(p, next) ?? (isObserver(p, next.target) ? namesProblem(p.signalBindings ?? [], next) : undefined);
   return refused ? { refused } : put(p, 'signalBindings', next.id, next);
+}
+
+/**
+ * Many at once, as when a new endpoint starts with the names of another. The list is sorted once, so that thousands stay
+ * fast. One that breaks a rule is left out.
+ */
+export function addBindings(p: Project, list: Omit<SignalBinding, 'id'>[], numbers: Numbers = NUMBERS): Many {
+  if (p.integrationNewer !== undefined) return { project: p, done: 0, refused: NEWER };
+  const all = [...(p.signalBindings ?? [])];
+  const used = new Set(all.map((x) => x.id));
+  const targets = new Map(allTargets(p).map((t) => [t.id, t]));
+  /** The names each recorder has, each of which is one channel. */
+  const channels = new Set(all.flatMap((b) => (targets.get(b.target)?.kind === 'observer' ? [b.path, ...(b.alternates ?? [])].map((n) => JSON.stringify([b.target, n])) : [])));
+  let done = 0;
+  let refused: string | undefined;
+  for (const fields of list) {
+    const next: SignalBinding = without({ ...fields, id: numbers.take('ICD-BND-', used) });
+    const channel = targets.get(next.target)?.kind === 'observer' ? JSON.stringify([next.target, next.path]) : undefined;
+    const why = bindingProblem(p, next) ?? (channel && channels.has(channel) ? `Another binding of this recorder uses the name ${next.path}.` : undefined);
+    if (why) { refused = why; continue; }
+    used.add(next.id);
+    if (channel) channels.add(channel);
+    all.push(next);
+    done += 1;
+  }
+  return { project: done ? tidied({ ...p, signalBindings: all }) : p, done, ...(refused ? { refused } : {}) };
 }
 
 /** Also moves a binding to another value: it keeps its ID. */
@@ -197,9 +223,9 @@ function targetProblem(p: Project, t: Target): string | undefined {
   if (!t.name?.trim()) return 'Give a name.';
   if (!/^\w+$/.test(t.key ?? '')) return 'A key is letters, digits and _.';
   const others = allTargets(p).filter((x) => x.id !== t.id);
-  if (others.some((x) => x.key!.toLowerCase() === t.key!.toLowerCase())) return `Another target has the key ${t.key}.`;
-  if (others.some((x) => x.name === t.name)) return `Another target is called ${t.name}.`;
-  if (t.kind === 'observer' && t.names !== 'target') return 'A target that records is one program, so a name is used once in it.';
+  if (others.some((x) => x.key!.toLowerCase() === t.key!.toLowerCase())) return `Another endpoint has the key ${t.key}.`;
+  if (others.some((x) => x.name === t.name)) return `Another endpoint is called ${t.name}.`;
+  if (t.kind === 'observer' && t.names !== 'target') return 'An endpoint that records is one program, so a name is used once in it.';
   return undefined;
 }
 
@@ -215,7 +241,7 @@ export function addTarget(p: Project, fields: Omit<Target, 'id' | 'place'> & { p
 export function changeTarget(p: Project, id: string, patch: Partial<Omit<Target, 'id' | 'kind'>>): Edited {
   if (p.integrationNewer !== undefined) return { refused: NEWER };
   const had = allTargets(p).find((t) => t.id === id);
-  if (!had) return { refused: gone('target') };
+  if (!had) return { refused: gone('endpoint') };
   const builtIn = BUILT_IN_TARGETS.find((t) => t.id === id);
   if (builtIn && Object.keys(patch).some((k) => !['name', 'key', 'place'].includes(k))) return { refused: `Of ${had.name} only the name, the key and the place can be changed.` };
   const next: Target = without({ ...had, ...patch, id });
@@ -231,9 +257,9 @@ export function changeTarget(p: Project, id: string, patch: Partial<Omit<Target,
 /** Only one that nothing is entered for. One that is in use is retired, which keeps what it holds. */
 export function removeTarget(p: Project, id: string): Edited {
   if (p.integrationNewer !== undefined) return { refused: NEWER };
-  if (isBuiltIn(id)) return { refused: 'A target that is built in cannot be removed.' };
+  if (isBuiltIn(id)) return { refused: 'An endpoint that is built in cannot be removed.' };
   const had = p.targets?.find((t) => t.id === id);
-  if (!had) return { refused: gone('target') };
+  if (!had) return { refused: gone('endpoint') };
   const bound = p.signalBindings?.filter((b) => b.target === id).length ?? 0;
   if (bound) return { refused: `${had.name} has ${bound === 1 ? 'a signal binding' : `${bound} signal bindings`}. Retire it, which keeps them, or remove them first.` };
   const used = p.configurations?.find((c) => c.default === id || Object.values(c.lrus).includes(id) || c.observers?.includes(id));
