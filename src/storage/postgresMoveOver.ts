@@ -1,4 +1,4 @@
-import { BEGIN, ENCODING, LOOK_AT_MEMBERS, LOOK_AT_OWNERS, protectionForms, PROTECTION_FORMAT } from './postgresProtection';
+import { BEGIN, ENCODING, LOOK_AT_MEMBERS, LOOK_AT_OWNERS, protectionForms, PROTECTION_FORMAT, protectionSteps } from './postgresProtection';
 
 /** Makes a project of a database governed: what an administrator reads, and then runs with psql or any other tool for PostgreSQL. */
 
@@ -62,6 +62,7 @@ do $icd_look$
 declare
   held integer;
 begin
+  if (select format from icd_governed.meta) < ${PROTECTION_FORMAT} then raise exception 'The protection in this database is of an older form. Bring it up to date first, with the script of: icd-workbench govern update. Nothing was changed.'; end if;
   if (select format from icd_governed.meta) <> ${PROTECTION_FORMAT} then raise exception 'The protection in this database is of another form than this script knows. Use the version of ICD Workbench that fits it. Nothing was changed.'; end if;
   if (select shape <> icd_governed.shape() from icd_governed.meta) then raise exception 'The protection in this database is not as it was set up. Look at what was changed, and then run: select icd_governed.protect(); Nothing was changed.'; end if;
   select format into held from icd_workbench.projects where name = current_setting('icd_move.project');
@@ -84,4 +85,42 @@ from icd_workbench.projects p join icd_governed.projects g on g.project_id = p.i
 where p.name = ${text(m.project)};
 
 ${m.check ? '-- Only tried.\nrollback;' : 'commit;'}
+`;
+
+/** What brings the protection of a database up to date, for the projects that are governed in it already. Changes no record, right or rule. */
+export const protectionUpdateScript = (check = false): string => `${ENCODING}
+-- Brings the protection of governed projects in this database to form ${PROTECTION_FORMAT}.
+-- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
+-- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.
+-- It changes no record, right, rule or approval. Each governed project gets an event that says that the protection was set up again.
+-- Afterwards versions of ICD Workbench that know only the form before no longer open the governed projects of this database.${check ? '\n-- THIS ONE ONLY TRIES IT: at the end it takes everything back.' : ''}
+
+${BEGIN}
+
+do $icd_look$
+declare
+  bad text;
+begin
+  if to_regnamespace('icd_governed') is null then raise exception 'This database has no protection, so there is nothing to bring up to date. Nothing was changed.'; end if;
+  ${LOOK_AT_MEMBERS}
+  ${LOOK_AT_OWNERS}
+end $icd_look$;
+do $icd_look$
+begin
+  if (select format from icd_governed.meta) = ${PROTECTION_FORMAT} then raise exception 'The protection in this database is up to date already. Nothing was changed.'; end if;
+  if (select format from icd_governed.meta) > ${PROTECTION_FORMAT} then raise exception 'The protection in this database is of a newer form than this script knows. Nothing was changed.'; end if;
+  if (select shape <> icd_governed.shape() from icd_governed.meta) then raise exception 'The protection in this database is not as it was set up. Look at what was changed, and then run: select icd_governed.protect(); Nothing was changed.'; end if;
+end $icd_look$;
+
+${protectionSteps().map(({ from, sql }) => `do $icd_put$
+begin
+  if (select format from icd_governed.meta) = ${from} then execute $icd_protection$
+${sql}
+$icd_protection$;
+  end if;
+end $icd_put$;`).join('\n')}
+
+select format as protection, (select count(*) from icd_governed.projects) as governed_projects from icd_governed.meta;
+
+${check ? '-- Only tried.\nrollback;' : 'commit;'}
 `;

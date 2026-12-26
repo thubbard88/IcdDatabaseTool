@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import { moveOverScript, type MoveOver } from '../storage/postgresMoveOver';
+import { moveOverScript, protectionUpdateScript, type MoveOver } from '../storage/postgresMoveOver';
 import { reasonProblem, rolesProblem, selfApprovalText } from '../webview/lib/governed';
 import { list } from '../webview/lib/routing';
 import { sha256 } from '../webview/lib/sha256';
@@ -38,6 +38,31 @@ export async function govern(asked: MoveOver, out: Output, file: string): Promis
         ]),
       ]),
       '', 'A governed project is protected against changes by users, not against the administrator of the database.',
+    ],
+    counts: {}, fault: false,
+  };
+}
+
+/** `govern update`: writes what an administrator runs to bring the protection of a database up to date. */
+export async function governUpdate(check: boolean, out: Output, file: string): Promise<Result> {
+  const bytes = new TextEncoder().encode(protectionUpdateScript(check));
+  const state = await out.put(basename(file), bytes);
+  const made = { key: 'script', path: basename(file), state, sha256: sha256(bytes), bytes: bytes.length, reason: null };
+  return {
+    data: { check, files: [made] },
+    text: [
+      ...section('Files', [`${made.path}: ${state}, sha256 ${made.sha256}`]),
+      ...section('What it does', [
+        'Brings the protection of governed projects in a database up to date, so that they can hold flight software variables of discretes.',
+        'It changes no record, right, rule or approval.',
+        'Afterwards older versions of ICD Workbench no longer open the governed projects of this database. Everybody who works on them has to update.',
+        ...(check ? ['This one only tries it, and takes everything back at the end. Make it again without --check to do it.'] : []),
+      ]),
+      ...section('What to do now', [
+        '1. Read the file. Nothing has been changed yet.',
+        '2. Back up the database, and ask everybody to save.',
+        `3. Run it as an administrator of the database: psql -X -v ON_ERROR_STOP=1 -d <database> -f ${file}`,
+      ]),
     ],
     counts: {}, fault: false,
   };

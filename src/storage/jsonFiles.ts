@@ -3,7 +3,7 @@ import { assertStorable, isOptional, isShared, PROJECT_KEYS, ProjectFileError, r
 import { INTEGRATION } from './integrationFiles';
 import { doubledKey, unmerged } from './jsonText';
 import { likeStored } from './keyOrder';
-import { allPlaces, CHANGES_FILE, isFile, isFolder, isRecords, LAYOUT, layoutOf, prefixOf, PROJECT_FILE, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
+import { allPlaces, CHANGES_FILE, formatFor, isFile, isFolder, isRecords, LAYOUT, layoutOf, prefixOf, PROJECT_FILE, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
 import { designOf } from './migrate';
 import { INTEGRATION_KEYS } from '../model/integration';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
@@ -44,6 +44,7 @@ export const FILES: Record<string, string[]> = Object.fromEntries(LAYOUT.places.
  * 3: a file for each commit and each release, and the committed design split like the working files. The records are as in 2.
  * 4: what a message is stands once, in a definition, and each LRU that sends it has an instance. A file for each of these records and for each device.
  * 5: a file of flight software variables for each LRU, and a variable can state a unit of its own, its physical path, or that it has none. A version that does not know the unit would take the variable to be in the ICD unit, and one that does not know paths would take two variables for one.
+ * 6: a flight software variable can be one of a discrete, with `discreteId` in place of the signal. Earlier versions need a signal in each and would not open the folder, without saying why. The files are those of 5, and a folder without such a variable stays in 5 (`formatFor`).
  */
 export const FORMAT = LAYOUT.format;
 const FORMAT_KEY = 'formatVersion';
@@ -140,8 +141,16 @@ export function toFiles(given: StoredProject | Project, layout: Layout = LAYOUT,
     }
   }
   const main = layout.places.filter(isFile).find((p) => p.file === PROJECT_FILE)!;
-  out[PROJECT_FILE] = write({ [FORMAT_KEY]: layout.format, ...pick(project, main.keys), ...index });
+  out[PROJECT_FILE] = write({ [FORMAT_KEY]: formatFor(project, layout, storedFormat(stored, layout)), ...pick(project, main.keys), ...index });
   return out;
+}
+/** The number in the project.json of these files, 0 without one. What cannot be read is told by whoever reads it. */
+function storedFormat(stored: FileSet, layout: Layout): number {
+  try {
+    return (stored[PROJECT_FILE] !== undefined && checkFileFormat(PROJECT_FILE, stored[PROJECT_FILE], layout.format)) || 0;
+  } catch {
+    return 0;
+  }
 }
 const pick = (from: Obj, keys: readonly string[]): Obj => Object.fromEntries(keys.map((k) => [k, from[k]]));
 
@@ -173,6 +182,8 @@ export function checkFileFormat(name: string, text: string, newest = FORMAT): nu
   checkFormat(value[FORMAT_KEY], undefined, newest);
   return value[FORMAT_KEY] as number;
 }
+/** The number that these files say. */
+export const formatOf = (files: FileSet): number | undefined => (files[PROJECT_FILE] === undefined ? undefined : checkFileFormat(PROJECT_FILE, files[PROJECT_FILE], Infinity));
 /** The form a folder is in. One without project.json is read as the newest, which then says what is missing. */
 function layoutFor(files: FileSet, newest: Layout): Layout {
   const text = files[PROJECT_FILE];
@@ -466,10 +477,14 @@ export const fromFiles = (files: FileSet, newest: Layout = LAYOUT): StoredProjec
 
 export const sameFiles = (a: FileSet, b: FileSet) => a === b || (Object.keys(a).every((name) => a[name] === b[name]) && Object.keys(b).every((name) => a[name] !== undefined || b[name] === undefined));
 
-/** What the next save does to a folder in this form, beside storing the project. Nothing when it is in the newest. */
-export function conversionOf(projectText: string, layout: Layout = LAYOUT): string | undefined {
+/** What the save of this project does to a folder in this form, beside storing the project. Nothing when it stays in its form. */
+export function conversionOf(projectText: string, layout: Layout = LAYOUT, project: object = {}): string | undefined {
   const from = checkFileFormat(PROJECT_FILE, projectText, layout.format)!;
-  if (from >= layout.format) return undefined;
+  const to = formatFor(project, layout, from);
+  if (from >= to) return undefined;
+  if (from === layout.before?.format) {
+    return `This project now holds a flight software variable of a discrete. The folder is in format ${from}, which has no place for one, and this save brings it to format ${to}. Nothing in the project is lost or changed by it.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update.`;
+  }
   const manyFiles = from < 4;
-  return `The folder is in format ${from}, from an earlier version of ICD Workbench, and this save brings it to format ${layout.format}. Nothing in the project is lost or changed by it. ${manyFiles ? 'Each commit, release, LRU and message then has a file of its own, so that the work of two people merges in Git. What a message is, and the LRU that publishes it, are kept apart. ' : ''}The flight software variables of each LRU ${manyFiles ? '' : 'then '}have a file of their own, so that two people can add variables to different LRUs and merge in Git, and a variable can state its unit.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update. If there are Git branches still to be merged, merge them first, then save.${manyFiles ? ' This one save takes longer than others: some seconds with 200 messages, and about a minute or more for a very large project.' : ''}`;
+  return `The folder is in format ${from}, from an earlier version of ICD Workbench, and this save brings it to format ${to}. Nothing in the project is lost or changed by it. ${manyFiles ? 'Each commit, release, LRU and message then has a file of its own, so that the work of two people merges in Git. What a message is, and the LRU that publishes it, are kept apart. ' : ''}The flight software variables of each LRU ${manyFiles ? '' : 'then '}have a file of their own, so that two people can add variables to different LRUs and merge in Git, and a variable can state its unit.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update. If there are Git branches still to be merged, merge them first, then save.${manyFiles ? ' This one save takes longer than others: some seconds with 200 messages, and about a minute or more for a very large project.' : ''}`;
 }

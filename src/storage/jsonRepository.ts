@@ -4,7 +4,7 @@ import { constants, readFileSync, readlinkSync, stat } from 'node:fs';
 import { hostname, networkInterfaces } from 'node:os';
 import * as path from 'node:path';
 import type { StoredProject } from './storedProject';
-import { checkFileFormat, checkFormat, conversionOf, early, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Early, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
+import { checkFileFormat, checkFormat, conversionOf, early, formatOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Early, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
 import { isIntegrationFile } from './integrationFiles';
 import { askOfMany, MANY, type Entry, type Look } from './manyFiles';
@@ -597,9 +597,9 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     }
   }
 
-  async conversion(): Promise<string | undefined> {
+  async conversion(project?: StoredProject): Promise<string | undefined> {
     const text = await this.text(PROJECT_FILE);
-    return text === undefined ? undefined : conversionOf(text, this.layout);
+    return text === undefined ? undefined : conversionOf(text, this.layout, project);
   }
 
   /** Saves run one after another, in the order they were asked for. */
@@ -640,7 +640,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       const lost = disk && fixedProblem(disk, target, this.layout);
       if (lost) throw new Error(lost);
       const changed = [...new Set([...Object.keys(target), ...Object.keys(disk ?? {})])].filter((name) => disk?.[name] !== target[name]);
-      const format = changed.some(isIntegrationFile) ? Math.max(this.layout.format, JOURNAL_OF_INTEGRATION) : this.layout.format;
+      const own = formatOf(target) ?? this.layout.format;
+      const format = changed.some(isIntegrationFile) ? Math.max(own, JOURNAL_OF_INTEGRATION) : own;
       const journal: Journal = { format, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] ?? null }])) };
       await replaceFile(this.at(JOURNAL), JSON.stringify(journal));
       let writing = 'The folder';

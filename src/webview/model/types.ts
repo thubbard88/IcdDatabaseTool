@@ -483,8 +483,10 @@ export interface Realization {
   unassignedLayout?: Layout;
 }
 
+/** A flight software variable: of a signal, or with `discreteId` of a discrete. lib/discreteVariables.ts tells the two apart. */
 export interface SoftwareMapping {
   device: string;
+  /** Absent beside a `discreteId`, as `type` and `requirement` are. */
   signalId: string;
   variable: string;
   type: string;
@@ -501,6 +503,11 @@ export interface SoftwareMapping {
   port?: string;
   /** In place of `frameId`: it belongs to no path until a person gives it one. */
   unassigned?: true;
+  /**
+   * Discrete.id, in place of the signal and its path: what the software calls a discrete that the LRU sets or reads. It is
+   * true or false, so nothing but `variable` and `simulation` stands beside it.
+   */
+  discreteId?: string;
 }
 
 export interface Discrete {

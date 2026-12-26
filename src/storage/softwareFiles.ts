@@ -22,7 +22,7 @@ const OWN = /^software\/(?:ICD(?:[-.][A-Z0-9]+)+|x-[0-9a-f]{24})\.json$/;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 type Mapping = Obj & { device: string };
 
-const ORDER = ['device', 'signalId', 'subscriptionId', 'frameId', 'port', 'unassigned', 'variable', 'type', 'unit', 'requirement', 'simulation'];
+const ORDER = ['device', 'signalId', 'discreteId', 'subscriptionId', 'frameId', 'port', 'unassigned', 'variable', 'type', 'unit', 'requirement', 'simulation'];
 const at = (k: string) => (ORDER.indexOf(k) + 1) || ORDER.length + 1;
 const inOrder = (x: Obj): Obj => Object.fromEntries(Object.entries(x).sort(([a], [b]) => at(a) - at(b) || (a < b ? -1 : 1)));
 
@@ -30,7 +30,7 @@ const inOrder = (x: Obj): Obj => Object.fromEntries(Object.entries(x).sort(([a],
 const fileText = ({ mappings, ...more }: Obj): string =>
   `{ "mappings": [\n${(mappings as unknown[]).map(oneLine).join(',\n')}\n]${Object.entries(more).map(([k, v]) => `, ${JSON.stringify(k)}: ${oneLine(v)}`).join('')} }\n`;
 
-const idOf = (m: Obj) => JSON.stringify([m.device, m.signalId, m.subscriptionId ?? '', ...(m.frameId === undefined ? [] : [m.frameId, ...(m.port === undefined ? [] : [m.port])])]);
+const idOf = (m: Obj) => JSON.stringify([m.device, m.signalId ?? m.discreteId, m.subscriptionId ?? '', ...(m.frameId === undefined ? [] : [m.frameId, ...(m.port === undefined ? [] : [m.port])])]);
 
 /** Tells the variables apart. Only damaged data, or a Git merge, has two for one value: the later one gets a number, so that both are kept. */
 function named(): (m: Obj) => string {

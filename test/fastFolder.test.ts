@@ -71,10 +71,10 @@ describe('what is known of the files as last seen', () => {
   });
 });
 
-it.each([5, 4, 3, 2])('a file is told to be the workbench\'s own as each place of format %i says it', (format) => {
+it.each([6, 5, 4, 3, 2])('a file is told to be the workbench\'s own as each place of format %i says it', (format) => {
   const names = ['software/ICD-DEV-0004.json', 'removed/0123456789abcdef01234567.json', 'committed/removed/0123456789abcdef01234567.json', 'committed/software/ICD-DEV-0004.json', 'committed/devices/ICD-DEV-0004.json', 'software/0123456789abcdef01234567.json',
     'history/earlier.json', 'committed/history/earlier.json', 'baselines/a-0123456789ab.json', 'integration/integration.json', 'committed/integration/integration.json', 'x.json', 'changes.json', 'software.json', ...Object.keys(toFiles(old))];
-  const layout = format === 5 ? LAYOUT : layoutOf(format);
+  const layout = format === 6 ? LAYOUT : layoutOf(format);
   for (const name of names) {
     const own = allPlaces(layout).some((p) => (isFile(p) ? p.file === name : isFolder(p) ? name.startsWith(`${p.folder}/`) && p.owns(name.slice(p.folder.length + 1)) : isRecords(p) && name.startsWith(prefixOf(p)) && p.owns(name.slice(prefixOf(p).length))));
     expect([name, isOwn(name, layout)]).toEqual([name, own]);

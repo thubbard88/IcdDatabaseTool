@@ -88,6 +88,64 @@ const REFUSALS = 60;
 /** What a refusal is called within the functions. */
 const REFUSED = 'ICD01';
 
+/** Functions that a later form makes anew, with what differs. */
+type Verb = 'create' | 'create or replace';
+const SHAPE_DATA = (verb: Verb) => String.raw`${verb} function icd_governed.shapes() returns jsonb language sql immutable set search_path = pg_catalog, pg_temp as $$ select $shapes$
+${SHAPES}
+$shapes$::jsonb $$;`;
+const SAVED = (verb: Verb, forms: string) => String.raw`${verb} function icd_governed.saved() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  if exists (select from icd_governed.projects g where g.project_id = old.id) then
+    if new.id <> old.id or new.name <> old.name then raise exception 'A governed project keeps its name.' using errcode = '42501'; end if;
+    if new.format not in (${forms}) or new.format < old.format then raise exception 'A governed project stays one, and its form does not go back.' using errcode = '42501'; end if;
+    new.saved_by := session_user;
+    new.saved_at := now();
+  end if;
+  return new;
+end $$;`;
+const GOVERN = (verb: Verb, forms: string) => String.raw`${verb} function icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, reason text) returns void
+language plpgsql set search_path = pg_catalog, pg_temp as $$
+declare
+  content json;
+  a pg_catalog.pg_roles;
+  bad text;
+begin
+  -- With an older view of the data than the lock gives, somebody's last change would be missing in what is sealed.
+  if current_setting('transaction_isolation') <> 'read committed' then raise exception 'Run this in a transaction with the isolation level "read committed".'; end if;
+  perform from icd_workbench.projects where id = p for update;
+  if not found then raise exception 'There is no such project.'; end if;
+  select value into content from icd_workbench.project_parts where project_id = p and name = 'committed';
+  if not icd_governed.is_design(content) or not exists (select from icd_workbench.projects where id = p and format in (${forms}))
+    or not exists (select from icd_workbench.project_parts where project_id = p and name = 'oldNames')
+    or exists (select from jsonb_array_elements_text(icd_governed.shapes() -> 'needed') k where not exists (select from icd_workbench.project_parts where project_id = p and name = k)) then
+    raise exception 'This project is of an older form, or was not stored by this version. Open it in ICD Workbench and save it first.';
+  end if;
+  -- Of a record that cannot be read nobody could open the project, and nobody could take it out any more.
+  bad := icd_governed.unreadable(p);
+  if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
+  if not icd_governed.are_roles(roles) or allow_self is null or icd_governed.blank(reason) then raise exception 'Name at least one approval, say whether people may approve their own work, and give a reason.'; end if;
+  select * into a from pg_catalog.pg_roles r where r.rolname = manager;
+  if a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid) then raise exception 'The account % cannot be the project manager: it does not exist, cannot sign in, or is above the rules.', manager; end if;
+  -- The parts that say where the records are. One that is not there yet would leave the records unread.
+  insert into icd_workbench.project_parts (project_id, name, kind) select p, x, 'list' from unnest('{history,baselines,dispositions,approvalRecords}'::text[]) x on conflict (project_id, name) do nothing;
+  if exists (select from icd_workbench.project_parts where project_id = p and name in ('history', 'baselines', 'dispositions', 'approvalRecords') and kind <> 'list') then raise exception 'The records of this project are not stored as lists. It cannot be governed.'; end if;
+  -- Before it is governed: from then on these are closed, to an administrator as well.
+  perform icd_governed.put_part(p, 'approvals', to_json(roles));
+  perform icd_governed.put_part(p, 'missingApprovals', '"block"');
+  -- A version of the workbench that does not know governed projects leaves one with this number alone.
+  update icd_workbench.projects set format = format + 1000 where id = p;
+  insert into icd_governed.projects (project_id, events, revision, checksum, required, self_approval)
+    values (p, 1, coalesce((select data ->> 'rev' from icd_workbench.history where project_id = p order by position limit 1), 'r0'), icd_governed.checksum(content), roles, allow_self);
+  insert into icd_governed.rights values (p, manager, a.oid, 'manage', '');
+  perform icd_governed.record(p, 'governed', (select row_to_json(x) from (select reason, manager, 1 as commit, 1 as policy, roles as required, allow_self as "selfApproval",
+    (select checksum from icd_governed.projects where project_id = p) as after, false as verified,
+    (select coalesce(json_agg(json_build_object('in', o.t, 'record', o.record, 'copy', o.copy, 'seal', icd_governed.sum_of(o.data::text)) order by o.t, o.record, o.copy), '[]') from (
+      select 'history' as t, record, copy, data from icd_workbench.history where project_id = p
+      union all select 'baselines', record, copy, data from icd_workbench.baselines where project_id = p
+      union all select 'approval_records', record, copy, data from icd_workbench.approval_records where project_id = p
+      union all select 'dispositions', record, copy, data from icd_workbench.dispositions where project_id = p) o) as earlier) x));
+end $$;`;
+
 /** Form 1. As with the tables (postgresTables.ts), a form that a database holds already is never edited: the next one is one more entry below. */
 const FORM_1 = String.raw`-- Before anything is changed: whether this can be done here. Until the tables were looked at further down, nothing in them is read, and
 -- nothing that somebody else made is called: whoever made them may have left something that runs with the rights of whoever reads.
@@ -293,9 +351,7 @@ $$;
 
 -- What the workbench can read. A record stays for good, so one that it cannot read would shut everybody out.
 -- This is made from the checks of the program itself (src/storage/validate.ts): what is taken here, the program opens.
-create function icd_governed.shapes() returns jsonb language sql immutable set search_path = pg_catalog, pg_temp as $$ select $shapes$
-${SHAPES}
-$shapes$::jsonb $$;
+${SHAPE_DATA('create')}
 
 -- Whether a value has a shape. Has no path of its own, as that would be set again for each value: only functions that have one call it.
 create function icd_governed.fits(v jsonb, s jsonb) returns boolean language plpgsql immutable as $$
@@ -833,48 +889,7 @@ begin
 end $$;
 
 -- For the administrator: moves a project over. What was recorded before is sealed as it is, and marked as not verified.
-create function icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, reason text) returns void
-language plpgsql set search_path = pg_catalog, pg_temp as $$
-declare
-  content json;
-  a pg_catalog.pg_roles;
-  bad text;
-begin
-  -- With an older view of the data than the lock gives, somebody's last change would be missing in what is sealed.
-  if current_setting('transaction_isolation') <> 'read committed' then raise exception 'Run this in a transaction with the isolation level "read committed".'; end if;
-  perform from icd_workbench.projects where id = p for update;
-  if not found then raise exception 'There is no such project.'; end if;
-  select value into content from icd_workbench.project_parts where project_id = p and name = 'committed';
-  if not icd_governed.is_design(content) or not exists (select from icd_workbench.projects where id = p and format in (4, 5))
-    or not exists (select from icd_workbench.project_parts where project_id = p and name = 'oldNames')
-    or exists (select from jsonb_array_elements_text(icd_governed.shapes() -> 'needed') k where not exists (select from icd_workbench.project_parts where project_id = p and name = k)) then
-    raise exception 'This project is of an older form, or was not stored by this version. Open it in ICD Workbench and save it first.';
-  end if;
-  -- Of a record that cannot be read nobody could open the project, and nobody could take it out any more.
-  bad := icd_governed.unreadable(p);
-  if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
-  if not icd_governed.are_roles(roles) or allow_self is null or icd_governed.blank(reason) then raise exception 'Name at least one approval, say whether people may approve their own work, and give a reason.'; end if;
-  select * into a from pg_catalog.pg_roles r where r.rolname = manager;
-  if a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid) then raise exception 'The account % cannot be the project manager: it does not exist, cannot sign in, or is above the rules.', manager; end if;
-  -- The parts that say where the records are. One that is not there yet would leave the records unread.
-  insert into icd_workbench.project_parts (project_id, name, kind) select p, x, 'list' from unnest('{history,baselines,dispositions,approvalRecords}'::text[]) x on conflict (project_id, name) do nothing;
-  if exists (select from icd_workbench.project_parts where project_id = p and name in ('history', 'baselines', 'dispositions', 'approvalRecords') and kind <> 'list') then raise exception 'The records of this project are not stored as lists. It cannot be governed.'; end if;
-  -- Before it is governed: from then on these are closed, to an administrator as well.
-  perform icd_governed.put_part(p, 'approvals', to_json(roles));
-  perform icd_governed.put_part(p, 'missingApprovals', '"block"');
-  -- A version of the workbench that does not know governed projects leaves one with this number alone.
-  update icd_workbench.projects set format = format + 1000 where id = p;
-  insert into icd_governed.projects (project_id, events, revision, checksum, required, self_approval)
-    values (p, 1, coalesce((select data ->> 'rev' from icd_workbench.history where project_id = p order by position limit 1), 'r0'), icd_governed.checksum(content), roles, allow_self);
-  insert into icd_governed.rights values (p, manager, a.oid, 'manage', '');
-  perform icd_governed.record(p, 'governed', (select row_to_json(x) from (select reason, manager, 1 as commit, 1 as policy, roles as required, allow_self as "selfApproval",
-    (select checksum from icd_governed.projects where project_id = p) as after, false as verified,
-    (select coalesce(json_agg(json_build_object('in', o.t, 'record', o.record, 'copy', o.copy, 'seal', icd_governed.sum_of(o.data::text)) order by o.t, o.record, o.copy), '[]') from (
-      select 'history' as t, record, copy, data from icd_workbench.history where project_id = p
-      union all select 'baselines', record, copy, data from icd_workbench.baselines where project_id = p
-      union all select 'approval_records', record, copy, data from icd_workbench.approval_records where project_id = p
-      union all select 'dispositions', record, copy, data from icd_workbench.dispositions where project_id = p) o) as earlier) x));
-end $$;
+${GOVERN('create', '4, 5')}
 
 -- For the workbench: how a governed project stands for the account that asks. Null for another project, and for one it may not read.
 create function icd_governed.standing(project_name text) returns json
@@ -993,16 +1008,7 @@ begin
   return null;
 end $$;
 
-create function icd_governed.saved() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-begin
-  if exists (select from icd_governed.projects g where g.project_id = old.id) then
-    if new.id <> old.id or new.name <> old.name then raise exception 'A governed project keeps its name.' using errcode = '42501'; end if;
-    if new.format not in (1004, 1005) or new.format < old.format then raise exception 'A governed project stays one, and its form does not go back.' using errcode = '42501'; end if;
-    new.saved_by := session_user;
-    new.saved_at := now();
-  end if;
-  return new;
-end $$;
+${SAVED('create', '1004, 1005')}
 
 -- Sets up owners, row security, triggers and rights on the tables that are there. It has to run again when a new form of them
 -- brings more: the workbench does that in the same transaction. Each governed project then gets an event.
@@ -1121,7 +1127,28 @@ end $$;
 select icd_governed.protect();
 `;
 
-const FORMS = [FORM_1];
+/**
+ * Form 2 takes the flight software variable of a discrete (#338): a record with `discreteId` and without a signal, which form 1
+ * refuses, and a project in form 6, which holds one. Nothing that was recorded is touched.
+ */
+const FORM_2 = String.raw`do $$
+begin
+  if (select format from icd_governed.meta) is distinct from 1 then raise exception 'This step is for form 1 of the protection, and this database has another. Nothing was changed.'; end if;
+end $$;
+
+${SHAPE_DATA('create or replace')}
+
+${SAVED('create or replace', '1004, 1005, 1006')}
+
+${GOVERN('create or replace', '4, 5, 6')}
+
+update icd_governed.meta set format = 2;
+select icd_governed.protect();
+`;
+
+const FORMS = [FORM_1, FORM_2];
+/** From this form on the server takes the flight software variable of a discrete. */
+export const TAKES_DISCRETES = 2;
 
 /** The form of the protection this version knows. It is numbered apart from the tables. */
 export const PROTECTION_FORMAT = FORMS.length;
@@ -1129,7 +1156,9 @@ export const PROTECTION_FORMAT = FORMS.length;
 /** Added to the form of a project when it is governed, so that a version which does not know governed projects leaves it alone. */
 export const GOVERNED_FROM = 1000;
 
-/** The same without its transaction, for a script that does more in one. */
-export const protectionForms = (): string => FORMS.join('\n');
+/** The same without its transaction, for a script that does more in one. `last`: only up to that form, as an older version makes it. */
+export const protectionForms = (last = PROTECTION_FORMAT): string => FORMS.slice(0, last).join('\n');
+/** What takes a database on from the form it has: each step for itself, as only those that are missing are run. */
+export const protectionSteps = (): { from: number; sql: string }[] => FORMS.slice(1).map((sql, i) => ({ from: i + 1, sql }));
 /** What an administrator runs, in one transaction, on a database whose tables are up to date. */
 export const protectionScript = (): string => `${ENCODING}\n${BEGIN}\n\n${protectionForms()}\ncommit;\n`;

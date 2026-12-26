@@ -1,15 +1,16 @@
 import type { Answer, GovernedAct, Question } from '../model/governed';
 import type { InstanceDesign } from '../model/instances';
 import type { StoredProject } from './storedProject';
-import { saysPath, tidied } from '../model/integration';
+import { tidied } from '../model/integration';
 import { checkFormat } from './jsonFiles';
 import { named } from './names';
+import { holdsDiscretes, holdsPaths } from './newerForms';
 import { opened } from './records';
 import { deepText, RECORD_PARTS, tell, tooDeep, tooLong, workingCopy } from './acts';
 import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
-import { GOVERNED, GOVERNED_FROM } from './postgresProtection';
+import { GOVERNED, GOVERNED_FROM, TAKES_DISCRETES } from './postgresProtection';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
 import { ConflictError, EMPTY, UnreachableError, unknownAccess, type Access, type Progress, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
@@ -69,15 +70,17 @@ const FORMAT_NEWER = 5;
 /** Asked before the save that is the first to store one. */
 export const NEW_VARIABLES = 'A flight software variable of this project now states a unit of its own, or the physical path it is for. Versions of ICD Workbench that do not know this would take the variable to be in the unit of the ICD, or two variables for two paths to be one, so after this save they no longer open this project. Everybody who works on it has to update. Other projects in the database stay as they are.';
 
-/** Whether any variable states a unit, a path, or that it has none: in the design, as committed, in a release, or in a commit. */
-function holdsNewer(content: object): boolean {
-  const { mappings, committed, baselines, history } = content as Partial<StoredProject>;
-  const newer = (m: unknown) => { const x = m as { unit?: string; frameId?: string } | undefined | null; return !!x && (!!x.unit || saysPath(x)); };
-  const some = (d: unknown) => ((d as { mappings?: unknown[] } | undefined)?.mappings ?? []).some(newer);
-  return some({ mappings }) || some(committed) || (baselines ?? []).some((b) => some(b.snapshot))
-    || (history ?? []).some((r) => (r.changes ?? []).some((c) => c.path[0] === 'mappings'
-      && (['unit', 'frameId', 'port', 'unassigned'].includes(c.path[2]) || (c.path.length === 1 ? [c.before, c.after].some((x) => Array.isArray(x) && x.some(newer)) : [c.before, c.after].some(newer)))));
-}
+/**
+ * That of a project in which a flight software variable is one of a discrete (#338). Its record has no signal, which every
+ * version before asks for: such a project would be shut to them without a reason. The rows and the tables are the same.
+ */
+const FORMAT_DISCRETES = 6;
+/** Asked before the save that is the first to store one. */
+export const NEW_DISCRETES = 'This project now holds a flight software variable of a discrete. Earlier versions of ICD Workbench cannot read one, so after this save they no longer open this project. Everybody who works on it has to update. Other projects in the database stay as they are.';
+/** Why a governed project cannot hold one yet. */
+const OLD_RULES = 'The protection of governed projects in this database is of an older form, which does not take flight software variables of discretes. Ask the administrator of the database to bring it up to date, with the script of "icd-workbench govern update". Or take the names of discretes for Flight software and Simulation out again.';
+/** The lowest form that a project can be stored in. */
+const formNeeded = (content: object) => (holdsDiscretes(content) ? FORMAT_DISCRETES : holdsPaths(content) ? FORMAT_NEWER : FORMAT);
 
 const sqlState = (e: unknown) => (e as { code?: unknown }).code;
 const TABLE_NAMES = Object.values(TABLES).map((t) => t.table);
@@ -177,7 +180,7 @@ async function read(c: Connection, name: string, lock = ''): Promise<Held | unde
     project.format -= GOVERNED_FROM;
   }
   // Before the rest: records in a newer form may make no sense here.
-  checkFormat(project.format, 'The format of the project');
+  checkFormat(project.format, 'The format of the project', FORMAT_DISCRETES);
   const parts = (await c.query(`select name, kind, value::text as value from ${SCHEMA}.project_parts where project_id = $1`, [project.id])).rows as unknown as Part[];
   const rows: Rows = Object.fromEntries(TABLE_NAMES.map((t) => [t, []]));
   for (const r of (await c.query(READ_ROWS, [project.id])).rows as unknown as (Row & { in_table: string })[]) {
@@ -374,16 +377,18 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
   /** Says so before the save that changes the tables, which shuts older versions out. */
   conversion(project?: StoredProject): Promise<string | undefined> {
     if (!project) return Promise.resolve(undefined);
-    const [records, units] = [holdsIntegration(tidied(project)), holdsNewer(project)];
-    if (!records && !units) return Promise.resolve(undefined);
+    const [records, needed] = [holdsIntegration(tidied(project)), formNeeded(project)];
+    if (!records && needed === FORMAT) return Promise.resolve(undefined);
     return this.run(async (c) => {
       const format = await tablesFormat(c);
       if (format < TABLES_NEEDED) return undefined;
       // Nobody has a project open that is not there yet.
-      const stored = units ? (await c.query(`select format from ${SCHEMA}.projects where name = $1`, [this.name])).rows[0]?.format as number | undefined : undefined;
-      // One that is governed is closed to those versions already.
-      if (stored !== undefined && isGoverned(stored)) return undefined;
-      const asked = [...(records && format < TABLES_FORMAT ? [NEW_TABLE] : []), ...(stored !== undefined && stored < FORMAT_NEWER ? [NEW_VARIABLES] : [])];
+      const stored = needed > FORMAT ? (await c.query(`select format from ${SCHEMA}.projects where name = $1`, [this.name])).rows[0]?.format as number | undefined : undefined;
+      // One that is governed is closed already to the versions that do not know units and paths.
+      const governed = stored !== undefined && isGoverned(stored);
+      const from = stored === undefined ? Infinity : governed ? Math.max(stored - GOVERNED_FROM, FORMAT_NEWER) : stored;
+      if (governed && from >= needed) return undefined;
+      const asked = [...(records && format < TABLES_FORMAT ? [NEW_TABLE] : []), ...(from < needed ? [needed === FORMAT_DISCRETES ? NEW_DISCRETES : NEW_VARIABLES] : [])];
       return asked.length ? asked.join('\n\n') : undefined;
     }).catch((e) => { throw this.explain(e, 'save'); });
   }
@@ -429,7 +434,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       if (holdsIntegration(target) && !(await hasRecords(c))) throw new NoTable();
       if (held?.standing) return this.publishGoverned(c, held, held.standing, target, revision, tells);
       // It never goes back: what was stored with a unit or a path may still be asked for.
-      const format = Math.max(held?.format ?? FORMAT, FORMAT, holdsNewer(target) ? FORMAT_NEWER : 0);
+      const format = Math.max(held?.format ?? FORMAT, formNeeded(target));
       const id = held?.id ?? ((await c.query(`insert into ${SCHEMA}.projects (name, format) values ($1, $2) returning id`, [this.name, format])).rows[0].id as string);
       await write(c, id, held ?? { parts: [], rows: {}, records: [], marks: {} }, target);
       await c.query(`update ${SCHEMA}.projects set format = $2, saved_at = now(), saved_by = current_user where id = $1`, [id, format]);
@@ -447,6 +452,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     const bad = unstorable(acts.map((a): Part => ({ name: a.kind === 'commit' ? `The commit ${a.record.rev}` : a.kind === 'decide' ? 'The accepted warning' : a.kind === 'release' ? 'The release' : 'The approval', kind: 'value', value: JSON.stringify(a) })), {});
     if (bad) throw new Error(`Nothing was written. ${bad} holds a character that a PostgreSQL database cannot store (NUL, or half of a two-part character). Remove it and save again.`);
     for (const a of acts) { const long = tooLong(a, held.content.committed); if (long) throw new Error(`Nothing was written. ${long}`); }
+    if (standing.format < TAKES_DISCRETES && formNeeded(target) === FORMAT_DISCRETES) throw new Error(`Nothing was written. ${OLD_RULES} Your edits are still in the workbench.`);
     const deep = edits && Object.entries(workingCopy(edit)).find(([, v]) => tooDeep(v))?.[0];
     if (deep) throw new Error(`Nothing was written. ${deepText(`Something in "${deep}"`)} Your edits are still in the workbench.`);
     await c.query('savepoint before');
@@ -454,7 +460,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       // Before the acts: whoever wrote the edits of a commit is an author of it, and not of the next one.
       if (edits) {
         await write(c, held.id, withoutRecords(held), workingCopy(edit));
-        await c.query(`update ${SCHEMA}.projects set format = $2 where id = $1`, [held.id, GOVERNED_FROM + Math.max(held.format, FORMAT, holdsNewer(target) ? FORMAT_NEWER : 0)]);
+        await c.query(`update ${SCHEMA}.projects set format = $2 where id = $1`, [held.id, GOVERNED_FROM + Math.max(held.format, formNeeded(target))]);
       }
       await perform(c, standing, acts);
     } catch (e) {
