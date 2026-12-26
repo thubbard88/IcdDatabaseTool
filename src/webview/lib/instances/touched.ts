@@ -167,3 +167,18 @@ export function touchedBy(p: Project, q: Project, also: readonly string[] = []):
   const weight = (x: TouchedLru) => (x.unavailable.length || x.bindings.some((b) => b.aside) || x.paths.some((y) => y.flagged) ? 0 : 1);
   return out.sort((a, b) => weight(a) - weight(b) || a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
+
+/** What an edit reaches of one LRU: who receives what it sends and is touched, and the names that the review counts for it. */
+export interface Reach { receivers: number; names: number }
+
+/** For each of `ids`, by the list that the review shows (`touchedBy`), so that the numbers agree. */
+export function reachOfEach(p: Project, q: Project, ids: readonly string[]): Map<string, Reach> {
+  const listed = new Map(touchedBy(p, q, ids).map((x) => [x.id, x]));
+  const messages = touchedMessages(p, q);
+  const records = [recordsBehind(p), recordsBehind(q)];
+  return new Map(ids.map((id) => {
+    const sent = new Set(records.flatMap((r) => r.messages.filter((m) => m.publisher === id && messages.has(m.id)).map((m) => m.id)));
+    const receivers = new Set(records.flatMap((r) => r.subscriptions.filter((s) => sent.has(s.messageId) && s.device !== id && listed.has(s.device)).map((s) => s.device)));
+    return [id, { receivers: receivers.size, names: listed.get(id)?.bindings.length ?? 0 }];
+  }));
+}

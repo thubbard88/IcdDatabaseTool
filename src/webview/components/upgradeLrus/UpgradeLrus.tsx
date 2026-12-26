@@ -5,6 +5,8 @@ import type { Problem } from '../../lib/guided/steps';
 import { fieldsOfEncoding } from '../../lib/instances/definitionFields';
 import { byInterface } from '../../lib/instances/move';
 import { at as fieldAt } from '../../lib/instances/sharedEdit';
+import { reachOfEach, type Reach } from '../../lib/instances/touched';
+import { projectWith } from '../../lib/editRecords';
 import { deviceName, interfaceRevision, messageLabel } from '../../lib/instances/values';
 import { navigate, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
@@ -167,13 +169,26 @@ function LrusStep({ plan, draft, edit, problems }: StepProps) {
   const tick = (id: string, on: boolean) => edit((x) => ({ ...x, on: on ? [...x.on, id] : x.on.filter((y) => y !== id) }));
   const all = parties.flatMap((x) => x.movable);
   const chosen = all.filter((id) => draft.on.includes(id)).length;
+  // A ticked LRU as the review will count it. One that is not ticked, as it would be with all of them.
+  const reach = useMemo(() => {
+    const movable = plan.parties.flatMap((x) => x.movable);
+    const ticked = movable.filter((id) => draft.on.includes(id));
+    const of = (after: Plan['after'], ids: string[]) => (ids.length ? reachOfEach(plan.p, projectWith(plan.p, after), ids) : new Map<string, Reach>());
+    const rest = movable.filter((id) => !draft.on.includes(id));
+    return new Map([...of(plan.after, ticked), ...(rest.length ? of(planOf(plan.p, { ...draft, on: movable }).after, rest) : [])]);
+  }, [plan, draft]);
   return (
     <div className="as-body">
       {all.length > 0 && <div className="row"><SelectAll every={chosen === all.length} onChange={(on) => edit((x) => ({ ...x, on: on ? all : [] }))} /><span aria-live="polite">{chosen} of {plural(all.length, 'LRU')} selected</span></div>}
       {parties.filter((x) => x.movable.length).map(({ owner, sends, receives, from, way, movable, options }) => (
         <Panel key={owner.id} title={sends && receives ? 'Senders and receivers' : sends ? 'Senders' : 'Receivers'} note={`To ${from.name} ${way.to ? options.find((r) => r.id === way.to)!.label : way.label}`}>
           <div className="row">
-            {movable.map((id) => <Check key={id} field={`lru-${id}`} checked={draft.on.includes(id)} onChange={(on) => tick(id, on)} problems={problems}>{deviceName(d, id)} <span className="muted">on {interfaceRevision(d, d.devices.find((x) => x.id === id)?.interfaceRevision)?.label}</span></Check>)}
+            {movable.map((id) => (
+              <div key={id}>
+                <Check field={`lru-${id}`} checked={draft.on.includes(id)} onChange={(on) => tick(id, on)} problems={problems}>{deviceName(d, id)} <span className="muted">on {interfaceRevision(d, d.devices.find((x) => x.id === id)?.interfaceRevision)?.label}</span></Check>
+                <span className="muted">Affects {plural(reach.get(id)?.receivers ?? 0, 'receiver')}, {plural(reach.get(id)?.names ?? 0, 'name')}</span>
+              </div>
+            ))}
           </div>
         </Panel>
       ))}
