@@ -165,7 +165,7 @@ describe('an upgrade', () => {
     expect(review.textContent).toContain('AirData_Status on CAN-B: rate 50 Hz becomes 100 Hz.');
     expect(screen.queryByRole('region', { name: 'ADC-L' })).toBeNull();
     expect(runs).toBe(0);
-    press('Upgrade ADC-C');
+    press('Upgrade 1 LRU');
     expect(runs).toBe(1);
     expect(pins(s)).toEqual([s.interface, to, s.interface]);
     expect(shown.design.messages.map((m) => m.definition)).toEqual([s.definition, definition, s.definition]);
@@ -177,6 +177,7 @@ describe('an upgrade', () => {
     const { d, to } = next(s);
     openList(d);
     press('Upgrade LRUs to 1.3');
+    press('Select all');
     expect(screen.getByRole('button', { name: 'Upgrade 3 LRUs' })).toBeTruthy();
     tick(/ADC-R/);
     press('Upgrade 2 LRUs');
@@ -184,7 +185,7 @@ describe('an upgrade', () => {
     expect(pins(s)).toEqual([to, to, s.interface]);
   });
   const parts = () => screen.getAllByRole('region').map((x) => x.getAttribute('aria-label')).filter((x) => /^(ADC|FCC)-[A-Z0-9]\b/.test(x!));
-  const review = (d: InstanceDesign) => { openList(d); press('Upgrade LRUs to 1.3'); };
+  const review = (d: InstanceDesign) => { openList(d); press('Upgrade LRUs to 1.3'); press('Select all'); };
   it('tells a change that is the same for several LRUs once, with their names', () => {
     const s = threeAdcs();
     const { d } = next(s);
@@ -236,6 +237,7 @@ describe('an upgrade', () => {
     expect(screen.getByText(/errors open after this/)).toBeTruthy();
     press('Upgrade 3 LRUs');
     press('Upgrade LRUs to 1.2');
+    press('Select all');
     const settled = within(screen.getByRole('heading', { name: 'Settled by this' }).parentElement!);
     expect(settled.getAllByText(/Load is .* over the 50% limit/)).toHaveLength(3);
   });
@@ -329,7 +331,7 @@ describe('an upgrade', () => {
     expect(screen.getByText(/is not permitted/)).toBeTruthy();
     set(/sets its own address/, 'off');
     expect(screen.queryByText(/is not permitted/)).toBeNull();
-    press('Upgrade ADC-L');
+    press('Upgrade 1 LRU');
     expect(runs).toBe(1);
     expect(shown.design.realizations[0].frames[0]).not.toHaveProperty('address');
   });

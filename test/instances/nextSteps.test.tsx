@@ -90,14 +90,14 @@ it('leads to the interface and back', () => {
 });
 
 it('warns before senders move while a receiver does not accept the revision, and lets them', () => {
-  const at = (d: InstanceDesign) => { open(d, 'devices', undefined, { interface: adc.id }); press('Upgrade LRUs to 1.3'); };
+  const at = (d: InstanceDesign) => { open(d, 'devices', undefined, { interface: adc.id }); press('Upgrade LRUs to 1.3'); press('Select all'); };
   const warning = () => screen.queryByText(/not accept\. Upgrade the receivers first/)?.parentElement?.textContent;
   at(sends);
   expect(warning()).toBe('FCC-1, FCC-2, FCC-3 and FCC-4 would get a revision that they do not accept. Upgrade the receivers first.FCC-1, FCC-2, FCC-3 and FCC-4: FCC-700 air data 1.1 accepts it.');
   // FCC-1 reads ADC-L alone, and FCC-4 reads ADC-R alone.
   for (const x of [/^ADC-C/, /^ADC-R/]) fireEvent.click(screen.getByRole('checkbox', { name: x }));
   expect(warning()).toContain('FCC-1 and FCC-2 would get');
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Upgrade ADC-L' })).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Upgrade 1 LRU' })).toBeTruthy();
   at(run(made, revise(adc.id, '1.3'), (d, n) => editInterface(d, last(d, adc.id), (c) => { c.outputs[0].definition = last(d, owner.id); return c; }, n)));
   expect(warning()).toContain('no revision of this interface accepts it yet. Make one from FCC-700 air data 1.0.');
   at(received);
