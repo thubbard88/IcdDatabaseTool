@@ -2,6 +2,8 @@ import type { Project } from '../../model/types';
 import { once } from '../once';
 import { openVariables, type OpenVariable } from '../sources';
 import { valueOf } from './bound';
+import { isObserver } from './edit';
+import { judge, symbolListOf } from './symbols';
 import { discreteRows } from './discretes';
 import type { Column } from './columns';
 import { noteOf, RANK } from './findings';
@@ -64,6 +66,8 @@ function discreteCell(p: Project, row: DiscreteRow, c: Column, run?: Run): Cell 
   const bound = c.bound(p, row);
   if (!bound) return { state: (run ? mine.some((d) => d.code === 'unbound') : c.needed) ? 'needed' : 'unneeded', path };
   const said: Said[] = mine.filter((d) => d.code !== 'unbound' && d.level !== 'note').map((d) => ({ code: d.code, level: d.level, say: d.message }));
+  const list = symbolListOf(p, c.target);
+  if (list && !mine.some((d) => d.name !== undefined)) said.push(...judge(list, [path], undefined, !isObserver(p, c.target) && row.role === 'Receives').map((x) => ({ code: x.code, level: 'warning' as const, say: `${row.device}, ${row.discrete.name} in ${c.name} ${x.text}` })));
   if (bound.count > 1 && !said.some((x) => x.code === 'duplicate-binding')) said.push({ code: 'duplicate-binding', level: 'error', say: `${row.device}, ${row.discrete.name} in ${c.name} has ${bound.count} bindings, as after a Git merge. Remove all but one.` });
   const [worst] = said.sort((a, b) => RANK[a.level] - RANK[b.level]);
   if (!worst) return { state: 'bound', path };
@@ -111,6 +115,13 @@ export function cellsOf(p: Project, device: string, rows: AnyRow[], columns: Col
       if (bound && !records && !(run && c.target === run.target && looked.get(key)?.some((v) => isOf(v, row)))) {
         if (bound.count > 1) said.push({ code: 'duplicate-binding', level: 'error', say: `${what} has ${bound.count} bindings, as after a Git merge. Remove all but one.` });
         said.push(...convert(row.signal, bound.bound, bound.kind).problems.map((x) => ({ code: x.code, level: x.level, say: `${what} ${x.text}` })));
+      }
+      // Where the resolver has said nothing of it, the list of names is asked here. A recorder only reads.
+      const list = symbolListOf(p, c.target);
+      if (list && bound && !mine.some((d) => d.name !== undefined)) {
+        const { path: now, type, alternates } = bound.bound as { path: string; type?: string; alternates?: string[] };
+        const recorder = isObserver(p, c.target);
+        said.push(...judge(list, [now, ...(recorder ? alternates ?? [] : [])], type, !recorder && row.role === 'Receives').map((x) => ({ code: x.code, level: 'warning' as const, say: `${what} ${x.text}` })));
       }
       if (bound && c.key === 'fsw' && bound.count > 1 && !said.some((x) => x.code === 'duplicate-binding')) said.push({ code: 'duplicate-binding', level: 'error', say: `${what} has ${bound.count} variables, as after a Git merge. Remove all but one.` });
       const [worst] = said.sort((a, b) => RANK[a.level] - RANK[b.level]);

@@ -545,7 +545,7 @@ describe('what only looks on the screens of the LRU-first workflow', () => {
       [['devices', 'FCC-A'], ['Change group', /^Change source of/, /^\+ Add variable, /, '+ Add endpoint…']],
       [['buses'], ['Add connection']],
       [['endpoints'], ['+ Add endpoint…']],
-      [['endpoints', 'ICD-TGT-0001', { device: wide.devices.find((d) => d.id === 'FCC-A')!.uid ?? 'FCC-A' }], [/^\+ Add variable, /, 'Fill many…']],
+      [['endpoints', 'ICD-TGT-0001', { device: wide.devices.find((d) => d.id === 'FCC-A')!.uid ?? 'FCC-A' }], [/^\+ Add variable, /, 'Fill many…', 'Read a list…']],
     ];
     for (const [[to, param, target], names] of off) {
       go(to, param, target);

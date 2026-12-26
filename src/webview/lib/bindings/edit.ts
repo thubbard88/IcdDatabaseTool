@@ -1,6 +1,7 @@
-import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
+import type { Configuration, Project, SignalBinding, SymbolList, Target } from '../../model/types';
 import { NUMBERS, type Numbers } from '../newNumbers';
 import { placeOf } from './paths';
+import { fileName } from './symbols';
 import { allTargets, byId, isBuiltIn, BUILT_IN_TARGETS, tidied, type IntegrationKey } from './data';
 
 /**
@@ -265,7 +266,24 @@ export function removeTarget(p: Project, id: string): Edited {
   if (bound) return { refused: `${had.name} has ${bound === 1 ? 'a signal binding' : `${bound} signal bindings`}. Retire it, which keeps them, or remove them first.` };
   const used = p.configurations?.find((c) => c.default === id || Object.values(c.lrus).includes(id) || c.observers?.includes(id));
   if (used) return { refused: `The configuration ${used.name} uses ${had.name}. Retire it, or take it out of the configuration first.` };
-  return put(p, 'targets', id, undefined);
+  // Its list of names goes with it, in the same act.
+  const r = put(p, 'targets', id, undefined);
+  return r.project ? put(r.project, 'symbolLists', id, undefined) : r;
+}
+
+/* ---------- Lists of names ---------- */
+
+/** Reads or replaces the list of names of an endpoint. */
+export function setSymbolList(p: Project, list: SymbolList): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  if (!allTargets(p).some((t) => t.id === list.id)) return { refused: gone('endpoint') };
+  if (!list.symbols.length) return { refused: 'The list has no name in it.' };
+  return put(p, 'symbolLists', list.id, { id: list.id, file: fileName(list.file), read: list.read, symbols: list.symbols } as SymbolList);
+}
+
+export function removeSymbolList(p: Project, id: string): Edited {
+  if (p.integrationNewer !== undefined) return { refused: NEWER };
+  return p.symbolLists?.some((x) => x.id === id) ? put(p, 'symbolLists', id, undefined) : { refused: gone('list of names') };
 }
 
 /* ---------- Configurations ---------- */
@@ -303,7 +321,11 @@ export function removeConfiguration(p: Project, id: string): Edited {
 /** One record as it was in `saved`, whatever was done to it since: added, changed or removed. */
 export function takeBack(p: Project, saved: Project, key: IntegrationKey, id: string): Edited {
   const was = listOf<Rec>(saved, key).find((x) => x.id === id);
-  if (was && key === 'signalBindings' && !allTargets(p).some((t) => t.id === (was as SignalBinding).target)) return { refused: 'Its endpoint was removed. Take that back first.' };
+  const of = key === 'signalBindings' ? (was as SignalBinding | undefined)?.target : key === 'symbolLists' ? id : undefined;
+  if (was && of !== undefined && !allTargets(p).some((t) => t.id === of)) return { refused: 'Its endpoint was removed. Take that back first.' };
   if (!was && key === 'targets' && !isBuiltIn(id) && p.signalBindings?.some((b) => b.target === id)) return { refused: 'Signal bindings were entered for this endpoint. Take those back first.' };
-  return put(p, key, id, was);
+  const r = put(p, key, id, was);
+  // An endpoint that comes or goes takes its list of names along, as removeTarget does.
+  if (key !== 'targets' || isBuiltIn(id) || !r.project || (was && p.targets?.some((x) => x.id === id))) return r;
+  return put(r.project, 'symbolLists', id, listOf<Rec>(saved, 'symbolLists').find((x) => x.id === id));
 }

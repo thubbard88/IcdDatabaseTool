@@ -444,6 +444,8 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
 
   /** A save of a governed project: the edits go into the working copy, and what was done is asked of the server. All of it, or none. */
   private async publishGoverned(c: Connection, held: Held, standing: Standing, target: Content, revision: string, tells: boolean): Promise<Published> {
+    // The server's rules (form 1) take no list of names: it would refuse the whole save, in words that say nothing.
+    if ((target as { symbolLists?: unknown[] }).symbolLists?.length) throw new Error('Nothing was written. This project is governed, and its server does not take lists of names yet. Remove the list under the endpoint, or press Undo.');
     const told = tell(held.content, target);
     if (told.refused !== undefined) throw new Error(`Nothing was written. ${told.refused}`);
     const { acts, edit } = told;

@@ -15,7 +15,9 @@ import { Id, KeyValue } from '../ui';
 import { DraftInput } from './DraftInput';
 import { TargetBinding, UNITS } from './TargetBinding';
 import { Editing } from '../readOnly/Editing';
+import { ClosestNames, missingFrom } from '../endpoints/ClosestNames';
 import { boxAt } from './useDrafts';
+import '../endpoints/endpoints.css';
 import { WaitingNames, type ActOnNames } from './WaitingNames';
 import { PathMaker } from './PathMaker';
 
@@ -51,6 +53,7 @@ function SignalInspector({ project: p, row, column, cell, simulationShown, waiti
   const line = own && worked(row.signal, own.bound, row.role, own.kind);
   const boxFor = (of: Column, field: string) => boxAt(row.device, row.key, of.key, field);
   const none = isNoPath(row);
+  const lost = none ? undefined : missingFrom(p, column, row);
   const others = column.key === 'fsw' && !none ? mappingsOf(p, row).slice(1) : [];
   /** What it says of a unit that the signal has not, also beside a name that the cell does not show. */
   const unitless = column.key === 'fsw' && !cell.say ? noUnit(row.signal, row.mapping) : undefined;
@@ -84,6 +87,7 @@ function SignalInspector({ project: p, row, column, cell, simulationShown, waiti
           )}
         </div>
       )}
+      {!none && lost && <ClosestNames key={`${row.key}|${column.key}`} list={lost.list} name={lost.name} of={pathRowText(row)} onTake={(x) => onCommit(row, column, column.fields[0].key, x)} />}
       {!none && unitless && <p className="callout warn" role="status">{unitless}</p>}
       {!none && column.apart && <TargetBinding key={`${row.key}|${column.key}`} project={p} row={row} column={column} onCommit={onCommit} refusalOf={refusalOf} onLeave={onLeave} boxFor={boxFor} />}
       {!none && fields.map((f) => (

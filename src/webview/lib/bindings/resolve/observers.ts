@@ -1,7 +1,8 @@
-import type { AnalogChannel, Configuration, Project, SignalBinding, Target } from '../../../model/types';
+import type { AnalogChannel, Configuration, Project, SignalBinding, SymbolList, Target } from '../../../model/types';
 import { scalingLine } from '../../analog';
 import { list } from '../../routing';
 import type { SignalPath } from '../paths';
+import { judge } from '../symbols';
 import { findBinding, isValue, type Names } from './bind';
 import { convert } from './convert';
 import { compare, sortedBy, type Add } from './diagnostics';
@@ -20,6 +21,7 @@ export interface Observing {
   targets: Target[];
   values: Value[];
   bindings: readonly SignalBinding[];
+  symbolLists: readonly SymbolList[];
   names: Names;
   lrus: Map<string, Lru>;
   software: Map<string, Target>;
@@ -76,6 +78,9 @@ function observePath(o: Observing, t: Target, v: Value, path: SignalPath, b: Sig
   }
   const made = convert(v.signal, b, 'binding');
   for (const x of made.problems) say(x.code, x.level, x.text);
+  const own = o.symbolLists.find((x) => x.id === t.id);
+  // A recorder only reads, and one of its names in the list is enough.
+  if (own) for (const x of judge(own, namesOf(b), b.type, false)) add({ code: x.code, level: 'warning', ...cell, name: b.path, message: `${what} ${x.text}` });
   const point = b.point ?? 'wire';
   const sample = b.sample ?? 'update';
   const live = liveAt(p, v, path, on);

@@ -98,6 +98,8 @@ function everyKind(): ConnectionPlan[] {
     ...['ICD-CFG-9', 'ICD-CFG-8'].map((c) => connectionPlan({ ...analog, ...analogData }, c).plan),
     connectionPlan(out, DESKTOP, out.baselines.at(-1)).plan,
     connectionPlan({ ...out, baseline: '2.4' }, DESKTOP).plan,
+    // With a list of names, against which every name of the HIL is wrong.
+    connectionPlan(whole((d) => { d.symbolLists = [{ id: HIL, file: 'hil.csv', read: '2026-05-06T07:08:09Z', symbols: [{ name: 'none' }] }]; }), BENCH).plan,
     ...discretePlans(),
   ];
 }

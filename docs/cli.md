@@ -131,7 +131,7 @@ With `--baseline` the design is that of the baseline. The software endpoints, si
 
 A plan that is not ready is written too. The command says so, lists the errors and ends with exit code 20, which `--fail-on none` turns off. A file that is there with other content stays, with exit code 1, unless you add `--replace`.
 
-With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `errors` (each with `code`, `record` and `message`, and for one path its `frame` and `port`), `observerErrors` (the same for what recorders cannot record, which do not change `ready`), `warnings` (the same, of both) and `files`. Warnings are printed too, and do not change the exit code.
+With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `symbolLists` (as in the [plan](connections.md#lists-of-names), and empty where no endpoint has a list of names; the text output says the same), `errors` (each with `code`, `record` and `message`, and for one path its `frame` and `port`), `observerErrors` (the same for what recorders cannot record, which do not change `ready`), `warnings` (the same, of both) and `files`. Warnings are printed too, and do not change the exit code.
 
 ### Names in flight-test files
 

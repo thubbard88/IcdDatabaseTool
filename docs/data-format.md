@@ -24,7 +24,7 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`history/`](#history) | one file for each commit |
 | [`baselines/`](#baselines) | one file for each release |
 | [`committed/`](#committed) | the design as last committed, in files like the ones above |
-| [`integration/`](#integration) | software endpoints, signal bindings and configurations. No part of the design. Absent until one is entered |
+| [`integration/`](#integration) | software endpoints, signal bindings, configurations and lists of names. No part of the design. Absent until one is entered |
 
 Older folders have other files, see [Version 5](#version-5), [Version 4](#version-4) and [Version 3](#version-3).
 
@@ -160,9 +160,11 @@ The folder is made with the first record. When the last one is removed, `integra
 
 ## `integration/integration.json`
 
-`{ "format": 1 }` or `{ "format": 2 }`. The format of the folder `integration`, apart from that of the project.
+`{ "format": 1 }`, `{ "format": 2 }` or `{ "format": 3 }`. The format of the folder `integration`, apart from that of the project.
 
 It is 2 once a signal binding has `frameId`, `port`, `unassigned` or `discreteId`, and 1 until then. The save that writes the first of these raises it, also where the file is there with a 1. It never goes back. Bindings of format 1 stay as they are, and are read as before. Version 0.0.28 and earlier know 1: they open the design, show no software endpoints, and leave the files of format 2 as they are.
+
+It is 3 once an endpoint has a [list of names](#integrationsymbols), and only then; the save that writes the first list raises it. It does not go back when the list is removed. Versions that know 2 open the design, say that the data was made by a newer version, show no software endpoints and leave the files as they are. A folder without a list is written as before, byte for byte.
 
 ## `integration/targets/`
 
@@ -242,9 +244,43 @@ For each LRU whether it runs as one software endpoint, is real hardware or is of
 | `lrus` | object | yes | The same, by LRU ID |
 | `observers` | list of IDs | no | The recorder endpoints that record |
 
+## `integration/symbols/`
+
+### Symbol list
+
+`integration/symbols/ICD-TGT-731905.json`: the names that the software of one endpoint really has, as read from a CSV file ([what is checked](connections.md#lists-of-names)). One file for each endpoint that has a list, also for Flight software and Simulation, one name on each line.
+
+```json
+{ "symbols": [
+{ "name": "adc.ias", "type": "float32", "access": "read" },
+{ "name": "fcc.in.alt" }
+], "id": "ICD-TGT-731905", "file": "build_42.csv", "read": "2026-12-26T09:30:00.000Z", "changed": { "by": "Ann", "at": "2026-12-26T09:31:00Z" } }
+```
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | The ID of the endpoint, as the file name says |
+| `file` | text | yes | The name of the file that was read, without a folder |
+| `read` | text | yes | When it was read, in UTC |
+| `symbols` | list of [listed symbols](#listed-symbol) | yes | The names, in the order of the file |
+
+### Listed symbol
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text | yes | What the software has |
+| `type` | text | no | As the file wrote it |
+| `access` | text | no | `read`, `write` or `both`. Left out where the file does not say |
+
+It is no part of the design: no revision, checksum, approval or baseline changes with it. Deleting an endpoint removes its list.
+
+A list is one value. Where two people read one for the same endpoint, the workbench asks which of the two to keep. In Git both change the last line of the file, so a merge stops there: take the whole file of one side, or read the CSV file again, as the lines above may be from both. A list of an endpoint that is not in the project is not used, and opening the folder says so.
+
 ### Interrupted saves of integration data
 
 A save that touches `integration/` writes `"format": 5` into `.icd-journal.json`, also in a folder of format 4, as version 0.0.27 writes it. The number is the journal's own. It says nothing about the folder, whose format is in `project.json` alone, and finishing such a save converts nothing. It is there for version 0.0.25, which shares folders with later ones: that version leaves `integration/` alone when it opens and saves a folder, but if it met an interrupted save that names such files, it would set the journal aside and leave the save half done. With the 5 it refuses the folder, saying that a newer version wrote it, and leaves the journal in place. Open the folder once with the newer version, which finishes the save; 0.0.25 then opens it again.
+
+A save that touches `integration/symbols/` writes 6 for the same reason: versions 0.0.26 to 0.0.30 take a 5 and do not know those files.
 
 ## `project.json`
 

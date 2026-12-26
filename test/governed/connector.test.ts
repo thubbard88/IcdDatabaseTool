@@ -24,7 +24,8 @@ import { historyProblems, mergeProjects } from '../../src/webview/lib/commits';
 import { acceptWarning, withdrawDecision } from '../../src/webview/lib/dispositions';
 import { rename } from '../../src/webview/lib/rename';
 import { checksum } from '../../src/webview/lib/sha256';
-import { withIntegration } from '../integrationFixture';
+import { removeSymbolList, setSymbolList } from '../../src/webview/lib/bindings/edit';
+import { made, withIntegration } from '../integrationFixture';
 import { hasReal, real } from '../postgresServer';
 import { checked, jsonRepository, postgresRepository } from '../present';
 import { releasable } from '../releaseFixture';
@@ -395,6 +396,24 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
     expect(p.approvalRecords).toHaveLength(1);
     expect(await s.server.sql('select login_id from icd_governed.contributors where project_id = $1', [id])).toEqual([]);
     expect((await failure(does('rita', (q) => ({ ...q, signalBindings: q.signalBindings!.slice(1) })))).message).toContain('no right to edit');
+  });
+
+  it('refuses a list of names before anything is stored, and is made only of a project without one', async () => {
+    const listed = (p: Project) => made(setSymbolList(p, { id: 'ICD-TGT-0001', file: 'build.csv', read: NOW, symbols: [{ name: 'a' }] })).project;
+    const before = await content();
+    const why = (await failure(does('ann', (p) => listed(described(p, 'mine'))))).message;
+    expect(why).toContain('Nothing was written.');
+    expect(why).toContain('lists of names');
+    expect(await content()).toBe(before);
+
+    const other = await s.project(releasable());
+    const govern = () => s.server.sql(`select icd_governed.govern($1, $2, '{Systems}', false, 'test')`, [other.id, s.as('manager')]).then(() => 'governed', (e: Error) => e.message);
+    const store = () => open('ann', other.name);
+    const was = (await store().load())!;
+    const next = await store().save(listed(was.project), was.revision);
+    expect(await govern()).toContain('of the table integration_records');
+    await store().save(removeSymbolList((await store().load())!.project, 'ICD-TGT-0001').project!, next);
+    expect(await govern()).toBe('governed');
   });
 
   it('keeps a variable with a unit, and stays closed to versions that do not know governed projects', async () => {

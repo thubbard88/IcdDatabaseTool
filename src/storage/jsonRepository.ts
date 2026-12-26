@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import type { StoredProject } from './storedProject';
 import { checkFileFormat, checkFormat, conversionOf, early, formatOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Early, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
-import { isIntegrationFile } from './integrationFiles';
+import { isIntegrationFile, isSymbolsFile } from './integrationFiles';
 import { askOfMany, MANY, type Entry, type Look } from './manyFiles';
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
@@ -41,6 +41,8 @@ export const JOURNAL = '.icd-journal.json';
  * which is another thing: what a folder is in is asked of its project.json alone, never of a journal.
  */
 export const JOURNAL_OF_INTEGRATION = 5;
+/** The same with a list of names in it: versions up to 0.0.30 do not know those files, take a 5, and would set the journal aside. */
+export const JOURNAL_OF_SYMBOLS = 6;
 /** Saves take milliseconds; a lock this old was left by a program that stopped. */
 const STALE_MS = 30_000;
 /** How soon a folder that another program held is tried again. */
@@ -363,7 +365,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     } catch {
       return; // Not a record of anything; `recover` sets it aside.
     }
-    const ofIntegration = held?.format === JOURNAL_OF_INTEGRATION && Object.keys(held.files ?? {}).some(isIntegrationFile);
+    const ofIntegration = (held?.format === JOURNAL_OF_INTEGRATION || held?.format === JOURNAL_OF_SYMBOLS) && Object.keys(held.files ?? {}).some(isIntegrationFile);
     if (held?.format !== undefined && !ofIntegration) checkFormat(held.format, `${JOURNAL} at format`, newest);
     const project = held?.files?.[PROJECT_FILE];
     for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
@@ -641,7 +643,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       if (lost) throw new Error(lost);
       const changed = [...new Set([...Object.keys(target), ...Object.keys(disk ?? {})])].filter((name) => disk?.[name] !== target[name]);
       const own = formatOf(target) ?? this.layout.format;
-      const format = changed.some(isIntegrationFile) ? Math.max(own, JOURNAL_OF_INTEGRATION) : own;
+      const format = changed.some(isIntegrationFile) ? Math.max(own, changed.some(isSymbolsFile) ? JOURNAL_OF_SYMBOLS : JOURNAL_OF_INTEGRATION) : own;
       const journal: Journal = { format, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] ?? null }])) };
       await replaceFile(this.at(JOURNAL), JSON.stringify(journal));
       let writing = 'The folder';

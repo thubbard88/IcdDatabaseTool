@@ -9,6 +9,7 @@ import { nameText, type Waiting } from '../../lib/bindings/waiting';
 import type { Project } from '../../model/types';
 import { DraftInput } from '../bindings/DraftInput';
 import { boxAt } from '../bindings/useDrafts';
+import { ClosestNames, missingFrom } from './ClosestNames';
 import { WaitingNames, type ActOnNames } from '../bindings/WaitingNames';
 import { Editing } from '../readOnly/Editing';
 import type { VariableEditing } from './useVariableEditing';
@@ -110,6 +111,7 @@ export function VariableCell({ of, edit }: { of: TableCell; edit: VariableEditin
     );
   }
   const apart = others.length > 0 && others.every((x) => column.read(p, x, field.key));
+  const lost = missingFrom(p, column, row);
   const facts: ReactNode[] = isDiscrete(row) ? [] : (['type', 'unit'] as const).filter((f) => column.fields.some((x) => x.key === f)).flatMap((f) => {
     const value = column.read(p, row, f);
     // Flight software without a unit is in that of the ICD.
@@ -128,6 +130,7 @@ export function VariableCell({ of, edit }: { of: TableCell; edit: VariableEditin
         {facts.length > 0 && <span className="bd-detail">{facts.map((x, i) => <Fragment key={i}>{i > 0 && ' · '}{x}</Fragment>)}</span>}
       </Editing>
       {cell.note && !cell.note.endsWith('not stated') && <span className={'bd-note ' + cell.state} title={cell.say}>{cell.note}</span>}
+      {lost && <ClosestNames key={lost.name} folded list={lost.list} name={lost.name} of={what} onTake={(x) => edit.enter(of, x)} />}
       {wait}
     </>
   );

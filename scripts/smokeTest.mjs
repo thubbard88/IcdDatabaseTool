@@ -161,9 +161,16 @@ try {
   ]) {
     if (!choice) await command(title);
     else {
-      await ask(title, (q) => q.rows.length > 1);
-      await write(choice);
-      await lists(choice, (q) => q.rows[0]?.includes(choice.split(' ').pop()));
+      // The list can also close just after it was shown (see `ask`), so the whole choice is made again then.
+      for (let tries = 3; ; tries--) {
+        await ask(title, (q) => q.rows.length > 1);
+        await write(choice);
+        try { await lists(choice, (q) => q.rows[0]?.includes(choice.split(' ').pop()), tries > 1 ? 10000 : undefined); break; }
+        catch (e) {
+          if (tries === 1 || await rows()) throw e;
+          console.log(`     asked again for ${title}, as its list closed before the choice`);
+        }
+      }
       await key('Enter');
     }
     await has(text);
