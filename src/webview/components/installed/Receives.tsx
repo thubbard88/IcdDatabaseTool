@@ -96,10 +96,12 @@ function Stored({ view, project, device }: Props) {
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = words.length ? scoped.filter((r) => words.every((w) => r.row.words.includes(w))) : scoped;
   // What cannot be chosen is listed for one need or a search, so that a large aircraft does not fill the page. It is always counted.
-  const listsAll = !!chosen || words.length > 0;
+  const listsAll = !!chosen || words.length > 0 || filter === 'unavailable';
   const matching = found.filter((r) => fits[filter](r.row));
   const listed = matching.filter((r) => listsAll || r.row.subscribed || !r.row.reasons.length).sort((a, b) => order(a.row) - order(b.row));
   const held = matching.filter((r) => !r.row.unused && !listed.includes(r)).length;
+  // Amber only for what was asked for and does not come.
+  const broken = all.filter((r) => r.subscribed && fits.unavailable(r)).length;
   const count = (f: Filter) => found.filter((r) => fits[f](r.row)).length;
   // The row that a repair was started from, or the message it is of, should its path be another one now.
   const back = from === undefined ? undefined : all.find((r) => r.key === from) ?? all.find((r) => from.startsWith(`${r.message.id} `));
@@ -116,6 +118,11 @@ function Stored({ view, project, device }: Props) {
     setTimeout(() => { list_.current?.scrollIntoView?.({ block: 'start' }); list_.current?.focus({ preventScroll: true }); }, 0);
   };
   const narrow = (to: Filter) => { forget(); setFilter(to); setMost(MORE); };
+  const showUnavailable = () => {
+    choose(''); setSearch(''); setFilter('unavailable');
+    // Drawn by then.
+    setTimeout(() => { list_.current?.scrollIntoView?.({ block: 'start' }); list_.current?.focus({ preventScroll: true }); }, 0);
+  };
   const show = (row: ReceiveRow) => {
     setFilter('all'); setSearch(row.reasons.length && !chosen ? row.name : ''); forget();
     setMost(all.length + MORE);
@@ -147,7 +154,9 @@ function Stored({ view, project, device }: Props) {
         {own && <Tile value={`${required.filter((n) => n.sources.length).length} of ${required.length}`} text="required needs have a source" warn={required.some((n) => !n.sources.length)} />}
         <Tile value={new Set(all.filter((r) => r.subscribed).map((r) => r.message.id)).size} text={`messages subscribed, on ${plural(all.filter((r) => r.subscribed && !r.unused).length, 'path')}`} />
         {/* Of the LRU, whatever need or search narrows the list below. */}
-        <Tile value={all.filter(fits.unavailable).length} text="unavailable paths" warn={all.some(fits.unavailable)} />
+        <Tile value={all.filter(fits.unavailable).length} text={`unavailable paths: a message cannot arrive that way${broken ? `. ${broken} of them ${broken === 1 ? 'is' : 'are'} subscribed` : ''}`} warn={broken > 0}>
+          {all.some(fits.unavailable) && <button type="button" className="jump" onClick={showUnavailable}>Show unavailable paths</button>}
+        </Tile>
       </ul>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       {names}
@@ -202,7 +211,7 @@ function Stored({ view, project, device }: Props) {
                           </td>
                           <td role="cell" data-label={`For ${name} it is`} id={why}>
                             {row.unused ? <span className="muted">Not used here: {name} is not on {row.bus}</span> : <>
-                            <span className={`badge${row.reasons.length ? ' warn' : row.subscribed ? ' ok' : ''}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
+                            <span className={`badge${!row.subscribed ? '' : row.reasons.length ? ' warn' : ' ok'}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
                             {reader && <span className={chosen && reader !== chosen ? 'warn' : 'muted'}> for {chosen && reader !== chosen ? 'another need, ' : ''}{reader.name}</span>}
                             {row.wire?.same && <div className="muted">Same on the wire as {row.wire.input.name} expects</div>}
                             {row.wire?.accepted && differs(row.wire) && <div><span className="warn">Not as {row.wire.input.name} expects</span><WireTable project={project} wire={row.wire} what={label} back={{ label: `${name} › Receives`, row: row.key }} /></div>}
@@ -229,4 +238,4 @@ function Stored({ view, project, device }: Props) {
   );
 }
 
-const Tile = ({ value, text, warn }: { value: ReactNode; text: string; warn?: boolean }) => <li className={warn ? 'rcv-tile rcv-open' : 'rcv-tile'}><strong>{value}</strong><span>{text}</span></li>;
+const Tile = ({ value, text, warn, children }: { value: ReactNode; text: string; warn?: boolean; children?: ReactNode }) => <li className={warn ? 'rcv-tile rcv-open' : 'rcv-tile'}><strong>{value}</strong><span>{text}</span>{children}</li>;

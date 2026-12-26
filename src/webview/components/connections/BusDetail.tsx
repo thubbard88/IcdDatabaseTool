@@ -269,7 +269,7 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
           </p>
         )}
         <p style={{ marginTop: 14, fontSize: 13 }}>
-          <Go to="topology" param={bus.name}>See on the connectivity diagram</Go>
+          <Go to="topology" param={bus.name}>See on Topology</Go>
         </p>
         {names}
       </Panel>

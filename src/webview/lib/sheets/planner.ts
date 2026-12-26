@@ -8,7 +8,7 @@ import { same } from '../diff';
 import type { PreviewConflict, PreviewNote, PreviewRow, RowState } from '../guided/importPreview';
 import { list, plural } from '../routing';
 import { plainName } from '../newSignal';
-import { readable } from './cells';
+import { readable, UNITS } from './cells';
 import { sheetOf, type Column, type Ref, type SheetKey } from './columns';
 import type { FileRow } from './mapping';
 import { at, put } from './rows';
@@ -35,6 +35,11 @@ export interface Table<T> {
 
 export const ROWS_LEFT_OUT = 'Rows that are left out';
 export const UNREAD = 'Cells that could not be read';
+
+/** Speeds of one column that name no unit. Until one is chosen for the column, they are not known. */
+export interface OpenSpeed { key: string; /** The sheet they are on. */ place: string; /** "CAN-A 500" */ speeds: string[]; value?: string }
+/** How the answers that are a unit of speed begin. Every other answer is to a conflict. */
+export const SPEED = 'speed/';
 export const KEPT = 'Cells that an import does not change';
 const NOUN: Record<Ref, string> = { subsystem: 'subsystem', signal: 'signal', message: 'message', type: 'LRU type', bus: 'bus', lru: 'LRU', transmission: 'transmission', frame: 'frame', channel: 'analog channel',
   definition: 'message definition', revision: 'revision of a message definition', encoding: 'encoding', sharedFrame: 'frame of a message definition', interface: 'interface', interfaceRevision: 'revision of an interface', output: 'interface output', input: 'interface input',
@@ -55,6 +60,7 @@ export class Planner {
   readonly conflicts: PreviewConflict[] = [];
   readonly notes: PreviewNote[] = [];
   private readonly refused = new Map<string, Set<string>>();
+  readonly speeds = new Map<string, OpenSpeed>();
   /** New revisions that come in as released, and by whom the file says. */
   readonly released: { name: string; by: string }[] = [];
   readonly kept: string[] = [];
@@ -110,6 +116,15 @@ export class Planner {
       if (got && 'bad' in got && own.includes(c.key)) { this.unread(r, c, got.text, got.bad, 'The row is left out.'); return [c.heading]; }
       return [];
     });
+  }
+  /** The unit chosen for a speed with none. One answer stands for the column the speed is in. */
+  speedUnit(r: FileRow, bus: string, text: string): string | undefined {
+    const key = `${SPEED}${r.key.slice(0, r.key.lastIndexOf('/'))}`;
+    const value = UNITS.speed.find((u) => u.value === this.choices.answers[key])?.value;
+    let so = this.speeds.get(key);
+    if (!so) this.speeds.set(key, so = { key, place: r.place.replace(/, row \d+$/, ''), speeds: [], ...(value ? { value } : {}) });
+    so.speeds.push(`${bus} ${text.trim()}`);
+    return value;
   }
   unread(r: FileRow, c: Column, text: string, why: string, then: string) { this.refuse(r, c, UNREAD, `“${text.length > 60 ? `${text.slice(0, 59)}…` : text}”: ${why}. ${then}`); }
   /** A cell that says something, and the project does not take it. Told among the notes and on its row. */
