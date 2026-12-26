@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Two people can set up the same database at the same moment.** The second one could get the error `relation "meta" already exists`. Nothing was lost by it.
 - **One line says how far an LRU description is**: ports, sends, needs, signals with an encoding, supplier references and what is still missing. A count that asks for something opens the list of just that. It replaces **Definitions complete** and the counts on the section buttons (#374).
 - **An upgrade of LRUs starts with none selected.** **Upgrade LRUs**, **Update supplier ICD** and **Move to another revision** list each LRU with the revision it has, the proposed one, the receivers and the bindings it reaches. Tick some or press **Select all**; the button says how many. **Upgrade step by step** starts with none selected too. On the page of one LRU that LRU is ticked (#374).
 - **The status bits of an ARINC 429 word are compared by what they mean.** A sender whose SSM 11 says “normal operation” no longer fits a receiver that takes 11 for a failure warning, and each code that differs is listed. “Valid” and “normal operation” are the same. A meaning that is missing or not known is **Unassessed**, with the reason: it is no mismatch, and the sender is not accepted by itself (#374).
