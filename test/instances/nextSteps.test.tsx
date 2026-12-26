@@ -113,5 +113,6 @@ it('names LRUs without an interface, which move on the page of the message', () 
   for (const m of d.messages) delete m.output;
   expect(steps(d)!.at(-1)).toBe('Senders: move ADC-L, ADC-C and ADC-R with Move to another revision, under Sent by.');
   press('Move to another revision');
+  press('Select all');
   expect(screen.getByText(/Upgrade the receivers first/)).toBeTruthy();
 });

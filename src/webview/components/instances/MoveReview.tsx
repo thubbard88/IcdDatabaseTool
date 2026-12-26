@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { receiversBehind } from '../../lib/instances/adoption';
 import { byInterface, moveWith } from '../../lib/instances/move';
 import { trialIds } from '../../lib/instances/sharedEdit';
@@ -9,6 +9,7 @@ import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
+import { ChooseLrus } from './ChooseLrus';
 import { ReceiversFirst } from './NextSteps';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
 import { Touched } from './Touched';
@@ -28,13 +29,18 @@ export function MoveReview({ view, definition, to, onDone, onCancel }: {
   const { design, project } = view;
   const { revisions } = definition;
   const [target, setTarget] = useState(to);
-  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [picks, setPicks] = useState<Picks>({});
   const [failed, setFailed] = useState<string[]>([]);
   const box = useReviewBox();
 
   const movable = design.messages.filter((m) => m.definition !== target && revisions.some((r) => r.id === m.definition) && !byInterface(design, m));
-  const chosen = movable.filter((m) => !off.has(m.id));
+  const all = movable.map((m) => m.id).join(' ');
+  const everyone = useCallback(() => {
+    const done = moveWith(design, all ? all.split(' ') : [], target, {}, trialIds());
+    return done.problems.length ? undefined : done.design;
+  }, [design, all, target]);
+  const chosen = movable.filter((m) => ticked.has(m.id));
   const key = chosen.map((m) => m.id).join(' ');
   const trial = useMemo(() => {
     const ids = key ? key.split(' ') : [];
@@ -52,7 +58,6 @@ export function MoveReview({ view, definition, to, onDone, onCancel }: {
   const outcome = useOutcome(project, trial?.project);
 
   const { name, label } = definitionRevision(design, target)!;
-  const tick = (id: string, on: boolean) => { const next = new Set(off); if (on) next.delete(id); else next.add(id); setOff(next); };
   const who = chosen.length === 1 ? nameOf(design, chosen[0]) : plural(chosen.length, 'LRU');
   const apply = () => {
     const done = view.run((d, newId) => moveWith(d, chosen.map((m) => m.id), target, picks, newId));
@@ -70,22 +75,17 @@ export function MoveReview({ view, definition, to, onDone, onCancel }: {
         </select>
       </label>
       {movable.length === 0 ? <p>Every LRU without an interface is on {label} already.</p> : (
-        <fieldset className="inst-set">
-          <legend>LRUs to move</legend>
-          {movable.map((m) => (
-            <label key={m.id} className="inst-tick">
-              <input type="checkbox" checked={!off.has(m.id)} onChange={(e) => tick(m.id, e.target.checked)} />
-              <span>{nameOf(design, m)} <span className="muted">on {definitionRevision(design, m.definition)?.label}</span></span>
-            </label>
-          ))}
-        </fieldset>
+        <ChooseLrus
+          view={view} label="LRUs to move" to={label} trial={everyone} ticked={ticked} onTicked={setTicked}
+          rows={movable.map((m) => ({ id: m.id, name: nameOf(design, m), from: definitionRevision(design, m.definition)?.label, messages: [m.id] }))}
+        />
       )}
       {trial && !trial.problems.length && <Touched from={project} to={trial.project} also={chosen.flatMap((m) => m.publisher ?? [])} />}
       {trial && <ReviewParts parts={trial.parts} picks={picks} onPicks={setPicks} />}
       {trial && <ReceiversFirst behind={trial.behind} />}
       <ReviewEnd
         trial={trial} outcome={outcome} failed={failed} stays="Buses, receivers and values set for one LRU stay."
-        apply={chosen.length ? `Move ${who}` : 'Move'} onApply={apply} onCancel={onCancel}
+        apply={`Move ${plural(chosen.length, 'LRU')}`} onApply={apply} onCancel={onCancel}
       />
     </section>
   );
