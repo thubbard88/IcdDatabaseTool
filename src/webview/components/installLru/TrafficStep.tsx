@@ -1,7 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { alike, changePort, encodingFor, fittingEncodings, installProblems, isSent, lacking, lruField, missingPorts, nameOf, newPortsAt, portField, portsFor, portsUsed, readersFor, sendOf, sentBy, sourcesFor, takeBack, toldByPort, wireKey, withAlike, withNewPorts, withPort, withReaders, without, type Choice, type LruForm, type SendForm, type Sent } from '../../lib/installLru';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { keptDesign } from '../../../storage/records';
+import { alike, changePort, encodingFor, fittingEncodings, installProblems, isSent, lacking, lruField, missingPorts, nameOf, newPortsAt, portField, portsFor, portsUsed, readersFor, sendOf, sentBy, sourcesFor, takeBack, toldByPort, wireKey, withAlike, withNewPorts, withPermit, withPort, withReaders, without, type Choice, type LruForm, type SendForm, type Sent } from '../../lib/installLru';
 import type { InterfaceOutput } from '../../lib/instances/types';
-import { definitionRevision, deviceName } from '../../lib/instances/values';
+import { permitText } from '../../lib/installPermit';
+import { definitionRevision, deviceName, interfaceRevision } from '../../lib/instances/values';
 import { inputsText } from '../../lib/guided/hardware';
 import { aPort } from '../../lib/newPort';
 import { addressWords } from '../../lib/protocols';
@@ -22,7 +24,7 @@ export function TrafficStep(props: StepProps) {
   return (
     <div className="as-body">
       <div className="as-main">
-        <Clashes sent={sent} interfaceName={at.own ? `${at.own.name} ${at.own.label}` : ''} />
+        <Clashes {...props} sent={sent} />
         {draft.lrus.map((l, i) => (
           <Panel key={l.id} title={nameOf(l, i)} note={draft.group.trim() && `${draft.group.trim()}, channel ${l.channel.trim()}`}>
             <h3>Sends</h3>
@@ -56,16 +58,43 @@ export function TrafficStep(props: StepProps) {
 }
 
 /** Addresses that two frames on one bus would have, and what can be done about it. */
-function Clashes({ sent, interfaceName }: { sent: Sent[]; interfaceName: string }) {
+function Clashes({ base, at, draft, edit, sent }: StepProps & { sent: Sent[] }) {
+  const own = at.own;
   const clashing = sent.flatMap((s) => s.frames.filter((f) => f.clash).map((f) => ({ s, f })));
-  if (!clashing.length) return null;
+  const permits = own?.outputs.filter((o) => draft.permit?.includes(o.id)) ?? [];
+  const line = useRef<HTMLParagraphElement>(null);
+  const [pressed, setPressed] = useState(false);
+  // The button is gone once it was pressed: the focus goes to what says that it was done.
+  useEffect(() => { if (pressed && permits.length) line.current?.focus(); }, [pressed, permits.length]);
+  if (!own || (!clashing.length && !permits.length)) return null;
   const fixed = clashing.filter(({ s }) => !s.canSet);
+  // Where the address is a name, it belongs to the message and no LRU can have its own.
+  const open = own.outputs.filter((o) => fixed.some(({ s }) => s.output.id === o.id && !addressWords(s.bus).isName));
+  const nameOfOutput = (id: string) => definitionRevision(at.d, own.outputs.find((o) => o.id === id)!.definition)?.name ?? id;
+  const nounOf = (id: string) => addressWords((sent.find((s) => s.output.id === id && !addressWords(s.bus).isName) ?? sent[0]).bus).noun;
+  // Told of the description as it is without what was permitted here, which is what the change starts from.
+  const was = interfaceRevision(keptDesign(base), draft.revision);
+  const allow = (id: string, on: boolean) => { setPressed(on); edit((d) => withPermit(d, id, on)); };
   return (
-    <div className="callout warn" role="status">
-      <strong>{clashing.length === 1 ? 'An address is used twice on one bus' : 'Addresses are used twice on one bus'}</strong>
-      <ul className="as-list">{clashing.map(({ s, f }) => <li key={`${s.lru.id} ${s.output.id} ${f.key}`}>{s.lru.name.trim()} would send {s.revision.name} with {addressWords(s.bus).noun} <span className="mono">{f.frame.address ?? f.shared}</span> on {s.bus.name}, as does {f.clash}.</li>)}</ul>
-      <p className="as-gap">{fixed.length < clashing.length && 'Give each LRU an address of its own below. '}{fixed.length > 0 && `${interfaceName} does not let an LRU set ${fixed.length < clashing.length ? 'every address' : 'its own address'}. Wire the LRUs to different buses, or make a new revision of the interface that permits it and install from that.`}</p>
-    </div>
+    <>
+      {clashing.length > 0 && (
+        <div className="callout warn" role="status">
+          <strong>{clashing.length === 1 ? 'An address is used twice on one bus' : 'Addresses are used twice on one bus'}</strong>
+          <ul className="as-list">{clashing.map(({ s, f }) => <li key={`${s.lru.id} ${s.output.id} ${f.key}`}>{s.lru.name.trim()} would send {s.revision.name} with {addressWords(s.bus).noun} <span className="mono">{f.frame.address ?? f.shared}</span> on {s.bus.name}, as does {f.clash}.</li>)}</ul>
+          <p className="as-gap">{fixed.length < clashing.length && 'Give each LRU an address of its own below. '}{fixed.length > 0 && `${own.name} ${own.label} does not let an LRU set ${fixed.length < clashing.length ? 'every address' : 'its own address'}. Wire the LRUs to different buses${open.length ? ', or let each LRU set its own here' : ''}.`}</p>
+          {open.length > 0 && was && <>
+            <p className="as-gap">{permitText(keptDesign(base), was)}</p>
+            <div className="row as-gap">{open.map((o) => <button key={o.id} type="button" className="btn" onClick={() => allow(o.id, true)}>Let each LRU set its own {nounOf(o.id)} for {nameOfOutput(o.id)}</button>)}</div>
+          </>}
+        </div>
+      )}
+      {permits.length > 0 && (
+        <div className="callout">
+          <p ref={line} tabIndex={-1}>{own.name} {own.label} lets each LRU set its own address for {list(permits.map((o) => nameOfOutput(o.id)))}. {was?.state === 'released' ? `Revision ${own.label} is new, and is made with the LRUs.` : 'The draft revision is changed with the LRUs.'}</p>
+          <div className="row as-gap">{permits.map((o) => <button key={o.id} type="button" className="btn" onClick={() => allow(o.id, false)}>Do not allow it for {nameOfOutput(o.id)}</button>)}</div>
+        </div>
+      )}
+    </>
   );
 }
 

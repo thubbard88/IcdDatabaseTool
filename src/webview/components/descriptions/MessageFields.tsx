@@ -1,7 +1,9 @@
 import type { MessagePick, Place } from '../../lib/descriptions/entry';
+import { waitingOf } from '../../lib/descriptions/waiting';
 import { NEW_SUBSYSTEM } from '../../lib/editMessage';
 import { carriersOf } from '../../lib/expected/carriers';
 import { definitionRevision } from '../../lib/instances/values';
+import type { InstanceDesign } from '../../lib/instances/types';
 import type { InstanceView } from '../../lib/instances/view';
 import type { Problems } from '../../lib/newSignal';
 import { Editing } from '../readOnly/Editing';
@@ -22,6 +24,7 @@ export function MessageFields({ view: { design: d, project }, place, pick, probl
           <select {...x} value={pick.output} onChange={(e) => set({ output: e.target.value })}>
             <option value="">New message</option>
             {outputs.map((o) => <option key={o.id} value={o.id}>{definitionRevision(d, o.definition)?.name ?? o.definition}</option>)}
+            <Waiting design={d} />
           </select>
         )}
       </Field>}
@@ -42,4 +45,10 @@ export function MessageFields({ view: { design: d, project }, place, pick, probl
       </>}
     </div></Editing>
   );
+}
+
+/** The messages that no LRU sends yet, such as those of a supplier's sheet: the description takes the one that is chosen. */
+export function Waiting({ design }: { design: InstanceDesign }) {
+  const waiting = waitingOf(design);
+  return waiting.length ? <optgroup label="Nobody sends it yet">{waiting.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup> : null;
 }

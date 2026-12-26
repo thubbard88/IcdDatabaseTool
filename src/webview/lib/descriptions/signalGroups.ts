@@ -8,10 +8,12 @@ export interface SignalGroup { /** Empty when there is only one group, which nee
 /** The signals of a project as a form offers them: of this description, then of its subsystem, then the rest (issue 370). */
 export function signalGroups(p: Project, d: InstanceDesign, place: Place, pick: MessagePick): SignalGroup[] {
   const r = place.revisionId ? interfaceRevision(d, place.revisionId) : undefined;
-  const messages = [...(r?.outputs.map((o) => o.definition) ?? []), ...(r?.inputs.flatMap((i) => i.accepts) ?? [])].flatMap((id) => definitionRevision(d, id) ?? []);
+  // A message that waits for a description belongs to this one as soon as it is chosen.
+  const waits = pick.output ? definitionRevision(d, pick.output) : undefined;
+  const messages = [...(waits ? [waits.id] : []), ...(r?.outputs.map((o) => o.definition) ?? []), ...(r?.inputs.flatMap((i) => i.accepts) ?? [])].flatMap((id) => definitionRevision(d, id) ?? []);
   const own = new Set(messages.flatMap((m) => m.signalIds));
   // The subsystem of the message that is being entered, and else those of what the description sends.
-  const chosen = pick.output ? definitionRevision(d, r?.outputs.find((o) => o.id === pick.output)?.definition ?? '')?.subsystemId : pick.subsystem;
+  const chosen = waits ? waits.subsystemId : pick.output ? definitionRevision(d, r?.outputs.find((o) => o.id === pick.output)?.definition ?? '')?.subsystemId : pick.subsystem;
   const subsystems = new Set(chosen ? [chosen] : messages.map((m) => m.subsystemId));
   const near = new Set([...d.definitions.map((x) => x.revisions.at(-1)!), ...p.messages].filter((m) => subsystems.has(m.subsystemId)).flatMap((m) => m.signalIds));
   const all = p.signals.filter((s) => !s.retiredBy);

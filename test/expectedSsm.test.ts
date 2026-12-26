@@ -97,13 +97,22 @@ describe('source selection and Checks', () => {
     const m = made(sent, expected);
     expect(verdictOn(m.design, m.input, unit(m), m.message).accepted).toBe(false);
     expect(acceptsDefinition(m.design, m.input, undefined, m.definition)).toBe(false);
-    expect(said(m)).toHaveLength(1);
-    expect(said(m)[0].text).toContain(text);
     const p = free(m.project);
     const [r] = availability(p, 'READER', m.message).reasons;
     expect(r.text).toContain(reason);
-    // The very rows of Checks.
-    expect(r.wire!.rows).toEqual(said(m)[0].wire!.rows);
+    // What is not known is no error in Checks: it is not assessed (issue 381).
+    const open = runChecks(m.project).unassessed.filter((x) => x.text.includes(text));
+    if (sent === SWAPPED || expected === SWAPPED) {
+      expect(said(m)).toHaveLength(1);
+      expect(said(m)[0].level).toBe('Error');
+      expect(said(m)[0].text).toContain(text);
+      expect(open).toEqual([]);
+      // The very rows of Checks.
+      expect(r.wire!.rows).toEqual(said(m)[0].wire!.rows);
+    } else {
+      expect(said(m)).toEqual([]);
+      expect(open).toHaveLength(1);
+    }
     expect(designOfStored(kept(p)).subscriptions).toEqual([]);
   });
   it('do not call an own SSM of the sender a mismatch where nobody knows it, and call a swapped one so', () => {
@@ -114,6 +123,9 @@ describe('source selection and Checks', () => {
     };
     expect(own(BNR)).toEqual([]);
     expect(own(SWAPPED)[0].text).toMatch(/^SENDER\.Sent does not come as READER expects it at Need\./);
-    expect(own(BNR.replace('normal operation', 'degraded'))[0].text).toMatch(/^It is not known whether SENDER\.Sent comes as READER expects it at Need\./);
+    expect(own(BNR.replace('normal operation', 'degraded'))).toEqual([]);
+    const m = aircraft({ sent: { frames: { 'ARINC 429': [word(BNR)] } }, accepts: 'sent' });
+    const p = editRecords(m.project, (d) => edit(d, (next) => { next.realizations[0].frames[0].layout = word(BNR.replace('normal operation', 'degraded')).layout; })).project;
+    expect(runChecks(p).unassessed.map((x) => x.text)).toContainEqual(expect.stringMatching(/^It is not known whether SENDER\.Sent comes as READER expects it at Need\./));
   });
 });

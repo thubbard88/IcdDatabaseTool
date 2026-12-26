@@ -2,7 +2,7 @@ import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type
 import { beginBus } from '../../lib/addBusSession';
 import { kindColours } from '../../lib/busKinds';
 import { kindWords, missingWords, overviewOf, pairId, sentWords, type Group, type Missing, type Overview as Seen, type Pair, type Way } from '../../lib/overview';
-import { BOX_W, NAME_LINE, overviewDrawing, PAD, TEXT_LINE, type Drawing, type Line } from '../../lib/overviewDrawing';
+import { BOX_W, NAME_LINE, OVERVIEW_SMALLEST, overviewDrawing, PAD, TEXT_LINE, type Drawing, type Line } from '../../lib/overviewDrawing';
 import { redundancyOf } from '../../lib/redundancyFrames';
 import { Go } from '../../lib/router';
 import { busScreen, list, plural } from '../../lib/routing';
@@ -16,8 +16,6 @@ import { Level, Page, PageHead, Panel } from '../ui';
 import './overview.css';
 
 const LEDE = 'Which subsystems exchange messages, and by which kinds of bus. A line joins two subsystems, and its arrow points to the one that receives. Where it meets a box, the box says the kinds of bus.';
-/** The drawing shrinks to fit down to this, where its text is still readable. Below it, it scrolls. */
-const SMALLEST = 0.8;
 /** Room for the list beside the drawing. With less, it stands above it. */
 const BESIDE = 1100;
 const SIDE = 324;
@@ -97,7 +95,7 @@ function Blocks({ d, o, free, group, pair, choose, onOpen }: { d: Drawing; o: Se
   const near = new Set(at ? d.lines.filter((l) => strong(l.pair)).flatMap((l) => [l.pair.a, l.pair.b]) : o.groups.map((g) => g.id));
   if (at && 'group' in at) near.add(at.group);
   const shown = at && 'pair' in at ? d.lines.find((l) => l.pair.id === at.pair) : undefined;
-  const scale = Math.max(SMALLEST, Math.min(1, free / d.w));
+  const scale = Math.max(OVERVIEW_SMALLEST, Math.min(1, free / d.w));
   const head = (l: Line, i: 0 | 1) => (l.heads[i] ? `url(#${uid}-${[...of.keys()].indexOf(l.pair.kinds.length === 1 ? l.pair.kinds[0] : '')}${l.pair.state === 'missing' ? 'e' : ''})` : undefined);
   const marker = (id: string, colour: string) => (
     <marker key={id} id={`${uid}-${id}`} orient="auto-start-reverse" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="9" refY="5"><path d="M0 0 L9 5 L0 10 Z" style={{ fill: colour }} /></marker>

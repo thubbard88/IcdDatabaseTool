@@ -98,12 +98,12 @@ describe('three air data computers, installed by hand', () => {
     expect(now.project.realizations.map((r) => r.frames[0].address)).toEqual(['0x18F', '0x190', '0x191']);
   });
 
-  it('on one bus, where the interface lets nobody set an address: says what to do, and offers no field', () => {
+  it('on one bus, where the interface lets nobody set an address: says what to do, and offers no field yet', () => {
     const s = threeAdcs({ shared: true, configurable: [] });
     open(projectOf(without(s.d, s.adcs)), INSTALL_LRU);
     nameThree('');
     wireAll(['CAN-A', 'CAN-A', 'CAN-A']);
-    expect(screen.getByText(/does not let an LRU set its own address\. Wire the LRUs to different buses, or make a new revision/)).toBeTruthy();
+    expect(screen.getByText(/does not let an LRU set its own address\. Wire the LRUs to different buses, or let each LRU set its own here/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Use 0x/ })).toBeNull();
     press('Continue to review');
     // It can be applied knowingly, as every other error.
@@ -111,6 +111,64 @@ describe('three air data computers, installed by hand', () => {
     acceptErrors();
     press('Apply to working copy');
     expect(now.edits).toBe(1);
+  });
+
+  const ALLOW = /^Let each LRU set its own .+ for AirData_Status$/;
+  it('the description can let each LRU set its own address there: a released one gets a new draft revision, in the one edit', () => {
+    const s = threeAdcs({ shared: true, configurable: [] });
+    const p = projectOf(without(s.d, s.adcs));
+    open(p, INSTALL_LRU);
+    nameThree('');
+    wireAll(['CAN-A', 'CAN-A', 'CAN-A']);
+    const [from] = keptDesign(p).interfaces.find((x) => x.revisions[0].outputs.length)!.revisions;
+    expect(from.state).toBe('released');
+    expect(screen.getByText(new RegExp(`${from.label} is released and stays as it is\\. A new draft revision`))).toBeTruthy();
+    press(ALLOW);
+    expect(title()).toBe('Set what each sends and reads');
+    expect(now.edits).toBe(0);
+    expect(document.activeElement!.textContent).toContain('lets each LRU set its own address for AirData_Status');
+    // It can be taken back, and given again.
+    press('Do not allow it for AirData_Status');
+    expect(screen.queryByRole('button', { name: /^Use 0x/ })).toBeNull();
+    press(ALLOW);
+    press(/^Use 0x\w+ for AirData_Status from ADC-C/);
+    press(/^Use 0x\w+ for AirData_Status from ADC-R/);
+    expect(screen.queryByText(/used twice/)).toBeNull();
+    press('Continue to review');
+    expect(screen.getByText(/is a new draft revision: each LRU may set its own address for AirData_Status/)).toBeTruthy();
+    acceptErrors();
+    press('Apply to working copy');
+    expect(now.edits).toBe(1);
+    const d = keptDesign(now.project);
+    const { revisions } = d.interfaces.find((x) => x.revisions.some((r) => r.id === from.id))!;
+    expect(revisions[0]).toEqual(from);
+    expect(revisions.slice(1).map((r) => [r.state, r.basedOn, r.outputs[0].configurable])).toEqual([['working', from.id, ['address']]]);
+    expect(d.devices.filter((x) => x.name?.startsWith('ADC-')).map((x) => x.interfaceRevision)).toEqual(Array(3).fill(revisions[1].id));
+    expect(now.project.realizations.map((r) => r.frames[0].address)).toEqual(['0x18F', '0x190', '0x191']);
+    press('Undo these LRUs');
+    expect(now.project).toBe(p);
+  });
+
+  it('a draft revision is changed as it is, and the LRUs that use it are named', () => {
+    const s = threeAdcs({ shared: true, configurable: [], released: false });
+    // One stays installed from it.
+    const p = projectOf(without(s.d, s.adcs.slice(1)));
+    open(p, INSTALL_LRU);
+    type('Name', 'ADC-X'); type('What it is', 'Air data computer'); press('Continue');
+    type('CAN1, CAN', option('CAN1, CAN', 'CAN-A')); press('Continue');
+    expect(screen.getByText(/^It changes the draft revision .* ADC-L uses it too: it may then set its own, and keeps the address it has\.$/)).toBeTruthy();
+    press(ALLOW);
+    press(/^Use 0x\w+ for AirData_Status from ADC-X/);
+    press('Continue to review');
+    acceptErrors();
+    press('Apply to working copy');
+    expect(now.edits).toBe(1);
+    const before = keptDesign(p).interfaces;
+    const after = keptDesign(now.project).interfaces;
+    expect(after.map((x) => x.revisions.length)).toEqual(before.map((x) => x.revisions.length));
+    expect(now.project.realizations.map((r) => r.frames[0].address)).toEqual(['0x18F', '0x190']);
+    press('Undo this LRU');
+    expect(now.project).toBe(p);
   });
 });
 

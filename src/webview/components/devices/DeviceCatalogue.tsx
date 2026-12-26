@@ -67,7 +67,7 @@ export function DeviceCatalogue({ view, onView, selected: name }: {
         <div className="scroll-x" data-scroll="devices">
           <table className="t" aria-label="LRUs" style={{ minWidth: 960 }} {...list}>
             <thead>
-              <tr>{COLUMNS.map((c) => <SortHeader key={c.key} label={c.label} width={c.width} active={sort === c.key} descending={descending} onSort={() => sortBy(c.key)} />)}</tr>
+              <tr>{COLUMNS.map((c) => <SortHeader key={c.key} label={c.key === 'type' && rows.some((r) => r.description) ? 'Description, LRU type' : c.label} width={c.width} active={sort === c.key} descending={descending} onSort={() => sortBy(c.key)} />)}</tr>
             </thead>
             <tbody>
               {groups.length === 0 && (
@@ -93,7 +93,7 @@ const Row = memo(function Row({ row: r, id, place, selected, tab, known }: { row
   return (
     <tr {...rowProps(id, place, selected, tab)}>
       <th scope="row"><Go to="devices" param={d.id}>{d.id}</Go><div className="muted" style={{ fontWeight: 400 }}>{d.title}</div></th>
-      <td>{r.type ?? <span className="muted">—</span>}{r.partNumber && <div className="mono muted">{r.partNumber}</div>}</td>
+      <td>{r.description && <div>{r.description}</div>}{r.type ? <span className={r.description ? 'muted' : undefined}>{r.type}</span> : !r.description && <span className="muted">—</span>}{r.partNumber && <div className="mono muted">{r.partNumber}</div>}</td>
       <td>{r.buses.length ? <span title={rest > 0 ? r.buses.join(', ') : undefined}>{r.buses.slice(0, NAMED).map((b, i) => <Fragment key={b}>{i ? ', ' : ''}<span className="whole">{b}</span></Fragment>)}{rest > 0 && <span className="muted"> and {rest} more</span>}</span> : <span className="warn">Not connected</span>}</td>
       <td><Count of={r.sends} /></td>
       <td><Count of={r.receives} /></td>

@@ -33,6 +33,16 @@ const sentBy = (d: InstanceDesign, name: string) => {
   return d.realizations.filter((r) => messageOf(d, r.messageId)?.publisher === id);
 };
 
+describe('the list Installed LRUs', () => {
+  it('says which revision of its description each LRU has, and names the hardware revision as such (#381)', () => {
+    const p = opened(installed());
+    render(<ProjectProvider initial={p}><Devices target={undefined} /></ProjectProvider>);
+    const text = within(table('LRUs')).getByRole('row', { name: /ADAHRS-L/ }).textContent;
+    expect(text).toContain('ADAHRS interface 1.0');
+    expect(text).toContain('ADAHRS, hardware revision A');
+  });
+});
+
 describe('the page of an installed LRU', () => {
   it('names the pinned revision and who shares it, with no badge', () => {
     open(opened(installed()), 'ADAHRS-L');

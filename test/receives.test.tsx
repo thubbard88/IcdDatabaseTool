@@ -73,6 +73,18 @@ describe('Receives', () => {
     expect(subs().filter((x) => ADAHRS_NAMES.some((n) => x.device === uidOf(n)))).toHaveLength(0);
   });
 
+  it('leads on from a subscription to the software variables of the LRU (#381)', () => {
+    open(unread(opened(installed())));
+    const link = () => screen.queryByRole('link', { name: 'Software variables of FCC-A' });
+    press('Show messages for Air data L');
+    expect(link()).toBeNull();
+    tick(`Subscribe to AirData from ADAHRS-L on ${A429_BUSES[0]}`);
+    expect(parseHash(link()!.getAttribute('href')!)).toMatchObject({ screen: 'software', param: 'FCC-A' });
+    // Once it is undone there is nothing to lead on from.
+    act(() => store.undo());
+    expect(link()).toBeNull();
+  });
+
   it('says which need a subscribed message is read for, and marks one of another need in the list of a need', () => {
     open(opened(installed()));
     const row = (k: number) => within(messages()).getAllByRole('row').find((r) => r.textContent!.includes(`from ${ADAHRS_NAMES[k]}`) && within(r).queryByRole('checkbox'))!.textContent;

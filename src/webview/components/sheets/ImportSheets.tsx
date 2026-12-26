@@ -61,6 +61,7 @@ function Workflow({ session: s }: { session: Session<SheetDraft, StepId> }) {
               <div className="as-main">
                 <PreviewCounts rows={review.plan.rows} />
                 <ComeReleased released={review.plan.released} />
+                <NoSender unsent={review.plan.unsent} />
                 <ReadAs draft={draft} />
                 <LeftOutRows rows={review.plan.rows} />
                 <PreviewNotes notes={review.plan.notes.filter((n) => n.what !== ROWS_LEFT_OUT)} none={review.plan.rows.some((r) => r.state === 'out') ? 'No cell, column or sheet beside the rows above.' : NONE_LEFT} />
@@ -82,6 +83,7 @@ function CompareStep({ base, draft, edit, problems }: StepProps) {
     <div className="as-main">
       <PreviewCounts rows={plan.rows} />
       <ComeReleased released={plan.released} />
+      <NoSender unsent={plan.unsent} />
       <Speeds speeds={plan.speeds} onChoose={(key, value) => edit((d) => { const { [key]: _was, ...rest } = d.answers; return { ...d, answers: value ? { ...rest, [key]: value } : rest }; })} />
       <PreviewConflicts conflicts={plan.conflicts} kinds={CONFLICTS} problems={problems} onAnswer={(keys, value) => edit((d) => ({ ...d, answers: { ...d.answers, ...Object.fromEntries(keys.map((k) => [k, value])) } }))} />
       <PreviewNotes notes={plan.notes} none={NONE_LEFT} />
@@ -120,6 +122,19 @@ function ComeReleased({ released }: { released: Plan['released'] }) {
     </Panel>
   );
 }
+
+/** Said before Apply, as such a message is on no screen of an LRU until a description takes it. */
+function NoSender({ unsent }: { unsent: Plan['unsent'] }) {
+  if (!unsent.length) return null;
+  const one = unsent.length === 1;
+  return (
+    <Panel title="Messages that no LRU sends yet" note={String(unsent.length)}>
+      <p>The file does not say who sends {one ? 'this message' : 'these messages'}. {one ? 'It is' : 'They are'} kept with {one ? 'its' : 'their'} signals as {one ? 'a message definition' : 'message definitions'}, and {one ? 'is' : 'are'} not an error in Checks. To use {one ? 'it' : 'one'}, open the description that sends it and choose it under <strong>Message it belongs to</strong>, in <strong>Add word</strong> or <strong>Add frame</strong>.</p>
+      <ul className="as-list">{unsent.slice(0, MANY).map((x, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}>{x.name}, {plural(x.signals, 'signal')}</li>)}{unsent.length > MANY && <li>And {unsent.length - MANY} more.</li>}</ul>
+    </Panel>
+  );
+}
+const MANY = 200;
 
 function Done() {
   const { project, opening, source } = useProject();

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { applyInstall, installProblems, installStates, lookUp, reviewInstall, type InstallDraft, type LruForm, type Setup, type StepId } from '../../lib/installLru';
+import { afterInstall, applyInstall, installProblems, installStates, lookUp, reviewInstall, type InstallDraft, type LruForm, type Setup, type StepId } from '../../lib/installLru';
 import { installGuide } from '../../lib/installLruSession';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
@@ -67,7 +67,8 @@ function Done() {
   const { project, opening, source } = useProject();
   const s = installGuide.use()!;
   const made = project.devices.filter((d) => s.draft.lrus.some((x) => x.id === d.uid));
-  const at = lookUp(project, s.draft);
+  const draft = afterInstall(project, s.draft);
+  const at = lookUp(project, draft);
   const ids = new Set(made.map((d) => d.uid));
   const messages = at.d.messages.filter((m) => m.publisher !== undefined && ids.has(m.publisher));
   const sent = at.d.realizations.filter((r) => messages.some((m) => m.id === r.messageId));
@@ -78,7 +79,7 @@ function Done() {
       guide={installGuide} title={`${list(made.map((d) => d.id))} ${made.length === 1 ? 'is' : 'are'} in the working copy`} undo={made.length === 1 ? 'Undo this LRU' : 'Undo these LRUs'}
       actions={<>
         {made.map((d) => <button key={d.uid} type="button" className="btn" onClick={() => { installGuide.end(); navigate('devices', d.id); }}>Open {d.id}</button>)}
-        <button type="button" className="btn" onClick={() => installGuide.open(project, { opening, folder: source.folder }, { origin: s.origin, how: { revision: s.draft.revision } })}>Install more</button>
+        <button type="button" className="btn" onClick={() => installGuide.open(project, { opening, folder: source.folder }, { origin: s.origin, how: { revision: draft.revision } })}>Install more</button>
       </>}
     >
       <Panel title="What was added">

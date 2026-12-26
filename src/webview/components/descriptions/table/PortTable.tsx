@@ -15,6 +15,7 @@ import { SharedEdit } from '../../instances/SharedEdit';
 import { Editing } from '../../readOnly/Editing';
 import { useUnapplied } from '../../Unapplied';
 import { ENTRY_EDIT, firstMessage } from '../EntryForm';
+import { Waiting } from '../MessageFields';
 import { Grid, type GridCell, type GridColumn, type GridRow } from './Grid';
 
 const WORD: [Col, string, number?][] = [['label', 'Label', 4], ['sdi', 'SDI', 18], ['ssm', 'SSM', 20], ['first', 'First bit', 3], ['last', 'Last bit', 3], ['scale', 'Scale', 7], ['rate', 'Rate (Hz)', 4]];
@@ -184,6 +185,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
               <select value={settings.message.output} onChange={(e) => setChosen(e.target.value)}>
                 <option value="">New message</option>
                 {outputs.map((o) => <option key={o.id} value={o.id}>{definitionRevision(d, o.definition)?.name ?? o.definition}</option>)}
+                <Waiting design={d} />
               </select>
             </label>
             {newMessage && <>

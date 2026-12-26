@@ -18,6 +18,10 @@ const GAP_MIN = 48;
 const GAP_MAX = 120;
 /** How far a line between two boxes of one column goes out. */
 const BULGE = 36;
+/** In one column alone, where all lines are beside it. */
+const MOST_BULGE = 130;
+/** The drawing shrinks to fit down to this, where its text is still readable. Below it, it scrolls. */
+export const OVERVIEW_SMALLEST = 0.8;
 /** What one screen has room for, below the title. */
 const HIGH = 660;
 /** Lines of LRU names in a box, until the rest is counted. */
@@ -170,7 +174,10 @@ export function overviewDrawing(o: Overview, room: number): Drawing {
 
 function placed(o: Overview, room: number, wish: Wish): { d: Drawing; cost: number } {
   const pairs = o.pairs.filter((x) => x.drawn);
-  const count = Math.max(1, Math.min(Math.ceil(o.groups.length / 2), Math.max(3, Math.min(6, Math.floor((room - BULGE + GAP_MIN) / (BOX_W + GAP_MIN))))));
+  const fit = (w: number) => Math.floor((w - BULGE + GAP_MIN) / (BOX_W + GAP_MIN));
+  // Three columns where they fit once the drawing is made smaller, and fewer in a panel where they do not, so that nothing is cut.
+  const count = Math.max(1, Math.min(Math.ceil(o.groups.length / 2), Math.max(Math.min(3, fit(room / OVERVIEW_SMALLEST)), Math.min(6, fit(room)))));
+  const bulge = count === 1 ? Math.max(BULGE, Math.min(MOST_BULGE, room / OVERVIEW_SMALLEST - BOX_W)) : BULGE;
   const gap = count === 1 ? 0 : Math.max(GAP_MIN, Math.min(GAP_MAX, (room - BULGE - count * BOX_W) / (count - 1)));
   const name = new Map(o.groups.map((g) => [g.id, wrap(g.name, BOX_W - 2 * PAD, 7.4).slice(0, 3)]));
   const lrus = new Map(o.groups.map((g) => [g.id, namesIn(g.lrus.map((d) => d.id))]));
@@ -246,7 +253,7 @@ function placed(o: Overview, room: number, wish: Wish): { d: Drawing; cost: numb
     const heads: [boolean, boolean] = [pair.a === from ? pair.back : pair.forth, pair.a === from ? pair.forth : pair.back];
     const fmt = (v: number) => Math.round(v * 10) / 10;
     if (chain[0].col === chain[1].col) {
-      const out = p0[0] + Math.min(BULGE, 20 + Math.abs(p1[1] - p0[1]) * 0.12);
+      const out = p0[0] + Math.min(bulge, 20 + Math.abs(p1[1] - p0[1]) * (count === 1 ? 0.25 : 0.12)) / (count === 1 ? 0.75 : 1);
       return { pair, heads, at: [p0[0] + (out - p0[0]) * 0.75, (p0[1] + p1[1]) / 2], d: `M${fmt(p0[0])} ${fmt(p0[1])}C${fmt(out)} ${fmt(p0[1])} ${fmt(out)} ${fmt(p1[1])} ${fmt(p1[0])} ${fmt(p1[1])}` };
     }
     const stops: [number, number][] = [p0, ...chain.slice(1, -1).flatMap((n): [number, number][] => [[x(n.col), middle(n) - top], [x(n.col) + BOX_W, middle(n) - top]]), p1];
@@ -262,5 +269,5 @@ function placed(o: Overview, room: number, wish: Wish): { d: Drawing; cost: numb
   const h = Math.max(low - top, ...boxes.map((b) => b.y + b.h));
   const against = pairs.filter((p) => p.forth && !p.back && col.get(p.b)! <= col.get(p.a)!).length;
   const beside = pairs.filter((p) => col.get(p.b) === col.get(p.a)).length;
-  return { d: { boxes, lines, w: count * BOX_W + (count - 1) * gap + (chains.some((c) => c.chain[0].col === count - 1) ? BULGE : 0), h }, cost: crossings(cols) + against * 2 + beside + h / 40 + Math.max(0, h - HIGH) / 4 };
+  return { d: { boxes, lines, w: count * BOX_W + (count - 1) * gap + (chains.some((c) => c.chain[0].col === count - 1) ? bulge : 0), h }, cost: crossings(cols) + against * 2 + beside + h / 40 + Math.max(0, h - HIGH) / 4 };
 }
