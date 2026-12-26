@@ -15,10 +15,14 @@ import { withDiscreteName } from '../src/webview/lib/discreteVariables';
 import { nextDiscreteId } from '../src/webview/lib/discreteEdit';
 import { removeDiscrete } from '../src/webview/lib/discreteEdit';
 import { simulationFiles } from '../src/webview/lib/simulation/files';
+import { simulinkFiles } from '../src/webview/lib/simulink/files';
+import { readFile } from '../src/webview/lib/sheets/files';
+import { sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
 import { toCsv } from '../src/webview/lib/csv';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project, SignalBinding } from '../src/webview/model/types';
+import { plan as planSheet } from './sheetFixture';
 import { Software } from '../src/webview/screens/Software';
 
 /** Issue #338: rows for discretes on Signal bindings. The sample has two, set by FCC-A and read by FCC-B. */
@@ -304,5 +308,36 @@ describe('a name without a discrete', () => {
     const q = { ...deleted(p), committed: { ...p.committed, discreteLinks: [] }, baselines: [], history: [] };
     const source = { source: (_: string, used: Set<string>) => () => (used.has(HEALTHY) ? 'free' : HEALTHY) };
     expect(nextDiscreteId(q, source as never)).toBe('free');
+  });
+});
+
+describe('what leaves the project', () => {
+  const inBoth = () => withDiscreteName(withDiscreteName(bench().p, 'FCC-A', HEALTHY, { variable: 'dout.healthy' }), 'FCC-B', HEALTHY, { variable: 'din.healthy' });
+
+  it('is a plan between two LRUs that run as flight software, which the reader runs', () => {
+    const { cfg } = bench();
+    const p = { ...inBoth(), configurations: bench().p.configurations!.map((c) => ({ ...c, id: cfg, default: 'hardware', lrus: { [FCCA]: FSW, [FCCB]: FSW }, observers: [] })) };
+    const { file, plan } = ready(p, cfg);
+    expect(connectionPlan(p, cfg).plan.formatVersion).toBe(3);
+    const out = runPlan(file, plan, readTable('time_ms,lru,variable,value\n0,FCC-A,dout.healthy,true\n20,FCC-A,dout.healthy,false'), { untilMs: 40 });
+    expect(out.writes.filter((w) => w.variable === 'din.healthy').map((w) => [w.tMs, w.value])).toEqual([[0, true], [20, false]]);
+  });
+
+  it('says in the files for simulation and for Simulink which names are left out', () => {
+    const p = inBoth();
+    expect(simulationFiles(p)[0].make()).toContain('Its software variables are left out too: dout.healthy on FCC-A, din.healthy on FCC-B.');
+    const of = (name: string) => simulinkFiles(p).find((f) => f.kind === 'lru' && f.of === name)?.make?.();
+    expect(of('FCC-A')).toContain('% Not listed, a discrete is on no bus: FCC-A, dout.healthy for [Channel A Healthy]');
+    expect(of('FCC-A')).not.toContain('din.healthy');
+    const bare = simulinkFiles(bench().p).find((f) => f.kind === 'lru' && f.of === 'FCC-A')?.make?.();
+    expect(bare).not.toContain('a discrete is on no bus');
+  });
+
+  it('leaves them out of a spreadsheet, and a spreadsheet does not take them away', async () => {
+    const p = inBoth();
+    const f = await xlsxFile('x', sheetsOf(p));
+    const got = planSheet(p, [await readFile(f.name, f.bytes as Uint8Array)]);
+    expect(got.project.mappings.filter((m) => m.discreteId)).toEqual(p.mappings.filter((m) => m.discreteId));
+    expect(got.conflicts).toEqual([]);
   });
 });

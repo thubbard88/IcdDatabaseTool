@@ -182,7 +182,7 @@ describe('in a folder', () => {
     expect(existsSync(join(dir, JOURNAL))).toBe(false);
     expect(JSON.parse(disk()['project.json']).formatVersion).toBe(5);
     // A journal of a later folder, which names none of these, stays refused.
-    writeFileSync(join(dir, JOURNAL), JSON.stringify({ format: 6, direction: 'forward', files: { 'signals.json': { before: '[]', after: '[]' } } }));
+    writeFileSync(join(dir, JOURNAL), JSON.stringify({ format: 7, direction: 'forward', files: { 'signals.json': { before: '[]', after: '[]' } } }));
     await expect(load()).rejects.toThrow('written by a newer version');
   });
 
