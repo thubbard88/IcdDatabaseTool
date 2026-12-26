@@ -4,7 +4,7 @@ import { choiceName, runsAs } from '../../lib/bindings/configurations';
 import { countText, endpointCounts, openInConfiguration, type EndpointCount } from '../../lib/bindings/counts';
 import { allTargets } from '../../lib/bindings/data';
 import { hasPath, missingSays, tableGroups, type TableRow } from '../../lib/bindings/table';
-import { isBinding, waitingNames } from '../../lib/bindings/waiting';
+import { isBinding, targetOf, waitingNames } from '../../lib/bindings/waiting';
 import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
@@ -78,11 +78,13 @@ const unitsOf = (c: EndpointCount, n: number) => plural(n, c.unit === 'signals' 
 /** "SIL: 7 of 9 signals have a variable. 2 are open." Nothing where all have one, or the LRU does not run as the endpoint. */
 function OpenLine({ project: p, device, column, configurationId, listing, onList }: { project: Project; device: string; column: Column; configurationId?: string; listing: boolean; onList: (on: boolean) => void }) {
   const c = countAt(p, device, column.target, configurationId);
+  const waits = new Set(waitingNames(p).filter((x) => x.lru === device && targetOf(x.record) === column.target).map((x) => x.value)).size;
   if (!listing && (!c || !c.total || c.filled === c.total || (!c.open && notHere(p, column.target, device)))) return null;
   return (
     <p>
       <strong className={c!.open ? 'warn' : undefined}>{column.name}: {countText(c!)} {c!.total === 1 || (c!.unit !== 'both' && c!.filled === 1) ? 'has' : 'have'} a variable.</strong>{' '}
       {c!.open > 0 && <>{c!.open} {c!.open === 1 ? 'is' : 'are'} open. </>}
+      {waits > 0 && <>{waits} {waits === 1 ? 'has' : 'have'} a name that is not assigned to a path. </>}
       {listing ? <button type="button" className="jump" onClick={() => onList(false)}>Show all rows</button> : c!.open > 0 && <button type="button" className="jump" onClick={() => onList(true)}>Show the {c!.open} open<span className="sr-only"> of {column.name}</span></button>}
     </p>
   );

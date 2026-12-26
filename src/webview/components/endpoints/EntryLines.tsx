@@ -23,10 +23,10 @@ export function EntryLines({ edit, has, onGo }: { edit: VariableEditing; has: (d
     <>
       <div aria-live="polite">
         {confirmed && (
-          <p className={`ep-said ${confirmed.inIcd ? 'ep-waits-for' : ''}`}>
+          <div className={`ep-said ${confirmed.inIcd ? 'ep-waits-for' : ''}`}>
             <span aria-hidden="true">{confirmed.inIcd ? '●' : '✓'}</span> {confirmed.parts.map((x, i) => <Fragment key={i}>{typeof x === 'string' ? x : <span className="mono">{x.name}</span>}</Fragment>)}{' '}
             <Editing><button type="button" className="jump" onClick={undo}>Undo</button></Editing>
-          </p>
+          </div>
         )}
         {status && <p className="ep-said">{status}</p>}
       </div>

@@ -40,7 +40,7 @@
   .ep-table > table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ep-table > table > tbody > tr { display: block; padding: 10px 0; border-top: 1px solid var(--line); }
   .ep-table > table > tbody > tr.ep-next { padding-left: 14px; border-top-style: dashed; }
-  .ep-table > table > tbody > tr > *, .ep-table > table > tbody:not(:last-of-type) > tr:last-child > * { display: block; padding: 3px 0; border: 0; }
+  .ep-table > table > tbody > tr > *, .ep-table > table.t > tbody:not(:last-of-type) > tr:last-child > * { display: block; padding: 3px 0; border: 0; }
   .ep-table > table > tbody > tr.ep-group > th { padding: 6px 8px; }
   .ep-table > table > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); }
 }

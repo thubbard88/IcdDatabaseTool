@@ -49,7 +49,7 @@ const enter = (text: string, key = 'Enter') => {
   act(() => { fireEvent.change(box, { target: { value: text } }); });
   act(() => { fireEvent.keyDown(box, { key }); });
 };
-const said = () => panel().queryByText(/ICD changed|waits for a commit/, { selector: 'p' })?.textContent;
+const said = () => panel().queryByText(/ICD changed|waits for a commit/, { selector: '.ep-said' })?.textContent;
 const bindings = () => (store.project.signalBindings ?? []).map((b) => [b.path, b.type, b.frameId]);
 const choose = (name: string) => act(() => { fireEvent.change(panel().getByLabelText('Configuration'), { target: { value: store.project.configurations!.find((c) => c.name === name)!.id } }); });
 

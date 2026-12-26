@@ -447,6 +447,16 @@ A cell is in one of five states. Each has an icon and words, never colour alone.
 - **Before a design edit applies**, its preview says what it does to signal bindings, in numbers by target. This goes for deleting or retiring a signal, taking it out of a message, deleting or replacing a frame, deleting a bus, wiring a port elsewhere, choosing paths, giving an input another source, removing a receiver, and deleting or replacing an LRU.
 - **After it**, a line under the save bar says "14 signal bindings were set aside", with **Show**. Undo of the edit attaches them again.
 
+### The table on the page of an LRU
+
+The page of every installed LRU has the panel **Software variables** under its messages (issue #373). It shows and edits the same records as Signal bindings, with a column for each software endpoint that is chosen. That choice is one for the pages of all LRUs, and is no part of the project.
+
+- The rows are in `lib/bindings/table.ts`, by message. A signal that is sent is one row while its paths have the same name, type and details, or none. Where they differ in an endpoint that is shown, each path has a line, and the endpoints in which they are alike keep one cell over all of them. A signal that is received has a row for each path.
+- What an entry does is in `useNameEntry`, for Signal bindings and this table alike. In this table a new name also gets the type that the ICD says (`lib/bindings/entry.ts`). The unit is never stated by itself.
+- A name on one path of a signal that is sent is offered for the other with one button. It is not offered for a receiver, or for a recorder, which has one channel for each name.
+- A change of a cell that stands for several paths is one edit for all of them.
+- "—" says that the configurations that use the endpoint do not run this LRU as it. A name can be typed there all the same. An endpoint that no configuration uses takes names at every LRU.
+
 ### Set aside
 
 One list, grouped by reason, so that forty rows of one deleted LRU are one line to deal with.
