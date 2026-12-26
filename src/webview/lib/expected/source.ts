@@ -5,7 +5,7 @@ import { permits } from '../instances/inputPorts';
 import { once as memo } from '../once';
 import { frameAddress, isNumeric, layoutSignals, placeOf } from '../onWire';
 import { addressChange, addressesClash, addressWords, protocolNames } from '../protocols';
-import { compareOnWire, isCompared, type WireComparison } from './compare';
+import { compareOnWire, isCompared, isMismatch, unstatedRows, type WireComparison } from './compare';
 
 /**
  * Whether what an LRU sends is what an input expects (issue 370). An input names the revisions it can read. Another one
@@ -86,27 +86,45 @@ function framesFor(input: InterfaceInput, unit: Unit | undefined, bus: Bus, fram
 const protocolOf = (d: WireDesign, e: Encoding): string | undefined =>
   protocolNames().find((x) => x.toLowerCase() === e.name?.trim().toLowerCase()) ?? d.buses.find((b) => d.realizations.some((r) => r.encodingId === e.id && r.bus === b.id))?.protocol;
 
-/** Whether the frames say where each signal is and how it is coded. Without that, nobody can say that another message is the same. */
-const isWhole = (d: WireDesign, r: DefinitionRevision, frames: Frame[]) => r.signalIds.every((id) => frames.some((f) => {
+/** The signals of which the frames do not say where they are and how they are coded. With one of them, nobody can say that another message is the same. */
+const unstatedIn = (d: WireDesign, r: DefinitionRevision, frames: Frame[]) => r.signalIds.filter((id) => !frames.some((f) => {
   if (!f.layout || !layoutSignals(f.layout).includes(id)) return false;
   const s = d.signals.find((x) => x.id === id);
   return !s || !isNumeric(s.type) || !!placeOf(f.layout, id)?.code;
 }));
 
-const least = (all: PathCompared[]) => all.reduce((a, b) => (b.compared.rows.filter((x) => !x.same).length < a.compared.rows.filter((x) => !x.same).length ? b : a));
+/** One of the ways that an input can read a path. */
+interface Candidate { path: PathCompared; whole: boolean; encoding: string }
+/**
+ * The one that fits. If none does, the one that says most about why: one that states everything before one that does not,
+ * and of those the one with the fewest differences. The order in which an input names its revisions says nothing (issue 374).
+ */
+function nearest(all: Candidate[]): PathCompared {
+  const rank = ({ path: { compared: { equal, rows } }, whole }: Candidate) => {
+    const [wrong, unknown] = [rows.filter(isMismatch).length, rows.filter((x) => x.unassessed !== undefined).length];
+    return [equal ? 0 : 1, whole ? 0 : 1, unknown ? 1 : 0, wrong, unknown, -rows.length];
+  };
+  const id = (c: Candidate) => `${c.path.expected.id} ${c.encoding}`;
+  const [best] = all.map((c) => ({ c, by: rank(c) })).sort((a, b) => a.by.map((x, i) => x - b.by[i]).find((x) => x !== 0) ?? (id(a.c) < id(b.c) ? -1 : 1));
+  return best.c.path;
+}
 
 function comparedWith(d: WireDesign, input: InterfaceInput, unit: Unit | undefined, bus: Bus, sent: Frame[], revisions: DefinitionRevision[], look: Lookup, own: DefinitionRevision, only?: string): PathCompared | undefined {
   if (!sent.length || !isCompared(bus)) return undefined;
-  const all = revisions.flatMap((expected) => expected.encodings.filter((e) => e.frames.length && (only === undefined || e.id === only)).flatMap((e): PathCompared[] => {
+  const all = revisions.flatMap((expected) => expected.encodings.filter((e) => e.frames.length && (only === undefined || e.id === only)).flatMap((e): Candidate[] => {
     const made = only === undefined ? protocolOf(d, e) : bus.protocol;
     if (made !== undefined && made !== bus.protocol) return [];
     const { frames, open } = framesFor(input, unit, bus, e.frames);
-    const whole = compareOnWire(sent, frames, { bus, signals: d.signals, exactRate: only === undefined && look.siblings(own.id, expected.id) });
+    const at = { bus, signals: d.signals, oneRecord: only !== undefined, exactRate: only === undefined && look.siblings(own.id, expected.id) };
+    const { rows: told } = compareOnWire(sent, frames, at);
     // Nobody has said which ID this unit has, so none is wrong.
-    const rows = open ? whole.rows.filter((x) => x.field !== 'address') : whole.rows;
-    return rows.length ? [{ bus, expected, open, compared: { rows, equal: rows.every((x) => x.same) && (only !== undefined || isWhole(d, expected, frames)) } }] : [];
+    const compared = open ? told.filter((x) => x.field !== 'address') : told;
+    // Of the revision that the input names itself, what is not stated is not stated for the sender either.
+    const unstated = only === undefined ? unstatedIn(d, expected, frames) : [];
+    const rows = [...compared, ...unstatedRows(unstated, (id) => own.signalIds.includes(id), sent, frames, compared, at)];
+    return compared.length ? [{ path: { bus, expected, open, compared: { rows, equal: rows.every((x) => x.same) } }, whole: !unstated.length, encoding: e.id }] : [];
   }));
-  return all.length ? least(all) : undefined;
+  return all.length ? nearest(all) : undefined;
 }
 
 /**

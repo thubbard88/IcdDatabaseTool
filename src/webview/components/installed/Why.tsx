@@ -20,7 +20,7 @@ export function Why({ project, lru, reasons, bus, what, back }: { project: Proje
               {i > 0 && ', '}
               <Go to={m.at.screen} param={m.at.param} target={m.at.target} comeBack={back} aria-label={`${m.about ? `${m.about} ${m.lacks}` : m.lacks}: mend ${what}`}>{m.about ? `${m.about} ${m.lacks}` : m.lacks}</Go>
             </Fragment>
-          )) : x.wire ? <>{x.text}<WireTable wire={x.wire} what={what} back={back} /></> : <>{x.text} <Mend project={project} lru={lru} reason={x} bus={bus} what={what} back={back} /></>}
+          )) : x.wire ? <>{x.text}<WireTable project={project} wire={x.wire} what={what} back={back} /></> : <>{x.text} <Mend project={project} lru={lru} reason={x} bus={bus} what={what} back={back} /></>}
         </li>
       ))}
     </ul>

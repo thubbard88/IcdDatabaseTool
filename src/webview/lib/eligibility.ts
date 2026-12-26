@@ -13,7 +13,8 @@ import { endpointsOf, listenersOn, portLabel, portsDiffer, receives, wiringFault
 import { addressProblem, addressWords, carriesChannels, carriesLevels, packingStyle, payloadRule, protocolNames, scheduleRule, settingProblem, valueOf, wireParts, hasFraming } from './protocols';
 import type { Target } from './router';
 import { list } from './routing';
-import { differs, wireAt, type Wire } from './expected/shown';
+import { isMismatch } from './expected/compare';
+import { differs, differsFrom, wireAt, type Wire } from './expected/shown';
 import { verdictIn } from './expected/source';
 
 /**
@@ -373,8 +374,10 @@ function revisionReason(p: Project, m: Message, d: Device, path?: string): Reaso
   if (!definition || !own || own.inputs.some((i) => verdictIn(p, i, d, m.id).accepted)) return [];
   const revision = records(p).revisions.get(definition);
   const wire = wireAt(p, d.id, m.id, undefined, path);
-  if (differs(wire)) return [{ kind: 'revision', text: `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}: it differs from what ${wire.input.name} expects${wire.on ? ` on ${wire.on}` : ''}.`, at: wire.expected, wire }];
-  return [{ kind: 'revision', text: `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}. Its interface is ${own.name} ${own.label}.`, at: { screen: 'descriptions', target: { interface: owner!.id, revision: own.id, tab: 'needs' } } }];
+  const not = `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}`;
+  const its = `${not}. Its interface is ${own.name} ${own.label}`;
+  if (differs(wire)) return [{ kind: 'revision', text: wire.rows.some(isMismatch) ? `${not}: ${differsFrom(wire)}` : `${its}, and ${differsFrom(wire)}`, at: wire.expected, wire }];
+  return [{ kind: 'revision', text: `${its}.`, at: { screen: 'descriptions', target: { interface: owner!.id, revision: own.id, tab: 'needs' } } }];
 }
 
 /** Why the ports of the two cannot pass it on, on a bus that carries it and that both have a port on. */
