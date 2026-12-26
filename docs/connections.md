@@ -4,7 +4,7 @@ The connection plan says, for one configuration, which software variable fills w
 
 **It does not repeat the ICD.** Encodings, rates and what a receiver does with stale or lost data are in the file for simulation, under the same IDs. [The example harness](simulation.md#running-a-connection-plan) runs a plan with that file.
 
-**Nothing confirms the variables.** Symbols are not checked, and the plan says so in `symbols`. The workbench is not a qualified tool.
+**The variables are only as confirmed as the lists.** An endpoint can have a [list of the names](#lists-of-names) that its software has. Without one its names are not checked, and the plan says so in `symbols`. The workbench is not a qualified tool.
 
 ## How to make it
 
@@ -90,6 +90,28 @@ A recorder only reads. It adds nothing to `variables`, `frames` or `deliveries`,
 
 An observer takes the latest value at its own rate, or at each update, with the time and validity of that value. A repeated sample has the time of the first. A source that is stale gives a stale record, never an old value marked fresh. The workbench only writes this down; the [example harness](simulation.md#running-a-connection-plan) shows it.
 
+### Lists of names
+
+On the page of an endpoint, **Read a list…** takes a CSV file with the names that its software really has:
+
+```
+name,type,access
+adc.ias,float32,read
+fcc.in.alt,float32,read/write
+```
+
+The first row has the headings, in any order and case, separated by commas, semicolons or tabs. `name` is needed; `type` and `access` may be missing or empty. Access is `read`, `write` or both, also written `r`, `w`, `rw`, `ro`, `read-only` or `read/write`; another word is reported and counts as not stated. A name that is there twice is reported, and the first one counts. ELF and A2L files are not read.
+
+A variable is looked up by its **exact text** first, and then **without its array indices**: `bus[3].ias` is found as `bus[3].ias`, or as `bus.ias`. The members of a structure are not taken apart: `adc.ias` needs `adc.ias` in the list. Capital and small letters differ.
+
+| Code | When (all are warnings) |
+|---|---|
+| `name-not-listed` | The name is not in the list. The page offers the closest names. For a recorder, one of its earlier names in the list is enough |
+| `name-read-only` | The software receives the value, so the bench writes there, and the list says `read` |
+| `name-type-differs` | The type of the variable is not that of the list. `float` and `float32`, `boolean` and `bool`, `uint16_t` and `uint16` are the same. Nothing is said where either states none |
+
+`symbols` in the plan is `"not checked"` where none of its endpoints has a list. Else it has an entry for each endpoint that the configuration runs or records with: `target` and `checked`, and for a checked one the `list` (`file`, `read`, `names`) and `wrong` (`code`, `record`, `lru`, `name`). The sentences are in `diagnostics`, which also have `name`. What a list says never changes `ready`.
+
 ### Diagnostics
 
 `lru`, `signal`, `subscription`, `frame`, `port` and `target` say what a diagnostic is about, as far as it is about one. These are about paths:
@@ -113,7 +135,7 @@ Only errors make a plan not ready. Warnings do not, and do not change the exit c
 
 ### What is not in the plan
 
-`notInPlan.discretes` names by their IDs the discretes that the plan has no entry for. Not in the plan are symbols, how the software of a receiver chooses between the variables of two paths, and what the file for simulation lists as not modelled.
+`notInPlan.discretes` names by their IDs the discretes that the plan has no entry for. Not in the plan are the lists of names themselves, how the software of a receiver chooses between the variables of two paths, and what the file for simulation lists as not modelled.
 
 The file for simulation describes the encodings of CAN, CAN FD and ARINC 429 frames only, and of those only where the layout is complete. Its `encoding` is `null` for any other frame, so an adapter does not know which bits to fill. For each such frame that software sends or receives, the warning `frame-not-encoded` says why. Take its layout from the Messages screen of the workbench. These warnings do not change `ready`.
 

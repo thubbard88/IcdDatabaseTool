@@ -52,7 +52,7 @@ Every section of the issue was compared with this design. What is not listed her
 | Configurations revisioned | The hash of the integration data, in the plan | The same |
 | Adapter kind and version | `adapter`, free text | Nothing follows from it yet |
 | Fields `valid`, timestamp and status | Later. `field` is reserved for them | They need meanings that no reader has yet |
-| Symbol catalogue: existence, type, read and write access, "read-only RX destination" | Later. The plan says once that symbols were not checked | No format is named |
+| Symbol catalogue: existence, type, read and write access, "read-only RX destination" | Built as issue #339: a CSV list of names for each endpoint ([connections.md](../connections.md#lists-of-names)). Without one the plan says that symbols were not checked | ELF and A2L are not read |
 | Templates with installation parameters | Not planned. **Copy from a like LRU** covers it | No such parameters exist |
 | Requirement links, plural | One text | As the variable has today |
 | Missing validity policy blocks a ready export | Not a diagnostic of the plan | The policy is part of the ICD, and is the same for every configuration. Checks is the place for it |
@@ -258,7 +258,7 @@ Two branches that bind the same path give two bindings after the merge. That is 
 ### Storage
 
 - **Folder**: format 5 has a file of variables for each LRU, the unit and the path. It is asked for once, on the next save.
-- `integration/integration.json` holds `{ "format": 2 }`. Data in format 1 is read by the rule of section 4, and the save that first writes a path raises the number, also where the marker is there already. A version that knows less opens the design and shows the page as read-only with "made by a newer version". The design format is not raised for it.
+- `integration/integration.json` holds `{ "format": 2 }`. Data in format 1 is read by the rule of section 4, and the save that first writes a path raises the number, also where the marker is there already. A version that knows less opens the design and shows the page as read-only with "made by a newer version". The design format is not raised for it. It is 3 once an endpoint has a list of names (`integration/symbols/`, issue #339), and only then.
 - PostgreSQL: a project gets form 5 once a variable in it, also in a commit or a release, has a unit, a path or the mark `unassigned`, after the same question. The key of its row gets the path. Tables do not change. Integration data is one table `integration_records` (project, kind, id, data), a row for each target, configuration and binding, and one of kind `format`, whose number rises as in a folder. The table is made by the first save that needs it, or by Connect to Database, when a user agrees. A version that does not know the table refuses the whole database, so it cannot drop or overwrite the data. A format of integration data newer than known is neither read nor written, as in a folder.
 - What 0.0.28 does with each form is in section 12.
 - Size: 300 LRUs and four targets are at most 1,200 small files. A file for each binding would be near 100,000.
@@ -307,7 +307,7 @@ One function, without side effects. **In:** a design (the working copy or a base
 10. **Bindings of paths that are not in this design** → `set-aside`, a warning, with the reason: the signal, the LRU, the subscription, the frame or the port is gone, the frame no longer carries the signal, or the path is not chosen. For an observer that records, a binding that is set aside or not assigned is an error unless it is optional, and `observersReady` is false: nothing else would say that a value is no longer recorded, and that would be found after the flight. A name of the design is listed only where its LRU runs as that target.
 11. **Sort** everything by ID. `ready` is true when no connection has an error. `observersReady` is the same for observations.
 
-Each diagnostic has a code, a level (error, warning, note, not checked), the record, a sentence that says what to do, and a link to the cell. "Not checked" means it may be right and nothing confirms it. Symbols are not checked at all yet, and the plan says so once.
+Each diagnostic has a code, a level (error, warning, note, not checked), the record, a sentence that says what to do, and a link to the cell. "Not checked" means it may be right and nothing confirms it. Names are held against the list of names of an endpoint where it has one (issue #339); without one the plan says "not checked".
 
 Sampling by an observer is fixed and stated in the plan: it takes the latest value at its own rate or on each update, with the time and validity of that value. A repeated sample has the time of the first. A stale source gives a stale record, never a held value marked fresh. The workbench only writes this down. The example reader shows it.
 
@@ -649,7 +649,7 @@ In the working copy CAN-A was made CAN FD, while the ports of the LRUs on it are
 
 ## 14. Later
 
-Each its own issue: rows for discretes; fields `valid` and `ageMs`; lists of symbols for a target; units of a project; a sheet for integration data; Simulink data for a target; generated adapters; history of integration data in PostgreSQL.
+Each its own issue: rows for discretes; fields `valid` and `ageMs`; units of a project; a sheet for integration data; Simulink data for a target; generated adapters; history of integration data in PostgreSQL.
 
 **Not planned:** templates with installation parameters; observers switched for each path in a configuration; revision numbers of catalogues.
 

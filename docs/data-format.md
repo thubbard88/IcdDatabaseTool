@@ -24,7 +24,7 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`history/`](#history) | one file for each commit |
 | [`baselines/`](#baselines) | one file for each release |
 | [`committed/`](#committed) | the design as last committed, in files like the ones above |
-| [`integration/`](#integration) | software endpoints, signal bindings and configurations. No part of the design. Absent until one is entered |
+| [`integration/`](#integration) | software endpoints, signal bindings, configurations and lists of names. No part of the design. Absent until one is entered |
 
 Older folders have other files, see [Version 5](#version-5), [Version 4](#version-4) and [Version 3](#version-3).
 
@@ -160,9 +160,11 @@ The folder is made with the first record. When the last one is removed, `integra
 
 ## `integration/integration.json`
 
-`{ "format": 1 }` or `{ "format": 2 }`. The format of the folder `integration`, apart from that of the project.
+`{ "format": 1 }`, `{ "format": 2 }` or `{ "format": 3 }`. The format of the folder `integration`, apart from that of the project.
 
 It is 2 once a signal binding has `frameId`, `port`, `unassigned` or `discreteId`, and 1 until then. The save that writes the first of these raises it, also where the file is there with a 1. It never goes back. Bindings of format 1 stay as they are, and are read as before. Version 0.0.28 and earlier know 1: they open the design, show no software endpoints, and leave the files of format 2 as they are.
+
+It is 3 once an endpoint has a [list of names](#integrationsymbols), and only then; the save that writes the first list raises it. It does not go back when the list is removed. Versions that know 2 open the design, say that the data was made by a newer version, show no software endpoints and leave the files as they are. A folder without a list is written as before, byte for byte.
 
 ## `integration/targets/`
 
@@ -241,6 +243,28 @@ For each LRU whether it runs as one software endpoint, is real hardware or is of
 | `default` | text | yes | An endpoint's ID, `hardware` or `off`: what an LRU does that `lrus` does not name |
 | `lrus` | object | yes | The same, by LRU ID |
 | `observers` | list of IDs | no | The recorder endpoints that record |
+
+## `integration/symbols/`
+
+### List of names
+
+`integration/symbols/ICD-TGT-731905.json`: the names that the software of one endpoint really has, as read from a CSV file ([what is checked](connections.md#lists-of-names)). One file for each endpoint that has a list, also for Flight software and Simulation, one name on each line.
+
+```json
+{ "symbols": [
+{ "name": "adc.ias", "type": "float32", "access": "read" },
+{ "name": "fcc.in.alt" }
+], "id": "ICD-TGT-731905", "file": "build_42.csv", "read": "2026-12-26T09:30:00.000Z", "changed": { "by": "Ann", "at": "2026-12-26T09:31:00Z" } }
+```
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | The ID of the endpoint, as the file name says |
+| `file` | text | yes | The name of the file that was read, without a folder |
+| `read` | text | yes | When it was read, in UTC |
+| `symbols` | list | yes | `name`; `type` as the file wrote it; `access`, which is `read`, `write` or `both`. The last two are left out where the file does not say |
+
+It is no part of the design: no revision, checksum, approval or baseline changes with it. Deleting an endpoint removes its list.
 
 ### Interrupted saves of integration data
 
