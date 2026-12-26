@@ -626,8 +626,10 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   // Without records it is a copy to calculate with, or as from before there were any.
   const kept = p.records && usesInstances(p.records) ? designOfStored(keptToShow(p)) : undefined;
   if (kept) {
-    const found = shownFindings(p, kept).map(({ rule: name, about, ...x }) => finding(name, about, x));
+    const shown = shownFindings(p, kept);
+    const found = shown.filter((x) => !x.unassessed).map(({ rule: name, about, ...x }) => finding(name, about, x));
     findings.push(...found);
+    unassessed.push(...shown.filter((x) => x.unassessed).map((x) => ({ item: x.item, about: x.about, text: x.text, where: x.where, param: x.targets[0]?.param })));
     if (found.every((f) => f.level === 'Info')) passing.push('Definitions, interfaces and installed LRUs agree');
   }
 

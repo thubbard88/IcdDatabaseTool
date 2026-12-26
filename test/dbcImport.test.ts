@@ -51,6 +51,15 @@ describe('a file into a project without its records', () => {
     expect(signal(p, '[Speeds_Valid]').type).toBe('bool');
     expect(signal(p, '[Start_Count]').type).toBe('uint');
     expect(p.subsystems.map((s) => s.name)).toEqual(['From DBC']);
+    // The new LRUs get it too (#381).
+    expect(p.devices.map((d) => d.subsystemId)).toEqual(p.devices.map(() => p.subsystems[0].id));
+  });
+
+  it('gives the chosen subsystem to the new LRUs, and those that exist keep theirs (#381)', () => {
+    const base = canProject();
+    const p: Project = { ...base, subsystems: [{ id: 'SUB-1', name: 'Engines' }, { id: 'SUB-2', name: 'Displays' }], devices: [...base.devices, { id: 'DISPLAY_1', title: '', ports: [], diagram: { x: 0, y: 0 }, subsystemId: 'SUB-2' } as Project['devices'][number]] };
+    const got = settle(p, classic, { table: 'apart' }, { subsystem: 'SUB-1' }).project;
+    expect(Object.fromEntries(got.devices.map((d) => [d.id, d.subsystemId]))).toMatchObject({ ENGINE_1: 'SUB-1', LOGGER: 'SUB-1', DISPLAY_1: 'SUB-2' });
   });
 
   it('invents nothing the file does not have', () => {

@@ -814,7 +814,11 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
   plan.conflicts = plan.conflicts.filter((c) => c.choice || !tableOf.get(c.key)?.every((m) => rowOf.get(m)!.state === 'out'));
   // A message further down can change what one above it was judged by.
   const { project, left } = withoutUnavailable(base, q);
-  plan.project = project;
+  // The subsystem that was chosen for the new messages is that of the new LRUs too (issue 381). Those that exist keep theirs.
+  const had = new Set(base.devices.map((d) => d.id));
+  plan.project = subsystem && project.subsystems.some((s) => s.id === subsystem) && project.devices.some((d) => !had.has(d.id))
+    ? { ...project, devices: project.devices.map((d) => (had.has(d.id) ? d : { ...d, subsystemId: subsystem })) }
+    : project;
   plan.notes.push(...left.map((x) => notSubscribed(plan.rows.find((r) => r.kind === 'message' && r.name === x.name)?.line ?? 1, x)));
   plan.receivers = dbc.messages.flatMap((m) => {
     const row = rowOf.get(m)!;

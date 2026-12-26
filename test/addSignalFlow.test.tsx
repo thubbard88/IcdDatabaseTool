@@ -271,7 +271,8 @@ describe('the draft', () => {
   it('starts from a message with that message chosen, and goes back to it', () => {
     open(hardware(), ['messages', 'ICD-MSG-0142']);
     press('Add signal from catalogue');
-    press('Reuse one from the catalogue');
+    // The choice of an existing signal is open at once (#381).
+    expect(screen.getByRole('button', { name: 'Reuse one from the catalogue' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('radio', { name: /ICD-SIG-0621/ }));
     next();
     expect((screen.getByLabelText('Existing message') as HTMLSelectElement).value).toBe('ICD-MSG-0142');

@@ -64,7 +64,7 @@ describe('LRU rows', () => {
     expect(byBus[0].title).toBe('CAN-A');
     expect(byBus.at(-1)).toMatchObject({ title: 'Not connected', rows: [{ device: { id: 'SPARE' } }] });
     expect(byBus.filter((g) => g.rows.some((r) => r.device.id === 'ADC-1')).map((g) => g.title)).toEqual(['CAN-A', 'A429-TX3']);
-    expect(groups({ group: 'type' }).map((g) => g.title)).toEqual(['Flight computer, revision B', 'No LRU type']);
+    expect(groups({ group: 'type' }).map((g) => g.title)).toEqual(['Flight computer, hardware revision B', 'No LRU type']);
   });
 
   it('sort numbers in names by value, and keep what has no value last both ways', () => {

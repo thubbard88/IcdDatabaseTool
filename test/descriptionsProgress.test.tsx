@@ -14,6 +14,8 @@ import { ADAHRS, CAS, described, installed } from './lruFirstFixture';
 const show = (p: Project, tab = 'overview') => { act(() => navigate('descriptions', undefined, { type: ADAHRS, tab })); return render(<ProjectProvider initial={p}><Shell /></ProjectProvider>); };
 const line = () => screen.getByLabelText('Progress');
 const links = () => within(line()).queryAllByRole('link').map((x) => x.textContent);
+/** Those that ask for something: they open the list of it. */
+const asking = () => within(line()).queryAllByRole('link').filter((x) => x.getAttribute('href')!.includes('show=')).map((x) => x.textContent);
 const without = (p: Project) => {
   for (const q of [p.signals, p.committed.signals]) Object.assign(q.find((x) => x.id === CAS)!, { min: undefined, max: undefined, range: undefined });
   return p;
@@ -26,8 +28,9 @@ describe('the progress of a description', () => {
   it('is one line, and asks for nothing where an uninstalled unit is complete', () => {
     show(described());
     expect(line().textContent).toBe('3 ports · Sends 2, all complete · Needs 2 · Signals with an encoding 12 of 12 · Supplier references none · Nothing missing');
-    // A supplier reference is optional: none is stated, and that is not counted as missing.
-    expect(links()).toEqual([]);
+    // Each count goes to the place that it counts (#381). A supplier reference is optional: none is stated, and that is not counted as missing.
+    expect(links()).toEqual(['3 ports', 'Sends 2, all complete', 'Needs 2', 'Signals with an encoding 12 of 12']);
+    expect(within(line()).getAllByRole('link').map((x) => /tab=(\w+)/.exec(x.getAttribute('href')!)?.[1])).toEqual(['ports', 'sends', 'needs', 'sends']);
   });
 
   it('is the same once the unit is installed', () => {
@@ -40,7 +43,7 @@ describe('the progress of a description', () => {
 
   it('links a count to what it counts, and Back returns to the same place', () => {
     show(without(described()));
-    expect(links()).toEqual(['Sends 2, 1 incomplete', '1 thing missing']);
+    expect(asking()).toEqual(['Sends 2, 1 incomplete', '1 thing missing']);
     fireEvent.click(within(line()).getByRole('link', { name: '1 thing missing' }));
     const list = () => screen.getByRole('heading', { name: 'What is missing' }).closest('section')!;
     expect(within(list()).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['AirData 1.0: [Calibrated Airspeed] has no range']);
@@ -84,7 +87,7 @@ describe('the progress of a description', () => {
 
   it('keeps the needs out of the list of what the messages lack', () => {
     show(without(open()), 'overview');
-    expect(links()).toEqual(['Sends 2, 1 incomplete', 'Needs 2, 1 without a message or port', '2 things missing']);
+    expect(asking()).toEqual(['Sends 2, 1 incomplete', 'Needs 2, 1 without a message or port', '2 things missing']);
     fireEvent.click(within(line()).getByRole('link', { name: 'Sends 2, 1 incomplete' }));
     expect(within(screen.getByRole('heading', { name: 'What the messages lack' }).closest('section')!).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['AirData 1.0: [Calibrated Airspeed] has no range']);
   });
@@ -98,7 +101,7 @@ describe('the progress of a description', () => {
   };
   it('lists the needs that are open, and counts them as missing', () => {
     show(open(), 'ports');
-    expect(links()).toEqual(['Needs 2, 1 without a message or port', '1 thing missing']);
+    expect(asking()).toEqual(['Needs 2, 1 without a message or port', '1 thing missing']);
     const items = (title: string) => within(screen.getByRole('heading', { name: title }).closest('section')!).getAllByRole('listitem').map((x) => x.textContent);
     fireEvent.click(within(line()).getByRole('link', { name: '1 thing missing' }));
     expect(items('What is missing')).toEqual(['Baro correction: no message chosen']);

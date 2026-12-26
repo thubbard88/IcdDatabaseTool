@@ -1,4 +1,5 @@
 import { BindingEffect } from '../components/bindings/BindingEffect';
+import { Go } from '../lib/router';
 import { useDeferredValue, useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { keptToShow } from '../../storage/records';
@@ -57,7 +58,7 @@ export function Changes({ param }: ScreenProps) {
   // It goes with a word, or a press of Commit would seem to have done something.
   const overtaken = asked && !asking ? `${asked.how === 'commit' ? 'Nothing was committed.' : 'Nothing was discarded.'} The project changed while the question was open. Look at it as it is, and try again.` : '';
   const error = wrong || overtaken;
-  const [said, setNotice] = useState<{ text: string; after?: string }>();
+  const [said, setNotice] = useState<{ text: string; after?: string; committed?: boolean }>();
   // What was said about one commit is not about the next.
   const last = project.history[0]?.id;
   const notice = said && said.after === last ? said.text : '';
@@ -89,8 +90,8 @@ export function Changes({ param }: ScreenProps) {
     setAsking(undefined);
   };
 
-  const done = (text: string, after = last) => {
-    setNotice({ text, after });
+  const done = (text: string, after = last, committed = false) => {
+    setNotice({ text, after, committed });
     setError('');
     setAsking(undefined);
     setReview({ unchecked: review.unchecked.filter((id) => !ticked.has(id)) });
@@ -105,7 +106,7 @@ export function Changes({ param }: ScreenProps) {
         if (!how.ok) return setError(how.why);
         setRequest('');
         const [made] = how.project.history;
-        done(`Committed ${plural(rowsWith(new Set(all)), 'change')} as ${made.rev}, and saved.`, made.id);
+        done(`Committed ${plural(rowsWith(new Set(all)), 'change')} as ${made.rev}, and saved.`, made.id, true);
       },
     });
   };
@@ -143,10 +144,10 @@ export function Changes({ param }: ScreenProps) {
   return (
     <Page>
       <PageHead
-        title={n ? `Review ${n} changed ${n === 1 ? 'item' : 'items'}` : 'No pending changes'}
+        title={n ? `Review ${n} changed ${n === 1 ? 'item' : 'items'}${total === n ? '' : `, with ${plural(total, 'change')}`}` : 'No pending changes'}
         lede="Everything that differs from the last commit, worked out from the data. Every commit needs a message and records exactly what it changed."
       />
-      <div role="status" aria-live="polite" className="muted" style={{ minHeight: notice ? undefined : 0 }}>{notice}</div>
+      <div role="status" aria-live="polite" className="muted" style={{ minHeight: notice ? undefined : 0 }}>{notice}{notice && said?.committed && <> <Go to="baselines">Baselines</Go></>}</div>
       <Columns
         aside={
           <section className="panel" style={{ padding: 8 }}>
