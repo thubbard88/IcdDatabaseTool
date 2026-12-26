@@ -2,7 +2,7 @@ import type { Message, Project, Realization } from '../model/types';
 import { pathsByMessage } from './bindings/paths';
 import { pathsBetween } from './connections';
 import { editRecords } from './editRecords';
-import { wireAt, type Wire } from './expected/shown';
+import { differsFrom, wireAt, type Wire } from './expected/shown';
 import { verdictIn } from './expected/source';
 import { availability, type Reason } from './eligibility';
 import { frameAddress, frameName, frameWord } from './frames';
@@ -114,6 +114,7 @@ export function scopeOf(d: InstanceDesign, device: string, input: InterfaceInput
   return new Set([...d.messages.filter((m) => wanted.has(owner.get(m.definition) ?? m.definition) || near(m.id)).map((m) => m.id), ...read]);
 }
 
+const sentence = (t: string) => t[0].toUpperCase() + t.slice(1);
 /** A row as one need sees it. `held` says why it cannot be chosen for this need although nothing is wrong with the message. */
 export interface ForNeed { row: ReceiveRow; held?: string }
 
@@ -135,7 +136,7 @@ export function forNeed(p: Project, d: InstanceDesign, device: string, input: In
     const m = messageById(p, row.message.id)!;
     const wire = wireAt(p, device, m.id, input.id, row.realization?.id);
     const others = row.reasons.filter((r) => r.kind !== 'revision');
-    if (problem && wire && !wire.accepted) return { row: { ...row, wire, reasons: [...others, { kind: 'revision' as const, text: `It differs from what ${input.name} expects${wire.on ? ` on ${wire.on}` : ''}.`, at: wire.expected, wire }] } };
+    if (problem && wire && !wire.accepted) return { row: { ...row, wire, reasons: [...others, { kind: 'revision' as const, text: sentence(differsFrom(wire)), at: wire.expected, wire }] } };
     if (problem) return { row: { ...row, reasons: [...row.reasons, { kind: 'revision' as const, text: problem, at: { screen: 'messages' as const, param: m.id } }] } };
     let after = tried.get(m.id);
     if (!after) tried.set(m.id, (after = editRecords(p, (y) => subscribe(y, x)).project));

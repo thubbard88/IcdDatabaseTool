@@ -219,10 +219,10 @@ describe('before and after', () => {
     const p = twoPaths();
     const once = word(p, (f) => f.layout!.fields.push(sdi('01 = unit 1'), ssm('11 = normal operation')));
     expect(wireChanges(design(p), once)).toEqual([
-      { what: 'AirData · label 206 · SDI', before: 'not stated', after: '01' }, { what: 'AirData · label 206 · SSM', before: 'not stated', after: '11 normal operation' },
+      { what: 'AirData · label 206 · SDI', before: 'not stated', after: '01' }, { what: 'AirData · label 206 · SSM 11', before: 'not stated', after: 'normal operation' },
     ]);
     const q = change(p, (d, newId) => editDefinition(d, airOf(d).id, (c) => { const next = structuredClone(c); (next.encodings[LABELS].frames[0] as Frame).layout!.fields.push(ssm('11 = normal operation')); return next; }, newId));
-    expect(wireChanges(design(q), word(q, (f) => { f.layout!.fields.at(-1)!.detail = 'bits 30–31 · 11 = valid'; }))).toEqual([{ what: 'AirData · label 206 · SSM', before: '11 normal operation', after: '11 valid' }]);
+    expect(wireChanges(design(q), word(q, (f) => { f.layout!.fields.at(-1)!.detail = 'bits 30–31 · 11 = valid'; }))).toEqual([{ what: 'AirData · label 206 · SSM 11', before: 'normal operation', after: 'valid' }]);
   });
   it('is one line for 60 receivers', () => {
     const p = change(twoPaths(), (d) => edit(d, (next) => {

@@ -219,7 +219,7 @@ function Stored({ view, project, device }: Props) {
                             <span className={`badge${!row.subscribed ? '' : row.reasons.length ? ' warn' : ' ok'}`}>{row.subscribed ? 'Subscribed' : row.reasons.length ? 'Unavailable' : 'Available'}</span>
                             {reader && <span className={chosen && reader !== chosen ? 'warn' : 'muted'}> for {chosen && reader !== chosen ? 'another need, ' : ''}{reader.name}</span>}
                             {row.wire?.same && <div className="muted">Same on the wire as {row.wire.input.name} expects</div>}
-                            {row.wire?.accepted && differs(row.wire) && <div><span className="warn">Not as {row.wire.input.name} expects</span><WireTable wire={row.wire} what={label} back={{ label: `${name} › Receives`, row: row.key }} /></div>}
+                            {row.wire?.accepted && differs(row.wire) && <div><span className="warn">Not as {row.wire.input.name} expects</span><WireTable project={project} wire={row.wire} what={label} back={{ label: `${name} › Receives`, row: row.key }} /></div>}
                             {row.subscribed && row.reasons.length > 0 && <div className="warn">Unavailable on this path. Repair it, or untick to remove the subscription.</div>}
                             {row.reasons.length > 0 && <Why project={project} lru={name} reasons={row.reasons} bus={row.bus} what={label} back={{ label: `${name} › Receives`, row: row.key }} />}
                             {refused && <div className="muted">{refused}</div>}

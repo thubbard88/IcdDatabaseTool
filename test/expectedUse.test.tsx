@@ -104,7 +104,7 @@ describe('a message that is the same on the wire', () => {
     expect(availability(free, 'FCC-A', message(free)).reasons).toMatchObject([{ kind: 'revision', text: expect.stringMatching(/^No input of FCC-A accepts AirData 1\.0: it differs from what Air data/) }]);
     show(p, 'devices', 'FCC-A', { show: 'receives' });
     const [table] = screen.getAllByRole('table', { name: /sent and expected$/ });
-    expect(within(table).getAllByRole('row').slice(1).map((r) => [...r.children].map((c) => c.textContent))).toEqual([['[Calibrated Airspeed] · Scale', '0.0625 kt per count', '0.125 kt per count']]);
+    expect(within(table).getAllByRole('row').slice(1).map((r) => [...r.children].map((c) => c.textContent))).toEqual([['[Calibrated Airspeed] · Scale', '0.0625 kt per count', '0.125 kt per count', 'Mismatch']]);
     expect(screen.getAllByRole('link', { name: /^Open the sender/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /^Open what is expected/ }).length).toBeGreaterThan(0);
   });
