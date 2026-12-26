@@ -6,7 +6,7 @@ import '../components/endpoints/endpoints.css';
 import { Editing } from '../components/readOnly/Editing';
 import { Page, PageHead, Panel } from '../components/ui';
 import { allTargets } from '../lib/bindings/data';
-import { HOW, howOf, listedEndpoints, movedInList, runsIn, tagOf, variablesOf } from '../lib/bindings/endpoints';
+import { HOW, howOf, listedEndpoints, movedInList, runsIn, stillOpen, tagOf, variablesShown } from '../lib/bindings/endpoints';
 import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
 import { useProject } from '../model/store';
@@ -45,7 +45,6 @@ function List() {
   const [adding, setAdding] = useState(false);
   const [find, setFind] = useState('');
   const listed = listedEndpoints(p);
-  const variables = variablesOf(p);
   const text = find.trim().toLowerCase();
   const rows = listed.filter((t) => !text || t.name!.toLowerCase().includes(text) || t.key!.toLowerCase().includes(text));
   const newer = p.integrationNewer !== undefined;
@@ -68,12 +67,13 @@ function List() {
         <div className="scroll-x" tabIndex={0} role="region" aria-label="List of endpoints">
           <table className="t ep-list" aria-label="Software endpoints">
             <thead>
-              <tr>{['Order', 'Endpoint', 'Key', 'How it runs', 'Variables', 'Runs in'].map((h) => <th key={h} scope="col">{h}</th>)}</tr>
+              <tr>{['Order', 'Endpoint', 'Key', 'How it runs', 'Variables', 'Still open', 'Runs in'].map((h) => <th key={h} scope="col">{h}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((t) => {
                 const at = listed.indexOf(t);
-                const { count, lrus } = variables.get(t.id)!;
+                const { count, lrus, kept } = variablesShown(p, t.id);
+                const open = stillOpen(p, t);
                 const runs = runsIn(p, t.id);
                 return (
                   <tr key={t.id} data-endpoint={t.id} className={t.retired ? 'retired' : undefined}>
@@ -86,7 +86,16 @@ function List() {
                     <th scope="row"><Go to="endpoints" param={t.id}>{t.name}</Go><div><span className="badge">{tagOf(t)}</span></div></th>
                     <td className="mono">{t.key}</td>
                     <td>{HOW[howOf(t)]}</td>
-                    <td>{t.retired ? (count ? `${count}, kept and hidden` : 'None') : count ? `${count} at ${plural(lrus, 'LRU')}` : <span className="muted">None</span>}</td>
+                    <td>
+                      {t.retired && (count || kept) ? `${count || kept}, kept and hidden`
+                        : count ? `${count} at ${plural(lrus, 'LRU')}`
+                          : kept ? `${kept} without a path or set aside` : <span className="muted">None</span>}
+                    </td>
+                    <td>
+                      {open
+                        ? open.map((x, i) => <div key={i} className={x.open ? 'warn' : 'ok'}>{x.open ? x.open : 'None'}{x.in ? ` in ${x.in}` : ''}</div>)
+                        : <span className="muted">Not counted</span>}
+                    </td>
                     <td>{runs.length ? runs.map((c) => c.name).join(', ') : <span className="muted">No configuration</span>}</td>
                   </tr>
                 );
@@ -95,7 +104,7 @@ function List() {
           </table>
         </div>
         {!rows.length && <p>No endpoint matches “{find.trim()}”. <button type="button" className="btn" onClick={() => setFind('')}>Show all</button></p>}
-        <p className="muted ep-foot">Click a name to open the endpoint. Rename, retire and delete are on its page, under Details.</p>
+        <p className="muted ep-foot">Click a name to open the endpoint. Rename, retire and delete are on its page, under Details. <b>Still open</b> counts variables that are missing, and only where a configuration runs an LRU as that endpoint. A recorder may leave signals out, so it is not counted.</p>
       </Panel>
       <p className="callout">
         <b>Endpoint or configuration?</b> An endpoint is a program with its own names. A configuration says which endpoint runs each LRU, for example that Desktop SIL runs ADC-1 as SIL. <Go to="software">Open the configurations on Signal bindings</Go>

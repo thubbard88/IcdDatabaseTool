@@ -390,7 +390,7 @@ It takes the place of **Software** in the group Software, under the old address,
 
 | Part | Holds |
 |---|---|
-| Head | Configuration selector, **Manage targets**, **Import / export**, **Check connections** |
+| Head | Configuration selector, **Manage endpoints** (the list on Software › Endpoints, issue #373), **+ Add endpoint…**, **Import / export**, **Check connections** |
 | Filters | LRU, bus, Sends or Receives, target, search over signals, IDs, names and requirements of all LRUs (#267), **Unbound only**, **Not assigned only** |
 | Grid | One LRU. A row for each path: signal with port, bus and frame under it, role, for a received value "from ADC-L", then a column for each target. **Group by signal** puts the paths of one signal together, and is on at first. The head of a group is no row and takes no name. Signal and role stay while the rest scrolls. Each column head counts what is open: "1 unbound" |
 | Inspector | The selected cell: target, name, type, unit, ICD unit, a worked conversion, requirement, the path (port, bus, frame or label, bits, rate, encoding), links to the route and layout, who changed it last |

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { isBuiltIn } from '../../lib/bindings/data';
-import { HOW, howOf, runsIn, variablesOf } from '../../lib/bindings/endpoints';
+import { HOW, howOf, runsIn, variablesShown } from '../../lib/bindings/endpoints';
 import { changeTarget, removeTarget, type Edited } from '../../lib/bindings/edit';
 import { navigate } from '../../lib/router';
 import { plural } from '../../lib/routing';
@@ -19,7 +19,9 @@ export function EndpointDetails({ target: t }: { target: Target }) {
   const [refused, setRefused] = useState<string>();
   const [status, setStatus] = useState('');
   const [channels, setChannels] = useState(false);
-  const count = variablesOf(p).get(t.id)!.count;
+  const shown = variablesShown(p, t.id);
+  /** None: nothing at all is stored for it, so that it can be deleted. */
+  const count = shown.count || shown.kept;
   const runs = runsIn(p, t.id);
   const newer = p.integrationNewer !== undefined;
 

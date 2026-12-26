@@ -2,6 +2,7 @@ import type { Configuration, Project, SignalBinding, Target } from '../../model/
 import { once } from '../once';
 import { bindingsAt, signalBindingsOf } from './bound';
 import { columnsOf, type Column } from './columns';
+import { endpointCounts } from './counts';
 import { allTargets, BUILT_IN_TARGETS, isBuiltIn } from './data';
 import { addBindings, addTarget, OBSERVED, type Edited } from './edit';
 import { inDesign, nameAt, spotsOf, type Spot } from './fill';
@@ -191,6 +192,22 @@ export const variablesOf = once((p: Project): Map<string, Variables> => {
   }
   return new Map(allTargets(p).map((t) => [t.id, { count: of.get(t.id)?.count ?? 0, lrus: of.get(t.id)?.lrus.size ?? 0 }]));
 });
+
+/** What a person is told it has: the variables as counts.ts counts them. `kept`: records that are on no path, or set aside. */
+export function variablesShown(p: Project, id: string): Variables & { kept: number } {
+  const { variables, lrus } = endpointCounts(p, id).totals;
+  const records = variablesOf(p).get(id)!;
+  return variables ? { count: variables, lrus, kept: 0 } : { count: 0, lrus: 0, kept: records.count };
+}
+
+/** How many are open, for each configuration that runs it. Undefined where they are not counted. */
+export function stillOpen(p: Project, t: Target): { open: number; in?: string }[] | undefined {
+  if (t.retired || t.kind === 'observer') return undefined;
+  const runs = runsIn(p, t.id);
+  if (runs.length) return runs.map((c) => ({ open: endpointCounts(p, t.id, c.id).totals.open, in: c.name }));
+  // Flight software is counted without a configuration too, as on Signal bindings.
+  return t.id === BUILT_IN_TARGETS[0].id ? [{ open: endpointCounts(p, t.id).totals.open }] : undefined;
+}
 
 /** The configurations that run an LRU as this endpoint, or record with it. */
 export function runsIn(p: Project, id: string): Configuration[] {
