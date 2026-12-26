@@ -33,7 +33,18 @@
     "configuration": {"type": "object", "required": ["id", "name"], "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string"}}},
     "ready": {"type": "boolean", "description": "No connection has an error."},
     "observersReady": {"type": "boolean"},
-    "symbols": {"const": "not checked", "description": "Nothing confirms that the software has the variables that are named."},
+    "symbols": {
+      "description": "\"not checked\" where none of the endpoints has a list of names. Else one entry for each endpoint that the configuration runs or records with.",
+      "anyOf": [
+        {"const": "not checked"},
+        {"type": "array", "items": {"type": "object", "required": ["target", "checked"], "properties": {
+          "target": {"$ref": "#/$defs/id"},
+          "checked": {"type": "boolean"},
+          "list": {"type": "object", "required": ["file", "read", "names"], "properties": {"file": {"type": "string"}, "read": {"type": "string"}, "names": {"type": "number"}}},
+          "wrong": {"type": "array", "items": {"type": "object", "required": ["code", "record", "lru", "name"], "properties": {"code": {"type": "string"}, "record": {"$ref": "#/$defs/id"}, "lru": {"$ref": "#/$defs/id"}, "name": {"type": "string"}}}}
+        }}}
+      ]
+    },
     "lrus": {"type": "array", "items": {"$ref": "#/$defs/lru"}},
     "targets": {"type": "array", "items": {"$ref": "#/$defs/target"}},
     "variables": {"type": "array", "items": {"$ref": "#/$defs/variable"}},
@@ -206,6 +217,7 @@
         "code": {"type": "string", "description": "What was found. frame-not-encoded and analog-not-encoded are warnings: the file for simulation has no encoding for that frame, or the design states no scaling for that channel."},
         "level": {"enum": ["error", "warning", "note", "not-checked"]},
         "record": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "description": "What the endpoint calls it. Only of name-not-listed, name-read-only and name-type-differs."},
         "lru": {"$ref": "#/$defs/id"},
         "discrete": {
      "$ref": "#/$defs/id",

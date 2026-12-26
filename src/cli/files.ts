@@ -148,11 +148,15 @@ export async function connections(o: Opened, label: string | undefined, asked: s
     .map(({ code, record, frame, port, message }) => ({ code, record, ...(frame === undefined ? {} : { frame }), ...(port === undefined ? {} : { port }), message }));
   const [errors, observerErrors, warnings] = [of('error', false), of('error', true), of('warning')];
   return {
-    data: { configuration: plan.configuration, ready: plan.ready, observersReady: plan.observersReady, errors, observerErrors, warnings, files: [made] },
+    data: { configuration: plan.configuration, ready: plan.ready, observersReady: plan.observersReady, symbols: plan.symbols, errors, observerErrors, warnings, files: [made] },
     text: [
       ...section('Files', fileLines([made])), ...section('Errors', errors.map((e) => `${e.code}: ${e.message}`)),
       ...section('Not recorded', observerErrors.map((e) => `${e.code}: ${e.message}`)),
       ...section('Warnings', warnings.map((e) => `${e.code}: ${e.message}`)),
+      ...section('Lists of names', plan.symbols === 'not checked' ? ['Symbols are not checked.'] : plan.symbols.map((x) => {
+        const name = plan.targets.find((t) => t.id === x.target)!.name;
+        return x.list ? `${name}: checked against ${x.list.file}, read on ${x.list.read.slice(0, 10)}, ${plural(x.list.names, 'name')}. ${x.wrong!.length ? plural(x.wrong!.length, 'finding') : 'Nothing is wrong'}.` : `${name}: not checked.`;
+      })),
       '', `Configuration "${plan.configuration.name}": the connections are ${plan.ready ? 'ready' : `not ready, ${plural(errors.length, 'error')}`}.`,
       ...(plan.observersReady ? [] : ['What the observers record is not ready.']),
     ],

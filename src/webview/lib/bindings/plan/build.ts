@@ -5,7 +5,7 @@ import { sha256 } from '../../sha256';
 import { simulationFile, simulationText } from '../../simulation/build';
 import { sourceOf } from '../../simulation/files';
 import { allTargets, integrationChecksum, listsOf, type Integration } from '../data';
-import { resolve, type Observation, type Variable } from '../resolve';
+import { resolve, type Diagnostic, type Observation, type Variable } from '../resolve';
 import { compare } from '../resolve/diagnostics';
 import { idOf } from '../resolve/values';
 import { FORMAT, FORMAT_VERSION, FORMAT_VERSION_DISCRETES, type ConnectionPlan, type PlanObservation, type PlanTarget, type PlanVariable } from './file';
@@ -36,6 +36,19 @@ function planObservation({ fromIcd, basis, reads, ...o }: Observation): PlanObse
   return { ...o, ...(fromIcd ? { fromIcd: { ...fromIcd, basis } } : {}), ...(read ? { reads: read } : {}) };
 }
 
+/** Of each endpoint that the configuration runs or records with. */
+function symbolsOf(data: Integration, targets: PlanTarget[], used: (string | undefined)[], diagnostics: Diagnostic[]): ConnectionPlan['symbols'] {
+  const lists = new Map(listsOf(data).symbolLists.map((x) => [x.id, x]));
+  const own = targets.filter((t) => used.includes(t.id));
+  if (!own.some((t) => lists.has(t.id))) return 'not checked';
+  return own.map((t) => {
+    const list = lists.get(t.id);
+    if (!list) return { target: t.id, checked: false };
+    const wrong = diagnostics.flatMap((d) => (d.target === t.id && d.name !== undefined ? [{ code: d.code, record: d.record, lru: d.lru!, name: d.name }] : []));
+    return { target: t.id, checked: true, list: { file: list.file, read: list.read, names: list.symbols.length }, wrong };
+  });
+}
+
 function planOf(design: Project, data: Integration, c: Configuration, baseline?: Baseline): ConnectionPlan {
   const r = resolve(design, data, c.id);
   const source = sourceOf(design, baseline);
@@ -53,7 +66,8 @@ function planOf(design: Project, data: Integration, c: Configuration, baseline?:
     simulationFile: { sha256: sha256(new TextEncoder().encode(simulationText(simulationFile(design, source)))) },
     integration: { sha256: integrationChecksum(data) },
     configuration: { id: c.id, name: c.name },
-    ready: r.ready, observersReady: r.observersReady, symbols: 'not checked',
+    ready: r.ready, observersReady: r.observersReady,
+    symbols: symbolsOf(data, targets, [...r.lrus.map((l) => l.target), ...(c.observers ?? [])], r.diagnostics),
     lrus: r.lrus.map(({ id, ...l }) => ({ id, name: names.get(id)!, ...l })),
     targets,
     variables: r.variables.map(planVariable),
