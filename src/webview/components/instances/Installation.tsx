@@ -7,6 +7,7 @@ import { availability } from '../../lib/eligibility';
 import { messageById, realizationsOf } from '../../lib/lookup';
 import { signalNames } from '../../lib/signalNames';
 import { Receives } from '../installed/Receives';
+import { Closest } from '../installed/Closest';
 import { Why } from '../installed/Why';
 import { differsText, isMismatch } from '../../lib/expected/compare';
 import { verdictOn } from '../../lib/expected/source';
@@ -394,7 +395,10 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
                 <button type="button" className="btn" onClick={stop}>Close</button>
               </div>
             ) : options.length === 0 ? (
-              <div className="row"><span>No {choosing ? 'other ' : ''}LRU publishes what {label} accepts.</span><button type="button" className="btn" onClick={stop}>Close</button></div>
+              <div className="stack" style={{ gap: 8 }}>
+                <div className="row"><span>No {choosing ? 'other ' : ''}LRU publishes what {label} accepts.</span><button type="button" className="btn" onClick={stop}>Close</button></div>
+                {input && <Closest project={project} device={name} input={input} not={sources.find((x) => x.id === choosing)?.messageId} back={{ label: `${name} › Receives` }} />}
+              </div>
             ) : (
               <div className="row" onKeyDown={(e) => { if (e.key === 'Escape') stop(); }}>
                 <Editing><label htmlFor={uid}>Source for {label}</label>

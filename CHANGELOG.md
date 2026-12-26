@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A need that no LRU fits names the closest sender.** **Assign** says how much differs and in what, and **Show differences** opens the table. What fits is judged as strictly as before (#381).
 - **The physical check of Add signal and Add message says who cannot be a receiver, and why.** Before, only the review said it, after a step that said “All compatible” (#381).
 - **Every LRU and bus** on **Topology** uses the width. Where the LRUs would stand in one column, they stand in rows by subsystem and redundant group, above and below the buses. No line runs over a name, and the text stays in its box. **Whole aircraft by subsystem** is not cut in a narrow window (#381).
 - **A message of a supplier’s sheet that says no sender is kept, and is no error.** The import says so before you apply. Choose the message in **Add word**, **Add frame** or **Paste rows** of the description that sends it (#381).
