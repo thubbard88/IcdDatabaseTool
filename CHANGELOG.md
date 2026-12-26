@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Smaller points of a first project are mended** (#381). An SSM meaning that is not known is not assessed in Checks, and no error. Changes counts its items and their changes apart. Installed LRUs shows each description with its revision, and names the hardware revision. A DBC import gives the subsystem you choose to the new LRUs too. **Add signal from catalogue** opens on the signals you have. After a subscription a link leads to the software variables of the LRU, and after a commit to **Baselines**. Each count of the line of a description is a link. **Upgrade step by step** shows beside each LRU how many receivers and names it affects.
 - **Two people can set up the same database at the same moment.** The second one could get the error `relation "meta" already exists`. Nothing was lost by it.
 - **A spreadsheet of a supplier does not set what the aircraft requires by itself.** “Update rate” and “Resolution” are read as what is sent, or wait until you say what they are, as “Accuracy” does. A figure in another unit than its signal is not taken, and the preview shows an example value, the destination and its meaning for each column (#374).
 - **A library package no longer sets what the aircraft requires.** The rate, resolution, accuracy and end-to-end limit it states for a signal are taken only when you tick the box, and never replace yours. The preview counts what is not taken (#374).
