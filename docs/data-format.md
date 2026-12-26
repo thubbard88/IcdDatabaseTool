@@ -246,7 +246,7 @@ For each LRU whether it runs as one software endpoint, is real hardware or is of
 
 ## `integration/symbols/`
 
-### List of names
+### Symbol list
 
 `integration/symbols/ICD-TGT-731905.json`: the names that the software of one endpoint really has, as read from a CSV file ([what is checked](connections.md#lists-of-names)). One file for each endpoint that has a list, also for Flight software and Simulation, one name on each line.
 
@@ -262,7 +262,15 @@ For each LRU whether it runs as one software endpoint, is real hardware or is of
 | `id` | text | yes | The ID of the endpoint, as the file name says |
 | `file` | text | yes | The name of the file that was read, without a folder |
 | `read` | text | yes | When it was read, in UTC |
-| `symbols` | list | yes | `name`; `type` as the file wrote it; `access`, which is `read`, `write` or `both`. The last two are left out where the file does not say |
+| `symbols` | list of [listed symbols](#listed-symbol) | yes | The names, in the order of the file |
+
+### Listed symbol
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text | yes | What the software has |
+| `type` | text | no | As the file wrote it |
+| `access` | text | no | `read`, `write` or `both`. Left out where the file does not say |
 
 It is no part of the design: no revision, checksum, approval or baseline changes with it. Deleting an endpoint removes its list.
 
