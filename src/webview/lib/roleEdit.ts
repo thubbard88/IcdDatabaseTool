@@ -4,6 +4,7 @@ import { forReading, publish, subscribe, unsubscribe, type RoleCellId } from './
 import { routeChanges } from './interfaces';
 import { deviceById, devicesWith, messageById } from './lookup';
 import { carrierBuses, list, plural, publishersOf, roleOf, subscribersOf } from './routing';
+import { whyNot } from './subscribeGuard';
 
 /**
  * Setting who publishes and who subscribes. A role is a logical decision: it is
@@ -58,6 +59,9 @@ export interface BulkRow extends RoleCellId {
   same?: boolean;
   /** Buses that carry it afterwards, for a cell that is changed to a role. */
   buses: string[];
+  /** For a new receiver with a description: the inputs that are free for it, and the one it gets. */
+  inputs?: { id: string; name: string }[];
+  input?: string;
 }
 
 export interface BulkChange {
@@ -85,6 +89,8 @@ export function setRoles(p: Project, cells: RoleCellId[], role: Role, refused: (
     if (before === 'P' && pubs.length === 1) return { ...row, why: 'It is the only publisher of this message. Change it by itself.' };
     if (role === 'P' && pubs.length) return { ...row, why: `${list(pubs)} ${pubs.length === 1 ? 'publishes' : 'publish'} this message already. A message needs exactly one publisher.` };
     if (role === 'P' && publishing.get(m.id)! > 1) return { ...row, why: `${plural(publishing.get(m.id)!, 'LRU')} would publish this message. Select one.` };
+    const barred = role === 'S' ? whyNot(p, m.id, c.device) : undefined;
+    if (barred !== undefined) return { ...row, why: barred };
     return refused[i] === undefined ? row : { ...row, why: refused[i] };
   });
   // Several publishers can be reduced to one, but not to none at once.

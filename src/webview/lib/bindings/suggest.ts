@@ -117,6 +117,7 @@ export function suggestions(p: Project, c: Column, device: string): Suggestions 
 export function refusedNames(s: Suggestions, chosen: Candidate[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const x of chosen) {
+    if (!x.path.trim()) continue;
     const has = s.taken.get(x.path);
     const others = chosen.filter((y) => y !== x && y.path === x.path);
     if (has) out.set(x.row.key, `${x.path} is the name of ${has} already.`);

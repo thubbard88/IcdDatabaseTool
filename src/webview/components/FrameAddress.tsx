@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { frameReach, setFrameFor } from '../lib/frameReach';
+import { ownedOnPage, valuesOnPage } from '../lib/editPlaces';
 import { addressProblem, frameAddress, frameLabel, labelDoubt, setFrameAddress } from '../lib/frames';
 import { addressIsLabel } from '../lib/instances/sharedEdit';
 import { addressChange, addressWords } from '../lib/protocols';
 import { busByName } from '../lib/routing';
+import { Go } from '../lib/router';
+import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Project } from '../model/types';
 import { useEdit } from './instances/SharedGate';
@@ -15,6 +18,7 @@ import { useTyped } from './readOnly/useTyped';
 export function FrameAddress({ frameId }: { frameId: string }) {
   const { project } = useProject();
   const edit = useEdit();
+  const { design } = useInstances();
   const readOnly = useReadOnly();
   const r = project.realizations.find((x) => x.frames.some((f) => f.id === frameId));
   const f = r?.frames.find((x) => x.id === frameId);
@@ -22,14 +26,14 @@ export function FrameAddress({ frameId }: { frameId: string }) {
   const saved = f ? frameAddress(bus, f) ?? '' : '';
   const box = useRef<HTMLInputElement>(null);
   const typed = useTyped({
-    value: saved, readOnly, box, key: `address-kept:${frameId}`, name: `ID on the bus of ${frameId}`,
+    value: saved, readOnly, box, key: `address-kept:${frameId}`, name: `Frame ID of ${frameId}`,
     apply: (text) => {
       const no = addressProblem(bus, text);
       if (no !== undefined && text.trim()) return no;
       // 206 typed over 0206 is the same label, so there is nothing to change.
       if (!f || text.trim() === saved || (saved && addressChange(bus, f, text).address === saved)) return undefined;
       const reach = addressIsLabel(bus) ? undefined : frameReach(project, frameId, 'address');
-      const own = reach?.permitted ? { lru: reach.lru, what: 'frame ID', change: (p: Project) => setFrameFor(p, frameId, 'address', true, addressChange(bus, f, text)) } : undefined;
+      const own = reach?.permitted ? { lru: reach.lru, what: 'frame ID', onPage: valuesOnPage(design, r!.messageId) !== undefined, change: (p: Project) => setFrameFor(p, frameId, 'address', true, addressChange(bus, f, text)) } : undefined;
       edit((p) => setFrameAddress(p, frameId, text), undefined, own);
       return undefined;
     },
@@ -39,17 +43,26 @@ export function FrameAddress({ frameId }: { frameId: string }) {
   const text = typed.draft ?? saved;
   const problem = f && text.trim() ? addressProblem(bus, text) : undefined;
   // A value that cannot be applied is only in this box, so leaving it asks. One that can is applied as the box is left.
-  useUnapplied(`address:${frameId}`, `ID on the bus of ${frameId}`, !!problem && text !== saved);
+  useUnapplied(`address:${frameId}`, `Frame ID of ${frameId}`, !!problem && text !== saved);
   if (!r || !f) return null;
   const label = frameLabel(bus, f);
   // A stored label in doubt leaves the box empty, so it is only settled by typing one.
   const shown = problem ?? typed.note ?? (text.trim() ? undefined : labelDoubt(bus, f));
   const apply = (meant?: boolean) => { if (!problem) typed.commit(meant); };
+  const lru = ownedOnPage(design, frameId, 'address');
+  if (lru) {
+    return (
+      <>
+        <span className="mono">{saved}</span>
+        <div className="muted" style={{ fontSize: 12 }}>{lru} has its own, so it is changed <Go to="devices" param={lru} target={{ show: 'published' }} comeBack={{ label: 'the message' }}>on {lru}</Go>.</div>
+      </>
+    );
+  }
   return (
     <Editing>
     <>
       <input
-        ref={box} className="mono" value={text} placeholder={addressWords(bus).placeholder} aria-label={`ID on the bus of ${label ? `${label}, ` : ''}${frameId}`}
+        ref={box} className="mono" data-box={`address:${frameId}`} value={text} placeholder={addressWords(bus).placeholder} aria-label={`Frame ID of ${label ? `${label}, ` : ''}${frameId}`}
         aria-invalid={!!shown} style={{ width: addressWords(bus).placeholder.length > 6 ? 140 : 110 }}
         onChange={(e) => typed.type(e.target.value)} onBlur={() => apply()} onKeyDown={(e) => e.key === 'Enter' && apply(true)}
       />

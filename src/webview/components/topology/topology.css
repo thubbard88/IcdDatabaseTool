@@ -15,3 +15,48 @@
 /* A card, a bar or a label that can be chosen */
 .topo-pick { cursor: pointer; }
 .topo-pick:hover { box-shadow: 0 0 0 2px var(--accent); }
+/* The filter above the drawing */
+.topo-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.topo-filter label.topo-choice { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.topo-filter select { max-width: 230px; }
+.topo-filter [role='status'] { font-size: 13px; color: var(--muted); }
+/* The compact drawing: boxes at both sides and a line for each bus between them. What is not joined to the choice is faint, by its width and weight as well as its shade. */
+.topo-wire { stroke: var(--muted); stroke-width: 1.5; }
+.topo-wire.lit { stroke: var(--text-2); stroke-width: 2; }
+.topo-wire.lit.own { stroke: var(--text); stroke-width: 3; }
+.topo-wire.faint { stroke: var(--line-strong); stroke-width: 1; opacity: 0.6; }
+.topo-lane { stroke-width: 2.5; }
+.topo-lane .halo { stroke: var(--ground); stroke-width: 6; }
+.topo-lane.lit { stroke-width: 4; }
+.topo-lane.lit .halo { stroke-width: 9; }
+.topo-lane.faint { stroke-width: 1; }
+.topo-lane.faint > :not(.halo), .topo-joint.faint { opacity: 0.35; }
+.topo-open { stroke: var(--error); stroke-width: 2; stroke-dasharray: 10 4 2 4; }
+.topo-open.picked { stroke-width: 4; }
+.topo-open .end { fill: var(--error); stroke: none; }
+.topo-hit { stroke: transparent; stroke-width: 14; cursor: pointer; }
+.topo-hit:hover { stroke: var(--accent); opacity: 0.35; }
+.topo-name { position: absolute; display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 4px; border-radius: 4px; font-size: 12.5px; line-height: 20px; white-space: nowrap; }
+.topo-name.flat { flex-direction: column; gap: 0; height: 38px; line-height: 18px; }
+.topo-name a { font-weight: 600; }
+.topo-name span { color: var(--muted); font-size: 11px; }
+.topo-name.faint a { font-weight: 400; color: var(--muted) !important; text-decoration: none; }
+.topo-name.faint span { display: none; }
+.topo-name.ringed, .topo-row.ringed { outline: 2px solid var(--text); outline-offset: 2px; }
+.topo-head { position: absolute; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+.topo-head a { color: inherit; }
+.topo-head.main { color: var(--text); font-size: 13px; }
+.topo-row { position: absolute; box-sizing: border-box; display: flex; align-items: baseline; gap: 8px; overflow: hidden; padding: 0 9px; border: 1px solid var(--edge); border-radius: 5px; background: var(--panel); color: var(--text); font-size: 14px; line-height: 24px; white-space: nowrap; }
+.topo-row.tall { flex-direction: column; gap: 0; padding: 3px 9px; line-height: 19px; }
+.topo-row a { flex: none; color: inherit; font-weight: 700; }
+.topo-row span { overflow: hidden; max-width: 100%; color: var(--text-2); font-size: 12px; text-overflow: ellipsis; }
+.topo-row.main { border-left-width: 5px; background: var(--hover); }
+.topo-row.lit { border-color: var(--text-2); }
+.topo-row.faint { border-color: var(--line); background: none; }
+.topo-row.faint a { font-weight: 400; color: var(--muted); }
+.topo-row.faint span { color: var(--muted); }
+/* What the choice does not touch, in the drawing with its own places */
+.topo-canvas path.faint { stroke-width: 1; opacity: 0.3; }
+.topo-canvas path.lit { stroke-width: 4; }
+.topo-canvas .topo-box.faint { border-color: var(--line) !important; background: var(--ground) !important; }
+.topo-canvas .topo-box.faint, .topo-canvas .topo-box.faint * { color: var(--muted) !important; font-weight: 400 !important; }

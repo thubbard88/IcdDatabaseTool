@@ -15,6 +15,7 @@ import { Check, Pick, Text } from '../guided/fields';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { partsOf, ReviewParts } from '../instances/ReviewParts';
+import { Touched } from '../instances/Touched';
 import { KeyValue, Panel } from '../ui';
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
@@ -199,6 +200,7 @@ function Review({ draft, review: r, accepted, onAccept, onStep }: { draft: Upgra
             ]} />
           </Panel>
         )}
+        {r.candidate !== p && <Touched from={p} to={r.candidate} also={moved} />}
         <Panel title="What changes"><ReviewParts parts={partsIn(r.plan).map((x) => ({ ...x, choices: [] }))} picks={{}} onPicks={() => undefined} /></Panel>
         <Panel title="Bus load">{loads.length ? <KeyValue rows={loads} /> : <p>No bus load changes.</p>}</Panel>
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />
@@ -230,7 +232,7 @@ function Done() {
       {working.length > 0 && (
         <Panel title="Release comes later">
           <p>Nothing was released. When all is well in Checks, release the revisions of the interfaces. That releases the message as well, and is final.</p>
-          <div className="row as-gap">{working.map(({ owner: x, revision: y }) => <button key={y.id} type="button" className="btn" onClick={() => open(() => navigate('devices', undefined, { interface: x.id, revision: y.id }))}>Open {y.name} {y.label}</button>)}</div>
+          <div className="row as-gap">{working.map(({ owner: x, revision: y }) => <button key={y.id} type="button" className="btn" onClick={() => open(() => navigate('descriptions', undefined, { interface: x.id, revision: y.id }))}>Open {y.name} {y.label}</button>)}</div>
         </Panel>
       )}
     </Applied>

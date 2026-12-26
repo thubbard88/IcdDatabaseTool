@@ -128,7 +128,7 @@ function BusAssignment({ draft, edit, check, a }: Props & { a: Assignment }) {
           <KeyValue rows={[
             ['Needs', [rangeText(s), scaled && s.resolution && `steps of ${s.resolution}${s.unit ? ' ' + s.unit : ''}`].filter(Boolean).join(', ') || undefined],
             ['Value fits', state(!built || has('scale', 'width', 'raw', 'offset', 'invalid', 'reserved'), 'Yes')],
-            [id.isName ? 'Label' : 'Address', state(has('address', 'label'), 'Free on this bus')],
+            [id.isName ? 'Label' : 'Frame ID', state(has('address', 'label'), 'Free on this bus')],
             ['Position', state(!built || has('start', 'width'), 'Free')],
             ['Rate', state(has('rateHz'), s.onChange || s.rateHz === undefined ? `${a.rateHz} Hz` : `${a.rateHz} Hz, ${s.rateHz} Hz needed`)],
             ['Used', layout ? `${usage(layout).assigned} of ${layout.total} ${unit}s` : undefined],

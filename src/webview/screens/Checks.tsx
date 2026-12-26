@@ -11,7 +11,8 @@ import { Chip, Columns, Page, PageHead, Panel } from '../components/ui';
 import { assumptions, type Finding, type FindingTarget } from '../lib/checks';
 import { acceptWarning, reportCsv, sortFindings, tally, withdrawDecision } from '../lib/dispositions';
 import { commonTarget, messagesOf, nextAfter, outcomeOf, useReview, type Filter, type Outcome } from '../lib/review';
-import { Go } from '../lib/router';
+import { RowLeft } from '../components/ReturnBar';
+import { Go, useCameFrom } from '../lib/router';
 import { messageById, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
 import type { Project } from '../model/types';
@@ -101,6 +102,10 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
   });
   const focusRow = (id: string | undefined) => { focusOn.current = { name: id === undefined ? 'empty' : `row:${id}`, reveal: true }; };
 
+  // Back from a repair: the finding can still be open and yet no longer among those the list shows.
+  const [from, forgetFrom] = useCameFrom();
+  const left = state === 'current' && !shown.some((f) => f.id === from) ? sorted.open.find((f) => f.id === from) : undefined;
+
   // Arriving: back from a finding, by whatever way, or by a link that names a message or a finding.
   const arrived = useRef<{ param?: string; target?: ScreenProps['target'] } | undefined>(undefined);
   useEffect(() => {
@@ -113,7 +118,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
       const outcome = outcomeOf(project, sorted, opened.finding, opened.place);
       const listed = shown.some((f) => f.id === opened.finding);
       const next = nextAfter(opened.order, opened.finding, shown.map((f) => f.id));
-      const text = outcomeText(outcome, outcome.finding?.item ?? opened.item, opened.label, listed);
+      const text = outcomeText(outcome, outcome.finding?.item ?? opened.item, opened.label, listed || from === opened.finding);
       const list = element('list');
       if (list) list.scrollTop = review.listY;
       window.scrollTo?.(0, review.pageY);
@@ -184,6 +189,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
     focusOn.current = { name: selected ? `row:${selected.id}` : 'heading', reveal: true };
   };
   const show = (next: { filter?: Filter; narrowed?: boolean }) => {
+    forgetFrom();
     change({ ...next, ...(next.narrowed ? { message: messageId } : {}) });
     setNote('');
     setOutdated(false);
@@ -234,6 +240,14 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
                 <Chip pressed={narrowed} disabled={!message} title={message ? undefined : 'Select a finding about one message to narrow the list to it'} onClick={() => show({ narrowed: true })}>{message ? `Only ${calledWithSource(project, message)}` : 'Only one message'}</Chip>
               </div>
             </div>
+            {left && (
+              <RowLeft
+                why={filter !== 'all' && filter !== left.level
+                  ? `${left.item} is ${left.level === 'Error' ? 'an error' : left.level === 'Warning' ? 'a warning' : 'a note'} now, and the list shows ${FILTERS.find((x) => x.value === filter)!.noun} only.`
+                  : `${left.item} is not about ${message ? calledWithSource(project, message) : 'the message'}, which the list is narrowed to.`}
+                onShow={() => { show({ filter: 'all', narrowed: false }); select(left.id, true); }}
+              />
+            )}
             {review.narrowed && !message && <p className="warn" style={{ marginBottom: 10 }}>The message this list was narrowed to is not in the project any more, so the whole project is shown.</p>}
             {shown.length > 0 ? (
               <FindingList
@@ -276,7 +290,7 @@ function Report({ param, target, results, state }: ScreenProps & { results: Resu
                     <thead><tr><th scope="col" style={{ width: '24%' }}>Item</th><th scope="col" style={{ width: '56%' }}>Why</th><th scope="col" style={{ width: '20%' }}>Complete in</th></tr></thead>
                     <tbody>
                       {report.unassessed.map((u, i) => (
-                        <tr key={i}><th scope="row">{u.item}{u.record && <div className="mono muted" style={{ fontWeight: 400, fontSize: 12 }}>{u.record}</div>}</th><td>{u.text}</td><td><Go to={u.where} param={u.param}>{screenLabel(u.where)}</Go></td></tr>
+                        <tr key={i}><th scope="row">{u.item}{u.record && <div className="mono muted" style={{ fontWeight: 400, fontSize: 12 }}>{u.record}</div>}</th><td>{u.text}</td><td><Go to={u.where} param={u.param} comeBack={{ label: 'Checks' }}>{screenLabel(u.where)}</Go></td></tr>
                       ))}
                     </tbody>
                   </table>

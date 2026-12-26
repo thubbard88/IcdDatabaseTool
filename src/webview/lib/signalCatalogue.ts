@@ -96,10 +96,10 @@ export interface SoftwareUse {
 }
 
 /** "CAN-A at CAN1" */
-export const byWords = (path: SignalPath) => `${path.bus}${path.portName ? ` at ${path.portName}` : ''}`;
+export const onWords = (path: SignalPath) => `on ${path.bus}${path.portName ? ` at ${path.portName}` : ''}`;
 
 /** "FCC-2", or "FCC-2 from ADC-C" where it has a variable for each source, and "by CAN-A at CAN1" where each path has one. */
-export const userOf = (u: Pick<SoftwareUse, 'device' | 'source' | 'path'>) => (u.source === undefined ? u.device : `${u.device} from ${u.source}`) + (u.path ? ` by ${byWords(u.path)}` : '');
+export const userOf = (u: Pick<SoftwareUse, 'device' | 'source' | 'path'>) => (u.source === undefined ? u.device : `${u.device} from ${u.source}`) + (u.path ? ` ${onWords(u.path)}` : '');
 
 /** A line for each path where the paths have variables of their own, as the requirements and the exports give them. */
 export function softwareByPath(p: Project, signalId: string, uses = softwareFor(p, signalId)): SoftwareUse[] {

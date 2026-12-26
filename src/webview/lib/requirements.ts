@@ -526,7 +526,7 @@ export const REQUIREMENT_FORMULAS: RequirementFormula[] = [
     source: 'Layout: raw type, scale and offset in the code entry of the field. A missing scale is 1 per count only where the raw value is a float, the value is an integer, or 1 per count holds the range and resolution' },
   { level: 'LLR', id: 'LLR-nnnn-BUS-LRU-010', kind: 'Reception', per: 'message, bus and receiving LRU', verification: 'Test',
     template: '<receiver> shall receive <signal> from <frame> on <bus> at port <port>, connector <connector>. | <receiver> shall receive <signal> from <analog link> at port <port>, connector <connector>.',
-    source: 'LRUs and Connectors: the port attached to the bus and its connector' },
+    source: 'Connections: the port of the LRU on the bus, and its connector' },
   { level: 'LLR', id: 'LLR-nnnn-LRU-010', unit: true, kind: 'Source variable', per: 'publishing LRU', verification: 'Test',
     template: '<LRU> software shall source the transmitted value of <signal> from software variable <variable> of type <type>.',
     byPath: '<LRU> software shall source the transmitted value of <signal> from a software variable of its own for each path.',

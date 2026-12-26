@@ -3,6 +3,7 @@ import { newImport, withFile } from '../src/webview/lib/dbc/draft';
 import { exportDbc } from '../src/webview/lib/dbc/export';
 import { planImport, type Choices, type Plan } from '../src/webview/lib/dbc/import';
 import { parseDbc } from '../src/webview/lib/dbc/parse';
+import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
 import { publishersOf, subscribersOf } from '../src/webview/lib/routing';
 import { runChecks } from '../src/webview/lib/checks';
 import type { Project } from '../src/webview/model/types';
@@ -41,6 +42,10 @@ describe('a file into a project without its records', () => {
     const m = message(p, 'Engine_Speeds');
     expect(m.description).toBe('Speeds and state of the engine.\nOn two lines.');
     expect([publishersOf(p, m), subscribersOf(p, m)]).toEqual([['ENGINE_1'], ['DISPLAY_1', 'LOGGER']]);
+    // Its frame gives a rate and a scale, which define it (issue 361). One that is never sent is still not defined.
+    const left = got.notes.filter((n) => n.what === NOT_SUBSCRIBED).map((n) => n.text);
+    expect(left.join('\n')).not.toContain('Engine_Speeds');
+    expect(left).toContainEqual(expect.stringMatching(/^LOGGER cannot be a receiver of Orphan\. It is not completely defined\. Logical: .* rate/));
     expect(frameOf(p, 'Engine_Speeds')).toMatchObject({ address: '0x100', payloadBytes: 8, rateHz: 50 });
     expect(signal(p, '[N1_Speed]')).toMatchObject({ type: 'float', unit: '%', min: 0, max: 130, description: 'Speed of the "low" spool' });
     expect(signal(p, '[Speeds_Valid]').type).toBe('bool');

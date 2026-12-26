@@ -87,6 +87,7 @@ describe('an upgrade', () => {
     let d = done(release(s.d, s.configuration, 'A', '2026-12-24'));
     d = done(reviseFrom(d, s.configuration, '2', s.newId));
     const next = d.definitions[1].revisions[1].id;
+    d = done(editDefinition(d, next, (c) => { c.encodings[0].frames[0].rateHz = 2; return c; }, s.newId));
     // A unit of its own kind gets an interface, and then a revision of it that sends the new one.
     d.deviceTypes!.push({ id: 'ICD-LRU-0600', name: 'CFG', ports: [{ id: 'CAN1', protocol: 'CAN' }] });
     for (const u of s.units) Object.assign(d.devices.find((x) => x.id === u)!, { typeId: 'ICD-LRU-0600' });

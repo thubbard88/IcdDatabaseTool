@@ -15,6 +15,7 @@ import './instances.css';
 import { useUnapplied } from '../Unapplied';
 import { localDay } from '../../lib/day';
 import { Editing, useNoRelease } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 /** Working or released, by whom and when. */
 export function RevisionState({ revision: r }: { revision: AnyRevision }) {
@@ -56,7 +57,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
 }) {
   const [open, setOpen] = useState<Open>();
   const [failed, setFailed] = useState<string[]>([]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const [notReleased, setNotReleased] = useState<string[]>([]);
   const asker = useRef<HTMLElement | null>(null);
   const line = useRef<HTMLParagraphElement>(null);
@@ -137,13 +138,13 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
         </table>
       </div>
       <p className="muted rev-note">A working revision can be edited, and is removed only when nothing uses it. A released one is never changed or removed. To change something, make a new revision from it.</p>
-      <Editing>{at && open?.what === 'release' && (
+      {at && open?.what === 'release' && (
         <ReleaseForm
           key={at.id} revision={at} problems={problemsOf(view.design, at.id)} note={releaseNote?.(at)} failed={notReleased} onCancel={close}
           onRelease={(by) => releaseNow(at.id, by)}
         />
-      )}</Editing>
-      <Editing>{at && open?.what === 'revise' && (
+      )}
+      {at && open?.what === 'revise' && (
         <ReviseForm
           key={at.id} from={at} first={nextLabel(revisions, at.label)} onCancel={close}
           onMake={(label) => {
@@ -152,7 +153,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
             if (mine) onSelect(mine.revisions[mine.revisions.length - 1].id);
           }}
         />
-      )}</Editing>
+      )}
       {at && open?.what === 'remove' && (revisionUses(view.design, at.id).length ? (
         <>
           <Problems title={`${at.name} ${at.label} cannot be removed while something uses it`} problems={revisionUses(view.design, at.id)} />
@@ -199,7 +200,7 @@ function ReleaseForm({ revision: r, problems, note, failed, onRelease, onCancel 
           <p>Its content is then final. Every LRU that uses it stays on it. Confirming saves the project at once, with every unsaved edit in it. A release cannot be undone.</p>
           {note}
           {held && <p className="warn">{held}</p>}
-          <div className="row"><NameField label="Released by" you={you} /></div>
+          <Editing><div className="row"><NameField label="Released by" you={you} /></div></Editing>
           {tried && you.problem && <p className="error" role="alert">{you.problem}</p>}
           {failed.map((x) => <p key={x} className="error" role="alert">{x}</p>)}
         </>
@@ -222,9 +223,9 @@ function ReviseForm({ from, first, onMake, onCancel }: { from: AnyRevision; firs
     >
       <h3>New revision from {from.name} {from.label}</h3>
       <p>It starts as a copy that can be edited. No LRU moves to it by itself.</p>
-      <label className="field"><span>Label of the new revision</span><input type="text" autoFocus autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
+      <Editing><label className="field"><span>Label of the new revision</span><input type="text" autoFocus autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} /></label></Editing>
       <div className="row">
-        <button type="submit" className="btn primary" disabled={!label.trim()}>Make revision</button>
+        <Editing><button type="submit" className="btn primary" disabled={!label.trim()}>Make revision</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
     </form>

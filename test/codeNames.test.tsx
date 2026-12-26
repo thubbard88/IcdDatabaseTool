@@ -220,7 +220,7 @@ describe('on screen', () => {
     type('Name', 'Heater Mode');
     press('Enumeration');
     type('Name of value 1', 'Full power');
-    type('Minimum update rate, Hz', '20');
+    type('Required rate, Hz', '20');
     press('Continue');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Define the signal');
     const cell = screen.getByLabelText('Name of value 1');

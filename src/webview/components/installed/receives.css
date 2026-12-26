@@ -1,0 +1,22 @@
+/* What an installed LRU receives. A row of a table is a block of its own where the editor is narrow. */
+.rcv { min-width: 0; }
+.rcv-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rcv-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 13px; color: var(--text-2); }
+.rcv-tile strong { font-size: 16px; color: var(--strong); }
+.rcv-open { border-color: var(--warn); }
+.rcv-why { margin: 4px 0 0; padding: 0; list-style: none; }
+.rcv-blocked th, .rcv-blocked td:not(:last-child) { color: var(--muted); }
+.rcv-table { container-type: inline-size; }
+.rcv-table tbody td, .rcv-table tbody th { overflow-wrap: anywhere; }
+.rcv-table .btn { white-space: nowrap; }
+.rcv-table .btn.rcv-signals { white-space: normal; text-align: left; border: 0; background: transparent; padding: 2px 0; min-height: 0; font-weight: 400; font-size: 13px; align-items: flex-start; }
+.rcv-acts { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
+.rcv-acts .btn { min-height: 28px; padding: 3px 10px; }
+.rcv-table select { max-width: 100%; }
+@container (max-width: 699px) {
+  .rcv-table > table, .rcv-table > table > tbody { display: block; }
+  .rcv-table > table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rcv-table > table > tbody > tr { display: block; padding: 10px 0; border-top: 1px solid var(--line); }
+  .rcv-table > table > tbody > tr > * { display: block; padding: 3px 0; border: 0; }
+  .rcv-table > table > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); }
+}

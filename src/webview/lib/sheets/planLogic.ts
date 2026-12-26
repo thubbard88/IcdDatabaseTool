@@ -545,7 +545,7 @@ export function routing(pl: Planner) {
     inputs.take(taken);
     const changed = mine.filter((d) => row[d] !== role);
     const had = mine.filter((d) => row[d]);
-    for (const d of changed) { if (row[d]) r.details.push({ text: `${d}: ${row[d] === 'P' ? 'publishes' : 'receives'} → ${role === 'P' ? 'publishes' : 'receives'}` }); row[d] = role; cells[role].push({ messageId: id, device: d }); }
+    for (const d of changed) { if (row[d]) r.details.push({ text: `${d}: ${row[d] === 'P' ? 'publishes' : 'receives'} → ${role === 'P' ? 'publishes' : 'receives'}` }); row[d] = role; cells[role].push({ messageId: id, device: d }); if (role === 'S') pl.joining.set(`${id}|${d}`, r); }
     pl.tell(r, !changed.length ? (taken.length ? 'changed' : 'same') : had.length ? 'changed' : 'new', `${called} ${role === 'P' ? 'from' : 'to'} ${list(mine)}${role === 'S' && alike ? pl.sender(id) : ''}`);
   }
   pl.q = subscribe(publish(unsubscribe(pl.q, cells['']), cells.P), cells.S);

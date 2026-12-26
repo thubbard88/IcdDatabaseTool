@@ -15,12 +15,23 @@ const open = (hash: string) => { window.location.hash = hash; render(<ProjectPro
 const nav = (name: string) => within(screen.getByRole('navigation', { name }));
 const links = (name: string) => nav(name).getAllByRole('link').map((x) => x.textContent);
 const heading = () => screen.getAllByRole('heading', { level: 1 })[0].textContent;
-const namesOf = (g: (typeof GROUPS)[number]) => [...g.screens, ...(g.parts ?? [])].map((x) => x.label);
+const namesOf = (g: (typeof GROUPS)[number]) => g.screens.map((x) => x.label);
 
 describe('the one list of screens', () => {
+  it('is the six workspaces, each with its screens', () => {
+    expect(GROUPS.map((g) => [g.label, namesOf(g)])).toEqual([
+      ['Descriptions', ['LRU descriptions']],
+      ['Aircraft', ['Installed LRUs', 'Connections', 'Discretes', 'Analog I/O', 'Topology']],
+      ['Catalogue', ['Signals', 'Messages', 'Routing']],
+      ['Analysis', ['End to end', 'Health', 'Checks', 'Timing']],
+      ['Software', ['Signal bindings', 'Requirements', 'Code']],
+      ['Release', ['Changes', 'Baselines']],
+    ]);
+  });
+
   it('holds every screen once', () => {
-    expect(new Set(SCREENS.map((s) => s.id)).size).toBe(18);
-    expect(SCREENS).toHaveLength(18);
+    expect(new Set(SCREENS.map((s) => s.id)).size).toBe(20);
+    expect(SCREENS).toHaveLength(20);
   });
 
   it('gives the bar its groups, order and names', () => {
@@ -37,16 +48,16 @@ describe('the one list of screens', () => {
     const [about, ...groups] = kids(sidebarTree(sampleProject()).find((n) => n.id === 'screens')!);
     expect(about.open).toEqual({ screen: 'philosophy' });
     expect(groups.map((g) => [g.label, kids(g).map((n) => n.label)])).toEqual(GROUPS.map((g) => [g.label, namesOf(g)]));
-    expect(groups.flatMap((g, i) => kids(g).slice(0, GROUPS[i].screens.length)).map((n) => n.open!.screen)).toEqual(SCREENS.slice(1).map((s) => s.id));
+    expect(groups.flatMap((g, i) => kids(g).slice(0, GROUPS[i].screens.length)).map((n) => n.open!.screen)).toEqual(SCREENS.slice(1).map((s) => s.id).filter((id) => id !== 'connectors'));
   });
 
   it('gives Philosophy the same, by layer', () => {
     const inGroups = (...ids: string[]) => GROUPS.filter((g) => ids.includes(g.id)).flatMap((g) => g.screens.map((s) => s.id));
-    expect(LAYERS.flatMap((l) => l.screens)).toEqual(inGroups('define', 'hardware', 'software'));
+    expect(LAYERS.flatMap((l) => l.screens)).toEqual([...inGroups('catalogue'), ...inGroups('aircraft'), ...inGroups('software')]);
   });
 
   it('is what the README says', () => {
-    const rows = [...readFileSync('README.md', 'utf8').matchAll(/^\| \*\*(\w+)\*\* \| ([^|]+) \| [^|]+ \|$/gm)].filter(([, name]) => GROUPS.some((g) => g.label === name)).map(([, name, screens]) => [name, screens.split(', ')]);
+    const rows = [...readFileSync('README.md', 'utf8').matchAll(/^\| \*\*([\w ]+)\*\* \| ([^|]+) \| [^|]+ \|$/gm)].filter(([, name]) => GROUPS.some((g) => g.label === name)).map(([, name, screens]) => [name, screens.split(', ')]);
     expect(rows).toEqual(GROUPS.map((g) => [g.label, namesOf(g)]));
   });
 });
@@ -54,11 +65,11 @@ describe('the one list of screens', () => {
 describe('the bar', () => {
   it('opens in each group the screen that was last used there', () => {
     open('#/signals');
-    openScreen('Connectors');
+    openScreen('Connections');
     openScreen('Routing');
-    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Hardware' }));
-    expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Connectors');
-    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Define' }));
+    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Aircraft' }));
+    expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Connections');
+    fireEvent.click(nav('Groups of screens').getByRole('link', { name: 'Catalogue' }));
     expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Routing');
   });
 
@@ -71,19 +82,9 @@ describe('the bar', () => {
       open(hash);
       const counts = within(screen.getByRole('group', { name: 'Open problems' }));
       expect(counts.getByRole('link', { name: `Checks: ${errors} open errors, ${warnings} open warnings` }).textContent).toContain(`${errors} errors`);
-      expect(counts.getByRole('link', { name: `Health: ${failed} failed` })).toBeTruthy();
+      expect(counts.getByRole('link', { name: `Health: ${failed} items failed` })).toBeTruthy();
       cleanup();
     }
-  });
-
-  it('leads to Interfaces and LRU types by name', () => {
-    open('#/buses');
-    fireEvent.click(nav('Screens').getByRole('link', { name: 'LRU types' }));
-    expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('LRU types');
-    expect(screen.getByRole('button', { name: 'LRU types' }).getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(nav('Screens').getByRole('link', { name: 'Interfaces' }));
-    expect(nav('Screens').getByRole('link', { current: 'page' }).textContent).toBe('Interfaces');
-    expect(screen.getByRole('button', { name: 'Interfaces' }).getAttribute('aria-expanded')).toBe('true');
   });
 
   it('begins with a link past the bars, which leaves the address alone', () => {

@@ -68,6 +68,7 @@ describe('the redundant example from 50 to 100 Hz', () => {
     press('Continue to review');
     expect(screen.queryByRole('checkbox', { name: /^Apply with/ })).toBeNull();
     expect(screen.getAllByText(/% becomes .*%/).length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByRole('region', { name: 'Installed LRUs touched' }).textContent).toContain('FCC-1');
     expect(now.project).toBe(p);
     press('Apply to working copy');
     expect(screen.getByRole('heading', { name: 'AirData_Status 1.3 is in the working copy' })).toBeTruthy();
@@ -132,7 +133,7 @@ describe('a draft that already goes to a new revision', () => {
     open(project(made), 'messages', undefined, { definition: owner.id });
     fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade step by step' })[0]);
     press('Change signals or layout on Messages');
-    const box = screen.getByLabelText(/^ID on the bus of/) as HTMLInputElement;
+    const box = screen.getByLabelText(/^Frame ID of/) as HTMLInputElement;
     fireEvent.change(box, { target: { value: '0x199' } });
     fireEvent.blur(box);
     press('Change 1.3, which is in work');

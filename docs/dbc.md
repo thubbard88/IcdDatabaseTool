@@ -1,6 +1,8 @@
 # DBC files
 
-A DBC file describes the messages of one CAN network. **Import DBC** on Buses compares such a file with one CAN or CAN FD bus of the project and takes over what you choose. **Export DBC** on a bus writes one, from the working copy or from a baseline.
+A DBC file describes the messages of one CAN network. **Import DBC** on Connections compares such a file with one CAN or CAN FD bus of the project and takes over what you choose. **Export DBC** on a bus writes one, from the working copy or from a baseline.
+
+It is the import of a network, not of one LRU. It needs a CAN or CAN FD bus that is in the project already, and makes none. A node that you take over becomes an installed LRU, without an [LRU description](redundant-lrus.md): no node can be brought in as one, and Descriptions has no way in for a DBC file.
 
 A DBC file holds less than an ICD, and in some places other things. This page says how one is mapped onto the other, and what is left out. Two rules hold throughout:
 
@@ -14,7 +16,7 @@ A DBC file holds less than an ICD, and in some places other things. This page sa
 | `BU_`, a node | An LRU with a port on the bus. Its comment is the title of the LRU |
 | `BO_`, a message | A message, put on the bus with one frame. The ID is the address of the frame, and the length its payload. Bit 31 of the ID says that it has 29 bits |
 | The sender in `BO_` | The LRU that publishes the message. `Vector__XXX` stands for nobody, and the publisher stays open |
-| Receivers in `SG_` | LRUs that are receivers of the message |
+| Receivers in `SG_` | LRUs that are receivers of the message, where it is available to them: completely defined, accepted by their interface and wired to them. The cycle time and the factors of the file define how often and in what steps it is sent, and are not taken as what is required. So the required rate and resolution of a new signal stay open, and are unassessed. The receivers of a message without a cycle time are listed with what is missing, and not made |
 | `SG_`, a signal | A signal in the catalogue, and a field in the layout of the frame with its raw type, scale and offset |
 | Minimum, maximum and unit | Range and unit of the signal. `[0\|0]` means that none is given |
 | `SIG_VALTYPE_` | The raw type `float` or `double` |
@@ -55,9 +57,9 @@ These lines are listed and not used, and the message they belong to is taken ove
 
 ## How records are found
 
-By the **ID on the bus** first, since that is what a receiver goes by. Then a frame is found by its permanent ID, when the file has it and the name agrees, and then by its name. Signals are found in the message by permanent ID and then by name. LRUs are found by name, where `FCC-A` and `FCC_A` count as the same.
+By the **frame ID** first, since that is what a receiver goes by. Then a frame is found by its permanent ID, when the file has it and the name agrees, and then by its name. Signals are found in the message by permanent ID and then by name. LRUs are found by name, where `FCC-A` and `FCC_A` count as the same.
 
-**Where several LRUs send one message definition**, each has a message of its own, and the ID on the bus says whose it is. The file may call it by the name of the message alone, or with the LRU added, as an export does. On a bus where none of them has the ID yet, it is that of the LRU that sends it in the file.
+**Where several LRUs send one message definition**, each has a message of its own, and the frame ID says whose it is. The file may call it by the name of the message alone, or with the LRU added, as an export does. On a bus where none of them has the ID yet, it is that of the LRU that sends it in the file.
 
 So importing a file again changes nothing, and a new version of it changes only what is different. Permanent IDs stay. What the project has and the file does not stays too: an import deletes nothing.
 

@@ -2,7 +2,7 @@ import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode, type R
 import type { ScreenId } from './checks';
 import { hasOpenEdits, leaving } from './openEdits';
 import { capture, type Spot } from './returnSpot';
-import { groupOf, SCREENS, type ScreenGroup } from './screens';
+import { groupOf, SCREENS, type Place, type ScreenGroup } from './screens';
 
 /** Hash routing: #/screen, #/screen/param or #/screen/param?frame=...&signal=.... Works in a webview and in a browser. */
 
@@ -22,6 +22,10 @@ export interface Target {
   revision?: string;
   /** AnalogChannel.id */
   channel?: string;
+  /** The box to mend among those of a frame: `field` is one of its layout. */
+  box?: string;
+  /** In a description, which has no realization: Encoding.id, or the ID of one of its frames. */
+  packing?: string;
   /** Device.id of the publisher or the receiving LRU. */
   publisher?: string;
   receiver?: string;
@@ -29,6 +33,10 @@ export interface Target {
   device?: string;
   /** The bus selected on such a screen, likewise. */
   bus?: string;
+  /** On Topology, Subsystem.id, or `none` for the LRUs without one: only its LRUs and their neighbours are drawn. */
+  subsystem?: string;
+  /** On Topology, the permanent ID of an LRU, or its name: only that one and its neighbours are drawn. */
+  near?: string;
   /** Port.name on the device the link is about. */
   port?: string;
   /** ID of a generated requirement of the signal the link is about. */
@@ -44,9 +52,9 @@ export interface Target {
   /** The tab of the Timing screen to open. */
   tab?: string;
 }
-/** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types` and `interfaces` on Devices, `report` on Timing, `compare` on Baselines, `files` on Signal bindings and Code, `aside` and `lost` on Signal bindings, `simulation` on Code. */
-export type Show = 'new' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost';
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'publisher', 'receiver', 'device', 'bus', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
+/** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types`, `interfaces` and `receives` on Devices, `new`, `describe` and `package` on Descriptions, `report` on Timing, `compare` on Baselines, `files` on Signal bindings and Code, `aside` and `lost` on Signal bindings, `simulation` on Code, `overview` and `drawing` on Topology. */
+export type Show = 'new' | 'describe' | 'package' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost' | 'receives' | 'connect' | 'overview' | 'drawing';
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'subsystem', 'near', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -57,9 +65,9 @@ export interface Route {
 
 export { SCREENS };
 
-/** The screen last open in each group, which the group then leads to. */
-const lastIn = new Map<string, ScreenId>();
-export const screenIn = (group: ScreenGroup): ScreenId => lastIn.get(group.id) ?? group.screens[0].id;
+/** The screen or part last open in each group, which the group then leads to. */
+const lastIn = new Map<string, Place>();
+export const placeIn = (group: ScreenGroup): Place => lastIn.get(group.id) ?? { screen: group.screens[0].id };
 
 const query = (t: Target | undefined) => TARGET_KEYS.flatMap((k) => (t?.[k] ? [`${k}=${encodeURIComponent(t[k])}`] : [])).join('&');
 
@@ -77,6 +85,16 @@ function decode(text: string): string {
   }
 }
 
+/**
+ * The parts "LRU types" and "Interfaces" of the screen devices are now the workspace Descriptions (issue 307). Their
+ * addresses, of a bookmark, a finding or the last session, lead there. A page of one LRU stays where it is.
+ */
+function moved(route: Route): Route {
+  const t = route.target;
+  return route.screen === 'devices' && route.param === undefined && (t?.type || t?.interface || t?.show === 'types' || t?.show === 'interfaces')
+    ? { ...route, screen: 'descriptions' } : route;
+}
+
 export function parseHash(hash: string): Route {
   const [path, search = ''] = hash.replace(/^#/, '').split('?');
   const [, screen, param] = path.split('/');
@@ -88,17 +106,33 @@ export function parseHash(hash: string): Route {
   }
   const known = SCREENS.find((s) => s.id === screen);
   // No address yet: open on the page that says what everything means.
-  return { screen: known ? known.id : screen ? 'messages' : 'philosophy', param: param ? decode(param) : undefined, ...(Object.keys(target).length ? { target } : {}) };
+  return moved({ screen: known ? known.id : screen ? 'messages' : 'philosophy', param: param ? decode(param) : undefined, ...(Object.keys(target).length ? { target } : {}) });
+}
+
+/** What a link leaves behind when it is followed to mend something: a way back to the page it is on. */
+export interface ComeBack {
+  /** What the bar calls that page: "Back to …". */
+  label: string;
+  /** The row the repair is about, by a key of the screen's own, which `useCameFrom` gives back. */
+  row?: string;
 }
 
 /** One place in the history: an address, and how the reader left it. */
 interface Entry {
+  /** Tells it apart from every other, however the history is cut. */
+  key: number;
   route: Route;
+  /** The row of this page that a repair was started from. */
+  from?: string;
+  /** The entry to go back to from here, when this page was reached to mend something for it. */
+  back?: { key: number; label: string };
   /** What useView held for its screen, by key. */
   views?: Map<string, unknown>;
   spot?: Spot;
 }
 const MOST = 100;
+let keys = 0;
+const entryOf = (route: Route): Entry => ({ key: ++keys, route });
 
 /**
  * The current route is held here, not read from the address. A VS Code webview
@@ -113,7 +147,7 @@ const MOST = 100;
  */
 let lastHash = typeof window === 'undefined' ? '' : window.location.hash;
 let current: Route = parseHash(lastHash);
-let entries: Entry[] = [{ route: current }];
+let entries: Entry[] = [entryOf(current)];
 let at = 0;
 /** Set by travel() until the page is drawn and the reader is put back where they were. */
 let arriving: Spot | undefined;
@@ -121,6 +155,8 @@ let arriving: Spot | undefined;
 let returned: Route | undefined;
 /** The route that select() made, likewise. */
 let selected: Route | undefined;
+/** The route that a link on screen led to, likewise. */
+let followed: Route | undefined;
 /** Search, grouping and the like of each screen, as last left. */
 const views = new Map<string, unknown>();
 /** useProject().opening that the entries and views belong to. */
@@ -153,10 +189,16 @@ function arrive(i: number) {
   entries[i].views?.forEach((v, k) => views.set(k, v));
 }
 
-function add(route: Route) {
+/** A finding that an address carries does not make it another page. */
+const pageOf = (r: Route) => addressOf({ ...r, target: { ...r.target, finding: undefined } });
+
+/** A repair can go over several pages, so each has the way back of the one before, until that page is reached again. */
+function add(route: Route, mark = entries[at].back) {
+  const origin = entries.find((x) => x.key === mark?.key);
+  const back = origin && pageOf(origin.route) !== pageOf(route) ? mark : undefined;
   arriving = undefined;
   current = route;
-  entries = [...entries.slice(0, at + 1), { route }].slice(-MOST);
+  entries = [...entries.slice(0, at + 1), { ...entryOf(route), back }].slice(-MOST);
   at = entries.length - 1;
 }
 
@@ -196,15 +238,18 @@ export const currentRoute = (): Route => snapshot();
 
 export function useRoute(): Route {
   const route = useSyncExternalStore(subscribe, snapshot);
-  const group = groupOf(route.screen);
-  if (group) lastIn.set(group.id, route.screen);
+  const group = groupOf(route);
+  if (group) lastIn.set(group.id, { screen: route.screen });
   return route;
 }
 
-const routeOf = (screen: ScreenId, param?: string, target?: Target): Route => ({ screen, param, ...(query(target) ? { target } : {}) });
+const routeOf = (screen: ScreenId, param?: string, target?: Target): Route => moved({ screen, param, ...(query(target) ? { target } : {}) });
 
-/** Opens a page. Where that would lose what is typed in a form, it asks first. */
-export function navigate(screen: ScreenId, param?: string, target?: Target): void {
+/**
+ * Opens a page. Where that would lose what is typed in a form, it asks first. `link` says that a link on screen was followed,
+ * and `comeBack` that the page opened is for mending something, after which the reader returns to the one that is open now.
+ */
+export function navigate(screen: ScreenId, param?: string, target?: Target, link = false, comeBack?: ComeBack): void {
   // First takes in a hash that was changed by hand and not drawn yet.
   snapshot();
   const next = routeOf(screen, param, target);
@@ -218,18 +263,23 @@ export function navigate(screen: ScreenId, param?: string, target?: Target): voi
   }
   leaving(() => {
     leave();
-    add(next);
+    if (comeBack) {
+      entries[at] = { ...entries[at], from: comeBack.row };
+      add(next, { key: entries[at].key, label: comeBack.label });
+    } else add(next);
+    if (link) followed = next;
     writeHash('pushState');
     tell();
     window.scrollTo?.(0, 0);
   });
 }
 
-/** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays. Without `keepParam`, the address then names no other record. */
+/** Changes which record of the open screen is meant, without adding a step or moving the page. A finding that led here stays, and so does the part that Topology draws. Without `keepParam`, the address then names no other record. */
 export function select(target: Target | undefined, keepParam = true): void {
-  const { finding, interface: shown } = snapshot().target ?? {};
+  const { finding, interface: shown, subsystem, near, show } = snapshot().target ?? {};
+  const drawn = current.screen === 'topology' ? { ...(subsystem ? { subsystem } : {}), ...(near ? { near } : {}), ...(show ? { show } : {}) } : {};
   const go = () => {
-    current = selected = routeOf(current.screen, keepParam ? current.param : undefined, { ...target, ...(finding ? { finding } : {}) });
+    current = selected = routeOf(current.screen, keepParam ? current.param : undefined, { ...target, ...drawn, ...(finding ? { finding } : {}) });
     entries[at] = { ...entries[at], route: current };
     writeHash('replaceState');
     tell();
@@ -244,19 +294,22 @@ export const INTERFACE_EDIT = 'interface';
 /** The same for a screen that shows one record at a time: names the one that was chosen there, so that Back and reopening find it. */
 export function showRecord(param: string): void {
   const { finding } = snapshot().target ?? {};
+  const linked = followed === current;
   current = selected = routeOf(current.screen, param, finding ? { finding } : undefined);
+  if (linked) followed = current;
   entries[at] = { ...entries[at], route: current };
   writeHash('replaceState');
   tell();
 }
 
 /** Goes to a place in the history by its number, which useHistory gives. */
-export function travel(to: number): void {
+export function travel(to: number, link = false): void {
   snapshot();
   if (to === at || !entries[to]) return;
   leaving(() => {
     leave();
     arrive(to);
+    if (link) followed = current;
     writeHash('replaceState');
     tell();
     if (!arriving) window.scrollTo?.(0, 0);
@@ -265,8 +318,8 @@ export function travel(to: number): void {
 
 /** The way up from a record to the list it is in: back to the list as it was left, or a fresh look at it. */
 export function goUp(screen: ScreenId): void {
-  for (let i = at - 1; i >= 0; i--) if (entries[i].route.screen === screen && entries[i].route.param === undefined) return travel(i);
-  navigate(screen);
+  for (let i = at - 1; i >= 0; i--) if (entries[i].route.screen === screen && entries[i].route.param === undefined) return travel(i, true);
+  navigate(screen, undefined, undefined, true);
 }
 
 const positions = () => `${at}/${entries.length}`;
@@ -276,8 +329,34 @@ export function useHistory(): { back?: number; forward?: number; routeAt: (i: nu
   return { back: at > 0 ? at - 1 : undefined, forward: at < entries.length - 1 ? at + 1 : undefined, routeAt: (i) => entries[i].route };
 }
 
+const wayBack = () => `${at}/${entries.length}/${entries[at].back?.key}`;
+/** Where the bar "Back to …" leads from the open page: `travel(to)` goes there. Undefined where no repair led here. */
+export function useReturn(): { label: string; to: number; route: Route } | undefined {
+  useSyncExternalStore(subscribe, wayBack);
+  const { back } = entries[at];
+  const to = back ? entries.findIndex((x) => x.key === back.key) : -1;
+  return to < 0 ? undefined : { label: back!.label, to, route: entries[to].route };
+}
+
+const cameFrom = () => (returned === current ? entries[at].from : undefined);
+/** For when the reader chooses for themselves, or has been shown the row. */
+function forgetFrom(): void {
+  if (entries[at].from === undefined) return;
+  entries[at] = { ...entries[at], from: undefined };
+  tell();
+}
+/**
+ * The row a repair was started from, once the reader is back on its page, and how to forget it. A screen that does not list
+ * it any more says why and offers to show it (`RowLeft` in components/ReturnBar.tsx). It never chooses another one instead.
+ */
+export function useCameFrom(): [string | undefined, () => void] {
+  return [useSyncExternalStore(subscribe, cameFrom), forgetFrom];
+}
+
 /** Whether the open page was come back to. It is then shown as it was left, and not as if a link had just been followed. */
 export const cameBack = () => returned === current;
+/** Whether a link on screen led to what is shown, and not Back, the Command Palette, the last session or a typed address. */
+export const fromLink = () => followed === current;
 /** Whether a link led to what is open now. A choice on the page or beside it leaves the focus and the filters alone. */
 export const byLink = () => returned !== current && selected !== current;
 
@@ -304,7 +383,7 @@ export function belongTo(opening: object): void {
   owner = opening;
   views.clear();
   arriving = undefined;
-  entries = [{ route: current }];
+  entries = [entryOf(current)];
   at = 0;
 }
 
@@ -316,10 +395,11 @@ export function keepView(key: string, value: unknown): void {
 export const useKept = <V,>(key: string): V | undefined => useSyncExternalStore(subscribe, () => viewOf<V>(key));
 
 /** Where a project was left the last time. Nothing leads back from it. */
-export function beginAt(route: Route): void {
+export function beginAt(to: Route): void {
+  const route = moved(to);
   arriving = undefined;
   current = route;
-  entries = [{ route }];
+  entries = [entryOf(route)];
   at = 0;
   views.clear();
   writeHash('replaceState');
@@ -329,26 +409,32 @@ export function beginAt(route: Route): void {
 /** For another data folder: the screen stays, but the record an address names is one of the last project. */
 export function forgetRecord(keepsParam: (r: Route) => boolean): void {
   current = { screen: current.screen, ...(current.param && keepsParam(current) ? { param: current.param } : {}) };
-  entries = [{ route: current }];
+  entries = [entryOf(current)];
   at = 0;
   views.clear();
   writeHash('replaceState');
   tell();
 }
 
+/** Where a link's text is the name of an LRU or a bus. */
+const NAMED: ReadonlySet<ScreenId> = new Set(['devices', 'buses', 'analog', 'discretes', 'connectors']);
+
 /** A link to another screen. With `up` it leads from a record to the list it is in. */
-export function Go({ to, param, target, up, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; up?: boolean; children: ReactNode; ref?: Ref<HTMLAnchorElement> } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
+export function Go({ to, param, target, up, comeBack, children, onClick, ...rest }: { to: ScreenId; param?: string; target?: Target; up?: boolean; /** The link leads to mend something. */ comeBack?: ComeBack; children: ReactNode; ref?: Ref<HTMLAnchorElement> } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'target'>) {
+  // A name is not broken at its hyphen.
+  const whole = NAMED.has(to) && typeof children === 'string' && !/\s/.test(children);
   return (
     <a
       href={href(to, param, target)}
       {...rest}
+      className={whole ? [rest.className, 'whole'].filter(Boolean).join(' ') : rest.className}
       onClick={(e) => {
         onClick?.(e);
         // Leave modified clicks to the browser (open in new tab and so on).
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         if (up) goUp(to);
-        else navigate(to, param, target);
+        else navigate(to, param, target, true, comeBack);
       }}
     >
       {children}

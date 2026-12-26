@@ -11,6 +11,7 @@ import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
 import { ReceiversFirst } from './NextSteps';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from './ReviewParts';
+import { Touched } from './Touched';
 import './installation.css';
 
 const nameOf = (d: InstanceDesign, m: PublishedMessage) => (m.publisher ? deviceName(d, m.publisher) : m.id);
@@ -79,6 +80,7 @@ export function MoveReview({ view, definition, to, onDone, onCancel }: {
           ))}
         </fieldset>
       )}
+      {trial && !trial.problems.length && <Touched from={project} to={trial.project} also={chosen.flatMap((m) => m.publisher ?? [])} />}
       {trial && <ReviewParts parts={trial.parts} picks={picks} onPicks={setPicks} />}
       {trial && <ReceiversFirst behind={trial.behind} />}
       <ReviewEnd

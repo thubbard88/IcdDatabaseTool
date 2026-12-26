@@ -40,7 +40,7 @@ export function ChosenPaths({ messageId, name, receiver, editing }: { messageId:
       <h2 id="chosen-paths">Paths</h2>
       <p style={{ fontSize: 13 }}>
         The ports and buses by which {receiver} can receive {name}. {of.named ? `${plural(now.length, 'path')} ${now.length === 1 ? 'is' : 'are'} chosen, and only ${now.length === 1 ? 'that one counts' : 'those count'}.` : 'None is chosen, so every path that the wiring gives counts.'}{' '}
-        {editing ? 'Tick those that count.' : 'Switch to Edit to choose.'} The wiring itself is changed on <Go to="devices" param={receiver}>LRUs</Go>.
+        {editing ? 'Tick those that count.' : 'Switch to Edit to choose.'} The wiring itself is changed on <Go to="devices" param={receiver}>Installed LRUs</Go>.
       </p>
       <ul className="bd-aside">
         {paths.map((x) => (
@@ -52,7 +52,7 @@ export function ChosenPaths({ messageId, name, receiver, editing }: { messageId:
           </li>
         ))}
       </ul>
-      {changed && !next.length && <p className="warn" role="status">Tick at least one path. To receive the message by none, take the role of receiver away in the matrix.</p>}
+      {changed && !next.length && <p className="warn" role="status">Tick at least one path. To receive the message by none, remove its subscription on its Receives page.</p>}
       {tried?.refused !== undefined && <p className="warn" role="alert">{tried.refused}</p>}
       {effect.map((x) => <p key={x} className="callout warn">{x}</p>)}
       {editing && (

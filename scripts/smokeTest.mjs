@@ -12,8 +12,12 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath } from '@vscode/test-electron';
+import { build } from 'esbuild';
 const root = path.resolve(import.meta.dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+// The names of the screens and their groups are read from the program, so that the two cannot drift apart.
+const bundled = await build({ entryPoints: [path.join(root, 'src/webview/lib/screens.ts')], bundle: true, format: 'esm', write: false, logLevel: 'error' });
+const { ABOUT, GROUPS, screenLabel } = await import(`data:text/javascript,${encodeURIComponent(bundled.outputFiles[0].text)}`);
 const [editor = 'stable', vsix = path.join(root, `${manifest.name}-${manifest.version}.vsix`), given] = process.argv.slice(2);
 if (!fs.existsSync(vsix)) { console.error(`${vsix} is not there. Run "npm run package" first.`); process.exit(1); }
 // Short on purpose: the profile holds a socket, and macOS allows about 100 characters for its path.
@@ -124,16 +128,13 @@ try {
   await picture('0-find-object');
   await key('Enter');
   const view = await connect(await until('webview', async () => (await targets()).find((t) => t.type === 'iframe' && t.url.startsWith('vscode-webview:'))));
-  const GROUPS = {
-    Define: ['Signals', 'Messages', 'Routing'], Hardware: ['LRUs', 'Buses', 'Discretes', 'Analog I/O', 'Connectors', 'Topology'],
-    Analyse: ['Health', 'Checks', 'Timing'], Software: ['Signal bindings', 'Requirements', 'Code'], Release: ['Changes', 'Baselines'],
-  };
   const D = `const d = document.getElementById('active-frame').contentDocument, w = d.defaultView;
     const by = (css, t) => [...d.querySelectorAll(css)].find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim() === t);
     const click = (css, t) => { const e = by(css, t); if (!e) return false; e.click(); return true; };
-    // Through the bar, where only the open group shows its screens.
-    const goTo = (t) => {
-      const group = Object.entries(${JSON.stringify(GROUPS)}).find(([, screens]) => screens.includes(t))?.[0];
+    // Through the bar, where only the open group shows its screens. By the address of a screen, as its name may change.
+    const goTo = (id) => {
+      const t = ${JSON.stringify(Object.fromEntries([ABOUT, ...GROUPS.flatMap((g) => g.screens)].map((x) => [x.id, x.label])))}[id];
+      const group = ${JSON.stringify(Object.fromEntries(GROUPS.flatMap((g) => g.screens.map((x) => [x.id, g.label]))))}[id];
       if (!group) return click('.header-row > a', t);
       if (!by('nav[aria-label="Groups of screens"] a[aria-current]', group)) click('nav[aria-label="Groups of screens"] a', group);
       return click('nav[aria-label="Screens"] a', t);
@@ -169,20 +170,20 @@ try {
     if (at) await focused(at);
     await picture(`0-${title} ${choice ?? ''}`.trim().toLowerCase().replaceAll(' ', '-'));
   }
-  await click('button', 'Cancel draft');
+  await click('button', 'Discard draft');
   for (const [title, says] of [['Show Unassigned Signals', 'Every signal in use is in a message.'], ['Show Overloaded Buses', 'load limit']]) {
     await command(title);
     await until(says, () => win.run(`[...document.querySelectorAll('.notification-toast')].some((x) => x.textContent.includes(${JSON.stringify(says)}))`));
   }
   await picture('0-said');
   done('the task commands open the view they name, with the focus on it');
-  await goTo('Checks');
+  await goTo('checks');
   await ask('Find Object', () => true);
   await write('nothing like this');
   await lists('no result', (q) => q.rows.length === 1 && q.rows[0].includes('Nothing matches'));
   await picture('0-nothing');
   await key('Escape');
-  await until('Checks still open', async () => !(await rows()) && ui(`return !!by('a[aria-current="page"]', 'Checks')`));
+  await until('Checks still open', async () => !(await rows()) && ui(`return !!by('a[aria-current="page"]', ${JSON.stringify(screenLabel('checks'))})`));
   done('Find Object says when nothing matches, and changes nothing when dismissed');
   await has('No unsaved changes');
   if (await ui(`return d.body.textContent.includes('No folder selected')`)) throw new Error('Did not open the data folder');
@@ -192,25 +193,26 @@ try {
     if (!(await view.run(`document.getElementById('active-frame').contentDocument.fonts.load(${JSON.stringify(font)}).then((f) => f.length > 0)`))) throw new Error('Font not loaded: ' + font);
   }
   done('style sheet and fonts load');
-  for (const s of ['Philosophy', ...Object.values(GROUPS).flat()]) {
+  const screens = [ABOUT, ...GROUPS.flatMap((g) => g.screens)].map((x) => x.id);
+  for (const s of screens) {
     await goTo(s);
-    await until(s + ' is current', () => ui(`return by('a[aria-current="page"]', ${JSON.stringify(s)}) && !!d.querySelector('h1')`));
+    await until(screenLabel(s) + ' is current', () => ui(`return by('a[aria-current="page"]', ${JSON.stringify(screenLabel(s))}) && !!d.querySelector('h1')`));
   }
-  done('all 18 screens open');
-  await goTo('Signals');
+  done(`all ${screens.length} screens open`);
+  await goTo('signals');
   await click('button', 'Add signal');
   await until('the workflow', () => ui(`return !!d.querySelector('h1') && d.body.textContent.includes('Logical signal') && d.body.textContent.includes('Frame assignment')`));
   await shot('0-new-signal');
-  await click('button', 'Cancel draft');
-  await goTo('Signals');
+  await click('button', 'Discard draft');
+  await goTo('signals');
   await click('button', 'Quick add: basics only');
   await until('the short form', () => ui(`return type('Name', 'Smoke Test Signal')`));
   done('Add signal and Quick add open their forms');
-  await click('nav[aria-label="Groups of screens"] a', 'Hardware');
+  await click('nav[aria-label="Groups of screens"] a', GROUPS.find((g) => g.id === 'aircraft').label);
   await until('the question about what was typed', () => ui(`return d.activeElement.textContent === 'Keep editing'`));
   await click('button', 'Discard the edits');
-  await goTo('LRUs');
-  await has('LRU catalogue');
+  await goTo('devices');
+  await has('Installed LRUs');
   done('Leaving a form with something typed in it asks first');
   await click('button', 'Quick add: basics only');
   await until('the LRU form', () => ui(`return type('Name', 'SMOKE-1')`));
@@ -225,7 +227,7 @@ try {
   await click('button', 'Undo');
   await has('No unsaved changes');
   done('Quick add creates a device and opens it, Find Object knows it before it is saved, and Undo takes it back');
-  await goTo('LRUs');
+  await goTo('devices');
   await click('button', 'Quick add: basics only');
   await until('the LRU form', () => ui(`return type('Name', 'SMOKE-2')`));
   await click('button', 'Create LRU');
@@ -238,39 +240,39 @@ try {
   await click('button', 'Discard 1 unsaved edit');
   await has('No unsaved changes');
   done('Discard changes asks first, and then drops the edit');
-  await goTo('LRUs');
+  await goTo('devices');
   await click('button', 'Add LRU');
   await until('the workflow', () => ui(`return d.body.textContent.includes('Sampling and wiring') && type('Name', 'SMOKE-2')`));
   await shot('0-add-lru');
-  await click('button', 'Cancel draft');
-  await click('button', 'Discard the draft');
-  await has('LRU catalogue');
+  await click('button', 'Discard draft');
+  await click('button', 'Discard draft');
+  await has('Installed LRUs');
   await has('No unsaved changes');
   done('Add LRU opens its workflow, and cancelling leaves the project as it was');
-  await goTo('Buses');
+  await goTo('buses');
   await click('button', 'Add bus');
   await until('the workflow', () => ui(`return d.body.textContent.includes('Connectivity') && type('Name', 'SMOKE-BUS')`));
   await click('button', 'Continue');
   await has('Ports for SMOKE-BUS');
   await shot('0-add-bus');
-  await click('button', 'Cancel draft');
-  await click('button', 'Discard the draft');
-  await has('Physical layer');
+  await click('button', 'Discard draft');
+  await click('button', 'Discard draft');
+  await has('All connections');
   await has('No unsaved changes');
   done('Add bus opens its workflow, and cancelling leaves the project as it was');
-  await goTo('LRUs');
+  await goTo('devices');
   await click('main th a', 'FCC-A');
   await click('button', 'Replace FCC-A');
   await has('What FCC-A has now');
   await until('the choice of a new device', () => ui(`const i = [...d.querySelectorAll('input[type=radio]')].find((x) => x.parentElement.textContent.startsWith('No, a new LRU')); if (!i) return false; i.click(); return true;`));
   await until('its name', () => ui(`return type('Name of the new LRU', 'SMOKE-3')`));
   await shot('0-replace-lru');
-  await click('button', 'Cancel draft');
-  await click('button', 'Discard the draft');
+  await click('button', 'Discard draft');
+  await click('button', 'Discard draft');
   await has('FCC-A · ports');
   await has('No unsaved changes');
   done('Replace opens its workflow for a device, and cancelling leaves the project as it was');
-  await goTo('LRUs');
+  await goTo('devices');
   await until('the search box', () => ui(`return type('Search', 'air data')`));
   await until('fewer devices', () => ui(`return !!by('main th a', 'ADC-1') && !by('main th a', 'DCU')`));
   await shot('0-devices');
@@ -280,13 +282,13 @@ try {
   await shot('0-rename');
   await click('form button', 'Rename');
   await has('Renamed ADC-1 to ADC-X.');
-  await goTo('Routing');
+  await goTo('routing');
   await has('ADC-X');
   await click('button', 'Undo');
   await has('ADC-1');
   await has('No unsaved changes');
   done('Rename changes the name of a device on another screen too, and Undo takes it back');
-  await goTo('Signals');
+  await goTo('signals');
   await until('the row of the airspeed', () => ui(`const cell = d.querySelector('[data-record="ICD-SIG-0611"] td'); if (cell) cell.click(); return !!cell`));
   await until('its properties', () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === '[Calibrated Airspeed]'`));
   await until('its heading below the bars', () => ui(`return d.querySelector('.inspector-head').getBoundingClientRect().top >= d.querySelector('.place-bar').getBoundingClientRect().bottom - 1`));
@@ -296,17 +298,43 @@ try {
   await until('its properties again', () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === '[Calibrated Airspeed]'`));
   done('Selecting a signal shows its properties, and Back returns to them from a device');
   for (const [name, css, title] of [
-    ['LRUs', '[data-record] td', 'ADC-1'], ['Routing', '[role=grid] button[aria-label^="FCC-A receives AirData_Status"]', 'AirData_Status at FCC-A'],
-    ['Topology', '[data-testid=topology-canvas] [aria-label="CAN-A"]', 'CAN-A'], ['Messages', '[data-record="ICD-SIG-0613"] td', '[Mach]'],
+    ['devices', '[data-record] td', 'ADC-1'], ['routing', '[role=grid] button[aria-label^="FCC-A receives AirData_Status"]', 'AirData_Status at FCC-A'],
+    ['topology', '[data-testid=topology-canvas] [aria-label="CAN-A"]', 'CAN-A'], ['messages', '[data-record="ICD-SIG-0613"] td', '[Mach]'],
   ]) {
     await goTo(name);
-    await until(`something to select on ${name}`, () => ui(`const x = d.querySelector('main ' + ${JSON.stringify(css)}); if (x) x.click(); return !!x`));
+    await until(`something to select on ${screenLabel(name)}`, () => ui(`const x = d.querySelector('main ' + ${JSON.stringify(css)}); if (x) x.click(); return !!x`));
     await until(`the properties of ${title}`, () => ui(`return d.querySelector('.inspector:not([hidden]) h2')?.textContent === ${JSON.stringify(title)}`));
-    await shot(`0-properties-${name.toLowerCase()}`);
+    await shot(`0-properties-${name}`);
   }
   await has('No unsaved changes');
   done('Devices, Routing, Topology and Messages show the properties of what is selected, and change nothing');
-  await goTo('Checks');
+  // The order in which an interface is built: describe an LRU, subscribe on an installed one, analyse from end to end.
+  await goTo('descriptions');
+  // The sample project has no description yet, so the page is its beginning: the list, and the way to add one.
+  await until('the page of the descriptions', () => ui(`return d.querySelector('h1')?.textContent === ${JSON.stringify(screenLabel('descriptions'))} && !!by('nav[aria-label="LRU descriptions"] button', 'Add a description')`));
+  await shot('0-descriptions');
+  await goTo('devices');
+  // The list still has the search from above.
+  await until('the search box', () => ui(`return type('Search', '')`));
+  await click('main th a', 'SPT-L');
+  await has('Receives');
+  await until('the search for messages', () => ui(`return type('Search messages', 'AirData_Status')`));
+  const refused = () => until('a row that cannot be ticked, with its reason', () => ui(`const box = d.querySelector('input[aria-label="Subscribe to AirData_Status on CAN-A"]'); return !!box && box.disabled && !box.checked && box.closest('tr').textContent.includes('SPT-L is not connected to ADC-1')`));
+  await refused();
+  await until('the row in view', () => ui(`d.querySelector('input[aria-label="Subscribe to AirData_Status on CAN-A"]').scrollIntoView({ block: 'center' }); return true;`));
+  await shot('0-receives');
+  await click('a', 'Connect ports: AirData_Status on CAN-A');
+  await has('CAN-A · settings');
+  await has('Opened from SPT-L › Receives');
+  await shot('0-reason');
+  await click('button', 'Back to SPT-L › Receives');
+  await refused();
+  await goTo('endtoend');
+  await until('a path from end to end', () => ui(`return d.querySelector('h1')?.textContent.startsWith('End to end: ') && ['Result', 'The path', 'Delay'].every((t) => [...d.querySelectorAll('h2')].some((h) => h.textContent === t))`));
+  await shot('0-end-to-end');
+  await has('No unsaved changes');
+  done('LRU descriptions open, a message that cannot be subscribed says why and the way back from the reason returns to it, and End to end shows a path');
+  await goTo('checks');
   await click('button', 'AirData_Status on CAN-A');
   await shot('1-review');
   await click('a', 'Compare rates: [Calibrated Airspeed] to FCC-A');
@@ -341,7 +369,7 @@ try {
   const w2 = await until('window after reload', async () => { const t = (await targets()).find((x) => x.type === 'page' && x.url.includes('workbench')); return t && connect(t); });
   await until('reopen', () => w2.run(`(() => { if (window.beforeReload) return false; const a = [...document.querySelectorAll('.statusbar-item a')].find((x) => x.textContent.includes('ICD Workbench')); if (!a) return false; a.click(); return true; })()`));
   const v2 = await until('webview after reload', async () => { const t = (await targets()).find((x) => x.type === 'iframe' && x.url.startsWith('vscode-webview:')); if (!t) return; const c = await connect(t); return (await c.run(`!!document.getElementById('active-frame')?.contentDocument?.body?.textContent.includes('No unsaved changes')`)) && c; });
-  await until('messages', () => v2.run(`(() => { ${D} return goTo('Messages'); })()`));
+  await until('messages', () => v2.run(`(() => { ${D} return goTo('messages'); })()`));
   await until('saved rate after reload', () => v2.run(`(() => { ${D} return d.body.textContent.includes('transmitted at 100 Hz'); })()`));
   done('after a window reload the saved rate is shown');
 
@@ -375,7 +403,7 @@ try {
   const stored = data();
   let now = await windowNow();
   let page = await now.page();
-  await page.goTo('LRUs');
+  await page.goTo('devices');
   await page.click('button', 'Quick add: basics only');
   await until('the LRU form', () => page.on(`return type('Name', 'SMOKE-KEPT')`));
   await page.click('button', 'Create LRU');
@@ -414,7 +442,7 @@ try {
     await now.dialog('were not saved');
     await now.choose('Restore');
     page = await now.page();
-    await page.goTo('LRUs');
+    await page.goTo('devices');
     await page.has('SMOKE-KEPT');
     done(`after ${how} and a new start too`);
   }
@@ -425,7 +453,7 @@ try {
   await now.press('Escape');
   await now.noDialog();
   page = await now.page();
-  await page.goTo('LRUs');
+  await page.goTo('devices');
   await page.has('SMOKE-KEPT');
   await page.has('Unsaved changes');
   done('Escape goes back to the edits after the tab was closed');
@@ -436,13 +464,13 @@ try {
   await now.reopen();
   page = await now.page();
   await page.has('No unsaved changes');
-  await until('the catalogue, as the device is gone', () => page.on(`return d.querySelector('h1')?.textContent.includes('LRU catalogue')`));
+  await until('the catalogue, as the device is gone', () => page.on(`return d.querySelector('h1')?.textContent.includes('Installed LRUs')`));
   if (data() !== stored) throw new Error('The data folder was changed without a save');
   done('Discard gives them up, and nothing is offered after it');
 
   // The extensions are restarted under an open tab. Nothing answers it any more: it says so, and hands over what is not saved.
   const addDevice = async (name) => {
-    await page.goTo('LRUs');
+    await page.goTo('devices');
     await page.click('button', 'Quick add: basics only');
     await until('the LRU form', () => page.on(`return type('Name', '${name}')`));
   };
@@ -472,7 +500,7 @@ try {
   if (await now.w.run(`[...document.querySelectorAll('.tabs-container .tab')].filter((t) => t.textContent.includes('ICD Workbench')).length`) !== 1) throw new Error('The tab that was cut off stays beside the new one');
   page = await now.page();
   await page.has('Unsaved changes');
-  await page.goTo('LRUs');
+  await page.goTo('devices');
   await page.has('SMOKE-CUT');
   await page.has('SMOKE-LATE');
   if (data() !== stored) throw new Error('The data folder was changed without a save');
@@ -482,7 +510,7 @@ try {
   done('after Restart Extension Host the open tab says that it is cut off, and hands every unsaved edit to a new one');
 
   // A commit is stored at once, also when the tab is closed right after it.
-  await page.goTo('Changes');
+  await page.goTo('changes');
   await until('the commit form', () => page.on(`const t = [...d.querySelectorAll('label')].find((l) => l.textContent.startsWith('Change message'))?.querySelector('textarea'); if (!t) return false; Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(t, 'SMOKE-COMMIT'); t.dispatchEvent(new w.Event('input', { bubbles: true })); return true;`));
   await until('the commit button', () => page.on(`const b = [...d.querySelectorAll('button')].find((x) => /^Commit \\d+ change/.test(x.textContent)); if (!b || b.disabled) return false; b.click(); return true;`));
   await now.closeTab();

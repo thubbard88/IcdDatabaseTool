@@ -109,7 +109,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
         ids.set(t.id, had.id);
         const off = portsOff(t, had);
         const words = differ(FIELDS.deviceTypes, t, had, ['name', 'manufacturer', 'partNumber', 'revision']);
-        if (off.length) say('LRU type', t, 'conflict', `${had.name} of the project is another version of it: ${list(off)}. Change it under LRU types, or ask the supplier for a type of its own.`, had.id);
+        if (off.length) say('LRU type', t, 'conflict', `${had.name} of the project is another version of it: ${list(off)}. Change it under Descriptions, or ask the supplier for a type of its own.`, had.id);
         else say('LRU type', t, 'same', words.length ? `Its ${list(words)} stays as the project has it.` : undefined, had.id);
         continue;
       }
@@ -212,7 +212,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
         return {
           ...head, ...content, typeIds: r.typeIds.map(of),
           outputs: r.outputs.map((o) => ({ ...o, id: part(o.id), definition: of(o.definition), encodings: o.encodings.map(encoding(o.definition)) })),
-          inputs: r.inputs.map((i) => ({ ...i, id: part(i.id), accepts: i.accepts.map(of) })),
+          inputs: r.inputs.map((i) => ({ ...i, id: part(i.id), accepts: i.accepts.map(of), ...(i.resolution ? { resolution: i.resolution.map((x) => ({ ...x, signalId: of(x.signalId) })) } : {}) })),
         };
       });
     }

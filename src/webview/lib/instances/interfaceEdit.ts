@@ -1,3 +1,4 @@
+import { limitProblems } from '../expected/limits';
 import type { DeviceType, PortType } from '../../model/types';
 import { release, releaseProblems } from './revisions';
 import { inTurn, trialIds } from './sharedEdit';
@@ -32,12 +33,10 @@ export function interfaceDraftProblems(d: InstanceDesign, x: InterfaceContent): 
     ...(x.typeIds.length ? [] : ['Choose the hardware it runs on.']),
     ...x.outputs.flatMap((o, i) => (!o.definition ? [`Choose the message of output ${i + 1}.`]
       : definitionRevision(d, o.definition)?.encodings.length && !o.encodings.length ? [`Choose an encoding for output ${i + 1}.`] : [])),
+    // What an input accepts can wait: a need is entered from the specification before its message is described.
     ...x.inputs.flatMap((input, i) => {
       const name = input.name.trim();
-      return [
-        ...(!name ? [`Give input ${i + 1} a name.`] : names.indexOf(names[i]) < i ? [`There are two inputs ${name}.`] : []),
-        ...(input.accepts.length ? [] : [`Choose what ${name || `input ${i + 1}`} accepts.`]),
-      ];
+      return !name ? [`Give input ${i + 1} a name.`] : names.indexOf(names[i]) < i ? [`There are two inputs ${name}.`] : limitProblems(input);
     }),
   ];
 }

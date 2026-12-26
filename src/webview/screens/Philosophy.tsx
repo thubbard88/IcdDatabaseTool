@@ -1,63 +1,69 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Page, PageHead, Panel } from '../components/ui';
 import { SharedDrawing } from '../components/SharedDrawing';
 import { AROUND, followable, GAPS, LAYERS, linesFor, SHARED } from '../lib/philosophy';
 import { Go } from '../lib/router';
 import { screenLabel } from '../lib/screens';
+import { FIRST_ACTION, STEPS, type Step } from '../lib/steps';
 import { useProject } from '../model/store';
 import './philosophy.css';
 
-/** Keep the labels and destinations accessible when the diagram stacks in a narrow editor. */
-function SignalWorkflow() {
+/** What each of the four steps takes, gives and ends with, and where it is done. */
+const FOUR: { step: Step; enter: string; works: string; done: string; screen: ReactNode }[] = [
+  {
+    step: 1,
+    enter: 'What its specification says, in the order the document gives it: ports, the words and frames it sends with their signals, and what it needs to receive.',
+    works: 'Whether each definition is complete. No bus, installed LRU or receiver is needed, so a supplier ICD is entered the day it arrives.',
+    done: 'Every message it sends is defined: its signals, and how they are packed on the port.',
+    screen: <Go to="descriptions">Descriptions</Go>,
+  },
+  {
+    step: 2,
+    enter: 'The installed LRUs, each from a revision of a description. The buses, the ports on them, and the pins.',
+    works: 'Which messages can reach which LRU. Ports that do not agree are refused, with the reason. A port that is not wired reads Unconnected.',
+    done: 'Every port that has to carry something is connected.',
+    screen: <>Aircraft › <Go to="devices">Installed LRUs</Go>, <Go to="buses">Connections</Go></>,
+  },
+  {
+    step: 3,
+    enter: 'On the receiving LRU: the source of each need, and the messages it reads. Then the names its software uses, for each physical path.',
+    works: 'What is available to this receiver and what is not, with the reason and the place to mend it. Only a message that is defined and arrives can be chosen. Sharing a bus does not make an LRU a receiver.',
+    done: 'Every required need has a source, and every signal it uses has a name.',
+    screen: <>Aircraft › <Go to="devices">Installed LRUs</Go> › one LRU › Receives</>,
+  },
+  {
+    step: 4,
+    enter: 'Nothing. Choose an installed LRU and one of its signals.',
+    works: 'What is required, specified and calculated along the path, for the receiver you choose.',
+    done: 'Every delivery passes, or says what is estimated or missing.',
+    screen: <>Analysis › <Go to="endtoend">{screenLabel('endtoend')}</Go></>,
+  },
+];
+
+/** The four steps, in order. Each link only opens a screen. */
+function FourSteps({ installed }: { installed: number }) {
+  const describe = <Go to="descriptions" target={{ show: 'describe' }}>{FIRST_ACTION}</Go>;
   return (
     <Panel title="Where do I start?" className="phil-workflow">
-      <figure aria-label="Typical workflow for a signal carried on a bus">
-        <div className="phil-step phil-start">
-          <strong>1 · Define the signal</strong>
-          <p>Start in <Go to="signals">Signals</Go> with the value the receiver needs, its units, range, update rate and maximum delay.</p>
-        </div>
-        <div className="phil-down" aria-hidden="true">↓</div>
-        <strong className="phil-gate">Are the sending and receiving LRUs connected?</strong>
-        <svg className="phil-fork" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M50 0 V10 H25 V20 M50 10 H75 V20" />
-        </svg>
-        <div className="phil-paths">
-          <div className="phil-step">
-            <strong>No · Set up the missing hardware</strong>
-            <p>Define ports in <Go to="devices" target={{ show: 'types' }}>LRU types</Go> and shared messages in <Go to="devices" target={{ show: 'interfaces' }}>Interfaces</Go>. Add the installed <Go to="devices">LRUs</Go>, then connect compatible ports in <Go to="buses">Buses</Go>.</p>
-          </div>
-          <div className="phil-step">
-            <strong>Yes · Reuse the existing path</strong>
-            <p>Open <Go to="topology">Topology</Go> and check the two ports, their directions and the bus they share. Sharing a bus does not make an LRU a receiver. Reuse the message if it already carries this signal.</p>
-          </div>
-        </div>
-        <svg className="phil-fork" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M25 0 V10 H75 V0 M50 10 V20" />
-        </svg>
-        <div className="phil-down" aria-hidden="true">↓</div>
-        <div className="phil-step phil-route">
-          <strong>2 · Assign the message</strong>
-          <p>Group the signal in <Go to="messages">Messages</Go>. Choose the publisher and receivers in <Go to="routing">Routing</Go>.</p>
-        </div>
-        <div className="phil-turn" aria-hidden="true"><span className="phil-down">↓</span></div>
-        <div className="phil-finish">
-          <div className="phil-step">
-            <strong>3 · Map it to the bus</strong>
-            <p>In <Go to="messages">Messages</Go>, select the bus and define the frame or word, identifier, bits, scale and transmit rate.</p>
-          </div>
-          <span className="phil-next" aria-hidden="true" />
-          <div className="phil-step">
-            <strong>4 · Connect software</strong>
-            <p>When software is involved, use <Go to="software">Signal bindings</Go> to map variables and review the connection plan.</p>
-          </div>
-          <span className="phil-next" aria-hidden="true" />
-          <div className="phil-step">
-            <strong>5 · Verify the path</strong>
-            <p>Run <Go to="checks">Checks</Go> and inspect <Go to="timing">Timing</Go> for each receiver. Correct any gaps before reviewing <Go to="changes">Changes</Go>.</p>
-          </div>
-        </div>
-        <figcaption className="secondary">For a direct connection, use <Go to="analog">Analog I/O</Go> or <Go to="discretes">Discretes</Go> instead of a bus frame.</figcaption>
-      </figure>
+      <p className="phil-begin">
+        {installed
+          ? <>A new kind of LRU starts at step 1: {describe}. For one that is installed already, open it on <Go to="devices">Installed LRUs</Go>.</>
+          : <>Start with step 1: {describe}. It needs only the specification.</>}
+      </p>
+      <ol className="phil-steps" aria-label="The four steps">
+        {FOUR.map((x) => (
+          <li key={x.step}>
+            <h3><span className="phil-number">{x.step}</span> {STEPS[x.step]}</h3>
+            <dl>
+              <dt>You enter</dt><dd>{x.enter}</dd>
+              <dt>The workbench works out</dt><dd>{x.works}</dd>
+              <dt>Done when</dt><dd>{x.done}</dd>
+            </dl>
+            <p className="phil-where">Screen: {x.screen}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="secondary phil-begin">For a direct connection, use <Go to="analog">Analog I/O</Go> or <Go to="discretes">Discretes</Go> instead of a bus. Equipment designed in house can also start from what a value means, with Add signal on <Go to="signals">Signals</Go>.</p>
     </Panel>
   );
 }
@@ -74,7 +80,7 @@ export function Philosophy() {
     <Page>
       <PageHead title="Philosophy" lede="The workbench describes one system four times over, and each layer answers a different question. They are kept apart on purpose: where two of them disagree, there is something to fix."><Go to="health">Health of this project</Go></PageHead>
 
-      <SignalWorkflow />
+      <FourSteps installed={project.devices.length} />
 
       <ol className="phil-layers" aria-label="Layers">
         {LAYERS.map((l) => (
@@ -114,7 +120,7 @@ export function Philosophy() {
             <p className="phil-links"><Go to="signals" param={signal.id}>Open {signal.name}</Go></p>
           </>
         ) : (
-          <p className="muted">This project has no signals yet. Start in the Logical Layer: <Go to="signals">define the first signal</Go>.</p>
+          <p className="muted">This project has no signals yet. They are entered with what an LRU sends, in step 1: <Go to="descriptions" target={{ show: 'describe' }}>{FIRST_ACTION}</Go>.</p>
         )}
       </Panel>
 

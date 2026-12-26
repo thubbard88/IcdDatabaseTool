@@ -70,8 +70,9 @@ export function Panel({ title, hint, note, actions, children, className }: { tit
 export function KeyValue({ rows }: { rows: [label: string, value: ReactNode | undefined][] }) {
   return (
     <dl className="kv">
-      {rows.map(([label, value]) => (
-        <div key={label}>
+      {/* Two rows can have one label, such as two messages of one subsystem. */}
+      {rows.map(([label, value], i) => (
+        <div key={`${label} ${i}`}>
           <dt>{label}</dt>
           {value === undefined || value === '' ? <dd className="unset">Not set</dd> : <dd>{value}</dd>}
         </div>

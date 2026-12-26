@@ -30,7 +30,7 @@ describe('interfaces and definitions in the side bar', () => {
     expect(lines(kids(definition))).toEqual([['1.2', 'released · 3 instances']]);
     expect(lines(kids(kids(definition)[0]))).toEqual([['AirData_Status', 'ADC-L · ICD-MSG-0201'], ['AirData_Status', 'ADC-C · ICD-MSG-0202'], ['AirData_Status', 'ADC-R · ICD-MSG-0203']]);
     const [adc, fcc] = kids(heading(tree, 'interfaces'));
-    expect(kids(adc)[0].open).toEqual({ screen: 'devices', target: { interface: 'ICD-IFC-0001', revision: 'ICD-IFC-0001-R1' } });
+    expect(kids(adc)[0].open).toEqual({ screen: 'descriptions', target: { interface: 'ICD-IFC-0001', revision: 'ICD-IFC-0001-R1' } });
     expect(lines(kids(kids(adc)[0]))).toEqual([['AirData_Status 1.2', 'sends'], ...['L', 'C', 'R'].map((x) => [`ADC-${x}`, 'Air data computer'])]);
     expect(lines(kids(kids(fcc)[0])).slice(0, 2)).toEqual([['Air data 1', 'needs'], ['Air data 2', 'needs · optional']]);
   });
@@ -115,7 +115,7 @@ describe('links to shared records', () => {
   it('are made from an ID, and say where they lead', () => {
     expect(addressOf(p, 'messages', 'ICD-DEF-0001-R1')).toEqual({ target: { definition: 'ICD-DEF-0001', revision: 'ICD-DEF-0001-R1' } });
     expect(addressOf(p, 'devices', 'ICD-IFC-0002')).toEqual({ target: { interface: 'ICD-IFC-0002' } });
-    expect(placeText(p, { screen: 'devices', target: { interface: 'ICD-IFC-0001' } })).toBe('LRU catalogue › ADC-500 air data 1.2');
+    expect(placeText(p, { screen: 'devices', target: { interface: 'ICD-IFC-0001' } })).toBe('Installed LRUs › ADC-500 air data 1.2');
     expect(placeText(p, { screen: 'messages', param: 'ICD-MSG-0203' })).toBe('Messages › ADC-R.AirData_Status');
   });
   it('name a message that nobody publishes by its ID', () => {

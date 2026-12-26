@@ -45,7 +45,7 @@ const { history: _h, baselines: _b, committed: _c, ...rest } = emptyProject();
 const holding = (d: typeof ADC.d) => named(opened({ ...rest, ...d, history: [], baselines: [], committed: { ...d, requirementIds: rest.requirementIds } } as unknown as StoredProject));
 const shared = () => holding(ADC.d);
 const finished = () => holding(threeAdcs().d);
-const INTERFACE: At = ['devices', undefined, { interface: ADC.d.interfaces[0].id }];
+const INTERFACE: At = ['descriptions', undefined, { interface: ADC.d.interfaces[0].id }];
 /** The first signal states no fastest change, so that it can be filled in. */
 const slow = () => { const p = sample(); const signals = p.signals.map((s) => { const { maxRate: _m, ...other } = s; return s.id === 'ICD-SIG-0611' ? other : s; }); return { ...p, signals, committed: { ...p.committed, signals } }; };
 /** The first message is on no bus yet. */
@@ -62,14 +62,15 @@ const FORMS: Form[] = [
   { name: 'Subsystems', at: ['messages'], open: () => press('Subsystems'), box: /New subsystem|Name of the new|Add a subsystem/i },
   { name: 'Link a requirement', at: ['messages'], open: () => press(/^Link a requirement|^Add link|^Add a link/), box: 'Requirement ID' },
   { name: 'Frame settings', at: ['messages'], open: () => undefined, box: /^Short name/ },
-  { name: 'ID on the bus', at: ['messages'], open: () => undefined, box: /^ID on the bus of/, value: 'zzz' },
+  { name: 'Frame ID', at: ['messages'], open: () => undefined, box: /^Frame ID of/, value: 'zzz' },
   { name: 'Put on a bus', at: ['messages'], of: unsent, open: () => press(/^Put on a bus|^Add by hand/), box: /^Transmit rate/ , value: '7' },
   { name: 'Change what is sent', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press(/^Change what is sent|^Change (on|here)/); }, box: /^Send rate/, value: '7' },
   { name: 'Change what is needed', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press('Change what is needed'); }, box: /^Unit/ },
-  { name: 'Change several signals', at: ['messages'], open: () => press(/^Change several/), box: /^(New value|Value)/, value: '7' },
+  { name: 'Set rate or delay of several signals', at: ['messages'], open: () => press(/^Set rate or delay/), box: /^(New value|Value)/, value: '7' },
   { name: 'New LRU', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
-  { name: 'New LRU type', at: ['devices'], open: () => { press('LRU types'); press(/^(New|Define|Add).*type/); }, box: /^Name|^Type name/, around: 'LRU types' },
-  { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name', around: 'Interfaces' },
+  { name: 'New LRU type', at: ['descriptions'], open: () => { press('Add a description'); press('Start with the part and its ports'); }, box: /^Name|^Type name/, around: 'Add a description' },
+  { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name' },
+  { name: 'New input', at: INTERFACE, of: shared, open: () => { press(/^Needs ·/); press('Add an input'); press('Choose a message that is described already'); }, box: /^Name of input/, around: 'Add an input' },
   { name: 'New revision', at: INTERFACE, of: finished, open: () => press(/^New revision from/), box: /^Label of the new revision/ },
   { name: 'Release a revision', at: INTERFACE, of: shared, open: () => press(/^Release 1/), box: 'Released by' },
   { name: 'Redundancy group', at: ['devices', ADC.adcs[0]], of: shared, open: () => press(/^(Change|Set) group$/), box: 'Group' },
@@ -80,7 +81,7 @@ const FORMS: Form[] = [
   { name: 'A figure of an analog link', at: ['analog', 'ANA-SPL'], of: analogProject, open: () => press(/: change description/), box: /^Description/, around: /^Wire and scaling of / },
   { name: 'Accept a finding', at: ['checks'], open: () => press(/^Accept warning/), box: /reason/i },
   { name: 'Release', at: ['baselines'], of: releasable, open: () => press(/^Release /), box: 'Label' },
-  { name: 'New interface', at: ['devices'], of: shared, open: () => press('New interface'), box: 'Name' },
+  { name: 'New interface', at: ['descriptions'], of: shared, open: () => { press('Add a description'); press('Start with what it sends and needs'); }, box: 'Name', around: 'Add a description' },
   { name: 'Rename an LRU', at: ['devices', 'FCC-A'], open: () => press('Rename FCC-A'), box: /^New name for/ },
   { name: 'Bus type', at: ['buses'], open: () => { press('Bus types'); press('Define a bus type'); }, box: 'Bus type name', around: 'Bus types' },
   { name: 'Add a bus', at: ['buses'], open: () => press(QUICK_ADD), box: 'Name' },
@@ -103,8 +104,8 @@ const GOES = 'its button gives way to the form';
 const STAYS = 'it is always there';
 const NOT_CLOSED: Record<string, string> = {
   'Description': GOES, 'Software names': GOES, 'Validity, loss and owner': GOES, 'Fastest change': GOES, 'Edit a definition': 'its button only opens it',
-  'Frame settings': STAYS, 'ID on the bus': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS,
-  'Rename a port': 'its button only opens it', 'Accept a finding': GOES, 'Release': 'its button is off while it is open',
+  'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS,
+  'Rename a port': 'its button only opens it', 'Edit an interface': 'its button only opens it', 'Accept a finding': GOES, 'Release': 'its button is off while it is open',
 };
 const closer = (f: Form) => (f.around ? main().getAllByRole('button', { name: f.around })[0] : opener);
 
@@ -148,7 +149,7 @@ describe('a form with values that are not applied', () => {
     menu('Code');
     // Asked at the group already, which then opens.
     answer('Discard the edits');
-    expect(groupOf(currentRoute().screen)?.label).toBe('Software');
+    expect(groupOf(currentRoute())?.label).toBe('Software');
     expect(question()).toBeNull();
   });
   it.each(FORMS)('$name asks before the button that opened it closes it', (f) => {
@@ -240,17 +241,19 @@ describe('the rule', () => {
     expect(currentRoute().target?.revision).toBeTruthy();
   });
   it('asks for the other form when one of two is applied', () => {
-    show(shared(), 'devices');
-    press('New interface');
-    type('Name', 'Half done');
-    press(QUICK_ADD);
-    type(/^Name/, 'NEW-1');
-    press('Create LRU');
-    expect(store.project.devices.some((d) => d.id === 'NEW-1')).toBe(true);
-    expect(question()!.textContent).toContain('New interface');
-    expect(question()!.textContent).not.toContain('basics only');
+    show(shared(), 'descriptions');
+    press('Copy the part and ports');
+    type('Revision', 'B');
+    press(/^Needs ·/);
+    press('Add an input');
+    press('Choose a message that is described already');
+    type(/^Name of input/, 'Half done');
+    press(/^Apply/);
+    expect(store.project.deviceTypes!.some((t) => t.revision === 'B')).toBe(true);
+    expect(question()!.textContent).toContain('New input');
+    expect(question()!.textContent).not.toContain('LRU type');
     answer('Keep editing');
-    expect(main().getByLabelText<HTMLInputElement>('Name').value).toBe('Half done');
+    expect(main().getByLabelText<HTMLInputElement>(/^Name of input/).value).toBe('Half done');
   });
   it('asks before a guided workflow is opened, and starts none when the form is kept', () => {
     show(sampleProject(), 'devices');
@@ -275,11 +278,13 @@ describe('the rule', () => {
     await act(async () => { await new Promise((done) => setTimeout(done, 120)); });
     expect(main().getByRole('button', { name: 'Delete signal' }).getAttribute('aria-expanded')).toBe('true');
   });
-  it('asks before Interfaces is closed, or another record takes the place of the open interface', () => {
-    show(shared(), ...INTERFACE);
+  it('asks before another description takes the place of the open one, or one is added', () => {
+    const d = structuredClone(ADC.d);
+    d.interfaces.push({ id: 'ICD-IFC-0900', revisions: [{ ...structuredClone(d.interfaces[0].revisions[0]), id: 'ICD-IFC-0900-R1', name: 'Another interface', inputs: [], outputs: [] }] });
+    show(holding(d), ...INTERFACE);
     press(/^Edit 1/);
     type('Name', 'Another');
-    for (const go of [() => press('Interfaces'), () => fireEvent.click(document.querySelectorAll('main [data-record] td')[1])]) {
+    for (const go of [() => press('Add a description'), () => fireEvent.click(main().getAllByRole('button').filter((x) => x.classList.contains('desc-item'))[1])]) {
       go();
       expect(question()).toBeTruthy();
       answer('Keep editing');
@@ -345,14 +350,14 @@ describe('the rule', () => {
     type(/^Description/, 'Typed by hand');
     asksFor(() => press(/^Not stated: enter|: change (?!description)/), /^Description/, 'Typed by hand');
   });
-  it('asks before Edit or Change several signals closes a form about one signal', () => {
+  it('asks before Edit or Set rate or delay of several signals closes a form about one signal', () => {
     show(sampleProject(), 'messages');
-    for (const go of [() => press(/^Edit \[/), () => press('Change several signals'), () => press('Close')]) {
+    for (const go of [() => press(/^Edit \[/), () => press('Set rate or delay of several signals'), () => press('Close')]) {
       press(/^Edit \[/);
       press(/^Change what is sent/);
       type(/^Send rate/, '7');
       asksFor(go, /^Send rate/, '7');
-      if (main().queryByRole('button', { name: 'Change several signals', expanded: true })) press('Change several signals');
+      if (main().queryByRole('button', { name: 'Set rate or delay of several signals', expanded: true })) press('Set rate or delay of several signals');
       if (main().queryByRole('button', { name: 'Close' })) press('Close');
     }
   });
@@ -371,18 +376,18 @@ describe('the rule', () => {
       asksFor(go, ID, '0x3AB');
     }
   });
-  it('asks before the form for all takes the place of the one for one LRU', () => {
+  it('asks before the way to the values of one LRU leaves the form for all', () => {
     show(shared(), 'messages');
-    press(/^Set ID or rate for/);
+    press(/^Edit for all/);
     type(ID, '0x3AB');
-    asksFor(() => press(/^Edit for all/), ID, '0x3AB');
+    asksFor(() => fireEvent.click(main().getAllByRole('link', { name: /^Set ID or rate on/ })[0]), ID, '0x3AB');
   });
   it('asks before another type, method or bus type takes the place of the open one', () => {
-    show({ ...shared(), samplingMethods: [{ id: 'mine', label: 'Mine', summary: '', delay: { nominal: 1, worst: 1 }, error: { order: 1, nominal: 1, worst: 1 } }] }, 'devices');
-    press('LRU types');
-    press('New LRU type');
+    show({ ...shared(), samplingMethods: [{ id: 'mine', label: 'Mine', summary: '', delay: { nominal: 1, worst: 1 }, error: { order: 1, nominal: 1, worst: 1 } }] }, 'descriptions');
+    press('Add a description');
+    press('Start with the part and its ports');
     type(/^Name|^Type name/, 'Typed by hand');
-    asksFor(() => press('Edit ADC-500'), /^Name|^Type name/, 'Typed by hand');
+    asksFor(() => press('Add a description'), /^Name|^Type name/, 'Typed by hand');
     act(() => navigate('timing'));
     fireEvent.click(main().getAllByRole('tab').find((t) => /Sampling|Error/i.test(t.textContent!))!);
     press('Add method');
@@ -463,14 +468,14 @@ describe('the rule', () => {
     show(sampleProject(), 'messages');
     press('Edit message');
     type(/^Name/, 'Typed by hand');
-    menu('LRUs');
+    menu('Installed LRUs');
     act(() => navigate('buses'));
     answer('Discard the edits');
     expect(currentRoute().screen).toBe('buses');
     act(() => navigate('messages'));
     press('Edit message');
     type(/^Name/, 'Typed by hand');
-    menu('LRUs');
+    menu('Installed LRUs');
     fireEvent.click(main().getAllByRole('button', { name: 'Cancel' })[0]);
     expect(question()).toBeNull();
     expect(currentRoute().screen).toBe('messages');

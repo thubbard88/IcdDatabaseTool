@@ -33,6 +33,7 @@ export interface Table<T> {
   named: Map<string, string[]>;
 }
 
+export const ROWS_LEFT_OUT = 'Rows that are left out';
 export const UNREAD = 'Cells that could not be read';
 export const KEPT = 'Cells that an import does not change';
 const NOUN: Record<Ref, string> = { subsystem: 'subsystem', signal: 'signal', message: 'message', type: 'LRU type', bus: 'bus', lru: 'LRU', transmission: 'transmission', frame: 'frame', channel: 'analog channel',
@@ -62,6 +63,8 @@ export class Planner {
   /** What can only be put in once it is known who sends and receives. */
   /** Which source took the place of another, by message and receiver. */
   readonly instead = new Map<string, string>();
+  /** The row that makes an LRU a receiver, by message and receiver. */
+  readonly joining = new Map<string, Rec>();
   readonly later = { outputs: new Map<string, string | undefined>(), inputs: new Map<string, { messageId: string; device: string; input: string | undefined }>() };
   /** Every ID the project ever had, and those the file gives. */
   readonly used: Set<string>;
@@ -132,7 +135,7 @@ export class Planner {
   }
   out(r: Rec, name: string, why: string, id?: string) {
     this.tell(r, 'out', name, id, why);
-    if (!this.without.has(r.key)) this.notes.push({ what: 'Rows that are left out', place: r.place, text: `${name || 'No name'}: ${why}` });
+    if (!this.without.has(r.key)) this.notes.push({ what: ROWS_LEFT_OUT, place: r.place, text: `${name || 'No name'}: ${why}` });
   }
 
   ask(r: Rec, kind: string, text: string, options: PreviewConflict['options']): string | undefined {

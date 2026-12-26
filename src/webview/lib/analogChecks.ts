@@ -168,7 +168,7 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
   if (message) {
     const [pubs, subs] = [publishersOf(p, message), subscribersOf(p, message)];
     if (!pubs.includes(c.source.device)) wrong.push(`${c.source.device} is the source but does not publish ${message.name}.`);
-    for (const r of c.receivers) if (!subs.includes(r.device)) wrong.push(`${r.device} has a receiver end here, but Routing does not make it a receiver of ${message.name}.`);
+    for (const r of c.receivers) if (!subs.includes(r.device)) wrong.push(`${r.device} has a receiver end here, but is not a receiver of ${message.name}.`);
     const left = subs.filter((d) => !c.receivers.some((r) => r.device === d) && p.devices.find((y) => y.id === d)!.ports.some((y) => y.bus === bus.name));
     if (left.length) skip(`${list(left)} ${left.length === 1 ? 'is' : 'are'} on the link and ${left.length === 1 ? 'is a receiver' : 'are receivers'} of ${message.name}, but the channel has no receiver end there.`);
   }
@@ -340,7 +340,7 @@ function pinFault(p: Project, e: AnalogEnd, bus: string, base: Base, receiver: s
   for (const pin of [pins.high, pins.low, pins.shield].filter((x): x is string => !!x)) {
     const row = c.pins[pin];
     if (!row && labels && !labels.has(pin)) out.push(`${e.device} ${pins.connector} has no pin ${pin}.`);
-    else if (!row?.[1]) out.push(`${e.device} ${pins.connector}-${pin} is not assigned to ${bus} on Connectors.`);
+    else if (!row?.[1]) out.push(`${e.device} ${pins.connector}-${pin} is not assigned to ${bus} on Connections.`);
     // A shield pin may be shared, so it need not name the link.
     else if (row[1] !== bus && pin !== pins.shield) out.push(`${e.device} ${pins.connector}-${pin} carries ${row[1]}.`);
   }

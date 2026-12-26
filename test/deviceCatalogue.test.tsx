@@ -101,7 +101,7 @@ describe('the LRUs screen', () => {
     fireEvent.click(screen.getByRole('link', { name: 'FCC-B' }));
     expect(heading()).toBe('FCC-B');
     expect(screen.queryByRole('button', { name: 'ADC-1' })).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Place in the workbench' })).getByRole('link', { name: 'Installed LRUs' }));
     expect(listed()).toEqual(['FCC-B', 'FCC-A']);
     expect(screen.getByText('2 of ' + p.devices.length + ' LRUs')).toBeTruthy();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'zzz' } });
@@ -118,8 +118,8 @@ describe('the LRUs screen', () => {
     }
     open('#/devices/NOBODY');
     expect(screen.getByText(/NOBODY is not an LRU/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
-    expect(heading()).toBe('LRU catalogue');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Place in the workbench' })).getByRole('link', { name: 'Installed LRUs' }));
+    expect(heading()).toBe('Installed LRUs');
   });
 
   it('puts the focus on the sample rate for a link about a receiver', () => {
@@ -136,7 +136,7 @@ describe('the LRUs screen', () => {
     expect(screen.getByText('Created NEW-1.')).toBeTruthy();
     press('Delete NEW-1');
     press('Confirm delete');
-    expect(heading()).toBe('LRU catalogue');
+    expect(heading()).toBe('Installed LRUs');
     expect(screen.getByText(/Deleted NEW-1\. Undo brings it back/)).toBeTruthy();
     expect(listed()).not.toContain('NEW-1');
     act(() => store.undo());
@@ -161,13 +161,10 @@ describe('the LRUs screen', () => {
     expect(heading()).toBe('FCC-A');
   });
 
-  it('has the LRU types on the catalogue, and defines one from an LRU', () => {
+  it('leads to the descriptions, and defines a type from an LRU', () => {
     open('#/devices');
-    expect(screen.queryByRole('table', { name: 'LRU types' })).toBeNull();
-    press('LRU types');
-    expect(within(screen.getByRole('table', { name: 'LRU types' })).getByText('FCC-A and FCC-B')).toBeTruthy();
-    press('Edit Flight computer');
-    expect(screen.getByRole('form', { name: 'Edit Flight computer' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Descriptions' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('LRU description');
     go('#/devices/DCU');
     press('Define a type from these ports');
     expect(screen.getByRole('form', { name: 'New LRU type' })).toBeTruthy();

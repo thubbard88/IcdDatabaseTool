@@ -63,7 +63,7 @@ export function FindingList({ project, shown, selected, earlier, isReviewed, onS
                 <td>
                   {f.targets.length > 1
                     ? <button type="button" className="btn" data-review={`choose:${f.id}`} aria-label={`Choose from ${f.targets.length} places for ${f.item}`} onClick={() => onChoose(f)}>Choose from {f.targets.length}</button>
-                    : only && <TargetLink project={project} finding={f} target={only} name={`go:${f.id}`} onLeave={onLeave}>{actionText(only)}</TargetLink>}
+                    : only && <TargetLink project={project} finding={f} target={only} name={`go:${f.id}`} comeBack="Checks" onLeave={onLeave}>{actionText(only)}</TargetLink>}
                   {f.level === 'Warning' && accepting !== f.id && (
                     <div>
                       <Editing><button type="button" className="btn" style={{ marginTop: 6 }} data-review={`accept:${f.id}`} aria-label={`Accept warning for ${f.item}`} onClick={() => onAccept(f.id)}>Accept with a reason</button></Editing>

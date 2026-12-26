@@ -89,9 +89,9 @@ describe('from Buses', () => {
     const p = free();
     open(p);
     toReview();
-    press('Cancel draft'); press('Discard the draft');
+    press('Discard draft'); press('Discard draft');
     expect([now.project === p, now.edits, busGuide.current()]).toEqual([true, 0, undefined]);
-    expect(title()).toBe('Physical layer · buses');
+    expect(title()).toBe('Connections');
   });
   it('is not applied to a project that changed during the review until it was checked again', () => {
     open(free());
@@ -163,7 +163,7 @@ describe('with an LRU that is missing', () => {
     const p = free();
     open(p);
     start(); define();
-    press('Cancel draft'); press('Discard the draft');
+    press('Discard draft'); press('Discard draft');
     expect(title()).toBe('Connect the ports');
     expect(busGuide.current()!.draft).toMatchObject({ name: 'CAN-H', staged: [], wires: [{ device: 'ADC-1', port: 'CAN2' }] });
     expect(now.project).toBe(p);
@@ -195,7 +195,7 @@ describe('for an LRU being added', () => {
 describe('for a signal', () => {
   const toRoute = () => {
     press('Add signal');
-    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Minimum update rate, Hz', '20');
+    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     next();
     press('Create a message');
     type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Publisher', 'ADC-1');

@@ -102,7 +102,7 @@ describe('the word schedule of an ARINC 429 bus', () => {
     expect(within(told as HTMLElement).getAllByRole('link').map((a) => a.textContent)).toEqual(['Ports of ADC-1', 'Ports of DCU']);
     expect(loading().getByText(/Not verified/)).toBeTruthy();
     expect(loading().getByLabelText('Total').querySelector('.ok')).toBeNull();
-    expect(within(screen.getByRole('group', { name: 'Buses' })).getByRole('button', { name: /A429-TX3/ }).querySelector('.warn')).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: 'Buses' })).getByRole('button', { name: /^A429-TX3/ }).querySelector('.warn')).toBeTruthy();
   });
 
   it('names the bus of a word that was chosen on the bus shown first', () => {

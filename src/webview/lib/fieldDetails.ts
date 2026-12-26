@@ -1,6 +1,7 @@
 import type { Bus, CodeField, Frame, Layout, Project, Signal } from '../model/types';
 import { byteOrderOf, orderDetail } from './byteOrder';
-import { assess, codeSpan, layoutBits, rangeOfCodes, representable } from './encoding';
+import { assess, coarseStep, codeSpan, layoutBits, rangeOfCodes, representable } from './encoding';
+import { ownWords, type Needed } from './expected/limits';
 import { codeEntries, placeOf } from './frames';
 import type { FrameItem } from './frameSelection';
 import { position } from './layout';
@@ -69,13 +70,14 @@ export interface Encoding {
   fit?: { status: 'fits' | 'fails' | 'unassessed'; text: string };
 }
 
-export function encodingOf(layout: Layout, item: Extract<FrameItem, { field: unknown }>, s: Signal | undefined, bus: Bus | undefined): Encoding {
+export function encodingOf(layout: Layout, item: Extract<FrameItem, { field: unknown }>, s: Signal | undefined, bus: Bus | undefined, /** What the receivers of the frame need of it, as Checks judges it. */ needs?: Needed): Encoding {
   const c = entryOf(layout, item, s?.id);
   const span = c && codeSpan(layout, item.field, c);
   const own = codeSpan(layout, item.field, { name: '', value: '', raw: '' });
   const range = c && span && isNumber(c, s) && !isFloat(c) ? representable(c, span.width) : undefined;
   const unit = s?.unit ?? c?.unit;
-  const got = s && assess(s, layout, item.field, c);
+  const got = s && assess(needs?.signal ?? s, layout, item.field, c);
+  const coarse = got && coarseStep(got);
   return {
     rawType: c?.raw,
     signedness: signedness(c),
@@ -88,7 +90,7 @@ export function encodingOf(layout: Layout, item: Extract<FrameItem, { field: unk
     holds: range && `${num(range.min)} to ${withUnit(range.max, unit)}`,
     fit: got && {
       status: got.status,
-      text: got.status === 'fits' ? 'Fits the range and resolution' : `${got.status === 'fails' ? 'Does not fit' : 'Not checked'}: ${got.reasons.join('; ')}`,
+      text: coarse ? `Steps of ${coarse.step}; required is ${coarse.required}${needs?.stepBy.length ? `, a step ${ownWords(needs.stepBy)}` : ''}` : got.status === 'fits' ? 'Fits the range and resolution' : `${got.status === 'fails' ? 'Does not fit' : 'Not checked'}: ${got.reasons.join('; ')}`,
     },
   };
 }

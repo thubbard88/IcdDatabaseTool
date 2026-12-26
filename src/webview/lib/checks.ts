@@ -1,10 +1,12 @@
 import { designOfStored, keptToShow } from '../../storage/records';
+import type { Wire } from './expected/shown';
 import { shownFindings, usesInstances } from './instances/shown';
-import type { Frame, Project, Realization } from '../model/types';
+import type { Frame, Project, Realization, Signal } from '../model/types';
 import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
+import { builtHeader, codegenBuses, frameNames, sameInCode, sameInCodeText } from './codegen';
 import { codeNameFaults, enumClashes } from './codeNameChecks';
 import { historySteps, longHistory, type HistoryProblem } from './commits';
 import { countsPaths, coverage, pathCover } from './coverage';
@@ -12,19 +14,22 @@ import { placeRecords } from './bindings/paths';
 import { bindingsInUse } from './bindings/follow';
 import { signalBindingsOf } from './bindings/bound';
 import { provenInTime, requiredDeliveries, type Deliveries } from './deliveries';
-import { assessFrame, boundsProblems } from './encoding';
+import { assessFrame, coarseStep, boundsProblems } from './encoding';
+import { neededOn, ownWords, timedOut } from './expected/limits';
 import { addressTwins, beside00, frameAddress, frameName, frameProblem, frameSignals, labelDoubt, parseAddress, wordOn } from './frames';
 import { carriesFrames, limitUnread } from './framing';
 import { isPositive } from './inputFaults';
 import { inputProblems } from './inputProblems';
 import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
-import { messagesAt, messagesWith } from './lookup';
+import { devicesWith, messagesAt, messagesWith } from './lookup';
 import { portLabel, transmitterConflicts } from './ports';
 import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes, type ScheduleId } from './protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
-import { busByName, deviceById, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
+import { unavailableSubscriptions } from './eligibility';
+import { lostPathsOf, type LostPath } from './lostPaths';
+import { busByName, busesOf, busScreen, deviceById, devicesOn, list, messageById, plural, publishersOf, realizationsOn, routingIssues, signalById, retiredInUse } from './routing';
 import { NO_SPECIFIED_DELAY, rateEnough, rateForDelay, slowText, tooSlow, type ReceiverDelay } from './endToEndDelay';
 import { messageText, realizationText } from './sources';
 import { addressOf } from './targets';
@@ -42,15 +47,15 @@ function whyTwins(a: ScheduleId | undefined, b: ScheduleId | undefined): string 
 }
 
 export type ScreenId =
-  | 'philosophy' | 'signals' | 'messages' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
-  | 'routing' | 'timing' | 'software' | 'code' | 'health' | 'checks' | 'changes' | 'baselines' | 'requirements';
+  | 'philosophy' | 'signals' | 'messages' | 'descriptions' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
+  | 'routing' | 'endtoend' | 'timing' | 'software' | 'code' | 'health' | 'checks' | 'changes' | 'baselines' | 'requirements';
 
 /** One place to go to look at or fix a finding. */
 export interface FindingTarget {
   /** Tells several targets of one finding apart: "[Mach] to FCC-A in label 205". */
   label: string;
   /** What the link does: "Locate field". */
-  action: 'Locate field' | 'Open frame' | 'Compare rates' | 'Inspect route' | 'Open';
+  action: 'Locate field' | 'Open frame' | 'Compare rates' | 'Inspect route' | 'Open' | 'Open in Code';
   screen: ScreenId;
   param?: string;
   target?: Target;
@@ -63,6 +68,8 @@ export interface Finding {
   /** What the finding rests on. When this changes, a decision to accept it no longer holds. */
   evidence: string;
   targets: FindingTarget[];
+  /** What is sent beside what a receiver expects, field by field. */
+  wire?: Wire;
   /** The failing value and what it should be, where the rule compares two values. */
   actual?: string;
   expected?: string;
@@ -173,6 +180,75 @@ function namesNotAssigned(p: Project): { device: string; names: string[] }[] {
 }
 
 
+/** One path of a receiver that is lost while another one still brings the message: a warning, as only the redundancy is gone. */
+function lostPath(p: Project, x: LostPath): Finding {
+  const { known, names, realization: { bus } } = x;
+  const m = messageById(p, x.messageId)!;
+  const ports = x.ports.flatMap((y) => y.name ?? []);
+  const where = `${bus}${ports.length ? ` at ${list(ports)}` : ''}`;
+  const one = names.length === 1;
+  // It says no more than the record does, and what else to do than to connect it.
+  const [says, or] = known === 'chosen' ? [`${x.receiver} was to receive it on ${where} too, as the paths chosen for it say, and does not.`, 'choose other paths for it on Routing']
+    : known === 'named' ? [`${x.receiver} was to receive it on ${where} too, as ${one ? `the name ${names[0]} says` : `${names.length} names for that path say`}, and does not.`, `assign the ${one ? 'name to another path or remove it' : 'names to another path or remove them'}`]
+      : [`${x.receiver} is wired to ${where}, where the message is sent, and does not receive it there.`, 'take the message off that bus'];
+  // An input that does not accept the message, or a message that is not complete, is a finding of its own.
+  const why = x.reasons.filter((r) => r.kind === 'ports' || r.kind === 'connection').map((r) => r.text);
+  return finding('path-lost', `${x.subscription}/${x.realization.id}`, {
+    item: messageText(p, m), level: 'Warning', where: busScreen(p, bus), devices: [x.receiver],
+    text: `${says} ${[...why, `It still arrives on ${list(busesOf(x.by))}.`].join(' ')} Connect the ports, or ${or}.`,
+    // By IDs, so that a new name of an LRU, a bus or a variable does not open an accepted one again. Losing one more path does.
+    evidence: `${x.realization.id} lost, by ${x.by.map((r) => r.id).sort().join(', ')}`,
+    targets: [
+      { label: bus, action: 'Open', screen: busScreen(p, bus), param: bus },
+      { label: x.receiver, action: 'Open', screen: 'devices', param: x.receiver },
+      { label: `${messageText(p, m)} at ${x.receiver}`, action: 'Inspect route', screen: 'routing', param: m.id, target: { receiver: x.receiver } },
+    ],
+  });
+}
+
+/** What only the header generator finds. A frame that is not complete, or a name or ID that is wrong, has a finding of its own. */
+const OF_FRAME = /is already declared by|^Two fields are named|neither a basic type nor an enumeration/;
+const OF_ENUM = /has two values with the same name|does not fit the enumeration's type/;
+
+/**
+ * What keeps a frame out of a generated header and no other rule says, such as a name that is declared twice. An error
+ * where the C header cannot have it, a warning where only C++ cannot. One for each frame, and one for an enumeration
+ * however many frames use it. And, to know, where two messages of one definition are told apart by the name in code. `said` are
+ * the frames of which another finding says that their ID is not the expected one.
+ */
+function headerFaults(p: Project, said: ReadonlySet<string>): Finding[] {
+  const out = new Map<string, { item: string; why: string; inC: boolean; left: Set<string>; buses: Set<string> }>();
+  const pairs = new Map<string, Finding>();
+  const apart: Finding[] = [];
+  const toCode = (bus: string): FindingTarget => ({ label: bus, action: 'Open in Code', screen: 'code', param: bus });
+  for (const bus of codegenBuses(p)) {
+    for (const other of sameInCode(p, bus)) {
+      const key = [bus.id, other.id].sort().join('/');
+      if (!pairs.has(key)) pairs.set(key, finding('header', `${key}/name`, { item: bus.name, level: 'Error', text: sameInCodeText(bus, other), where: 'code', devices: [], targets: [toCode(bus.name)] }));
+    }
+    for (const lang of ['c', 'cpp'] as const) for (const d of builtHeader(p, bus.name, lang, 'values').definitions) {
+      if (d.state !== 'blocked' || d.example) continue;
+      const ofEnum = d.notes.filter((n) => OF_ENUM.test(n));
+      // One frame declares several names, and the first says it. Values of one name are declared twice for that reason alone.
+      const own = d.notes.find((n) => OF_FRAME.test(n) && !(ofEnum.length && n.endsWith('by this same frame.')));
+      for (const [about, item, why] of [...(own ? [[`${bus.id}/${d.frameId}`, `${d.title} on ${bus.name}`, own]] : []), ...ofEnum.map((n) => [`enum/${n}`, n.split(/:| has /)[0], n])]) {
+        const known = out.get(about) ?? { item, why, inC: false, left: new Set<string>(), buses: new Set<string>() };
+        known.inC ||= lang === 'c';
+        known.left.add(`${d.title} on ${bus.name}`);
+        known.buses.add(bus.name);
+        out.set(about, known);
+      }
+    }
+    const names = frameNames(p, bus.name);
+    for (const [id, { name, beside }] of names) if (beside && !said.has(id) && !said.has(beside)) {
+      apart.push(finding('header', `${bus.id}/${id}/apart`, { item: `${name} on ${bus.name}`, level: 'Info', text: `Two messages of one definition are on ${bus.name}. In code, ${id} is ${name} and ${beside} is ${names.get(beside)!.name}.`, where: 'code', devices: [], targets: [toCode(bus.name)] }));
+    }
+  }
+  return [...pairs.values(), ...[...out].map(([about, x]) => finding('header', about, {
+    item: x.item, level: x.inC ? 'Error' : 'Warning', text: `${x.why} The ${x.inC ? '' : 'C++ '}header leaves out ${list([...x.left])}.`, where: 'code', devices: [], targets: [...x.buses].map(toCode),
+  })), ...apart];
+}
+
 /** The deliveries are given by a caller that has them for this project already. */
 export function runChecks(p: Project, required = requiredDeliveries(p)): CheckReport {
   return withBusTypes(p.busTypes, () => checksIn(p, required));
@@ -234,6 +310,15 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       }],
     });
   }));
+  // One finding for a message, whoever receives it. That it does not arrive, or that an input does not accept it, is said already.
+  const unsent = new Set(routing.flatMap((i) => (i.kind === 'undelivered' ? [`${i.messageId}/${i.about}`] : i.kind === 'no-publisher' ? [i.messageId] : [])));
+  const unavailable = unavailableSubscriptions(p, (m, d, kind) => (kind === 'revision' ? !!p.records && usesInstances(p.records) : kind !== 'incomplete' && (unsent.has(m) || unsent.has(`${m}/${d}`))));
+  const subscribed = p.messages.some((m) => Object.values(p.roles[m.id] ?? {}).includes('S'));
+  rule('Every message with a receiver is available', !unavailable.length ? subscribed : unavailable.map(({ message: m, receivers, reasons }) => finding('subscription-unavailable', m.id, {
+    item: messageText(p, m), level: 'Warning', where: 'messages', devices: receivers,
+    text: `${receivers.length === 1 ? 'The subscription' : 'The subscriptions'} of ${list(receivers)} ${receivers.length === 1 ? 'is' : 'are'} kept, though the message is not available. ${reasons.map((x) => x.text).join(' ')}`,
+    targets: [...new Map(reasons.flatMap((r) => r.missing ?? [{ at: r.at, about: '' }]).map((x): [string, FindingTarget] => [JSON.stringify(x.at), { label: x.about || messageText(p, m), action: 'Open', ...x.at }])).values(), ...receivers.map((d) => ({ label: d, action: 'Open' as const, screen: 'devices' as const, param: d }))],
+  })));
   // Only ports with a definition can contradict it, so a project without LRU types has nothing to report here.
   if (p.deviceTypes?.length) {
     rule('Every wired port fits its bus', wiringProblems(p).map(({ id, endpoint, faults }) => finding('interface', id, {
@@ -255,6 +340,11 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     const name = frameName(bus, f);
     return { r, f, bus, item: realizationText(p, r), name, at: name ? `${name[0].toUpperCase() + name.slice(1)}: ` : '' };
   }));
+  /** Who gets it by this path, as a sentence, where the text does not name them already. The evidence of a finding does not hold it, so that a decision to accept stays. */
+  const readBy = (r: Realization): string => {
+    const readers = devicesWith(p, r.messageId, 'S').filter((d) => d.ports.some((x) => x.bus === r.bus)).map((d) => d.id);
+    return readers.length ? ` ${list(readers)} ${readers.length === 1 ? 'receives' : 'receive'} it.` : '';
+  };
   const toFrame = (r: Realization, f: Frame, field?: string, signal?: string): FindingTarget => ({
     label: [signal && signalById(p, signal)?.name, frameName(busByName(p, r.bus), f) || realizationText(p, r)].filter(Boolean).join(' in '),
     action: field ? 'Locate field' : 'Open frame', screen: 'messages', param: r.messageId,
@@ -282,10 +372,15 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       continue;
     }
     if (!r.example) unassessed.push(...orderGaps(bus, layout).map((text) => ({ item, record: r.id, about: `${r.id} on ${r.bus}`, text: at + text, where: 'messages' as const, param: r.messageId })));
-    for (const { field, signal: s, got } of assessFrame(p, f)) {
+    const needs = neededOn(p, r);
+    for (const { field, signal: s, got } of assessFrame(p, f, (x) => needs(x).signal)) {
+      const coarse = coarseStep(got);
+      const by = needs(s).stepBy;
+      const unfit = `${at}The field does not hold it: ${got.reasons.join('; ')}.${by.length && got.reasons.some((x) => x.startsWith('it needs steps')) ? ` The step is one ${ownWords(by)}.` : ''}`;
       if (got.status === 'unassessed') unassessed.push({ item: `${s.name} on ${r.bus}`, text: `${at}Range and resolution not checked: ${list(got.reasons)}.`, where: 'messages' });
       else judged += 1;
-      if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${at}The field does not hold it: ${got.reasons.join('; ')}.`, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
+      // A step that is only too coarse is a fact of what the unit sends, and matters to those who receive it.
+      if (got.status === 'fails') tooSmall.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: coarse ? `${messageById(p, r.messageId)?.name ?? item} carries ${s.name} in steps of ${coarse.step}; required is ${coarse.required}${by.length ? `, a step ${ownWords(by)}.` : `.${readBy(r)}`}` : unfit, evidence: unfit, where: 'messages', devices: [], targets: [toFrame(r, f, field.tag, s.id)] }));
     }
   }
   if (tooSmall.length) findings.push(...tooSmall);
@@ -355,15 +450,22 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
   let held = 0;
   let doubtful = false;
   const onChange = new Set<string>();
+  /** Sent in a frame, and nobody has said how often it is needed. */
+  const unrequired = new Map<string, Signal>();
   let compared = 0;
   const framesOf = new Map(p.realizations.map((r): [Realization, typeof addressed] => [r, []]));
   for (const x of addressed) framesOf.get(x.r)!.push(x);
   for (const r of p.realizations.filter((x) => !x.example)) {
     const mine = framesOf.get(r) ?? [];
     const seen = new Set<string>();
+    const needs = neededOn(p, r);
     let unclear = false;
-    const fast: string[] = [];
+    const fast: { is: string; why: string }[] = [];
     for (const { f, item, at, name } of mine) {
+      findings.push(...timedOut(p, r, f.rateHz).map((x) => finding('input-timeout', `${f.id}/${x.receiver}/${x.input.id}`, {
+        item, record: r.id, level: 'Error', text: `${at}Sent every ${Number((1000 / f.rateHz).toPrecision(5))} ms, and ${x.receiver} times out after ${x.timeoutMs} ms at ${x.input.name}.`,
+        actual: `${f.rateHz} Hz`, expected: `${rateForDelay(x.timeoutMs)} or faster`, where: 'messages', devices: [x.receiver], targets: [toFrame(r, f)],
+      })));
       const carried = frameSignals(p, r, f);
       if (carried.ambiguous) {
         unclear = true;
@@ -371,8 +473,9 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
       }
       for (const id of carried.signalIds) {
         seen.add(id);
-        const s = signalById(p, id);
-        if (!s) continue;
+        const known = signalById(p, id);
+        if (!known) continue;
+        const { signal: s, rateBy } = needs(known);
         // A signal sent on change is still sent only when its frame is.
         if (s.latencyMs !== undefined && !(isPositive(s.latencyMs) && isPositive(f.rateHz))) doubtful = true;
         else if (s.latencyMs !== undefined) {
@@ -380,23 +483,28 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
           if (tooSlow(s.latencyMs, f.rateHz)) late.push(finding('specified-delay', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `${name ? `In ${name}. ` : ''}${slowText(s.latencyMs, f.rateHz)}`, actual: `${f.rateHz} Hz, every ${Number((1000 / f.rateHz).toPrecision(5))} ms`, expected: `${rateForDelay(s.latencyMs)} or faster, every ${s.latencyMs} ms`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
         }
         if (s.onChange) { onChange.add(s.name); continue; }
+        if (s.rateHz === undefined) unrequired.set(s.id, s);
         if (!isPositive(s.rateHz)) continue;
         compared += 1;
-        if (!(f.rateHz >= s.rateHz)) slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz it needs.`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
+        if (!(f.rateHz >= s.rateHz)) {
+          const text = `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz ${rateBy.length ? ownWords(rateBy) : 'it needs'}.`;
+          slow.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: rateBy.length ? text : text + readBy(r), evidence: `${text} | ${f.rateHz} Hz | ${s.rateHz} Hz or faster`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(r, f, undefined, s.id)] }));
+        }
         else {
           const enough = rateEnough(s, s.rateHz);
-          if (f.rateHz > enough) fast.push(`${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${enough} Hz`);
+          if (f.rateHz > enough) fast.push({ is: `${s.name}${name ? ` in ${name}` : ''} at ${f.rateHz} Hz, needs ${enough} Hz`, why: enough === s.rateHz ? '' : ` for its delay of ${s.latencyMs} ms` });
         }
       }
     }
-    if (fast.length) findings.push(finding('rate-faster', r.id, { item: realizationText(p, r), record: r.id, level: 'Info', text: `Sent faster than required: ${fast.join('; ')}.`, where: 'messages', devices: [], targets: mine.map((x) => toFrame(r, x.f)) }));
+    if (fast.length) findings.push(finding('rate-faster', r.id, { item: realizationText(p, r), record: r.id, level: 'Info', text: `Sent faster than required: ${fast.map((x) => x.is + x.why).join('; ')}.`, evidence: `Sent faster than required: ${fast.map((x) => x.is).join('; ')}.`, where: 'messages', devices: [], targets: mine.map((x) => toFrame(r, x.f)) }));
     const lost = unclear ? [] : (messageById(p, r.messageId)?.signalIds ?? []).filter((id) => !seen.has(id));
     if (lost.length && mine.length) findings.push(finding('not-carried', r.id, { item: realizationText(p, r), record: r.id, level: 'Warning', text: `No frame carries ${list(lost.map((id) => signalById(p, id)?.name ?? id))}.`, evidence: [...lost].sort().join(', '), where: 'messages', devices: [], targets: [{ label: realizationText(p, r), action: 'Open', screen: 'messages', param: r.messageId, target: { realization: r.id } }] }));
   }
   // A signal that nothing carries is not sent fast enough either. The finding is that of the frame, link or route.
   const missed = [...required.unsent, ...required.signals.filter((x) => x.state === 'not carried')].some(({ signal: s }) => !s.onChange && isPositive(s.rateHz));
   if (slow.length) findings.push(...slow);
-  else if (compared && !missed) passing.push('Every periodic signal is sent at least as fast as it needs');
+  else if (compared && !missed && !unrequired.size) passing.push('Every periodic signal is sent at least as fast as it needs');
+  for (const s of unrequired.values()) unassessed.push({ item: s.name, where: 'signals', param: s.id, gap: `${s.id} required rate`, covers: [s.name], text: 'No required rate is stated, so the rate it is sent at is not compared with anything.' });
   if (late.length) findings.push(...late);
   else if (held && !doubtful) passing.push('Every frame is sent often enough for the specified delay of its signals');
   if (onChange.size) unassessed.push({ item: 'Signals sent on change', text: `${list([...onChange])} ${onChange.size === 1 ? 'has' : 'have'} no fixed rate to compare with.`, where: 'signals', gap: 'on change', covers: [...onChange] });
@@ -522,6 +630,16 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     findings.push(...found);
     if (found.every((f) => f.level === 'Info')) passing.push('Definitions, interfaces and installed LRUs agree');
   }
+
+  // An ID that is not what a receiver expects is one finding, and not another one for the name in code that follows from it.
+  const otherId = new Set(findings.flatMap((f) => (f.wire?.rows.some((x) => x.field === 'address' && !x.same) ? f.wire.sender.target?.realization ?? [] : [])));
+  findings.push(...headerFaults(p, new Set(frames.flatMap(({ r, f }) => (otherId.has(r.id) ? [f.id] : [])))));
+
+  // Said already: a chosen path without a wire, by its IDs, and a transmission that nobody can send, once for all who listen there.
+  const reported = new Set(findings.map((f) => f.id));
+  const isSaid = ({ known, messageId, subscription, realization: r, ports }: LostPath) => (known === 'chosen' ? ports.every((y) => reported.has(`instance-input:${subscription}/${r.id}/${y.id}`))
+    : known === 'wired' && reported.has(`routing-no-sender:${messageId}/${r.id}`));
+  findings.push(...lostPathsOf(p).filter((x) => !isSaid(x)).map((x) => lostPath(p, x)));
 
   // Commits made before their changes were recorded have nothing to compare.
   if (p.history.some((h) => h.changes)) {

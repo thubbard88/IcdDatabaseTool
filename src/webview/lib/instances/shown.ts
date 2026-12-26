@@ -5,13 +5,14 @@ import { messageById } from '../lookup';
 import { messageText } from '../sources';
 import { instanceFindings, type InstanceFinding } from './findings';
 import type { InstanceDesign } from './types';
+import { wireAt } from '../expected/shown';
 
 /** Whether a design has anything that one from before format 4 cannot have: an interface, another revision, or a definition that several messages use. */
 export function usesInstances(d: Pick<InstanceDesign, 'interfaces' | 'definitions' | 'messages'>): boolean {
   return d.interfaces.length > 0 || d.definitions.some((x) => x.revisions.length !== 1) || new Set(d.messages.map((m) => m.definition)).size < d.messages.length;
 }
 
-export type ShownFinding = Pick<Finding, 'item' | 'level' | 'text' | 'where' | 'devices'> & { rule: string; about: string; evidence?: string; targets: FindingTarget[] };
+export type ShownFinding = Pick<Finding, 'item' | 'level' | 'text' | 'where' | 'devices' | 'wire'> & { rule: string; about: string; evidence?: string; targets: FindingTarget[] };
 
 /** The screen where each is put right. */
 const WHERE: Record<InstanceFinding['rule'], 'messages' | 'devices' | 'routing' | 'software'> = {
@@ -38,7 +39,9 @@ export function shownFindings(p: Project, d: InstanceDesign): ShownFinding[] {
         label: item, action: where === 'routing' ? 'Inspect route' : f.frame ? 'Open frame' : 'Open', screen: where, param: message?.id,
         ...(where === 'routing' && devices[0] ? { target: { receiver: devices[0] } } : f.realization ? { target: { realization: f.realization, ...(f.frame ? { frame: f.frame } : {}) } } : {}),
       } satisfies FindingTarget];
+    const wire = f.wire === undefined ? undefined : wireAt(p, devices[0] ?? '', f.message ?? '', f.wire);
     return {
+      ...(wire ? { wire } : {}),
       rule: `instance-${f.rule.replace(/ /g, '-')}`, about: f.about, evidence: f.evidence ?? f.about, level: f.level === 'Information' ? 'Info' : f.level, text: f.text, where, devices,
       item, targets: targets.length ? targets : [{ label: item, action: 'Open', screen: where }],
     };

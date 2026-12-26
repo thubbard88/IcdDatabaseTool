@@ -11,6 +11,7 @@ import type { Device, Port } from '../../model/types';
 import { Findings } from '../instances/Findings';
 import { RouteChanges } from './RouteChanges';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** Says what was done, and closes the form. */
 type Done = (said?: string) => void;
@@ -21,8 +22,8 @@ function Form({ label, wrong, onDone, onSubmit, submit, children }: { label: str
   return (
     <form className="callout" aria-label={label} onSubmit={send} noValidate style={{ marginTop: 12 }} onKeyDown={(e) => { if (e.key === 'Escape') onDone(); }}>
       <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
-        {children}
-        <button type="submit" className="btn primary">{submit}</button>
+        <Editing>{children}
+        <button type="submit" className="btn primary">{submit}</button></Editing>
         <button type="button" className="btn" onClick={() => onDone()}>Cancel</button>
       </div>
       {tried && wrong && <p className="error" role="alert" style={{ marginTop: 8 }}>{wrong}</p>}
@@ -30,7 +31,7 @@ function Form({ label, wrong, onDone, onSubmit, submit, children }: { label: str
   );
 }
 
-/** A port of an LRU that has no type, wired to a bus: the edit that Attach device makes on Buses. */
+/** A port of an LRU that has no type, wired to a bus: the edit that Attach LRU makes on Connections. */
 export function AddPort({ device, onDone }: { device: Device; onDone: Done }) {
   const { project, update } = useProject();
   const buses = project.buses.filter((b) => busScreen(project, b.name) === 'buses');
@@ -38,7 +39,7 @@ export function AddPort({ device, onDone }: { device: Device; onDone: Done }) {
   const [typed, setTyped] = useState<string>();
   const [role, setRole] = useState<NonNullable<Port['role']>>('Receiver');
   useUnapplied('port', `Add a port to ${device.id}`, useChanged([bus, typed, role]));
-  if (!buses.length) return <p className="callout" style={{ marginTop: 12 }}>A port is wired to a bus, and there is none yet. Add one on <Go to="buses">Buses</Go> first.</p>;
+  if (!buses.length) return <p className="callout" style={{ marginTop: 12 }}>A port is wired to a bus, and there is none yet. Add one on <Go to="buses">Connections</Go> first.</p>;
   const name = typed ?? portNames(project, device.id, bus)[0] ?? '';
   const as = singleTransmitter(buses.find((b) => b.name === bus)?.protocol ?? '') ? role : undefined;
   const wrong = !buses.some((b) => b.name === bus) ? 'Choose a bus.' : portProblem(project, device.id, name, bus, as);
@@ -83,7 +84,7 @@ export function RemovePort({ end, onDone }: { end: Endpoint; onDone: Done }) {
       <RouteChanges changes={changes} />
       <Findings of={outcome} />
       <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn primary" onClick={() => { update((p) => removePort(p, end)); onDone(`${end.name} was removed.`); }}>Remove</button>
+        <Editing><button type="button" className="btn primary" onClick={() => { update((p) => removePort(p, end)); onDone(`${end.name} was removed.`); }}>Remove</button></Editing>
         <button type="button" className="btn" onClick={() => onDone()}>Cancel</button>
       </div>
     </div>

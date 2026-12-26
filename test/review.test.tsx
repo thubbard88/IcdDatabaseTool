@@ -164,7 +164,7 @@ describe('review queue', () => {
     expect(vi.mocked(window.scrollTo)).toHaveBeenLastCalledWith(0, 120);
     // Looked at is not accepted and not resolved.
     expect(said()).toMatch(/Looked at, still open: AirData_Status on CAN-A/);
-    expect(screen.getByLabelText('Whole project').textContent).toBe('Open errors3Open warnings11Accepted warnings0');
+    expect(screen.getByLabelText('Whole project').textContent).toBe('Open errors3Open warnings16Accepted warnings0');
     expect(screen.getByText(/No unsaved changes/)).toBeTruthy();
   });
 
@@ -214,7 +214,8 @@ describe('review queue', () => {
     expect(said()).toMatch(/Resolved.*Nothing else is open in this list/);
     tabTo(/^Show all levels/);
     press('Enter');
-    expect(focused().textContent).toBe('AirData_Status on A429-TX3');
+    // That EICAS receives it although a word lacks bits is the first of what is left (#307).
+    expect(focused().textContent).toBe('AirData_Status');
     tabTo('Whole project');
     press('Enter');
     expect(screen.getByRole('button', { name: 'RS422-M1' })).toBeTruthy();
@@ -234,17 +235,17 @@ describe('review queue', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crew_Alerts' }));
     fireEvent.click(screen.getByRole('button', { name: 'Only Crew_Alerts' }));
     expect(screen.getByRole('button', { name: 'All 1' })).toBeTruthy();
-    expect(screen.getByText('Only Crew_Alerts. 14 more elsewhere in the project.')).toBeTruthy();
+    expect(screen.getByText('Only Crew_Alerts. 19 more elsewhere in the project.')).toBeTruthy();
     expect(screen.getByLabelText('Whole project').textContent).toContain('Open errors3');
     act(() => navigate('checks', 'ICD-MSG-9999'));
     expect(said()).toMatch(/ICD-MSG-9999 is not in the project/);
-    expect(screen.getByRole('button', { name: 'All 15' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All 20' })).toBeTruthy();
   });
 
   it('opens no other record when the target was deleted, and offers Recheck', () => {
     open();
-    fireEvent.click(screen.getByRole('link', { name: 'Open in Buses: RS422-M1' }));
-    expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Open in Connections: RS422-M1' }));
+    expect(screen.getByRole('link', { name: 'Connections', current: 'page' })).toBeTruthy();
     change((p) => ({ ...p, buses: p.buses.filter((b) => b.name !== 'RS422-M1') }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('This record cannot be opened');
     expect(within(screen.getByRole('main')).getByText('Bus RS422-M1 is not in the project any more.')).toBeTruthy();
@@ -272,7 +273,7 @@ describe('review queue', () => {
 
   it('accepts from the keyboard and moves on, wording it apart from resolved', () => {
     open();
-    tabTo('Warnings 11');
+    tabTo('Warnings 16');
     press('Enter');
     tabTo('Accept warning for RS422-M1');
     press('Enter');
@@ -286,7 +287,7 @@ describe('review queue', () => {
     tabTo('Accept');
     fireEvent.submit(focused().closest('form')!);
     expect(said()).toMatch(/Accepted with a reason: RS422-M1/);
-    expect(screen.getByLabelText('Whole project').textContent).toBe('Open errors3Open warnings10Accepted warnings1');
+    expect(screen.getByLabelText('Whole project').textContent).toBe('Open errors3Open warnings15Accepted warnings1');
     expect(focused().textContent).toBe('ADC-1, FCC-B, EICAS, DCU, SPT-L, PTA');
   });
 });
@@ -322,7 +323,7 @@ describe('another data folder', () => {
     load(sampleProject(), 2);
     expect(screen.queryByRole('region', { name: 'Review' })).toBeNull();
     act(() => router.navigate('checks'));
-    expect(pressed('All 15')).toBe('true');
+    expect(pressed('All 20')).toBe('true');
     expect(details().getByText(/Select a finding/)).toBeTruthy();
     expect(screen.queryByText(/First folder only/)).toBeNull();
     // The signed-in name is filled in.

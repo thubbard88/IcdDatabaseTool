@@ -14,6 +14,7 @@ import { useArrival } from '../useArrival';
 import { AddPort, RemovePort, RenamePort } from './PortEdits';
 import { RouteChanges } from './RouteChanges';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 function carries(p: Project, id: string, bus: string): string {
   const link = p.discreteLinks.find((l) => l.bus === bus && (l.from === id || l.to === id));
@@ -23,7 +24,7 @@ function carries(p: Project, id: string, bus: string): string {
 }
 
 /** The ports of one installation: what its type says they can do, and what this one is wired to. */
-export function InterfacePanel({ device, port, target, onDefine, onEdit }: { device: Device; /** Name of the port a link was about. */ port?: string; target?: Target; onDefine: () => void; onEdit: (typeId: string) => void }) {
+export function InterfacePanel({ device, port, target, owned = false, onDefine, onEdit }: { device: Device; /** Name of the port a link was about. */ port?: string; /** It is installed from a description, so each column says who owns it. */ owned?: boolean; target?: Target; onDefine: () => void; onEdit: (typeId: string) => void }) {
   const { project, update } = useProject();
   const help = useId();
   const [refused, setRefused] = useState('');
@@ -38,7 +39,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
   const next = useMemo(() => (choosing === undefined ? undefined : installType(project, device.id, choosing || undefined)), [project, device.id, choosing]);
   /** The form that is open below the table, and the button that opened it. */
   const [asking, setAsking] = useState<{ what: 'add' } | { what: 'rename' | 'remove'; index: number }>();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const from = useRef<HTMLElement | null>(null);
   const add = useRef<HTMLButtonElement>(null);
   const ask = (next: typeof asking) => {
@@ -63,9 +64,8 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
   };
 
   return (
-    <Editing>
     <Panel title={`${device.id} · ports`} note={type ? [type.name, type.partNumber, type.revision && `revision ${type.revision}`].filter(Boolean).join(', ') : 'Capabilities not defined'}>
-      <div className="row" style={{ alignItems: 'flex-end', marginBottom: 6 }}>
+      <Editing><div className="row" style={{ alignItems: 'flex-end', marginBottom: 6 }}>
         <label className="field">
           <span>LRU type</span>
           <select aria-describedby={help} value={choosing ?? type?.id ?? (device.typeId === undefined ? '' : device.typeId)} onChange={(e) => setChoosing(e.target.value === (type?.id ?? '') ? undefined : e.target.value)}>
@@ -75,8 +75,8 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
           </select>
         </label>
         {type ? <button ref={define} type="button" className="btn" onClick={() => onEdit(type.id)}>Edit this type</button> : <button ref={define} type="button" className="btn" onClick={onDefine}>Define a type from these ports</button>}
-      </div>
-      <p id={help} className="muted" style={{ fontSize: 13, marginBottom: 12 }}>The kind of hardware {device.id} is, which says what its ports can do. <Go to="devices" target={{ show: 'types' }}>All LRU types</Go></p>
+      </div></Editing>
+      <p id={help} className="muted" style={{ fontSize: 13, marginBottom: 12 }}>The kind of hardware {device.id} is, which says what its ports can do. <Go to="descriptions">All LRU descriptions</Go></p>
       {!type && (
         <p className="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
           {device.typeId === undefined ? `${device.id} has no LRU type, so what its ports can do is unknown.` : `${device.id} refers to LRU type ${device.typeId}, which does not exist.`} Routes it already has still count, marked as not confirmed.
@@ -87,18 +87,18 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
           <p style={{ marginBottom: 6 }}>{choosing ? `Make ${device.id} of the type ${project.deviceTypes?.find((t) => t.id === choosing)?.name}. Its wiring stays, and ports with the same name are matched.` : `Remove the LRU type from ${device.id}. Its wiring stays.`}</p>
           <RouteChanges changes={changes} />
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn primary" onClick={() => { watchNames(); update((p) => installType(p, device.id, choosing || undefined)); setChoosing(undefined); }}>Apply</button>
+            <Editing><button type="button" className="btn primary" onClick={() => { watchNames(); update((p) => installType(p, device.id, choosing || undefined)); setChoosing(undefined); }}>Apply</button></Editing>
             <button type="button" className="btn" onClick={() => setChoosing(undefined)}>Cancel</button>
           </div>
         </div>
       )}
       {target?.port !== undefined && !ends.some((e) => e.name === target.port) && <p className="callout warn" role="status">{device.id} has no port {target.port}.</p>}
-      <div className="scroll-x">
+      <Editing><div className="scroll-x">
         <table className="t ports" aria-label={`Interfaces of ${device.id}`} style={{ minWidth: 500 }}>
           <thead>
             <tr>
               <th scope="col">Port</th><th scope="col">Protocol, direction, rates</th>
-              <th scope="col">Wired to</th><th scope="col">Connector</th><th scope="col">Carries</th><th scope="col" style={{ width: '26%' }}>Definition</th>
+              <th scope="col">Wired to</th><th scope="col">Connector</th><th scope="col">Carries</th><th scope="col">{owned ? 'State' : 'Definition'}</th>
             </tr>
           </thead>
           <tbody>
@@ -119,8 +119,8 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
                     {e.type?.rates?.length ? <div>{ratesText(e.type.rates)}</div> : !(protocol && !carriesFrames({ protocol })) && <div className="muted">Rates not defined</div>}
                   </td>
                   <td>
-                    <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} style={{ maxWidth: 130 }} onChange={(ev) => wire(e, ev.target.value)}>
-                      <option value="">Not wired</option>
+                    <select aria-label={`Bus for ${e.name}`} value={e.bus} disabled={e.missing && !e.bus} style={{ maxWidth: 220 }} onChange={(ev) => wire(e, ev.target.value)}>
+                      <option value="">Unconnected</option>
                       {e.bus && !buses.some((b) => b.name === e.bus) && <option value={e.bus}>{e.bus} (does not exist)</option>}
                       {buses.map((b) => <option key={b.name} value={b.name} disabled={e.missing && b.name !== e.bus}>{b.name}{b.name !== e.bus && wiringFaults(project, e, b.name).length ? ' (not possible)' : ''}</option>)}
                     </select>
@@ -129,10 +129,12 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
                   <td>{conn ? <Go to="connectors" param={device.id}>{conn}</Go> : e.bus ? <span className="warn">Not set</span> : <span className="muted">None</span>}</td>
                   <td>{e.bus ? carries(project, device.id, e.bus) : <span className="muted">Nothing</span>}</td>
                   <td style={{ overflowWrap: 'break-word' }}>
+                    {owned && !e.bus && <div className="warn">Unconnected</div>}
+                    {owned && e.bus && !faults.length && <div className="ok">Connected</div>}
                     {faults.length > 0 && <div className="error">{faults.join(' ')}</div>}
                     {e.missing ? <div className="error">Not in the LRU type. Match it to another port or remove it.</div>
                       : !e.type && type ? <div className="warn">Not matched to a port of the LRU type.</div>
-                        : open.length ? <div className="warn">Not defined: {list(open)}</div> : !faults.length && <span className="ok">Confirmed</span>}
+                        : open.length ? <div className="warn">Not defined: {list(open)}</div> : !owned && !faults.length && <span className="ok">Confirmed</span>}
                     {!e.type && (
                       <div className="row" style={{ marginTop: 4 }}>
                         {type && free.length > 0 && (
@@ -154,7 +156,7 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
         </table>
       </div>
       {type ? <p className="secondary" style={{ fontSize: 13, marginTop: 10 }}>These are the ports of LRU type {type.name}. To add, rename or remove one: <button type="button" className="sig-link" onClick={() => onEdit(type.id)}>Edit the ports in type {type.name}</button>.</p>
-        : <div className="row" style={{ marginTop: 10 }}><button ref={add} type="button" className="btn" aria-expanded={asking?.what === 'add'} onClick={() => (asking?.what === 'add' ? leaving(done, 'port') : ask({ what: 'add' }))}>Add port</button></div>}
+        : <div className="row" style={{ marginTop: 10 }}><button ref={add} type="button" className="btn" aria-expanded={asking?.what === 'add'} onClick={() => (asking?.what === 'add' ? leaving(done, 'port') : ask({ what: 'add' }))}>Add port</button></div>}</Editing>
       {asking?.what === 'add' && !type && <AddPort device={device} onDone={done} />}
       {asked && asking?.what === 'rename' && <RenamePort key={asked.index} end={asked} onDone={done} />}
       {asked && asking?.what === 'remove' && <RemovePort key={asked.index} end={asked} onDone={done} />}
@@ -162,6 +164,5 @@ export function InterfacePanel({ device, port, target, onDefine, onEdit }: { dev
       {names}
       {refused && <p className="callout error" role="alert" style={{ marginTop: 10 }}>{refused}</p>}
     </Panel>
-    </Editing>
   );
 }

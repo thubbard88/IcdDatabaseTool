@@ -2,12 +2,12 @@
 
 An ICD can leave the workbench as an Excel workbook or as CSV files, be changed in a spreadsheet program, and come back. A workbook that never came from here can be read too, with its own sheets and headings.
 
-**Import and export**, a button on Baselines, Signals, Messages, LRUs and Buses, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, and on the first screen of an empty project.
+**Import and export**, a button on Baselines, Signals, Messages, Installed LRUs and Connections, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, on the first screen of an empty project, and under **Add a description** on Descriptions.
 
 Two rules hold throughout:
 
 - **Nothing is made up.** A cell that is missing or cannot be read is listed with its sheet, row and column. The value stays as the project has it, or stays open.
-- **Nothing happens before you apply it.** The import shows every row first: new, changed, in conflict, left out or without a change. Applying is all or nothing, and one Undo takes it back. Commits and baselines are not touched.
+- **Nothing happens before you apply it.** The import shows every row first: new, changed, in conflict, left out or without a change. Before you apply, it says once more which sheet and column is read as what, which rows are left out and why, and what is not taken over. Applying is all or nothing, and one Undo takes it back. Commits and baselines are not touched.
 
 Files to look at:
 
@@ -75,6 +75,8 @@ These wait for your decision. The same answer can be given to all of one kind.
 
 The layout of a frame is taken as a whole or not at all. If one of its fields overlaps another, goes past the end or names a signal that is not there, the layout stays as it was, and the fields are listed with the reason. The byte order and the way bits are numbered are never assumed: if the file does not say, they stay open.
 
+An LRU is made a receiver only of a message that is available to it: completely defined (every signal with its type, range, resolution and rate, and with its bits in a frame that has an ID; where the signal states no resolution or rate, the scale and the rate of its frame answer that), accepted by its interface, and reaching it over ports that are wired and fit. A row of Routing that would make any other is left out, and says why. A receiver that the project has already stays.
+
 An import does not move a transmission to another bus, and does not change the protocol of a bus that is there.
 
 ## Shared definitions and interfaces
@@ -91,7 +93,7 @@ Where a revision is asked for, write its ID, or its name and label, such as `Air
 
 **To make a new revision in a file**, add a row to Message definitions with the same Name, another Revision, and in **Based on** the one it comes from. If the file has no signals and frames for it, they are copied. No LRU sends it until Messages says so.
 
-**A working revision that the project has stays working**, also when the file says that it is released. Its content is taken like any other. To release is what a person does in the workbench: at the message definition on Messages, or under Interfaces on LRUs, with their name.
+**A working revision that the project has stays working**, also when the file says that it is released. Its content is taken like any other. To release is what a person does in the workbench: at the message definition on Messages, or under Interfaces, with their name.
 
 **A revision that the project does not have yet can come in as released**, if its content is the one that was released. The file has a checksum for it. The import says how many come in as released, and which. If the content was changed or there is no checksum, the revision comes in as working, and the import says so. A checksum finds changes. It does not prove who made the file, and the name under **Released by** is only what the file says.
 
@@ -212,7 +214,7 @@ One row is one bus. Every bus and point-to-point link, discrete and analog ones 
 
 ### Bus settings
 
-One row is one setting. What the Buses screen shows of each bus, one setting to a row.
+One row is one setting. What Connections shows of each bus, one setting to a row.
 
 | Column | | What it is | What to write |
 |---|---|---|---|
@@ -708,6 +710,7 @@ Version 2. One row is one path. Which transmission a receiver takes, and at whic
 - Places on the connectivity diagram, colours, and how a layout is drawn. A message definition that several LRUs send does come with its drawing and colours.
 - What generated requirement IDs call an LRU or a bus.
 - A layout from an earlier version that belongs to no frame.
+- What a unit needs by its own description (slowest rate, time-out, enough resolution), the ID that it is strapped to, and why the ports of released hardware were changed. A project that has them keeps them.
 - Which library package a record came from. A project that has it already keeps it.
 - Commits, releases, approvals, accepted warnings and who changed what.
 

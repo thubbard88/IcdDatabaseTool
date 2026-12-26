@@ -1,7 +1,10 @@
 import { allRevisions, revisionSum } from './edit';
+import { list } from '../routing';
 import { arrivesAt, permits, sentOn, wrongPortText } from './inputPorts';
-import type { DefinitionContent, InstalledPort, InstanceDesign, PublishedMessage } from './types';
-import { notPermitted, setHere } from './values';
+import { differsText } from '../expected/compare';
+import { lookupOf, verdictOn } from '../expected/source';
+import type { DefinitionContent, InstalledDevice, InstalledPort, InstanceDesign, InterfaceInput, PublishedMessage, Subscription } from './types';
+import { notAccepted, notPermitted, setHere } from './values';
 
 /**
  * The rules of section 5 of docs/design/redundancy.md. They judge what is stored, however it came there: a merge can put
@@ -22,16 +25,21 @@ export interface InstanceFinding {
   message?: string;
   realization?: string;
   frame?: string;
+  /** The input and what differs there, for a list of both values. */
+  wire?: string;
   /** Checks says it already, of the messages and roles that are read. */
   known?: true;
 }
-type More = Pick<InstanceFinding, 'evidence' | 'devices' | 'message' | 'realization' | 'frame' | 'known'>;
+type More = Pick<InstanceFinding, 'evidence' | 'devices' | 'message' | 'realization' | 'frame' | 'known' | 'wire'>;
 
 /** Why the signals of a definition are not final. */
 export const signalProblems = (d: InstanceDesign, r: DefinitionContent): string[] => r.signalIds.flatMap((id) => {
   const s = d.signals.find((x) => x.id === id);
   return !s ? [`${r.name} names the signal ${id}, which does not exist.`] : s.retiredBy ? [`${r.name} names the signal ${s.name}, which is retired.`] : [];
 });
+
+/** Under another ID, label or SDI a message never gets there. */
+export const LOST: ReadonlySet<string> = new Set(['frame', 'address', 'sdi']);
 
 /** Of two with one ID the first counts, as with find. */
 const byId = <T extends { id: string }>(xs: T[]) => new Map([...xs].reverse().map((x) => [x.id, x]));
@@ -114,6 +122,27 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     }
   }
 
+  const look = lookupOf(d);
+  // One cause is one finding, however many read the message.
+  const astray = new Map<string, { s: Subscription; input: InterfaceInput; m: PublishedMessage; lost: boolean; words: string }[]>();
+  /** What a source sends, against what the input expects: by the revision it names, or field by field. */
+  function expected(s: Subscription, device: InstalledDevice, input: InterfaceInput, m: PublishedMessage, at: More): void {
+    const v = verdictOn(d, input, device, m.id, look);
+    const wrong = v.paths.filter((x) => !x.compared.equal);
+    const words = [...new Set(wrong.map((x) => differsText(x.compared)))].join(' ');
+    const more: More = { ...at, ...(wrong.length ? { wire: input.id, evidence: words } : {}) };
+    if (!v.accepted) return say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept ${labelOf(m)} ${notAccepted(d, input, m, { at: ` at ${input.name}`, ids: !words })}.${words ? ` ${words}` : ''}`, more);
+    const own = input.configurable?.includes('address') ? device.strapped?.find((x) => x.input === input.id)?.address : undefined;
+    // Under another ID it never gets there. Any other difference comes, and is read wrongly or late.
+    const lost = wrong.some((x) => x.compared.rows.some((y) => LOST.has(y.field) && !y.same));
+    if (words && own) say(lost ? 'Error' : 'Warning', 'input', s.id, `${s.id}/wire`, `${labelOf(m)} does not come as ${nameOf(s.device)} expects it at ${input.name}, which is strapped to ${own}. ${words}`, more);
+    else if (words) {
+      const about = `${m.id}/${wrong.map((x) => x.realization).join('+')}/wire`;
+      astray.set(about, [...(astray.get(about) ?? []), { s, input, m, lost, words }]);
+    }
+    if (v.paths.some((x) => x.open)) say('Information', 'input', s.id, `${s.id}/strap`, own ? `The message has several frames, so the ID that ${nameOf(s.device)} is strapped to for ${input.name} is not checked.` : `The ID that ${nameOf(s.device)} is strapped to for ${input.name} is not stated, so the ID of its source is not checked.`, at);
+  }
+
   const pairs = new Set<string>();
   for (const s of d.subscriptions) {
     const m = messages.get(s.messageId);
@@ -137,7 +166,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
           say('Error', 'input', s.id, `${s.id}/port`, wrongPortText({ reader: nameOf(s.device), source: labelOf(m), input: input.name, named: input.ports, takes, at: there.map(seen) }), { ...at, known: true });
         }
       }
-      if (input && !input.accepts.includes(m.definition)) say('Error', 'input', s.id, `${s.id}/revision`, `${nameOf(s.device)} does not accept this revision of ${labelOf(m)} at ${input.name}.`, at);
+      if (input) expected(s, device, input, m, at);
     }
     for (const b of s.bindings ?? []) {
       const r = transmissions.get(s.messageId)?.find((x) => x.id === b.realizationId);
@@ -146,6 +175,13 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
       if (r && port && !permits(input, port)) say('Error', 'input', s.id, `${s.id}/${b.realizationId}/${b.port}`, `The path chosen for ${nameOf(s.device)} brings ${labelOf(m)} to ${port.name}, and ${input!.name} takes it at ${input!.ports.join(' or ')} only. Choose another path, or wire ${input!.ports.join(' or ')} to ${d.buses.find((x) => x.id === r.bus)?.name ?? r.bus}.`, at);
       else if (!r || !port) say('Error', 'input', s.id, `${s.id}/${b.realizationId}/${b.port}`, `${s.id} names the path ${b.realizationId} to ${b.port}, which does not work.`, at);
     }
+  }
+
+  for (const [about, all] of astray) {
+    const [{ s, input, m, words }] = all;
+    const who = all.length === 1 ? `${nameOf(s.device)} expects it at ${input.name}` : `${list([...new Set(all.map((x) => nameOf(x.s.device)))])} expect it`;
+    const devices = [...new Set(all.map((x) => x.s.device))];
+    say(all.some((x) => x.lost) ? 'Error' : 'Warning', 'input', s.id, about, `${labelOf(m)} does not come as ${who}. ${words}`, { devices, message: m.id, wire: input.id, evidence: [words, ...devices].join(' ') });
   }
 
   // An LRU with an interface says which revisions it reads. Any other cannot, so somebody has to look.

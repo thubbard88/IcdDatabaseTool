@@ -2,7 +2,7 @@ import type { ScreenId } from './checks';
 import type { Project, Signal } from '../model/types';
 import { plural } from './routing';
 import { GROUPS } from './screens';
-import { signalTrace, byWords } from './signalCatalogue';
+import { signalTrace, onWords } from './signalCatalogue';
 import { ownUnit } from './softwareUnit';
 import { outcomeText, outcomeTone } from './timing';
 
@@ -26,12 +26,12 @@ export const LAYERS: Layer[] = [
   {
     id: 'logical', name: 'Logical Layer', states: 'What must be true', question: 'What does the system need, whatever carries it?',
     text: 'Each signal, what it means, its range, how often it is needed and how late it may be, and which LRU provides it to which. No bus, bit or software appears here.',
-    screens: inGroup('define'),
+    screens: inGroup('catalogue'),
   },
   {
     id: 'physical', name: 'Physical Layer', states: 'What is true', question: 'What do the wires and frames actually do?',
     text: 'The buses, connectors and pins, the frame that carries each signal, its bits and scale, and the rate it is really sent at. It does not say whether that is good enough. The Logical Layer decides that.',
-    screens: inGroup('hardware'),
+    screens: inGroup('aircraft'),
   },
   {
     id: 'requirements', name: 'Requirements', states: 'What the software team thinks is needed', question: 'What did the team understand it has to build?',
@@ -57,10 +57,10 @@ export const GAPS: { between: string; means: string; look: ScreenId[] }[] = [
 /** The words for LRUs of one kind, and when each is wanted. */
 export const SHARED: { name: string; is: string; when: string }[] = [
   { name: 'Message definition', is: 'What a message is: its name, its signals, and how they are laid out in a frame. It is written once, however many LRUs send it.', when: 'Always. Every message has one. Change it to change the message for everyone who sends it.' },
-  { name: 'Interface', is: 'What a kind of LRU sends and needs, and through which ports. It also says what each LRU may set for itself, such as its CAN ID.', when: 'When you install the same LRU more than once, or expect to. A single LRU does not need one.' },
-  { name: 'Installation', is: 'One LRU in the aircraft, such as ADC-L. It has its own wiring, and sends its own copy of each message. It uses one revision of an interface.', when: 'For each unit that is fitted. Its wiring, its CAN ID and who listens to it are set here.' },
+  { name: 'LRU description', is: 'What the specification of an LRU says: its part and ports, what it sends and needs, and what each LRU may set for itself, such as its CAN ID.', when: 'For each kind of LRU, as step 1. LRUs installed from one description share it.' },
+  { name: 'Installed LRU', is: 'One LRU in the aircraft, such as ADC-L. It has its own wiring, and sends its own copy of each message. It uses one revision of a description.', when: 'For each unit that is fitted. Its wiring, its CAN ID and who listens to it are set here.' },
   { name: 'Source', is: 'The LRU that a receiver takes one input from. FCC-2 takes Air data 1 from ADC-L and Air data 2 from ADC-C.', when: 'For each input. If one source is lost, that input is lost. The workbench never counts another source in its place.' },
-  { name: 'Subscription', is: 'One LRU reading one message from one source. The LRU that reads is a receiver of the message.', when: 'It is what Routing records for each receiver. An LRU that reads a message from two sources has two.' },
+  { name: 'Subscription', is: 'One LRU reading one message from one source. The LRU that reads is a receiver of the message.', when: 'It is made on Receives, on the receiving LRU, and Routing shows it. An LRU that reads a message from two sources has two.' },
 ];
 
 export const AROUND: { name: string; text: string; screen: ScreenId }[] = [
@@ -98,7 +98,7 @@ export function linesFor(p: Project, signalId: string): Record<Layer['id'], Laye
   ].filter((x): x is string => !!x);
   const real = trace.implementations.filter((i) => !i.realization.example);
   const uses = trace.byPath;
-  const at = (u: (typeof uses)[number]) => `${u.device}${u.path ? ` by ${byWords(u.path)}` : ''}`;
+  const at = (u: (typeof uses)[number]) => `${u.device}${u.path ? ` ${onWords(u.path)}` : ''}`;
   const required = uses.filter((u) => u.mapping?.requirement);
   const named = uses.filter((u) => u.mapping?.variable);
   return {

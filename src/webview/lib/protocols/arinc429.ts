@@ -29,7 +29,7 @@ function labelOf(f: Frame): FrameId {
   const is = (label: string): FrameId => ({ name: label, text: `0${label}` });
   const label = parseLabel(named);
   if (!id) return label ? is(label) : { doubt: notLabel(named!) };
-  const ask = 'Type the right label, in octal, in ID on the bus.';
+  const ask = 'Type the right label, in octal, in Frame ID.';
   const called = named ? `This frame is called ${label ? `label ${label}` : named}, but its ID` : 'The ID of this frame';
   const n = parseAddress(id);
   // A single digit up to 7 is the same number in octal and decimal.
@@ -48,7 +48,9 @@ function relabel(f: Frame, text: string): Partial<Frame> {
   const change: Partial<Frame> = { label, address: label && `0${label}` };
   const old = f.label?.trim();
   if (label && old) {
-    if (f.code?.name === `Label_${old}`) change.code = { ...f.code, name: `Label_${label}` };
+    // The name of one LRU has its end after it: Label_206_ADC_L.
+    const end = f.code?.name?.startsWith(`Label_${old}`) ? f.code.name.slice(`Label_${old}`.length) : undefined;
+    if (end === '' || end?.startsWith('_')) change.code = { ...f.code!, name: `Label_${label}${end}` };
     if (f.layout) change.layout = { ...f.layout, fields: f.layout.fields.map((x) => (x.tag === 'LBL' && x.detail?.endsWith(`octal ${old}`) ? { ...x, detail: x.detail.slice(0, -old.length) + label } : x)) };
   }
   return change;
@@ -162,8 +164,8 @@ export const arinc429: CompleteEntry = {
       ];
     },
     parts: [
-      { name: 'Label', start: 0, len: 8, id: true }, { name: 'Source / destination (SDI)', start: 8, len: 2 }, { name: 'Data', ...A429_DATA, len: A429_DATA.bits, data: true },
-      { name: 'Sign / status matrix (SSM)', start: 29, len: 2 }, { name: 'Parity', start: 31, len: 1 },
+      { name: 'Label', start: 0, len: 8, id: true }, { name: 'Source / destination (SDI)', start: 8, len: 2, stated: 'sdi' }, { name: 'Data', ...A429_DATA, len: A429_DATA.bits, data: true },
+      { name: 'Sign / status matrix (SSM)', start: 29, len: 2, stated: 'ssm' }, { name: 'Parity', start: 31, len: 1 },
     ],
   },
   packing: { style: 'words', capacityBits: A429_DATA.bits },

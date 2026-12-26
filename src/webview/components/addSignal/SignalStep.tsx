@@ -3,7 +3,7 @@ import { lookalikes, signalNotes, signalOf, valueCount, type EnumRow, type Probl
 import type { Draft } from '../../lib/addSignalFrames';
 import { rangeText } from '../../lib/fieldDetails';
 import { nextRow } from '../../lib/newSignal';
-import { MAX_RATE_HELP } from '../../lib/hints';
+import { DELAY_HELP, MAX_RATE_HELP } from '../../lib/hints';
 import { signalById } from '../../lib/routing';
 import { perSecond } from '../../lib/sampling';
 import type { Project, Signal } from '../../model/types';
@@ -93,8 +93,8 @@ export function SignalStep({ base, draft, edit, problems }: StepProps) {
             <Panel title="Timing and validity">
               <ChipGroup label="Update mode" options={[{ value: 'periodic', label: 'Periodic' }, { value: 'change', label: 'On change' }]} value={f.update} onChange={(update) => set({ update })} />
               <div className="as-form as-gap">
-                {f.update === 'periodic' ? text('rateHz', 'Minimum update rate, Hz', { numeric: true }) : <p className="muted" style={{ fontSize: 13 }}>Sent when it changes. No periodic rate is stored.</p>}
-                {text('latencyMs', 'Specified delay, ms, optional', { numeric: true, hint: 'Longest time from a new value in the publishing LRU until its message is in its output buffer' })}
+                {f.update === 'periodic' ? text('rateHz', 'Required rate, Hz', { numeric: true }) : <p className="muted" style={{ fontSize: 13 }}>Sent when it changes. No periodic rate is stored.</p>}
+                {text('latencyMs', 'Specified delay, ms, optional', { numeric: true, hint: DELAY_HELP })}
                 {text('endToEndMs', 'End-to-end limit, ms, optional', { numeric: true, hint: 'From a new value at the publisher to its use at a receiver, the bus and the receiver included' })}
                 {text('staleMs', 'Stale after, ms, optional', { numeric: true })}
                 {text('valueOnLoss', 'Value on loss, optional', { hint: 'For example: mark invalid' })}

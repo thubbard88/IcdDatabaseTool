@@ -88,7 +88,7 @@ describe('the page of a definition on Messages', () => {
     expect(screen.getByText(/^From here down: the message as ADC-L sends it/).textContent).toContain('those of AirData_Status 1.2, so a change of them is for ADC-L and ADC-C.');
     press('Edit message for all 2 LRUs');
     expect(screen.getByRole('form', { name: 'Edit AirData_Status 1.2 for all 2 LRUs' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Set ID or rate for ADC-C only' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Set ID or rate on ADC-C' })).toBeTruthy();
     // The only one on a working revision.
     go('messages', one.id);
     expect(bar()).toEqual(['Edit message for ADC-R', 'Change signals for ADC-R', 'Delete message of ADC-R']);
@@ -126,12 +126,12 @@ describe('an edit made below the page', () => {
     open(projectOf(s.d));
     go('messages', s.messages[0]);
     const before = store.project;
-    const box = screen.getByLabelText(/^ID on the bus of/) as HTMLInputElement;
+    const box = screen.getByLabelText(/^Frame ID of/) as HTMLInputElement;
     const old = box.value;
     fireEvent.change(box, { target: { value: '0x199' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(store.project).toBe(before);
-    press('Do not change', screen.getByRole('dialog'));
+    press('Back', screen.getByRole('dialog'));
     expect(box.value).toBe(old);
     fireEvent.change(box, { target: { value: '0x199' } });
     fireEvent.keyDown(box, { key: 'Enter' });
@@ -162,7 +162,7 @@ describe('an edit made below the page', () => {
     press('Change signals for all 3 LRUs');
     press('Add Extra_Signal');
     expect(screen.queryByText(/^Added Extra_Signal/)).toBeNull();
-    press('Do not change', screen.getByRole('dialog'));
+    press('Back', screen.getByRole('dialog'));
     expect(screen.queryByText(/^Added Extra_Signal/)).toBeNull();
     press('Add Extra_Signal');
     press('Change all 3', screen.getByRole('dialog'));
@@ -173,7 +173,7 @@ describe('an edit made below the page', () => {
     const s = threeAdcs();
     open(projectOf(s.d));
     go('messages', s.messages[0]);
-    const box = screen.getByLabelText(/^ID on the bus of/) as HTMLInputElement;
+    const box = screen.getByLabelText(/^Frame ID of/) as HTMLInputElement;
     const old = box.value;
     fireEvent.change(box, { target: { value: '0x199' } });
     fireEvent.blur(box);
@@ -242,7 +242,7 @@ describe('moving an LRU without an interface', () => {
     go('messages', undefined, { definition: d.definitions[0].id });
     press('Move to another revision');
     const review = within(screen.getByRole('region', { name: 'Move to another revision of AirData_Status' }));
-    expect(review.getAllByRole('region').map((x) => x.getAttribute('aria-label'))).toEqual(['ADC-L', 'ADC-C and ADC-R', 'ICD-MSG-9009']);
+    expect(review.getAllByRole('region').map((x) => x.getAttribute('aria-label'))).toEqual(['Installed LRUs touched', 'ADC-L', 'ADC-C and ADC-R', 'ICD-MSG-9009']);
     for (const name of ['ADC-L', 'ICD-MSG-9009']) expect(within(review.getByRole('region', { name })).getByRole('combobox').textContent).toContain('Slow');
     expect(within(review.getByRole('region', { name: 'ADC-C and ADC-R' })).queryByRole('combobox')).toBeNull();
   });

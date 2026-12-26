@@ -64,11 +64,11 @@ export function IdentityPanel({ device }: { device: Device }) {
   );
 }
 
-export function PowerPanel({ device }: { device: Device }) {
+export function PowerPanel({ device, note }: { device: Device; note?: ReactNode }) {
   const { update } = useProject();
   return (
     <Editing>
-    <Panel title="Power">
+    <Panel title="Power" note={note}>
       <div className="stack">
         {POWER_FIELDS.map(([field, label, hint]) => (
           <Text key={field} label={label} hint={hint} value={device.power?.[field]} onChange={(text) => update((p) => setDevicePower(p, device.id, field, text))} />

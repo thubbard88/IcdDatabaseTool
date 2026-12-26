@@ -17,7 +17,7 @@ const labels = (x: unknown, path: string): [string, string][] => (typeof x === '
 const ON_NO_FORM = [
   'Folded in the project tree', 'Date', 'Units in a row', 'Heavier line every', 'Highest unit on the left', 'Heading on the left', 'Heading on the right', 'Note on the scale', 'In code', 'Kept from another version', 'Output of the interface',
   'Ending of names in code', 'Publishers to settle', 'Layout set aside', 'Shared frame', 'Name in requirement IDs', 'Place on the diagram', 'Across', 'Down', 'Drawn as', 'Colour of the area', 'How requirement IDs are made', 'Numbered by order until', 'Names in requirement IDs',
-  'Message on a bus', 'IDs in libraries', 'Came from', 'ID in the library', 'Label there', 'Source document', 'Hash of the package',
+  'Steps that are enough for it', 'Strapped IDs', 'Message on a bus', 'IDs in libraries', 'Came from', 'ID in the library', 'Label there', 'Source document', 'Hash of the package',
 ];
 
 it('calls a field what the form calls it that it is edited in, or the sheet where there is no form', () => {
@@ -37,8 +37,8 @@ it('has the same words for the values of the signal form', () => {
 });
 
 it('has the unit in the label where a form has one, and with the value on Changes', () => {
-  expect(labelWithUnit('signals', 'rateHz')).toBe('Update rate (Hz)');
-  expect(labelled(['signals', 'ICD-SIG-0611', 'rateHz'])).toEqual({ label: 'Update rate', word: { label: 'Update rate', unit: 'Hz' } });
+  expect(labelWithUnit('signals', 'rateHz')).toBe('Required rate (Hz)');
+  expect(labelled(['signals', 'ICD-SIG-0611', 'rateHz'])).toEqual({ label: 'Required rate', word: { label: 'Required rate', unit: 'Hz' } });
   expect(textOf(labelled(['signals', 'X', 'rateHz']).word, 100)).toBe('100 Hz');
   expect(textOf(labelled(['buses', 'X', 'loadLimitPct']).word, 50)).toBe('50%');
 });

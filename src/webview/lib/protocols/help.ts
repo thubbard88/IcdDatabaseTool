@@ -27,6 +27,6 @@ export const identifierHelp: SettingHelp = {
   changes: 'Load and timing, because 29-bit frames are longer. It also sets the largest frame ID allowed. A frame with a larger one is an error, and is left out of generated code.',
 };
 
-export const samplePointHelp = recorded('How far into each bit a controller reads the wire. It has to suit the cable length and the controllers. It is not how often an LRU samples its inputs, which is set on the LRUs screen.');
+export const samplePointHelp = recorded('How far into each bit a controller reads the wire. It has to suit the cable length and the controllers. It is not how often an LRU samples its inputs, which is set on the page of the LRU.');
 export const terminationHelp = recorded('The resistors that stop reflections at the ends of the cable.');
 export const duplexHelp = recorded('Whether both ends can send at the same time.', 'Nothing. It is only recorded. The load adds up the messages in both directions, even when this says full.');

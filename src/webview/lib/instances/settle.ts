@@ -1,5 +1,6 @@
 import type { DefinitionRevision, InstalledDevice, InstanceDesign, NewId, Note, PublishedMessage, Subscription, Transmission } from './types';
-import { definitionRevision, deviceName, inputsOf, interfaceRevision, messageLabel, messageOf, notPermitted, setHere } from './values';
+import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision, messageLabel, messageOf, notPermitted, setHere } from './values';
+import { acceptsMessage } from '../expected/source';
 
 /** What follows for an installation when what it shares has changed. These change the design they are given: only edits call them. */
 
@@ -75,7 +76,7 @@ export function noteReaders(d: InstanceDesign, subscriptions: Subscription[], no
   for (const s of subscriptions) {
     const m = messageOf(d, s.messageId);
     const input = inputsOf(d, s.device).find((i) => i.id === s.input);
-    if (!m || !input || input.accepts.includes(m.definition)) continue;
+    if (!m || !input || acceptsMessage(d, input, deviceOf(d, s.device), m.id)) continue;
     const r = definitionRevision(d, m.definition);
     notes.push({ kind: 'source not accepted', device: s.device, record: s.id, text: `${deviceName(d, s.device)} does not accept ${r?.name ?? m.definition} ${r?.label ?? ''} at ${input.name}.` });
   }

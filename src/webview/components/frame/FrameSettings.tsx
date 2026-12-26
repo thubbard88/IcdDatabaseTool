@@ -46,7 +46,7 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
       <label className="field">
         <span>{label}</span>
         <input
-          type="text" autoComplete="off" value={draft[key]} placeholder={placeholder} aria-invalid={!!problems[key]} aria-describedby={`${uid}${key}`}
+          type="text" autoComplete="off" data-box={`${key}:${f.id}`} value={draft[key]} placeholder={placeholder} aria-invalid={!!problems[key]} aria-describedby={`${uid}${key}`}
           onChange={(e) => { setTyped({ ...typed, [key]: e.target.value }); setApplied(undefined); }}
         />
       </label>
@@ -84,7 +84,7 @@ export function FrameSettings({ realization: r, frame: f }: { realization: Reali
           {f.priority !== undefined && <> Priority {f.priority} is recorded on this frame and nothing uses it. <button type="button" className="msg-btn" onClick={() => update((p) => setFrame(p, f.id, 'undecided', { priority: undefined }))}>Clear it</button></>}
         </p>
       )}
-      {unread.length > 0 && <p className="warn">The largest payload on {bus.name} is not known, because {list(unread)} cannot be read, so the size is not checked against it. Correct it on <Go to="buses" param={bus.name}>Buses</Go>.</p>}
+      {unread.length > 0 && <p className="warn">The largest payload on {bus.name} is not known, because {list(unread)} cannot be read, so the size is not checked against it. Correct it on <Go to="buses" param={bus.name}>Connections</Go>.</p>}
       {changed && edit.layout && <p className="secondary">The layout goes from {edit.layout.from} to {edit.layout.to} bits. No field moves.</p>}
       {effect && <Effect effect={effect} frameId={f.id} bus={r.bus} />}
       {changed && r.example && <p className="secondary">This is only an example, so it is left out of load and timing.</p>}

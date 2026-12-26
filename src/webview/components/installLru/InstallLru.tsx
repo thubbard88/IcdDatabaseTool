@@ -5,6 +5,7 @@ import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
+import type { Project } from '../../model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { KeyValue, Panel } from '../ui';
 import { LrusStep } from './LrusStep';
@@ -20,6 +21,8 @@ export interface StepProps {
   editLru: (id: string, change: (x: LruForm) => LruForm) => void;
   /** Problems to show: none until someone tried to go on. */
   problems: Problem[];
+  /** The project without what the draft has staged. */
+  base: Project;
 }
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
@@ -48,7 +51,7 @@ function Workflow() {
       apply={(live) => applyInstall(live === seen, base, draft, accepted)} made={() => ({ id: '', edits: [] })}
     >
       {(shown, go) => {
-        const props = { at, draft, edit: installGuide.edit, editLru, problems: shown };
+        const props = { base, at, draft, edit: installGuide.edit, editLru, problems: shown };
         switch (step) {
           case 1: return <LrusStep {...props} />;
           case 2: return <WiresStep {...props} />;

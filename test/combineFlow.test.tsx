@@ -166,11 +166,11 @@ describe('the way back for one LRU', () => {
   let shown: ReturnType<typeof useLocalView>;
   const Local = ({ device, d }: { device: string; d: typeof start }) => { shown = useLocalView(d); return <WayBack view={shown} device={device} />; };
 
-  it('takes the interface off and separates a message, and changes nothing that is sent', () => {
+  it('takes the description off and separates a message, and changes nothing that is sent', () => {
     const d = done(combine(x)(start, giver()));
     render(<Local device={ADC2} d={d} />);
     expect(screen.queryByRole('button', { name: /Separate/ })).toBeNull();
-    press('Take the interface off ADC-2');
+    press('Take the description off ADC-2');
     press('Separate AirData_Status');
     expect(screen.getByRole('status').textContent).toContain('has a definition of its own');
     expect(document.activeElement).toBe(screen.getByRole('status'));

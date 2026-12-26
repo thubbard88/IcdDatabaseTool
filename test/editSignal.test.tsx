@@ -141,7 +141,7 @@ describe('editing in place', () => {
     const p = { ...base, signals: [...base.signals, { id: NEW, name: '[Probe Heat]', type: 'float' as const }] };
     open(p, NEW);
     press('Edit definition');
-    const values: [string, string][] = [['Name', 'Probe Temp'], ['Unit', '°C'], ['Minimum', '-55'], ['Maximum', '300'], ['Resolution', '0.5'], ['Update rate (Hz)', '10'], ['Specified delay (ms)', '80'], ['End-to-end limit (ms)', '120'], ['Bandwidth (Hz)', '2'], ['Fastest change (°C/s)', '1.5'], ['Description', 'Heater temperature.']];
+    const values: [string, string][] = [['Name', 'Probe Temp'], ['Unit', '°C'], ['Minimum', '-55'], ['Maximum', '300'], ['Resolution', '0.5'], ['Required rate (Hz)', '10'], ['Specified delay (ms)', '80'], ['End-to-end limit (ms)', '120'], ['Bandwidth (Hz)', '2'], ['Fastest change (°C/s)', '1.5'], ['Description', 'Heater temperature.']];
     values.forEach(([l, v]) => type(l, v));
     press('Apply');
     const want = { id: NEW, name: '[Probe Temp]', type: 'float', unit: '°C', range: '−55 to 300', min: -55, max: 300, resolution: '0.5', rateHz: 10, latencyMs: 80, endToEndMs: 120, bandwidthHz: 2, maxRate: 1.5, description: 'Heater temperature.' };
@@ -186,7 +186,7 @@ describe('replacing', () => {
     const x = replacementOf(p, CAS, form(p, CAS, { unit: 'm/s', max: '5000', rateHz: '100' }))!;
     expect(x.id).toBe(NEW);
     expect(x.spec).toEqual([
-      { label: 'Unit', before: 'kt', after: 'm/s' }, { label: 'Functional range', before: '0 to 512', after: '0 to 5000' }, { label: 'Update rate (Hz)', before: '50', after: '100' },
+      { label: 'Unit', before: 'kt', after: 'm/s' }, { label: 'Required range', before: '0 to 512', after: '0 to 5000' }, { label: 'Required rate (Hz)', before: '50', after: '100' },
     ]);
     const follows = x.follows.join('\n');
     for (const part of ['Message AirData_Status', 'ICD-PHY-0301-F1', 'ICD-PHY-0302-F1', 'EXAMPLE-ETH-F1, example', 'FCC-A: adc_in.cas_kt']) expect(follows).toContain(part);

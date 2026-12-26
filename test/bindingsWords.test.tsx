@@ -21,7 +21,7 @@ const page = () => render(<ProjectProvider initial={named(withIntegration(stored
 describe('the page of signal bindings', () => {
   it('has a short introduction, whole on the first visit and folded to one sentence after that', () => {
     page();
-    const rest = () => screen.getByText(/come from Routing/);
+    const rest = () => screen.getByText(/follow from the subscriptions/);
     expect(rest().hidden).toBe(false);
     cleanup();
     endVisit();

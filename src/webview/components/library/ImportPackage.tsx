@@ -12,9 +12,11 @@ import { Findings } from '../instances/Findings';
 import { useReviewBox } from '../instances/ReviewParts';
 import { Problems } from '../instances/Revisions';
 import { AffectedBy } from './AffectedBy';
+import { PackageScope } from './PackageScope';
 import '../guided/guided.css';
 import '../instances/installation.css';
 import '../narrowRows.css';
+import { Editing } from '../readOnly/Editing';
 
 const WORD: Record<RowState, string> = { new: 'New', same: 'No change', used: 'Already here', conflict: 'In conflict', missing: 'Missing', incompatible: 'Does not fit' };
 const TONE: Record<RowState, string> = { new: 'ok', same: 'muted', used: 'secondary', conflict: 'error', missing: 'error', incompatible: 'error' };
@@ -56,7 +58,7 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
   return (
     <section ref={box} tabIndex={-1} className="callout stack" aria-label="Import a library package" onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
       <h3>Import a library package</h3>
-      <p>An interface from another project or a supplier, with its messages, signals and LRU types. Nothing changes until you press Import.</p>
+      <p>An interface from another project or a supplier, with its messages, signals and LRU types. It needs no bus and no installed LRU, and makes neither. Nothing changes until you press Import.</p>
       <div className="row">
         <button type="button" className="btn" onClick={() => input.current?.click()}>{file ? 'Choose another file' : 'Choose a file'}</button>
         <span style={{ overflowWrap: 'anywhere' }}>{file ? file.name : `A file that ends in ${EXTENSION}`}</span>
@@ -66,6 +68,7 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
       {pack && trial && (
         <>
           <p><strong>{name}</strong> from {pack.package.supplier || 'a supplier without a name'}{pack.package.source && `, ${pack.package.source}`}. </p>
+          <PackageScope pack={pack} />
           <p className="muted">The hash of the file fits its content (<span className="mono">{pack.hash.slice(0, 12)}</span>), so it is not damaged. That does not show who made it: the name of the supplier is what the file says. Take files only from where you trust.</p>
           <p role="status">{ORDER.flatMap((s) => { const n = trial.rows.filter((r) => r.state === s).length; return n ? [`${WORD[s]}: ${n}`] : []; }).join(' · ')}</p>
           <Rows rows={trial.rows} />
@@ -81,7 +84,7 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
       )}
       <Problems title="Nothing was imported" problems={failed} />
       <div className="as-bar">
-        <button type="button" className="btn primary" disabled={!trial || trial.problems.length > 0 || !added || outcome.state === 'pending'} onClick={apply}>Import</button>
+        <Editing><button type="button" className="btn primary" disabled={!trial || trial.problems.length > 0 || !added || outcome.state === 'pending'} onClick={apply}>Import</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         {trial && trial.problems.length > 0 && <span className="error">{plural(trial.rows.filter((r) => STOPS.includes(r.state)).length, 'point')} to settle first</span>}
         {trial && !trial.problems.length && !added && <span className="muted">The project has all of it already.</span>}

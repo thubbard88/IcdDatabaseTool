@@ -74,20 +74,20 @@ describe('from start to end', () => {
     open(hardware(), ['messages', 'ICD-MSG-0143']);
     press('Add message');
     expect(title()).toBe('Name the message and choose its signals');
-    press('Cancel draft');
+    press('Discard draft');
     expect(parseHash(window.location.hash)).toMatchObject({ screen: 'messages', param: 'ICD-MSG-0143' });
     act(() => navigate('routing', 'ICD-MSG-0142', { publisher: 'ADC-1' }));
     press('Add message from ADC-1');
     expect(messageGuide.current()!.draft.publisher).toBe('ADC-1');
-    press('Cancel draft');
+    press('Discard draft');
     expect(parseHash(window.location.hash).screen).toBe('routing');
   });
   it('leaves the project as it is when it is given up, and asks first', () => {
     const p = hardware();
     fromBus(p);
     toReview();
-    press('Cancel draft');
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard the draft' }));
+    press('Discard draft');
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard draft' }));
     expect(now.project).toBe(p);
     expect(now.edits).toBe(0);
     expect(parseHash(window.location.hash)).toMatchObject({ screen: 'buses', param: 'CAN-B' });
@@ -150,10 +150,11 @@ describe('what is missing', () => {
     press('Continue to review');
     const row = within(screen.getByRole('table', { name: 'What arrives' })).getByRole('row', { name: /FCC-B/ });
     expect(row.textContent).toMatch(/No route0 of 2.*Failed/);
-    expect((screen.getByRole('button', { name: 'Apply to working copy' }) as HTMLButtonElement).disabled).toBe(true);
-    acceptErrors();
+    // It is not made a receiver, and the review says so, so there is no error to accept (#311).
+    expect(screen.getByText(/FCC-B cannot be a receiver of/)).toBeTruthy();
     press('Apply to working copy');
-    expect(screen.getByText('Mapping incomplete, 2 of 4 deliveries carried')).toBeTruthy();
+    // What is mapped is what has a receiver.
+    expect(screen.getByText(/deliveries carried/).textContent).toBe('Mapping complete, 2 of 2 deliveries carried');
   });
   it('can wire the port inside the draft', () => {
     fromBus(cut());
@@ -191,7 +192,7 @@ describe('what is missing', () => {
     type('Name', 'Probe Heater On');
     press('Boolean');
     type('False means', 'Off'); type('True means', 'On');
-    type(/update rate/i, '20');
+    type(/required rate/i, '20');
     press('Continue to review');
     expect(title()).toBe('Review the definition');
     acceptErrors();
@@ -212,7 +213,7 @@ describe('what is missing', () => {
     fromBus(hardware());
     content([/Mach/]);
     press('Define a new signal');
-    press('Cancel draft');
+    press('Discard draft');
     expect(title()).toBe('Name the message and choose its signals');
     expect(messageGuide.current()!.draft.signals).toHaveLength(1);
   });

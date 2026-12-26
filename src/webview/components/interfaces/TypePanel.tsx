@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { deleteType, fillFromWiring, installType, nextTypeId, routeChanges, saveType, typeImpact } from '../../lib/interfaces';
+import { fillFromWiring, installType, nextHardware, releasedPorts, routeChanges, saveType, typeImpact, withReason } from '../../lib/interfaces';
 import { deviceById, list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { DeviceType } from '../../model/types';
 import { Go } from '../../lib/router';
-import { leaving } from '../../lib/openEdits';
 import { Panel } from '../ui';
 import { PortTable, readType, rowOf } from './PortTable';
 import { RouteChanges } from './RouteChanges';
@@ -20,57 +19,17 @@ export interface TypeDraft {
   note?: string;
 }
 
-/** Installations named in a row. */
-const NAMED = 8;
+/** How many LRUs are named before the rest are counted. */
+const NAMED = 4;
 
-export function TypePanel({ draft, onDraft: put }: { draft: TypeDraft | undefined; onDraft: (d: TypeDraft | undefined) => void }) {
-  const { project, update } = useProject();
-  const types = project.deviceTypes ?? [];
-  /** Another draft takes the place of the one that is open. */
-  const onDraft = (d: TypeDraft) => { if (d.type.id !== draft?.type.id) leaving(() => put(d), 'type'); };
-  const copy = (t: DeviceType) => onDraft({ type: { ...t, id: nextTypeId(project), revision: '' }, note: `A copy of ${t.name}. Give it its own revision. No LRU uses it until you choose it for one.` });
-  return (
-    <Panel title="LRU types" note="Hardware, defined once and installed as often as needed" actions={<Editing><button type="button" className="btn" onClick={() => onDraft({ type: { id: nextTypeId(project), name: '', ports: [] } })}>New LRU type</button></Editing>}>
-      <p className="secondary" style={{ fontSize: 13, marginBottom: 12, maxWidth: 760 }}>An LRU type describes a kind of hardware and what its ports can do, once for every LRU of that type: it is not a connection between LRUs.</p>
-      {types.length === 0 && !draft && <p className="muted" style={{ fontSize: 13 }}>No types yet. Define one from an LRU’s ports, or start a new one.</p>}
-      {types.length > 0 && (
-        <div className="scroll-x">
-          <table className="t" aria-label="LRU types" style={{ minWidth: 640 }}>
-            <thead><tr><th scope="col">Type</th><th scope="col">Part number</th><th scope="col">Revision</th><th scope="col">Ports</th><th scope="col">Installed as</th><th scope="col">Actions</th></tr></thead>
-            <tbody>
-              {types.map((t) => {
-                const used = project.devices.filter((d) => d.typeId === t.id).map((d) => d.id);
-                return (
-                  <tr key={t.id}>
-                    <th scope="row">{t.name}<div className="mono muted">{t.id}</div></th>
-                    <td>{t.partNumber || 'Not set'}</td><td>{t.revision || 'Not set'}</td><td>{t.ports.length}</td><td>{used.length > NAMED ? `${used.slice(0, NAMED).join(', ')} and ${used.length - NAMED} more` : list(used) || 'None'}</td>
-                    <td>
-                      <div className="row">
-                        <Editing><button type="button" className="btn" aria-label={`Edit ${t.name}`} onClick={() => onDraft({ type: t })}>Edit</button>
-                        <button type="button" className="btn" aria-label={`Copy ${t.name}`} onClick={() => copy(t)}>Copy</button>
-                        {!used.length && <button type="button" className="btn danger" aria-label={`Delete ${t.name}`} onClick={() => update((p) => deleteType(p, t.id))}>Delete</button>}</Editing>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {draft && <TypeEditor key={draft.type.id} draft={draft} onClose={() => put(undefined)} />}
-    </Panel>
-  );
-}
-
-/** The editor of one type, on the page of an LRU. The list of all types is on the Device catalogue. */
+/** The editor of one type, on the page of an LRU. All of them are listed under Descriptions. */
 export function OneTypePanel({ draft, onClose }: { draft: TypeDraft; onClose: () => void }) {
   const { project } = useProject();
   const before = project.deviceTypes?.find((t) => t.id === draft.type.id);
   const used = project.devices.filter((d) => d.typeId === draft.type.id).map((d) => d.id);
   const named = used.length > NAMED ? `${used.slice(0, NAMED).join(', ')} and ${used.length - NAMED} more` : list(used);
   return (
-    <Panel title={before ? `LRU type (hardware): ${before.name}` : 'New LRU type (hardware)'} actions={<Go to="devices" target={{ show: 'types' }} style={{ fontSize: 13 }}>All LRU types</Go>}>
+    <Panel title={before ? `LRU type (hardware): ${before.name}` : 'New LRU type (hardware)'} actions={<Go to="descriptions" style={{ fontSize: 13 }}>All LRU descriptions</Go>}>
       <p className="secondary" style={{ fontSize: 13 }}>
         {before ? `This describes the hardware, not one LRU. A change here reaches ${used.length ? `${plural(used.length, 'LRU')}: ${named}` : 'no LRU, as none is of this type'}.` : `This describes the hardware${draft.device ? ` of ${draft.device}. Other LRUs with the same hardware can use it later` : ''}.`}
       </p>
@@ -79,7 +38,7 @@ export function OneTypePanel({ draft, onClose }: { draft: TypeDraft; onClose: ()
   );
 }
 
-function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void }) {
+export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; onClose: () => void; /** Told the type that was applied, before the form closes. */ onApplied?: (id: string) => void }) {
   const { project, update } = useProject();
   const before = project.deviceTypes?.find((t) => t.id === draft.type.id);
   const [head, setHead] = useState(draft.type);
@@ -87,14 +46,20 @@ function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void 
   useUnapplied('type', before ? `Edit ${before.name}` : 'New LRU type', useChanged([head, rows]));
   const [reviewing, setReviewing] = useState(false);
   const [tried, setTried] = useState(false);
+  const [reason, setReason] = useState('');
   // The form opens below what was pressed, so take the focus, and with it the view, there.
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => form.current?.querySelector('input')?.focus(), []);
   const { type, problems } = readType(head, rows);
   const forDevice = draft.device ? deviceById(project, draft.device) : undefined;
 
-  const result = (p: typeof project) => (forDevice ? installType(saveType(p, type), forDevice.id, type.id) : saveType(p, type));
+  /** A part that no LRU has and none is being given: nothing is delivered differently, so there is nothing to preview. */
+  const fresh = !before && !forDevice;
+  const released = problems.length ? undefined : releasedPorts(project, type);
+  const kept = released ? withReason(type, released, reason) : type;
+  const result = (p: typeof project) => (forDevice ? installType(saveType(p, kept), forDevice.id, type.id) : saveType(p, kept));
   const impact = reviewing && !problems.length ? typeImpact(project, type) : undefined;
+  const asNew = () => { const made = nextHardware(project, type); update((p) => saveType(p, made)); onApplied?.(made.id); onClose(); };
   const fill = () => {
     if (problems.length) return setTried(true);
     setReviewing(false);
@@ -106,20 +71,32 @@ function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void 
   );
 
   return (
-    <Editing>
-    <form ref={form} className="callout" aria-label={before ? `Edit ${before.name}` : 'New LRU type'} style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); setTried(true); setReviewing(!problems.length); }}>
+    <form ref={form} className="callout" aria-label={before ? `Edit ${before.name}` : 'New LRU type'} style={{ marginTop: 14 }} onSubmit={(e) => {
+      e.preventDefault(); setTried(true);
+      if (!fresh) setReviewing(!problems.length);
+      else if (!problems.length) { update(result); onApplied?.(type.id); onClose(); }
+    }}>
       {draft.note && <p className="secondary" style={{ marginBottom: 10 }}>{draft.note}</p>}
-      <div className="row" style={{ alignItems: 'flex-end' }}>{field('Name', 'name')}{field('Manufacturer', 'manufacturer')}{field('Part number', 'partNumber')}{field('Revision', 'revision')}</div>
-      <PortTable rows={rows} onRows={(next) => { setReviewing(false); setRows(next); }} />
+      <Editing><div className="row" style={{ alignItems: 'flex-end' }}>{field('Name', 'name')}{field('Manufacturer', 'manufacturer')}{field('Part number', 'partNumber')}{field('Revision', 'revision')}</div>
+      <PortTable rows={rows} onRows={(next) => { setReviewing(false); setRows(next); }} /></Editing>
       {tried && problems.length > 0 && <div className="error" role="alert" style={{ marginTop: 8 }}>{problems.map((x) => <p key={x}>{x}</p>)}</div>}
       <div className="row" style={{ marginTop: 10 }}>
-        <button type="button" className="btn" onClick={() => { setReviewing(false); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); }}>Add port</button>
-        <button type="button" className="btn" onClick={fill}>Fill blanks from current wiring</button>
-        <button type="submit" className="btn primary">Preview changes</button>
+        <Editing><button type="button" className="btn" onClick={() => { setReviewing(false); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); }}>Add port</button>
+        {!fresh && <button type="button" className="btn" onClick={fill}>Fill blanks from current wiring</button>}
+        <button type="submit" className="btn primary">{fresh ? 'Apply' : 'Preview changes'}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
       {impact && (
         <div role="group" aria-label="Effect of the change" style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+          {released && (
+            <div className="callout warn stack">
+              <p><strong>{list(released.revisions)} {released.revisions.length === 1 ? 'is' : 'are'} released for this hardware.</strong> This changes {list(released.changes)}.</p>
+              <Editing><div className="row" style={{ alignItems: 'flex-end' }}>
+                <label className="field" style={{ flex: '1 1 260px' }}><span>Reason for the change</span><input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+                <button type="button" className="btn" onClick={asNew}>Make hardware revision {nextHardware(project, type).revision} instead</button>
+              </div></Editing>
+            </div>
+          )}
           {impact.removed.length > 0 && <p className="warn">Removes {list(impact.removed)}.</p>}
           {impact.changed.length > 0 && <p>Changes {list(impact.changed)}.</p>}
           {forDevice && <p>{forDevice.id} will be of this type.</p>}
@@ -128,12 +105,11 @@ function TypeEditor({ draft, onClose }: { draft: TypeDraft; onClose: () => void 
             {impact.installations.map((x) => <li key={x.device}><strong style={{ fontWeight: 600 }}>{x.device}</strong>: {x.notes.length ? x.notes.join(' ') : 'its wiring still fits.'}</li>)}
           </ul>
           <RouteChanges changes={forDevice ? routeChanges(project, result(project)) : impact.routes} />
-          <button type="button" className="btn primary" style={{ marginTop: 10 }} onClick={() => { update(result); onClose(); }}>
+          <Editing><button type="button" className="btn primary" style={{ marginTop: 10 }} disabled={!!released && !reason.trim()} onClick={() => { update(result); onApplied?.(type.id); onClose(); }}>
             {impact.installations.length ? `Apply to ${plural(impact.installations.length, 'LRU')}` : 'Apply'}
-          </button>
+          </button></Editing>
         </div>
       )}
     </form>
-    </Editing>
   );
 }

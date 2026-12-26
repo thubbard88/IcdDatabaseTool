@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { deviceConnections, sides, type Partner, type PortLine } from '../../lib/deviceConnections';
+import { onTopology } from '../../lib/lanes';
 import { Go } from '../../lib/router';
 import { busScreen, list, plural } from '../../lib/routing';
 import { shade } from '../../lib/shade';
@@ -27,7 +28,7 @@ export function Connections({ device }: { device: Device }) {
   return (
     <Panel
       title="Connections" note={partners.size ? `Exchanges messages or discretes with ${plural(partners.size, 'LRU')}` : 'Exchanges nothing with another LRU yet'}
-      actions={<Go to="topology" target={{ device: device.uid ?? device.id }} style={{ fontSize: 13 }}>Show on Topology</Go>}
+      actions={<Go to="topology" target={onTopology(project, device)} style={{ fontSize: 13 }}>Show on Topology</Go>}
     >
       {c.ports.length === 0 ? <p className="muted">{device.id} has no ports yet, so it is connected to nothing.</p> : (
         <div className="cx-room">
@@ -82,7 +83,7 @@ function PortBranch({ device, line }: { device: Device; line: PortLine }) {
       <div className="cx-tab"><Go to="devices" param={device.uid ?? device.id} target={{ port: end.name }} title={`The port ${end.name} in the table below`}>{end.name}</Go></div>
       <div className="cx-wire" aria-hidden="true" />
       <div className="cx-body">
-        <div className="cx-bus">{bus ? <><Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go> <span>{bus.kind}</span></> : end.bus || 'Not wired'}</div>
+        <div className="cx-bus">{bus ? <><Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go> <span>{bus.kind}</span></> : end.bus || 'Unconnected'}</div>
         {faults.length > 0 && <p className="cx-line error">Error: {faults.join(' ')}</p>}
         {partners.length > 0 && (
           <ul className={`cx-partners${all ? ' all' : ''}`} aria-label={`Exchanges with ${device.id} on ${end.bus}`} {...(all ? { tabIndex: 0 } : {})}>
@@ -91,8 +92,7 @@ function PortBranch({ device, line }: { device: Device; line: PortLine }) {
         )}
         {partners.length > SHOWN && <button type="button" className="btn" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${partners.length} LRUs on ${end.bus}`}</button>}
         {failing.length > 0 && <p className="cx-line error">Error, listed below: a message is not delivered between {device.id} and <Named items={failing} name={(x) => x} link={lru} />.</p>}
-        {silent.length > 0 && <p className="cx-line">Also on this bus, with no message to or from {device.id}: <Named items={silent} name={(x) => x} link={lru} />.</p>}
-        {bus && !partners.length && !failing.length && !silent.length && <p className="cx-line">No other LRU is on {bus.name}.</p>}
+        {bus && !partners.length && !failing.length && <p className="cx-line">{silent.length ? `No message to or from another LRU on ${bus.name}.` : `No other LRU is on ${bus.name}.`}</p>}
       </div>
     </li>
   );

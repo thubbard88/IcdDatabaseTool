@@ -99,7 +99,7 @@ describe('the drawing', () => {
   it('shows a port that is not wired, an error with its reason, and which redundant LRU is which', () => {
     const p = wired(redundantExample(), 'FCC-2', (d) => d.ports.map((x, i) => (i ? x : { ...x, bus: '' })));
     show(p, 'FCC-2');
-    expect(text()).toContain('CAN1Not wired');
+    expect(text()).toContain('CAN1Unconnected');
     expect(text()).toContain('ADC, channel C');
     const lost = within(screen.getByRole('group', { name: 'Not delivered' }));
     expect(lost.getByRole('heading').textContent).toBe('Not delivered: 1 message to 1 LRU');
@@ -127,7 +127,7 @@ describe('the page of an LRU', () => {
       const panels = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
       expect(panels.slice(0, 2)).toEqual(['Connections', `${id} · ports`]);
       expect(panels).not.toContain('LRU types');
-      expect(screen.getByRole('link', { name: 'All LRU types' }).getAttribute('href')).toBe('#/devices?show=types');
+      expect(screen.getByRole('link', { name: 'All LRU descriptions' }).getAttribute('href')).toBe('#/descriptions');
       unmount();
     }
   });
@@ -139,11 +139,5 @@ describe('the page of an LRU', () => {
     expect(screen.queryByRole('table', { name: 'LRU types' })).toBeNull();
     fireEvent.click(within(panel).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('heading', { name: /^LRU type/ })).toBeNull();
-  });
-  it('leads to the list of types on the catalogue, which says what they are', () => {
-    render(<ProjectProvider initial={redundantExample()}><Devices target={{ show: 'types' }} /></ProjectProvider>);
-    const panel = screen.getByRole('heading', { name: 'LRU types' }).closest('section')!;
-    expect(panel.textContent).toContain('it is not a connection between LRUs');
-    expect(within(panel).getByRole('table', { name: 'LRU types' })).toBeTruthy();
   });
 });

@@ -22,19 +22,17 @@ export function AcceptForm({ finding, onAccept, onCancel }: { finding: Finding; 
   useEffect(() => { form.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
   const ready = !!reason.trim() && !problem;
   return (
-    <Editing>
     <form
       ref={form}
       className="row" aria-label={`Accept ${finding.item}`} style={{ marginTop: 8 }}
       onSubmit={(e) => { e.preventDefault(); if (!ready) return; onAccept(reason, governed?.account ?? cleanName(you.name)); if (!governed) you.remember(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}
     >
-      <label className="field"><span>Reason</span><input type="text" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} aria-label={`Reason for accepting ${finding.item}`} /></label>
+      <Editing><label className="field"><span>Reason</span><input type="text" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} aria-label={`Reason for accepting ${finding.item}`} /></label>
       {governed ? <div className="governed-form"><p className="warn">{WITHDRAW_ENDS}</p><RecordedWith account={governed.account} /></div> : <NameField label="Accepted by" you={you} />}
-      <button type="submit" className="btn primary" disabled={!ready} style={{ alignSelf: 'flex-end' }}>Accept</button>
+      <button type="submit" className="btn primary" disabled={!ready} style={{ alignSelf: 'flex-end' }}>Accept</button></Editing>
       <button type="button" className="btn" onClick={onCancel} style={{ alignSelf: 'flex-end' }}>Cancel</button>
       {you.typed && problem && <span className="error" role="alert">{problem}</span>}
     </form>
-    </Editing>
   );
 }

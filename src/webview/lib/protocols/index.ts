@@ -75,7 +75,7 @@ export const busProtocols = (): string[] => all().filter((e) => e.defaults).map(
 /** What each rule tells, for the reason shown when an entry does not have it. */
 const TELLS: Record<keyof Rules, string> = {
   screen: 'where its buses are edited', carries: 'what it carries', defaults: 'what a new bus starts with', kind: 'how a bus is described', conflict: 'which settings contradict each other',
-  address: 'how frames are addressed', payload: 'how much a frame carries', wire: 'how long a frame takes', load: 'how load is counted', loadText: 'how load is described', delay: 'in which order frames are sent',
+  address: 'how frames are addressed', payload: 'how much a frame carries', framing: 'framing', wire: 'how long a frame takes', load: 'how load is counted', loadText: 'how load is described', delay: 'in which order frames are sent',
   assumption: 'what its figures assume', singleTransmitter: 'how many LRUs may transmit', packing: 'how signals are packed', drawing: 'how a frame is drawn', schedule: 'how its frames are listed', ports: 'which ports fit',
 };
 
@@ -197,6 +197,8 @@ export const addressCode = (bus: Pick<Bus, 'protocol'> | undefined, text: string
 // Payload
 
 export const payloadRule = (protocol: string): Answer<PayloadRule> => rule(protocol, 'payload');
+/** Whether the framing of a link is part of what describes its messages. */
+export const hasFraming = (protocol: string): boolean => valueOf(rule(protocol, 'framing')) === true;
 
 /** Settings of this bus that its payload limit rests on and that cannot be read. */
 export function limitUnread(bus: BusView): string[] {

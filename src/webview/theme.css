@@ -183,11 +183,16 @@ h1, h2, h3, p { margin: 0; }
 .app { min-height: 100vh; display: flex; flex-direction: column; }
 
 /* Page layout */
-.page { width: 100%; max-width: 1320px; margin: 0 auto; padding: 28px 28px 48px; display: flex; flex-direction: column; gap: 24px; }
+/* Every screen takes the width of the window: tables need it, and running text is narrowed where it stands. */
+.page { width: 100%; padding: 28px 28px 48px; display: flex; flex-direction: column; gap: 24px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .page-head h1, h1 { font-size: 26px; font-weight: 600; line-height: 1.2; }
 .page-head .lede { margin-top: 6px; color: var(--text-2); max-width: 760px; }
 .lede-more { padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 13px; text-decoration: underline; }
+/* A name of an LRU or a bus, which is not broken at its hyphen. */
+.whole { white-space: nowrap; }
+/* A link to a part of the same page. */
+.jump { padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .cols > .main { flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
 .cols > .aside { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
@@ -200,6 +205,10 @@ h1, h2, h3, p { margin: 0; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .panel-head .note { font-size: 13px; color: var(--muted); }
 .scroll-x { overflow-x: auto; scroll-padding-block: 8px; }
+/* A box that scrolls shows its bar, also where the system hides bars until one scrolls: else what is off the edge is not known of. */
+.scroll-x, .tbl-box, .matrix-box, .bd-scroll { scrollbar-color: auto; }
+:is(.scroll-x, .tbl-box, .matrix-box, .bd-scroll)::-webkit-scrollbar { width: 10px; height: 10px; }
+:is(.scroll-x, .tbl-box, .matrix-box, .bd-scroll)::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background: var(--muted) padding-box; }
 /* The ports of an LRU type need 1240px as a table. With less, each port is a block of named fields, so that none is out of sight. */
 .port-table { container-type: inline-size; margin-top: 12px; }
 @container (max-width: 1239px) {
@@ -275,10 +284,11 @@ textarea { width: 100%; resize: vertical; }
 .stat .value { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 
 /* What to create first, above a screen with nothing to show */
-.start-here { width: calc(100% - 56px); max-width: 1264px; margin: 24px auto 0; border-color: var(--accent); font-size: 14px; line-height: 1.5; }
+.start-here { width: calc(100% - 56px); margin: 24px auto 0; border-color: var(--accent); font-size: 14px; line-height: 1.5; }
 .start-here p { margin: 8px 0 0; max-width: 760px; }
 .start-here .btn { margin-top: 12px; }
 .start-here + .msg-shell { margin-top: 24px; }
+.start-steps { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 8px 0 0; padding-left: 20px; font-weight: 600; }
 
 /* Text with LaTeX maths */
 .rich { font-size: 14px; line-height: 1.6; color: var(--text); }

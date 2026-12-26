@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { builtInProtocols, defaultsOf, valueOf } from '../src/webview/lib/protocols';
 import { contrast as ratio, DARK_GROUND, LIGHT_GROUND, lchOf, shade, shadesOf, tint, tintOf } from '../src/webview/lib/shade';
+import { MORE_COLORS } from '../src/webview/lib/busKinds';
 import { SIGNAL_COLORS } from '../src/webview/lib/autoAssign';
 
 const css = readFileSync('src/webview/theme.css', 'utf8');
@@ -58,12 +59,12 @@ it('no screen has a colour of its own, which could not follow the theme', () => 
   const files = readdirSync('src/webview', { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).filter((f) => /^(components|screens)\/.*\.(css|tsx)$/.test(f));
   const fixed = files.flatMap((f) => [...readFileSync(`src/webview/${f}`, 'utf8').matchAll(/#[0-9a-f]{3}(?:[0-9a-f]{3})?\b|\b(?:rgb|hsl)a?\(/gi)].map((m) => `${f}: ${m[0]}`));
   // The face colour of power, which goes through shade() as that of a bus does.
-  expect(fixed).toEqual(['screens/Connectors.tsx: #f28b8b']);
+  expect(fixed).toEqual(['components/connections/Pins.tsx: #f28b8b']);
 });
 
 describe('stored colours', () => {
   const protocols = builtInProtocols().flatMap((name) => valueOf(defaultsOf(name)) ?? []);
-  const offered = [...new Set([...SIGNAL_COLORS, ...protocols.map((p) => p.color)])];
+  const offered = [...new Set([...SIGNAL_COLORS, ...protocols.map((p) => p.color), ...MORE_COLORS])];
   const odd = ['#ffffff', '#000000', '#ffff00', '#0000ff', '#ff0000', '#00ff00', '#808080', '#17181c', '#FFEE88'];
 
   it('read at 4.5 to 1 on every ground of a page, and under the text on them', () => {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { coverage, deviceMessages } from '../../lib/coverage';
 import { endpointsOf, portLabel, typeOf } from '../../lib/ports';
+import { onTopology } from '../../lib/lanes';
 import { findingsOf } from '../../lib/recordFindings';
 import { Go, select } from '../../lib/router';
 import { busScreen, carrierBuses, list, plural } from '../../lib/routing';
@@ -70,7 +71,7 @@ export function DeviceInspector({ id }: InspectorProps) {
 
       <Findings id={d.id} what="device" of={about} />
       <div className="row">
-        <Go to="topology" param={d.id}>Show {d.id} on Topology</Go>
+        <Go to="topology" target={onTopology(p, d)}>Show {d.id} on Topology</Go>
         <Go to="routing" param={d.id}>Roles of {d.id} on Routing</Go>
         <Go to="connectors" param={d.id}>Connectors of {d.id}</Go>
       </div>
@@ -87,7 +88,7 @@ function Ports({ device: d }: { device: Device }) {
       <More label={`Ports of ${d.id}`} of={ports.map((e, i) => (
         <li key={i}>
           <Go to="devices" param={e.index === undefined ? d.id : portLabel(e)} aria-label={`Port ${portLabel(e)}`}>{e.name}</Go>{' '}
-          {e.bus ? <>on <Go to={busScreen(p, e.bus)} param={e.bus}>{e.bus}</Go></> : <span className="muted">not wired</span>}
+          {e.bus ? <>on <Go to={busScreen(p, e.bus)} param={e.bus}>{e.bus}</Go></> : <span className="muted">Unconnected</span>}
         </li>
       ))} />
     </Section>

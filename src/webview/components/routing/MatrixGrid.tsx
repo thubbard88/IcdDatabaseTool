@@ -120,7 +120,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, detailed, selec
     });
     return { items, starts, rowOf, across, columnOf: new Map(across.map((x, i) => [x.id, i])) };
   }, [groups, devices, transposed, called, ROW]);
-  const HEAD = !transposed ? 38 : across.some((x) => x.family) ? FAMILY : 56;
+  const HEAD = !transposed ? 46 : across.some((x) => x.family) ? FAMILY : 66;
 
   // What is in view, in steps, so that most scroll events draw nothing.
   const [seen, setSeen] = useState({ top: 0, left: 0, width: 1000, height: 700 });

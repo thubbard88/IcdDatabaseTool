@@ -21,6 +21,7 @@ import { emptyProject } from '../../src/webview/model/empty';
 import { sampleProject } from '../../src/webview/model/sample';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import type { Frame, Project } from '../../src/webview/model/types';
+import { NOT_SUBSCRIBED, withoutUnavailable } from '../../src/webview/lib/subscribeGuard';
 import { plan, planCsv, utf8 } from '../sheetFixture';
 import { copy, dice, giver } from './fixtures';
 import { starts, step } from './randomEdits';
@@ -155,8 +156,12 @@ describe('random edits', () => {
       // A name from before that could be on several paths is not guessed at, and its row is refused (section 12).
       const lost = new Set(p.mappings.filter((m) => m.frameId === undefined && !m.unassigned && placeOf(p, m).at === 'several'));
       fresh.notes = fresh.notes.filter((x) => x.what !== 'Names that are not assigned');
-      expect([seed, ...open(fresh, 'new').filter((x) => !(lost.size && /^Software.*(several paths for it|one for each source)/.test(x)))]).toEqual([seed]);
-      const made = { ...p, mappings: p.mappings.filter((m) => !lost.has(m)) };
+      // A subscription that is not available is not made in another project, and each is told (#311).
+      const told = fresh.notes.filter((x) => x.what === NOT_SUBSCRIBED);
+      const at = new Set(told.map((x) => x.place));
+      const rest = { ...fresh, notes: fresh.notes.filter((x) => !told.includes(x)), rows: fresh.rows.filter((x) => !(x.state === 'out' && at.has(x.place))) };
+      expect([seed, ...open(rest, 'new').filter((x) => !(lost.size && /^Software.*(several paths for it|one for each source)/.test(x)))]).toEqual([seed]);
+      const made = withoutUnavailable(emptyProject(), { ...p, mappings: p.mappings.filter((m) => !lost.has(m)) }).project;
       expect(saidAsBefore(fresh.project, made)).toEqual(said(made));
     }
   }, 120_000);
@@ -201,9 +206,10 @@ describe('an edited project', () => {
       const files = await csv(sheetsOf(q));
       const asked = plan(p, files).conflicts.filter((c) => c.kind === 'other');
       const got = plan(p, files, { answers: Object.fromEntries(asked.map((c) => [c.key, 'beside'])) });
-      const wrong = [...got.conflicts.filter((c) => c.kind !== 'name' && !c.choice).map((c) => c.text), ...got.faults, ...got.rows.filter((x) => x.state === 'out').map((x) => `${x.place}: ${x.details[0]?.text}`)];
+      const at = new Set(got.notes.filter((x) => x.what === NOT_SUBSCRIBED).map((x) => x.place));
+      const wrong = [...got.conflicts.filter((c) => c.kind !== 'name' && !c.choice).map((c) => c.text), ...got.faults, ...got.rows.filter((x) => x.state === 'out' && !at.has(x.place)).map((x) => `${x.place}: ${x.details[0]?.text}`)];
       expect([seed, ...wrong]).toEqual([seed]);
-      if (got.conflicts.every((c) => c.choice)) expect({ seed, ...said(got.project) }).toEqual({ seed, ...said(q) });
+      if (got.conflicts.every((c) => c.choice)) expect({ seed, ...said(got.project) }).toEqual({ seed, ...said(withoutUnavailable(p, q).project) });
     }
     expect(edits).toBeGreaterThan(SEEDS * 5);
   }, 120_000);
@@ -285,7 +291,7 @@ describe('a released revision', () => {
     expect(now.definitions[0].revisions[0]).toEqual({ ...air, state: 'working', released: undefined });
     expect(got.notes.map((n) => [n.what, n.text])).toEqual([
       ['Revisions that stay working', 'AirData_Status 1.2 stays working: release it on Messages, at its message definition, with your name.'],
-      ...[adc, fcc].map((r) => ['Revisions that stay working', `${r.name} ${r.label} stays working: release it on LRUs, under Interfaces, with your name.`]),
+      ...[adc, fcc].map((r) => ['Revisions that stay working', `${r.name} ${r.label} stays working: release it on Descriptions, under Revisions, with your name.`]),
     ]);
     expect(texts(got).filter((x) => x.includes('stays working: release it on'))).toHaveLength(3);
   });
@@ -386,32 +392,36 @@ describe('what one LRU has for itself', () => {
 });
 
 describe('the source of an input', () => {
+  /** A source is taken only where it arrives (#311), and Air data 1 takes it at CAN1 only. */
+  const rewired = (p: Project): Project => ({ ...p, devices: p.devices.map((d) => (d.id === 'FCC-1' ? { ...d, ports: d.ports.map((x) => (x.name === 'CAN1' ? { ...x, bus: 'CAN-C' } : x)) } : d)) });
   const file = { Routing: `Message ID,LRU,Role,Interface input\n${right.id},FCC-1,Receives,Air data 1` };
   const sources = (p: Project, lru: string) => { const d = keptDesign(p); const { id } = d.devices.find((x) => x.name === lru)!; return d.subscriptions.filter((s) => s.device === id).map((s) => [s.messageId, s.input]); };
   it('is asked about when the input has another', async () => {
-    const got = await planCsv(example, file);
+    const from = rewired(example);
+    const got = await planCsv(from, file);
     expect(got.conflicts).toMatchObject([{ kind: 'source', text: 'FCC-1 takes Air data 1 from ADC-L, and the file says ADC-R' }]);
-    expect(got.project).toBe(example);
+    expect(got.project).toBe(from);
     const key = got.conflicts[0].key;
-    expect((await planCsv(example, file, { answers: { [key]: 'keep' } })).project).toBe(example);
-    const taken = await planCsv(example, file, { answers: { [key]: 'take' } });
+    expect((await planCsv(from, file, { answers: { [key]: 'keep' } })).project).toBe(from);
+    const taken = await planCsv(from, file, { answers: { [key]: 'take' } });
     expect(sources(taken.project, 'FCC-1')).toEqual([[right.id, fcc.inputs[0].id]]);
     // The variables stay with the source they were for.
-    expect(taken.project.mappings).toEqual(example.mappings);
+    expect(taken.project.mappings).toEqual(from.mappings);
     expect(taken.faults).toEqual([]);
   });
   it('leaves the variables with the source before, also when the file has them for it', async () => {
-    const sheets = structuredClone(sheetsOf(example));
+    const from = rewired(example);
+    const sheets = structuredClone(sheetsOf(from));
     const s = sheets.find((x) => x.name === 'Routing')!;
     const [lru, input, message] = ['LRU', 'Interface input', 'Message ID'].map((h) => s.columns.findIndex((c) => c.heading === h));
     s.rows.find((x) => x[lru] === 'FCC-1' && x[input])![message] = right.id;
     const files = await book(sheets);
-    const got = plan(example, files, { answers: { [plan(example, files).conflicts[0].key]: 'take' } });
+    const got = plan(from, files, { answers: { [plan(from, files).conflicts[0].key]: 'take' } });
     expect(got.rows.filter((r) => r.state === 'out')).toEqual([]);
     expect(texts(got).filter((x) => x === 'same: FCC-1 takes it from ADC-R now. The variable stays with the source it was for, and is set aside.')).toHaveLength(3);
     const mine = (p: Project) => p.mappings.filter((m) => m.device === 'FCC-1').map((m) => m.variable);
-    expect(mine(got.project)).toEqual(mine(example));
-    expect(got.project.mappings).toEqual(example.mappings);
+    expect(mine(got.project)).toEqual(mine(from));
+    expect(got.project.mappings).toEqual(from.mappings);
   });
   it('can change places with another without a question', async () => {
     const got = await back(example, (() => {

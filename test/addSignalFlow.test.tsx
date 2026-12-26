@@ -37,7 +37,7 @@ const defineSignal = () => {
   type(/^Resolution/, '0.1');
   type('Bandwidth, Hz, optional', '2');
   type('Fastest change, A/s, optional', '50');
-  type('Minimum update rate, Hz', '20');
+  type('Required rate, Hz', '20');
   type('Specified delay, ms, optional', '80');
   type('End-to-end limit, ms, optional', '100');
   type('Stale after, ms, optional', '150');
@@ -206,8 +206,8 @@ describe('hardware that is missing', () => {
     expect(['ADC-1', 'FCC-A', 'FCC-B'].map((id) => (screen.getByLabelText(`Port of ${id}`) as HTMLSelectElement).value)).toEqual(['CAN2', 'CAN2', 'CAN2']);
     press('Stage and return');
     expect([badge('FCC-A'), badge('FCC-B')]).toEqual(['Compatible', 'Compatible']);
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect(now.project).toBe(p);
     expect(currentDraft()).toBeUndefined();
   });
@@ -215,12 +215,12 @@ describe('hardware that is missing', () => {
 
 describe('the port table on LRUs, which the setup shares', () => {
   it('takes a new port with no ID yet and says it needs one', () => {
-    open(hardware(), ['devices']);
-    press('LRU types');
-    press('New LRU type');
+    open(hardware(), ['descriptions']);
+    press('Add a description');
+    press('Start with the part and its ports');
     type('Name', 'Box');
     press('Add port');
-    press('Preview changes');
+    press('Apply');
     expect(screen.getByText('Give every port an ID.')).toBeTruthy();
   });
 });
@@ -253,11 +253,11 @@ describe('the draft', () => {
     if (at > 2) { defineMessage(); next(); }
     if (at > 3) { onlyCanB(); next(); }
     if (at > 4) { assign(); press('Continue to review'); }
-    press('Cancel draft');
+    press('Discard draft');
     press('Keep editing');
     expect(currentDraft()).toBeTruthy();
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect([now.project === p, now.edits, currentDraft()]).toEqual([true, 0, undefined]);
     expect(title()).toBe('Signal catalogue');
   });
@@ -265,7 +265,7 @@ describe('the draft', () => {
     open(hardware());
     fireEvent.change(screen.getByPlaceholderText(/^Name, ID, unit, message/), { target: { value: 'mach' } });
     press('Add signal');
-    press('Cancel draft');
+    press('Discard draft');
     expect((screen.getByPlaceholderText(/^Name, ID, unit, message/) as HTMLInputElement).value).toBe('mach');
   });
   it('starts from a message with that message chosen, and goes back to it', () => {
@@ -275,8 +275,8 @@ describe('the draft', () => {
     fireEvent.click(screen.getByRole('radio', { name: /ICD-SIG-0621/ }));
     next();
     expect((screen.getByLabelText('Existing message') as HTMLSelectElement).value).toBe('ICD-MSG-0142');
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect(parseHash(window.location.hash)).toEqual({ screen: 'messages', param: 'ICD-MSG-0142' });
   });
   it('is kept while a finding is looked at elsewhere', () => {
@@ -399,7 +399,7 @@ describe('closing the workbench', () => {
     // Nothing is said while there is nothing to keep, or a draft kept from before would be cleared.
     press('Add signal');
     expect(drafts()).toEqual([]);
-    press('Cancel draft');
+    press('Discard draft');
     toReview();
     const text = lastText()!;
     await start(hardware());
@@ -463,7 +463,7 @@ describe('closing the workbench', () => {
     press('Back to the draft');
     expect(screen.getByText(/was started in \/a\. It cannot be applied here/)).toBeTruthy();
     expect(lastText()).toBeTruthy();
-    press('Discard the draft');
+    press('Discard draft');
     expect(lastText()).toBeUndefined();
   });
   it.each([['no JSON', '{"draft":'], ['another shape', '{"folder":"/a","draft":{"ids":{}},"step":1}']])('says when it cannot be read: %s', async (_what, text) => {

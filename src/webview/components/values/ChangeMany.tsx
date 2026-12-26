@@ -1,6 +1,7 @@
 import { BindingEffect } from '../bindings/BindingEffect';
 import { useMemo, useState } from 'react';
 import { changeMany, manyAttention, SHARED, type SharedKey } from '../../lib/editSignals';
+import { DELAY_HELP } from '../../lib/hints';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
@@ -17,7 +18,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
   const [value, setValue] = useState('');
   const [off, setOff] = useState<string[]>([]);
   const [reviewing, setReviewing] = useState(false);
-  useUnapplied('many', 'Change several signals', useChanged([key, value, off]));
+  useUnapplied('many', 'Set rate or delay of several signals', useChanged([key, value, off]));
   const ids = useMemo(() => signals.map((s) => s.id).filter((id) => !off.includes(id)), [signals, off]);
   const change = useMemo(() => changeMany(p, ids, key, value), [p, ids, key, value]);
   const attention = useMemo(() => (reviewing ? manyAttention(p, ids, key, value) : []), [reviewing, p, ids, key, value]);
@@ -27,9 +28,8 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
   const typed = value.trim() !== '';
   const set = (act: () => void) => { act(); setReviewing(false); };
   return (
-    <Editing>
     <form
-      className="values many" aria-label="Change several signals" noValidate onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      className="values many" aria-label="Set rate or delay of several signals" noValidate onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       onSubmit={(e) => {
         e.preventDefault();
         if (change.problem || !doing.length) return;
@@ -37,9 +37,9 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
         edit((q) => changeMany(q, ids, key, value).project, () => onDone(`${label} needed is now ${value.trim()} ${unit} for ${list(doing.map((r) => r.name))}.${replaced.length ? ` New signals: ${list(replaced.map((r) => r.newId!))}.` : ''} What each bus sends is unchanged.`));
       }}
     >
-      <h3>Change several signals in {calledWithSource(p, message)}</h3>
+      <h3>Set rate or delay of several signals in {calledWithSource(p, message)}</h3>
       <p className="secondary">This changes the logical layer: what the signals need, in every message that holds them. The rate each bus sends at is set apart, under Edit on a signal.</p>
-      <div className="values-fields">
+      <Editing><div className="values-fields">
         <label className="field">
           <span>What to change</span>
           <select value={key} onChange={(e) => set(() => setKey(e.target.value as SharedKey))}>{SHARED.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>
@@ -49,7 +49,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
             <span>New value ({unit})</span>
             <input type="text" autoFocus autoComplete="off" value={value} aria-invalid={typed && !!change.problem} aria-describedby="many-problem" onChange={(e) => set(() => setValue(e.target.value))} />
           </label>
-          <span id="many-problem" className="error">{typed ? change.problem : ''}</span>
+          {typed && change.problem ? <span id="many-problem" className="error">{change.problem}</span> : <span id="many-problem" className="field-help muted">{key === 'latencyMs' ? DELAY_HELP : ''}</span>}
         </div>
       </div>
       <div className="scroll-x">
@@ -68,7 +68,7 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
             })}
           </tbody>
         </table>
-      </div>
+      </div></Editing>
       {reviewing && (
         <div className="stack" role="group" aria-label="Review">
           <BindingEffect before={p} after={change.project} />
@@ -79,11 +79,10 @@ export function ChangeMany({ message, signals, onClose, onDone }: { message: Mes
         </div>
       )}
       <div className="row">
-        <button type="submit" className="btn primary" disabled={!!change.problem || !doing.length}>{reviewing ? `Change ${plural(doing.length, 'signal')}` : 'Review the change'}</button>
+        <Editing><button type="submit" className="btn primary" disabled={!!change.problem || !doing.length}>{reviewing ? `Change ${plural(doing.length, 'signal')}` : 'Review the change'}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         {replaced.length > 0 && <span className="muted">{plural(replaced.length, 'committed signal')} will be retired and replaced. All of it is one undo step.</span>}
       </div>
     </form>
-    </Editing>
   );
 }

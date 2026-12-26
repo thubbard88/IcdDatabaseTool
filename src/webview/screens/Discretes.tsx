@@ -65,8 +65,8 @@ export function Discretes({ param }: ScreenProps) {
         <Editing><button ref={addButton} type="button" className="btn primary" aria-expanded={about?.kind === 'add'} onClick={(e) => show(e, { kind: 'add', bus: '' })}>Add discrete</button></Editing>
       </div>
       {lost && <p role="alert" className="callout warn">{param} is not a discrete or a discrete link in this project. {links.length ? 'Choose one below.' : ''}</p>}
-      <Editing>{about && about.kind !== 'delete' && about.kind !== 'rename' && <DiscreteEditor key={about.id ?? 'new'} project={project} id={about.id} onCancel={close} onSave={save} />}</Editing>
-      <Editing>{about?.kind === 'rename' && (
+      {about && about.kind !== 'delete' && about.kind !== 'rename' && <DiscreteEditor key={about.id ?? 'new'} project={project} id={about.id} onCancel={close} onSave={save} />}
+      {about?.kind === 'rename' && (
         <Rename
           key={about.bus} kind="buses" name={about.bus} onCancel={close}
           onRename={(name) => {
@@ -76,8 +76,8 @@ export function Discretes({ param }: ScreenProps) {
             addButton.current?.focus();
           }}
         />
-      )}</Editing>
-      <Editing>{about?.kind === 'delete' && (
+      )}
+      {about?.kind === 'delete' && (
         <DeleteDiscrete
           key={`${about.bus}/${about.id}`} project={project} bus={about.bus} id={about.id} onCancel={close}
           onDelete={() => {
@@ -87,7 +87,7 @@ export function Discretes({ param }: ScreenProps) {
             addButton.current?.focus();
           }}
         />
-      )}</Editing>
+      )}
       <p role="status" className={said ? `callout ${said.missing.length ? 'warn' : ''}` : 'sr-only'}>
         {said && `${said.text}${said.missing.length ? ` Not set: ${list(said.missing)}.` : ''}`}
       </p>
