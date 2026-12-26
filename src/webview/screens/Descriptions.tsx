@@ -83,7 +83,7 @@ export function Descriptions({ target }: ScreenProps) {
             </div>
           ) : x ? (
             <DescriptionPage // The first word of a description begins its specification, which changes its key and must not remake the page.
-              key={x.type && all.filter((y) => y.type === x.type).length === 1 ? x.type.id : x.key} view={view} all={all} description={x} section={section}
+              key={x.type && all.filter((y) => y.type === x.type).length === 1 ? x.type.id : x.key} view={view} all={all} description={x} section={section} show={target?.show}
               revision={x.owner?.revisions.some((r) => r.id === target?.revision) ? target?.revision : undefined} onOpen={open}
               // An address of the part "LRU types" that names one opened its editor, and still does.
               editPorts={target?.type && !target.interface && !target.tab ? target : undefined} />

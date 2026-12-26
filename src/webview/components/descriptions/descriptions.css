@@ -8,6 +8,7 @@
 .desc-main { flex: 999 1 560px; min-width: 0; }
 .desc-kind { font-size: 15px; font-weight: 400; color: var(--muted); }
 .desc-tiles { display: flex; flex-wrap: wrap; gap: 12px 32px; }
+.desc-progress { margin: 0; }
 .desc-port { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .desc-port .muted { font-size: 13px; font-weight: 400; }
 .desc-output { display: flex; flex-direction: column; gap: 6px; }

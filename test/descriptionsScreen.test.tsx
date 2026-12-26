@@ -15,6 +15,7 @@ const show = (p: Project, ...to: Parameters<typeof navigate>) => { act(() => nav
 const open = (p: Project, tab = 'overview') => show(p, 'descriptions', undefined, { type: ADAHRS, tab });
 const main = () => within(screen.getByRole('main', { hidden: false }).querySelector<HTMLElement>('.desc-main')!);
 const tile = (label: string) => [...document.querySelectorAll('.desc-tiles .stat')].find((x) => x.querySelector('.label')!.textContent === label)!.querySelector('.value')!.textContent;
+const line = () => screen.getByLabelText('Progress').textContent;
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const table = (name: string) => screen.getByRole('table', { name });
 
@@ -26,7 +27,7 @@ describe('a description with no aircraft', () => {
     open(saved(described()), 'sends');
     expect(tile('Part number')).toBe('AH-100');
     expect(tile('Times installed')).toBe('0');
-    expect(tile('Definitions complete')).toBe('2 of 2');
+    expect(line()).toContain('Sends 2, all complete');
     expect(within(table('Definition complete')).getAllByText('Complete')).toHaveLength(2);
     expect(document.body.textContent).not.toMatch(/ready to be subscribed/i);
     expect(screen.queryByLabelText(/bus|receiver/i)).toBeNull();
@@ -87,7 +88,7 @@ describe('what is missing', () => {
     const s = p.signals.find((x) => x.id === CAS)!;
     for (const q of [p.signals, p.committed.signals]) Object.assign(q.find((x) => x.id === CAS)!, { min: undefined, max: undefined, range: undefined });
     open(p, 'sends');
-    expect(tile('Definitions complete')).toBe('1 of 2');
+    expect(line()).toContain('Sends 2, 1 incomplete');
     fireEvent.click(within(table('Definition complete')).getByRole('link', { name: `${s.name} has no range` }));
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Minimum' }));
     // And back to the section the link was in.

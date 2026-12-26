@@ -3,6 +3,7 @@ import { sameBits, wireBits } from '../dbc/bits';
 import { position } from '../layout';
 import { byteOrderOf, codeSpan, frameAddress, frameName, isNumeric, layoutSignals, placeOf, rangeOfCodes, wordOn, type ByteOrder } from '../onWire';
 import { addressesClash, addressWords, carriesLevels, packingStyle, payloadRule, valueOf, wholeWords } from '../protocols';
+import { ssmRows } from './ssm';
 
 /**
  * Two ways of putting a message on a bus, held against each other field by field: what an LRU sends, and what a receiver
@@ -21,14 +22,25 @@ export interface WireRow {
   sent: string;
   expected: string;
   same: boolean;
+  /** Why nobody can say whether it fits. Then it is neither a match nor a mismatch, and `same` is false. */
+  unassessed?: string;
+  /** What is expected is the least that will do. */
+  atLeast?: true;
 }
+/** Known to differ, and not only unknown. */
+export const isMismatch = (x: WireRow): boolean => !x.same && x.unassessed === undefined;
+export type RowVerdict = 'Match' | 'Compatible' | 'Mismatch' | 'Unassessed';
+/** In a word, for a person. More often than expected is another value, and does no harm. */
+export const verdictOf = (x: WireRow): RowVerdict => (x.unassessed !== undefined ? 'Unassessed' : !x.same ? 'Mismatch' : x.atLeast && x.sent !== x.expected ? 'Compatible' : 'Match');
 export interface WireComparison {
-  /** A receiver of the one can read the other. */
+  /** A receiver of the one can read the other, as far as both say. What is unassessed is no match. */
   equal: boolean;
   rows: WireRow[];
 }
 
 const NOT = 'not stated';
+/** One side does not state it, so nobody can say whether it fits. */
+const unstated = (a: string, b: string): Pick<WireRow, 'unassessed'> => (a === b ? {} : a === NOT ? { unassessed: 'The sender does not state it.' } : b === NOT ? { unassessed: 'What is expected does not state it.' } : {});
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1e-9, Math.abs(a), Math.abs(b));
 const shown = (n: number) => String(Number(n.toPrecision(12))).replace('-', '−');
 
@@ -49,18 +61,12 @@ function meaningOf(s: Signal | undefined, c: CodeField | undefined): string {
   return [...values, ...counts(c?.invalid && [...c.invalid].sort((a, b) => a - b).map(String), 'not valid'), ...counts(c?.reserved?.map(rangeOfCodes).sort(), 'reserved')].join(', ');
 }
 
-/** The status matrix as a layout records it: the codes, and the words for them. */
-function statusOf(l: Layout | undefined): { codes: string[]; text: string } {
-  const all = [...(l?.fields.find((f) => f.tag === 'SSM')?.detail ?? '').matchAll(/\b([01]{2})\s*=\s*([^·,;]+)/g)];
-  return { codes: all.map((x) => x[1]), text: all.map((x) => `${x[1]} ${x[2].trim()}`).join(', ') };
-}
-
-interface Context { bus: Bus; signals: readonly Signal[]; /** Between two revisions of one message a higher rate is a change that a reader has to accept. */ exactRate?: boolean }
+interface Context { bus: Bus; signals: readonly Signal[]; /** Between two revisions of one message a higher rate is a change that a reader has to accept. */ exactRate?: boolean; /** Both sides are one record, or it before and after an edit. Then the same words mean the same, known or not. */ oneRecord?: boolean }
 
 function signalRows(id: string, sent: Frame, expected: Frame, { bus, signals }: Context): WireRow[] {
   const s = signals.find((x) => x.id === id);
   const about = s?.name ?? id;
-  const row = (field: WireField, label: string, a: string, b: string, same = a === b): WireRow => ({ field, about, label, sent: a, expected: b, same });
+  const row = (field: WireField, label: string, a: string, b: string, same = a === b): WireRow => ({ field, about, label, sent: a, expected: b, same, ...(same ? {} : unstated(a, b)) });
   const [x, y] = [placeOf(sent.layout, id), placeOf(expected.layout, id)];
   // What is not laid out in the expected frame is not expected at a place.
   if (!y || !expected.layout) return [row('signal', 'Signal', x || sent.signalIds?.includes(id) ? 'sent' : 'not sent', 'expected', !!x || !!sent.signalIds?.includes(id))];
@@ -76,12 +82,13 @@ function signalRows(id: string, sent: Frame, expected: Frame, { bus, signals }: 
   if (p || q) out.push(row('byte order', 'Byte order', orderText(p), orderText(q), bits || orderText(p) === orderText(q)));
   else if (!wholeWords(bus) && placed && !bits && sent.layout.bitNumbering !== expected.layout.bitNumbering) out.push(row('byte order', 'Bit 0 of a byte', endText(sent.layout), endText(expected.layout)));
   if (s && isNumeric(s.type)) {
-    const [scale, offset] = [[x.code?.scale ?? 1, y.code?.scale ?? 1], [x.code?.offset ?? 0, y.code?.offset ?? 0]];
+    const offset = [x.code?.offset ?? 0, y.code?.offset ?? 0];
     const unit = s.unit ? ` ${s.unit}` : '';
+    // A code entry without a scale counts by one. Without an entry nobody has said how it counts.
+    const scale = (c: CodeField | undefined) => (c ? `${shown(c.scale ?? 1)}${unit} per count` : NOT);
     // How a number of 16 bits is held in software is not on the wire, whether it is signed is.
-    if (x.code || y.code) out.push(row('sign', 'Raw value', signOf(x.code), signOf(y.code)));
-    out.push(row('scale', 'Scale', `${shown(scale[0])}${unit} per count`, `${shown(scale[1])}${unit} per count`, near(scale[0], scale[1])));
-    if (offset[0] || offset[1]) out.push(row('offset', 'Offset', `${shown(offset[0])}${unit}`, `${shown(offset[1])}${unit}`, near(offset[0], offset[1])));
+    if (x.code || y.code) out.push(row('sign', 'Raw value', signOf(x.code), signOf(y.code)), row('scale', 'Scale', scale(x.code), scale(y.code), !!x.code && !!y.code && near(x.code.scale ?? 1, y.code.scale ?? 1)));
+    if (x.code && y.code && (offset[0] || offset[1])) out.push(row('offset', 'Offset', `${shown(offset[0])}${unit}`, `${shown(offset[1])}${unit}`, near(offset[0], offset[1])));
   }
   const [m, n] = [meaningOf(s, x.code), meaningOf(s, y.code)];
   if (m !== n) out.push(row('meaning', 'Values', m || NOT, n || NOT));
@@ -90,7 +97,7 @@ function signalRows(id: string, sent: Frame, expected: Frame, { bus, signals }: 
 
 function frameRows(sent: Frame, expected: Frame, about: string, at: Context): WireRow[] {
   const { bus } = at;
-  const row = (field: WireField, label: string, a: string, b: string, same = a === b): WireRow => ({ field, about, label, sent: a, expected: b, same });
+  const row = (field: WireField, label: string, a: string, b: string, same = a === b): WireRow => ({ field, about, label, sent: a, expected: b, same, ...(same ? {} : unstated(a, b)) });
   const out: WireRow[] = [];
   const [x, y] = [frameAddress(bus, sent)?.trim(), frameAddress(bus, expected)?.trim()];
   const words = addressWords(bus);
@@ -101,17 +108,32 @@ function frameRows(sent: Frame, expected: Frame, about: string, at: Context): Wi
   const [p, q] = [wordOn(bus, sent)?.source, wordOn(bus, expected)?.source];
   if (q !== undefined) out.push(row('sdi', 'SDI', p ?? NOT, q));
   if (packingStyle(bus) === 'words') {
-    const [s, t] = [statusOf(sent.layout), statusOf(expected.layout)];
-    if (t.text) out.push(row('ssm', 'SSM', s.text || NOT, t.text, t.codes.every((code) => s.codes.includes(code))));
+    for (const { label, sent: a = NOT, expected: b, same, why } of ssmRows(sent, expected, at.signals, at.oneRecord)) out.push({ field: 'ssm', about, label, sent: a, expected: b, same, ...(why === undefined ? {} : { unassessed: why }) });
   }
   if (!valueOf(payloadRule(bus.protocol))?.fixed && expected.payloadBytes !== undefined) {
     const bytes = (n: number | undefined) => (n === undefined ? NOT : `${n} ${n === 1 ? 'byte' : 'bytes'}`);
     out.push(row('length', 'Length', bytes(sent.payloadBytes), bytes(expected.payloadBytes)));
   }
   // More often than expected does no harm to one that never saw the other: a receiver reads what came last.
-  if (expected.rateHz > 0) out.push(row('rate', 'Rate', sent.rateHz > 0 ? `${sent.rateHz} Hz` : NOT, `${expected.rateHz} Hz`, (sent.rateHz > expected.rateHz && !at.exactRate) || near(sent.rateHz, expected.rateHz)));
+  if (expected.rateHz > 0) out.push({ ...row('rate', 'Rate', sent.rateHz > 0 ? `${sent.rateHz} Hz` : NOT, `${expected.rateHz} Hz`, (sent.rateHz > expected.rateHz && !at.exactRate) || near(sent.rateHz, expected.rateHz)), ...(at.exactRate ? {} : { atLeast: true as const }) });
   const ids = [...new Set([...(expected.signalIds ?? []), ...layoutSignals(expected.layout)])];
   return [...out, ...ids.flatMap((id) => signalRows(id, sent, expected, at))];
+}
+
+/**
+ * What is expected of a signal and not said: where it is, or how it is coded. `ids` are those that no expected frame
+ * says whole. One that the comparison tells already is not told twice.
+ */
+export function unstatedRows(ids: readonly string[], isSent: (id: string) => boolean, sent: readonly Frame[], expected: readonly Frame[], told: readonly WireRow[], { signals }: Context): WireRow[] {
+  return ids.flatMap((id): WireRow[] => {
+    const about = signals.find((x) => x.id === id)?.name ?? id;
+    if (told.some((x) => x.about === about && !x.same)) return [];
+    if (!isSent(id)) return [{ field: 'signal', about, label: 'Signal', sent: 'not sent', expected: 'expected', same: false }];
+    const unassessed = 'What is expected does not state it.';
+    const [there] = sent.flatMap((f) => { const at = placeOf(f.layout, id); return f.layout && at ? [bitsOf(f.layout, at.field, at.code).text] : []; });
+    if (!expected.some((f) => placeOf(f.layout, id))) return [{ field: 'position', about, label: 'Bits', sent: there ?? NOT, expected: NOT, same: false, unassessed }];
+    return [{ field: 'scale', about, label: 'Scale', sent: NOT, expected: NOT, same: false, unassessed }];
+  });
 }
 
 /** How like two frames are, to tell which of several is meant: the ID and the source first, then the signals. */
@@ -149,8 +171,19 @@ export function compareOnWire(sent: readonly Frame[], expected: readonly Frame[]
 export const isCompared = (bus: Pick<Bus, 'protocol'>): boolean => !carriesLevels(bus);
 
 const said = (x: WireRow) => `${x.about ? `${x.about}: ` : ''}${x.label === 'Bits' ? '' : `${x.label} `}`;
-/** "SDI 00, expected 01. [Radio Height]: bits 14–28, expected bits 13–28." */
-export const differsText = (c: WireComparison): string => c.rows.filter((x) => !x.same).map((x) =>
-  (x.sent === 'not sent' ? `${x.about || x.label} is expected and not sent.` : `${said(x)}${x.sent}, expected ${x.expected}.`)).join(' ');
+/** Why a row is unassessed, where its two values do not say it themselves by being not stated. */
+export const reasonOf = (x: WireRow): string | undefined => (x.sent !== NOT && x.expected !== NOT ? x.unassessed : undefined);
+/** "SDI 00, expected 01. [Radio Height]: bits 14–28, expected bits 13–28." What nobody can say is told with the reason. */
+export const differsText = (c: WireComparison): string => {
+  const placeless = (x: WireRow) => x.field === 'position' && x.expected === NOT;
+  const many = c.rows.filter(placeless).length > 3 ? [`The bits of ${c.rows.filter(placeless).length} signals are not stated in what is expected.`] : [];
+  return [...c.rows.filter((x) => !x.same && !(many.length && placeless(x))).map(differText), ...many].join(' ');
+};
+function differText(x: WireRow): string {
+  if (x.sent === 'not sent') return `${x.about || x.label} is expected and not sent.`;
+  const why = reasonOf(x);
+  if (x.sent === NOT && x.expected === NOT) return `${x.about ? `${x.about}: ` : ''}${x.label} not stated on either side.`;
+  return `${said(x)}${x.sent}, expected ${x.expected}.${why ? ` Not assessed: ${why}` : ''}`;
+}
 /** "label 164, [Radio Height]": the few things by which a person sees that the two are the same message. */
 export const sameText = (c: WireComparison): string => c.rows.filter((x) => x.same).map((x) => `${said(x)}${x.sent}`).join(', ');

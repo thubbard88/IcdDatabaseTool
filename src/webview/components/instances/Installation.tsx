@@ -7,7 +7,7 @@ import { messageById, realizationsOf } from '../../lib/lookup';
 import { signalNames } from '../../lib/signalNames';
 import { Receives } from '../installed/Receives';
 import { Why } from '../installed/Why';
-import { differsText } from '../../lib/expected/compare';
+import { differsText, isMismatch } from '../../lib/expected/compare';
 import { verdictOn } from '../../lib/expected/source';
 import { LOST } from '../../lib/instances/findings';
 import { publishOutput, setValue } from '../../lib/instances/installations';
@@ -346,6 +346,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
         const verdict = m && input ? verdictOn(design, input, deviceOf(design, device), m.id) : undefined;
         const other = verdict ? [...new Set(verdict.paths.filter((x) => !x.compared.equal).map((x) => differsText(x.compared)).filter(Boolean))] : [];
         const refused = !!verdict && !verdict.accepted;
+        const differs = !verdict?.paths.length || verdict.paths.some((x) => x.compared.rows.some(isMismatch));
         return (
           <tr key={s.id} role="row" data-place={`need ${s.id}`}>
             {i === 0 && first}
@@ -357,7 +358,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
               {i > 0 && <div className="error">A need takes one source</div>}
             </td>
             <td role="cell" data-label="State">
-              <div>{buses.length && (refused || other.length) ? <span className={refused || verdict!.paths.some((x) => x.compared.rows.some((y) => !y.same && LOST.has(y.field))) ? 'error' : 'warn'}>Arrives on {list(buses)}, but not as expected{refused ? '' : `: ${other.join(' ')}`}</span> : buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
+              <div>{buses.length && (refused || other.length) ? <span className={refused || verdict!.paths.some((x) => x.compared.rows.some((y) => !y.same && LOST.has(y.field))) ? 'error' : 'warn'}>Arrives on {list(buses)}, but {differs ? 'not as expected' : 'it is not known whether as expected'}{refused ? '' : `: ${other.join(' ')}`}</span> : buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
               {unused.map((bus) => <div key={bus} className="muted">Not used here: {name} is not on {bus}</div>)}
               {broken.map(({ r, reasons }) => (
                 <div key={r?.id ?? ''} className="warn">{r && buses.includes(r.bus) && reasons.every((x) => x.kind === 'revision') ? '' : `Unavailable${r ? ` on ${r.bus}` : ''}:`}<Why project={project} lru={name} reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
