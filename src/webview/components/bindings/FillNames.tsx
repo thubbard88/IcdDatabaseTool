@@ -8,7 +8,8 @@ import { rowText } from '../../lib/bindings/rows';
 import { plural } from '../../lib/routing';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
-import { useShown, type FillOf } from './fillParts';
+import { useUnapplied } from '../Unapplied';
+import { FILLING, useShown, type FillOf } from './fillParts';
 
 /**
  * Fill many, with names from a pattern, a pasted column or another endpoint: one table of what would be written, a tick
@@ -34,6 +35,8 @@ export function FillNames({ column, device, from, listed, onDone }: FillOf & { f
   const [off, setOff] = useState<Record<string, boolean>>({});
   const [all, setAll] = useState(false);
   const [over, setOver] = useState(0);
+  // What was typed or pasted here is nowhere else until it is applied.
+  useUnapplied(FILLING, 'Fill many', pasted.trim() !== '' || Object.values(edits).some((x) => Object.keys(x).length > 0));
 
   const paths = useMemo(() => spotsOf(project, device).map((x) => x.on), [project, device]);
   const receivesOnly = !paths.some((x) => x.subscriptionId === undefined);
@@ -129,7 +132,7 @@ export function FillNames({ column, device, from, listed, onDone }: FillOf & { f
         {without > 0 && ` ${plural(without, 'pasted line')} without a row.`} Nothing is changed yet.
       </p>
       {rows.length > 0 && (
-        <div className="scroll-x bd-csv-list">
+        <div className="scroll-x bd-csv-list bd-names-list">
           <table className="t bd-names" aria-label="Names to make">
             <thead><tr><th scope="col">Make</th><th scope="col">Signal</th><th scope="col">By</th><th scope="col">Variable in {column.name}</th>{hasType && <th scope="col">Type</th>}{hasUnit && <th scope="col">Unit</th>}</tr></thead>
             <tbody>
@@ -175,10 +178,10 @@ const Line = memo(function Line({ x, why, on, hasType, hasUnit, set, tick, paste
   const cell = (field: 'type' | 'unit', label: string) => (x.keeps?.[field] || x.stays ? <span className="mono">{x[field]}</span> : input(field, label));
   return (
     <tr>
-      <td><input type="checkbox" aria-label={`Make ${called}`} checked={on} onChange={(e) => tick(x.key, e.target.checked)} /></td>
+      <td className="bd-tick"><input type="checkbox" aria-label={`Make ${called}`} checked={on} onChange={(e) => tick(x.key, e.target.checked)} /></td>
       <th scope="row">{rowText(spot.row)}</th>
-      <td className="mono">{by}</td>
-      <td>
+      <td className="mono" data-label="By">{by}</td>
+      <td data-label="Variable">
         {input('path', 'Name')}
         {x.was && <div className="muted">Now {x.was}</div>}
         {x.stays && <div className="muted">Stays as it is</div>}
@@ -186,8 +189,8 @@ const Line = memo(function Line({ x, why, on, hasType, hasUnit, set, tick, paste
         {x.asOn && <div className="muted">As it is called on {x.asOn}</div>}
         {why && <div className="error">Refused: {why}</div>}
       </td>
-      {hasType && <td>{cell('type', 'Type')}</td>}
-      {hasUnit && <td>{cell('unit', 'Unit')}{x.conversion && <div className="muted mono">{conversionText(x.conversion)}</div>}</td>}
+      {hasType && <td data-label="Type">{cell('type', 'Type')}</td>}
+      {hasUnit && <td data-label="Unit">{cell('unit', 'Unit')}{x.conversion && <div className="muted mono">{conversionText(x.conversion)}</div>}</td>}
     </tr>
   );
 }, same);

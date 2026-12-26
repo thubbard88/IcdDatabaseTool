@@ -4,6 +4,9 @@ import { conversionText, type Made } from '../../lib/bindings/fill';
 
 /** What the parts of Fill many share. */
 
+/** Names that were typed or pasted in Fill many, for whoever closes it: `leaving` asks first. */
+export const FILLING = 'fill-many';
+
 export type FillOf = { column: Column; device: string; onDone: (said?: string) => void };
 
 export const what = (x: Made) => [x.type, x.unit, x.conversion && conversionText(x.conversion)].filter(Boolean).join(', ');

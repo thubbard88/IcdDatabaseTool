@@ -33,7 +33,7 @@ interface Props {
   /** By the key of a column, what the configuration that is shown says of it: "Runs here" or "Records". */
   marks?: Record<string, string>;
   /** What each column has open: paths without a name that need one, where its head counts them, and names without a path. */
-  openCount: (column: Column) => { unbound?: number; waiting: number };
+  openCount: (column: Column) => { unbound?: number; /** The same with a signal that is sent on several paths as one, as the page of the LRU counts. */ toName?: number; waiting: number };
   read: (row: GridRow, column: Column, field: string) => string;
   /** What stands at the head of a signal: its names that are not assigned to a path. */
   notice: (row: GridRow) => ReactNode;
@@ -263,7 +263,7 @@ export function BindingsGrid({ device, rows, grouped, columns, cellOf, marks, op
                   {c.name} {c.mark && <span className="bd-mark">{c.mark}</span>}
                   {marks?.[c.key] && <span className="bd-mark runs">{marks[c.key]}</span>}
                   {c.apart && <Hint of={HINTS.apartColumn} />}
-                  {open.unbound !== undefined && <span className="bd-count">{open.unbound} unbound</span>}
+                  {open.unbound !== undefined && <span className="bd-count" title={open.toName !== undefined && open.toName !== open.unbound ? 'A signal that is sent on several paths is one to name' : undefined}>{open.unbound} unbound{open.toName !== undefined && open.toName !== open.unbound && `, ${open.toName} to name`}</span>}
                   {open.waiting > 0 && <span className="bd-count bd-open">{open.waiting} not assigned</span>}
                 </th>
               );

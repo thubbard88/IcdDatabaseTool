@@ -7,7 +7,8 @@ import { CsvPreview } from './CsvPreview';
 import { CopyFrom } from './FillLike';
 import { FillNames } from './FillNames';
 import { Suggest } from './FillSuggest';
-import type { FillOf } from './fillParts';
+import { leaving } from '../../lib/openEdits';
+import { FILLING, type FillOf } from './fillParts';
 import './bindings.css';
 
 /**
@@ -32,16 +33,17 @@ export function FillMany({ device, endpoint, listed, onClose }: {
   const [chosen, setChosen] = useState(endpoint);
   const column = columns.find((c) => c.target === chosen) ?? FLIGHT_SOFTWARE;
   const [way, setWay] = useState<Way>('pattern');
+  const close = () => leaving(() => onClose(), FILLING);
   return (
-    <section className="stack bd-fill" aria-label={`Fill many variables of ${device}`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
-      <div className="bd-fill-head"><strong>Fill many variables of {device}</strong><button type="button" className="btn" onClick={() => onClose()}>Close</button></div>
+    <section className="stack bd-fill" aria-label={`Fill many variables of ${device}`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+      <div className="bd-fill-head"><strong>Fill many variables of {device}</strong><button type="button" className="btn" onClick={close}>Close</button></div>
       <Editing>
         <label className="field bd-fill-for">For the software endpoint
-          <select value={column.target} onChange={(e) => setChosen(e.target.value)}>{columns.map((c) => <option key={c.target} value={c.target}>{c.name}</option>)}</select>
+          <select value={column.target} onChange={(e) => { const next = e.target.value; leaving(() => setChosen(next), FILLING); }}>{columns.map((c) => <option key={c.target} value={c.target}>{c.name}</option>)}</select>
         </label>
         <div className="row" role="group" aria-label="Take the names from">
           <span aria-hidden="true">Take the names from</span>
-          {WAYS.map(([of, label]) => <button key={of} type="button" className={'btn' + (way === of ? ' bd-way' : '')} aria-pressed={way === of} onClick={() => setWay(of)}>{label}</button>)}
+          {WAYS.map(([of, label]) => <button key={of} type="button" className={'btn' + (way === of ? ' bd-way' : '')} aria-pressed={way === of} onClick={() => { if (of !== way) leaving(() => setWay(of), FILLING); }}>{label}</button>)}
         </div>
         {inDesign(column) && <p className="callout warn" style={{ margin: 0 }}>Names of {column.name} are in the ICD. What is made here waits for a commit.</p>}
         {project.integrationNewer !== undefined && !inDesign(column)

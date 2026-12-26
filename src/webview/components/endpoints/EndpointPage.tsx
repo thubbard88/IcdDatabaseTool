@@ -6,10 +6,12 @@ import { allTargets, isBuiltIn } from '../../lib/bindings/data';
 import { howOf, listedEndpoints, runsIn, tagOf } from '../../lib/bindings/endpoints';
 import { fillable } from '../../lib/bindings/fill';
 import { GROUPINGS, type Grouping } from '../../lib/bindings/endpointPage';
+import { leaving } from '../../lib/openEdits';
 import { Go, showRecord, type Target as Place } from '../../lib/router';
 import { saveFile } from '../../lib/saveFile';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
+import { FILLING } from '../bindings/fillParts';
 import { useConfiguration } from '../bindings/useConfiguration';
 import { Editing } from '../readOnly/Editing';
 import { UntilChecked } from '../UntilChecked';
@@ -79,7 +81,7 @@ export function EndpointPage({ id, target: place }: { id: string; target?: Place
               <select value={by} onChange={(e) => setBy(e.target.value as Grouping)}>{GROUPINGS.map((x) => <option key={x}>{x}</option>)}</select>
             </label>
             <div className="row ep-acts">
-              {fillable(p, [column]).length > 0 && !newer && <Editing><button type="button" id="ep-fill" className="btn" aria-expanded={!!at} onClick={() => setFilling(at ? undefined : { of: id, at: startAt() })}>Fill many…</button></Editing>}
+              {fillable(p, [column]).length > 0 && !newer && <Editing><button type="button" id="ep-fill" className="btn" aria-expanded={!!at} onClick={() => (at ? leaving(() => setFilling(undefined), FILLING) : setFilling({ of: id, at: startAt() }))}>Fill many…</button></Editing>}
               <UntilChecked><button type="button" className="btn" onClick={() => saveFile(`${t.key}-variables.csv`, endpointToCsv(p, id))}>Export CSV…</button></UntilChecked>
             </div>
           </>

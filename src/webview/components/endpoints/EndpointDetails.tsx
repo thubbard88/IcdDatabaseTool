@@ -49,11 +49,14 @@ export function EndpointDetails({ target: t }: { target: Target }) {
     <Panel title="Details">
       <div className="stack">
         <div className="row ep-fields">{box('name', 'Name')}{box('key', 'Key')}</div>
-        <dl className="kv">
-          <div><dt>How it runs</dt><dd>{HOW[howOf(t)]}</dd></div>
-          <div><dt>Variables</dt><dd>{count ? plural(count, 'variable') : 'None'}{shown.kept > 0 && `, ${shown.kept} without a path or set aside`}</dd></div>
-          <div><dt>Runs in</dt><dd>{runs.length ? runs.map((c) => c.name).join(', ') : 'No configuration'}</dd></div>
-        </dl>
+        {/* While it is not retired, Status and This endpoint stand beside it on the page and say this. */}
+        {t.retired && (
+          <dl className="kv">
+            <div><dt>How it runs</dt><dd>{HOW[howOf(t)]}</dd></div>
+            <div><dt>Variables</dt><dd>{count ? plural(count, 'variable') : 'None'}{shown.kept > 0 && `, ${shown.kept} without a path or set aside`}</dd></div>
+            <div><dt>Runs in</dt><dd>{runs.length ? runs.map((c) => c.name).join(', ') : 'No configuration'}</dd></div>
+          </dl>
+        )}
         {isBuiltIn(t.id) ? (
           <p className="muted">{t.name} is part of the ICD. It can be renamed, and it cannot be retired or deleted.</p>
         ) : (

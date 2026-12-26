@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cellsOf, runOf, type Cell } from '../../lib/bindings/cells';
 import { columnMarks } from '../../lib/bindings/configurations';
+import { endpointCountAt } from '../../lib/bindings/counts';
 import { columnsOf, FLIGHT_SOFTWARE, NO_PATH, SIMULATION, type Column } from '../../lib/bindings/columns';
 import { enterCell } from '../../lib/bindings/quickEntry';
 import { resolvedFor } from '../../lib/bindings/resolved';
@@ -152,6 +153,7 @@ export function useBindingEditing({ device, rows, view }: {
     <BindingsGrid
       device={device} rows={listed} grouped={grouped} columns={columns} cellOf={cellOf} marks={columnMarks(configuration, lru?.uid ?? device)}
       openCount={(c) => ({
+        toName: endpointCountAt(project, c.target, lru?.uid ?? device, configuration?.id)?.open,
         unbound: (run ? c.target === run.target : c.needed) ? rows.filter((r) => cellOf(r, c).state === 'needed').length : undefined,
         waiting: counted.filter((x) => targetOf(x.record) === c.target && (c.key !== SIMULATION.key)).length,
       })}

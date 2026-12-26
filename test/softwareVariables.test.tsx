@@ -234,7 +234,10 @@ describe('the panel', () => {
     page(q, 'ADC-1');
     const cell = panel().getByText('old.mach').closest('td')!;
     expect(cell.dataset.col).toBe(sil);
-    expect(cell.textContent).toContain('is not assigned to a path');
+    expect(cell.textContent).toContain('is not assigned to a path yet');
+    // The choices are one press away, so that a page with many such names stays short.
+    expect(within(cell).queryByRole('button', { name: /old\.mach on every path/ })).toBeNull();
+    press(within(cell).getByRole('button', { name: 'Assign… old.mach' }));
     expect(screen.getByRole('region', { name: 'Names of ADC-1 to see to' }).textContent).toContain('1 signal binding of ADC-1 is not assigned to a path');
     press(within(cell).getByRole('button', { name: 'Use old.mach on every path' }));
     expect(bindings().map(([name]) => name)).toEqual(['old.mach', 'old.mach']);

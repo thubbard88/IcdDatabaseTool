@@ -7,12 +7,14 @@ import { endpointRows, findIn, firstRows, groupedBy, groupStanding, lruGroup, lr
 import { resolvedFor } from '../../lib/bindings/resolved';
 import { idOf } from '../../lib/bindings/resolve/values';
 import { isDiscrete, isNoPath } from '../../lib/bindings/rows';
+import { leaving } from '../../lib/openEdits';
 import { Go, useRoute, type Route, type Target as Place } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import type { Configuration, Target } from '../../model/types';
 import { Drafts } from '../bindings/DraftInput';
+import { FILLING } from '../bindings/fillParts';
 import { FillMany } from '../bindings/FillMany';
 import { ChipGroup, Columns, Panel } from '../ui';
 import { AboutEndpoint, EndpointFindings } from './EndpointFindings';
@@ -157,8 +159,8 @@ export function EndpointVariables({ target: t, configuration, onConfiguration, b
   const fill = useRef<HTMLDivElement>(null);
   const filler = useRef<HTMLElement>(null);
   const openFill = (device: string) => {
-    filler.current = document.activeElement as HTMLElement;
-    onFill(device);
+    const from = document.activeElement as HTMLElement;
+    leaving(() => { filler.current = from; onFill(device); }, FILLING);
   };
   const closed = useRef(false);
   useLayoutEffect(() => {
@@ -192,7 +194,7 @@ export function EndpointVariables({ target: t, configuration, onConfiguration, b
     <Drafts value={edit.drafts}>
       <Columns
         main={(
-          <Panel title={`Variables of ${name}`} note="The same cells as on each LRU page: click one to type a name">
+          <Panel title={`Variables of ${name}`} note="Click a cell to type a name">
             <div ref={list} tabIndex={-1} className="stack ep-list-of" role="region" aria-label={`Variables of ${name}`}>
               <p className="ep-what">
                 <strong>{plural(counts.totals.variables, 'variable')} at {plural(counts.totals.lrus, 'LRU')}.</strong>{' '}
@@ -201,7 +203,7 @@ export function EndpointVariables({ target: t, configuration, onConfiguration, b
               {fillAt && (
                 <div ref={fill} tabIndex={-1} className="ep-filling stack">
                   <label className="field"><span>At the LRU</span>
-                    <select value={fillAt} onChange={(e) => onFill(e.target.value)}>{[...counts.lrus.values()].filter((x) => x.total).map((x) => <option key={x.lru} value={x.name}>{x.name}{x.open ? `, ${x.open} open` : ''}</option>)}</select>
+                    <select value={fillAt} onChange={(e) => { const next = e.target.value; leaving(() => onFill(next), FILLING); }}>{[...counts.lrus.values()].filter((x) => x.total).map((x) => <option key={x.lru} value={x.name}>{x.name}{x.open ? `, ${x.open} open` : ''}</option>)}</select>
                   </label>
                   <FillMany key={fillAt} device={fillAt} endpoint={id} listed={fillListed} onClose={filled} />
                 </div>

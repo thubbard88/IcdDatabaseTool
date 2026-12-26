@@ -21,7 +21,7 @@ export function EntryLines({ edit, has, onGo }: { edit: VariableEditing; has: (d
   };
   return (
     <>
-      <div aria-live="polite">
+      <div aria-live="polite" className="ep-live">
         {confirmed && (
           <div className={`ep-said ${confirmed.inIcd ? 'ep-waits-for' : ''}`}>
             <span aria-hidden="true">{confirmed.inIcd ? '●' : '✓'}</span> {confirmed.parts.map((x, i) => <Fragment key={i}>{typeof x === 'string' ? x : <span className="mono">{x.name}</span>}</Fragment>)}{' '}

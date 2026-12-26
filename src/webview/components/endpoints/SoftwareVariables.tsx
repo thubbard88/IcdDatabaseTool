@@ -1,15 +1,17 @@
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { Fragment, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { FLIGHT_SOFTWARE, type Column } from '../../lib/bindings/columns';
 import { choiceName, runsAs } from '../../lib/bindings/configurations';
 import { countText, endpointCountAt, haveText, openInConfiguration, type EndpointCount } from '../../lib/bindings/counts';
 import { allTargets } from '../../lib/bindings/data';
 import { hasPath, missingSays, tableGroups, type TableRow } from '../../lib/bindings/table';
-import { isBinding, targetOf, waitingNames } from '../../lib/bindings/waiting';
+import { isBinding, waitingNames } from '../../lib/bindings/waiting';
+import { leaving } from '../../lib/openEdits';
 import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Drafts } from '../bindings/DraftInput';
+import { FILLING } from '../bindings/fillParts';
 import { FillMany } from '../bindings/FillMany';
 import { asideNames } from '../bindings/SetAside';
 import { useConfiguration } from '../bindings/useConfiguration';
@@ -44,6 +46,9 @@ export function SoftwareVariables({ device }: { /** The LRU by name. */ device: 
   const rows = groups.flatMap((g) => g.rows);
   const keys = useMemo(() => new Set(rows.flatMap((r) => r.rows.map((x) => x.key))), [groups]);
   const missing = missingSays(device, groups);
+  const at = (c: Column) => countAt(project, device, c.target, edit.configuration?.id);
+  /** With many side by side each count is at the head of its column, and with one or two the line above says it, once. */
+  const apart = shown.length > 2;
   const beside = shown.filter((c) => c.apart);
   /** The endpoint that the form begins with: the first shown beside the ICD, or else Flight software. */
   const fillOf = (shown.find((c) => c.apart && allTargets(project).find((t) => t.id === c.target)?.kind !== 'observer') ?? FLIGHT_SOFTWARE).target;
@@ -58,11 +63,15 @@ export function SoftwareVariables({ device }: { /** The LRU by name. */ device: 
             {rows.length === 0 ? <p className="muted">{device} sends and receives nothing yet, so there is no signal to name.</p> : (
               <>
                 <div className="row ep-counts">
-                  <div>{shown.map((c) => <OpenLine key={c.key} project={project} device={device} column={c} configurationId={edit.configuration?.id} listing={only === c} onList={(on) => list(on ? c.key : undefined)} />)}</div>
-                  <Editing><button ref={fillAt} type="button" className="btn" aria-expanded={filling} onClick={() => setFilling(!filling)}>Fill many…</button></Editing>
+                  <div>
+                    {apart
+                      ? <OpenOf open={shown.flatMap((c) => { const open = at(c)?.open; return open ? [{ column: c, open }] : []; })} listing={only} onList={(c) => list(c?.key)} />
+                      : shown.map((c) => <OpenLine key={c.key} column={c} count={at(c)} listing={only === c} onList={(on) => list(on ? c.key : undefined)} />)}
+                  </div>
+                  <Editing><button ref={fillAt} type="button" className="btn" aria-expanded={filling} onClick={() => (filling ? leaving(() => setFilling(false), FILLING) : setFilling(true))}>Fill many…</button></Editing>
                 </div>
                 {filling && <FillMany key={`fill ${device}`} device={device} endpoint={fillOf} onClose={(said) => { setFilling(false); if (said) edit.setStatus(said); fillAt.current?.focus(); }} />}
-                <EndpointTable key={device} groups={groups} columns={shown} edit={edit} label={`Software variables of ${device}`} only={isOpen} head={(c) => <HeadCount project={project} device={device} column={c} configurationId={edit.configuration?.id} />} />
+                <EndpointTable key={device} groups={groups} columns={shown} edit={edit} label={`Software variables of ${device}`} only={isOpen} head={(c) => <HeadCount away={notHere(project, c.target, device)} count={apart || !at(c)?.open ? at(c) : undefined} />} />
                 <p className="muted ep-foot">{[missing, 'Click a cell to type a name.', beside.length ? `The variables of ${beside.map((c) => c.name).join(', ')} are kept beside the ICD: changing one changes no revision, baseline or approval.` : ''].filter(Boolean).join(' ')}</p>
               </>
             )}
@@ -79,10 +88,8 @@ const countAt = (p: Project, device: string, target: string, configurationId?: s
   endpointCountAt(p, target, p.devices.find((d) => d.id === device)?.uid ?? device, configurationId);
 const unitsOf = (c: EndpointCount, n: number) => plural(n, c.unit === 'signals' ? 'signal' : c.unit === 'paths' ? 'path' : 'name');
 
-/** Under the name of an endpoint at the head of its column: how far the LRU is, and whether it is run as it at all. */
-function HeadCount({ project: p, device, column, configurationId }: { project: Project; device: string; column: Column; configurationId?: string }) {
-  const c = countAt(p, device, column.target, configurationId);
-  const away = notHere(p, column.target, device);
+/** Under the name of an endpoint at the head of its column: whether the LRU is run as it at all, and how far it is. */
+function HeadCount({ away, count: c }: { away?: string; count?: EndpointCount }) {
   return (
     <span className="ep-of">
       {away && <span className="muted">{away}</span>}
@@ -91,19 +98,23 @@ function HeadCount({ project: p, device, column, configurationId }: { project: P
   );
 }
 
-/** "SIL: 7 of 9 signals have a variable. 2 are open." Nothing where all have one, or the LRU does not run as the endpoint. */
-function OpenLine({ project: p, device, column, configurationId, listing, onList }: { project: Project; device: string; column: Column; configurationId?: string; listing: boolean; onList: (on: boolean) => void }) {
-  const c = countAt(p, device, column.target, configurationId);
-  const waits = new Set(waitingNames(p).filter((x) => x.lru === device && targetOf(x.record) === column.target).map((x) => x.value)).size;
-  if (!listing && (!c || !c.total || c.filled === c.total || (!c.open && notHere(p, column.target, device)))) return null;
+/** "SIL: 7 of 9 signals have a variable. 2 are open." Nothing where nothing is open. */
+function OpenLine({ column, count: c, listing, onList }: { column: Column; count?: EndpointCount; listing: boolean; onList: (on: boolean) => void }) {
+  if (!c || (!listing && !c.open)) return null;
   return (
     <p>
-      <strong className={c!.open ? 'warn' : undefined}>{column.name}: {haveText(c!)}.</strong>{' '}
-      {c!.open > 0 && <>{c!.open} {c!.open === 1 ? 'is' : 'are'} open. </>}
-      {waits > 0 && <>{waits} {waits === 1 ? 'has' : 'have'} a name that is not assigned to a path. </>}
-      {listing ? <button type="button" className="jump" onClick={() => onList(false)}>Show all rows</button> : c!.open > 0 && <button type="button" className="jump" onClick={() => onList(true)}>Show the {c!.open} open<span className="sr-only"> of {column.name}</span></button>}
+      <strong className={c.open ? 'warn' : undefined}>{column.name}: {haveText(c)}.</strong>{' '}
+      {c.open > 0 && <>{c.open} {c.open === 1 ? 'is' : 'are'} open. </>}
+      {listing ? <button type="button" className="jump" onClick={() => onList(false)}>Show all rows</button> : <button type="button" className="jump" onClick={() => onList(true)}>Show the {c.open} open<span className="sr-only"> of {column.name}</span></button>}
     </p>
   );
+}
+
+/** The same for many side by side, whose counts are at the heads of their columns: only the way to what is open. */
+function OpenOf({ open, listing, onList }: { open: { column: Column; open: number }[]; listing?: Column; onList: (c?: Column) => void }) {
+  if (listing) return <p>Only what is open in {listing.name} is listed. <button type="button" className="jump" onClick={() => onList()}>Show all rows</button></p>;
+  if (!open.length) return null;
+  return <p>Show only what is open in {open.map(({ column: c, open: n }, i) => <Fragment key={c.key}>{i > 0 && ' · '}<button type="button" className="jump" onClick={() => onList(c)}>{c.name}, {n}</button></Fragment>)}</p>;
 }
 
 /** The names of this LRU that are on no path, or on one that the design has no longer, with the way to where they are seen to. */

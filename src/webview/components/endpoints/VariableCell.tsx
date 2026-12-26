@@ -1,15 +1,15 @@
-import { Fragment, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ICONS, type Cell } from '../../lib/bindings/cells';
 import { standingAt } from '../../lib/bindings/configurations';
 import { usableHere } from '../../lib/bindings/entry';
 import { isObserver } from '../../lib/bindings/edit';
 import { isDiscrete, isNoPath, rowText } from '../../lib/bindings/rows';
 import type { TableCell } from '../../lib/bindings/table';
-import type { Waiting } from '../../lib/bindings/waiting';
+import { nameText, type Waiting } from '../../lib/bindings/waiting';
 import type { Project } from '../../model/types';
 import { DraftInput } from '../bindings/DraftInput';
 import { boxAt } from '../bindings/useDrafts';
-import { WaitingNames } from '../bindings/WaitingNames';
+import { WaitingNames, type ActOnNames } from '../bindings/WaitingNames';
 import { Editing } from '../readOnly/Editing';
 import type { VariableEditing } from './useVariableEditing';
 
@@ -25,6 +25,22 @@ export function notHere(p: Project, target: string, device: string): string | un
   const lru = p.devices.find((d) => d.id === device);
   const at = standingAt(p, target, lru?.uid ?? device);
   return at === 'runs' || at === 'unused' ? undefined : `${device} ${NOT_HERE[at]}`;
+}
+
+/** Names that are on no path: which they are, and on demand the paths that each could be for. */
+function Waits({ project, waiting, onAct }: { project: Project; waiting: Waiting[]; onAct: ActOnNames }) {
+  const [open, setOpen] = useState(false);
+  const names = waiting.map((x) => nameText(x.record)).join(', ');
+  // Where nothing carries the signal, the name can only go to another one, or away.
+  const carried = waiting.some((x) => x.choices.length);
+  const act = open ? 'Close' : carried ? 'Assign…' : 'Move or remove…';
+  return (
+    <div className="ep-waits">
+      {open ? <WaitingNames project={project} waiting={waiting} onAct={onAct} inCell />
+        : <span className="bd-detail"><span className="mono">{names}</span> {carried ? `${waiting.length === 1 ? 'is' : 'are'} not assigned to a path yet` : `${waiting.length === 1 ? 'waits' : 'wait'}: nothing carries this signal here yet`}</span>}
+      <Editing><button type="button" className="jump" aria-expanded={open} aria-label={`${act} ${names}`} onClick={() => setOpen(!open)}>{act}</button></Editing>
+    </div>
+  );
 }
 
 /**
@@ -59,7 +75,7 @@ export function VariableCell({ of, edit }: { of: TableCell; edit: VariableEditin
   const first = all.find((x) => !column.read(p, x, field.key)) ?? all[0];
   const isFor = (x: Waiting) => !x.choices.length || (x.free.length ? x.free : x.choices).some((c) => c.key === row.path?.key);
   const waits = row.role === 'Receives' ? waiting.filter(isFor) : first === row ? waiting : [];
-  const wait = waits.length > 0 && <div className="ep-waits"><WaitingNames project={p} waiting={waits} onAct={edit.act} inCell /></div>;
+  const wait = waits.length > 0 && <Waits project={p} waiting={waits} onAct={edit.act} />;
 
   if (isNoPath(row)) return wait || <span className="muted">No path yet</span>;
   if (cell.say && !cell.path && isDiscrete(row)) return <span className="muted" title={cell.say}><span aria-hidden="true">{ICONS.unneeded}</span> <span className="bd-note">{cell.note}</span></span>;
@@ -104,7 +120,7 @@ export function VariableCell({ of, edit }: { of: TableCell; edit: VariableEditin
   return (
     <>
       <Editing>
-        <button type="button" className="ep-name" onClick={() => start(field.key)} {...typing}>
+        <button type="button" className="ep-name ep-has" onClick={() => start(field.key)} {...typing}>
           <span className={'bd-state ' + cell.state} aria-hidden="true">{ICONS[cell.state]}</span> <span className="mono ep-path">{cell.path}</span><span className="sr-only">, {column.name} for {what}</span>
         </button>
         {facts.length > 0 && <span className="bd-detail">{facts.map((x, i) => <Fragment key={i}>{i > 0 && ' · '}{x}</Fragment>)}</span>}

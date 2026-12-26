@@ -21,7 +21,7 @@ export function ShownEndpoints({ device, of: { all, shown, setShown, show, madeR
         <ChooseEndpoints device={device} all={all} shown={shown} onShown={setShown} onAdd={() => setAdding(true)} />
         <AddEndpoint open={adding} setOpen={setAdding} onAdded={show} />
       </div>
-      <div role="status">{madeRoom && <MadeRoomSays all={all} {...madeRoom} />}</div>
+      <div role="status" className="ep-live">{madeRoom && <MadeRoomSays all={all} {...madeRoom} />}</div>
     </>
   );
 }

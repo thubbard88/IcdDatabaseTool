@@ -9,6 +9,7 @@ import { boxOf } from '../components/bindings/useDrafts';
 import { CheckList } from '../components/bindings/CheckList';
 import { CsvPreview } from '../components/bindings/CsvPreview';
 import { FillMany } from '../components/bindings/FillMany';
+import { FILLING } from '../components/bindings/fillParts';
 import { ConnectionPreview } from '../components/bindings/ConnectionPreview';
 import { ExportPlan } from '../components/bindings/ExportPlan';
 import { ResultLine } from '../components/bindings/ResultLine';
@@ -35,6 +36,7 @@ import { Go, navigate, showRecord, useRoute, type Route } from '../lib/router';
 import { list, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
 import { bindingsToCsv } from '../lib/bindings/csv';
+import { leaving } from '../lib/openEdits';
 import { openVariables } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
@@ -251,7 +253,7 @@ export function Software({ param, target }: ScreenProps) {
         {/* Above the grid, so that many names at once is seen before the first is typed. */}
         {rows.length > 0 && (
           <div className="bd-fill-open">
-            <Editing><button ref={fillButton} type="button" className="btn" aria-expanded={filling === device} onClick={() => { setStatus(''); setFilling(filling === device ? undefined : device); }}>Fill many...</button></Editing>
+            <Editing><button ref={fillButton} type="button" className="btn" aria-expanded={filling === device} onClick={() => { setStatus(''); if (filling === device) leaving(() => setFilling(undefined), FILLING); else setFilling(device); }}>Fill many...</button></Editing>
           </div>
         )}
         {rows.length > 0 && filling === device && (
