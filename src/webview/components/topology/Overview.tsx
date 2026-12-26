@@ -1,7 +1,8 @@
 import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { kindColours } from '../../lib/busKinds';
-import { kindWords, overviewOf, pairId, sentWords, type Group, type Overview as Seen, type Pair, type Way } from '../../lib/overview';
+import { kindWords, missingWords, overviewOf, pairId, sentWords, type Group, type Missing, type Overview as Seen, type Pair, type Way } from '../../lib/overview';
 import { BOX_W, NAME_LINE, overviewDrawing, PAD, TEXT_LINE, type Drawing, type Line } from '../../lib/overviewDrawing';
+import { redundancyOf } from '../../lib/redundancyFrames';
 import { Go } from '../../lib/router';
 import { busScreen, list, plural } from '../../lib/routing';
 import { shade } from '../../lib/shade';
@@ -78,9 +79,9 @@ function colours(p: Project, o: Seen): Map<string, string> {
   const sent = new Set(o.ways.flatMap((w) => w.kinds.map((k) => k.kind)));
   return new Map([...kindColours(p.buses)].flatMap(([kind, colour]) => (sent.has(kind) ? [[kind, shade(colour)] as const] : [])));
 }
-const colourOf = (of: Map<string, string>, x: Pair) => (x.state === 'missing' ? 'var(--error)' : x.state === 'wired' ? 'var(--muted)' : x.kinds.length === 1 ? of.get(x.kinds[0])! : 'var(--text-2)');
+const colourOf = (of: Map<string, string>, x: Pair) => (x.state === 'missing' ? 'var(--error)' : x.state === 'wired' ? 'var(--muted)' : x.kinds.length === 1 ? of.get(x.kinds[0])! : 'var(--text)');
 
-const pairWords = (x: Pair) => (x.state === 'wired' ? `${list(x.silent!.buses.map((b) => b.name))}, no message` : x.state === 'missing' ? 'Not delivered' : `${kindWords([x.ab, x.ba])}`);
+const pairWords = (x: Pair) => (x.state === 'wired' ? `${list(x.silent!.buses.map((b) => b.name))}, no message` : x.state === 'missing' ? 'Not delivered' : `${kindWords([x.ab, x.ba])}${x.missing.length ? `; ${missingWords(x.missing)} not delivered` : ''}`);
 
 function Blocks({ d, o, free, group, pair, choose, onOpen }: { d: Drawing; o: Seen; free: number; group?: Group; pair?: Pair; choose: (c: Choice) => void; onOpen: (id: string) => void }) {
   const { project } = useProject();
@@ -105,7 +106,7 @@ function Blocks({ d, o, free, group, pair, choose, onOpen }: { d: Drawing; o: Se
       <div style={{ width: Math.floor(d.w * scale), height: Math.ceil(d.h * scale) }}>
         <div className="ov-canvas" data-testid="overview-canvas" style={{ width: d.w, height: d.h, transform: scale < 1 ? `scale(${scale})` : undefined }} onClick={(e) => { if (e.target === e.currentTarget) choose(undefined); }}>
           <svg aria-hidden="true" width={d.w} height={d.h}>
-            <defs>{[...of].map(([, colour], i) => marker(String(i), colour))}{marker('-1', 'var(--text-2)')}{marker('-1e', 'var(--error)')}</defs>
+            <defs>{[...of].map(([, colour], i) => marker(String(i), colour))}{marker('-1', 'var(--text)')}{marker('-1e', 'var(--error)')}</defs>
             {lines.map((l) => (
               <g
                 key={l.pair.id} data-pair={`${name(l.pair.a)} / ${name(l.pair.b)}`} className={`ov-line ${at ? (strong(l.pair) ? 'strong' : 'faint') : ''}`}
@@ -129,7 +130,7 @@ function Blocks({ d, o, free, group, pair, choose, onOpen }: { d: Drawing; o: Se
             >
               {b.name.map((x, i) => <span key={i} className="name" style={{ lineHeight: `${NAME_LINE}px` }}>{x}</span>)}
               {b.lrus.map((x, i) => <span key={i} className="lrus" style={{ lineHeight: `${TEXT_LINE}px` }}>{x}</span>)}
-              {b.missing > 0 && <span className="lrus error" style={{ lineHeight: `${TEXT_LINE}px` }}>! {plural(b.missing, 'message')} not delivered</span>}
+              {b.missing && <span className="lrus error" style={{ lineHeight: `${TEXT_LINE}px` }}>! {b.missing} not delivered</span>}
               {b.ports.map((p, i) => {
                 const own = d.lines.filter((l) => p.pairs.includes(l.pair.id));
                 return <span key={i} className={`port ${p.side} ${at ? (own.some((l) => strong(l.pair)) ? 'strong' : 'faint') : ''}`} style={{ top: p.y - b.y - 8, color: colourOf(of, own[0].pair) }}>{p.words}</span>;
@@ -147,18 +148,24 @@ function Blocks({ d, o, free, group, pair, choose, onOpen }: { d: Drawing; o: Se
 // The list beside it
 
 type Heading = { heading: React.RefObject<HTMLHeadingElement | null> };
-const BusLink = ({ bus }: { bus: Bus }) => { const { project } = useProject(); return <Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go>; };
+const BusLink = ({ bus }: { bus: Bus }) => { const { project } = useProject(); return <><Go to={busScreen(project, bus.name)} param={bus.name}>{bus.name}</Go>{bus.draft && ' (provisional)'}</>; };
 const MessageLinks = ({ messages }: { messages: Message[] }) => {
   const { project } = useProject();
   return <ul className="ov-msgs">{messages.map((m) => <li key={m.id}><Go to="messages" param={m.id}>{calledWithSource(project, m)}</Go></li>)}</ul>;
 };
+/** What does not arrive, each with a link to where it can be mended. */
+function Lost({ of }: { of: Missing }) {
+  return <>
+    {of.messages.length > 0 && <MessageLinks messages={of.messages} />}
+    {of.links.length > 0 && <ul className="ov-msgs">{of.links.map((bus) => <li key={bus}><Go to="discretes" param={bus}>{bus}</Go>, not wired at both ends</li>)}</ul>}
+  </>;
+}
 
 function OfAll({ o, heading, choose }: { o: Seen; choose: (c: Choice) => void } & Heading) {
   const { project } = useProject();
   const of = useMemo(() => colours(project, o), [project, o]);
   const name = (id: string) => o.groups.find((g) => g.id === id)!.name;
   const silent = o.pairs.filter((x) => x.state === 'wired');
-  const missing = o.missing.reduce((n, x) => n + x.messages.length, 0);
   return (
     <>
       <h2 ref={heading} tabIndex={-1}>Whole aircraft</h2>
@@ -167,14 +174,14 @@ function OfAll({ o, heading, choose }: { o: Seen; choose: (c: Choice) => void } 
       <h3>Lines</h3>
       <ul className="ov-key">
         {[...of].sort(([a], [b]) => a.localeCompare(b)).map(([kind, colour]) => <li key={kind}><Sample colour={colour} />{kind}</li>)}
-        {o.pairs.some((x) => x.kinds.length > 1) && <li><Sample colour="var(--text-2)" />Several kinds</li>}
+        {o.pairs.some((x) => x.kinds.length > 1) && <li><Sample colour="var(--text)" />Several kinds</li>}
         {o.pairs.some((x) => x.state === 'missing') && <li><Sample colour="var(--error)" dash="10 4 2 4" />Not delivered by any wiring</li>}
         {o.pairs.some((x) => x.state === 'wired' && x.drawn) && <li><Sample colour="var(--muted)" dash="2 5" />On one bus, no message</li>}
       </ul>
-      {missing > 0 && <>
+      {o.missing.length > 0 && <>
         <h3><Level level="Error" /> Not delivered</h3>
         <ul className="ov-rows">
-          {o.missing.map((x) => <li key={`${x.from}/${x.to}`}>{name(x.from)} to {name(x.to)}: {plural(x.messages.length, 'message')}<MessageLinks messages={x.messages} /></li>)}
+          {o.missing.map((x) => <li key={`${x.from}/${x.to}`}>{name(x.from)} to {name(x.to)}: {missingWords([x])}<Lost of={x} /></li>)}
         </ul>
       </>}
       {silent.length > 0 && (
@@ -196,6 +203,7 @@ function OfGroup({ o, group, heading, choose, onOpen }: { o: Seen; group: Group;
   const missing = o.missing.filter((x) => x.from === group.id || x.to === group.id);
   const silent = o.pairs.filter((x) => x.state === 'wired' && (x.a === group.id || x.b === group.id));
   const name = (id: string) => o.groups.find((g) => g.id === id)!.name;
+  const redundant = redundancyOf(group.lrus).filter((x) => x.members.length > 1);
   const row = (w: Way, other: string) => <WayRow key={other} way={w} name={<button type="button" className="ov-link" onClick={() => choose({ pair: pairId(group.id, other) })}>{name(other)}</button>} onAll={() => choose({ pair: pairId(group.id, other) })} />;
   const rows = (title: string, ways: Way[], end: 'from' | 'to') => (
     <>
@@ -208,12 +216,13 @@ function OfGroup({ o, group, heading, choose, onOpen }: { o: Seen; group: Group;
       <Head heading={heading} title={group.name} choose={choose} />
       <button type="button" className="btn primary" onClick={() => onOpen(group.id)}>{group.id ? `Open ${group.name}` : 'Open these LRUs'}</button>
       <p className="ov-lrus">{group.lrus.map((x, i) => <span key={x.uid ?? x.id}>{i ? ', ' : ''}<Go to="devices" param={x.id}>{x.id}</Go></span>)}</p>
+      {redundant.length > 0 && <p>Redundant: {redundant.map((x) => `${list(x.members)} (${x.group})`).join('; ')}</p>}
       {rows('Sends to', others('from'), 'to')}
       {rows('Receives from', others('to'), 'from')}
       {own && <><h3>Between its own LRUs</h3><ul className="ov-rows"><WayRow way={own} /></ul></>}
       {missing.length > 0 && <>
         <h3><Level level="Error" /> Not delivered</h3>
-        <ul className="ov-rows">{missing.map((x) => <li key={`${x.from}/${x.to}`}>{name(x.from)} to {name(x.to)}<MessageLinks messages={x.messages} /></li>)}</ul>
+        <ul className="ov-rows">{missing.map((x) => <li key={`${x.from}/${x.to}`}>{name(x.from)} to {name(x.to)}<Lost of={x} /></li>)}</ul>
       </>}
       {silent.length > 0 && <>
         <h3>On one bus, no message</h3>
@@ -267,7 +276,7 @@ function OfPair({ o, pair, heading, choose }: { o: Seen; pair: Pair; choose: (c:
       <Head heading={heading} title={`${name(pair.a)} and ${name(pair.b)}`} choose={choose} />
       {pair.ab && way(pair.ab)}
       {pair.ba && way(pair.ba)}
-      {pair.missing.map((x) => <section key={x.from}><h3><Level level="Error" /> Not delivered from {link(x.from)} to {link(x.to)}</h3><MessageLinks messages={x.messages} /></section>)}
+      {pair.missing.map((x) => <section key={x.from}><h3><Level level="Error" /> Not delivered from {link(x.from)} to {link(x.to)}</h3><Lost of={x} /></section>)}
       {pair.silent && <p>Both are on {pair.silent.buses.map((b, i) => <span key={b.name}>{i ? ', ' : ''}<BusLink bus={b} /></span>)}, and no message passes between them.</p>}
     </>
   );
@@ -294,7 +303,7 @@ function Table({ o, chosen, show }: { o: Seen; chosen?: string; show: (c: Choice
                 {o.groups.map((to) => {
                   const k = JSON.stringify([g.id, to.id]);
                   const [w, m] = [way.get(k), lost.get(k)];
-                  const words = [w && `${sentWords(w)} on ${kindWords([w])}`, m && `${plural(m.messages.length, 'message')} not delivered`].filter(Boolean).join('; ');
+                  const words = [w && `${sentWords(w)} on ${kindWords([w])}`, m && `${missingWords([m])} not delivered`].filter(Boolean).join('; ');
                   return (
                     <td key={to.id} className={`${g === to ? 'own' : ''}${g !== to && chosen === pairId(g.id, to.id) ? ' chosen' : ''}`}>
                       {(w || m) && (

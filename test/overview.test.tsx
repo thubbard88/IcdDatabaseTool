@@ -77,6 +77,13 @@ describe('overviewOf', () => {
     expect(overviewOf(madeUp({ messages: messages.filter((m) => m.name !== 'M5') })).pairs.find((x) => x.id === pairId('air', NO_SUBSYSTEM))).toMatchObject({ state: 'wired', drawn: true });
   });
 
+  it('does not call a discrete delivered while an end of its link is not wired', () => {
+    const p = madeUp();
+    const loose = overviewOf({ ...p, devices: p.devices.map((d) => (d.id === 'C1' ? { ...d, ports: d.ports.filter((x) => x.bus !== 'DISC-1') } : d)) });
+    expect(loose.ways.find((w) => w.from === FL && w.to === 'crew')).toMatchObject({ messages: 1, discretes: 0 });
+    expect(loose.missing.find((m) => m.from === FL && m.to === 'crew')).toMatchObject({ messages: [], links: ['DISC-1'] });
+  });
+
   it('draws no line for a bus with one group on it', () => {
     const p = madeUp();
     const alone = overviewOf({ ...p, messages: p.messages.filter((m) => m.name === 'M4'), discreteLinks: [], devices: p.devices.map((d) => ({ ...d, ports: d.ports.filter((x) => x.bus === 'CAN-3') })) });

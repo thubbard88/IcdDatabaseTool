@@ -1,7 +1,7 @@
 import type { Bus, Device, Message, Project } from '../model/types';
 import { flowsOf, isOpen } from './flows';
 import { once } from './once';
-import { busByName, canReceive, canTransmit, deviceById, devicesOn, list, plural } from './routing';
+import { busByName, canReceive, canTransmit, deviceById, devicesOn, isAttached, list, plural } from './routing';
 
 /**
  * The aircraft at one look: which groups of LRUs there are, which of them exchange messages, and by which kinds of bus.
@@ -17,8 +17,8 @@ export interface Group { id: string; name: string; lrus: Device[] }
 export interface Carried { bus: Bus; messages: Message[]; discretes: number }
 /** All that one group sends to another, by kind of bus. */
 export interface Way { from: string; to: string; kinds: { kind: string; on: Carried[] }[]; messages: number; discretes: number }
-/** Messages that a group should get from another and that no wiring delivers. */
-export interface Missing { from: string; to: string; messages: Message[] }
+/** Messages that a group should get from another and that no wiring delivers, and discrete links that are not wired at both ends. */
+export interface Missing { from: string; to: string; messages: Message[]; links: string[] }
 /** Two groups on one bus, where one could send to the other and nothing does. */
 export interface Silent { a: string; b: string; buses: Bus[] }
 
@@ -60,7 +60,12 @@ export function overviewOf(p: Project): Overview {
   for (const d of p.devices) { const own = members.get(groupOf(p, d)); if (own) own.push(d); else members.set(groupOf(p, d), [d]); }
 
   const ways = new Map<string, { from: string; to: string; buses: Map<string, Carried> }>();
-  const missing = new Map<string, { from: string; to: string; messages: Set<Message> }>();
+  const missing = new Map<string, { from: string; to: string; messages: Set<Message>; links: Set<string> }>();
+  const lost = (from: string, to: string) => {
+    let own = missing.get(key(from, to));
+    if (!own) missing.set(key(from, to), own = { from, to, messages: new Set(), links: new Set() });
+    return own;
+  };
   const carried = (from: string, to: string, name: string): Carried | undefined => {
     const bus = busByName(p, name);
     if (!bus) return undefined;
@@ -72,17 +77,15 @@ export function overviewOf(p: Project): Overview {
   };
   for (const f of flowsOf(p)) {
     const [from, to] = [groupOf(p, deviceById(p, f.publisher)!), groupOf(p, deviceById(p, f.receiver)!)];
-    if (isOpen(f)) {
-      const own = missing.get(key(from, to));
-      if (own) own.messages.add(f.message); else missing.set(key(from, to), { from, to, messages: new Set([f.message]) });
-    }
-    // The flows of one message follow each other, so the last one tells whether it is there.
+    if (isOpen(f)) lost(from, to).messages.add(f.message);
     for (const name of f.buses) { const on = carried(from, to, name); if (on && !on.messages.includes(f.message)) on.messages.push(f.message); }
   }
   for (const l of p.discreteLinks) {
     const [from, to] = [deviceById(p, l.from), deviceById(p, l.to)];
-    const on = from && to && l.discretes.length ? carried(groupOf(p, from), groupOf(p, to), l.bus) : undefined;
-    if (on) on.discretes += l.discretes.length;
+    if (!from || !to || !l.discretes.length) continue;
+    const wired = isAttached(from, l.bus) && isAttached(to, l.bus);
+    const on = wired ? carried(groupOf(p, from), groupOf(p, to), l.bus) : undefined;
+    if (on) on.discretes += l.discretes.length; else lost(groupOf(p, from), groupOf(p, to)).links.add(l.bus);
   }
 
   const silent = new Map<string, Silent>();
@@ -111,7 +114,7 @@ export function overviewOf(p: Project): Overview {
         messages: new Set([...buses.values()].flatMap((x) => x.messages)).size, discretes: [...buses.values()].reduce((n, x) => n + x.discretes, 0),
       };
     }),
-    missing: [...missing.values()].map((x) => ({ ...x, messages: [...x.messages] })),
+    missing: [...missing.values()].map((x) => ({ ...x, messages: [...x.messages], links: [...x.links] })),
     silent: [...silent.values()],
   };
   return { ...made, pairs: pairsOf(made) };
@@ -125,6 +128,12 @@ export function kindWords(ways: (Way | undefined)[]): string {
 }
 /** "8 messages and 2 discretes" */
 export const sentWords = (w: Way): string => list([...(w.messages || !w.discretes ? [plural(w.messages, 'message')] : []), ...(w.discretes ? [plural(w.discretes, 'discrete')] : [])]);
+
+/** "1 message and 1 discrete link", of what is not delivered by these. */
+export function missingWords(of: Missing[]): string {
+  const [messages, links] = [new Set(of.flatMap((m) => m.messages)).size, new Set(of.flatMap((m) => m.links)).size];
+  return list([...(messages ? [plural(messages, 'message')] : []), ...(links ? [plural(links, 'discrete link')] : [])]);
+}
 
 /** How the address of Topology says "No subsystem", as it holds nothing that is empty. */
 export const NO_SCOPE = 'none';
