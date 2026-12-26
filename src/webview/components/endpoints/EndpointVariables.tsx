@@ -160,17 +160,22 @@ export function EndpointVariables({ target: t, configuration, onConfiguration, b
     filler.current = document.activeElement as HTMLElement;
     onFill(device);
   };
+  const closed = useRef(false);
   useLayoutEffect(() => {
+    if (!fillAt && closed.current) {
+      closed.current = false;
+      // With every variable made, the button of the group is gone.
+      (filler.current?.isConnected ? filler.current : document.getElementById('ep-fill'))?.focus();
+      filler.current = null;
+    }
     if (!fillAt || !filler.current) return;
     fill.current?.scrollIntoView?.({ block: 'start' });
     fill.current?.focus({ preventScroll: true });
   }, [fillAt]);
   const filled = (said?: string) => {
+    closed.current = true;
     onFill(undefined);
     if (said) edit.setStatus(said);
-    const back = filler.current?.isConnected ? filler.current : document.getElementById('ep-fill');
-    filler.current = null;
-    back?.focus();
   };
   const narrowed = searching || show !== 'all';
   const fillListed = narrowed && fillAt ? listed.filter((x) => x.device === fillAt).flatMap((x) => x.row.rows).filter((x) => !isDiscrete(x) && !isNoPath(x)).map((x) => x.key) : undefined;

@@ -86,8 +86,8 @@ export function EndpointRows({ items, name, by, edit, column, went, onFold, onFi
   const more = ({ key, group: g, text, all, fill, less }: Extract<Item, { kind: 'more' }>) => {
     const of = g.device ?? g.message?.name ?? 'the discretes';
     const acts: ReactNode[] = [
-      text && <button key="all" type="button" className="jump" onClick={() => onFold(g, 'whole')}>Show all {all} <span className="sr-only">of {of}</span></button>,
-      less && <button key="less" type="button" className="jump" onClick={() => onFold(g, 'open')}>Show fewer <span className="sr-only">of {of}</span></button>,
+      // One button, so that it keeps the focus.
+      (text || less) && <button key="all" type="button" className="jump" onClick={() => onFold(g, less ? 'open' : 'whole')}>{less ? 'Show fewer' : `Show all ${all}`} <span className="sr-only">of {of}</span></button>,
       fill && <Editing key="fill"><button type="button" className="jump" onClick={() => onFill(g.device!)}>Fill many at {g.device}…</button></Editing>,
     ].filter(Boolean);
     return <tr key={key} role="row" className="ep-under" data-line={key}><td role="cell" colSpan={4} className="muted">{text} {acts.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</td></tr>;

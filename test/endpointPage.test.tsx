@@ -149,6 +149,7 @@ describe('one endpoint across the aircraft', () => {
     expect(lines('more')[0].textContent).toMatch(new RegExp(`^${n - 10} more open signals of ADC-1, in `));
     press(`Show all ${n} of ADC-1`);
     expect(drawn()).toBe(n);
+    expect(document.activeElement!.textContent).toBe('Show fewer of ADC-1');
     press('Show fewer of ADC-1');
     expect(drawn()).toBe(10);
   });
@@ -194,8 +195,12 @@ describe('one endpoint across the aircraft', () => {
     expect(status('Name used twice in one LRU')).toBe('Not checked');
     press('Count for Desktop SIL');
     expect(document.querySelector('.ep-what')!.textContent).toContain('are open in Desktop SIL.');
-    // To another endpoint, without going back.
+    // To another endpoint, without going back. What was open of the first one goes with it.
+    press('Details of SIL');
+    expect(screen.getAllByRole('button', { name: /^Retire/ })).toHaveLength(1);
     pick('Endpoint', 'Recorder');
+    expect(screen.queryByRole('button', { name: /^Retire/ })).toBeNull();
+    expect(screen.getAllByRole('table')).toHaveLength(1);
     expect(window.location.hash).toBe(`#/endpoints/${fti}`);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Recorder');
     expect(document.querySelector('.ep-what')!.textContent).toContain('nothing is counted as open');

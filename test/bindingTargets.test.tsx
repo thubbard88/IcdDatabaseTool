@@ -30,7 +30,12 @@ function Beside() {
   show = (to) => act(() => setPage(to));
   return page === undefined ? null : <section aria-label="Endpoints page"><Endpoints param={page || undefined} /></section>;
 }
-const manage = (name?: string) => show(name === undefined ? '' : now.targets!.find((t) => t.name === name)!.id);
+const manage = (name?: string) => {
+  show(name === undefined ? '' : now.targets!.find((t) => t.name === name)!.id);
+  // Closed, unless the endpoint is retired.
+  const details = screen.queryByRole('button', { name: `Details of ${name}`, expanded: false });
+  if (details) fireEvent.click(details);
+};
 const setup = (p: Project = sampleProject(), param = 'FCC-A') => render(<ProjectProvider initial={p}><Spy /><SaveBar /><Software param={param} /><Beside /></ProjectProvider>);
 beforeEach(() => { window.location.hash = ''; });
 afterEach(cleanup);

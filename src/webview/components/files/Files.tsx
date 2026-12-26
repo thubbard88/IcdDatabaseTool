@@ -69,6 +69,9 @@ export function Files() {
           <Way title="Software variables of one LRU" detail="CSV file, which can be filled in and imported again.">
             <Go to="software" target={{ show: 'files' }} className="btn">Choose the LRU on Signal bindings</Go>
           </Way>
+          <Way title="Variables of one endpoint" detail="CSV file with the names of one software endpoint at every LRU.">
+            <Go to="endpoints" className="btn">Choose the endpoint on Endpoints</Go>
+          </Way>
           <Way title="Connection plan" detail="JSON file for one configuration: which variable fills which field of which frame, how it is converted, and what is wrong.">
             <Go to="software" className="btn">Choose the configuration on Signal bindings</Go>
           </Way>

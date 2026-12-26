@@ -70,7 +70,7 @@ it('exports pin lists from a baseline that has them, and says why not from anoth
 it.each([
   ['Import', 'Software variables of one LRU', 'Signal bindings'], ['Export', 'Software variables of one LRU', 'Signal bindings'], ['Export', 'Generated requirements', 'Generated requirements'],
   ['Export', 'Latency report', '^Timing$'], ['Export', 'Checks report', 'Checks'], ['Export', 'C and C++ headers', 'Code generation'], ['Export', 'MATLAB files', 'Code generation'],
-  ['Export', 'Simulation file', 'Code generation'], ['Import', 'Interface package', 'LRU descriptions'], ['Export', 'Interface package', 'LRU descriptions'], ['Export', 'Connection plan', 'Signal bindings'], ['Export', 'Catalogue of names', 'Software endpoints'],
+  ['Export', 'Simulation file', 'Code generation'], ['Import', 'Interface package', 'LRU descriptions'], ['Export', 'Interface package', 'LRU descriptions'], ['Export', 'Connection plan', 'Signal bindings'], ['Export', 'Catalogue of names', 'Software endpoints'], ['Export', 'Variables of one endpoint', 'Software endpoints'],
 ])('%s, %s: leads to its place', (panel, name, to) => {
   open();
   fireEvent.click(way(panel, name).getByRole('link'));
@@ -88,6 +88,7 @@ const PLACES: Record<string, string> = {
   'components/files/Files.tsx': 'Pin lists', 'components/sheets/SheetExport.tsx': 'Spreadsheet', 'components/dbc/ExportDbc.tsx': 'CAN database', 'components/report/ReportPanel.tsx': 'Latency report',
   'screens/Requirements.tsx': 'Generated requirements', 'screens/Checks.tsx': 'Checks report', 'screens/Software.tsx': 'Software variables of one LRU', 'components/SimulinkExport.tsx': 'MATLAB files',
   'components/WireCodecs.tsx': 'C and C++ headers', 'components/SimulationExport.tsx': 'Simulation file', 'components/library/ExportPackage.tsx': 'Interface package', 'components/bindings/ExportPlan.tsx': 'Connection plan', 'components/bindings/RecorderNames.tsx': 'Catalogue of names',
+  'components/endpoints/EndpointPage.tsx': 'Variables of one endpoint',
   // Lists about a change that is being made, saved where it is made.
   'components/combine/NamesStep.tsx': '', 'components/requirements/RequirementIds.tsx': '',
   // The edits that cannot be saved without the right to edit.

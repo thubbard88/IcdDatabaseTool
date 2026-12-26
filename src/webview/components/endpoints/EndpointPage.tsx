@@ -62,7 +62,7 @@ export function EndpointPage({ id, target: place }: { id: string; target?: Place
         </PageHead>
       </div>
       {newer && <p className="callout warn">{NEWER}</p>}
-      {unfolded && <EndpointDetails key={id} target={t} />}
+      {unfolded && <EndpointDetails key={`details ${id}`} target={t} />}
       <div className="row ep-bar">
         <label className="field"><span>Endpoint</span>
           <select value={id} onChange={(e) => showRecord(e.target.value)}>{listed.map((x) => <option key={x.id} value={x.id}>{x.name}{x.retired ? ' (retired)' : ''}</option>)}</select>
@@ -87,7 +87,7 @@ export function EndpointPage({ id, target: place }: { id: string; target?: Place
       </div>
       {t.retired
         ? <p className="callout">{t.name} is retired, so its variables are hidden here too. Restore it under Details to see them.</p>
-        : <EndpointVariables key={id} target={t} configuration={configuration} onConfiguration={choose} by={by} onBy={setBy} place={place} fillAt={at} onFill={(device) => setFilling(device === undefined ? undefined : { of: id, at: device })} />}
+        : <EndpointVariables key={`variables ${id}`} target={t} configuration={configuration} onConfiguration={choose} by={by} onBy={setBy} place={place} fillAt={at} onFill={(device) => setFilling(device === undefined ? undefined : { of: id, at: device })} />}
     </Page>
   );
 }
