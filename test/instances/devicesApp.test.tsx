@@ -154,10 +154,10 @@ describe('edits of shared records on LRUs', () => {
     const pins = () => s.adcs.map((id) => device(id).interfaceRevision);
     const rates = () => s.messages.map((m) => now.store.project.realizations.find((r) => r.messageId === m)!.frames[0].rateHz);
     open(project(d), 'ADC-C');
-    edited(() => { press('Upgrade LRUs'); press('Upgrade ADC-C'); }, () => { expect(pins()).toEqual([s.interface, to, s.interface]); expect(rates()).toEqual([50, 100, 50]); });
+    edited(() => { press('Upgrade LRUs'); press('Upgrade 1 LRU'); }, () => { expect(pins()).toEqual([s.interface, to, s.interface]); expect(rates()).toEqual([50, 100, 50]); });
     cleanup();
     description(project(d), { interface: d.interfaces[0].id });
-    edited(() => { press('Upgrade LRUs to 1.3'); press('Upgrade 3 LRUs'); }, () => { expect(pins()).toEqual([to, to, to]); expect(rates()).toEqual([100, 100, 100]); });
+    edited(() => { press('Upgrade LRUs to 1.3'); press('Select all'); press('Upgrade 3 LRUs'); }, () => { expect(pins()).toEqual([to, to, to]); expect(rates()).toEqual([100, 100, 100]); });
   });
 });
 

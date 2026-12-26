@@ -1,20 +1,69 @@
+import { useState } from 'react';
+import { connectionsOf, pathsBetween } from '../../lib/connections';
+import { reasonOf, verdictOf, type RowVerdict, type WireRow } from '../../lib/expected/compare';
 import { differs, type Wire } from '../../lib/expected/shown';
+import { deviceById, devicesWith, messageById } from '../../lib/lookup';
+import { frameText } from '../../lib/receives';
 import { Go, type ComeBack } from '../../lib/router';
+import { list, plural } from '../../lib/routing';
+import { messageText } from '../../lib/sources';
+import type { Project } from '../../model/types';
+import './wire.css';
 
-/** What is sent beside what is expected, a row for each field. What is the same is folded into one line. */
-export function WireTable({ wire, what, back }: { wire: Wire; what: string; back?: ComeBack }) {
-  if (!differs(wire)) return null;
-  const [same, other] = [wire.rows.filter((x) => x.same), wire.rows.filter((x) => !x.same)];
+const LOOK: Record<RowVerdict, string> = { Match: 'ok', Compatible: 'ok', Mismatch: 'error', Unassessed: 'warn' };
+const fieldOf = (x: WireRow) => [x.about, x.field === 'address' && x.label === 'Label' ? 'Label (octal)' : x.label].filter(Boolean).join(' · ');
+
+/** "ADC-1 at A1 sends label 206 on A429-1 to Air data L of FCC-A at RX1." */
+function pathText(p: Project, w: Wire): string {
+  const id = w.sender.param;
+  const to = `${w.input.name} of ${w.device}`;
+  const r = p.realizations.find((x) => x.id === w.sender.target?.realization);
+  if (!r) { const m = messageById(p, id); return `${m ? messageText(p, m) : id} is on no bus. What is described for ${w.bus} is compared with ${to}.`; }
+  const sources = devicesWith(p, id, 'P');
+  const reader = deviceById(p, w.device);
+  const senders = connectionsOf(p, id).sent.find((x) => x.realization === r)?.senders ?? [];
+  const ports = [...new Set((reader && pathsBetween(p, id, sources, reader).find((x) => x.realization === r)?.to)?.map((x) => x.name))];
+  const from = senders.length ? [...new Set(senders.map((x) => `${x.device} at ${x.name}`))] : sources.map((x) => x.id);
+  return `${list(from) || 'No LRU'} ${from.length > 1 ? 'send' : 'sends'} ${frameText(p, r).frames || 'it'} on ${r.bus} to ${to}${ports.length ? ` at ${list(ports)}` : ''}.`;
+}
+
+/** One path from a sender to a need: what is sent beside what is expected, a row for each field, with the verdict that Checks has. */
+export function WireTable({ project, wire, what, back }: { project: Project; wire: Wire; what: string; back?: ComeBack }) {
+  const [only, setOnly] = useState(true);
+  const [chosen, choose] = useState(0);
+  const paths = [wire, ...(wire.others ?? [])];
+  if (!paths.some(differs)) return null;
+  const w = paths[chosen] ?? wire;
+  const shown = only ? w.rows.filter((x) => !x.same) : w.rows;
+  const hidden = w.rows.length - shown.length;
   return (
-    <div className="stack" style={{ gap: 6 }}>
-      <table className="t" aria-label={`${what}: sent and expected`}>
-        <thead><tr><th scope="col">Field</th><th scope="col">Sent</th><th scope="col">Expected</th></tr></thead>
-        <tbody>{other.map((x, i) => <tr key={i}><th scope="row">{[x.about, x.label].filter(Boolean).join(' · ')}</th><td className="warn">{x.sent}</td><td>{x.expected}</td></tr>)}</tbody>
-      </table>
-      {same.length > 0 && <details><summary>{same.length} the same</summary><ul className="as-list">{same.map((x, i) => <li key={i}>{[x.about, x.label].filter(Boolean).join(' · ')}: {x.sent}</li>)}</ul></details>}
+    <div className="stack wire" style={{ gap: 6 }}>
+      {paths.length > 1 && <label className="field"><span>Path</span><select value={chosen} aria-label={`Path: ${what}`} onChange={(e) => choose(Number(e.target.value))}>{paths.map((x, i) => <option key={i} value={i}>{x.bus}{differs(x) ? '' : ', nothing differs'}</option>)}</select></label>}
+      <p className="muted">{pathText(project, w)}</p>
       <div className="row">
-        <Go to={wire.sender.screen} param={wire.sender.param} target={wire.sender.target} comeBack={back} aria-label={`Open the sender: ${what}`}>Open the sender</Go>
-        <Go to={wire.expected.screen} target={wire.expected.target} comeBack={back} aria-label={`Open what is expected: ${what}`}>Open what is expected</Go>
+        <label className="row"><input type="checkbox" checked={only} aria-label={`Show differences only: ${what}`} onChange={(e) => setOnly(e.target.checked)} /> Show differences only</label>
+        {only && <span className="muted" role="status">{plural(hidden, 'match', 'matches')} hidden</span>}
+      </div>
+      {shown.length > 0 && (
+        <table className="t" role="table" aria-label={`${what}: sent and expected`}>
+          <thead role="rowgroup"><tr role="row">{['Field', 'Sent', 'Expected', 'Verdict'].map((h) => <th key={h} scope="col" role="columnheader">{h}</th>)}</tr></thead>
+          <tbody role="rowgroup">{shown.map((x, i) => {
+            const verdict = verdictOf(x);
+            const why = reasonOf(x);
+            return (
+              <tr key={i} role="row">
+                <th scope="row" role="rowheader">{fieldOf(x)}</th>
+                <td role="cell" data-label="Sent">{x.sent}</td>
+                <td role="cell" data-label="Expected">{x.atLeast ? `at least ${x.expected}` : x.expected}</td>
+                <td role="cell" data-label="Verdict"><span className={LOOK[verdict]}>{verdict}</span>{why && <div className="muted">{why}</div>}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      )}
+      <div className="row">
+        <Go to={w.sender.screen} param={w.sender.param} target={w.sender.target} comeBack={back} aria-label={`Open the sender: ${what}`}>Open the sender</Go>
+        <Go to={w.expected.screen} target={w.expected.target} comeBack={back} aria-label={`Open what is expected: ${what}`}>Open what is expected</Go>
       </div>
     </div>
   );

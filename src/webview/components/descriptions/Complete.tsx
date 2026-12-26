@@ -22,8 +22,6 @@ export function MissingLinks({ missing }: { missing: Missing[] }) {
   );
 }
 
-export const completeText = (sent: Sent[]): string => (sent.length ? `${sent.filter((x) => x.complete).length} of ${sent.length}` : 'No message yet');
-
 /** Whether each message is completely defined: its logical properties, and its packing on each port. Nothing of an aircraft is asked. */
 export function Complete({ sent }: { sent: Sent[] }) {
   const { project } = useProject();

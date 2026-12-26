@@ -4,11 +4,12 @@ import { looseOf, newest, sharing, targetOf, titleOf, type Description } from '.
 import { takesWords } from '../../lib/descriptions/entry';
 import { takesFrames } from '../../lib/descriptions/frameEntry';
 import { sentBy } from '../../lib/descriptions/packings';
+import { progressOf } from '../../lib/descriptions/progress';
 import { beginInstall } from '../../lib/installLruSession';
 import type { InstanceView } from '../../lib/instances/view';
 import { deleteType, nextTypeId } from '../../lib/interfaces';
 import { leaving } from '../../lib/openEdits';
-import { fromLink, INTERFACE_EDIT, select, type Target } from '../../lib/router';
+import { fromLink, INTERFACE_EDIT, select, type Show, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { InterfaceEditor, NEW_INTERFACE } from '../instances/InterfaceEditor';
@@ -16,7 +17,8 @@ import { OneInterface } from '../instances/Interfaces';
 import { TypeEditor, type TypeDraft } from '../interfaces/TypePanel';
 import { ChipGroup, Panel, Stat } from '../ui';
 import { StepOf } from '../workflow/StepOf';
-import { Complete, completeText } from './Complete';
+import { Complete } from './Complete';
+import { isFilter, Progress, ProgressList } from './Progress';
 import { NEED_EDIT, Needs } from './Needs';
 import { Overview } from './Overview';
 import { Ports } from './Ports';
@@ -35,11 +37,13 @@ export const SECTIONS: Section[] = ['overview', 'ports', 'sends', 'needs', 'revi
 type Editing = { what: 'type'; draft: TypeDraft } | { what: 'interface' };
 
 /** One LRU description: what stays in sight in every section, and the sections. */
-export function DescriptionPage({ view, all, description: x, revision, section, onOpen, editPorts }: {
+export function DescriptionPage({ view, all, description: x, revision, section, show, onOpen, editPorts }: {
   view: InstanceView; all: Description[]; description: Description;
   /** InterfaceRevision.id. Without one, the newest. */
   revision?: string;
   section: Section;
+  /** A filtered list that a count of the progress line led to. */
+  show?: Show;
   onOpen: (t: Target | undefined, said?: string) => void;
   /** A link that asks for the form of the ports. A new object for each link. */
   editPorts?: Target;
@@ -103,13 +107,14 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
     to('sends', now.id);
   };
   const install = () => leaving(() => (r && x.type ? beginInstall(project, at, here, { revision: r.id }) : beginLru(project, at, here, x.type ? { typeId: x.type.id } : undefined)));
+  const progress = useMemo(() => progressOf(project, x.type, r, sent), [project, x.type, r, sent]);
   const sends = sent.length;
   const complete = sent.filter((s) => s.complete).length;
   const copy = () => edit({ what: 'type', draft: { type: { ...x.type!, id: nextTypeId(project), revision: '' }, note: `A copy of ${x.type!.name}. Give it its own revision. No LRU uses it until you choose it for one.` } });
   const used = x.type ? project.devices.filter((y) => y.typeId === x.type!.id).length : 0;
+  // How many it has of each is said once, by the progress line.
   const names: Record<Section, string> = {
-    overview: 'Overview', ports: `Physical ports · ${x.type?.ports.length ?? 0}`, sends: `Sends · ${plural(sends, 'message')}`,
-    needs: `Needs · ${r?.inputs.length ?? 0}`, revisions: `Revisions · ${x.owner?.revisions.length ?? 0}`,
+    overview: 'Overview', ports: 'Physical ports', sends: 'Sends', needs: 'Needs', revisions: `Revisions · ${x.owner?.revisions.length ?? 0}`,
   };
   const drawn = (s: Section) => seen.current.has(s);
   const none = (title: string) => <Panel title={title}><p>So far only the part and its ports are described. <MayEdit><button type="button" className="sig-link" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></MayEdit></p></Panel>;
@@ -128,8 +133,8 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
         {x.type?.manufacturer && <Stat label="Manufacturer" value={x.type.manufacturer} />}
         <Stat label="Specification" value={r ? `${r.name} ${r.label}, ${r.state}` : 'Not stated'} />
         <Stat label="Times installed" value={x.installed.length} />
-        <Stat label="Definitions complete" value={r ? completeText(sent) : 'No message yet'} tone={sends ? (complete === sends ? 'ok' : 'warn') : undefined} />
       </div>
+      <Progress progress={progress} here={here.target} section={section} />
       {shared.traffic.length > 0 && <p className="muted">{list(shared.traffic.map(titleOf))} {shared.traffic.length === 1 ? 'has' : 'have'} the same specification, so what is changed in what it sends and needs is changed there too.</p>}
       {shared.ports.length > 0 && <p className="muted">{list(shared.ports.map((y) => (y.owner ? newest(y.owner).name : titleOf(y))))} {shared.ports.length === 1 ? 'uses' : 'use'} the same part, so a change of its ports is a change there too.</p>}
       <p aria-live="polite" className={nowUsed ? 'ok' : 'sr-only'}>{nowUsed}</p>
@@ -140,6 +145,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
         </div>
       )}
       {using && r && loose.length > 0 && <UseFor key={r.id} view={view} revision={r} devices={loose} onDone={(said) => { setUsing(false); setNowUsed(said); }} onCancel={() => setUsing(false)} />}
+      {isFilter(show) && <ProgressList progress={progress} show={show} onClose={() => select({ ...here.target, tab: section })} />}
       <ChipGroup label="Section" value={section} onChange={(tab) => to(tab)} options={SECTIONS.map((s) => ({ value: s, label: names[s] }))} />
       {editing?.what === 'type' && (
         <Panel title={x.type?.id === editing.draft.type.id ? 'Edit the part and its ports' : 'New LRU type'}>

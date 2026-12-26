@@ -215,6 +215,13 @@ describe('moving an LRU without an interface', () => {
     const before = store.project;
     press('Move to another revision');
     const review = screen.getByRole('region', { name: 'Move to another revision of AirData_Status' });
+    // Nobody is ticked at first, and each says who receives what it sends.
+    expect(within(review).getAllByRole<HTMLInputElement>('checkbox').map((x) => x.checked)).toEqual([false, false, false]);
+    expect(within(review).getByRole<HTMLButtonElement>('button', { name: 'Move 0 LRUs' }).disabled).toBe(true);
+    expect(within(review).getAllByRole('row').slice(1).map((r) => [...r.children].slice(0, 4).map((c) => c.textContent))).toEqual([
+      ['ADC-L', '1.2', '1.3', 'FCC-1 and FCC-2'], ['ADC-C', '1.2', '1.3', 'FCC-2 and FCC-3'], ['ADC-R', '1.2', '1.3', 'FCC-3 and FCC-4'],
+    ]);
+    fireEvent.click(within(review).getByRole('button', { name: 'Select all' }));
     fireEvent.click(within(review).getByRole('checkbox', { name: /^ADC-C/ }));
     // The same for both, so it is said once.
     const both = within(review).getByRole('region', { name: 'ADC-L and ADC-R' });
@@ -241,6 +248,7 @@ describe('moving an LRU without an interface', () => {
     open(projectOf(d));
     go('messages', undefined, { definition: d.definitions[0].id });
     press('Move to another revision');
+    press('Select all');
     const review = within(screen.getByRole('region', { name: 'Move to another revision of AirData_Status' }));
     expect(review.getAllByRole('region').map((x) => x.getAttribute('aria-label'))).toEqual(['Installed LRUs touched', 'ADC-L', 'ADC-C and ADC-R', 'ICD-MSG-9009']);
     for (const name of ['ADC-L', 'ICD-MSG-9009']) expect(within(review.getByRole('region', { name })).getByRole('combobox').textContent).toContain('Slow');
@@ -252,6 +260,7 @@ describe('moving an LRU without an interface', () => {
     open(projectOf(d));
     go('messages', undefined, { definition: d.definitions[0].id });
     press('Move to another revision');
+    press('Select all');
     const review = within(screen.getByRole('region', { name: 'Move to another revision of AirData_Status' }));
     expect(review.queryByText('No new findings.')).toBeNull();
     expect(review.getByText(/CAN-B: Load is .* over the 50% limit/)).toBeTruthy();

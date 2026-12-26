@@ -95,9 +95,10 @@ describe('a library package on LRUs', () => {
     const pins = () => design().devices.filter((x) => x.name!.startsWith('ADC')).map((x) => x.interfaceRevision);
     expect(pins()).toEqual([old, old, old]);
     press('Upgrade LRUs to 1.3');
+    press('Select all');
     expect(screen.getByText('What else this affects')).toBeTruthy();
     for (const x of ['ADC-L', 'ADC-R']) fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(x) }));
-    press('Upgrade ADC-C');
+    press('Upgrade 1 LRU');
     expect(pins()).toEqual([old, next, old]);
   });
 
