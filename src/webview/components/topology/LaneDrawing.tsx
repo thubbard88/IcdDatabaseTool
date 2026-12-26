@@ -56,8 +56,10 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
   });
   const joint = (j: Joint) => <path key={`${j.device} ${j.bus}`} data-bus={j.bus} data-device={j.device} className={`topo-joint${tone(strong(j.device, j.bus))}`} d={dot(j, 4) + arrows(j)} fill={color.get(j.bus)} />;
   const name = (x: number): CSSProperties => (g.slant
-    ? { left: x - 2, top: g.top - 24, transform: `rotate(-${SLANT}deg)`, transformOrigin: '0 100%' }
+    ? { left: x - 2, top: g.top - 24 - over, transform: `rotate(-${SLANT}deg)`, transformOrigin: '0 100%' }
     : { left: x, top: g.top - 42, transform: 'translateX(-50%)' });
+  /** Above the line over the kinds, where they are said once. */
+  const over = g.kinds.length ? 30 : 0;
 
   return (
     <>
@@ -65,6 +67,7 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
         {/* The rows of the two sides run between each other. A stripe leads from each box at the right, so that a mark is not read against one at the left. */}
         {g.wires.filter((w) => w.from > w.to).map((w) => <rect key={w.device} className="topo-band" data-device={w.device} x={w.to - 10} y={w.y - 7} width={w.from - w.to + 10} height="14" />)}
         {g.wires.map((w) => <path key={w.device} className={`topo-wire${lit ? ' faint' : ''}`} d={`M${w.from} ${w.y}H${w.to}`} />)}
+        {g.kinds.map((k) => <path key={k.kind} className="topo-run" d={`M${k.from} ${k.y + 4}V${k.y}H${k.to}V${k.y + 4}`} stroke={shade(k.color)} />)}
         {lit && lane(false)}
         {reach.map((w) => <path key={w.device} className={`topo-wire lit${w.device === chosen ? ' own' : ''}`} d={`M${w.from} ${w.y}H${w.to}`} />)}
         {lane(true)}
@@ -83,9 +86,10 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
       {g.lanes.map((l) => (
         <div key={l.bus} {...pick(l.bus)} aria-label={l.bus} role="group" className={`topo-pick topo-name${g.slant ? '' : ' flat'}${tone(!lit || lit.buses.has(l.bus))}${ringed(l.bus) ? ' ringed' : ''}`} style={name(l.x)}>
           <Go to={busScreen(project, l.bus)} param={l.bus} aria-current={chosen === l.bus ? 'true' : undefined} style={{ color: color.get(l.bus) }}>{l.bus}</Go>
-          <span>{l.kind}</span>
+          {!g.kinds.length ? <span>{l.kind}</span> : l.draft && <span>provisional</span>}
         </div>
       ))}
+      {g.kinds.map((k) => <div key={k.kind} className="topo-kind" style={{ left: k.at, top: k.y - 16 - k.level * 13 }}>{k.kind}</div>)}
       {g.pairs.map((l) => (
         <button
           key={`${l.from}/${l.to}`} type="button" className="topo-flow" aria-pressed={picked?.from === l.from && picked.to === l.to} style={{ ...name(l.x), height: 22, padding: '0 8px' }}

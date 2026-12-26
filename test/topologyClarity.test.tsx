@@ -55,3 +55,31 @@ describe('the compact drawing beside the Properties panel', () => {
     expect(document.querySelector('.topo-head > div')!.getAttribute('title')).toBe('Flight management and autopilot');
   });
 });
+
+describe('the kinds of bus over the compact drawing', () => {
+  const draw = (buses: number) => { const p = manyDevices(60, buses, 200); return laneDrawing(p, partOf(p, flowsOf(p), {}, new Set())); };
+
+  it('are said once over their lines where the names stand close', () => {
+    const g = draw(57);
+    expect(g.kinds.map((k) => k.kind)).toEqual(['CAN']);
+    expect(g.kinds[0].from).toBeLessThan(g.lanes[0].x);
+    expect(g.kinds[0].to).toBeGreaterThan(g.lanes[g.lanes.length - 1].x);
+    open(manyDevices(60, 57, 200), 'topology', undefined, { show: 'drawing' });
+    expect(document.querySelectorAll('.topo-kind')).toHaveLength(1);
+    expect(document.querySelectorAll('.topo-name span')).toHaveLength(0);
+  });
+
+  it('stay beside each name where there is room', () => {
+    expect(draw(5).kinds).toEqual([]);
+  });
+
+  it('never lie on each other', () => {
+    const p = manyDevices(60, 57, 200);
+    const mixed = { ...p, buses: p.buses.map((b, i) => ({ ...b, protocol: ['CAN', 'CAN FD', 'FlexRay', 'RS-422'][i < 54 ? 0 : i - 53] })) };
+    const g = laneDrawing(mixed, partOf(mixed, flowsOf(mixed), {}, new Set()));
+    for (const level of [0, 1]) {
+      const own = g.kinds.filter((k) => k.level === level);
+      own.slice(1).forEach((k, i) => expect(k.at - own[i].at).toBeGreaterThan((k.kind.length + own[i].kind.length) * 11 * 0.3));
+    }
+  });
+});
