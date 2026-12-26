@@ -34,6 +34,8 @@ export interface Column {
   needed?: true;
   /** Other headings it goes by in workbooks of other makes. */
   names?: readonly string[];
+  /** Headings that a supplier also uses for something else. They count only where no other heading of the sheet fits. */
+  loose?: readonly string[];
   /** Read when a record is new, and never changed after. */
   once?: true;
   /** Of version 2 of the format. Written only where a project has something for it, and read only under its own heading. */
@@ -88,7 +90,7 @@ const LEVEL = [['Ground', 'Ground', 'gnd', 'low'], ['Open', 'Open']] as const;
 /** What a frame says of itself, whether one LRU sends it or several. */
 const FRAME: Column[] = [
   val('address', 'ID on the bus', 'text', 'As a C number, 0x18F or 399. On ARINC 429 the octal label.', { measure: 'address', names: ['CAN ID', 'Frame ID', 'Arbitration ID', 'Label', 'Octal label', 'A429 label', 'Address', 'Identifier'] }),
-  val('label', 'Short name', 'text', 'Tells the frames of one transmission apart.'), val('rateHz', 'Rate (Hz)', 'number', 'Sent: how often it is sent.', { needed: true, measure: 'frequency', min: 0, above: true, names: ['Transmit rate', 'Rate', 'Cycle time', 'Period', 'Transmit period', 'Update rate', 'Refresh rate', 'Frequency'] }),
+  val('label', 'Short name', 'text', 'Tells the frames of one transmission apart.'), val('rateHz', 'Rate (Hz)', 'number', 'Sent: how often it is sent.', { needed: true, measure: 'frequency', min: 0, above: true, names: ['Transmit rate', 'Rate', 'Cycle time', 'Period', 'Transmit period', 'Frequency'], loose: ['Update rate', 'Refresh rate'] }),
   val('payloadBytes', 'Payload (bytes)', 'whole', 'Size of what it carries.', { min: 0, names: ['DLC', 'Payload bytes', 'Length (bytes)', 'Payload size', 'Size (bytes)'] }), val('jitterMs', 'Jitter (ms)', 'number', 'How late it can be queued after its period starts.', { measure: 'time', min: 0, names: ['Jitter'] }),
   val('priority', 'Priority', 'whole', 'Order on a CAN bus, lowest first, while there is no ID.', { min: 0 }), val('signalIds', 'Signals', 'refs', 'IDs of the signals it carries, with semicolons between. Needed only when a transmission has several frames.', { ref: 'signal' }),
   val('layout.unit', 'Positions in', 'choice', 'What the positions of its fields count.', { choices: [['bit', 'Bits', 'bit'], ['byte', 'Bytes', 'byte']] }), val('layout.total', 'Layout length', 'whole', 'How many of them it has.', { min: 1 }),
@@ -107,7 +109,7 @@ const FIELD: Column[] = [
   val('name', 'Field', 'text', 'Name of the field. The name of the signal when it is not given.', { names: ['Field name'] }), val('tag', 'Short mark', 'text', 'The few letters drawn in the layout.'),
   col('start', 'Start', 'whole', 'First position, counted as the frame says.', { needed: true, min: 0, names: ['Start bit', 'Bit position', 'LSB', 'Start byte'] }), col('len', 'Length', 'whole', 'How many positions it takes.', { needed: true, min: 1, names: ['Bits', 'Bit length', 'No. of bits', 'Number of bits', 'Size (bits)', 'Length (bits)'] }),
   val('code.raw', 'Raw type', 'choice', 'Type of the raw number.', { choices: [['u8', 'u8', 'uint8'], ['u16', 'u16', 'uint16'], ['u32', 'u32', 'uint32'], ['u64', 'u64', 'uint64'], ['i8', 'i8', 'int8'], ['i16', 'i16', 'int16'], ['i32', 'i32', 'int32'], ['i64', 'i64', 'int64'], ['float', 'float', 'float32', 'single'], ['double', 'double', 'float64']] }),
-  val('code.scale', 'Scale', 'number', 'Sent: the resolution of the encoding, the engineering value of one raw count.', { names: ['Resolution', 'LSB value', 'Scale factor', 'Factor', 'LSB weight'] }), val('code.offset', 'Offset', 'number', 'Engineering value of raw zero.'), val('code.unit', 'Unit in code', 'text', 'The unit as generated code writes it.'),
+  val('code.scale', 'Scale', 'number', 'Sent: the resolution of the encoding, the engineering value of one raw count.', { names: ['LSB value', 'Scale factor', 'Factor', 'LSB weight'], loose: ['Resolution'] }), val('code.offset', 'Offset', 'number', 'Engineering value of raw zero.'), val('code.unit', 'Unit in code', 'text', 'The unit as generated code writes it.'),
   val('code.name', 'Name in code', 'text', 'Name in generated code.'), val('code.value', 'Type in code', 'text', 'Type of the engineering value in generated code.'),
   val('code.startBit', 'Value start bit', 'whole', 'First bit of the value from the start of the payload, when it is not that of the field.', { min: 0 }), val('code.bitLength', 'Value bit length', 'whole', 'Bits of the value, when they are not those of the field.', { min: 1 }),
   val('code.invalid', 'Invalid counts', 'numbers', 'Raw counts that say the value is not valid, with semicolons between.'), val('code.reserved', 'Reserved counts', 'ranges', 'Raw counts nobody sends, such as 250..255, with semicolons between.'), val('detail', 'Detail', 'text', 'The line under the layout.'),
@@ -141,7 +143,7 @@ export const SHEETS: readonly Sheet[] = [
       val('max', 'Maximum', 'number', 'Highest value, in the unit.', { names: ['Max', 'Max value', 'Maximum value', 'Upper limit', 'Range max', 'High'] }),
       val('range', 'Range', 'text', 'The range in words. Made from the minimum and maximum when both are given and this is not.', { names: ['Functional range', 'Valid range'] }),
       val('resolution', 'Resolution', 'text', 'Required by the aircraft: the smallest step it needs, in the unit.', { names: ['Res', 'Required resolution'] }),
-      val('accuracy', 'Accuracy', 'number', 'Largest error allowed at the receiver, plus or minus, in the unit.', { min: 0, above: true, names: ['Tolerance'] }),
+      val('accuracy', 'Accuracy', 'number', 'Required by the aircraft: the largest error allowed at the receiver, plus or minus, in the unit.', { min: 0, above: true, names: ['Tolerance', 'Required accuracy'] }),
       val('rateHz', 'Update rate (Hz)', 'number', 'Required by the aircraft: how often a receiver needs a new value.', { measure: 'frequency', min: 0, above: true, names: ['Required rate', 'Required update rate', 'Rate', 'Update rate', 'Refresh rate', 'Frequency', 'Update period', 'Period', 'Refresh period'] }),
       val('onChange', 'Sent on change', 'yesno', 'Yes when it is sent when it changes and not at a rate.', { names: ['On change'] }),
       val('latencyMs', 'Specified delay (ms)', 'number', 'Longest time the publishing LRU takes to put a new value in its message.', { measure: 'time', min: 0, names: ['Latency', 'Delay', 'Max latency', 'Publisher delay'] }),
@@ -417,6 +419,8 @@ export const columnOf = (sheet: SheetKey, key: string): Column => sheetOf(sheet)
 export const INFO = 'ICD';
 export const HELP = 'Columns';
 
+/** Figures that are in the unit of their signal, by Column.key. */
+export const IN_ITS_UNIT: ReadonlySet<string> = new Set(['min', 'max', 'range', 'resolution', 'accuracy', 'code.scale', 'code.offset']);
 /** What an ICD has that is not in the workbook. For docs/spreadsheet.md and the screen. */
 export const NOT_IN_IT = [
   'Definitions of bus types, connector types and sampling methods that the project made itself. A file may use those the project it is read into has.',

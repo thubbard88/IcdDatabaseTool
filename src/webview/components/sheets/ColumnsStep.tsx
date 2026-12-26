@@ -3,13 +3,20 @@ import { unitsOf } from '../../lib/sheets/cells';
 import { SHEETS, sheetOf, type SheetKey } from '../../lib/sheets/columns';
 import { filesOf, useField, withUses } from '../../lib/sheets/draft';
 import { columnName, isBlank, shown, type Grid, type GridCell } from '../../lib/sheets/grid';
-import { headingsOf, infoOf, missingColumns, openColumns, readAs, SKIP, sourcesOf, withColumn, type Use } from '../../lib/sheets/mapping';
+import { headingsOf, missingColumns, openColumns, readAs, SKIP, sourcesOf, withColumn, writtenHere, type Use } from '../../lib/sheets/mapping';
 import { plural } from '../../lib/routing';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './ImportSheets';
 
 const example = (c: GridCell | undefined) => { const t = c?.kind === 'date' ? 'A date' : shown(c); return t.length > 80 ? `${t.slice(0, 79)}…` : t; };
+const REQUIRED = 'Choose a column only if the aircraft requires it.';
+/** What a figure of a supplier that waits usually is, and what to do with it. */
+const OPEN = {
+  rate: `A supplier usually means the rate it sends. ${REQUIRED} To keep it as sent, read this sheet as Frames too.`,
+  resolution: `A supplier usually means the resolution of its encoding. ${REQUIRED} To keep it as sent, read this sheet as Frame fields too.`,
+  accuracy: `A supplier usually means the error of its unit. ${REQUIRED} The project has no place for it as stated by a supplier.`,
+};
 /** The columns of a sheet that have something in them, or a heading. */
 export function columnsIn(grid: Grid, heading: number): { i: string; title: string; example: string }[] {
   const headings = headingsOf(grid, heading);
@@ -22,8 +29,9 @@ export function ColumnsStep({ draft, edit, problems }: StepProps) {
   const files = filesOf(draft);
   const [open, setOpen] = useState<boolean>();
   if (!files) return null;
-  const ours = !!infoOf(files);
+  const native = writtenHere(files);
   const sources = new Map(sourcesOf(files).map((s) => [s.from, s]));
+  const ours = [...sources.keys()].every(native);
   const change = (i: number, next: (u: Use) => Use) => edit((d) => withUses(d, (us) => us.map((u, j) => (j === i ? next(u) : u))));
   // A file from here in which every heading is still the one it was written with.
   const settled = ours && !problems.length && draft.uses.every((u) => { const s = sources.get(u.from); return !s || (!!u.to && Object.keys(u.columns).length === columnsIn(s.grid, u.heading).length && !Object.keys(u.same).length); }) && new Set(draft.uses.map((u) => u.from)).size === draft.uses.length;
@@ -33,7 +41,7 @@ export function ColumnsStep({ draft, edit, problems }: StepProps) {
     const again = draft.uses.findIndex((u) => u.from === use.from) < i;
     return (
       <OneSheet
-        key={`${i}/${use.from}`} at={i} use={use} uses={draft.uses} native={ours} place={s.place} grid={s.grid} again={again} folded={ours && !problems.some((p) => p.field?.startsWith(useField(i, '')))} problems={problems}
+        key={`${i}/${use.from}`} at={i} use={use} uses={draft.uses} native={native(use.from)} place={s.place} grid={s.grid} again={again} folded={native(use.from) && !problems.some((p) => p.field?.startsWith(useField(i, '')))} problems={problems}
         onChange={(next) => change(i, next)}
         onAgain={() => edit((d) => withUses(d, (us) => [...us.slice(0, i + 1), { ...use, to: '', columns: {}, units: {}, same: {} }, ...us.slice(i + 1)]))}
         onRemove={again ? () => edit((d) => withUses(d, (us) => us.filter((_, j) => j !== i))) : undefined}
@@ -106,7 +114,7 @@ function OneSheet({ at, use, uses, native, place, grid, again, folded, problems,
                         {other && <div className="as-hint">Read as {other.to}</div>}
                       </td>
                       <td className="as-hint" style={{ maxWidth: 300 }}>
-                        {c ? c.about : other ? other.about : skipped ? 'Nothing is taken from it.' : ask ? <><strong>Not classified.</strong> A supplier usually means {ask.means === 'rate' ? 'the rate it sends' : 'the resolution of its encoding'}. Choose a column only if the aircraft requires it. To keep it as sent, read this sheet as {ask.means === 'rate' ? 'Frames' : 'Frame fields'} too.</> : null}
+                        {c ? c.about : other ? other.about : skipped ? 'Nothing is taken from it.' : ask ? <><strong>Not classified.</strong> {OPEN[ask.means]}</> : null}
                       </td>
                       <td>
                         {units.length > 0 && (

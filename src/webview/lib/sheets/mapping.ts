@@ -1,6 +1,6 @@
 import { plural } from '../routing';
 import { ownUnit, readCell, unitNamed, unitsOf, wordy, type Got } from './cells';
-import { FORMAT, FORMAT_NAME, HELP, INFO, SHEETS, sheetOf, type Column, type SheetKey } from './columns';
+import { FORMAT, FORMAT_NAME, HELP, IN_ITS_UNIT, INFO, SHEETS, sheetOf, type Column, type SheetKey } from './columns';
 import type { ReadFile } from './files';
 import { columnName, FileRefused, isBlank, shown, type Grid } from './grid';
 
@@ -43,14 +43,16 @@ function fit(c: Column, heading: string): number {
   if (c.since) return 0;
   const { name } = parted(heading);
   if (bare(parted(c.heading).name) === bare(name)) return 2;
-  return c.names?.some((x) => bare(x) === bare(heading) || bare(x) === bare(name)) ? 1 : 0;
+  const called = (xs: readonly string[] | undefined) => xs?.some((x) => bare(x) === bare(heading) || bare(x) === bare(name));
+  return called(c.names) ? 1 : called(c.loose) ? 0.5 : 0;
 }
 
 /**
  * The required figure that a heading of another make could mean. A supplier writes the same words for what a unit sends,
  * so such a column is not read until a person says what it is, unless its heading says that it is required.
  */
-const unclear = (heading: string): Column | undefined => (/requir/i.test(heading) ? undefined : sheetOf('signals').columns.find((c) => (c.key === 'rateHz' || c.key === 'resolution') && fit(c, heading) >= 1));
+const MEANS = { rateHz: 'rate', resolution: 'resolution', accuracy: 'accuracy' } as const;
+const unclear = (heading: string): Column | undefined => (/requir/i.test(heading) ? undefined : sheetOf('signals').columns.find((c) => c.key in MEANS && fit(c, heading) >= 1));
 /** Whether a sheet is as the workbench writes it: a file that says so, or every column of the sheet under its own heading. */
 const asWritten = (to: SheetKey, headings: string[], native: boolean): boolean => native || sheetOf(to).columns.every((c) => !!c.since || headings.some((h) => wordy(h) === wordy(c.heading)));
 
@@ -59,7 +61,7 @@ function guessColumns(to: SheetKey, headings: string[], native = false): Record<
   const open = to === 'signals' && !asWritten(to, headings, native);
   const out: Record<string, string> = {};
   const taken = new Set<string>();
-  for (const least of [3, 2, 1]) {
+  for (const least of [3, 2, 1, 0.5]) {
     headings.forEach((h, i) => {
       if (!h.trim() || out[i] || (open && unclear(h))) return;
       const c = sheetOf(to).columns.find((x) => !taken.has(x.key) && fit(x, h) >= least);
@@ -100,25 +102,41 @@ export const readAs = (grid: Grid, from: string, to: SheetKey, heading = guessHe
 };
 
 /** Columns of a reading of signals that wait for a person: no reading of the sheet takes them and nobody said to skip them. */
-export function openColumns(uses: Use[], use: Use, grid: Grid, native: boolean): { at: string; heading: string; means: 'rate' | 'resolution' }[] {
+export function openColumns(uses: Use[], use: Use, grid: Grid, native: boolean): { at: string; heading: string; means: 'rate' | 'resolution' | 'accuracy' }[] {
   if (use.to !== 'signals') return [];
   const headings = headingsOf(grid, use.heading);
   if (asWritten(use.to, headings, native)) return [];
+  const says = (i: number) => grid.rows.some((r) => r.n > use.heading && !isBlank(r.cells[i]));
   return headings.flatMap((h, i) => {
     const c = unclear(h);
     const at = String(i);
-    return !c || use.skip?.includes(at) || uses.some((u) => u.from === use.from && u.to && u.columns[at]) ? [] : [{ at, heading: h.trim(), means: c.key === 'rateHz' ? 'rate' as const : 'resolution' as const }];
+    return !c || !says(i) || use.skip?.includes(at) || uses.some((u) => u.from === use.from && u.to && u.columns[at]) ? [] : [{ at, heading: h.trim(), means: MEANS[c.key as keyof typeof MEANS] }];
   });
 }
 
 /** Sheets that say something about the file and hold no records. */
 const aside = (g: Grid) => [INFO, HELP].some((n) => wordy(n) === wordy(g.name));
 
+/**
+ * Which grids the workbench wrote: those of a workbook that says so and, of CSV files, those that are named after a sheet
+ * beside the file that says so. A file of a supplier that is chosen together with them is still one of a supplier.
+ */
+export function writtenHere(files: ReadFile[]): (from: string) => boolean {
+  const said = files.map((f) => !!infoOf([f]));
+  const loose = files.some((f, i) => said[i] && f.grids.length === 1);
+  return (from) => {
+    const [i, j] = from.split('/').map(Number);
+    const { grids } = files[i];
+    return said[i] || (loose && grids.length === 1 && SHEETS.some((s) => wordy(s.name) === wordy(grids[j].name)));
+  };
+}
+
 const FLAT: (SheetKey | '')[] = ['signals', 'members', 'frames', 'fields'];
 /** A first proposal. A sheet with a name of the workbook is read as that. Any other is read as what its headings fit best, if they say enough. */
 export function propose(files: ReadFile[]): Use[] {
-  const native = !!infoOf(files);
+  const ours = writtenHere(files);
   return sourcesOf(files).flatMap(({ from, grid }): Use[] => {
+    const native = ours(from);
     if (aside(grid)) return [];
     const none: Use = { from, to: '', heading: grid.rows[0]?.n ?? 1, columns: {}, units: {}, same: {} };
     if (!grid.rows.length) return [none];
@@ -181,6 +199,8 @@ export interface FileRow {
   cells: Map<string, Got>;
   /** Columns the file has and in which this row says nothing. */
   empty: string[];
+  /** The unit in the heading of a figure that is in the unit of its signal, by Column.key. */
+  headed?: Map<string, string>;
 }
 
 /** Every row that is read, sheet by sheet. */
@@ -192,6 +212,8 @@ export function rowsIn(files: ReadFile[], uses: Use[]): FileRow[] {
     const sheet = use.to;
     const all = new Map(sheetOf(sheet).columns.map((c) => [c.key, c]));
     const read = Object.entries(use.columns).flatMap(([i, key]) => { const c = all.get(key); return c ? [{ i: Number(i), c, unit: use.units[key] }] : []; });
+    const headings = headingsOf(s.grid, use.heading);
+    const headed = new Map(read.flatMap(({ i, c }) => { const said = IN_ITS_UNIT.has(c.key) && parted(headings[i] ?? '').unit?.trim(); return said ? [[c.key, said] as const] : []; }));
     const same = Object.entries(use.same).flatMap(([key, value]) => { const c = all.get(key); const got = c && readCell(c, { kind: 'text', value }, use.units[key] ?? ownUnit(c)); return got ? [[key, got] as const] : []; });
     return s.grid.rows.filter((r) => r.n > use.heading).flatMap((r) => {
       const cells = new Map<string, Got>(same);
@@ -202,7 +224,7 @@ export function rowsIn(files: ReadFile[], uses: Use[]): FileRow[] {
         const got = readCell(c, r.cells[i], unit);
         if (got) { cells.set(c.key, got); any = true; } else if (!cells.has(c.key)) empty.push(c.key);
       }
-      return any ? [{ key: `${u}/${sheet}/${r.n}`, sheet, place: `${s.place}, row ${r.n}`, cells, empty }] : [];
+      return any ? [{ key: `${u}/${sheet}/${r.n}`, sheet, place: `${s.place}, row ${r.n}`, cells, empty, ...(headed.size ? { headed } : {}) }] : [];
     });
   });
 }

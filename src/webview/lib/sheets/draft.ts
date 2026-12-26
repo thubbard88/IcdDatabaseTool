@@ -6,7 +6,7 @@ import { list, plural } from '../routing';
 import { sheetOf } from './columns';
 import type { ReadFile } from './files';
 import { columnName } from './grid';
-import { infoOf, missingColumns, openColumns, openUnits, propose, rowsIn, sourcesOf, unread, type Use } from './mapping';
+import { infoOf, missingColumns, openColumns, openUnits, propose, rowsIn, sourcesOf, unread, writtenHere, type Use } from './mapping';
 import { planImport, type Choices, type Plan } from './plan';
 
 /** The draft of an import: which files, how they are read, and what a person decided about them. */
@@ -70,14 +70,14 @@ function readProblems(d: SheetDraft, files: ReadFile[]): Problem[] {
   const had = found.get(d.uses);
   if (had) return had;
   const sources = new Map(sourcesOf(files).map((s) => [s.from, s]));
-  const native = !!infoOf(files);
+  const native = writtenHere(files);
   const out = d.uses.flatMap((use, i): Problem[] => {
     const s = sources.get(use.from);
     if (!s || !use.to) return [];
     const missing = missingColumns(use);
     return [
       ...missing.map((c) => ({ field: useField(i, `same.${c.key}`), text: `${s.place}, read as ${sheetOf(use.to as never).name}: choose the column for ${c.heading}, or give one text for all rows.` })),
-      ...openColumns(d.uses, use, s.grid, native).map((c) => ({ field: useField(i, `col.${c.at}`), text: `${s.place}, column ${columnName(Number(c.at))}, ${c.heading}: say what it is, or skip it.` })),
+      ...openColumns(d.uses, use, s.grid, native(use.from)).map((c) => ({ field: useField(i, `col.${c.at}`), text: `${s.place}, column ${columnName(Number(c.at))}, ${c.heading}: say what it is, or skip it.` })),
       ...openUnits(use, s.grid).map((c) => ({ field: useField(i, `unit.${c.key}`), text: `${s.place}: say what the numbers of ${c.heading} are in.` })),
     ];
   });

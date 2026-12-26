@@ -8,8 +8,9 @@ import { same } from '../diff';
 import type { PreviewConflict, PreviewNote, PreviewRow, RowState } from '../guided/importPreview';
 import { list, plural } from '../routing';
 import { plainName } from '../newSignal';
+import { conversion, sameUnit } from '../units';
 import { readable } from './cells';
-import { sheetOf, type Column, type Ref, type SheetKey } from './columns';
+import { IN_ITS_UNIT, sheetOf, type Column, type Ref, type SheetKey } from './columns';
 import type { FileRow } from './mapping';
 import { at, put } from './rows';
 
@@ -110,6 +111,23 @@ export class Planner {
       if (got && 'bad' in got && own.includes(c.key)) { this.unread(r, c, got.text, got.bad, 'The row is left out.'); return [c.heading]; }
       return [];
     });
+  }
+  /**
+   * Figures of a row that are in the unit of its signal. One that the file has in another unit is not taken, as nothing is
+   * converted, and one with that very unit after it is read.
+   */
+  inUnit(r: Rec, unit: string | undefined): Rec {
+    if (!unit) return r;
+    const cells = new Map(r.cells);
+    for (const c of sheetOf(r.sheet).columns) {
+      const got = r.cells.get(c.key);
+      if (!got || 'none' in got || !IN_ITS_UNIT.has(c.key)) continue;
+      const figure = 'bad' in got ? got.figure : undefined;
+      if (figure && sameUnit(figure.unit, unit) && (c.min === undefined || figure.n > c.min || (figure.n === c.min && !c.above))) cells.set(c.key, { value: figure.n, text: got.text });
+      const said = r.headed?.get(c.key);
+      if (said && otherUnit(said, unit)) cells.set(c.key, { bad: `its heading says ${said}, and the signal is in ${unit}`, text: got.text });
+    }
+    return { ...r, cells };
   }
   unread(r: FileRow, c: Column, text: string, why: string, then: string) { this.refuse(r, c, UNREAD, `“${text.length > 60 ? `${text.slice(0, 59)}…` : text}”: ${why}. ${then}`); }
   /** A cell that says something, and the project does not take it. Told among the notes and on its row. */
@@ -398,6 +416,8 @@ function sharedOf(d: Pick<InstanceDesign, 'definitions' | 'interfaces'>, ref: Sh
   }
 }
 
+/** Whether both are known and are not the same unit. The number of bits is no figure in any unit. */
+const otherUnit = (said: string, unit: string) => { if (/^bits?$/i.test(said)) return !/^bits?$/i.test(unit); const c = conversion(said, unit); return 'problem' in c ? c.problem === 'unit-incompatible' : !sameUnit(said, unit); };
 const plainGot = (g: object) => { const { text: _as, ...rest } = g as Obj; return rest; };
 const short = (s: string) => (s.length > 80 ? `${s.slice(0, 79)}…` : s);
 /** Blanks round a text and the way lines end are no difference. */

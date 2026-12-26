@@ -107,8 +107,9 @@ The second step shows every sheet, what it would be read as, and what each colum
 
 - **One table that holds several things**, such as signals with their message, frame ID and start bit, can be read several times: once as Signals, once as Message signals, once as Frame fields and so on. **Read this sheet as something else too** adds a reading.
 - **What the table does not say**, such as the bus that all of it is on, can be given once for every row under **The same for every row**.
-- **A required figure is not guessed.** A supplier writes “Update rate” and “Resolution” for what a unit sends. On a sheet that the workbench did not write, such a column is read as the sent rate or the resolution of the encoding where the same table is read as Frames or Frame fields. Otherwise it waits until you say what it is, or **Skip this column**. A heading with “Required” in it is read as what the aircraft requires.
+- **A required figure is not guessed.** A supplier writes “Update rate”, “Resolution” and “Accuracy” for what a unit does. On a sheet that the workbench did not write, a rate or a resolution is read as the sent rate or the resolution of the encoding where the same table is read as Frames or Frame fields. Otherwise the column waits until you say what it is, or **Skip this column**. A heading with “Required” in it is read as what the aircraft requires.
 - **Columns** shows for each column an example value, where it goes and what that means. The project has no place for the file and column that a sent figure came from.
+- **Units** are compared where a heading names one: a resolution in m/s is not taken for a signal in kt, and the preview says so. Nothing is converted.
 - **What is not read** is listed: columns, sheets, rows above the headings, merged cells.
 
 ## Limits
@@ -142,7 +143,7 @@ One row is one signal. What each signal is, apart from any bus.
 | Maximum |  | Highest value, in the unit. | Number |
 | Range |  | The range in words. Made from the minimum and maximum when both are given and this is not. | Text |
 | Resolution |  | Required by the aircraft: the smallest step it needs, in the unit. | Text |
-| Accuracy |  | Largest error allowed at the receiver, plus or minus, in the unit. | Number |
+| Accuracy |  | Required by the aircraft: the largest error allowed at the receiver, plus or minus, in the unit. | Number |
 | Update rate (Hz) |  | Required by the aircraft: how often a receiver needs a new value. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
 | Sent on change |  | Yes when it is sent when it changes and not at a rate. | Yes or No |
 | Specified delay (ms) |  | Longest time the publishing LRU takes to put a new value in its message. | Number. A unit in the cell is read: ms; s; µs |

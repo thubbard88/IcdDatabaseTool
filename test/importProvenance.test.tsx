@@ -8,7 +8,7 @@ import { navigate } from '../src/webview/lib/router';
 import { importProblems, newImport, planOf, withFiles, withUses } from '../src/webview/lib/sheets/draft';
 import { openColumns, propose, SKIP, sourcesOf, withColumn, type Use } from '../src/webview/lib/sheets/mapping';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
-import { sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
+import { csvFiles, sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
 import { readFile } from '../src/webview/lib/sheets/files';
 import { emptyProject } from '../src/webview/model/empty';
 import { ProjectProvider } from '../src/webview/model/store';
@@ -122,5 +122,52 @@ describe('a round trip of the workbench', () => {
       const s = plan(emptyProject(), files).project.signals[0];
       expect([s.rateHz, s.resolution]).toEqual([25, '0.25']);
     }
+  });
+});
+
+describe('a figure of a supplier that could be misread', () => {
+  const at = (uses: Use[], to: string) => uses.find((u) => u.to === to)!.columns;
+  const open = async (sheets: Record<string, string>) => importProblems(emptyProject(), withFiles(newImport(), await csvOf(sheets)))[2].map((x) => x.text);
+
+  it('waits as well when it is an accuracy, and does not when its column is empty', async () => {
+    expect(await open({ s: 'Name,Type,Unit,Accuracy,Update rate\nA,Float,kt,2,' })).toEqual(['s, column D, Accuracy: say what it is, or skip it.']);
+    expect(await open({ s: 'Name,Type,Unit,Required accuracy\nA,Float,kt,2' })).toEqual([]);
+  });
+
+  it('waits in a file of a supplier that is chosen together with a file from here', async () => {
+    const own = await Promise.all(csvFiles(sheetsOf(await aircraft(true))).map((f) => readFile(f.name, utf8(String(f.bytes)))));
+    const d = withFiles(newImport(), [...own, ...await csvOf({ supplier: 'Signal name,Data type,Update rate,Resolution\nAirspeed,Float,50,0.125' })]);
+    expect(importProblems(emptyProject(), d)[2].map((x) => x.text)).toEqual(['supplier, column C, Update rate: say what it is, or skip it.', 'supplier, column D, Resolution: say what it is, or skip it.']);
+    expect(importProblems(emptyProject(), withFiles(newImport(), own))[2]).toEqual([]);
+    expect(plan(await aircraft(true), own).conflicts).toEqual([]);
+  });
+
+  it('is read as sent only where no other heading says it better', async () => {
+    const uses = propose(await csvOf({ s: 'Signal name,Data type,Msg Name,Label,Update rate,Cycle time,Start bit,Length,Raw type,Resolution,LSB value\nA,Float,M,206,50,10,11,18,u32,0.5,0.125' }));
+    expect([at(uses, 'frames')['5'], at(uses, 'frames')['4'], at(uses, 'fields')['10'], at(uses, 'fields')['9']]).toEqual(['rateHz', undefined, 'code.scale', undefined]);
+  });
+
+  const field = async (heading: string, value: string) => {
+    const got = await planCsv(await aircraft(false), {
+      Transmissions: 'Message,Bus\nAirData,A429', Frames: 'Message,Bus,Rate (Hz)\nAirData,A429,50',
+      Frame_fields: `Message,Bus,Start,Length,Raw type,${heading},Signal\nAirData,A429,11,18,u32,${value},Airspeed`,
+    });
+    return { code: got.project.realizations[0].frames[0].layout!.fields[0]?.code, notes: got.notes.map((n) => n.text).join(' ') };
+  };
+  it('is taken in the unit of the signal and in no other, and never becomes 1 per count', async () => {
+    expect((await field('Resolution', '0.125 kt')).code).toMatchObject({ scale: 0.125 });
+    expect((await field('Resolution (kts)', '0.125')).code).toMatchObject({ scale: 0.125 });
+    for (const [heading, value, why] of [['Resolution (m/s)', '0.125', 'its heading says m/s, and the signal is in kt'], ['Resolution', '0.125 m/s', 'm/s after the number is not expected'], ['Resolution (bits)', '12', 'its heading says bits']]) {
+      const got = await field(heading, value);
+      expect(got.code).toBeUndefined();
+      expect(got.notes).toContain(why);
+      expect(got.notes).toContain('its scale cannot be read');
+    }
+  });
+  it('is not put on a signal that has another unit, where a person says that it is required', async () => {
+    const p = await aircraft(true);
+    const got = await planCsv(p, { Signals: 'Name,Required resolution (m/s),Required rate (ms)\nAirspeed,0.1,20' });
+    expect(got.project.signals[0]).toMatchObject({ rateHz: 50, resolution: '0.25' });
+    expect(got.notes.map((n) => n.text)).toEqual(['“0.1”: its heading says m/s, and the signal is in kt. It stays 0.25.']);
   });
 });
