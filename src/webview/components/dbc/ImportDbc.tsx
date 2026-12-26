@@ -8,7 +8,7 @@ import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
-import { CompareStep, Counts, LeftOut } from './CompareStep';
+import { CompareStep, Counts, LeftOut, Receivers } from './CompareStep';
 import { FileStep } from './FileStep';
 
 export interface StepProps {
@@ -49,6 +49,7 @@ function Workflow({ session: s }: { session: Session<DbcDraft, StepId, string> }
             <div className="as-body two">
               <div className="as-main">
                 <Counts plan={review.plan} />
+                <Receivers plan={review.plan} />
                 <LeftOut plan={review.plan} />
                 <FindingsPanel review={review} accepted={accepted} onAccept={(x) => dbcGuide.patch({ accepted: x })} onStep={go} />
               </div>

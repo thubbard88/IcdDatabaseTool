@@ -1,6 +1,10 @@
+import { useState } from 'react';
 import { makesMessages, planOf } from '../../lib/dbc/draft';
-import type { Conflict, Plan } from '../../lib/dbc/import';
+import type { Conflict, Plan, Receiver } from '../../lib/dbc/import';
 import { NEW_SUBSYSTEM } from '../../lib/editMessage';
+import { pagesOf } from '../../lib/pages';
+import { plural } from '../../lib/routing';
+import { Paged } from '../Paged';
 import type { PreviewRow } from '../../lib/guided/importPreview';
 import { Panel } from '../ui';
 import { Pick, Text } from '../guided/fields';
@@ -41,6 +45,7 @@ export function CompareStep({ base, draft, edit, problems }: StepProps) {
           </div>
         </Panel>
       )}
+      <Receivers plan={plan} onTake={(key, on) => edit((d) => ({ ...d, without: on ? d.without.filter((k) => k !== key) : [...d.without, key] }))} />
       <LeftOut plan={plan} />
       <PreviewRows
         title="Messages and nodes of the file" rows={rowsOf(plan)} without={draft.without}
@@ -48,6 +53,40 @@ export function CompareStep({ base, draft, edit, problems }: StepProps) {
       />
       <PreviewKept kept={plan.kept} />
     </div>
+  );
+}
+
+const HAPPENS: Record<Receiver['state'], string> = { add: 'Becomes a receiver', off: 'Not made a receiver', has: 'Receives it already', no: 'Cannot be a receiver' };
+
+/** The receivers that the file names, each to confirm or with why it cannot be one. Without `onTake` it only says. */
+export function Receivers({ plan, onTake }: { plan: Plan; onTake?: (key: string, on: boolean) => void }) {
+  const [page, setPage] = useState(0);
+  const all = plan.receivers;
+  if (!all.length) return null;
+  const pages = pagesOf([all.length]);
+  const at = Math.min(page, pages.length - 1);
+  const count = (s: Receiver['state']) => all.filter((r) => r.state === s).length;
+  const said = ([['add', 'to be made'], ['off', 'not to be made'], ['has', 'there already'], ['no', 'that cannot be']] as const).filter(([s]) => count(s)).map(([s, words]) => `${count(s)} ${words}`).join(', ');
+  return (
+    <Panel title="Receivers named by the file" note={plural(all.length, 'receiver')}>
+      <p>{said}. The cycle time of a message is not taken as the rate that a receiver requires.</p>
+      <Paged what="receivers" pages={pages} page={at} onPage={setPage}>
+        <div className="scroll-x as-gap">
+          <table className="t" aria-label="Receivers named by the file">
+            <thead><tr>{onTake && <th scope="col">Take</th>}<th scope="col">LRU</th><th scope="col">Message</th><th scope="col">What happens</th></tr></thead>
+            <tbody>
+              {pages[at].flatMap((s) => all.slice(s.from, s.to)).map((r) => (
+                <tr key={r.key}>
+                  {onTake && <td>{(r.state === 'add' || r.state === 'off') && <input type="checkbox" aria-label={`Make ${r.lru} a receiver of ${r.message}`} checked={r.state === 'add'} onChange={(e) => onTake(r.key, e.target.checked)} />}</td>}
+                  <th scope="row">{r.lru}</th><td>{r.message} <span className="muted">{line(r.line)}</span></td>
+                  <td style={{ overflowWrap: 'anywhere' }}><span className={r.state === 'no' ? 'warn' : undefined}>{HAPPENS[r.state]}</span>{r.why && <div>{r.why}</div>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Paged>
+    </Panel>
   );
 }
 

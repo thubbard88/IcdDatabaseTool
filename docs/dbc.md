@@ -90,6 +90,10 @@ In most of these you can also leave the message out. Signals of one name in seve
 
 It is all applied as one edit, which Undo takes back.
 
+## Receivers
+
+The preview lists under **Receivers named by the file** every receiver of each message. Those that can be made are ticked: untick one to leave it out. One that cannot be made says why, such as a node that is left out or an LRU that the message does not reach. Nothing is made before you apply the import. A cycle time never becomes a required rate.
+
 ## What an export leaves out
 
 A DBC file has no place for the needs of a signal, end-to-end limits, requirements, software variables, jitter, priority or wiring. Beyond that, the export names each record it cannot write:
