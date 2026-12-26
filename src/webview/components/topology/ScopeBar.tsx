@@ -1,6 +1,7 @@
 import type { Part, Scope } from '../../lib/lanes';
 import { isLarge } from '../../lib/lanes';
-import { Go, navigate } from '../../lib/router';
+import { groupOf, NO_SCOPE, NO_SUBSYSTEM } from '../../lib/overview';
+import { navigate } from '../../lib/router';
 import { devicesOn, list, plural } from '../../lib/routing';
 import { shade } from '../../lib/shade';
 import type { Bus, Project } from '../../model/types';
@@ -18,8 +19,10 @@ export function filterText(buses: Bus[], hidden: ReadonlySet<string>): string {
 }
 
 /** Which part of the aircraft is drawn, and which of its buses. */
-export function ScopeBar({ project, scope, part, buses, hidden, onHidden, open, onOpen, flows }: {
+export function ScopeBar({ project, colourOf, scope, part, buses, hidden, onHidden, open, onOpen, flows }: {
   project: Project;
+  /** As in the drawing. */
+  colourOf: (bus: Bus) => string;
   scope: Scope;
   part: Part;
   /** Those that the part has, shown or not. */
@@ -38,7 +41,7 @@ export function ScopeBar({ project, scope, part, buses, hidden, onHidden, open, 
     onHidden(next);
   };
   const text = [`${part.buses.size} of ${plural(project.buses.length, 'bus', 'buses')} shown, ${plural(part.devices.size, 'LRU')}`, filterText(buses, hidden)].filter(Boolean).join('. ');
-  const used = new Set(project.devices.map((d) => d.subsystemId));
+  const used = new Set(project.devices.map((d) => groupOf(project, d)));
   const near = project.devices.find((d) => d.id === scope.near);
   return (
     <section className="panel" aria-label="Shown in the drawing">
@@ -46,20 +49,20 @@ export function ScopeBar({ project, scope, part, buses, hidden, onHidden, open, 
         {(open || scoped || isLarge(project)) && <>
           {project.subsystems.some((s) => used.has(s.id)) && (
             <label className="topo-choice">Subsystem
-              <select value={scope.subsystem ?? ''} onChange={(e) => navigate('topology', undefined, e.target.value ? { subsystem: e.target.value } : undefined)}>
+              <select value={scope.subsystem === NO_SUBSYSTEM ? NO_SCOPE : scope.subsystem ?? ''} onChange={(e) => navigate('topology', undefined, e.target.value ? { subsystem: e.target.value } : { show: 'drawing' })}>
                 <option value="">All</option>
                 {project.subsystems.filter((s) => used.has(s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {used.has(NO_SUBSYSTEM) && <option value={NO_SCOPE}>No subsystem</option>}
               </select>
             </label>
           )}
           <label className="topo-choice">One LRU and its neighbours
-            <select value={near ? near.uid ?? near.id : ''} onChange={(e) => navigate('topology', undefined, e.target.value ? { near: e.target.value, device: e.target.value } : undefined)}>
+            <select value={near ? near.uid ?? near.id : ''} onChange={(e) => navigate('topology', undefined, e.target.value ? { near: e.target.value, device: e.target.value } : { show: 'drawing' })}>
               <option value="">None</option>
               {project.devices.map((d) => <option key={d.uid ?? d.id} value={d.uid ?? d.id}>{d.id}</option>)}
             </select>
           </label>
         </>}
-        {scoped && <Go to="topology" className="btn">Whole aircraft</Go>}
         <span role="status">{text}</span>
         <button type="button" className="btn" aria-expanded={open} onClick={() => onOpen(!open)}>{open ? 'Hide filter' : 'Change'}</button>
         {!open && hidden.size > 0 && <button type="button" className="btn" onClick={() => onHidden(new Set())}>Show all</button>}
@@ -89,7 +92,7 @@ export function ScopeBar({ project, scope, part, buses, hidden, onHidden, open, 
                 {own.map((bus) => (
                   <label key={bus.name} className="topo-check" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0 4px 20px', fontSize: 13 }}>
                     <input type="checkbox" checked={!hidden.has(bus.name)} onChange={(e) => toggle([bus.name], e.target.checked)} />
-                    <span className="dot" style={{ background: shade(bus.color) }} aria-hidden="true" />
+                    <span className="dot" style={{ background: shade(colourOf(bus)) }} aria-hidden="true" />
                     <span>{bus.name}</span>
                     <span className="muted">{plural(devicesOn(project, bus.name).length, 'LRU')}{bus.draft ? ', provisional' : ''}</span>
                   </label>

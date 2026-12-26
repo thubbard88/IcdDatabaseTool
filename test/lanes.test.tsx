@@ -130,8 +130,19 @@ describe('a part of the aircraft on Topology', () => {
     expect(status()).toBe(`${part.buses.size} of 12 buses shown, ${part.devices.size} LRUs`);
     fireEvent.change(subsystem, { target: { value: 's/c?' } });
     expect(window.location.hash).toBe('#/topology?subsystem=s%2Fc%3F');
-    fireEvent.click(screen.getByRole('link', { name: 'Whole aircraft' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Whole aircraft by subsystem' }));
+    expect(screen.getByTestId('overview-canvas')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Every LRU and bus' }));
     expect(status()).toBe('12 of 12 buses shown, 30 LRUs');
+  });
+
+  it('opens the LRUs without a subsystem, with their neighbours', () => {
+    open(big, 'topology', undefined, { subsystem: 'none' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    const own = big.devices.filter((d) => !d.subsystemId).map((d) => d.id);
+    expect(own.length).toBeGreaterThan(2);
+    for (const id of own) expect(canvas().getByRole('group', { name: id }).className).toMatch(/\bmain\b/);
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Subsystem' }).selectedOptions[0].text).toBe('No subsystem');
   });
 
   it('keeps the part while something in it is chosen', () => {

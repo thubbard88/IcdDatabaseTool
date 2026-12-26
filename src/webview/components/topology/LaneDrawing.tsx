@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { NO_SCOPE } from '../../lib/overview';
 import { useProject } from '../../model/store';
 import { Go } from '../../lib/router';
 import { busScreen, list } from '../../lib/routing';
@@ -85,7 +86,7 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
 
       {g.heads.map((x) => (
         <div key={x.key} className={`topo-head${x.main ? ' main' : ''}`} style={{ left: x.x, top: x.y, width: x.w }}>
-          {x.subsystem !== undefined && (!x.main || near !== undefined) ? <Go to="topology" target={{ subsystem: x.subsystem }} title={`Show ${x.name} and its neighbours`}>{x.name}</Go> : x.name}
+          {x.subsystem !== undefined && (!x.main || near !== undefined) ? <Go to="topology" target={{ subsystem: x.subsystem || NO_SCOPE }} title={`Show ${x.name} and its neighbours`}>{x.name}</Go> : x.name}
         </div>
       ))}
       {g.rows.map((r) => (

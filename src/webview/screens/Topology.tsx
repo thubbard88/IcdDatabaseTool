@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { rowProps, useRows } from '../components/inspector/rows';
+import { Overview } from '../components/topology/Overview';
 import { FlowPanel } from '../components/topology/FlowPanel';
 import { LaneDrawing, LaneKey } from '../components/topology/LaneDrawing';
 import { PlacedDrawing } from '../components/topology/PlacedDrawing';
@@ -12,13 +13,16 @@ import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import { calledWithSource } from '../lib/sources';
 import { useView } from '../lib/useView';
+import { kindColours } from '../lib/busKinds';
 import { beginBus } from '../lib/addBusSession';
 import { boundsWith, flowLines, flowsOf, isOpen, type Flow } from '../lib/flows';
 import { membersOf } from '../lib/instances/families';
 import { entriesOf, isLarge, laneDrawing, litBy, MOST_PAIRS, pairsOf, partOf, type Pair, type Part, type Scope } from '../lib/lanes';
 import { barsApart } from '../lib/barRows';
 import { boundsAround, sideBySide } from '../lib/redundancyFrames';
-import { byLink, Go, select } from '../lib/router';
+import { hasOverview, NO_SCOPE, NO_SUBSYSTEM, startsWithOverview } from '../lib/overview';
+import { focusTitle } from '../lib/content';
+import { byLink, fromLink, Go, navigate, select } from '../lib/router';
 import { busByName, busScreen, deviceById, list, messageById, publishersOf, subscribersOf } from '../lib/routing';
 import { dropLabel, linkLabel, topology, type BusEntry } from '../lib/topology';
 import { Editing } from '../components/readOnly/Editing';
@@ -27,6 +31,8 @@ const LEDE = 'How the LRUs are wired. Choosing a publisher or a receiver wires n
 const NOTE = 'Select an LRU or bus to see its properties and what it is joined to. Its name opens its page. A dashed line lists its messages below.';
 /** The drawing shrinks to fit the panel down to this, where its text is still readable. Below it, it scrolls. */
 const SMALLEST = 0.75;
+
+const NO_GROUP = { id: NO_SUBSYSTEM, name: 'the LRUs without a subsystem' };
 
 /** What is drawn. */
 const DEFAULT_VIEW = { hidden: new Set() as ReadonlySet<string>, showFlows: true };
@@ -52,11 +58,23 @@ function useRoom(): [number, (el: HTMLElement | null) => (() => void) | undefine
   return [room, measure];
 }
 
-export function Topology({ param, target }: ScreenProps) {
+/** The overview by subsystem, or the drawing of every LRU and bus. An address that names a record is about the drawing. */
+export function Topology(props: ScreenProps) {
+  const { project } = useProject();
+  const { show, ...named } = props.target ?? {};
+  const drawing = props.param !== undefined || Object.keys(named).length > 0 || (show ? show !== 'overview' : !startsWithOverview(project));
+  // From the overview to a part and back is one screen to the page around it, which moves the focus only between screens.
+  const place = `${drawing} ${named.subsystem} ${named.near}`;
+  useEffect(() => { if (fromLink()) focusTitle(); }, [place]);
+  return drawing ? <Drawing {...props} />
+    : <Overview onOpen={(subsystem) => navigate('topology', undefined, { subsystem: subsystem || NO_SCOPE }, true)} />;
+}
+
+function Drawing({ param, target }: ScreenProps) {
   const { project, opening, source } = useProject();
   // A part that is gone is not swapped for another one: the whole drawing is shown, with a line that says so.
   const near = target?.near === undefined ? undefined : deviceById(project, target.near)?.id;
-  const subsystem = near === undefined ? project.subsystems.find((s) => s.id === target?.subsystem) : undefined;
+  const subsystem = near !== undefined ? undefined : project.subsystems.find((s) => s.id === target?.subsystem) ?? (target?.subsystem === NO_SCOPE ? NO_GROUP : undefined);
   const scope = useMemo((): Scope => (near !== undefined ? { near } : subsystem ? { subsystem: subsystem.id } : {}), [near, subsystem]);
   const scoped = near !== undefined || !!subsystem;
   // Each part has a choice of buses of its own, so a link to one never finds its lines hidden by what was hidden elsewhere.
@@ -77,6 +95,7 @@ export function Topology({ param, target }: ScreenProps) {
   const about = useMemo(() => message && flows.filter((f) => f.message.id === message.id), [message, flows]);
   const carrying = new Set(about?.flatMap((f) => f.buses));
 
+  const kinds = kindColours(project.buses);
   const large = isLarge(project);
   /** A choice of buses, a part, or a large project: only what is shown is laid out, close together. */
   const compact = scoped || large || hidden.size > 0;
@@ -147,6 +166,7 @@ export function Topology({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="LRU connectivity" lede={LEDE}>
         <Editing><button type="button" className="btn primary" onClick={() => beginBus(project, { opening, folder: source.folder }, { screen: 'topology', ...(param ? { param } : {}) })}>Add bus</button></Editing>
+        {hasOverview(project) ? <Go to="topology" target={{ show: 'overview' }} className="btn">Whole aircraft by subsystem</Go> : scoped && <Go to="topology" className="btn">Whole aircraft</Go>}
         <Go to="routing" style={{ fontSize: 14 }}>Roles on Routing</Go>
         <Go to="messages" style={{ fontSize: 14 }}>Open message editor</Go>
       </PageHead>
@@ -159,12 +179,12 @@ export function Topology({ param, target }: ScreenProps) {
             {carrying.size > 0 && ` ${list([...carrying])}, outlined, ${carrying.size === 1 ? 'delivers' : 'deliver'} it.`}
             {about!.some(isOpen) && ' A dashed line is a route that no wiring delivers yet.'}
           </span>
-          <Go to="topology" className="btn">Show every message</Go>
+          <Go to="topology" target={{ show: 'drawing' }} className="btn">Show every message</Go>
         </div>
       )}
 
       <ScopeBar
-        project={project} scope={scope} part={part} buses={project.buses.filter((b) => inPart.has(b.name))} open={choosing} onOpen={setChoosing}
+        project={project} colourOf={(b) => (compact ? kinds.get(b.protocol) : undefined) ?? b.color} scope={scope} part={part} buses={project.buses.filter((b) => inPart.has(b.name))} open={choosing} onOpen={setChoosing}
         hidden={hidden} onHidden={(next) => setView({ ...view, hidden: next })}
         flows={{ shown: !!message || showFlows, locked: !!message, count: open.length, onShown: (next) => { setView({ ...view, showFlows: next }); setPair(undefined); } }}
       />

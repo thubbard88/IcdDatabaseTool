@@ -2,6 +2,8 @@ import type { Bus, Device, Project } from '../model/types';
 import { isOpen, type Flow } from './flows';
 import { messagesAt } from './lookup';
 import { carrierBuses, devicesOn, roleOf } from './routing';
+import { kindColours } from './busKinds';
+import { groupOf, NO_SUBSYSTEM } from './overview';
 import type { Target } from './router';
 import { linkEnds, type BusEntry } from './topology';
 
@@ -22,7 +24,7 @@ export const MOST_PAIRS = 8;
 
 /** Which part is drawn. Neither: the whole aircraft. */
 export interface Scope {
-  /** Subsystem.id */
+  /** Subsystem.id, or NO_SUBSYSTEM for the LRUs without one. */
   subsystem?: string;
   /** Device.id */
   near?: string;
@@ -54,7 +56,7 @@ export function partnersOf(p: Project, flows: Flow[], main: ReadonlySet<string>)
 /** What a scope and the buses hidden in it leave to draw. */
 export function partOf(p: Project, flows: Flow[], scope: Scope, hidden: ReadonlySet<string>): Part {
   const shown = p.buses.filter((b) => !hidden.has(b.name)).map((b) => b.name);
-  const inScope = p.devices.filter((d) => (scope.near !== undefined ? d.id === scope.near : scope.subsystem !== undefined && d.subsystemId === scope.subsystem)).map((d) => d.id);
+  const inScope = p.devices.filter((d) => (scope.near !== undefined ? d.id === scope.near : scope.subsystem !== undefined && groupOf(p, d) === scope.subsystem)).map((d) => d.id);
   const all = scope.near !== undefined || scope.subsystem !== undefined ? undefined : p.devices;
   if (all) {
     const buses = new Set(shown);
@@ -74,7 +76,7 @@ export function partOf(p: Project, flows: Flow[], scope: Scope, hidden: Readonly
 /** What an LRU does on a bus. Neither: it is only wired to it. */
 export interface Joint { device: string; bus: string; x: number; y: number; sends: boolean; receives: boolean; side: Side }
 export type Side = 'left' | 'right';
-export interface Row { id: string; title: string; x: number; y: number; w: number; h: number; side: Side; main: boolean; /** There is room for more than the first letters of what it is. */ titled: boolean }
+export interface Row { id: string; title: string; x: number; y: number; w: number; h: number; side: Side; main: boolean; /** There is room for more than the first letters of what they are, in all of them or in none. */ titled: boolean }
 export interface Head { key: string; name: string; subsystem?: string; x: number; y: number; w: number; main: boolean }
 export interface Lane { bus: string; kind: string; color: string; draft: boolean; x: number; top: number; bottom: number }
 /** The level line of an LRU, from its box to the last bus it is on. */
@@ -105,6 +107,8 @@ const EDGE = 26;
 const LEAST_STEP = 18;
 /** What the lines get before the boxes get room for more than their names. */
 const GOOD_STEP = 28;
+/** What the box of the longest name needs beside it for a useful part of what it is. */
+const TITLE = 110;
 const FLAT_STEP = 132;
 const MOST_STEP = 190;
 /** Boxes and heads stand on a grid, that of the right side half a step lower, so that level lines from both sides never lie on each other. */
@@ -154,11 +158,12 @@ interface Group { key: string; name: string; subsystem?: string; members: Device
 /** The LRUs in two columns: those that mostly send at the left, those that mostly receive at the right. */
 function columnsOf(p: Project, devices: Device[], part: Part, net: (d: Device) => number): [Group[], Group[]] {
   const groups: Group[] = [];
+  const grouped = p.devices.some((d) => groupOf(p, d) !== NO_SUBSYSTEM);
   for (const main of [true, false]) {
     const own = devices.filter((d) => !!part.main?.has(d.id) === main);
-    for (const s of [...p.subsystems, undefined]) {
-      const members = own.filter((d) => (s ? d.subsystemId === s.id : !p.subsystems.some((x) => x.id === d.subsystemId)));
-      if (members.length) groups.push({ key: `${main} ${s?.id ?? ''}`, name: s?.name ?? (devices.some((d) => p.subsystems.some((x) => x.id === d.subsystemId)) ? 'No subsystem' : 'LRUs'), ...(s ? { subsystem: s.id } : {}), members, main });
+    for (const s of [...p.subsystems, { id: NO_SUBSYSTEM, name: grouped ? 'No subsystem' : 'LRUs' }]) {
+      const members = own.filter((d) => groupOf(p, d) === s.id);
+      if (members.length) groups.push({ key: `${main} ${s.id}`, name: s.name, ...(grouped ? { subsystem: s.id } : {}), members, main });
     }
   }
   const mean = (g: Group) => g.members.reduce((n, d) => n + net(d), 0) / g.members.length;
@@ -243,7 +248,9 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
   const right = columns[1].length > 0;
   const sides = right ? 2 : 1;
   // The names always have room. What a box is comes second to the lines between them.
-  const cardW = Math.max(names + 20, 110, Math.min(wanted + 20, 240, (width - 2 * PAD - count * GOOD_STEP) / sides - EDGE));
+  const free = Math.min(wanted + 20, 240, (width - 2 * PAD - count * GOOD_STEP) / sides - EDGE);
+  const titled = tall || free >= Math.min(wanted + 20, names + TITLE);
+  const cardW = Math.max(names + 28, 110, titled ? free : 0);
 
   const between = width - 2 * PAD - sides * (cardW + EDGE);
   const step = Math.max(LEAST_STEP, Math.min(MOST_STEP, between / Math.max(1, count)));
@@ -266,7 +273,7 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
     for (const g of groups) {
       heads.push({ key: g.key, name: g.name, ...(g.subsystem !== undefined ? { subsystem: g.subsystem } : {}), x, y: y + size.head - 24, w: cardW, main: g.main });
       y += size.head;
-      for (const d of g.members) { rows.push({ id: d.id, title: d.title, x, y, w: cardW, h: size.h, side, main: g.main, titled: tall || cardW - 28 - textWidth(d.id.length, 14) >= Math.min(60, textWidth(d.title.length, 12)) }); y += size.pitch; }
+      for (const d of g.members) { rows.push({ id: d.id, title: d.title, x, y, w: cardW, h: size.h, side, main: g.main, titled }); y += size.pitch; }
     }
     h = Math.max(h, y);
   });
@@ -275,11 +282,12 @@ export function laneDrawing(p: Project, part: Part, open: Pair[] = [], room = 0)
 
   const order = ordered(buses, (bus) => devices.filter((d) => duties.get(d.id)!.has(bus)).map((d) => ({ side: rowOf.get(d.id)!.side, row: middle(d.id) })));
   const joints: Joint[] = [];
+  const colours = kindColours(p.buses);
   const lanes = order.map((b, i): Lane => {
     const x = laneX(i);
     const own = devices.flatMap((d): Joint[] => { const duty = duties.get(d.id)!.get(b.name); return duty ? [{ device: d.id, bus: b.name, x, y: middle(d.id), ...duty, side: rowOf.get(d.id)!.side }] : []; });
     joints.push(...own);
-    return { bus: b.name, kind: kindOf(b), color: b.color, draft: !!b.draft, x, top, bottom: Math.max(...own.map((j) => j.y)) };
+    return { bus: b.name, kind: kindOf(b), color: colours.get(b.protocol)!, draft: !!b.draft, x, top, bottom: Math.max(...own.map((j) => j.y)) };
   });
   const pairs = open.map((pair, i): PairLane => {
     const x = laneX(order.length + i);

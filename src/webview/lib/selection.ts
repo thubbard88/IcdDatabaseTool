@@ -6,6 +6,7 @@ import { frameName } from './frames';
 import { guideAt } from './guided';
 import { navigate, currentRoute, select, type Route, type Target } from './router';
 import { busOf, deviceOf } from './lookup';
+import { NO_SCOPE } from './overview';
 import { busByName, deviceById, messageById, signalById } from './routing';
 import { recordsOf, revisionIn, type Revised } from './sharedRecords';
 import { calledWithSource } from './sources';
@@ -92,7 +93,7 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
     out.push({ label: record(head) ?? head });
     if (signal) out.push({ label: record(signal) ?? signal });
   }
-  if (t.subsystem) out.push({ label: orGone(p.subsystems.find((x) => x.id === t.subsystem)?.name, t.subsystem) });
+  if (t.subsystem) out.push({ label: orGone(p.subsystems.find((x) => x.id === t.subsystem)?.name ?? (t.subsystem === NO_SCOPE ? 'No subsystem' : undefined), t.subsystem) });
   if (t.near) out.push({ label: `${orGone(deviceById(p, t.near)?.id, t.near)} and its neighbours` });
   if (t.signal && t.signal !== r.param) out.push({ label: orGone(record(t.signal), t.signal) });
   const home = p.realizations.find((x) => (t.realization ? x.id === t.realization : x.frames.some((f) => f.id === t.frame)));
