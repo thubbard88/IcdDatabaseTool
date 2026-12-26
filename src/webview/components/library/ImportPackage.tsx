@@ -74,7 +74,10 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
           <p className="muted">The hash of the file fits its content (<span className="mono">{pack.hash.slice(0, 12)}</span>), so it is not damaged. That does not show who made it: the name of the supplier is what the file says. Take files only from where you trust.</p>
           <p role="status">{ORDER.flatMap((s) => { const n = trial.rows.filter((r) => r.state === s).length; return n ? [`${WORD[s]}: ${n}`] : []; }).join(' · ')}</p>
           {statesRequired(pack) && (
-            <label className="row"><input type="checkbox" checked={asRequired} onChange={(e) => setAsRequired(e.target.checked)} />Take the rates and resolutions of new signals as what the aircraft requires</label>
+            <div>
+              <Untaken rows={trial.rows} />
+              {trial.rows.some((r) => r.kind === 'Signal' && r.state === 'new') && <label className="row"><input type="checkbox" checked={asRequired} onChange={(e) => setAsRequired(e.target.checked)} />Take them for new signals as what the aircraft requires</label>}
+            </div>
           )}
           <Rows rows={trial.rows} />
           {trial.problems.length === 0 && (
@@ -98,8 +101,22 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
   );
 }
 
+/** How many signals have a figure in the file that the project does not take, whatever the length of the table. */
+function Untaken({ rows }: { rows: Row[] }) {
+  const count = (x: Row['untaken']) => rows.filter((r) => r.untaken === x).length;
+  const [fresh, kept] = [count('new'), count('kept')];
+  return (
+    <>
+      <p>The package states a rate, resolution, accuracy or end-to-end limit for signals. That is what the supplier says, not what the aircraft requires.</p>
+      {fresh > 0 && <p><strong>{plural(fresh, 'new signal')}: not taken.</strong> These figures stay only in the package file.</p>}
+      {kept > 0 && <p><strong>{plural(kept, 'signal')} of the project: the file states something else.</strong> The project keeps what it has. See the rows below.</p>}
+    </>
+  );
+}
+
 function Rows({ rows }: { rows: Row[] }) {
-  const sorted = ORDER.flatMap((s) => rows.filter((r) => r.state === s));
+  // Those with a figure that is not taken come first among their like, as the table shows only so many.
+  const sorted = ORDER.flatMap((s) => { const mine = rows.filter((r) => r.state === s); return [...mine.filter((r) => r.untaken), ...mine.filter((r) => !r.untaken)]; });
   return (
     <div className="nr">
       <table className="t" role="table" aria-label="What the package holds">

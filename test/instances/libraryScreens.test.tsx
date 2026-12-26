@@ -127,7 +127,7 @@ describe('a library package on LRUs', () => {
 
   it('is refused with the reason, before anything could be applied', async () => {
     const { s, v2 } = versions();
-    const own = { ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', rateHz: 1 };
+    const own = { ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', unit: 'furlong' };
     open(projectOf({ ...designOfStored(kept(bare(s.d))), signals: [own] }));
     importPackage();
     await choose('{}');
@@ -136,9 +136,26 @@ describe('a library package on LRUs', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/does not fit its hash/);
     await choose(v2);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText(/another signal of that name, which differs in "Required rate"/)).toBeTruthy();
+    expect(screen.getByText(/another signal of that name, which differs in "Unit"/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Import' })).toHaveProperty('disabled', true);
     expect(screen.getByText('1 point to settle first')).toBeTruthy();
+  });
+
+  it('counts the figures that are not taken, and shows them first', async () => {
+    const { s, v2 } = versions();
+    const own = { ...copy(s.d.signals[0]), id: 'ICD-SIG-0001', rateHz: 1 };
+    open(projectOf({ ...designOfStored(kept(bare(s.d))), signals: [own] }));
+    importPackage();
+    await choose(v2);
+    expect(screen.getByText(/^\d+ new signals?: not taken\.$/).closest('p')!.textContent).toContain('stay only in the package file');
+    expect(screen.getByText('1 signal of the project: the file states something else.')).toBeTruthy();
+    const rows = within(screen.getByRole('table', { name: 'What the package holds' })).getAllByRole('row');
+    expect(rows[1].textContent).toMatch(/Already here.*The project keeps what it requires: a rate of 1 Hz/);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Take them for new signals as what the aircraft requires' }));
+    expect(screen.queryByText(/: not taken\.$/)).toBeNull();
+    expect(screen.getByText('1 signal of the project: the file states something else.')).toBeTruthy();
+    press('Import');
+    expect(design().signals.find((x) => x.id === own.id)!.rateHz).toBe(1);
   });
 
   it('is not read when it is too large', async () => {
