@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { flowsOf } from '../src/webview/lib/flows';
@@ -102,5 +102,14 @@ describe('the panel over the overview in a narrow window', () => {
     const css = readFileSync('src/webview/components/topology/overview.css', 'utf8');
     const rule = /\.ov\.narrow \.ov-side\.chosen \{[^}]*max-height: max\(170px, (\d+)vh\)/.exec(css);
     expect(Number(rule?.[1])).toBeLessThanOrEqual(25);
+  });
+});
+
+describe('Add bus', () => {
+  it('is on the overview, and opens the guide', () => {
+    open(named(fromFiles(toFiles(installed()))), 'topology', undefined, { show: 'overview' });
+    expect(screen.getByTestId('overview-canvas')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add bus' }));
+    expect(window.location.hash).toMatch(/^#\/buses\/add/);
   });
 });
