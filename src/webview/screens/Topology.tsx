@@ -17,9 +17,9 @@ import { kindColours } from '../lib/busKinds';
 import { beginBus } from '../lib/addBusSession';
 import { boundsWith, flowLines, flowsOf, isOpen, type Flow } from '../lib/flows';
 import { membersOf } from '../lib/instances/families';
-import { entriesOf, isLarge, laneDrawing, litBy, MOST_PAIRS, pairsOf, partOf, type Pair, type Part, type Scope } from '../lib/lanes';
+import { entriesOf, isLarge, laneDrawing, litBy, MOST_PAIRS, pairsOf, partOf, partOfMessage, type Pair, type Part, type Scope } from '../lib/lanes';
 import { barsApart } from '../lib/barRows';
-import { boundsAround, sideBySide } from '../lib/redundancyFrames';
+import { boundsAround, redundancyOf, sideBySide } from '../lib/redundancyFrames';
 import { hasOverview, NO_SCOPE, NO_SUBSYSTEM, startsWithOverview } from '../lib/overview';
 import { focusTitle } from '../lib/content';
 import { byLink, fromLink, Go, navigate, select } from '../lib/router';
@@ -101,7 +101,7 @@ function Drawing({ param, target }: ScreenProps) {
   const compact = scoped || large || hidden.size > 0;
   const part = useMemo((): Part => {
     // In a large project, one message is shown with its own LRUs and buses and nothing else.
-    if (about?.length && large && !scoped) return { devices: new Set(about.flatMap((f) => [f.publisher, f.receiver])), buses: new Set(about.flatMap((f) => f.buses).filter((b) => !hidden.has(b))), silent: [] };
+    if (about?.length && large && !scoped) return partOfMessage(project, about, hidden);
     return partOf(project, flows, scope, hidden);
   }, [project, flows, scope, scoped, hidden, about, large]);
   const inPart = useMemo(() => (scoped ? partOf(project, flows, scope, new Set()).buses : new Set(project.buses.map((b) => b.name))), [project, flows, scope, scoped]);
@@ -142,6 +142,9 @@ function Drawing({ param, target }: ScreenProps) {
   const pick = (name: string) => { const id = recordOf(name); return { ...rowProps(id, id, id === selected, id === tab), className: 'topo-pick' }; };
   const picked = pair && [...(lanes ? pairs : curves)].find((l) => l.from === pair.from && l.to === pair.to);
   const onPair = (l: Pick<Pair, 'from' | 'to'>) => setPair(pair?.from === l.from && pair.to === l.to ? undefined : { from: l.from, to: l.to });
+  /** As in the frames of the drawing. In the compact one, those that are apart or not drawn are named below it. */
+  const redundant = useMemo(() => (lanes ? redundancyOf(project.devices).filter((x) => x.members.length > 1 && x.members.some((id) => part.devices.has(id))) : placed!.frames), [lanes, placed, project, part]);
+  const apart = lanes ? redundant.filter((x) => lanes.frames.filter((f) => f.group === x.group).length > 1 || x.members.some((id) => !part.devices.has(id))) : [];
   const drawn = useMemo(() => project.devices.filter((d) => part.devices.has(d.id)), [project, part]);
 
   // A link to an LRU or a bus brings it into the middle of the screen, once the width of the drawing is known. What was hidden is shown for it.
@@ -191,7 +194,7 @@ function Drawing({ param, target }: ScreenProps) {
 
       {project.devices.length + project.buses.length > 0 && <>
       <div className="topo-key secondary">
-        {lanes ? <LaneKey /> : <span><svg aria-hidden="true" width="36" height="8"><path d="M0 4H36" stroke="var(--text-2)" strokeWidth="2" /></svg>Wiring, in the colour of its bus</span>}
+        {lanes ? <LaneKey redundant={lanes.frames.length > 0} /> : <span><svg aria-hidden="true" width="36" height="8"><path d="M0 4H36" stroke="var(--text-2)" strokeWidth="2" /></svg>Wiring, in the colour of its bus</span>}
         {(!lanes || pairs.length > 0) && <span><svg aria-hidden="true" width="36" height="8"><path d="M0 4H36" stroke="var(--error)" strokeWidth="2" strokeDasharray="10 4 2 4" /></svg>Has its roles, not delivered by any wiring</span>}
         {wider && <span className="warn">The drawing is wider than this panel. Scroll it sideways to see the rest.</span>}
       </div>
@@ -214,7 +217,8 @@ function Drawing({ param, target }: ScreenProps) {
         </p>
       )}
       <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--muted)', margin: 0 }}>
-        {part.silent.length > 0 && <>Not drawn, because no message goes between them and {near ?? subsystem!.name}: {list(part.silent)}, on the same buses. </>}
+        {part.silent.length > 0 && <>Not drawn, although they are on the buses shown: {list(part.silent)}. {scoped ? `Nothing goes over these between them and ${near ?? subsystem!.name}.` : 'They do not take this message from them.'} </>}
+        {apart.length > 0 && <>Redundant as well: {apart.map((x) => `${list(x.members)} (${x.group})`).join('; ')}. </>}
         {NOTE}
       </p></>}
 
@@ -239,7 +243,7 @@ function Drawing({ param, target }: ScreenProps) {
           {(lanes ? entriesOf(project, part.buses) : placed!.g.entries).map((e) => (
             <li key={e.bus}><Go to={busScreen(project, e.bus)} param={e.bus} tabIndex={-1}>{e.bus}</Go>: {describe(e)}</li>
           ))}
-          {placed?.frames.map((f) => <li key={`group ${f.group}`}>Redundancy group {f.group}: {list(f.members)}.</li>)}
+          {redundant.map((f) => <li key={`group ${f.group}`}>Redundancy group {f.group}: {list(f.members)}.</li>)}
           {(lanes ? pairs : curves).map((l) => <li key={`${l.from}/${l.to}`}>{l.from} to {l.to}: {list(l.flows.map((f) => calledWithSource(project, f.message)))}, not delivered by any wiring.</li>)}
         </ul>
       </section>
