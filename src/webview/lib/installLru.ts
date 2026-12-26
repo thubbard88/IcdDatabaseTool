@@ -1,6 +1,6 @@
 import { keptDesign } from '../../storage/records';
 import { busEdit, newBus, type BusDraft } from './addBus';
-import { settingProblem, suggestBusName } from './busEdit';
+import { suggestBusName } from './busEdit';
 import { editRecords } from './editRecords';
 import type { Bus, Device, DeviceType, Frame, PortType, Project } from '../model/types';
 import type { Finding } from './checks';
@@ -27,6 +27,7 @@ import { list } from './routing';
 import { draftId, usedIds } from './usedIds';
 import { withoutUnavailable } from './subscribeGuard';
 import { acceptsDefinition, acceptsMessage, lookupOf } from './expected/source';
+import { typedProblem } from './typedSetting';
 
 /**
  * The draft behind "Install from an interface": one or more LRUs of one kind. The interface says what each sends and
@@ -207,7 +208,7 @@ export function busProtocolFor(port: PortType): string | undefined {
 
 const runs = (b: BusDraft) => {
   const { name, protocol, settings } = busEdit(b) as Extract<StagedEdit, { kind: 'bus' }>;
-  return !Object.entries(settings).some(([label, value]) => settingProblem({ name, protocol, settings: Object.entries(settings) }, label, value));
+  return !Object.entries(settings).some(([label, value]) => typedProblem({ name, protocol, settings: Object.entries(settings) }, label, value));
 };
 /** A new bus for one port of one LRU, with the settings of the port's protocol. */
 export function withNewBus(at: Setup, x: InstallDraft, lru: string, port: PortType): InstallDraft {

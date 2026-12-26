@@ -1,6 +1,6 @@
 import type { Bus, Device, PortType, Project } from '../model/types';
 import { freshId } from './addSignal';
-import { busNameProblem, isBusProtocol, settingProblem, suggestBusName } from './busEdit';
+import { busNameProblem, isBusProtocol, suggestBusName } from './busEdit';
 import { isNotSet } from './busTypes';
 import type { Finding } from './checks';
 import { NOT_SET, portKey, unstage, wireProblem, withStaged, type StagedEdit } from './guided/hardware';
@@ -13,6 +13,7 @@ import { busProtocols, defaultsOf, delayRule, notAssessed, payloadLimit, portFit
 import { busByName, deviceById, list } from './routing';
 import { offersOn, withMessages, type Offer } from './unsent';
 import { draftId, usedIds } from './usedIds';
+import { typedProblem } from './typedSetting';
 
 /**
  * The draft behind Buses, Add bus: a new bus with its settings,
@@ -93,7 +94,7 @@ export function settingProblems(p: Project, d: BusDraft): Problem[] {
     if (!isBusProtocol(d.protocol)) return [...out, { field: 'protocol', text: `${d.protocol} is not a protocol a bus can be made with here. Choose another.` }];
     const bus = { name: nameOfBus(d), protocol: d.protocol, settings: Object.entries(d.settings) };
     for (const [label, text] of Object.entries(d.settings)) {
-      const why = isNotSet(text) ? undefined : settingProblem(bus, label, text);
+      const why = isNotSet(text) ? undefined : typedProblem(bus, label, text);
       if (why) out.push({ field: settingField(label), text: `${label}: ${why}` });
     }
     return out;

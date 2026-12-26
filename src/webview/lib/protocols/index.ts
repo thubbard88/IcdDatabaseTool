@@ -8,7 +8,7 @@ import { entryOf, isNotSet } from './custom';
 import { discrete } from './discrete';
 import { ethernet } from './ethernet';
 import { flexray } from './flexray';
-import { askUnit, lostUnit, parsePercent } from './read';
+import { parsePercent } from './read';
 import { rs422 } from './rs422';
 import {
   known, none, unassessed, type AddressRule, type Answer, type BusView, type CompleteEntry, type Defaults, type DelayRule, type Drawing, type FrameId, type FrameView, type Load,
@@ -113,14 +113,10 @@ const settingsOf = (protocol: string) => valueOf(defaultsOf(protocol))?.settings
 export const settingHelp = (protocol: string, label: string): SettingHelp | undefined =>
   [...settingsOf(protocol), ...(valueOf(defaultsOf(protocol))?.alsoKept ?? [])].find((s) => s.label === label)?.help;
 
-/** A baud rate is a number of its own, such as 300. */
-const asksUnit = (protocol: string, text: string) => lostUnit(text) && valueOf(defaultsOf(protocol))?.rateLabel !== 'Baud rate';
-
 /** Why a setting's text is not usable, or undefined when it is, or is only kept as text. */
 export function settingProblem(bus: BusView, label: string, text: string): string | undefined {
   if (label === 'Load limit') return !(text.trim() && isNotSet(text)) && parsePercent(text) === undefined ? 'Enter a percentage from 1 to 100.' : undefined;
   const s = settingsOf(bus.protocol).find((x) => x.label === label);
-  if (label === valueOf(defaultsOf(bus.protocol))?.rateLabel && asksUnit(bus.protocol, text)) return askUnit(text);
   if (s?.reader && s.reader.read(text) === undefined) return s.reader.hint;
   return text === bus.settings.find(([l]) => l === label)?.[1] ? s?.stored?.(bus) : undefined;
 }
@@ -132,7 +128,7 @@ export function settingProblem(bus: BusView, label: string, text: string): strin
 export function withSetting<B extends BusView & { kind: string }>(bus: B, label: string, text: string): B {
   const next = { ...bus, settings: bus.settings.map(([l, v]): [string, string] => [l, l === label ? text : v]) };
   if (label === valueOf(defaultsOf(bus.protocol))?.rateLabel) {
-    next.bitRate = asksUnit(bus.protocol, text) ? undefined : settingsOf(bus.protocol).find((s) => s.label === label)?.reader?.read(text) as number | undefined;
+    next.bitRate = settingsOf(bus.protocol).find((s) => s.label === label)?.reader?.read(text) as number | undefined;
   }
   if (label === 'Load limit') next.loadLimitPct = parsePercent(text);
   // The line somebody wrote for a type nobody knows says more than its name.

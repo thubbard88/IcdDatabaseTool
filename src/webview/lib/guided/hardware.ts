@@ -1,6 +1,6 @@
 import { settled } from '../../../storage/names';
 import type { Device, DeviceType, PortType, Project, Signal } from '../../model/types';
-import { addBus, busNameProblem, isBusProtocol, setBusSetting, settingProblem } from '../busEdit';
+import { addBus, busNameProblem, isBusProtocol, setBusSetting } from '../busEdit';
 import { addDevice } from '../deviceEdit';
 import { editRecords } from '../editRecords';
 import { subsystemProblem } from '../editMessage';
@@ -17,6 +17,7 @@ import { samplingMethods, setDeviceSampling } from '../sampling';
 import { plainName } from '../newSignal';
 import { CARD_W } from '../topology';
 import { nextId, usedIds } from '../usedIds';
+import { typedProblem } from '../typedSetting';
 
 /**
  * Hardware defined in a guided workflow. Each edit is staged in the
@@ -157,11 +158,11 @@ export function editProblem(p: Project, e: StagedEdit): string | undefined {
       if (wrong) return wrong;
       if (!isBusProtocol(e.protocol)) return `${e.protocol} is not a protocol a bus can be made with here.`;
       const bus = busByName(addBus(p, e.name, e.protocol), e.name.trim())!;
-      return Object.entries(e.settings).map(([label, value]) => (value === NOT_SET ? undefined : settingProblem(bus, label, value))).find(Boolean);
+      return Object.entries(e.settings).map(([label, value]) => (value === NOT_SET ? undefined : typedProblem(bus, label, value))).find(Boolean);
     }
     case 'busSetting': {
       const bus = busByName(p, e.bus);
-      return bus ? settingProblem(bus, e.label, e.value) : `${e.bus} is not in this project.`;
+      return bus ? typedProblem(bus, e.label, e.value) : `${e.bus} is not in this project.`;
     }
     case 'wire': {
       const end = portOf(p, e.device, e.port);

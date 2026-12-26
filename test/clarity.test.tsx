@@ -5,7 +5,8 @@ import { AllConnections } from '../src/webview/components/connections/AllConnect
 import { PortTable, rowOf } from '../src/webview/components/interfaces/PortTable';
 import { ratesProblem, parseRates } from '../src/webview/lib/interfaces';
 import { lruCounts } from '../src/webview/lib/lruCounts';
-import { settingProblem, withSetting } from '../src/webview/lib/protocols';
+import { settingProblem } from '../src/webview/lib/protocols';
+import { typeBusSetting, typedProblem } from '../src/webview/lib/typedSetting';
 import { signalNames } from '../src/webview/lib/signalNames';
 import { ProjectProvider } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
@@ -61,12 +62,14 @@ describe('a rate typed with no unit', () => {
   });
 
   it('is asked back for a bus, whose speed is then unknown', () => {
-    const bus = sampleProject().buses.find((b) => b.protocol === 'CAN')!;
-    expect(settingProblem(bus, 'Bit rate', '250')).toBe('250 has no unit. Type 250 kbit/s, or 250 bit/s.');
-    expect(withSetting(bus, 'Bit rate', '250').bitRate).toBeUndefined();
-    expect(withSetting(bus, 'Bit rate', '250 kbit/s').bitRate).toBe(250_000);
-    const serial = sampleProject().buses.find((b) => b.protocol === 'RS-422')!;
-    expect(withSetting(serial, 'Baud rate', '300').bitRate).toBe(300);
+    const p = sampleProject();
+    const of = (q: Project, name: string) => q.buses.find((b) => b.name === name)!;
+    expect(typedProblem(of(p, 'CAN-A'), 'Bit rate', '250')).toBe('250 has no unit. Type 250 kbit/s, or 250 bit/s.');
+    expect(of(typeBusSetting(p, 'CAN-A', 'Bit rate', '250'), 'CAN-A').bitRate).toBeUndefined();
+    expect(of(typeBusSetting(p, 'CAN-A', 'Bit rate', '250 kbit/s'), 'CAN-A').bitRate).toBe(250_000);
+    expect(of(typeBusSetting(p, 'RS422-M1', 'Baud rate', '300'), 'RS422-M1').bitRate).toBe(300);
+    // What a file holds is read as it was.
+    expect(settingProblem(of(p, 'CAN-A'), 'Bit rate', '8')).toBeUndefined();
   });
 });
 
