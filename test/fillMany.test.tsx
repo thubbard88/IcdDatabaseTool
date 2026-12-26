@@ -1,14 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { recordsBehind } from '../src/storage/records';
+import { keptDesign, recordsBehind } from '../src/storage/records';
 import { FillMany } from '../src/webview/components/bindings/FillMany';
 import { columnsOf } from '../src/webview/lib/bindings/columns';
 import { readCsv } from '../src/webview/lib/bindings/csv';
-import { filled, fillResult, type NameSource } from '../src/webview/lib/bindings/fillMany';
+import { filled, fillResult, type Edits, type NameSource } from '../src/webview/lib/bindings/fillMany';
 import { patternName } from '../src/webview/lib/bindings/namePattern';
 import { spotsOf } from '../src/webview/lib/bindings/fill';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project, Signal, SignalBinding } from '../src/webview/model/types';
+import { checksum } from '../src/webview/lib/sha256';
+import { Software } from '../src/webview/screens/Software';
 import { airData, ADL, bind, HIL, SIL, TARGETS } from './bindingsResolverFixture';
 
 /* Issue #373, A6: many variables of one endpoint at one LRU at once. */
@@ -189,6 +191,131 @@ describe('the other ways', () => {
   });
 });
 
+/** Without what is typed or ticked: the plan of one source, for the endpoint, at FCC-A or another LRU. */
+const every = { onlyOpen: false, oneName: false };
+const resultOf = (p: Project, t: string, source: NameSource, { device = 'FCC-A', choices = every, edits = {} as Edits } = {}) => fillResult(p, column(p, t), device, source, choices, edits, {});
+/** A binding of SIL for each path of an LRU. */
+const bound = (p: Project, device: string, make: (i: number) => Partial<SignalBinding>, t = SIL): Project => ({
+  ...p,
+  signalBindings: spotsOf(p, device).map(({ on }, i) => bind(t, on.device, on.signalId, `old_${i}`, { frameId: on.frameId, port: on.port, ...(on.subscriptionId ? { subscriptionId: on.subscriptionId } : {}), ...make(i) })),
+});
+
+describe('what the preview shows is what is written', () => {
+  it('shows the name that a typed one takes the place of, also where the pattern gave the same name', () => {
+    open(withOne(twoBuses(1), 'FCC-A', 'value_0_can_a'), 'FCC-A');
+    type('Pattern', '{signal}_{bus}');
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Only paths without/ }));
+    expect(document.body.textContent).toContain('Stays as it is');
+    fireEvent.change(screen.getAllByRole('textbox', { name: /^Name for / })[0], { target: { value: 'mine' } });
+    expect(document.body.textContent).toContain('Now value_0_can_a');
+    expect(status()).toContain('1 of them takes the place of a name.');
+  });
+
+  it('refuses the old name of a path whose own new name is refused', () => {
+    const p = bound(twoBuses(2), 'FCC-A', () => ({}));
+    const four = resultOf(p, SIL, { from: 'paste', lines: ['old_3', 'old_0', '', ''] });
+    expect([...four.refused.keys()]).toHaveLength(2);
+    expect(four.ready).toEqual([]);
+    // An exchange is no collision.
+    expect(resultOf(p, SIL, { from: 'paste', lines: ['old_1', 'old_0'] }).ready).toHaveLength(2);
+  });
+
+  it('keeps type, unit, conversion, requirement and note of each binding that gets one name for both buses', () => {
+    const p = bound(twoBuses(1), 'ADAHRS-L', (i) => (i ? { type: 'float64', unit: 'm/s', conversion: { scale: 2, offset: 1 }, requirement: 'R', note: 'N' } : {}));
+    const { ready } = resultOf(p, SIL, { from: 'pattern', pattern: 'sil.{signal}' }, { device: 'ADAHRS-L', choices: { onlyOpen: false, oneName: true } });
+    expect(filled(p, column(p, SIL), ready).signalBindings).toEqual(p.signalBindings!.map((b) => ({ ...b, path: 'sil.value_0' })));
+  });
+
+  it('gives the open path type, unit and conversion of the path whose name it gets', () => {
+    const base = twoBuses(1);
+    const one = withOne(base, 'ADAHRS-L', 'mine');
+    const p = { ...one, signalBindings: one.signalBindings!.map((b) => ({ ...b, type: 'float64', unit: 'm/s', conversion: { scale: 2, offset: 1 } })) };
+    const { ready } = resultOf(p, SIL, { from: 'pattern', pattern: 'x' }, { device: 'ADAHRS-L', choices: { onlyOpen: true, oneName: true } });
+    expect(filled(p, column(p, SIL), ready).signalBindings!.find((b) => b.id !== one.signalBindings![0].id)).toMatchObject({ path: 'mine', type: 'float64', unit: 'm/s', conversion: { scale: 2, offset: 1 } });
+  });
+
+  it('shows a conversion that comes along, and leaves it out where another unit is typed', () => {
+    open(bound(twoBuses(1), 'FCC-A', () => ({ unit: 'm/s', conversion: { scale: 2, offset: 1 } })), 'FCC-A', HIL);
+    click('Another endpoint');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Names of' }), { target: { value: SIL } });
+    expect(screen.getAllByText('× 2 + 1')).toHaveLength(2);
+    fireEvent.change(screen.getAllByRole('textbox', { name: /^Unit for / })[0], { target: { value: 'kt' } });
+    expect(screen.getAllByText('× 2 + 1')).toHaveLength(1);
+    click('Apply 2 variables');
+    expect(store.project.signalBindings!.filter((b) => b.target === HIL).map((b) => [b.unit, b.conversion])).toEqual([['kt', undefined], ['m/s', { scale: 2, offset: 1 }]]);
+  });
+
+  it('says that Flight software cannot keep a stated conversion, and does not choose one of several bindings', () => {
+    const p = bound(twoBuses(1), 'FCC-A', () => ({ conversion: { scale: 2, offset: 1 } }));
+    open(p, 'FCC-A', 'ICD-TGT-0001');
+    click('Another endpoint');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Names of' }), { target: { value: SIL } });
+    expect(document.body.textContent).toContain('Flight software cannot keep the conversion × 2 + 1');
+    const [first] = p.signalBindings!;
+    const merged = { ...p, signalBindings: [...p.signalBindings!, { ...first, id: 'ICD-BND-999999', path: 'other' }] };
+    const { ready, refused } = resultOf(merged, HIL, { from: 'endpoint', column: column(merged, SIL) });
+    expect(ready).toHaveLength(1);
+    expect([...refused.values()][0]).toContain('Desktop SIL has several bindings here');
+  });
+
+  it('takes the unit of the ICD, and not that of Flight software, where the other endpoint states none', () => {
+    const base = bound(twoBuses(1), 'FCC-A', () => ({ unit: undefined }));
+    const p: Project = { ...base, mappings: spotsOf(base, 'FCC-A').map(({ on }) => ({ device: 'FCC-A', signalId: on.signalId, variable: `v_${on.frameId.slice(-4, -3)}`, simulation: `s_${on.frameId}`, unit: 'm/s', type: 'double', requirement: '', frameId: on.frameId, port: on.port, subscriptionId: on.subscriptionId })) };
+    for (const t of [SIL, 'ICD-TGT-0002']) expect(resultOf(p, HIL, { from: 'endpoint', column: column(p, t) }).ready.map((x) => x.unit)).toEqual(['kt', 'kt']);
+    expect(resultOf(p, HIL, { from: 'endpoint', column: column(p, 'ICD-TGT-0001') }).ready.map((x) => x.unit)).toEqual(['m/s', 'm/s']);
+    // Simulation as the goal keeps the variable beside it.
+    const sim = column(p, 'ICD-TGT-0002');
+    const next = filled(p, sim, resultOf(p, sim.target, { from: 'endpoint', column: column(p, SIL) }).ready);
+    expect(next.mappings).toEqual(p.mappings.map((m, i) => ({ ...m, simulation: `old_${i}` })));
+  });
+
+  it('draws a row that is refused also after the first hundred', () => {
+    const p = withOne(twoBuses(60), 'FCC-A', 'value_59_can_b');
+    open(p, 'FCC-A');
+    type('Pattern', '{signal}_{bus}');
+    expect(status()).toContain('1 name refused.');
+    expect(document.body.textContent).toContain('Refused: value_59_can_b is the name of');
+  });
+});
+
+describe('beside the ICD and in it', () => {
+  it('changes nothing of the design for SIL, and one name in a whole aircraft is refused at a second LRU', () => {
+    const p = airData();
+    const next = filled(p, column({ ...p, targets: TARGETS }, SIL), []);
+    expect(next).toBe(p);
+    const all: Project = { ...p, targets: TARGETS };
+    const sum = checksum(keptDesign(all));
+    const hil = filled(all, column(all, HIL), resultOf(all, HIL, { from: 'pattern', pattern: '{signal}' }).ready);
+    expect(hil.signalBindings).toHaveLength(2);
+    expect(checksum(keptDesign(hil))).toBe(sum);
+    const second = resultOf(hil, HIL, { from: 'pattern', pattern: '{signal}' }, { device: 'FCC-B' });
+    expect([...second.refused.values()][0]).toContain('is the name of FCC-A, [Calibrated Airspeed] already');
+    const fsw = column(all, 'ICD-TGT-0001');
+    expect(checksum(keptDesign(filled(all, fsw, resultOf(all, fsw.target, { from: 'pattern', pattern: '{signal}' }).ready)))).not.toBe(sum);
+  });
+
+  it('leaves a name that waits for a path as it is', () => {
+    const base = twoBuses(1);
+    const [x] = spotsOf(base, 'FCC-A');
+    const waits = [{ unassigned: true as const }, {}].map((more: Partial<SignalBinding>) => bind(SIL, 'ICD-DEV-0002', x.on.signalId, 'waits', more));
+    for (const b of waits) {
+      const p = { ...base, signalBindings: [b] };
+      const next = filled(p, column(p, SIL), resultOf(p, SIL, { from: 'pattern', pattern: '{signal}_{bus}' }).ready);
+      expect(next.signalBindings).toHaveLength(3);
+      expect(next.signalBindings).toContainEqual(b);
+    }
+  });
+
+  it('says why nothing can be filled where a newer version made the bindings', () => {
+    open({ ...twoBuses(1), integrationNewer: 9 } as Project, 'FCC-A');
+    for (const way of ['A pattern', 'Suggestions', 'A CSV file']) {
+      click(way);
+      expect(document.body.textContent).toContain('made by a newer version of ICD Workbench');
+      expect(screen.queryByRole('button', { name: /^Apply|Choose a CSV/ })).toBeNull();
+    }
+  });
+});
+
 describe('a CSV file for one endpoint at one LRU', () => {
   it('does not write Simulation where Flight software is asked for, and says so', () => {
     const p = airData();
@@ -210,6 +337,30 @@ describe('a CSV file for one endpoint at one LRU', () => {
     expect(read.note).toBe('1 row is for other LRUs and is not read.');
     expect(readCsv(p, 'FCC-A', text).changes).toHaveLength(2);
   });
+});
+
+it('names only the paths that the page lists, until all are asked for', () => {
+  const p = twoBuses(2);
+  window.location.hash = '#/software/FCC-A';
+  render(<ProjectProvider initial={p}><Grab /><Software param="FCC-A" /></ProjectProvider>);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Bus' }), { target: { value: 'CAN-B' } });
+  click('Fill many...');
+  type('Pattern', '{signal}_{bus}');
+  expect(screen.getByRole('button', { name: 'Apply 2 variables' })).toBeTruthy();
+  const only = screen.getByRole('checkbox', { name: 'Only the 2 of 4 paths that the page lists' });
+  fireEvent.click(only);
+  click('Apply 4 variables');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Fill many...' }));
+  expect(names()).toHaveLength(4);
+});
+
+it('stays quick and short while the pattern gives 300 paths one name', () => {
+  const p = twoBuses(150);
+  const at = performance.now();
+  open(p, 'FCC-A');
+  type('Pattern', 'x');
+  expect(performance.now() - at).toBeLessThan(4000);
+  expect(document.body.textContent).toContain('and 296 more');
 });
 
 it('stays quick for 300 paths', () => {

@@ -261,6 +261,7 @@ export function Software({ param, target }: ScreenProps) {
             device={device}
             // An endpoint of one's own comes first: flight software is often named already.
             endpoint={fillable(project, all).find((c) => c.apart)?.target ?? FLIGHT_SOFTWARE.target}
+            listed={listed.flatMap((r) => (isDiscrete(r) || isNoPath(r) ? [] : [r.key]))}
             onClose={(said) => { setFilling(undefined); setStatus(said ?? ''); fillButton.current?.focus(); }}
           />
         )}

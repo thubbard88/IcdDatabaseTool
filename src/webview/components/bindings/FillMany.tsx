@@ -18,10 +18,12 @@ import './bindings.css';
 const WAYS = [['pattern', 'A pattern'], ['paste', 'A pasted column'], ['like', 'A like LRU'], ['csv', 'A CSV file'], ['endpoint', 'Another endpoint'], ['suggest', 'Suggestions']] as const;
 type Way = (typeof WAYS)[number][0];
 
-export function FillMany({ device, endpoint, onClose }: {
+export function FillMany({ device, endpoint, listed, onClose }: {
   device: string;
   /** The ID of the endpoint that is chosen first. A recorder cannot be filled, and Flight software takes its place. */
   endpoint: string;
+  /** The rows that the page lists now, by key, where it can list fewer than there are. */
+  listed?: string[];
   /** With the line that says what was done, where something was. */
   onClose: (said?: string) => void;
 }) {
@@ -42,17 +44,19 @@ export function FillMany({ device, endpoint, onClose }: {
           {WAYS.map(([of, label]) => <button key={of} type="button" className={'btn' + (way === of ? ' bd-way' : '')} aria-pressed={way === of} onClick={() => setWay(of)}>{label}</button>)}
         </div>
         {inDesign(column) && <p className="callout warn" style={{ margin: 0 }}>Names of {column.name} are in the ICD. What is made here waits for a commit.</p>}
-        <Way key={`${column.target} ${way}`} way={way} column={column} device={device} onDone={onClose} />
+        {project.integrationNewer !== undefined && !inDesign(column)
+          ? <p className="callout warn" style={{ margin: 0 }}>The variables of {column.name} were made by a newer version of ICD Workbench, so nothing can be filled here. Update the extension.</p>
+          : <Way key={`${column.target} ${way}`} way={way} column={column} device={device} listed={listed} onDone={onClose} />}
       </div>
     </Editing>
   );
 }
 
-function Way({ way, ...of }: FillOf & { way: Way }) {
+function Way({ way, listed, ...of }: FillOf & { way: Way; listed?: string[] }) {
   if (way === 'like') return <CopyFrom {...of} />;
   if (way === 'suggest') return <Suggest {...of} />;
   if (way === 'csv') return <FromCsv {...of} />;
-  return <FillNames {...of} from={way} />;
+  return <FillNames {...of} listed={listed} from={way} />;
 }
 
 function FromCsv({ column, device, onDone }: { column: Column; device: string; onDone: (said?: string) => void }) {
@@ -62,7 +66,7 @@ function FromCsv({ column, device, onDone }: { column: Column; device: string; o
     <div className="stack">
       <div className="row">
         <button type="button" className="btn" onClick={() => input.current?.click()}>Choose a CSV file...</button>
-        <span className="muted">Only rows for {column.name} are read.</span>
+        <span className="muted">Only rows for {column.name} at {device} are read.</span>
         <input
           ref={input}
           type="file"

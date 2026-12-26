@@ -1,6 +1,6 @@
 import { memo, useCallback, useDeferredValue, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { columnsOf } from '../../lib/bindings/columns';
-import { inDesign, spotsOf } from '../../lib/bindings/fill';
+import { conversionText, inDesign, spotsOf } from '../../lib/bindings/fill';
 import { byText, filled, fillResult, wordToAdd, type Choices, type Edits, type NameSource, type Planned } from '../../lib/bindings/fillMany';
 import { DEFAULT_PATTERN, patternProblem, PLACEHOLDERS } from '../../lib/bindings/namePattern';
 import { columnOf } from '../../lib/bindings/quickEntry';
@@ -15,12 +15,12 @@ import { useShown, type FillOf } from './fillParts';
  * for each, and one Apply, which one Undo takes back.
  */
 
-/** Rows that are drawn at first: with hundreds, each key would be slow. */
+/** Rows that are drawn at first: with hundreds, each key would be slow. After them come as many that are refused or take the place of a name. */
 const SHOWN = 100;
 type Field = 'path' | 'type' | 'unit';
 export type NamesFrom = NameSource['from'];
 
-export function FillNames({ column, device, from, onDone }: FillOf & { from: NamesFrom }) {
+export function FillNames({ column, device, from, listed, onDone }: FillOf & { from: NamesFrom; listed?: string[] }) {
   const { project, update } = useProject();
   const [pattern, setPattern] = useView<string>('software/pattern', DEFAULT_PATTERN);
   const [pasted, setPasted] = useState('');
@@ -35,21 +35,24 @@ export function FillNames({ column, device, from, onDone }: FillOf & { from: Nam
   const [all, setAll] = useState(false);
   const [over, setOver] = useState(0);
 
-  const receivesOnly = useMemo(() => !spotsOf(project, device).some((x) => x.on.subscriptionId === undefined), [project, device]);
+  const paths = useMemo(() => spotsOf(project, device).map((x) => x.on), [project, device]);
+  const receivesOnly = !paths.some((x) => x.subscriptionId === undefined);
+  // What the page lists, where that is less than all. As text, since the page makes the list anew each time it is drawn.
+  const [onlyListed, setOnlyListed] = useState(true);
+  const some = listed && listed.length < paths.length ? listed.join('\n') : undefined;
   const oneName = from === 'pattern' && asOne && !receivesOnly;
 
   // Typing stays quick where there are hundreds of paths: the preview follows.
   const typed = useDeferredValue(pattern);
   const text = useDeferredValue(pasted);
   const asked = useMemo((): NameSource | undefined => (from === 'pattern' ? { from, pattern: typed } : from === 'paste' ? { from, lines: text ? columnOf(text) : [] } : source && { from, column: source }), [from, typed, text, source]);
-  const choices = useMemo((): Choices => ({ onlyOpen, oneName }), [onlyOpen, oneName]);
+  const choices = useMemo((): Choices => ({ onlyOpen, oneName, ...(onlyListed && some !== undefined ? { listed: new Set(some.split('\n')) } : {}) }), [onlyOpen, oneName, onlyListed, some]);
   const result = useMemo(() => asked && fillResult(project, column, device, asked, choices, edits, off), [project, column, device, asked, choices, edits, off]);
   const word = useMemo(() => (from === 'pattern' && result?.refused.size ? wordToAdd(project, column, device, typed, choices) : undefined), [from, result?.refused.size, project, column, device, typed, choices]);
 
   const rows = result?.rows ?? [];
   const refused = result?.refused ?? new Map<string, string>();
   const ready = result?.ready ?? [];
-  const locked = !inDesign(column) && project.integrationNewer !== undefined;
   const problem = from === 'pattern' ? patternProblem(pattern) : undefined;
   const box = useShown<HTMLInputElement & HTMLElement>();
 
@@ -82,7 +85,7 @@ export function FillNames({ column, device, from, onDone }: FillOf & { from: Nam
   const none = result?.plan.none ?? 0;
   const without = over + (result?.plan.over ?? 0);
   const replaced = ready.filter((x) => x.was).length;
-  const visible = all ? rows : rows.filter((x, i) => i < SHOWN);
+  const visible = all ? rows : [...rows.slice(0, SHOWN), ...rows.slice(SHOWN).filter((x) => refused.has(x.key) || x.was).slice(0, SHOWN)];
   const hasType = column.fields.some((f) => f.key === 'type');
   const hasUnit = column.fields.some((f) => f.key === 'unit');
 
@@ -108,6 +111,7 @@ export function FillNames({ column, device, from, onDone }: FillOf & { from: Nam
         : <p style={{ margin: 0 }}>There is no other software endpoint.</p>)}
       <div className="row">
         <label className="row"><input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> Only paths without a variable in {column.name}</label>
+        {some !== undefined && <label className="row"><input type="checkbox" checked={onlyListed} onChange={(e) => { anew(); setOnlyListed(e.target.checked); }} /> Only the {listed!.length} of {paths.length} paths that the page lists</label>}
         {from === 'pattern' && (
           <label className={'row' + (receivesOnly ? ' muted' : '')}>
             <input type="checkbox" checked={oneName} disabled={receivesOnly} onChange={(e) => { anew(); setAsOne(e.target.checked); }} />
@@ -130,7 +134,7 @@ export function FillNames({ column, device, from, onDone }: FillOf & { from: Nam
             <thead><tr><th scope="col">Make</th><th scope="col">Signal</th><th scope="col">By</th><th scope="col">Variable in {column.name}</th>{hasType && <th scope="col">Type</th>}{hasUnit && <th scope="col">Unit</th>}</tr></thead>
             <tbody>
               {visible.map((x) => (
-                <Line key={x.key} x={x} why={refused.get(x.key)} on={!off[x.key]} design={inDesign(column)} hasType={hasType} hasUnit={hasUnit} set={set} tick={tick} paste={paste} />
+                <Line key={x.key} x={x} why={refused.get(x.key)} on={!off[x.key]} hasType={hasType} hasUnit={hasUnit} set={set} tick={tick} paste={paste} />
               ))}
             </tbody>
           </table>
@@ -138,7 +142,7 @@ export function FillNames({ column, device, from, onDone }: FillOf & { from: Nam
       )}
       {visible.length < rows.length && <div><button type="button" className="btn" onClick={() => setAll(true)}>Show all {rows.length} ({rows.length - visible.length} more)</button></div>}
       <div className="row">
-        <button type="button" className={'btn' + (ready.length && !locked ? ' primary' : '')} disabled={!ready.length || locked || typed !== pattern || text !== pasted} onClick={apply}>Apply {ready.length ? plural(ready.length, 'variable') : ''}</button>
+        <button type="button" className={'btn' + (ready.length ? ' primary' : '')} disabled={!ready.length || typed !== pattern || text !== pasted} onClick={apply}>Apply {ready.length ? plural(ready.length, 'variable') : ''}</button>
         <button type="button" className="btn" onClick={() => onDone()}>Cancel</button>
         <span className="muted">One step of Undo takes them all back.</span>
         {refused.size > 0 && <span className="error">{refused.size} of {rows.length} not made{!word && ', see under each name'}</span>}
@@ -152,7 +156,6 @@ interface LineOf {
   x: Planned;
   why?: string;
   on: boolean;
-  design: boolean;
   hasType: boolean;
   hasUnit: boolean;
   set: (row: string, field: Field, value: string) => void;
@@ -160,17 +163,17 @@ interface LineOf {
   paste: (row: string, e: ClipboardEvent) => void;
 }
 
-const same = (a: LineOf, b: LineOf) => a.why === b.why && a.on === b.on && a.hasType === b.hasType && a.hasUnit === b.hasUnit && a.design === b.design
-  && a.x.path === b.x.path && a.x.type === b.x.type && a.x.unit === b.x.unit && a.x.was === b.x.was && a.x.asOn === b.x.asOn && a.x.spots.length === b.x.spots.length;
+const same = (a: LineOf, b: LineOf) => a.why === b.why && a.on === b.on && a.hasType === b.hasType && a.hasUnit === b.hasUnit
+  && a.x.path === b.x.path && a.x.type === b.x.type && a.x.unit === b.x.unit && a.x.was === b.x.was && a.x.asOn === b.x.asOn && a.x.stays === b.x.stays && a.x.lost === b.x.lost && a.x.conversion === b.x.conversion && a.x.keeps?.type === b.x.keeps?.type && a.x.keeps?.unit === b.x.keeps?.unit && a.x.spots.length === b.x.spots.length;
 
 /** Drawn anew only where it changes, so that typing in one of hundreds stays quick. */
-const Line = memo(function Line({ x, why, on, design, hasType, hasUnit, set, tick, paste }: LineOf) {
+const Line = memo(function Line({ x, why, on, hasType, hasUnit, set, tick, paste }: LineOf) {
   const [spot] = x.spots;
   const by = x.spots.map(byText).join(', ');
   const called = rowText(spot.row) + (spot.where || x.spots.length > 1 ? ` by ${by}` : '');
   const input = (field: Field, label: string) => <input type="text" className="bd-in mono" style={{ minWidth: `calc(${(x[field] ?? '').length}ch + 24px)` }} aria-label={`${label} for ${called}`} value={x[field] ?? ''} onChange={(e) => set(x.key, field, e.target.value)} onPaste={field === 'path' ? (e) => paste(x.key, e) : undefined} />;
-  /** What the flight software variable states already stays, so it is not offered for a change. */
-  const cell = (field: 'type' | 'unit', label: string) => (design && spot.row.mapping?.[field] ? <span className="mono">{spot.row.mapping[field]}</span> : input(field, label));
+  /** What is stated already stays, and so does all of a row that nothing is written for. */
+  const cell = (field: 'type' | 'unit', label: string) => (x.keeps?.[field] || x.stays ? <span className="mono">{x[field]}</span> : input(field, label));
   return (
     <tr>
       <td><input type="checkbox" aria-label={`Make ${called}`} checked={on} onChange={(e) => tick(x.key, e.target.checked)} /></td>
@@ -179,11 +182,13 @@ const Line = memo(function Line({ x, why, on, design, hasType, hasUnit, set, tic
       <td>
         {input('path', 'Name')}
         {x.was && <div className="muted">Now {x.was}</div>}
+        {x.stays && <div className="muted">Stays as it is</div>}
+        {x.lost && <div className="muted">{x.lost}</div>}
         {x.asOn && <div className="muted">As it is called on {x.asOn}</div>}
         {why && <div className="error">Refused: {why}</div>}
       </td>
       {hasType && <td>{cell('type', 'Type')}</td>}
-      {hasUnit && <td>{cell('unit', 'Unit')}</td>}
+      {hasUnit && <td>{cell('unit', 'Unit')}{x.conversion && <div className="muted mono">{conversionText(x.conversion)}</div>}</td>}
     </tr>
   );
 }, same);

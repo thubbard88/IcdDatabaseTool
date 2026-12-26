@@ -52,6 +52,8 @@ export interface Made {
   conversion?: SignalBinding['conversion'];
 }
 
+export const conversionText = ({ scale, offset }: NonNullable<Made['conversion']>): string => `× ${scale} + ${offset}`;
+
 /** Whether the names of a column are in the design, as flight software variables. */
 export const inDesign = (c: Column): boolean => c.fields[0].key === 'variable' || c.fields[0].key === 'simulation';
 
@@ -129,9 +131,9 @@ export function written(p: Project, c: Column, made: Made[], replace = false): {
       const more = (f: 'type' | 'unit') => (x[f] && c.fields.some((y) => y.key === f) && !had?.[f] ? { [f]: x[f] } : {});
       variables.push({ device: x.row.device, signalId: x.row.signal.id, path: on, had, change: { [c.fields[0].key]: x.path, ...more('type'), ...more('unit') } });
     } else if (replace && bindingsAt(project, c.target, on).length) {
-      // The binding stays, with its conversion, requirement and note. Of several, as after a Git merge, none is chosen.
+      // The binding stays, with all that it states, and says its path from now on. Of several, as after a Git merge, none is chosen.
       const [had, ...more] = bindingsAt(project, c.target, on);
-      const r = more.length ? undefined : changeBinding(project, had.id, { path: x.path, type: x.type, unit: x.unit });
+      const r = more.length ? undefined : changeBinding(project, had.id, { path: x.path, frameId: on.frameId, ...(on.port === undefined ? {} : { port: on.port }), unassigned: undefined, via: undefined });
       if (!r || r.refused !== undefined) { skipped.push(x); continue; }
       project = r.project;
     } else {
