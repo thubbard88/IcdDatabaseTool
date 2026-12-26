@@ -117,7 +117,6 @@ export function Software({ param, target }: ScreenProps) {
   const route = useRoute();
   const [arrived, setArrived] = useView<Route | undefined>('software/arrived', undefined);
   const [editing, setEditing] = useState(false);
-  const [targets, setTargets] = useState<'manage' | 'add'>();
   const [step, setStep] = useView<number>('software/step', 0);
   const [checking, setChecking] = useView<boolean>('software/check', false);
   const checkList = useRef<HTMLDivElement>(null);
@@ -142,7 +141,7 @@ export function Software({ param, target }: ScreenProps) {
   const resolveIt = (d: Diagnostic) => {
     const where = leadOf(project, d);
     if (where === 'configuration') return setEditing(true);
-    if (where === 'target') return setTargets('manage');
+    if (where === 'target') return navigate('endpoints', d.target, undefined, true);
     /** To a cell of any LRU, whatever is filtered or hidden now. */
     const toCell = (name: string, row: string, column: Column) => {
       if (name !== device) pickDevice(name);
@@ -206,7 +205,7 @@ export function Software({ param, target }: ScreenProps) {
   const head = (
     <PageHead
       title="Signal bindings"
-      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths follow from the subscriptions, the wiring and the layouts, and are changed where those are set, such as on Receives of the LRU; the names are entered here. Discretes have names for targets and recorders only."
+      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths follow from the subscriptions, the wiring and the layouts, and are changed where those are set, such as on Receives of the LRU; the names are entered here. Discretes have names for endpoints and recorders only."
     >
       <ConfigurationPicker device={device} editing={editing} onEditing={setEditing} />
       {device && (
@@ -347,7 +346,7 @@ export function Software({ param, target }: ScreenProps) {
         <label className="row"><input type="checkbox" checked={grouped} onChange={(e) => setGrouped(e.target.checked)} /> Group by signal</label>
         {narrow && <button type="button" className="btn" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>Properties</button>}
         {status && <span ref={statusAt} tabIndex={-1} role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
-        <TargetBar columns={all} hidden={hidden} onHidden={setHidden} open={targets} onOpen={setTargets} />
+        <TargetBar columns={all} hidden={hidden} onHidden={setHidden} />
       </div>
       {project.integrationNewer === undefined && <ResultLine diagnostics={resolved?.diagnostics} at={step} onStep={setStep} onResolve={resolveIt} onList={showList} />}
       <NotApplied held={held} onGo={toDraft} onDiscard={(place) => drafts.hold(place)} />

@@ -296,7 +296,7 @@ describe('the edits', () => {
     expect(addBinding(full, { ...b, target: 'ICD-TGT-0001' }).refused).toMatch(/part of the design/);
     expect(addBinding(full, { ...b, path: '' }).refused).toMatch(/Give a name/);
     expect(addBinding(full, { ...b, target: fti() }).refused).toMatch(/where it records/);
-    expect(changeTarget(full, hil(), { key: 'FSW' }).refused).toMatch(/Another target has the key/);
+    expect(changeTarget(full, hil(), { key: 'FSW' }).refused).toMatch(/Another endpoint has the key/);
     expect(changeTarget(full, 'ICD-TGT-0002', { description: 'x' }).refused).toMatch(/only the name/);
     expect(removeTarget(full, hil()).refused).toMatch(/3 signal bindings/);
     expect(removeTarget(full, 'ICD-TGT-0001').refused).toMatch(/built in/);

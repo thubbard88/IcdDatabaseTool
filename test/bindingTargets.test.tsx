@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SaveBar } from '../src/webview/components/SaveBar';
 import { addBinding, addTarget } from '../src/webview/lib/bindings/edit';
@@ -6,6 +7,8 @@ import { pathRows } from '../src/webview/lib/bindings/rows';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { Endpoints } from '../src/webview/screens/Endpoints';
+import { addEndpoint as add } from './addEndpoint';
 import { Software } from '../src/webview/screens/Software';
 import { named } from '../src/storage/names';
 import { fromFiles, toFiles } from './present';
@@ -20,7 +23,15 @@ function Spy() {
   saved = at.saved;
   return null;
 }
-const setup = (p: Project = sampleProject(), param = 'FCC-A') => render(<ProjectProvider initial={p}><Spy /><SaveBar /><Software param={param} /></ProjectProvider>);
+/** The page of the endpoints beside Signal bindings, in the same project: '' is the list, an ID the page of one. */
+let show: (page?: string) => void;
+function Beside() {
+  const [page, setPage] = useState<string>();
+  show = (to) => act(() => setPage(to));
+  return page === undefined ? null : <section aria-label="Endpoints page"><Endpoints param={page || undefined} /></section>;
+}
+const manage = (name?: string) => show(name === undefined ? '' : now.targets!.find((t) => t.name === name)!.id);
+const setup = (p: Project = sampleProject(), param = 'FCC-A') => render(<ProjectProvider initial={p}><Spy /><SaveBar /><Software param={param} /><Beside /></ProjectProvider>);
 beforeEach(() => { window.location.hash = ''; });
 afterEach(cleanup);
 
@@ -41,13 +52,6 @@ const enter = (signal: string, column: string, value: string, key = 'Enter') => 
   type(boxIn(), value, key);
 };
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const add = (name: string, key: string) => {
-  if (!screen.queryByRole('form', { name: 'Add a target' })) click('+ Add target');
-  const form = within(screen.getByRole('form', { name: 'Add a target' }));
-  fireEvent.change(form.getByLabelText('Name of the new target'), { target: { value: name } });
-  fireEvent.change(form.getByLabelText('Its key'), { target: { value: key } });
-  fireEvent.click(form.getByRole('button', { name: 'Add target' }));
-};
 const field = (label: string, signal = FROM) => screen.getByLabelText(`${label} of ${signal}`) as HTMLInputElement;
 const inspect = (signal: string, column: string) => act(() => cell(signal, column).focus());
 const paths = (p: Project = now) => (p.signalBindings ?? []).map((b) => `${p.targets!.find((t) => t.id === b.target)!.key}:${b.path}`).sort();
@@ -61,10 +65,10 @@ function withTargets(...keys: string[]): Project {
 describe('Targets and their cells', () => {
   it('adds a target, binds by its key, hides and restores its column, and is there when reopened', () => {
     setup();
-    expect(screen.getByText(/Add a target to name these signals/)).toBeTruthy();
+    expect(screen.getByText(/Add an endpoint to name these signals/)).toBeTruthy();
     add('Flight test', 'fti');
     expect(screen.getByRole('columnheader', { name: /Flight test/ })).toBeTruthy();
-    expect(screen.queryByText(/Add a target to name these signals/)).toBeNull();
+    expect(screen.queryByText(/Add an endpoint to name these signals/)).toBeNull();
     // Quick entry from the cell of another column.
     enter(FROM, 'Flight software', 'fti:ADC_L_CAS_KTS');
     expect(cell(FROM, 'Flight test').textContent).toContain('ADC_L_CAS_KTS');
@@ -90,9 +94,10 @@ describe('Targets and their cells', () => {
     for (const t of ['SIL1', 'SIL2', 'HIL']) enter(FROM, t, `${t}_cas`);
     enter(FROM, 'SIL2', 'other');
     expect(paths()).toEqual(['hil:HIL_cas', 'sil1:SIL1_cas', 'sil2:other']);
-    click('Manage targets');
+    manage('SIL1');
     type(screen.getByLabelText('Name of SIL1') as HTMLInputElement, 'Desktop');
     type(screen.getByLabelText('Key of Desktop') as HTMLInputElement, 'desk');
+    show();
     expect(cell(FROM, 'Desktop').textContent).toContain('SIL1_cas');
     expect(paths()).toEqual(['desk:SIL1_cas', 'hil:HIL_cas', 'sil2:other']);
   });
@@ -150,16 +155,21 @@ describe('Targets and their cells', () => {
     expect(now.signalBindings).toBeUndefined();
   });
 
-  it('refuses a second target with a key or a name, and keeps what was typed', () => {
+  it('refuses a second endpoint with a key or a name, and keeps what was typed', () => {
     setup(withTargets('hil', 'sil'));
     add('Another', 'HIL');
-    expect(screen.getByRole('alert').textContent).toBe('Another target has the key HIL.');
-    add('HIL', 'x');
-    expect(screen.getByRole('alert').textContent).toBe('Another target is called HIL.');
-    add('Flight software', 'y');
-    expect(screen.getByRole('alert').textContent).toBe('Another target is called Flight software.');
-    expect((screen.getByLabelText('Its key') as HTMLInputElement).value).toBe('y');
+    expect(screen.getByRole('alert').textContent).toBe('The key HIL is used already.');
+    const name = screen.getByLabelText('Name of new endpoint 1') as HTMLInputElement;
+    const own = screen.getByLabelText('Key of new endpoint 1') as HTMLInputElement;
+    fireEvent.change(own, { target: { value: 'x' } });
+    fireEvent.change(name, { target: { value: 'HIL' } });
+    expect(screen.getByRole('alert').textContent).toBe('An endpoint called HIL is there already.');
+    fireEvent.change(name, { target: { value: 'Flight software' } });
+    expect(screen.getByRole('alert').textContent).toBe('An endpoint called Flight software is there already.');
+    expect(own.value).toBe('x');
+    expect((screen.getByRole('button', { name: /^Add 1 endpoint/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(now.targets).toHaveLength(2);
+    manage('SIL');
     const key = screen.getByLabelText('Key of SIL') as HTMLInputElement;
     type(key, 'hil');
     expect(key.value).toBe('hil');
@@ -171,26 +181,26 @@ describe('Targets and their cells', () => {
     expect(key.value).toBe('sil');
   });
 
-  it('retires a target, which hides its bindings and says how many, and restores it', () => {
+  it('retires an endpoint, which hides its bindings and says how many, and restores it', () => {
     setup(withTargets('hil'));
     enter(FROM, 'HIL', 'cas');
-    click('Manage targets');
-    expect(screen.getByRole('button', { name: 'Retire HIL' }).textContent).toBe('Retire, hides 1 binding');
-    click('Retire HIL');
+    manage('HIL');
+    click('Retire, keeps 1 variable');
     expect(screen.queryByRole('columnheader', { name: /HIL/ })).toBeNull();
     expect(now.signalBindings).toHaveLength(1);
     enter('[Mach] from ADC-1', 'Flight software', 'hil:m');
-    expect(screen.getByRole('alert').textContent).toBe('HIL is retired. Restore it under Manage targets.');
+    expect(screen.getByRole('alert').textContent).toBe('HIL is retired. Restore it on the page Endpoints.');
     fireEvent.keyDown(boxIn(), { key: 'Escape' });
-    click('Restore HIL');
+    click('Restore');
     expect(cell(FROM, 'HIL').textContent).toContain('cas');
-    expect(screen.queryByRole('button', { name: 'Retire Flight software' })).toBeNull();
+    show('ICD-TGT-0001');
+    expect(screen.queryByRole('button', { name: /^Retire/ })).toBeNull();
   });
 
   it('orders the columns, built-in ones too', () => {
     setup(withTargets('hil'));
     const heads = () => [...document.querySelectorAll('thead [data-head]')].map((x) => x.getAttribute('data-head') === 'fsw' ? 'fsw' : x.textContent!.slice(0, 3));
-    click('Manage targets');
+    manage();
     click('Move HIL earlier');
     click('Move HIL earlier');
     expect(heads()[0]).toMatch(/^HIL/);
@@ -203,11 +213,7 @@ describe('Targets and their cells', () => {
 
   it('adds a recorder, binds in its cell, and shows what only a recorder says', () => {
     setup();
-    click('+ Add target');
-    const form = within(screen.getByRole('form', { name: 'Add a target' }));
-    fireEvent.change(form.getByLabelText('Kind'), { target: { value: 'observer' } });
-    expect(form.queryByLabelText('Paths')).toBeNull();
-    add('Recorder', 'rec');
+    add('Recorder', 'rec', 'recorder');
     expect(now.targets![0]).toMatchObject({ kind: 'observer', names: 'target' });
     enter(FROM, 'Recorder', 'ADC_L_CAS');
     expect(now.signalBindings).toMatchObject([{ point: 'wire', sample: 'update', path: 'ADC_L_CAS' }]);
@@ -296,20 +302,21 @@ describe('Targets and their cells', () => {
     expect(cell(SENT, 'HIL').textContent).toContain('bound more than once');
   });
 
-  it('asks before a half typed target is closed', () => {
+  it('asks before a half typed endpoint is closed', () => {
     setup();
-    click('+ Add target');
-    fireEvent.change(screen.getByLabelText('Its key'), { target: { value: 'fti' } });
+    click('+ Add endpoint…');
+    const own = screen.getByLabelText('Or a name of your own');
+    fireEvent.change(own, { target: { value: 'fti' } });
     click('Close');
-    expect(screen.getByRole('form', { name: 'Add a target' })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Its key'), { target: { value: '' } });
+    expect(screen.getByRole('region', { name: 'Add software endpoints' })).toBeTruthy();
+    fireEvent.change(own, { target: { value: '' } });
     click('Close');
-    expect(screen.queryByRole('form', { name: 'Add a target' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Add software endpoints' })).toBeNull();
   });
 
-  it('shows no target controls on data of a newer version', () => {
+  it('shows no endpoint controls on data of a newer version', () => {
     setup({ ...sampleProject(), integrationNewer: 2 });
-    expect(screen.queryByRole('button', { name: 'Manage targets' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Add endpoint…' })).toBeNull();
     expect(screen.getByText(/made by a newer version/)).toBeTruthy();
   });
 });

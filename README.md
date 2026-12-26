@@ -27,7 +27,7 @@ The bar has six workspaces. The one that is open shows its screens in the row be
 | **Aircraft** | Installed LRUs, Connections, Discretes, Analog I/O, Topology | What is installed and wired |
 | **Catalogue** | Signals, Messages, Routing | What the system needs |
 | **Analysis** | End to end, Health, Checks, Timing | What does not add up |
-| **Software** | Signal bindings, Requirements, Code | What the software teams work from |
+| **Software** | Endpoints, Signal bindings, Requirements, Code | What the software teams work from |
 | **Release** | Changes, Baselines | Review, commit and freeze a version |
 
 At the right of the bar, on every screen, are the number of items that failed on Health and the open errors and warnings of Checks. The search box finds any record by its name or ID, as **Find Object** does in the editor, and also what you have not saved yet. **Philosophy** is beside it. **Skip to content** is the first stop of the Tab key.

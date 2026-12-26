@@ -64,7 +64,6 @@ export function Suggest({ column, device, onDone }: FillOf) {
       {s.none.length > 0 && <ul aria-label="Without a suggestion">{s.none.map((x, i) => <li key={i}>{x.what}: {x.why}</li>)}</ul>}
       <div className="row">
         <button type="button" className={'btn' + (made.length ? ' primary' : '')} disabled={!made.length} onClick={apply}>Apply {made.length ? plural(made.length, 'variable') : ''}</button>
-        <button type="button" className="btn" onClick={() => onDone()}>Cancel</button>
       </div>
     </section>
   );

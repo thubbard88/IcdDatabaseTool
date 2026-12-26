@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import type { Column } from '../../lib/bindings/columns';
+import { useMemo, useRef, useState } from 'react';
+import { FLIGHT_SOFTWARE, type Column } from '../../lib/bindings/columns';
 import { choiceName, runsAs } from '../../lib/bindings/configurations';
 import { countText, endpointCounts, openInConfiguration, type EndpointCount } from '../../lib/bindings/counts';
 import { allTargets } from '../../lib/bindings/data';
@@ -10,7 +10,7 @@ import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Drafts } from '../bindings/DraftInput';
-import { FillBindings } from '../bindings/FillBindings';
+import { FillMany } from '../bindings/FillMany';
 import { asideNames } from '../bindings/SetAside';
 import { useConfiguration } from '../bindings/useConfiguration';
 import { Editing } from '../readOnly/Editing';
@@ -35,6 +35,7 @@ export function SoftwareVariables({ device }: { /** The LRU by name. */ device: 
   /** The key of the endpoint of which only the open rows are listed. */
   const [openOf, setOpenOf] = useState<string>();
   const [filling, setFilling] = useState(false);
+  const fillAt = useRef<HTMLButtonElement>(null);
   const only = shown.find((c) => c.key === openOf);
   const { cellOf, kept, setKept } = edit;
   const isOpen = useMemo(() => only && ((r: TableRow) => hasPath(r) && (r.rows.some((x) => cellOf(x, only).state === 'needed') || kept.has(r.rows[0].value))), [only, cellOf, kept]);
@@ -43,6 +44,8 @@ export function SoftwareVariables({ device }: { /** The LRU by name. */ device: 
   const keys = useMemo(() => new Set(rows.flatMap((r) => r.rows.map((x) => x.key))), [groups]);
   const missing = missingSays(device, groups);
   const beside = shown.filter((c) => c.apart);
+  /** The endpoint that the form begins with: the first shown beside the ICD, or else Flight software. */
+  const fillOf = (shown.find((c) => c.apart && allTargets(project).find((t) => t.id === c.target)?.kind !== 'observer') ?? FLIGHT_SOFTWARE).target;
 
   return (
     <Drafts value={edit.drafts}>
@@ -55,9 +58,9 @@ export function SoftwareVariables({ device }: { /** The LRU by name. */ device: 
               <>
                 <div className="row ep-counts">
                   <div>{shown.map((c) => <OpenLine key={c.key} project={project} device={device} column={c} configurationId={edit.configuration?.id} listing={only === c} onList={(on) => list(on ? c.key : undefined)} />)}</div>
-                  <Editing><button type="button" className="btn" aria-expanded={filling} onClick={() => setFilling(!filling)}>Fill many…</button></Editing>
+                  <Editing><button ref={fillAt} type="button" className="btn" aria-expanded={filling} onClick={() => setFilling(!filling)}>Fill many…</button></Editing>
                 </div>
-                {filling && <FillBindings device={device} listed={keys} onSaid={edit.setStatus} />}
+                {filling && <FillMany key={`fill ${device}`} device={device} endpoint={fillOf} onClose={(said) => { setFilling(false); if (said) edit.setStatus(said); fillAt.current?.focus(); }} />}
                 <EndpointTable key={device} groups={groups} columns={shown} edit={edit} label={`Software variables of ${device}`} only={isOpen} />
                 <p className="muted ep-foot">{[missing, 'Click a cell to type a name.', beside.length ? `The variables of ${beside.map((c) => c.name).join(', ')} are kept beside the ICD: changing one changes no revision, baseline or approval.` : ''].filter(Boolean).join(' ')}</p>
               </>

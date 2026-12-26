@@ -390,7 +390,7 @@ It takes the place of **Software** in the group Software, under the old address,
 
 | Part | Holds |
 |---|---|
-| Head | Configuration selector, **Manage targets**, **Import / export**, **Check connections** |
+| Head | Configuration selector, **Manage endpoints** (the list on Software › Endpoints, issue #373), **+ Add endpoint…**, **Import / export**, **Check connections** |
 | Filters | LRU, bus, Sends or Receives, target, search over signals, IDs, names and requirements of all LRUs (#267), **Unbound only**, **Not assigned only** |
 | Grid | One LRU. A row for each path: signal with port, bus and frame under it, role, for a received value "from ADC-L", then a column for each target. **Group by signal** puts the paths of one signal together, and is on at first. The head of a group is no row and takes no name. Signal and role stay while the rest scrolls. Each column head counts what is open: "1 unbound" |
 | Inspector | The selected cell: target, name, type, unit, ICD unit, a worked conversion, requirement, the path (port, bus, frame or label, bits, rate, encoding), links to the route and layout, who changed it last |
@@ -403,7 +403,7 @@ It takes the place of **Software** in the group Software, under the old address,
 |---|---|
 | No LRU in the project | "Add an LRU first", with the link |
 | The LRU sends and receives nothing | "Nothing is routed to or from FCC-A", link to Routing |
-| Only the built-in targets | The grid as Software is today, and one line: "Add a target to name these signals in a simulation or on a bench" |
+| Only the built-in targets | The grid as Software is today, and one line: "Add an endpoint to name these signals in a simulation or on a bench" |
 | No configuration | Preview and result line say "Choose or make a configuration". Bindings can be edited |
 | A filter or search finds nothing | What was searched, and **Clear filters** |
 | A cell without a binding | **+ Bind** in a needed cell of the running target, a quiet dash elsewhere |

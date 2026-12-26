@@ -268,3 +268,17 @@ describe('the panel', () => {
     expect(button('bench.source, HIL for [Source Select]')).toBeTruthy();
   });
 });
+
+describe('Fill many on the page of an LRU', () => {
+  it('opens with the endpoint beside the ICD, goes with Close, and gives the focus back', () => {
+    const { p, sil } = withSil(sample());
+    page(p, 'ADC-1');
+    press(button('Fill many…'));
+    const form = screen.getByRole('region', { name: 'Fill many variables of ADC-1' });
+    expect((within(form).getByLabelText('For the software endpoint') as HTMLSelectElement).value).toBe(sil);
+    press(within(form).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('region', { name: 'Fill many variables of ADC-1' })).toBeNull();
+    expect(document.activeElement).toBe(button('Fill many…'));
+    expect(grid('ADC-1')).toBeTruthy();
+  });
+});

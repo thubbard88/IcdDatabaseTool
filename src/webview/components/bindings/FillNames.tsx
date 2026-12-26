@@ -143,7 +143,6 @@ export function FillNames({ column, device, from, listed, onDone }: FillOf & { f
       {visible.length < rows.length && <div><button type="button" className="btn" onClick={() => setAll(true)}>Show all {rows.length} ({rows.length - visible.length} more)</button></div>}
       <div className="row">
         <button type="button" className={'btn' + (ready.length ? ' primary' : '')} disabled={!ready.length || typed !== pattern || text !== pasted} onClick={apply}>Apply {ready.length ? plural(ready.length, 'variable') : ''}</button>
-        <button type="button" className="btn" onClick={() => onDone()}>Cancel</button>
         <span className="muted">One step of Undo takes them all back.</span>
         {refused.size > 0 && <span className="error">{refused.size} of {rows.length} not made{!word && ', see under each name'}</span>}
         {word && <button type="button" className="btn" onClick={() => change(`${pattern.trim()}_${word}`)}>Add {word} to tell them apart</button>}

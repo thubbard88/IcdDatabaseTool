@@ -33,9 +33,9 @@ export function FillMany({ device, endpoint, listed, onClose }: {
   const column = columns.find((c) => c.target === chosen) ?? FLIGHT_SOFTWARE;
   const [way, setWay] = useState<Way>('pattern');
   return (
-    <Editing>
-      <div className="stack bd-fill" role="group" aria-label={`Fill many variables of ${device}`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
-        <div className="bd-fill-head"><strong>Fill many variables of {device}</strong><button type="button" className="btn" onClick={() => onClose()}>Close</button></div>
+    <section className="stack bd-fill" aria-label={`Fill many variables of ${device}`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+      <div className="bd-fill-head"><strong>Fill many variables of {device}</strong><button type="button" className="btn" onClick={() => onClose()}>Close</button></div>
+      <Editing>
         <label className="field bd-fill-for">For the software endpoint
           <select value={column.target} onChange={(e) => setChosen(e.target.value)}>{columns.map((c) => <option key={c.target} value={c.target}>{c.name}</option>)}</select>
         </label>
@@ -47,8 +47,8 @@ export function FillMany({ device, endpoint, listed, onClose }: {
         {project.integrationNewer !== undefined && !inDesign(column)
           ? <p className="callout warn" style={{ margin: 0 }}>The variables of {column.name} were made by a newer version of ICD Workbench, so nothing can be filled here. Update the extension.</p>
           : <Way key={`${column.target} ${way}`} way={way} column={column} device={device} listed={listed} onDone={onClose} />}
-      </div>
-    </Editing>
+      </Editing>
+    </section>
   );
 }
 

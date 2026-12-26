@@ -82,7 +82,6 @@ export function CopyFrom({ column, device, onDone }: FillOf) {
       )}
       <div className="row">
         {plan && <button type="button" className={'btn' + (n ? ' primary' : '')} disabled={!n} onClick={apply}>Apply {n ? plural(n, 'variable') : ''}</button>}
-        <button type="button" className="btn" onClick={() => onDone()}>Cancel</button>
       </div>
     </section>
   );
