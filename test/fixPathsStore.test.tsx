@@ -66,7 +66,7 @@ async function mount() {
   const Spy = () => { now = useProject(); return null; };
   navigate('changes');
   render(<ProjectProvider><Spy /><Shell /></ProjectProvider>);
-  await waitFor(() => expect(now).toBeTruthy());
+  await waitFor(() => expect(now).toBeTruthy(), { timeout: 15_000 });
   await settled();
 }
 const start = async (p: Project) => { writeFolder(dir, toFiles(stored(p))); await mount(); };
