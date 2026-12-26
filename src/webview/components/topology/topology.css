@@ -21,6 +21,7 @@
 .topo-filter select { max-width: 230px; }
 .topo-filter [role='status'] { font-size: 13px; color: var(--muted); }
 /* The compact drawing: boxes at both sides and a line for each bus between them. What is not joined to the choice is faint, by its width and weight as well as its shade. */
+.topo-band { fill: var(--text); opacity: 0.11; }
 .topo-wire { stroke: var(--muted); stroke-width: 1.5; }
 .topo-wire.lit { stroke: var(--text-2); stroke-width: 2; }
 .topo-wire.lit.own { stroke: var(--text); stroke-width: 3; }

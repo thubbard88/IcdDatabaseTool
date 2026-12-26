@@ -62,6 +62,8 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
   return (
     <>
       <svg aria-hidden="true" width={g.w} height={g.h} style={{ position: 'absolute', inset: 0, fill: 'none' }}>
+        {/* The rows of the two sides run between each other. A stripe leads from each box at the right, so that a mark is not read against one at the left. */}
+        {g.wires.filter((w) => w.from > w.to).map((w) => <rect key={w.device} className="topo-band" data-device={w.device} x={w.to - 10} y={w.y - 7} width={w.from - w.to + 10} height="14" />)}
         {g.wires.map((w) => <path key={w.device} className={`topo-wire${lit ? ' faint' : ''}`} d={`M${w.from} ${w.y}H${w.to}`} />)}
         {lit && lane(false)}
         {reach.map((w) => <path key={w.device} className={`topo-wire lit${w.device === chosen ? ' own' : ''}`} d={`M${w.from} ${w.y}H${w.to}`} />)}
