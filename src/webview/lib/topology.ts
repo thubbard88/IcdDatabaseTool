@@ -274,7 +274,7 @@ export function topology(p: Project, filter: TopologyFilter = {}): TopologyGeome
   return { cards, boxes, lines, labels, entries, bounds: full ?? boundsOf(cards, boxes, lines, labels) };
 }
 
-function boundsOf(cards: Card[], boxes: BusBox[], lines: Line[], labels: LinkLabel[]): Bounds {
+export function boundsOf(cards: Card[], boxes: BusBox[], lines: Line[], labels: LinkLabel[]): Bounds {
   const rects: [number, number, number, number][] = [
     ...cards.map((c): [number, number, number, number] => [c.x, c.y, c.x + CARD_W, c.y + CARD_H]),
     ...boxes.map((b): [number, number, number, number] => [b.x, b.y, b.x + b.w, b.y + BAR_H]),
@@ -293,9 +293,8 @@ function boundsOf(cards: Card[], boxes: BusBox[], lines: Line[], labels: LinkLab
 export const pathD = (pts: Point[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'} ${x} ${y}`).join(' ');
 
 /** A line on the drawing. It stops short of a bar that it only crosses, on both sides, where a line to that bar touches it. */
-export const lineD = ({ points, crosses = [] }: Pick<Line, 'points' | 'crosses'>) => {
-  if (!crosses.length) return pathD(points);
-  const [[x, top], [, end]] = points;
-  const ys = [top, ...crosses.flatMap((y) => [y - CROSS_GAP, y + BAR_H + CROSS_GAP]), end];
-  return ys.map((y, i) => `${i % 2 ? 'L' : 'M'} ${x} ${y}`).join(' ');
-};
+export const lineD = ({ points, crosses = [] }: Pick<Line, 'points' | 'crosses'>) => pathD(points.slice(0, 1)) + points.slice(1).map(([x, y], i) => {
+  const from = points[i][1];
+  const over = crosses.filter((at) => at >= Math.min(from, y) && at + BAR_H <= Math.max(from, y)).sort((a, b) => (y > from ? a - b : b - a));
+  return `${over.map((at) => { const ends = [at - CROSS_GAP, at + BAR_H + CROSS_GAP]; const [stop, go] = y > from ? ends : ends.reverse(); return ` L ${x} ${stop} M ${x} ${go}`; }).join('')} L ${x} ${y}`;
+}).join('');
