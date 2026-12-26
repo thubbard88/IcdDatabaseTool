@@ -24,9 +24,14 @@ export interface WireRow {
   same: boolean;
   /** Why nobody can say whether it fits. Then it is neither a match nor a mismatch, and `same` is false. */
   unassessed?: string;
+  /** What is expected is the least that will do. */
+  atLeast?: true;
 }
 /** Known to differ, and not only unknown. */
 export const isMismatch = (x: WireRow): boolean => !x.same && x.unassessed === undefined;
+export type RowVerdict = 'Match' | 'Compatible' | 'Mismatch' | 'Unassessed';
+/** In a word, for a person. More often than expected is another value, and does no harm. */
+export const verdictOf = (x: WireRow): RowVerdict => (x.unassessed !== undefined ? 'Unassessed' : !x.same ? 'Mismatch' : x.atLeast && x.sent !== x.expected ? 'Compatible' : 'Match');
 export interface WireComparison {
   /** A receiver of the one can read the other, as far as both say. What is unassessed is no match. */
   equal: boolean;
@@ -110,7 +115,7 @@ function frameRows(sent: Frame, expected: Frame, about: string, at: Context): Wi
     out.push(row('length', 'Length', bytes(sent.payloadBytes), bytes(expected.payloadBytes)));
   }
   // More often than expected does no harm to one that never saw the other: a receiver reads what came last.
-  if (expected.rateHz > 0) out.push(row('rate', 'Rate', sent.rateHz > 0 ? `${sent.rateHz} Hz` : NOT, `${expected.rateHz} Hz`, (sent.rateHz > expected.rateHz && !at.exactRate) || near(sent.rateHz, expected.rateHz)));
+  if (expected.rateHz > 0) out.push({ ...row('rate', 'Rate', sent.rateHz > 0 ? `${sent.rateHz} Hz` : NOT, `${expected.rateHz} Hz`, (sent.rateHz > expected.rateHz && !at.exactRate) || near(sent.rateHz, expected.rateHz)), ...(at.exactRate ? {} : { atLeast: true as const }) });
   const ids = [...new Set([...(expected.signalIds ?? []), ...layoutSignals(expected.layout)])];
   return [...out, ...ids.flatMap((id) => signalRows(id, sent, expected, at))];
 }
@@ -166,6 +171,8 @@ export function compareOnWire(sent: readonly Frame[], expected: readonly Frame[]
 export const isCompared = (bus: Pick<Bus, 'protocol'>): boolean => !carriesLevels(bus);
 
 const said = (x: WireRow) => `${x.about ? `${x.about}: ` : ''}${x.label === 'Bits' ? '' : `${x.label} `}`;
+/** Why a row is unassessed, where its two values do not say it themselves by being not stated. */
+export const reasonOf = (x: WireRow): string | undefined => (x.sent !== NOT && x.expected !== NOT ? x.unassessed : undefined);
 /** "SDI 00, expected 01. [Radio Height]: bits 14–28, expected bits 13–28." What nobody can say is told with the reason. */
 export const differsText = (c: WireComparison): string => {
   const placeless = (x: WireRow) => x.field === 'position' && x.expected === NOT;
@@ -174,9 +181,9 @@ export const differsText = (c: WireComparison): string => {
 };
 function differText(x: WireRow): string {
   if (x.sent === 'not sent') return `${x.about || x.label} is expected and not sent.`;
-  const why = x.unassessed !== undefined && x.sent !== NOT && x.expected !== NOT ? ` Not assessed: ${x.unassessed}` : '';
+  const why = reasonOf(x);
   if (x.sent === NOT && x.expected === NOT) return `${x.about ? `${x.about}: ` : ''}${x.label} not stated on either side.`;
-  return `${said(x)}${x.sent}, expected ${x.expected}.${why}`;
+  return `${said(x)}${x.sent}, expected ${x.expected}.${why ? ` Not assessed: ${why}` : ''}`;
 }
 /** "label 164, [Radio Height]": the few things by which a person sees that the two are the same message. */
 export const sameText = (c: WireComparison): string => c.rows.filter((x) => x.same).map((x) => `${said(x)}${x.sent}`).join(', ');

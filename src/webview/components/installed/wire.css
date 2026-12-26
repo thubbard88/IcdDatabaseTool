@@ -1,0 +1,12 @@
+/* What is sent beside what is expected. It stands in cells and side panels, so a row is a block of its own where it is narrow. */
+.wire { container-type: inline-size; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.wire .t { width: 100%; }
+.wire .t th, .wire .t td { padding: 6px 8px; }
+.wire .t th { white-space: normal; }
+@container (max-width: 519px) {
+  .wire .t, .wire .t tbody { display: block; }
+  .wire .t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wire .t tbody tr { display: block; padding: 6px 0; border-top: 1px solid var(--line); }
+  .wire .t tbody tr > * { display: block; padding: 1px 0; border: 0; }
+  .wire .t tbody td::before { content: attr(data-label) ': '; color: var(--muted); }
+}
