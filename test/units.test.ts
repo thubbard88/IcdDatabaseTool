@@ -81,6 +81,21 @@ describe('unit conversion (#280)', () => {
     expect(Object.is(inverse(line('ft', 'ft'))!.offset, 0)).toBe(true);
   });
 
+  it('needs no conversion between a unit and itself, known or not (#381)', () => {
+    for (const [a, b] of [['furlong', 'furlong'], [' %FS ', '%FS'], ['lb', 'lb']]) expect(conversion(a, b)).toEqual({ scale: 1, offset: 0 });
+    expect(conversion('%FS', '%fs')).toEqual({ problem: 'unit-unknown', sides: ['from', 'to'] });
+    expect(conversion('', ' ')).toEqual({ problem: 'unit-unknown', sides: ['from', 'to'] });
+  });
+
+  it('converts mass flow (#381)', () => {
+    expect(line('lb/h', 'kg/h').scale).toBeCloseTo(0.45359237, 12);
+    expect(line('lb/h', 'kg/s').scale).toBeCloseTo(0.45359237 / 3600, 15);
+    expect(line('kg/min', 'kg/h').scale).toBeCloseTo(60, 12);
+    expect(line('lbm/hr', 'lb/h')).toEqual({ scale: 1, offset: 0 });
+    expect(line('LB/H', 'lb/h')).toEqual({ scale: 1, offset: 0 });
+    expect(conversion('lb/h', 'lbm')).toEqual({ problem: 'unit-incompatible' });
+  });
+
   it('says what it cannot convert', () => {
     expect(conversion('kt', 'ft')).toEqual({ problem: 'unit-incompatible' });
     expect(conversion('g', 'kg')).toEqual({ problem: 'unit-incompatible' });
@@ -101,14 +116,14 @@ describe('unit conversion (#280)', () => {
 
   it('keeps apart what a capital changes', () => {
     for (const x of ['MV', 'mv', 'M', 'MA', 'ma', 'mhz', 'mHz', 'Mpa', 'pA', 'KN', 'Kn', 'Nm', 'nm', 'S', 'k', 'G', 'M/S^2', 'lb']) {
-      expect(conversion(x, x)).toEqual({ problem: 'unit-unknown', sides: ['from', 'to'] });
+      expect(conversion(x, 'furlong')).toEqual({ problem: 'unit-unknown', sides: ['from', 'to'] });
     }
   });
 
   it('knows the units of the bundled samples, and none of its error terms', () => {
-    for (const x of ['kt', 'ft', 'degC', '°C', 'ft/min', 'deg', 'deg/s', 'kt/s']) expect('problem' in conversion(x, x)).toBe(false);
+    for (const x of ['kt', 'ft', 'degC', '°C', 'ft/min', 'deg', 'deg/s', 'kt/s']) expect(conversion(x, 'furlong')).toEqual({ problem: 'unit-unknown', sides: ['to'] });
     // %FS, LSB and ppmFS/°C are error terms of analog channels.
-    for (const x of ['%FS', 'LSB', 'ppmFS/°C', 'V or mA']) expect('problem' in conversion(x, x)).toBe(true);
+    for (const x of ['%FS', 'LSB', 'ppmFS/°C', 'V or mA']) expect(conversion(x, 'furlong')).toEqual({ problem: 'unit-unknown', sides: ['from', 'to'] });
   });
 
   it('writes the same units for Simulink as before', () => {
