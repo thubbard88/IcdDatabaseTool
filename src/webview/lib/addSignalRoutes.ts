@@ -151,12 +151,13 @@ export interface RouteCheck {
   staged: { index: number; text: string }[];
 }
 
-export function checkRoutes(base: Project, d: Routed): RouteCheck {
+/** `before` is the project without the draft, where `base` has a part of it already: only a receiver that is new can be refused. */
+export function checkRoutes(base: Project, d: Routed, before = base): RouteCheck {
   const { project: hardware, problems } = withStaged(base, d.staged);
   const project = withLogical(hardware, d);
   const found = allReceivers(base, d).map((r) => evaluate(project, d, r));
   const proposal = propose(found, d.prefer);
-  const barred = new Map(barredReceivers(base, project).map((x) => [x.device, refusal(x)]));
+  const barred = new Map(barredReceivers(before, project).map((x) => [x.device, refusal(x)]));
   const routes = found.map((r): ReceiverRoute => {
     const own = d.routes[r.receiver];
     const chosen = own ? own.filter((b) => r.options.some((o) => o.bus === b)) : proposal[r.receiver] ? [proposal[r.receiver]] : [];

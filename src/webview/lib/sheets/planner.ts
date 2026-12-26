@@ -74,6 +74,8 @@ export class Planner {
   readonly later = { outputs: new Map<string, string | undefined>(), inputs: new Map<string, { messageId: string; device: string; input: string | undefined }>() };
   /** Every ID the project ever had, and those the file gives. */
   readonly used: Set<string>;
+  /** Why rows are left out that nobody left out, by the key of the row. */
+  readonly barred = new Map<string, string>();
   private readonly claimed = new Set<string>();
   private readonly without: Set<string>;
   private readonly sources = new Map<NumberedKind, () => string>();
@@ -175,6 +177,8 @@ export class Planner {
     for (const r of this.sheets.get(sheet) ?? []) {
       const rec: Rec = { ...r, details: [] };
       if (this.without.has(r.key)) { this.out(rec, this.nameIn(r), 'Left out by you.'); continue; }
+      const barred = this.barred.get(r.key);
+      if (barred !== undefined) { this.out(rec, this.nameIn(r), barred); continue; }
       const lost = this.lost(r);
       if (lost.length) { this.out(rec, this.nameIn(r), `${list(lost)} cannot be read.`); continue; }
       const key = keyOf(r);

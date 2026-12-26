@@ -12,7 +12,7 @@ import { Planner, type Choices, type OpenSpeed } from './planner';
 import { buses, lrus, members, messages, ports, requirements, routing, signals, software, subsystems, types } from './planLogic';
 import { paths } from './planInstalled';
 import { definitions, interfaces } from './planShared';
-import { bringBackUnsent, UNSENT, withoutUnsent, type KeptMessage } from './unsent';
+import { bringBackUnsent, describedBefore, leaveDescribed, UNSENT, withoutUnsent, type KeptMessage } from './unsent';
 import { analog, connectors, discretes, frames, transmissions } from './planPhysical';
 
 export type { Choices } from './planner';
@@ -37,7 +37,15 @@ export interface Plan {
 
 /** Works out what the rows of a file would make of the project. Changes nothing. */
 export const planImport = (p: Project, rows: FileRow[], choices: Choices): Plan => withBusTypes(p.busTypes, () => {
+  const plan = planned(p, rows, choices);
+  // Only now is it known which messages have no sender.
+  const described = describedBefore(p, plan.unsent);
+  return described.size ? planned(p, rows, choices, described) : plan;
+});
+
+function planned(p: Project, rows: FileRow[], choices: Choices, described?: ReadonlyMap<string, string>): Plan {
   const pl = new Planner(p, rows, choices);
+  if (described) leaveDescribed(pl, described);
   bringBackUnsent(pl);
   // In the order in which one needs the other.
   for (const step of [subsystems, signals, types, definitions, interfaces, buses, lrus, ports, messages, members, requirements, routing, transmissions, frames, paths, analog, software, connectors, discretes]) step(pl);
@@ -47,7 +55,7 @@ export const planImport = (p: Project, rows: FileRow[], choices: Choices): Plan 
   const project = settled(p, sent);
   const wrong = project === p ? undefined : releasedChange(recordsBehind(p), recordsBehind(p), recordsBehind(project));
   return { project, rows: withLeftOut(pl, left).map((r) => (r.kind === MESSAGES && r.state === 'new' && ids.has(r.id ?? '') ? { ...r, details: [...r.details, { text: UNSENT }] } : r)), unsent, conflicts: pl.conflicts, speeds: [...pl.speeds.values()], notes: [...pl.notes, ...left.map((x) => ({ what: NOT_SUBSCRIBED, place: rowOf(pl, x)?.place ?? 'Routing', text: refusal(x) }))], released: pl.released, kept: pl.kept, faults: [...pl.faults, ...(wrong ? [wrong] : []), ...(project === p ? [] : storeProblems(project))] };
-});
+}
 
 const MESSAGES = sheetOf('messages').name;
 const rowOf = (pl: Planner, x: LeftOut) => pl.joining.get(`${x.messageId}|${x.device}`);
