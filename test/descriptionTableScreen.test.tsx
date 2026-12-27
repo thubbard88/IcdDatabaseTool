@@ -59,7 +59,7 @@ describe('J4: ten signals on a second port', () => {
     // Nothing is complained of before anything is typed.
     expect(within(table).queryAllByRole('alert')).toEqual([]);
     NAMES.forEach((_, i) => type(`Label of [${NAMES[i]}]`, (0o201 + i).toString(8)));
-    press('Save 10 signals');
+    press('Apply 10 signals');
     expect(clicks).toBe(2);
     expect(screen.queryByRole('table', { name: 'Words on A1' })).toBeNull();
     const words = design().definitions[0].revisions.at(-1)!.encodings.find((e) => e.name === 'ARINC 429')!.frames;
@@ -81,11 +81,11 @@ describe('J4: ten signals on a second port', () => {
     fireEvent.keyDown(label('Right'), { key: 'Enter' });
     expect(document.activeElement).toBe(label('Centre'));
     type('Label of [Right]', '203');
-    press('Save 10 signals');
-    expect(screen.getByText(/Not saved\. 9 rows have a problem/)).toBeTruthy();
+    press('Apply 10 signals');
+    expect(screen.getByText(/Not applied\. 9 rows have a problem/)).toBeTruthy();
     expect(label('Right').getAttribute('aria-invalid')).toBe('true');
     press('Leave these rows out');
-    press('Save 1 signal');
+    press('Apply 1 signal');
     expect(design().definitions[0].revisions.at(-1)!.encodings[1].frames).toHaveLength(1);
   }, 60_000);
 });
@@ -100,7 +100,7 @@ describe('J4 where an LRU is installed', () => {
     open(named(fromFiles(toFiles(projectWith(p, got.design)))));
     press('Add from another port on A1');
     NAMES.forEach((n, i) => type(`Label of [${n}]`, (0o201 + i).toString(8)));
-    press('Save 10 signals');
+    press('Apply 10 signals');
     press('Change');
     expect(clicks).toBe(3);
     expect(design().definitions[0].revisions.at(-1)!.encodings).toHaveLength(2);
@@ -121,7 +121,7 @@ describe('J4 the other way round', () => {
     NAMES.forEach((n, i) => type(`ID of [${n}]`, `0x20${Math.floor(i / 4)}`));
     // Twelve bits and the sign, one behind the other.
     expect(NAMES.slice(0, 5).map((n) => ['Start bit', 'Length'].map((c) => (screen.getByRole('textbox', { name: `${c} of [${n}]` }) as HTMLInputElement).value))).toEqual([['0', '16'], ['16', '16'], ['32', '16'], ['48', '16'], ['0', '16']]);
-    press('Save 10 signals');
+    press('Apply 10 signals');
     expect(clicks).toBe(2);
     const frames = design().definitions[0].revisions.at(-1)!.encodings.find((e) => e.name === 'CAN')!.frames;
     expect(frames.map((f) => [f.address, f.payloadBytes, f.signalIds!.length])).toEqual([['0x200', 8, 4], ['0x201', 8, 4], ['0x202', 8, 2]]);
@@ -183,7 +183,7 @@ describe('a pasted table', () => {
     });
     expect((screen.getByRole('combobox', { name: 'Column 2, Parameter' }) as HTMLSelectElement).value).toBe('name');
     expect(store.project.signals).toHaveLength(10);
-    press('Save 2 signals');
+    press('Apply 2 signals');
     expect(clicks).toBe(3);
     expect(store.project.signals.map((s) => s.name)).toContain('[Fuel used]');
     expect(design().definitions[0].revisions.at(-1)!.encodings[1].frames).toHaveLength(2);

@@ -201,7 +201,7 @@ describe('an edit of what a sender sends and somebody else expects', () => {
     const set = (label: string, value: string) => fireEvent.change(within(form).getByLabelText(label), { target: { value } });
     set('Label, octal', '310'); set('Rate (Hz)', '50'); set('First data bit', '11'); set('Scale, per count', '1');
     set('Name of the new signal', 'Vertical Speed'); set('Minimum', '0'); set('Maximum', '100');
-    fireEvent.click(within(form).getByRole('button', { name: 'Save word' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Apply' }));
     const ask = screen.getByRole('region', { name: 'Preview of the change' });
     expect(ask.textContent).toContain('Flight Control Computer expects AirData 1.0 as it is now. This edit changes that too.');
     fireEvent.click(within(ask).getByRole('button', { name: 'Give the sender its own copy' }));

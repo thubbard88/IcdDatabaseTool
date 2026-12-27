@@ -62,7 +62,7 @@ describe('what a sender sends differently from what is expected', () => {
     expect(wire()).toEqual([]);
     click(screen as never, what);
     work();
-    click(form(), 'Save');
+    click(form(), 'Apply');
     await apply();
     expect(screen.queryByRole('form', { name: /^Edit / })).toBeNull();
     const after = store.project;
@@ -87,7 +87,7 @@ describe('what a sender sends differently from what is expected', () => {
   it('one Undo takes it back', async () => {
     const { before } = await break_('Edit label 206', () => type('Scale, per count', '0.125'));
     show(before, ...SENDS);
-    click(screen as never, 'Edit label 206'); type('Scale, per count', '0.125'); click(form(), 'Save'); await apply();
+    click(screen as never, 'Edit label 206'); type('Scale, per count', '0.125'); click(form(), 'Apply'); await apply();
     act(() => store.undo());
     expect(design()).toEqual(design(before));
   });
@@ -99,7 +99,7 @@ describe('a description that nobody has installed', () => {
     click(screen as never, 'Edit label 206');
     expect(form().queryByRole('region', { name: 'What will be created' })).toBeNull();
     type('Scale, per count', '0.125');
-    click(form(), 'Save');
+    click(form(), 'Apply');
     expect(JSON.stringify(airOf(design()).encodings[0].frames[0].layout)).toContain('0.125');
     expect(screen.getByText('Changed label 206 on A429-TX1. Undo takes it back.')).toBeTruthy();
     expect(clicks).toBe(2);
@@ -110,7 +110,7 @@ describe('a description that nobody has installed', () => {
     show(p, ...SENDS);
     click(screen as never, 'Edit label 206');
     type('Scale, per count', '0.125');
-    click(form(), 'Save as a new revision');
+    click(form(), 'Apply as a new revision');
     const after = design();
     expect(after.interfaces[0].revisions[0]).toEqual(before.interfaces[0].revisions[0]);
     expect(after.interfaces[0].revisions).toHaveLength(2);
@@ -123,7 +123,7 @@ describe('a description that nobody has installed', () => {
     click(screen as never, 'Edit label 206');
     type('Label, octal', '205');
     const before = design();
-    click(form(), 'Save');
+    click(form(), 'Apply');
     expect(form().getAllByRole('alert').length).toBeGreaterThan(0);
     expect(design()).toEqual(before);
   });
@@ -135,7 +135,7 @@ describe('a message of an LRU, on Messages', () => {
     show(p, 'messages', undefined, { definition: design(p).definitions[0].id });
     click(within(screen.getByRole('table', { name: 'Frames' })), 'Edit label 206 of ARINC 429');
     type('Scale, per count', '0.125');
-    click(form(), 'Save');
+    click(form(), 'Apply');
     await apply();
     expect(wire().map((f) => f.text).join(' ')).toContain('Scale 0.125 kt per count, expected 0.0625 kt per count');
     expect(clicks).toBe(3);

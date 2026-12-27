@@ -13,8 +13,7 @@ const read = (page: string) => readFileSync(path.join(DIR, page), 'utf8');
 
 /** A button that the program puts together, for example with a number or a name in it: the fixed texts that it is made of. */
 const PUT_TOGETHER: Record<string, string[]> = {
-  'Save word': ['Save', 'word'],
-  'Save 2 signals': ['Save', 'signal'],
+  'Apply 2 signals': ['Apply', 'signal'],
   'Change all 2': ['Change all'],
   'Apply 3 variables': ['Apply', 'variable'],
   'Apply 2 variables': ['Apply', 'variable'],

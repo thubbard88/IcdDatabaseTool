@@ -31,7 +31,7 @@ A **description** says what one kind of LRU is: its part number, its ports, what
 5. Above the value 15, choose **Data bits**. In this table the column "Bits" is the number of bits, and the program first reads it as bit positions.
 6. In **Name of the new message**, replace the name with `AH4_ATTITUDE`.
 7. In **Subsystem**, choose Navigation.
-8. Press **Save 2 signals**.
+8. Press **Apply 2 signals**.
 
 ![The pasted rows, with a choice above each column that says what it is](pictures/describe-paste-rows.png)
 
@@ -43,7 +43,7 @@ The AH-4 sends one word that is not in the file.
 2. Enter label `332`, rate `50`, first data bit `15` and scale `0.001`. Leave SDI and SSM empty.
 3. Enter the new signal `Lateral Acceleration`, unit `g`, minimum `-4`, maximum `4`.
 4. Open **Requirements (optional)**. Enter required rate `25`, required resolution `0.01`, specified delay `25` and end-to-end limit `100`.
-5. Press **Save word**.
+5. Press **Apply**.
 6. Press **Save** at the top.
 
 You should see three words, 0324, 0325 and 0332, and **Nothing missing**.
@@ -58,7 +58,7 @@ You should see three words, 0324, 0325 and 0332, and **Nothing missing**.
 ## If it does not work
 
 - **"A number ends at bit 28."** A column is read as the wrong thing. Look at the choice above "Bits" and "First bit".
-- **"Discard the edits?"** You leave a form that is not saved yet. Press **Keep editing**, and then the button that saves the form.
+- **"Discard the edits?"** You leave a form that is not saved yet. Press **Keep editing**, and then **Apply**.
 - **The signal has no delay requirement later.** Enter the requirements before you commit. After a commit, a signal that others use is replaced and not edited.
 
 Next page: [Install and connect](install-and-connect.md)

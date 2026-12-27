@@ -33,7 +33,7 @@ PFD-1 expects a meaning for each SSM code. The program filled in only code 11, n
 3. Press **Open the sender**. The page Messages opens.
 4. Find the table **Sent as**. It can be above what you see first. In its row for label 324, press **Edit**.
 5. In **SSM, bits 30–31**, replace what is there with `00 = Failure warning, 01 = No computed data, 10 = Functional test, 11 = Normal operation`.
-6. Press **Save** in the form, not the one at the top. The form shows what changes.
+6. Press **Apply**. The form shows what changes.
 7. Press **Change**.
 8. Find **Sent as** again, and do steps 4 to 7 for label 325.
 

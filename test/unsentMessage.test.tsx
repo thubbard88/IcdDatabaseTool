@@ -116,7 +116,7 @@ it('is offered in Add word, and taken with one Undo', async () => {
   const option = within(select).getByRole('option', { name: 'AH3_ATTITUDE' }) as HTMLOptionElement;
   // Its name for a new one leads to it.
   type('Name of the new message', 'AH3_ATTITUDE');
-  fireEvent.click(within(form()).getByRole('button', { name: 'Save word' }));
+  fireEvent.click(within(form()).getByRole('button', { name: 'Apply' }));
   expect(form().textContent).toContain('nobody sends it yet. Choose it under Message it belongs to');
   fireEvent.change(select, { target: { value: option.value } });
   type('Label, octal', '324');
@@ -124,7 +124,7 @@ it('is offered in Add word, and taken with one Undo', async () => {
   type('First data bit', '14');
   type('Scale, per count', '0.01');
   type('Choose one, or make a new one', project.signals[0].id);
-  fireEvent.click(within(form()).getByRole('button', { name: 'Save and add another' }));
+  fireEvent.click(within(form()).getByRole('button', { name: 'Apply and add another' }));
   const d = design();
   expect(d.definitions).toHaveLength(1);
   expect(d.messages).toEqual([]);

@@ -84,7 +84,7 @@ describe('save and add another', () => {
     number('Airspeed');
     type('First data bit', '11');
     type('Scale, per count', '0.125');
-    press('Save and add another');
+    press('Apply and add another');
     expect(box('Rate (Hz)').value).toBe('20');
     expect(box(/^SDI/).value).toBe('00');
     // A bare code is taken with its usual meaning.
@@ -113,7 +113,7 @@ describe('save and add another', () => {
     type('Name of the new signal', 'Valid');
     type('Type', 'bool');
     type('First data bit', '11');
-    press('Save and add another');
+    press('Apply and add another');
     type('Label, octal', '270');
     type('Name of the new signal', 'Heater On');
     type('Type', 'bool');
@@ -134,7 +134,7 @@ describe('the SSM of a word', () => {
     type(/^SSM/, code);
     if (kind === 'float') { number('Airspeed'); type('Scale, per count', '0.125'); } else { type('Name of the new signal', 'Valid'); type('Type', 'bool'); }
     type('First data bit', '11');
-    press('Save and add another');
+    press('Apply and add another');
   }
   it('keeps its meaning, not its bits, when the next word is of the other kind', () => {
     first('float', '11');
@@ -148,7 +148,7 @@ describe('the SSM of a word', () => {
     type('Name of the new signal', 'Valid');
     type('First data bit', '11');
     // Kept once more, from a word that never had it typed.
-    press('Save and add another');
+    press('Apply and add another');
     expect(ssm()).toBe('11 = normal operation');
     const details = design().definitions[0].revisions[0].encodings[0].frames.map((f) => f.layout!.fields.find((x) => x.tag === 'SSM')!.detail);
     expect(details).toEqual(['bits 30–31 · 11 = normal operation', 'bits 30–31 · 00 = normal operation']);
@@ -219,7 +219,7 @@ describe('a figure coarser than the requirement', () => {
     type('Start bit, from 0', '0');
     type('Length in bits', '16');
     type('Scale, per count', '1');
-    press('Save and add another');
+    press('Apply and add another');
     const signal = design().signals[0];
     clicks = 0;
     type('Frame ID', '0x101');

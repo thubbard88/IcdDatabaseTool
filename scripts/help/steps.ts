@@ -51,7 +51,7 @@ export async function run(w: Workbench) {
   await fill('Name of the new message', 'AH4_ATTITUDE');
   await choose('Subsystem', 'Navigation', PAGE);
   await take('describe-paste-rows', '.desc-main section.panel[aria-label="Words on A429-TX1"]');
-  await click('Save 2 signals');
+  await click('Apply 2 signals');
   await see('Added 2 signals on A429-TX1');
   await click('Add word on A429-TX1');
   await fill('Label, octal', '332');
@@ -67,7 +67,7 @@ export async function run(w: Workbench) {
   await fill('Required resolution', '0.01');
   await fill('Specified delay (ms)', '25');
   await fill('End-to-end limit (ms)', '100');
-  await click('Save word');
+  await click('Apply');
   await see('Sends 1, all complete');
   await take('describe-sends', '.desc-main .panel :: By port, then word or frame');
   await save();

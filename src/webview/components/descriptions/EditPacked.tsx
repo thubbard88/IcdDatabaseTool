@@ -15,7 +15,7 @@ export function EditPacked({ view, at, name, onDone, onClose }: { view: Instance
   if ('why' in draft) return <p className="warn" role="alert">{name} cannot be edited here. {draft.why}</p>;
   const r = definitionRevision(design, at.definition);
   const props = { view, place: { type: at.type, port: at.port, ...(at.revisionId ? { revisionId: at.revisionId } : {}) }, edits: at, copy: draft, onAdded: onDone, onClose };
-  const as = { title: `Edit ${name}`, note: r ? `${r.name} ${r.label}` : '', save: r?.state === 'released' ? 'Save as a new revision' : 'Save' };
+  const as = { title: `Edit ${name}`, note: r ? `${r.name} ${r.label}` : '', save: r?.state === 'released' ? 'Apply as a new revision' : 'Apply' };
   return takesWords(at.port)
     ? <WordForm {...props} as={{ ...as, enter: (d, newId, word: WordDraft) => repack(project, d, at, { word }, newId) }} />
     : <FrameForm {...props} as={{ ...as, enter: (d, newId, frame: TypedFrame) => repack(project, d, at, { frame }, newId) }} />;

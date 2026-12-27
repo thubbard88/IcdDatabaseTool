@@ -133,7 +133,7 @@ describe('another byte order', () => {
     expect(starts()).toEqual(['7', '23', '56', '57']);
     type('Start bit counts', 'top');
     expect(starts()).toEqual(['0', '16', '63', '62']);
-    fireEvent.click(form().getByRole('button', { name: 'Save' }));
+    fireEvent.click(form().getByRole('button', { name: 'Apply' }));
     const l = frameOf(design()).layout!;
     expect(l).toMatchObject({ byteOrder: 'big', bitNumbering: 'msb0' });
     expect(l.fields.map((f) => [f.start, f.len])).toEqual([[0, 16], [16, 16], [62, 1], [63, 1]]);
@@ -145,11 +145,11 @@ describe('another byte order', () => {
     expect(starts()).toEqual(['', '', '', '', '56', '57']);
     expect(form().getByText('It was 14. These bits have no place in this byte order.')).toBeTruthy();
     const before = design();
-    fireEvent.click(form().getByRole('button', { name: 'Save' }));
+    fireEvent.click(form().getByRole('button', { name: 'Apply' }));
     expect(design()).toEqual(before);
     type('Byte order', '');
     expect(starts()).toEqual(['0', '14', '28', '42', '56', '57']);
-    fireEvent.click(form().getByRole('button', { name: 'Save' }));
+    fireEvent.click(form().getByRole('button', { name: 'Apply' }));
     expect(screen.queryByRole('form', { name: /^Edit / })).toBeNull();
     expect(design()).toEqual(before);
   });
@@ -161,7 +161,7 @@ describe('who is concerned', () => {
     const p = change(described(), (d, newId) => addInterface(d, { name: 'ADAHRS Mk 2', typeIds: [], inputs: [], outputs: [{ ...structuredClone(d.interfaces[0].revisions[0].outputs[0]), id: '' }] }, '1.0', newId));
     open(p, 'label 206');
     type('Scale, per count', '0.125');
-    fireEvent.click(form().getByRole('button', { name: 'Save' }));
+    fireEvent.click(form().getByRole('button', { name: 'Apply' }));
     expect(design()).toEqual(design(p));
     expect(screen.getByText('AirData 1.0 is described for ADAHRS and ADAHRS Mk 2.')).toBeTruthy();
     await apply();
@@ -188,7 +188,7 @@ describe('who is concerned', () => {
     fireEvent.change(row.getByLabelText('Name of the new signal'), { target: { value: 'Side Slip Valid' } });
     fireEvent.change(row.getByLabelText('Type'), { target: { value: 'bool' } });
     fireEvent.change(form().getAllByLabelText('Start bit, from 0')[5], { target: { value: '60' } });
-    fireEvent.click(form().getByRole('button', { name: 'Save' }));
+    fireEvent.click(form().getByRole('button', { name: 'Apply' }));
     await apply();
     const after = design();
     expect(after.realizations).toEqual(before.realizations);
@@ -202,7 +202,7 @@ describe('who is concerned', () => {
     show(p, 'messages', undefined, { definition: design(p).definitions[0].id });
     fireEvent.click(within(screen.getByRole('table', { name: 'Frames' })).getByRole('button', { name: 'Edit label 206 of ARINC 429' }));
     type('Scale, per count', '0.125');
-    fireEvent.click(form().getByRole('button', { name: 'Save as a new revision' }));
+    fireEvent.click(form().getByRole('button', { name: 'Apply as a new revision' }));
     const [was, now] = [design(p), design()];
     expect(now.definitions[0].revisions).toHaveLength(2);
     expect({ ...now, definitions: [] }).toEqual({ ...was, definitions: [] });
