@@ -108,6 +108,20 @@ describe('the grid', () => {
     expect(store.project.mappings).toHaveLength(0);
   });
 
+  it('shows a paste before it is written, and Cancel leaves the names and the cell with the keyboard (issue 411)', async () => {
+    const device = lru();
+    open(unnamed(), device);
+    act(() => cell(1).focus());
+    paste(cell(1), 'alpha\nbravo');
+    const shown = within(screen.getByRole('region', { name: 'Preview of the change' }));
+    expect(document.activeElement?.textContent).toBe('Preview: 2 rows');
+    expect(shown.getByRole('cell', { name: 'alpha' })).toBeTruthy();
+    act(() => { fireEvent.keyDown(document.activeElement!, { key: 'Escape' }); });
+    expect(store.project.mappings).toHaveLength(0);
+    await act(() => new Promise((r) => { setTimeout(r, 40); }));
+    expect(document.activeElement).toBe(cell(1));
+  });
+
   it('goes with Tab to the next cell without a name, also from the box of a cell', () => {
     const device = lru();
     open(unnamed(), device);

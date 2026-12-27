@@ -117,3 +117,17 @@ describe('the signal catalogue', () => {
     if (id) await waitFor(() => expect(at().dataset.record).toBe(id));
   });
 });
+
+it('takes a pasted table on the page of a message, and only for the signals it holds', () => {
+  const p = small();
+  act(() => navigate('messages', p.messages[0].id));
+  render(<ProjectProvider initial={p}><Grab /><Shell /></ProjectProvider>);
+  push('Set rate or delay of several signals');
+  push('A pasted table');
+  type('Paste rows from a spreadsheet', 'Signal\tMaximum\nSignal 1\t500\nSignal 20\t500');
+  push('Review the change');
+  expect(preview().getByText(/This message does not hold it/)).toBeTruthy();
+  push('Leave this row out');
+  push('Change 1 signal');
+  expect([store.project.signals[0].max, store.project.signals[19].max, store.edits]).toEqual([500, 450, 1]);
+});

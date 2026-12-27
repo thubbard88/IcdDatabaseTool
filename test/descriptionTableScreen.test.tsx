@@ -212,6 +212,26 @@ describe('what must be read is kept and shown (#370)', () => {
     expect(into().value).not.toBe('');
   }, 60_000);
 
+  it('takes a block of cells from a spreadsheet, and refuses another unit (issue 411)', () => {
+    open(tenOnCan());
+    press('Edit requirements');
+    const box = (column: string, n: string) => screen.getByRole('textbox', { name: `${column} of [${n}]` }) as HTMLInputElement;
+    const cells = (on: Element, text: string) => fireEvent.paste(on, { clipboardData: { getData: () => text } });
+    const [first, second] = store.project.signals.map((s) => s.name.slice(1, -1));
+    const { edits } = store;
+    cells(box('Specified delay (ms)', first), '20 ms\t100\n0.03 s\t\n');
+    expect(box('End-to-end limit (ms)', first).value).toBe('100');
+    expect(document.body.textContent).toContain('It is in s, and this value is in ms. Nothing is converted.');
+    expect(document.body.textContent).toContain('was empty');
+    expect((screen.getByRole('button', { name: /^Apply to/ }) as HTMLButtonElement).disabled).toBe(true);
+    press('Leave this row as it was');
+    expect(box('Specified delay (ms)', second).value).toBe('');
+    press('Apply to 1 signal');
+    expect(store.edits).toBe(edits + 1);
+    expect(store.project.signals[0]).toMatchObject({ latencyMs: 20, endToEndMs: 100 });
+    expect(store.project.signals[1].latencyMs).toBeUndefined();
+  }, 60_000);
+
   it('shows how to fill down before rows are selected', () => {
     open(tenOnCan());
     press('Edit requirements');
