@@ -1,18 +1,11 @@
 import type { Project } from './model/types';
-import type { ScreenId } from './checks';
+import type { Place, ScreenId } from './places';
 import { frameSignals, layoutSignals } from './frames';
 import { busOf, deviceOf } from './lookup';
-import type { Target } from '../webview/lib/router';
 import { recordsOf } from './sharedRecords';
 import { busByName, deviceById, messageById, roleOf, signalById } from './routing';
 
 /** Whether the exact record a link names still exists. Any screen can ask before it opens one. */
-
-export interface Place {
-  screen: ScreenId;
-  param?: string;
-  target?: Target;
-}
 
 export interface MissingPart {
   kind: 'message' | 'signal' | 'device' | 'bus' | 'discrete' | 'channel' | 'item' | 'realization' | 'frame' | 'field' | 'definition' | 'interface' | 'revision';

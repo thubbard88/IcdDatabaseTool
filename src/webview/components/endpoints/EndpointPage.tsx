@@ -6,7 +6,8 @@ import { howOf, listedEndpoints, runsIn, tagOf } from '../../../core/bindings/en
 import { GROUPINGS, type Grouping } from '../../lib/bindings/endpointPage';
 import { symbolListOf } from '../../../core/bindings/symbols';
 import { leaving } from '../../lib/openEdits';
-import { Go, showRecord, type Target as Place } from '../../lib/router';
+import { Go, showRecord } from '../../lib/router';
+import type { Target as Place } from '../../../core/places';
 import { saveFile } from '../../lib/saveFile';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';

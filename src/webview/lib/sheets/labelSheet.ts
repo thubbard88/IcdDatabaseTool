@@ -3,7 +3,7 @@ import { takesWords } from '../descriptions/entry';
 import { descriptionsOf, newest, targetOf, titleOf } from '../../../core/descriptions/list';
 import { readPaste, type Kind } from '../descriptions/table/paste';
 import type { InstanceDesign } from '../../../core/instances/types';
-import type { Target } from '../router';
+import type { Target } from '../../../core/places';
 import type { ReadFile } from '../../../core/sheets/files';
 import { isBlank, shown, type Grid, type GridCell } from '../../../core/sheets/grid';
 import { plural } from '../../../core/routing';

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Disposition, Project } from '../../../core/model/types';
 import type { Finding, FindingTarget } from '../../../core/checks';
 import { signedBy } from '../../../core/dispositions';
-import { screenLabel } from '../../lib/screens';
+import { screenLabel } from '../../../core/places';
 import { beginFix } from '../../lib/fixLatencySession';
 import { Go } from '../../lib/router';
 import { missingParts } from '../../../core/targets';

@@ -3,7 +3,7 @@ import { labelOf } from '../../../core/commits';
 import { applyRelease, problemsByStep, releasedBy, releaseIn, releaseStates, reviewRelease, stillReviewed, takeCandidate, type Around, type ReleaseDraft, type StepId } from '../../lib/prepareRelease';
 import { releaseGuide } from '../../lib/prepareReleaseSession';
 import { releaseFiles } from '../../../core/releaseFiles';
-import type { Target } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { useProject } from '../../model/store';
 import { Frame, Guided } from '../guided/Guided';
 import { useYourName } from '../YourName';

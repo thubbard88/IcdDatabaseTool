@@ -6,14 +6,15 @@ import { setPanel } from '../src/webview/lib/panel';
 import { currentRoute, pinnedRoute } from '../src/core/currentName';
 import { missingParts } from '../src/core/targets';
 import { rename } from '../src/core/rename';
-import { navigate, parseHash, type Target } from '../src/webview/lib/router';
+import { navigate, parseHash } from '../src/webview/lib/router';
 import { ADD_MESSAGE, messageGuide } from '../src/webview/lib/addMessageSession';
 import { crumbsOf, selectedOn } from '../src/webview/lib/selection';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
-import { runChecks, type ScreenId } from '../src/core/checks';
+import { runChecks } from '../src/core/checks';
+import type { ScreenId, Target } from '../src/core/places';
 
 vi.mock('../src/core/checks', async (original) => {
   const real = await original<typeof import('../src/core/checks')>();

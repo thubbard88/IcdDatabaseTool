@@ -19,7 +19,7 @@ import type { Project } from '../../core/model/types';
 import type { Analysis, Results } from '../lib/analyst';
 import { checksOf } from '../../core/shared';
 import { leaving } from '../lib/openEdits';
-import { screenLabel } from '../lib/screens';
+import { screenLabel } from '../../core/places';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
 import { calledWithSource } from '../../core/sources';

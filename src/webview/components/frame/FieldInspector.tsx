@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { codeSpan } from '../../../core/encoding';
-import { encodingOf, entryOf, rangeText, rateText, unlistedValues } from '../../../core/fieldDetails';
+import { encodingOf, entryOf, rangeText, rateText, unlistedValues, type FrameItem } from '../../../core/fieldDetails';
 import { neededOn } from '../../../core/expected/limits';
-import { itemName, itemSignals, timingChoice, type FrameItem } from '../../lib/frameSelection';
+import { itemName, itemSignals, timingChoice } from '../../lib/frameSelection';
 import { position } from '../../../core/layout';
 import { Go, navigate } from '../../lib/router';
 import { receiversOf, sendersOf } from '../../../core/connections';

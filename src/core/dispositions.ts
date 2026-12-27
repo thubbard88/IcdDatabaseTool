@@ -1,7 +1,7 @@
 import type { Disposition, Project } from './model/types';
 import type { CheckReport, Finding } from './checks';
 import { toCsv } from './csv';
-import { screenLabel } from '../webview/lib/screens';
+import { screenLabel } from './places';
 import { localDay } from './day';
 
 /** Decisions to live with a warning: what they apply to, and what became of them. */

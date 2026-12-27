@@ -12,7 +12,8 @@ import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, Mes
 import { configurable, deviceName, deviceOf, effectiveFrame, notPermitted, setHere } from '../../../core/instances/values';
 import { byInterface, upgradeWaits } from '../../../core/instances/move';
 import type { InstanceView } from '../../lib/instances/view';
-import { Go, type Target } from '../../lib/router';
+import { Go } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { list, plural } from '../../../core/routing';
 import { upgradable } from '../../lib/upgradeLrus';
 import { beginUpgrade } from '../../lib/upgradeLrusSession';

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it } from 'vitest';
 import { keptDesign, withDesign } from '../../src/core/stored/records';
 import { Shell } from '../../src/webview/App';
-import type { ScreenId } from '../../src/core/checks';
+import type { ScreenId } from '../../src/core/places';
 import { wire } from '../../src/core/instances/installations';
 import type { InstanceDesign } from '../../src/core/instances/types';
 import { publishersOf } from '../../src/core/routing';

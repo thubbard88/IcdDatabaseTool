@@ -1,5 +1,5 @@
 import { useDeferredValue, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { ScreenId } from '../../core/checks';
+import type { ScreenId } from '../../core/places';
 import { toContent } from '../lib/content';
 import { objectIndex, type Entry } from '../../core/objectIndex';
 import { once } from '../../core/once';

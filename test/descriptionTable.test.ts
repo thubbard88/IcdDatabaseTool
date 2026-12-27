@@ -5,7 +5,7 @@ import { enterFrame } from '../src/webview/lib/descriptions/frameEntry';
 import { pastedRows, readPaste, split } from '../src/webview/lib/descriptions/table/paste';
 import { changeRequirements } from '../src/core/descriptions/table/requirements';
 import { enterRows, fill, fromOtherPorts, rowsEdit, type Cells, type TableRow, type TableSettings } from '../src/webview/lib/descriptions/table/rows';
-import type { Place } from '../src/webview/lib/descriptions/entry';
+import type { Place } from '../src/core/descriptions/waiting';
 import { trialIds } from '../src/core/instances/sharedEdit';
 import type { InstanceDesign } from '../src/core/instances/types';
 import { emptyForm } from '../src/core/newSignal';

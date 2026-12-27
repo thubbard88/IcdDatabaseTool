@@ -1,12 +1,10 @@
 import { createHash } from 'node:crypto';
 import { keyOf } from '../core/diff';
+import type { Content } from '../core/stored/storedProject';
 import { isShared, PROJECT_KEYS, STORED_KEYS } from './checked';
 import { TABLES, type Form } from './postgresTables';
 
 /** Maps what is stored to rows and back, and works out which rows a save has to touch. Pure: no database here. */
-
-/** Everything held for a project, by name, including parts this version does not know. Of any shape: `checked` looks at that. */
-export type Content = Record<string, unknown>;
 
 export interface Part {
   name: string;

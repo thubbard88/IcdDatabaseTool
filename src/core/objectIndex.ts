@@ -5,7 +5,7 @@ import { screenOf, withBusTypes } from './protocols';
 import { formerIds } from './requirementIds';
 import { plural } from './routing';
 import { aboutSignal, signalNumber, signalRequirements } from './requirements';
-import type { Target } from '../webview/lib/router';
+import type { Target } from './places';
 import { pinOf, revisionIn, sharedOf, type Revised } from './sharedRecords';
 import { placeOfName, softwareNames, whereOf } from './softwareNames';
 import { calledWithSource, sourceOf } from './sources';

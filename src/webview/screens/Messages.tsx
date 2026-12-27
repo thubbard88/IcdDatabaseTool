@@ -7,11 +7,13 @@ import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type P
 import { transmit } from '../../core/designEdits';
 import { expectedText } from '../../core/expected/carriers';
 import { fillNote } from '../lib/fillNote';
-import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
+import { frameItems, itemSignals, resolveSelection, type Wanted } from '../lib/frameSelection';
+import type { FrameItem } from '../../core/fieldDetails';
 import { findMessages } from '../lib/messageSearch';
 import { useForgetOther } from '../lib/review';
 import { LruLinks } from '../components/catalogue/LruLinks';
-import { byLink, Go, href, navigate, currentRoute, type Target } from '../lib/router';
+import { byLink, Go, href, navigate, currentRoute } from '../lib/router';
+import type { Target } from '../../core/places';
 import { selectSignal } from '../lib/selection';
 import { busByName, carrierBuses, list, messageById, plural, publishersOf, realizationsOf, roleOf, signalById } from '../../core/routing';
 import { delayText, outcomeTone } from '../../core/timing';

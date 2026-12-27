@@ -1,9 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { ScreenId } from '../../core/checks';
+import type { ScreenId, Show } from '../../core/places';
 import { carriesChannels } from '../../core/protocols';
 import { beginDraft } from '../lib/addSignalSession';
 import { guideAt, openGuides, useDrafts } from '../lib/guided';
-import { Go, navigate, type Route, type Show } from '../lib/router';
+import { Go, navigate, type Route } from '../lib/router';
 import { beginSheets } from '../lib/sheets/session';
 import { FIRST_ACTION, STEPS } from '../lib/steps';
 import { useView } from '../lib/useView';

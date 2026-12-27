@@ -3,7 +3,8 @@ import { unconnected } from '../../../core/connect';
 import type { Reason } from '../../../core/eligibility';
 import { carriesChannels } from '../../../core/protocols';
 import { WireTable } from './WireTable';
-import { Go, type ComeBack, type Target } from '../../lib/router';
+import { Go, type ComeBack } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import type { Project } from '../../../core/model/types';
 
 /**

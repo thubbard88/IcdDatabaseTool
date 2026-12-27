@@ -3,7 +3,7 @@ import { stepFor } from '../../core/instances/roles';
 import type { InstanceDesign } from '../../core/instances/types';
 import { configurable, deviceName, deviceOf, interfaceRevision, messageOf, setHere } from '../../core/instances/values';
 import { deviceById, devicesWith, roleOf } from '../../core/lookup';
-import type { Target } from './router';
+import type { Target } from '../../core/places';
 import type { Project, Role } from '../../core/model/types';
 
 /**

@@ -51,7 +51,7 @@ const describeSignal = (text: string, i = 0) => (p: Project): Project => ({ ...p
 const settled = async () => { await act(async () => { while (running.length) await running.shift(); }); };
 const save = async () => { press('Save'); await settled(); };
 
-async function mount(screenId: 'changes' | 'baselines' | 'devices' | 'messages', target?: import('../src/webview/lib/router').Target) {
+async function mount(screenId: 'changes' | 'baselines' | 'devices' | 'messages', target?: import('../src/core/places').Target) {
   vi.resetModules();
   now = undefined!;
   const { navigate } = await import('../src/webview/lib/router');

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import type { ScreenId } from '../../core/checks';
-import { Go, type Target } from '../lib/router';
+import type { ScreenId, Target } from '../../core/places';
+import { Go } from '../lib/router';
 import { realizationsOf } from '../../core/routing';
-import { screenLabel } from '../lib/screens';
+import { screenLabel } from '../../core/places';
 import { calledWithSource, messageText, realizationText } from '../../core/sources';
 import { useProject } from '../model/store';
 import type { Message } from '../../core/model/types';

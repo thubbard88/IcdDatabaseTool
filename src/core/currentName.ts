@@ -1,7 +1,7 @@
 import type { Project } from './model/types';
 import { everCalled } from './changes';
 import type { Renamable } from './rename';
-import type { Route, Target } from '../webview/lib/router';
+import type { Place, Target } from './places';
 
 /**
  * An address can hold a device or bus by a name it no longer has, or by its
@@ -21,7 +21,7 @@ export function currentName(p: Project, kind: Renamable, ref: string): string {
   return once.length === 1 && had.every(([id]) => id === once[0].id) ? once[0].name : ref;
 }
 
-const KINDS: Partial<Record<Route['screen'], Renamable[]>> = {
+const KINDS: Partial<Record<Place['screen'], Renamable[]>> = {
   devices: ['devices'], software: ['devices'], connectors: ['devices'], buses: ['buses'], analog: ['buses'], discretes: ['buses'], code: ['buses'],
   topology: ['devices', 'buses'], routing: ['devices', 'buses'],
 };
@@ -31,7 +31,7 @@ const DEVICES = ['publisher', 'receiver', 'device', 'near'] as const;
 const NAMED = [...DEVICES, 'bus'] as const;
 
 /** The route with the names that things have now. The same route when nothing in it changes. */
-export function currentRoute(p: Project, route: Route): Route {
+export function currentRoute(p: Project, route: Place): Place {
   const resolve = (ref: string, kinds: Renamable[]) => kinds.map((k) => currentName(p, k, ref)).find((x) => x !== ref) ?? ref;
   const kinds = KINDS[route.screen] ?? [];
   // Software goes by "FCC-A~ICD-SIG-0611", and a finding about a port by "FCC-A CAN1".
@@ -49,7 +49,7 @@ export function currentRoute(p: Project, route: Route): Route {
  * The route with permanent IDs in place of names: the way to remember a page. The names in it are what things are
  * called now, so take it while the page is open. The same route when it names no device or bus.
  */
-export function pinnedRoute(p: Project, route: Route): Route {
+export function pinnedRoute(p: Project, route: Place): Place {
   const device = (name: string) => p.devices.find((d) => d.id === name)?.uid;
   const idOf = (name: string, kinds: Renamable[]) => {
     const ids = kinds.map((k) => (k === 'devices' ? device(name) : p.buses.find((b) => b.name === name)?.id)).filter((x) => x !== undefined);

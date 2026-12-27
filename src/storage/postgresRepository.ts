@@ -1,6 +1,6 @@
 import type { Answer, GovernedAct, Question } from '../core/model/governed';
 import type { InstanceDesign } from '../core/instances/types';
-import type { StoredProject } from '../core/stored/storedProject';
+import type { StoredProject, Content } from '../core/stored/storedProject';
 import { tidied } from '../core/bindings/data';
 import { checkFormat } from './jsonFiles';
 import { named } from '../core/stored/names';
@@ -9,7 +9,7 @@ import { opened } from '../core/stored/records';
 import { deepText, LIMITS, RECORD_PARTS, said, tell, tooDeep, tooLong, workingCopy } from '../core/stored/acts';
 import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
-import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
+import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Part, type Row, type Rows } from './postgresRows';
 import { GOVERNED, GOVERNED_FROM, TAKES_DISCRETES, TAKES_LISTS } from './postgresProtection';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
 import { ConflictError, EMPTY, UnreachableError, unknownAccess, type Access, type Progress, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';

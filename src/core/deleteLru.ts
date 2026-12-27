@@ -1,12 +1,11 @@
 import type { Project } from './model/types';
-import type { ScreenId } from './checks';
+import type { ScreenId, Target } from './places';
 import { deviceUses, type DeviceUse } from './deviceEdit';
 import { projectWith } from './editRecords';
 import { removeDevice } from './instances/installations';
 import type { InstanceDesign, SourceMapping } from './instances/types';
 import { deviceName, deviceOf, inputsOf, interfaceRevision, messageLabel } from './instances/values';
 import { list, plural } from './routing';
-import type { Target } from '../webview/lib/router';
 
 /** Deleting an LRU with everything that only it has, as one edit: what goes, who loses a source, and what stays. */
 

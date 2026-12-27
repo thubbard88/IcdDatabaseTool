@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { unedited } from '../../lib/savedAs';
 import { reachedBy, type Packed } from '../../lib/descriptions/repack';
-import { created, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
+import { created, type MessagePick, type WordDraft } from '../../lib/descriptions/entry';
+import type { Place } from '../../../core/descriptions/waiting';
 import type { FrameDraft } from '../../lib/descriptions/frameEntry';
 import { alsoExpected } from '../../../core/expected/ownCopy';
 import { carriersAfter, carriersOf } from '../../../core/expected/carriers';

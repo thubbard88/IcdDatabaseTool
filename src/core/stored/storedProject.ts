@@ -11,3 +11,6 @@ import type { Design, Project } from '../model/types';
  * storage gives each list back in the order in which it got it.
  */
 export type StoredProject = Omit<Project, keyof Design | 'committed'> & InstanceDesign & { committed: InstanceDesign };
+
+/** Everything held for a project, by name, including parts this version does not know. Of any shape: `checked` looks at that. */
+export type Content = Record<string, unknown>;

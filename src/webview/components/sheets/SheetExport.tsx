@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { exportProblem } from '../../../core/baselines';
 import { plural } from '../../../core/routing';
-import { chooseExportFolder, saveBytes, type SaveResult } from '../../lib/saveFile';
+import { chooseExportFolder, saveBytes } from '../../lib/saveFile';
+import type { SaveResult } from '../../../core/releaseFiles';
 import { csvFiles, fileStem, sheetsOf, template, tooLong, xlsxFile, type OutFile } from '../../../core/sheets/workbook';
 import { host } from '../../model/host';
 import { useProject } from '../../model/store';

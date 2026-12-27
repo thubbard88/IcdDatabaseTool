@@ -1,6 +1,6 @@
 import type { DeviceType } from '../model/types';
 import type { InstalledDevice, InstanceDesign, InterfaceDefinition, InterfaceRevision } from '../instances/types';
-import type { Target } from '../../webview/lib/router';
+import type { Target } from '../places';
 
 /**
  * An LRU description is no record of its own. It is an LRU type, which says the part and its ports, together with an

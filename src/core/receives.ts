@@ -12,7 +12,7 @@ import { inputIsTaken } from './instances/values';
 import { lostPathsTo } from './lostPaths';
 import { busByName, deviceById, devicesWith, messageById, realizationsOf, roleOf, signalById } from './lookup';
 import { isAttached } from './routing';
-import type { Target } from '../webview/lib/router';
+import type { Target } from './places';
 import { messageText } from './sources';
 
 /**

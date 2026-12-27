@@ -1,7 +1,7 @@
 import type { AnalogChannel, Bus, Device, Frame, Message, Project, Realization, Signal } from './model/types';
 import { channelsOf } from './analogPolicy';
 import { fieldRef } from './analogEdit';
-import type { ScreenId } from './checks';
+import type { Place, Target } from './places';
 import { barred, connectionsOf, pathsBetween, wrongPort } from './connections';
 import { frameName, frameProblem, labelDoubt, frameAddress, layoutSignals, placeOf } from './frames';
 import { wrongPortText } from './instances/inputPorts';
@@ -11,7 +11,6 @@ import { isNumeric } from './newSignal';
 import { once } from './once';
 import { endpointsOf, listenersOn, portLabel, portsDiffer, receives, wiringFaults, type Endpoint } from './ports';
 import { addressProblem, addressWords, carriesChannels, carriesLevels, packingStyle, payloadRule, protocolNames, scheduleRule, settingProblem, valueOf, wireParts, hasFraming } from './protocols';
-import type { Target } from '../webview/lib/router';
 import { list } from './routing';
 import { isMismatch } from './expected/compare';
 import { differs, differsFrom, wireAt, type Wire } from './expected/shown';
@@ -27,8 +26,8 @@ import { verdictIn } from './expected/source';
 
 export type Layer = 'logical' | 'physical';
 
-/** Where something is mended: an address of the router. */
-export interface Address { screen: ScreenId; param?: string; target?: Target }
+/** Where something is mended. */
+export type Address = Place;
 
 export type Field =
   | 'signals' | 'type' | 'unit' | 'range' | 'resolution' | 'rate' | 'values'

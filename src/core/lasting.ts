@@ -1,4 +1,3 @@
-import type { Act } from '../storage/messages';
 import type { Disposition, Project } from './model/types';
 import { editRecords } from './editRecords';
 import { allRevisions, type AnyRevision } from './instances/edit';
@@ -7,6 +6,8 @@ import { canonical } from './sha256';
 
 /* A commit and a release, of the project or of revisions, are stored at once, with the edits that are there, and are no edit themselves: Undo and Discard changes do not reach them. */
 
+/** What is stored at once, and is no edit. */
+export type Act = 'commit' | 'release' | 'revision';
 /** "Nothing was committed." */
 export const NOT_DONE: Record<Act, string> = { commit: 'Nothing was committed.', release: 'Nothing was released.', revision: 'Nothing was released.' };
 export const UNSURE: Record<Act, string> = { commit: 'It is not known whether the commit was stored.', release: 'It is not known whether the release was stored.', revision: 'It is not known whether the release was stored.' };

@@ -4,7 +4,7 @@ import { messagesAt } from '../../core/lookup';
 import { carrierBuses, devicesOn, isAttached, roleOf } from '../../core/routing';
 import { kindColours } from './busKinds';
 import { groupOf, NO_SUBSYSTEM } from '../../core/overview';
-import type { Target } from './router';
+import type { Target } from '../../core/places';
 import { redundancyOf } from './redundancyFrames';
 import { linkEnds, type BusEntry } from '../../core/topology';
 

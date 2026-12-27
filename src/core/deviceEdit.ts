@@ -1,6 +1,6 @@
 import { settled } from './stored/names';
 import type { Device, Project } from './model/types';
-import type { ScreenId } from './checks';
+import type { ScreenId } from './places';
 import { unsubscribeAll } from './designEdits';
 import { nameTextProblem } from './rename';
 import { list, messageById, plural, signalById } from './routing';

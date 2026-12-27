@@ -15,7 +15,8 @@ import { readNumber, type Problems } from '../../../core/newSignal';
 import { addressChange } from '../../../core/protocols';
 import { list, signalById } from '../../../core/routing';
 import { copyOfFrame, copyOfWord } from './duplicate';
-import { benchBus, enterWord, explicit, takesWords, type Entry, type Place, type WordDraft } from './entry';
+import { benchBus, enterWord, explicit, takesWords, type Entry, type WordDraft } from './entry';
+import type { Place } from '../../../core/descriptions/waiting';
 import { enterFrame, motorolaStart, takesFrames, type FrameDraft, type FrameRow } from './frameEntry';
 
 /**

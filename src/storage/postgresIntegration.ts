@@ -1,6 +1,6 @@
 import { byId, INTEGRATION_KEYS, type IntegrationKey } from '../core/bindings/data';
 import { INTEGRATION_FORMAT, markerFor, needed, SYMBOLS_FORMAT } from './integrationFiles';
-import type { Content } from './postgresRows';
+import type { Content } from '../core/stored/storedProject';
 
 /**
  * Maps integration data to the rows of `integration_records` and back. Pure: no

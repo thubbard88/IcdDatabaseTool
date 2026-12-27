@@ -1,4 +1,4 @@
-import type { ScreenId } from './checks';
+import type { ScreenId } from './places';
 import type { SamplingMethod, Signal } from './model/types';
 import { slowText, type ReceiverDelay } from './endToEndDelay';
 import { methodLabel, perSecond, sharpestBend, spanOf, type ValueError } from './sampling';

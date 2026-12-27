@@ -4,7 +4,8 @@ import { applyReplacement, problemsByStep, replaceStates, resultId, reviewReplac
 import { deviceOf } from '../../../core/lookup';
 import { beginReplace, replaceGuide } from '../../lib/replaceLruSession';
 import { typeOf } from '../../../core/ports';
-import { navigate, type Target } from '../../lib/router';
+import { navigate } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { list } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';

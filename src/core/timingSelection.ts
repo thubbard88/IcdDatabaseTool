@@ -4,7 +4,7 @@ import { frameName, frameSignals } from './frames';
 import { notAssessed } from './framing';
 import { invalidInput, limitFaults } from './inputFaults';
 import { carriesChannels } from './protocols';
-import type { Target } from '../webview/lib/router';
+import type { Target } from './places';
 import { busByName, deviceById, messageById, receiversOn, signalById } from './routing';
 import { fromSource, realizationText } from './sources';
 import { untimedReason, type TimingPath } from './timing';

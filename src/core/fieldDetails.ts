@@ -1,13 +1,19 @@
-import type { Bus, CodeField, Frame, Layout, Project, Signal } from './model/types';
+import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Signal } from './model/types';
 import { byteOrderOf, orderDetail } from './byteOrder';
 import { assess, coarseStep, codeSpan, layoutBits, rangeOfCodes, representable } from './encoding';
 import { ownWords, type Needed } from './expected/limits';
 import { codeEntries, placeOf } from './frames';
-import type { FrameItem } from '../webview/lib/frameSelection';
 import { position } from './layout';
 import { ownConvention, payloadRule, valueOf } from './protocols';
 
 /** The words and numbers shown for a field in the frame table and inspector. Undefined means the data does not say. */
+
+/** One part of a frame. */
+export type FrameItem =
+  | { key: string; kind: 'signal' | 'protocol'; field: LayoutField; start: number; len: number }
+  | { key: string; kind: 'spare'; start: number; len: number }
+  /** Carried by the frame, but given no position in its layout. */
+  | { key: string; kind: 'unplaced'; signalId: string };
 
 const num = (n: number) => Number(n.toPrecision(9)).toLocaleString('en-US', { maximumFractionDigits: 9 }).replace('-', '−');
 const withUnit = (n: number, unit = '') => `${num(n)}${unit ? ' ' + unit : ''}`;

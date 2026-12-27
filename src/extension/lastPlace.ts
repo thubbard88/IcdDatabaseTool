@@ -1,7 +1,7 @@
 import type { Location } from '../storage/location';
 import type { PageAddress } from '../storage/messages';
 import { currentRoute } from '../core/currentName';
-import type { Target } from '../webview/lib/router';
+import type { Target } from '../core/places';
 import { SCREENS } from '../webview/lib/screens';
 import { missingParts } from '../core/targets';
 import { isEmptyProject } from '../core/model/empty';

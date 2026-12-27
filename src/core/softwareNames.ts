@@ -3,7 +3,7 @@ import { wordsOf, hasWords } from './catalogue';
 import { messageById, messagesAt, signalById } from './lookup';
 import { once } from './once';
 import { list, publishersOf } from './routing';
-import type { Target } from '../webview/lib/router';
+import type { Target } from './places';
 import { messageOf, otherSources, sourceOf } from './sources';
 import { signalVariables } from './discreteVariables';
 

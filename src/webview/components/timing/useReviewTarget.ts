@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { useRoute, type Target } from '../../lib/router';
+import { useRoute } from '../../lib/router';
+import type { Target } from '../../../core/places';
 
 /** The finding this screen was opened from, to pass along on links so that the way back to the review stays. */
 export function useReviewTarget(): Target | undefined {

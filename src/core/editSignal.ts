@@ -9,7 +9,7 @@ import { codeEntries, frameName, placeOf } from './frames';
 import { bracketed, formProblems, isNumeric, nextSignalId, signalOf, type Problems, type SignalForm } from './newSignal';
 import { signalRequirements } from './requirements';
 import { perSecond } from './sampling';
-import type { Place } from './targets';
+import type { Place } from './places';
 import { busByName, messageById, signalById, subscribersOf } from './routing';
 import { checksOf } from './shared';
 import { keepRemoved } from './usedIds';

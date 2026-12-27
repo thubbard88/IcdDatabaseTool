@@ -1,10 +1,11 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { doubted, loadTone } from '../LoadFigure';
 import type { BusLoad } from '../../../core/busLoad';
-import { encodingOf, rangeText } from '../../../core/fieldDetails';
-import { frameItems, itemSignals, type FrameItem } from '../../lib/frameSelection';
+import { encodingOf, rangeText, type FrameItem } from '../../../core/fieldDetails';
+import { frameItems, itemSignals } from '../../lib/frameSelection';
 import { position } from '../../../core/layout';
-import { Go, keepView, select, showRecord, useKept, type Target } from '../../lib/router';
+import { Go, keepView, select, showRecord, useKept } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { list, plural, signalById } from '../../../core/routing';
 import type { Schedule, ScheduleRow } from '../../../core/schedule';
 import { calledWithSource } from '../../../core/sources';

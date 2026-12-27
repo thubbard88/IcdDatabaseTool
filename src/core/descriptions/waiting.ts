@@ -1,16 +1,18 @@
-import type { PortType, Project } from '../model/types';
+import type { DeviceType, PortType, Project } from '../model/types';
 import { encodingProtocols } from '../eligibility';
-import { inputFor } from '../expected/carriers';
+import { inputFor, type Expects } from '../expected/carriers';
 import { edit } from '../instances/edit';
 import { addInterface, editInterface } from '../instances/revisions';
 import type { DefinitionRevision, Edited, InstanceDesign, NewId, PublishedMessage } from '../instances/types';
 import { interfaceRevision } from '../instances/values';
-import type { Place } from '../../webview/lib/descriptions/entry';
 
 /**
  * Messages that no LRU sends and no description names yet, such as those of a supplier's sheet that says nothing of who
  * sends them (issue 381). A description takes one with the first word or frame that is entered into it.
  */
+
+/** Where a word or frame is entered. Without a revision, the description says only its ports so far, and the edit begins the rest. */
+export interface Place { type: DeviceType; port: PortType; revisionId?: string; /** Present where the unit expects it, and does not send it. */ expects?: Expects }
 
 type Shelf = Pick<InstanceDesign, 'definitions' | 'interfaces' | 'messages' | 'subscriptions' | 'realizations' | 'unplaced'>;
 

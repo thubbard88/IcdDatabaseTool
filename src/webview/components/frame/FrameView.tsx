@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { conventionText, payloadText, undescribedBits } from '../../../core/fieldDetails';
+import { conventionText, payloadText, undescribedBits, type FrameItem } from '../../../core/fieldDetails';
 import { frameAddress, frameLabel } from '../../../core/frames';
-import type { FrameItem } from '../../lib/frameSelection';
 import { HINTS } from '../../lib/hints';
 import { usage } from '../../../core/layout';
 import { addressWords } from '../../../core/protocols';

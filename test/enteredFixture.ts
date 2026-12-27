@@ -1,5 +1,6 @@
 import { named } from '../src/core/stored/names';
-import { enterWord, type Place, type WordDraft } from '../src/webview/lib/descriptions/entry';
+import { enterWord, type WordDraft } from '../src/webview/lib/descriptions/entry';
+import type { Place } from '../src/core/descriptions/waiting';
 import { emptyForm, type SignalForm } from '../src/core/newSignal';
 import { toMessages } from '../src/core/instances/form';
 import { install, transmit, wire } from '../src/core/instances/installations';

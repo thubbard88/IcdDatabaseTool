@@ -5,7 +5,8 @@ import {
 } from '../../../core/delayView';
 import type { AnalogDelay } from '../../../core/analogDelay';
 import type { ReceiverDelay } from '../../../core/endToEndDelay';
-import { cameBack, Go, useRoute, type Target } from '../../lib/router';
+import { cameBack, Go, useRoute } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { plural } from '../../../core/routing';
 import { marginText, outcomeTone } from '../../../core/timing';
 import { useProject } from '../../model/store';

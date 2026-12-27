@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { copyProject, type Copied } from '../storage/copyProject';
-import type { Act, Handover, PageAddress, ToHost, ToWebview } from '../storage/messages';
+import type { Handover, PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { withDelta, type Delta } from '../core/delta';
 import { keptToShow, received, type Sent } from '../core/stored/records';
@@ -8,7 +8,7 @@ import { ConflictError, EMPTY, UnreachableError, unknownAccess, whyUnsure, type 
 import { checkedHistory, historyWaits, stepHistory } from '../core/checks';
 import { diff } from '../core/diff';
 import { changedText } from '../core/storedWords';
-import { NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withWrittenDown } from '../core/lasting';
+import { NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withWrittenDown, type Act } from '../core/lasting';
 import { withMarks } from '../core/people';
 import { emptyProject } from '../core/model/empty';
 import type { Governed } from '../core/model/governed';

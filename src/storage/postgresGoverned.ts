@@ -5,7 +5,7 @@ import type { ApprovalRecord, Baseline } from '../core/model/types';
 import { deepText, tooDeep, withStates, workingCopy, type Act } from '../core/stored/acts';
 import { GOVERNED, GOVERNED_FROM, PROTECTION_FORMAT, TAKES_LISTS } from './postgresProtection';
 import type { Connection } from './postgresRepository';
-import type { Content } from './postgresRows';
+import type { Content } from '../core/stored/storedProject';
 import { sumsBefore } from '../core/stored/records';
 
 /**

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { enterPanel, NARROW, setPanel } from '../../lib/panel';
 import { cameBack, keepView } from '../../lib/router';
-import type { ScreenId } from '../../../core/checks';
+import type { ScreenId } from '../../../core/places';
 import { useView } from '../../lib/useView';
 
 /** Whether the panel is open over the page, in a narrow editor. */

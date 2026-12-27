@@ -3,7 +3,8 @@ import type { Frame, LayoutField, Message, Project, Realization } from './model/
 import { analogChecks, figuresWith } from './analogChecks';
 import { busLoad, frameGap, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
-import type { CheckReport, Finding, ScreenId } from './checks';
+import type { CheckReport, Finding } from './checks';
+import type { ScreenId, Target } from './places';
 import { builtHeader, codegenBuses, type Definition } from './codegen';
 import type { Deliveries, DeliveryRoute, SignalDelivery } from './deliveries';
 import { sortFindings } from './dispositions';
@@ -13,7 +14,6 @@ import { definitionGaps } from './endToEnd';
 import { codeEntries, frameName, frameSignals } from './frames';
 import { carriesFrames } from './framing';
 import { addressWords, carriesChannels } from './protocols';
-import type { Target } from '../webview/lib/router';
 import { busByName, list, messageById, plural } from './routing';
 import { messageText } from './sources';
 import { delayText, marginText } from './timing';

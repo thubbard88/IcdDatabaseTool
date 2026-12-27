@@ -3,7 +3,8 @@ import { applyMessage, checkMessage, mapMessage, mappingOf, mappingText, message
 import { messageGuide, type MessageSession } from '../../lib/addMessageSession';
 import { frameAddress, frameName } from '../../../core/frames';
 import type { Problem } from '../../lib/guided/steps';
-import { navigate, type Target } from '../../lib/router';
+import { navigate } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { busByName, list, messageById, publishersOf, realizationsOf, subscribersOf } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';

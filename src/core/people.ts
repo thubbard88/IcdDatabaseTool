@@ -1,6 +1,5 @@
 import { keptToShow } from './stored/records';
 import type { StoredProject } from './stored/storedProject';
-import { NOT_MARKED } from '../storage/peopleFile';
 import type { MessageDefinition } from './instances/types';
 import type { LastChange, Project } from './model/types';
 import { diff, keyOf, pairsOf, same, valueAt } from './diff';
@@ -16,6 +15,9 @@ import { localMinute } from './day';
  */
 
 const MAX_NAME = 100;
+
+/** Collections that are not marked: a commit and a release hold their own name, and a message being written is not part of the ICD. */
+export const NOT_MARKED: ReadonlySet<string> = new Set(['history', 'baselines', 'committed', 'commitDraft', 'lastChanged', 'integrationNewer']);
 
 export const cleanName = (name: string): string => name.replace(/[\s\p{Cc}]+/gu, ' ').trim();
 

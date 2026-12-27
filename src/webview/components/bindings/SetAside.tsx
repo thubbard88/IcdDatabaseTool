@@ -9,7 +9,7 @@ import { nameWhere, pathText } from '../../../core/bindings/pathText';
 import { rowText } from '../../../core/bindings/rows';
 import { isBinding, nameText, targetOf, waitingNames, type Name } from '../../../core/bindings/waiting';
 import { list, plural } from '../../../core/routing';
-import type { Target } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';
 import { Ask } from '../logical/Ask';

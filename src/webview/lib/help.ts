@@ -1,5 +1,4 @@
-import type { ScreenId } from '../../core/checks';
-import type { Place } from './screens';
+import type { ScreenId, Place } from '../../core/places';
 
 /** The how-to pages in docs/help, which ship in the package. The extension opens no other file for a page or a walkthrough. */
 export const HELP_PAGES = ['start.md', 'describe-an-lru.md', 'install-and-connect.md', 'subscribe.md', 'software-endpoints.md', 'check.md', 'commit-and-release.md', 'upgrade.md'] as const;

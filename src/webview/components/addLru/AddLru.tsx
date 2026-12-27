@@ -3,7 +3,8 @@ import { applyLru, editsOf, lruStates, nameOfLru, problemsByStep, reviewLru, typ
 import { lruGuide } from '../../lib/addLruSession';
 import { ratesText } from '../../../core/interfaces';
 import { typeOf } from '../../../core/ports';
-import { navigate, type Target } from '../../lib/router';
+import { navigate } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { list, plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { PortType, Project } from '../../../core/model/types';

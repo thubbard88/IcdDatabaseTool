@@ -1,5 +1,5 @@
-import type { MessagePick, Place } from '../../lib/descriptions/entry';
-import { waitingOf } from '../../../core/descriptions/waiting';
+import type { MessagePick } from '../../lib/descriptions/entry';
+import { waitingOf, type Place } from '../../../core/descriptions/waiting';
 import { NEW_SUBSYSTEM } from '../../../core/editMessage';
 import { carriersOf } from '../../../core/expected/carriers';
 import { definitionRevision } from '../../../core/instances/values';

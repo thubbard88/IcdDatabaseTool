@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { codeEntries } from '../../../core/frames';
-import { entryOf, offsetText, rateText, scaleText } from '../../../core/fieldDetails';
-import { itemName, itemSignals, type FrameItem } from '../../lib/frameSelection';
+import { entryOf, offsetText, rateText, scaleText, type FrameItem } from '../../../core/fieldDetails';
+import { itemName, itemSignals } from '../../lib/frameSelection';
 import { overlaps } from '../../../core/layout';
 import { list, signalById } from '../../../core/routing';
 import { shade } from '../../lib/shade';

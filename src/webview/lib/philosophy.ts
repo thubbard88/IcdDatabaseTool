@@ -1,4 +1,4 @@
-import type { ScreenId } from '../../core/checks';
+import type { ScreenId } from '../../core/places';
 import type { Project, Signal } from '../../core/model/types';
 import { plural } from '../../core/routing';
 import { GROUPS } from './screens';

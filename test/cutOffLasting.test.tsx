@@ -49,7 +49,7 @@ const newHost = () => new SessionHost(() => checked(jsonRepository(dir, { settle
   ask: async () => undefined, error: (m) => void errors.push(m), show: () => {}, reopen: () => {},
 }, { known: 'Ann', need: async () => 'Ann' });
 
-async function mount(screenId: 'changes' | 'baselines' | 'devices', target?: import('../src/webview/lib/router').Target) {
+async function mount(screenId: 'changes' | 'baselines' | 'devices', target?: import('../src/core/places').Target) {
   vi.resetModules();
   now = undefined!;
   const { navigate } = await import('../src/webview/lib/router');

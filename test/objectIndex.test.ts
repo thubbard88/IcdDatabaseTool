@@ -6,7 +6,7 @@ import { emptyProject } from '../src/core/model/empty';
 import { missingParts } from '../src/core/targets';
 import { rename } from '../src/core/rename';
 import { projectRequirements } from '../src/core/requirements';
-import type { ScreenId } from '../src/core/checks';
+import type { ScreenId } from '../src/core/places';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';

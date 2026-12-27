@@ -3,7 +3,8 @@ import { applyImport, busOf, importProblems, importStates, reviewImport, type Db
 import { dbcGuide } from '../../lib/dbc/session';
 import type { Session } from '../../lib/guided/session';
 import type { Problem } from '../../lib/guided/steps';
-import { navigate, type Target } from '../../lib/router';
+import { navigate } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';

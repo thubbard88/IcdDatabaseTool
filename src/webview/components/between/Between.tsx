@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { busesFor, entersOn, firstBus, firstMessage, lrusFor, messagesFor, moreBuses, NEW_MESSAGE, noShared, type Group } from '../../lib/between/choices';
 import { betweenEdit, planBetween, portFor, type Between as Wanted, type Plan, type What } from '../../../core/between/plan';
-import type { Place } from '../../lib/descriptions/entry';
+import type { Place } from '../../../core/descriptions/waiting';
 import type { Edited, InstanceDesign, NewId } from '../../../core/instances/types';
 import { definitionRevision, deviceName, deviceOf } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';

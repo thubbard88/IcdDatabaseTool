@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { candidateOf, release } from '../src/core/baselines';
-import type { ScreenId } from '../src/core/checks';
+import type { ScreenId } from '../src/core/places';
 import { addBus } from '../src/core/busEdit';
 import { dbcGuide } from '../src/webview/lib/dbc/session';
 import { FILES } from '../src/webview/lib/files';

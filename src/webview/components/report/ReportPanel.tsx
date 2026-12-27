@@ -7,7 +7,8 @@ import { buildReport, reportFileName, type ReportInput } from '../../../core/rep
 import { reportPdf } from '../../../core/report/reportPdf';
 import { filterText, NO_FILTER, type ScopeKind } from '../../../core/report/scope';
 import { plural } from '../../../core/routing';
-import { saveBytes, type SaveResult } from '../../lib/saveFile';
+import { saveBytes } from '../../lib/saveFile';
+import type { SaveResult } from '../../../core/releaseFiles';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';
 import { useDelayView } from '../delays/useDelayView';

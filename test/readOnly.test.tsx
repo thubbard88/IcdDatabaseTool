@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { SCREENS } from '../src/webview/lib/screens';
-import type { Route, Target } from '../src/webview/lib/router';
+import type { Route } from '../src/webview/lib/router';
+import type { Target } from '../src/core/places';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { SECTIONS } from '../src/webview/components/descriptions/DescriptionPage';

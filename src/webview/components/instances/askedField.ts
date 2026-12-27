@@ -2,7 +2,7 @@ import { frameName } from '../../../core/frames';
 import { definitionText } from '../../../core/instances/sharedEdit';
 import { fieldsOfEncoding } from '../../../core/instances/definitionFields';
 import type { DefinitionRevision, InstanceDesign } from '../../../core/instances/types';
-import type { Target } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { asBus, encodingProtocols } from '../../../core/eligibility';
 import type { Project } from '../../../core/model/types';
 

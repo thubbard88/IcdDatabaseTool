@@ -1,7 +1,7 @@
 import type { Message, Project, Signal } from './model/types';
 import type { AnalogDelay } from './analogDelay';
 import { pathsByMessage, type SignalPath } from './bindings/paths';
-import type { ScreenId } from './checks';
+import type { ScreenId, Target } from './places';
 import { connectionsOf, pathsTo } from './connections';
 import { DELIVERY_VERDICT, worstVerdict, type Verdict } from './verdict';
 import type { DeliveryRoute, DeliveryState } from './deliveries';
@@ -9,7 +9,6 @@ import { carriersOf, type Carrier } from './bindings/resolve/routes';
 import { neededBy, timedOut } from './expected/limits';
 import { deliveriesOf as signalRows, type ValueRow } from './delivered';
 import type { ReceiverDelay } from './endToEndDelay';
-import type { Target } from '../webview/lib/router';
 import { frameAddress, frameName } from './frames';
 import { addressWords } from './protocols';
 import { lostPathsTo, type LostPath } from './lostPaths';

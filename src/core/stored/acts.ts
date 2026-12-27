@@ -2,8 +2,7 @@ import { identityOf, statesOf } from '../commits';
 import type { InstanceDesign } from '../instances/types';
 import { same } from '../diff';
 import type { ApprovalRecord, Baseline, Disposition, LastChange, Revision } from '../model/types';
-import type { Content } from '../../storage/postgresRows';
-import type { StoredProject } from './storedProject';
+import type { Content, StoredProject } from './storedProject';
 
 /**
  * Tells what somebody did from what they edited, for a governed project

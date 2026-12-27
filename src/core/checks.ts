@@ -26,7 +26,7 @@ import { overlaps } from './layout';
 import { devicesWith, messagesAt, messagesWith } from './lookup';
 import { portLabel, transmitterConflicts } from './ports';
 import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes, type ScheduleId } from './protocols';
-import type { Target } from '../webview/lib/router';
+import type { ScreenId, Target } from './places';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { unavailableSubscriptions } from './eligibility';
 import { lostPathsOf, type LostPath } from './lostPaths';
@@ -47,10 +47,6 @@ function whyTwins(a: ScheduleId | undefined, b: ScheduleId | undefined): string 
   const missing = [a, b].flatMap((x, i) => (x.source === undefined ? [`${i ? 'the other word' : 'this word'} ${lacks(x)}`] : []));
   return `. The two words cannot be told apart, as ${missing.join(' and ')}.`;
 }
-
-export type ScreenId =
-  | 'philosophy' | 'signals' | 'messages' | 'descriptions' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
-  | 'routing' | 'endtoend' | 'timing' | 'software' | 'endpoints' | 'code' | 'health' | 'checks' | 'changes' | 'baselines' | 'requirements';
 
 /** One place to go to look at or fix a finding. */
 export interface FindingTarget {

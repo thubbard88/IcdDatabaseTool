@@ -1,5 +1,5 @@
 import type { Project, Signal } from './model/types';
-import type { ScreenId } from './checks';
+import type { ScreenId } from './places';
 import { carriesChannels } from './protocols';
 import { publishersOf, subscribersOf } from './routing';
 import { calledWithSource, messageText, publishedBy, realizationText } from './sources';

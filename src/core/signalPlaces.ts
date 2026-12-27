@@ -3,7 +3,7 @@ import type { AnalogDelay } from './analogDelay';
 import { connectionsOf, receiversOf } from './connections';
 import { deliveriesOf, type Delivery } from './delivered';
 import type { ReceiverDelay } from './endToEndDelay';
-import type { Target } from '../webview/lib/router';
+import type { Target } from './places';
 import { deviceById, publishersOf, realizationsOf, subscribersOf } from './routing';
 import { analogOf, pathsOf } from './shared';
 import { sourceOf } from './sources';

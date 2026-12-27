@@ -8,9 +8,9 @@ import { emptyForm, isNumeric, plainName, readNumber, type Problems, type Signal
 import { addressNormal } from '../../../../core/protocols';
 import { signalById } from '../../../../core/routing';
 import { encodingProtocols } from '../../../../core/eligibility';
-import { benchBus, enterWord, enumRows, SDI_USUAL, ssmUsual, takesWords, type MessagePick, type Place } from '../entry';
+import { benchBus, enterWord, enumRows, SDI_USUAL, ssmUsual, takesWords, type MessagePick } from '../entry';
 import { enterFrame } from '../frameEntry';
-import { takeWaiting } from '../../../../core/descriptions/waiting';
+import { takeWaiting, type Place } from '../../../../core/descriptions/waiting';
 
 /**
  * Many words or frames on one port at once, one row for each signal. What a row leaves open is proposed, and the rows

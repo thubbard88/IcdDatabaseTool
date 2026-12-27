@@ -1,3 +1,4 @@
+import type { Act } from '../core/lasting';
 import type { Answer, Governed, GovernedAct, Question } from '../core/model/governed';
 import type { Project } from '../core/model/types';
 import type { Sent } from '../core/stored/records';
@@ -7,9 +8,6 @@ export interface Kept {
   name?: string;
   kind?: 'folder' | 'postgres';
 }
-
-/** What is stored at once, and is no edit. See lib/lasting.ts. */
-export type Act = 'commit' | 'release' | 'revision';
 
 /** A page of the workbench. */
 export interface PageAddress {

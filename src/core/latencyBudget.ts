@@ -3,11 +3,10 @@ import { estimateBasis } from './busBound';
 import { coefficient, delaySteps, partOf, plain, TERMS, type DelayPart, type PartValue } from './delayModel';
 import type { ReceiverDelay } from './endToEndDelay';
 import { frameAddress } from './frames';
-import type { Target } from '../webview/lib/router';
 import { realizationsOn } from './routing';
 import { methodLabel } from './sampling';
 import { refOf } from './timingSelection';
-import type { ScreenId } from './checks';
+import type { ScreenId, Target } from './places';
 
 /**
  * The delay of one path as a budget: what each term takes of it, and what the

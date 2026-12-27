@@ -1,11 +1,11 @@
 import { FILES } from './files';
 import { PROTECTION } from '../../core/governed';
 import { allTargets } from '../../core/bindings/data';
-import type { ScreenId } from '../../core/checks';
-import { screenLabel } from './screens';
+import type { ScreenId, Target } from '../../core/places';
+import { screenLabel } from '../../core/places';
 import { frameName } from '../../core/frames';
 import { guideAt } from './guided';
-import { navigate, currentRoute, select, type Route, type Target } from './router';
+import { navigate, currentRoute, select, type Route } from './router';
 import { busOf, deviceOf } from '../../core/lookup';
 import { NO_SCOPE } from '../../core/overview';
 import { busByName, deviceById, messageById, signalById } from '../../core/routing';

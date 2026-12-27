@@ -4,7 +4,7 @@ import { SharedDrawing } from '../components/SharedDrawing';
 import { hasOverview } from '../../core/overview';
 import { AROUND, followable, GAPS, LAYERS, linesFor, SHARED } from '../lib/philosophy';
 import { Go } from '../lib/router';
-import { screenLabel } from '../lib/screens';
+import { screenLabel } from '../../core/places';
 import { FIRST_ACTION, STEPS, type Step } from '../lib/steps';
 import { useProject } from '../model/store';
 import './philosophy.css';

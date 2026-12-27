@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ScreenId } from '../../../core/checks';
+import type { ScreenId } from '../../../core/places';
 import { reviewDelete, type Line } from '../../../core/deleteLru';
 import { removeDevice } from '../../../core/instances/installations';
 import type { InstanceView } from '../../lib/instances/view';

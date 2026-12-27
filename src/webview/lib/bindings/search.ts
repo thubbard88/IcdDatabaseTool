@@ -1,7 +1,7 @@
 import type { Project, Signal, SignalBinding, Target } from '../../../core/model/types';
 import { hasWords, wordsOf } from '../../../core/catalogue';
 import { once } from '../../../core/once';
-import type { Target as LinkTarget } from '../router';
+import type { Target as LinkTarget } from '../../../core/places';
 import { lostVariables } from '../../../core/sources';
 import { placeOfName, searchNames, whereOf, type SoftwareName } from '../../../core/softwareNames';
 import { deviceById } from '../../../core/lookup';

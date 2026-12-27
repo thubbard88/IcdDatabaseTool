@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { unedited } from '../../../lib/savedAs';
-import { created, takesWords, type Place } from '../../../lib/descriptions/entry';
+import { created, takesWords } from '../../../lib/descriptions/entry';
+import type { Place } from '../../../../core/descriptions/waiting';
 import { countsFrom, hasBits, kinds, pastedRows, readPaste, type Kind } from '../../../lib/descriptions/table/paste';
 import { enterRows, fill, fromOtherPorts, messageWith, rowsEdit, typeOfCell, type Cells, type Col, type TableRow, type TableSettings } from '../../../lib/descriptions/table/rows';
 import { NEW_SUBSYSTEM } from '../../../../core/editMessage';

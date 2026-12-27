@@ -20,10 +20,12 @@ import { plural } from './routing';
 import { workingRevisionsInUse } from './instances/decisions';
 import { usesInstances } from './instances/shown';
 import { definitionRevision, interfaceRevision } from './instances/values';
-import type { SaveResult } from '../webview/lib/saveFile';
 import { sha256 } from './sha256';
 import { simulationFiles } from './simulation/files';
 import { simulinkFiles, whyNotReady } from './simulink/files';
+
+/** What became of one file that was to be saved. `started`: in a browser the download has only been handed over, and where it went, or whether it was refused, is not known here. */
+export type SaveResult = { outcome: 'saved' | 'cancelled' | 'started' } | { outcome: 'failed'; message: string };
 
 /**
  * The files of a release. All of them are made from the baseline alone, never from the working copy, and carry its label,

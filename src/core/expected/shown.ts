@@ -1,8 +1,7 @@
 import type { Device, Project } from '../model/types';
 import type { InterfaceInput } from '../instances/types';
 import { deviceById } from '../lookup';
-import type { ScreenId } from '../checks';
-import type { Target } from '../../webview/lib/router';
+import type { ScreenId, Target } from '../places';
 import { isMismatch, type WireRow } from './compare';
 import { verdictIn, type PathCompared, type Verdict } from './source';
 

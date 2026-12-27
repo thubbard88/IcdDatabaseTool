@@ -1,3 +1,4 @@
+import type { SaveResult } from '../../core/releaseFiles';
 import { host, onHostMessage } from '../model/host';
 
 /** What is on screen is not known to be what is stored. The buttons wait for that (UntilChecked), and nothing gets past them here. */
@@ -27,9 +28,6 @@ function download(name: string, blob: Blob): void {
   a.click();
   URL.revokeObjectURL(url);
 }
-
-/** In a browser the download has only been handed over: where it went, or whether it was refused, is not known here. */
-export type SaveResult = { outcome: 'saved' | 'cancelled' | 'started' } | { outcome: 'failed'; message: string };
 
 /** In pieces, because one call with every byte as an argument overflows the stack on a large file. */
 export function toBase64(bytes: Uint8Array): string {
