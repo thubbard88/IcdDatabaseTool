@@ -14,7 +14,7 @@ import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
 import { tellsOf, wholeFolder, withoutCopy, type Whole, type WholeOptions } from './wholeFolder';
-import { ConflictError, EMPTY, ReadOnlyError, unknownAccess, type Access, type Changed, type ChangeOptions, type Progress, type ProjectRepository, type Stored as StoredAs, unsure, type Work } from './repository';
+import { ConflictError, EMPTY, ReadOnlyError, unknownAccess, type Access, type Changed, type ChangeOptions, type Progress, type ProjectRepository, type Stored as StoredAs, unsure, type Work, NoRightError } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -276,6 +276,9 @@ const differing = (files: FileSet, target: FileSet): Changes => new Map([...new 
 
 /** What `read` gives. `again` says whether all is still as it was read, where that can be asked in less time than by reading again. */
 interface Found { files: FileSet | undefined; strays: string[]; /** New files that never came to their place. */ unplaced: string[]; again?: () => Promise<boolean> }
+
+/** There is no such file or folder. */
+const missing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes(code(e) ?? '');
 
 export class JsonRepository implements ProjectRepository<StoredProject> {
   /** Revision last loaded or saved here, so that our own writes are not reported as outside changes. */
@@ -891,6 +894,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         const { target, there } = onto(disk);
         const changes = differing(disk ?? {}, target);
         if (disk && !changes.size) return (this.known = current);
+        await this.mayWrite(changes.keys());
         if (!(await this.write(disk ?? {}, changes, held, progress))) { if (tries === MOVED_TRIES) throw new Error(KEEP_CHANGING); continue; }
         this.extras = extrasOf(target, this.layout, undefined, disk && there && { files: disk, extras: there });
         this.known = revisionOf(target);
@@ -985,6 +989,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         const seen = now.revision === base;
         const next = work({ project: now.project, revision: now.revision }, seen);
         const changes = this.toWrite(now, next);
+        if (changes.size) await this.mayWrite(changes.keys());
         if (changes.size && !(await this.write(disk, changes, held, progress))) { if (tries === MOVED_TRIES) throw new Error(KEEP_CHANGING); continue; }
         if (changes.size) await this.clearLeft(unplaced);
         return { now, next, changes, seen };
@@ -1061,11 +1066,14 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   /**
    * Whether the folders that hold the files of the project take new ones. That is all a save needs of them, as it puts
    * whole files in place. Other folders that lie beside them are none of its business.
+   *
+   * Before a save only the folder itself is asked about: in a large project there are 20,000 folders in it. The save then
+   * asks about those that it writes in, before it writes anything (`mayWrite`).
    */
-  async access(): Promise<Access> {
+  async access(how?: 'save'): Promise<Access> {
     if (this.options.readOnly) return { edit: false, why: 'This folder was opened to read only.' };
-    const missing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes(code(e) ?? '');
-    try {
+    if (how === 'save') return this.askFolders(async () => ['']);
+    return this.askFolders(async () => {
       const folders = new Set<string>(['']);
       const add = (name: string) => name.split('/').forEach((_, i, parts) => folders.add(parts.slice(0, i + 1).join('/')));
       /** Those with a folder for each record or group in them. */
@@ -1083,8 +1091,22 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         const inside = await fs.readdir(this.at(folder), { withFileTypes: true }).catch((e) => { if (missing(e)) return []; throw e; });
         for (const x of inside) if (x.isDirectory() && !x.name.startsWith('.')) add(`${folder}/${x.name}`);
       }
+      return [...folders];
+    });
+  }
+
+  /** Throws, with the words of `access`, when one of the folders that these files are written in takes no new files. */
+  private async mayWrite(names: Iterable<string>): Promise<void> {
+    const folders = new Set<string>(['']);
+    for (const name of names) for (let end = name.indexOf('/'); end >= 0; end = name.indexOf('/', end + 1)) folders.add(name.slice(0, end));
+    const access = await this.askFolders(async () => [...folders]);
+    if (!access.edit) throw new NoRightError(`Nothing was written. ${access.why} Your edits are still here.`);
+  }
+
+  private async askFolders(which: () => Promise<string[]>): Promise<Access> {
+    try {
       // One that is not there yet is made by the save that needs it.
-      let left = [...folders];
+      let left = await which();
       if (this.areMany(left)) {
         const many = left;
         left = [];

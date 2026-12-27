@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,7 @@ import type { Project } from '../src/core/model/types';
 import { checked, jsonRepository, postgresRepository } from './present';
 import { hasReal, real, servers, type Server } from './postgresServer';
 import { memoryStorage, type Storage } from './storages';
+import { readFolder } from './folder';
 
 /** What an account may do, as storage finds it out, and what the session makes of the answer. */
 
@@ -210,6 +211,107 @@ folderTest('the rights to a folder', () => {
     await vi.waitFor(() => expect(seen.at(-1)).toEqual({ edit: true }));
     chmodSync(f, 0o555);
     await vi.waitFor(() => expect(seen.at(-1)?.edit).toBe(false));
+  });
+});
+
+/**
+ * Before a save only the folder itself is asked about. What it writes in is asked about before anything is written, with the
+ * words of the question about everything, which is the measure here.
+ */
+folderTest('a save asks about the folders that it writes in', () => {
+  const within = (dir: string, below = ''): string[] => readdirSync(join(dir, below), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.'))
+    .flatMap((e) => { const name = below ? `${below}/${e.name}` : e.name; return [name, ...within(dir, name)]; });
+  const changed = (before: Record<string, string>, after: Record<string, string>) => [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((n) => before[n] !== after[n]);
+  const edit = (p: Project, i: number): Project => {
+    const of = <T,>(xs: T[], change: (x: T) => T) => xs.map((x, k) => (k === i % xs.length ? change(x) : x));
+    switch (i % 4) {
+      case 0: return { ...p, signals: of(p.signals, (x) => ({ ...x, description: `edit ${i}` })) };
+      case 1: return { ...p, devices: of(p.devices, (x) => ({ ...x, supplier: `edit ${i}` })) };
+      case 2: return { ...p, mappings: of(p.mappings, (x) => ({ ...x, requirement: `edit ${i}` })) };
+      default: return { ...p, devices: of(p.devices, (x) => ({ ...x, supplier: `edit ${i}` })), signals: of(p.signals, (x) => ({ ...x, description: `edit ${i}` })) };
+    }
+  };
+
+  it.each(['save', 'change'] as const)('and writes nothing where one of them takes no new file: %s', async (way) => {
+    const f = mkdtempSync(join(tmpdir(), 'icd-ro-'));
+    const open: string[] = [];
+    tidy.push(() => { for (const d of open) chmodSync(d, 0o755); rmSync(f, { recursive: true, force: true }); });
+    const repository = jsonRepository(f);
+    let revision = await repository.save(project, EMPTY);
+    let now = (await repository.load())!.project;
+    let s = way === 'save' ? 3 : 4;
+    const roll = (n: number) => { s = (s * 48271) % 2147483647; return s % n; };
+    const save = async (next: Project) => (way === 'save' ? repository.save(next, revision) : (await repository.change!(() => next, { base: revision, known: now })).stored.revision);
+    let [refused, stored] = [0, 0];
+    for (let i = 0; i < 120; i++) {
+      const next = edit(now, i);
+      const folders = ['', ...within(f)];
+      // Half the time one of those that edits go into most.
+      const shut = roll(2) ? folders[roll(folders.length)] : ['devices', 'software'][roll(2)];
+      // What would be written, found out on a copy of the project that may be written.
+      const before = readFolder(f);
+      chmodSync(join(f, shut), 0o555);
+      open.push(join(f, shut));
+      const access = await repository.access!();
+      expect(access.edit).toBe(false);
+      let failed: string | undefined;
+      try { revision = await save(next); } catch (e) { failed = (e as Error).message; }
+      chmodSync(join(f, shut), 0o755);
+      const written = changed(before, readFolder(f));
+      // The top is where the lock and the journal go. A folder that a written file is in, or under, is one that it writes in.
+      const inShut = (name: string) => shut === '' || name.startsWith(`${shut}/`);
+      if (failed !== undefined) {
+        refused += 1;
+        expect(written).toEqual([]);
+        if (shut !== '') expect(failed).toBe(`Nothing was written. ${(access as { why: string }).why} Your edits are still here.`);
+        revision = await save(next);
+        expect(changed(before, readFolder(f)).some(inShut), `${shut} was refused`).toBe(true);
+      } else {
+        stored += 1;
+        expect(written.length).toBeGreaterThan(0);
+        expect(written.filter(inShut), `written in ${shut}`).toEqual([]);
+      }
+      now = (await repository.load())!.project;
+      expect(existsSync(join(f, '.icd-journal.json'))).toBe(false);
+    }
+    expect(refused).toBeGreaterThan(5);
+    expect(stored).toBeGreaterThan(5);
+  }, 60_000);
+
+  it('and a session says what it said before, and tells the page that it may only read', async () => {
+    const f = mkdtempSync(join(tmpdir(), 'icd-ro-'));
+    const open: string[] = [];
+    tidy.push(() => { for (const d of open) chmodSync(d, 0o755); rmSync(f, { recursive: true, force: true }); });
+    const first = jsonRepository(f);
+    await first.save(project, EMPTY);
+    const posts: ToWebview[] = [];
+    const h = new SessionHost(() => ({ ...checked(jsonRepository(f)), watch: undefined }), { post: (m) => posts.push(m), ask: async () => undefined, error: (m) => { throw new Error(m); }, show: () => {}, reopen: () => {} },
+      { known: 'me', need: async () => 'me' });
+    tidy.push(() => h.closed());
+    await h.start({ kind: 'folder', path: f });
+    const last = <T extends ToWebview['type']>(type: T) => posts.filter((m): m is Extract<ToWebview, { type: T }> => m.type === type).pop()!;
+    const { session } = last('project');
+    let { revision } = last('project');
+    const opened = (await first.load())!.project;
+    let version = 0;
+    const save = () => h.receive({ type: 'save', session, version: ++version, base: revision, project: edit(opened, version % 2 ? 1 : 5) });
+    // The folder itself, and one that the save writes in.
+    for (const shut of [f, join(f, 'devices')]) {
+      chmodSync(shut, 0o555);
+      open.push(shut);
+      const why = ((await first.access!()) as { why: string }).why;
+      await save();
+      expect(last('saveFailed').message).toBe(`Nothing was written. ${why} Your edits are still here.`);
+      expect(last('access').readOnly).toBe(why);
+      // Read only now, so all of it is asked, also where only a folder in it is shut.
+      posts.length = 0;
+      await save();
+      expect(last('saveFailed').message).toBe(`Nothing was written. ${why} Your edits are still here.`);
+      chmodSync(shut, 0o755);
+      await save();
+      expect(last('access').readOnly).toBeUndefined();
+      revision = last('saved').revision;
+    }
   });
 });
 

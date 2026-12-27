@@ -57,11 +57,56 @@ function named(collection: string, value: unknown, path: string): string {
   return place(names);
 }
 
+/**
+ * Records, and lists of them, that were found to have the shape and no odd number. A record is never changed in place, which
+ * `contentSum` relies on as well, so one that was found good stays good. All that is new is looked at: what was read from
+ * storage, also after a change by hand or by an older program, and what an edit made anew. Another version of the program is
+ * another process, which knows of none. So a save looks only at what was touched.
+ */
+type Shapes = typeof shapeProblems;
+const found = new WeakMap<Shapes, Map<string, WeakSet<object>>>();
+
+/**
+ * False when `storeProblems` or a shape check would have something to say about this part of a project, and so whoever gets
+ * false asks them for what that is. A check of a list looks at each record by itself.
+ */
+export function isSound(collection: string, value: unknown, shapes: Shapes): boolean {
+  if (value === undefined) return true;
+  if (typeof value !== 'object' || value === null) return !hasOddNumber(value) && !shapes(collection, value).length;
+  let by = found.get(shapes);
+  if (!by) found.set(shapes, by = new Map());
+  let good = by.get(collection);
+  if (!good) by.set(collection, good = new WeakSet());
+  if (good.has(value)) return true;
+  if (!Array.isArray(value)) {
+    if (hasOddNumber(value) || shapes(collection, value).length) return false;
+  } else {
+    // Whether a list is wanted here at all.
+    if (shapes(collection, []).length) return false;
+    for (const x of value as unknown[]) {
+      const known = typeof x === 'object' && x !== null;
+      if (known && good.has(x)) continue;
+      if (hasOddNumber(x) || shapes(collection, [x]).length) return false;
+      if (known) good.add(x);
+    }
+  }
+  good.add(value);
+  return true;
+}
+
+const shapesFor = (project: Project | StoredProject): Shapes => ('definitions' in project ? instanceShapeProblems : shapeProblems);
+
 /** Everything that makes a project impossible to store, in words that name the record. */
 export function storeProblems(project: Project | StoredProject): string[] {
+  const shapes = shapesFor(project);
+  return Object.entries(project).every(([collection, value]) => isSound(collection, value, shapes)) ? [] : allStoreProblems(project);
+}
+
+/** The same with every record looked at. */
+export function allStoreProblems(project: Project | StoredProject): string[] {
   const numbers = numberProblems(project);
   if (numbers.length) return numbers;
-  const shapes = 'definitions' in project ? instanceShapeProblems : shapeProblems;
+  const shapes = shapesFor(project);
   return Object.entries(project).flatMap(([collection, value]) =>
     value === undefined ? [] : shapes(collection, value).map((x) => `${named(collection, value, x.path)}: expected ${x.expected}, found ${x.actual}.`));
 }
