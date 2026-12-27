@@ -1,4 +1,4 @@
-import { REFUSED } from './common';
+import { REFUSED, type Verb } from './common';
 
 /**
  * What is written down, and does it stay? The events and the refusals, the sums over them, the rule that nobody changes a record, and
@@ -107,9 +107,9 @@ begin
 end $$;`;
 
 /** Works out every sum again. */
-export const VERIFY = String.raw`-- What does not fit together. "known" is a number and a sum from an export that was kept elsewhere: without one, somebody
+export const VERIFY = (verb: Verb, more = '') => String.raw`-- What does not fit together. "known" is a number and a sum from an export that was kept elsewhere: without one, somebody
 -- who may change everything can work all sums out again.
-create function icd_governed.verify(p bigint, known_number bigint default null, known_sum text default null) returns setof text
+${verb} function icd_governed.verify(p bigint, known_number bigint default null, known_sum text default null) returns setof text
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   with mine as (select * from icd_governed.events where project_id = p and icd_governed.may(p, 'read')),
   said as (select distinct on (data ->> 'about') data ->> 'about' as record, data -> 'after' as after from mine where action = 'decide' order by data ->> 'about', number desc),
@@ -141,7 +141,7 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   union all select 'The release the project says it is based on is not the last one.' from (select data ->> 'label' as label from mine where action = 'release' order by number desc limit 1) r
     where not exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = 'baseline' and x.value #>> '{}' = r.label)
   union all select 'The rules are not the ones that were last set.' from icd_governed.projects s where s.project_id = p and exists (select from mine)
-    and (to_json(s.required)::text || s.self_approval) is distinct from (select (data -> 'required')::text || (data ->> 'selfApproval') from mine where action in ('policy', 'governed') order by number desc limit 1)
+    and (to_json(s.required)::text || s.self_approval) is distinct from (select (data -> 'required')::text || (data ->> 'selfApproval') from mine where action in ('policy', 'governed') order by number desc limit 1)${more}
 $$;`;
 
 /** Keeps a record from being changed or removed, also by the owner of the tables. */

@@ -24,16 +24,16 @@ create table icd_governed.projects (
 );`;
 
 /** The lock on a project, which every act begins with. */
-export const TAKE = String.raw`-- What the functions below share. Nobody but they may use these ---------------------------------
+export const TAKE = (verb: Verb) => String.raw`-- What the functions below share. Nobody but they may use these ---------------------------------
 
 -- Locks the project. Every action changes this row, so one that began before another ended is turned away and starts over.
 -- The row of the workbench comes first, as a save has it already when it gets here.
-create function icd_governed.take(p bigint) returns icd_governed.projects language sql set search_path = pg_catalog, pg_temp as $$
+${verb} function icd_governed.take(p bigint) returns icd_governed.projects language sql set search_path = pg_catalog, pg_temp as $$
   select from icd_workbench.projects where id = p for share;
   update icd_governed.projects set events = events + 1 where project_id = p returning *
 $$;
 -- Only for an account with a right in the project: nobody else holds it up, or adds to its events.
-create function icd_governed.enter(p bigint) returns icd_governed.projects language plpgsql set search_path = pg_catalog, pg_temp as $$
+${verb} function icd_governed.enter(p bigint) returns icd_governed.projects language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   s icd_governed.projects;
 begin
@@ -144,12 +144,29 @@ begin
 end $$;`;
 
 /** The end of what govern() says of a manager who cannot be one, with the value for each `%` in it, and what it looks at first. */
-const GOVERN_SAYS_1 = { first: '', above: `.', manager`, last: '' };
+const GOVERN_SAYS_1 = { is: '', first: '', above: `.', manager`, rules: '', kept: '', event: ['', ''], last: '' };
 /** From form 3 on it says by what the account is above the rules. New projects get higher numbers, and shut() closes up to the highest of a governed one. */
 export const GOVERN_SAYS_3 = {
+  ...GOVERN_SAYS_1,
   first: `  if p > coalesce(pg_sequence_last_value(pg_get_serial_sequence('icd_workbench.projects', 'id')::regclass), 0) then raise exception 'The number of this project does not come from the server. Make a copy with "ICD Workbench: Copy Project", and govern that one. Nothing was changed.'; end if;\n`,
   above: `%.', manager, coalesce(': ' || icd_governed.above_by(a.oid), '')`,
   last: `  insert into icd_governed.tally (project_id) values (p);\n  update icd_governed.tally set held = icd_governed.tallied(p) where project_id = p;\n`,
+};
+
+/** From form 4 on a project can have a release policy already. It holds from the first event on, or the project is not taken. */
+export const GOVERN_SAYS_4 = {
+  ...GOVERN_SAYS_3,
+  is: '  rules json;\n',
+  rules: `  select value into rules from icd_workbench.project_parts where project_id = p and name = 'releasePolicy';
+  if json_typeof(rules) = 'null' then rules := null; end if;
+  if rules is not null then
+    bad := coalesce(icd_governed.policy_error(rules), icd_governed.policy_refused(rules));
+    if bad is not null then raise exception '% Change the release policy of the project first. Nothing was changed.', bad; end if;
+    rules := icd_governed.policy_record(rules, 1);
+  end if;
+`,
+  kept: `  if rules is null then delete from icd_workbench.project_parts where project_id = p and name = 'releasePolicy'; else perform icd_governed.hold_policy(p, rules); end if;\n`,
+  event: ['icd_governed.joined(', `, case when rules is not null then json_build_object('releasePolicy', rules) end)`],
 };
 
 /** For the administrator alone: moves a project over. */
@@ -159,7 +176,7 @@ declare
   content json;
   a pg_catalog.pg_roles;
   bad text;
-begin
+${says.is}begin
   -- With an older view of the data than the lock gives, somebody's last change would be missing in what is sealed.
   if current_setting('transaction_isolation') <> 'read committed' then raise exception 'Run this in a transaction with the isolation level "read committed".'; end if;
   perform from icd_workbench.projects where id = p for update;
@@ -176,37 +193,37 @@ ${says.first}  select value into content from icd_workbench.project_parts where 
   if not icd_governed.are_roles(roles) or allow_self is null or icd_governed.blank(reason) then raise exception 'Name at least one approval, say whether people may approve their own work, and give a reason.'; end if;
   select * into a from pg_catalog.pg_roles r where r.rolname = manager;
   if a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid) then raise exception 'The account % cannot be the project manager: it does not exist, cannot sign in, or is above the rules${says.above}; end if;
-  -- The parts that say where the records are. One that is not there yet would leave the records unread.
+${says.rules}  -- The parts that say where the records are. One that is not there yet would leave the records unread.
   insert into icd_workbench.project_parts (project_id, name, kind) select p, x, 'list' from unnest('{history,baselines,dispositions,approvalRecords}'::text[]) x on conflict (project_id, name) do nothing;
   if exists (select from icd_workbench.project_parts where project_id = p and name in ('history', 'baselines', 'dispositions', 'approvalRecords') and kind <> 'list') then raise exception 'The records of this project are not stored as lists. It cannot be governed.'; end if;
   -- Before it is governed: from then on these are closed, to an administrator as well.
   perform icd_governed.put_part(p, 'approvals', to_json(roles));
   perform icd_governed.put_part(p, 'missingApprovals', '"block"');
-  -- A version of the workbench that does not know governed projects leaves one with this number alone.
+${says.kept}  -- A version of the workbench that does not know governed projects leaves one with this number alone.
   update icd_workbench.projects set format = format + 1000 where id = p;
   insert into icd_governed.projects (project_id, events, revision, checksum, required, self_approval)
     values (p, 1, coalesce((select data ->> 'rev' from icd_workbench.history where project_id = p order by position limit 1), 'r0'), icd_governed.checksum(content), roles, allow_self);
   insert into icd_governed.rights values (p, manager, a.oid, 'manage', '');
-  perform icd_governed.record(p, 'governed', (select row_to_json(x) from (select reason, manager, 1 as commit, 1 as policy, roles as required, allow_self as "selfApproval",
+  perform icd_governed.record(p, 'governed', ${says.event[0]}(select row_to_json(x) from (select reason, manager, 1 as commit, 1 as policy, roles as required, allow_self as "selfApproval",
     (select checksum from icd_governed.projects where project_id = p) as after, false as verified,
     (select coalesce(json_agg(json_build_object('in', o.t, 'record', o.record, 'copy', o.copy, 'seal', icd_governed.sum_of(o.data::text)) order by o.t, o.record, o.copy), '[]') from (
       select 'history' as t, record, copy, data from icd_workbench.history where project_id = p
       union all select 'baselines', record, copy, data from icd_workbench.baselines where project_id = p
       union all select 'approval_records', record, copy, data from icd_workbench.approval_records where project_id = p
-      union all select 'dispositions', record, copy, data from icd_workbench.dispositions where project_id = p) o) as earlier) x));
+      union all select 'dispositions', record, copy, data from icd_workbench.dispositions where project_id = p) o) as earlier) x)${says.event[1]});
 ${says.last}end $$;`;
 
 /** What stands before govern() in form 1. */
 export const GOVERN_IS = String.raw`-- For the administrator: moves a project over. What was recorded before is sealed as it is, and marked as not verified.`;
 
 /** How a project stands for the account that asks. */
-export const STANDING = String.raw`-- For the workbench: how a governed project stands for the account that asks. Null for another project, and for one it may not read.
-create function icd_governed.standing(project_name text) returns json
+export const STANDING = (verb: Verb, more = '') => String.raw`-- For the workbench: how a governed project stands for the account that asks. Null for another project, and for one it may not read.
+${verb} function icd_governed.standing(project_name text) returns json
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select json_build_object('format', (select format from icd_governed.meta), 'project', s.project_id, 'events', s.events, 'commit', s.commit_no, 'policy', s.policy_no, 'decisions', s.decisions_no,
     'mayEdit', icd_governed.may(s.project_id, 'edit'), 'account', session_user, 'required', s.required, 'selfApproval', s.self_approval,
     'rights', (select coalesce(json_agg(json_build_object('right', r.what, 'role', r.role) order by r.what, r.role), '[]') from icd_governed.rights r where r.project_id = s.project_id and r.login = session_user and icd_governed.may(s.project_id, r.what, r.role)),
-    'releases', (select count(*) from icd_governed.events e where e.project_id = s.project_id and e.action = 'release'),
+${more}    'releases', (select count(*) from icd_governed.events e where e.project_id = s.project_id and e.action = 'release'),
     -- Those from before the project was governed. They never count.
     'earlier', (select coalesce(json_agg(a.data order by a.position, a.record, a.copy), '[]') from icd_workbench.approval_records a where a.project_id = s.project_id),
     'approvals', (select coalesce(json_agg(json_build_object('event', e.number, 'role', e.data ->> 'role', 'name', e.login, 'date', e.at, 'revision', e.data ->> 'revision', 'checksum', e.data ->> 'checksum',
