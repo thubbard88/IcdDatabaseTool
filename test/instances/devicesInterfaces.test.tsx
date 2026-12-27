@@ -379,7 +379,7 @@ describe('interfaces', () => {
     press('Add a description');
     press('Start with what it sends and needs');
     press('Make description');
-    expect(screen.getByRole('alert').textContent).toMatch(/name.*hardware/s);
+    expect(screen.getByRole('alert').textContent).toMatch(/name.*LRU types/s);
     const form = screen.getByRole('form', { name: 'New description' });
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'ADC, small' } });
     tick('ADC-500', form);
