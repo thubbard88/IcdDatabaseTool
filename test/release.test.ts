@@ -136,8 +136,8 @@ describe.skipIf(process.platform === 'win32')('the files of a release', () => {
 });
 
 it('docs/install.md tells which data formats this version writes and opens', () => {
-  const newest = /^\| \S+ and later \| (\d+), or (\d+) [^|]*\| 1 to (\d+) \|/m.exec(readFileSync(join(__dirname, '../docs/install.md'), 'utf8'));
-  expect(newest?.slice(1)).toEqual([String(LAYOUT.before!.format), String(FORMAT), String(FORMAT)]);
+  const newest = /^\| \S+ and later \| (\d+), or (\d+) [^|]*, or (\d+) [^|]*\| 1 to (\d+) \|/m.exec(readFileSync(join(__dirname, '../docs/install.md'), 'utf8'));
+  expect(newest?.slice(1)).toEqual([String(LAYOUT.before!.before!.format), String(LAYOUT.before!.format), String(FORMAT), String(FORMAT)]);
 });
 
 it('every action in the workflows is pinned to a commit, and only the release job may write', () => {
