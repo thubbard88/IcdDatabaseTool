@@ -16,7 +16,7 @@ const editChannel = (p: Project, id: string, change: (c: AnalogChannel) => Analo
 const hardware = (p: Project) => p.records!.interfaces[0].revisions[0].hardware!;
 const refused = (f: () => unknown) => { try { f(); } catch (e) { expect(e).toBeInstanceOf(EditRefused); return (e as Error).message; } return expect.unreachable('It was not refused.'); };
 /** It can be saved, and what is stored of it reads the same. */
-const holds = (p: Project) => { const d = designOfStored(kept(p)); expect(JSON.stringify(d.connectors)).not.toContain('dsub-9'); return d; };
+const holds = (p: Project) => { const d = designOfStored(kept(p)); expect(JSON.stringify(d.connectors)).not.toContain('DE-9'); return d; };
 const offset = { value: 9, unit: 'LSB', basis: 'measured' } as const;
 
 describe('a shared value', () => {
@@ -56,7 +56,7 @@ describe('a shared value', () => {
   it('is not set here without a reason, or where the description does not allow it', () => {
     expect(refused(() => setOffset({ for: 'here', reason: ' ' }))).toContain('Say why.');
     expect(refused(() => editChannel(p, a, (c) => ({ ...c, source: { ...c.source, range: { low: 0, high: 1 } } }), HERE))).toContain('does not allow an LRU to have its own value of "Range at the pins"');
-    expect(refused(() => editHardwareUse(p, `connectors/ADC-L|J1`, (u) => ({ ...u, own: [{ field: 'type', value: 'dsub-15', reason: 'x' }] })))).toContain('does not allow');
+    expect(refused(() => editHardwareUse(p, `connectors/ADC-L|J1`, (u) => ({ ...u, own: [{ field: 'type', value: 'DA-15', reason: 'x' }] })))).toContain('does not allow');
   });
 
   it('is not changed for all once the description is released', () => {
@@ -137,7 +137,7 @@ describe('what an LRU says itself', () => {
     expect(channels(q)[1].source.pins!.connector).toBe('J1');
     holds(q);
     const again = setConnectors(q, [...q.connectors, { dev: 'ADC-C', ref: 'J7', use: { of: J1 }, pins: {} } as never]);
-    expect(again.connectors.at(-1)).toMatchObject({ type: 'dsub-9', pins: { 1: ['CAN_H', 'CAN-B', 'Both', '', ''] } });
+    expect(again.connectors.at(-1)).toMatchObject({ type: 'DE-9', pins: { 1: ['CAN_H', 'CAN-B', 'Both', '', ''] } });
     expect(channels(again)[1].source.pins!.connector).toBe('J7');
     holds(again);
   });

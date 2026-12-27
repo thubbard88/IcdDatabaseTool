@@ -25,6 +25,7 @@ import { SCHEMA } from '../src/storage/postgresTables';
 import { EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import { readFolder, writeFolder } from './folder';
+import { sharedProject } from './instances/hardwareFixture';
 import { servers, type Server } from './postgresServer';
 import { checked, fromFiles, jsonRepository, postgresRepository, toFiles } from './present';
 
@@ -53,7 +54,7 @@ const alter = (name: string, by: (v: any) => void) => { const v = JSON.parse(rea
 
 describe('the table of names', () => {
   /** One project for each name that holds it. A new name needs one here. */
-  const HOLDS: Record<string, Project> = { 'release-policy': both };
+  const HOLDS: Record<string, Project> = { 'release-policy': both, 'shared-hardware': sharedProject().p };
   it('has a project here for every name, and finds nothing in one without', () => {
     expect(Object.keys(HOLDS).sort()).toEqual([...KNOWN_NEEDS].sort());
     expect(needsOf(stored(base))).toEqual([]);
@@ -157,11 +158,11 @@ describe('a folder', () => {
     await save(both);
     const st = (await repo().load())!;
     const journal = JSON.stringify({ direction: 'forward', files: { 'signals.json': { before: readFolder(dir)['signals.json'], after: '[]' } } });
-    alter('project.json', (v) => { v.needs = ['release-policy', 'shared-hardware']; });
+    alter('project.json', (v) => { v.needs = ['release-policy', 'not-known-yet']; });
     for (const left of [false, true]) {
       if (left) writeFileSync(join(dir, JOURNAL), journal);
       const before = readFolder(dir);
-      const text = /This project holds shared-hardware, made by a newer version of ICD Workbench/;
+      const text = /This project holds not-known-yet, made by a newer version of ICD Workbench/;
       await expect(repo().load()).rejects.toThrow(text);
       await expect(repo().save({ ...st.project, nextRelease: '9' }, st.revision)).rejects.toThrow(text);
       await expect(jsonRepository(dir).change!(({ project: p }) => p, { base: st.revision, known: st.project })).rejects.toThrow(text);
@@ -400,6 +401,14 @@ describe.skipIf(!OLDER.length).each(OLDER)('%s', (_what, at) => {
       await expect(new old.json(dir).save(seen.project, seen.revision)).rejects.toThrow(/format 7.*newer version/);
       expect(readFolder(dir)).toEqual(files);
     }
+  });
+
+  it('refuses a folder with hardware that several LRUs share, and leaves it alone', async () => {
+    await save(sharedProject().p);
+    const files = readFolder(dir);
+    expect(head()).toEqual([7, ['shared-hardware']]);
+    await expect(new old.json(dir).load()).rejects.toThrow(/format 7.*newer version/);
+    expect(readFolder(dir)).toEqual(files);
   });
 
   it('refuses a project in a database with one, and opens the others', async () => {

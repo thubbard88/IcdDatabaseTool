@@ -10,7 +10,7 @@ import { projectOf } from './project';
  * and an analog output for the altitude. FCC-1 receives them, and has a description of its own with a discrete input.
  */
 
-const I = 'ICD-IFC-5003';
+const I = threeAdcs({ released: false }).d.interfaces[0].id;
 export const J1 = `${I}-H1`;
 export const VALID = `${I}-H2`;
 export const OUT = `${I}-H3`;
@@ -23,7 +23,7 @@ export function hardware(signalId: string): HardwareContent {
   const whole = { ...end, pins: { connector: J1, high: '3', low: '4' } };
   return {
     connectors: [{
-      id: J1, name: 'Main connector', configurable: ['pins.5.name'], ref: 'J1', type: 'dsub-9', gender: 'pin',
+      id: J1, name: 'Main connector', configurable: ['pins.5.name'], ref: 'J1', type: 'DE-9', gender: 'pin',
       pins: { 1: { name: 'CAN_H', port: 'CAN1', direction: 'Both' }, 2: { name: 'CAN_L', port: 'CAN1', direction: 'Both' }, 3: { name: 'ALT_P', port: 'AN1', direction: 'Out' }, 4: { name: 'ALT_N', port: 'AN1', direction: 'Out' }, 5: { name: '28V', use: 'Power', direction: 'In' } },
     }],
     discretes: [{
@@ -76,7 +76,7 @@ export function sharedHardware({ released = false } = {}): Shared {
     discretes.push(`ICD-DSC-070${i}`);
     d.discreteLinks.push({
       bus: wire, from: adc, to: fcc, source: [], receiver: i === 0 ? [] : [['Reads ground below', '2 V']], sourceUse: { of: VALID, mode: VALID_MODE }, ...(i === 0 ? { receiverUse: { of: INPUT, mode: `${INPUT}-M1` } } : {}),
-      discretes: [{ id: discretes[i], name: `[ADC ${i} VALID]`, type: 'Open / ground', pins: '6', trueLabel: 'Valid', falseLabel: 'Not valid', fromWire: VALID_WIRE, ...(i === 0 ? { toWire: `${INPUT}-W1` } : {}) }],
+      discretes: [{ id: discretes[i], name: `[ADC ${i} VALID]`, type: 'Open / ground', pins: 'J1-6', trueLabel: 'Valid', falseLabel: 'Not valid', fromWire: VALID_WIRE, ...(i === 0 ? { toWire: `${INPUT}-W1` } : {}) }],
     });
     const message = `ICD-MSG-071${i}`;
     const { scaling: _s, quantity: _q, source: _o, ...rest } = channelA() as AnalogChannel;

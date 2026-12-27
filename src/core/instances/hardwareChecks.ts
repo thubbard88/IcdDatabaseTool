@@ -107,7 +107,9 @@ export function hardwareFindings(d: InstanceDesign): HardwareFinding[] {
         const ref = unit.ref(contact.connector);
         const c = connectors.get(`${device}|${ref}`);
         const pin = c && connectorRead(h, c).pins[contact.pin];
-        const said = x.pins.includes(`${ref}-${contact.pin}`);
+        // Both as words of it, whatever stands between: J1-6, J1 pin 6.
+        const words = x.pins.split(/[^A-Za-z0-9]+/);
+        const said = [ref, contact.pin].every((w) => w.split(/[^A-Za-z0-9]+/).every((y) => words.includes(y)));
         if ((x.pins.trim() && !said) || (pin?.[1] && pin[1] !== l.bus)) say('hardware', 'Warning', x.id, `${x.id}/${idOf(device)}/contact`, `${x.name} is on contact ${contact.pin} of ${ref} by the description of ${nameOf(device)}, ${pin?.[1] && pin[1] !== l.bus ? 'and that contact is for something else' : `and its pins say "${x.pins}"`}.`, device);
       }
     }

@@ -33,7 +33,7 @@ describe('the whole values of a use', () => {
     expect(c.quantity).toBe('voltage');
     expect(c.scaling).toEqual({ engLow: 0, engHigh: 50000, elecLow: 0, elecHigh: 10 });
     expect(c.source).toMatchObject({ device: s.adcs[1], port: 'ALT', description: 'Altitude', kind: 'direct', range: { low: 0.5, high: 4.5 }, pins: { connector: 'P7', high: '3', low: '4' } });
-    expect(read.connectors[1]).toMatchObject({ type: 'dsub-9', gender: 'pin', pins: { 1: ['CAN_H', s.buses[1], 'Both', 'W11', 'To the bus'], 3: ['ALT_P', 'ICD-BUS-0212', 'Out', '', ''], 5: ['28V', 'Power', 'In', '', ''], 9: ['SPARE', '', '', '', ''] } });
+    expect(read.connectors[1]).toMatchObject({ type: 'DE-9', gender: 'pin', pins: { 1: ['CAN_H', s.buses[1], 'Both', 'W11', 'To the bus'], 3: ['ALT_P', 'ICD-BUS-0212', 'Out', '', ''], 5: ['28V', 'Power', 'In', '', ''], 9: ['SPARE', '', '', '', ''] } });
     const [first, second] = read.discreteLinks;
     expect(first.source).toEqual([['Output', 'Switch to ground'], ['Maximum current', '100 mA']]);
     expect(first.receiver).toEqual([['Reads ground below', '1.5 V'], ['Reads open above', '4 V']]);
