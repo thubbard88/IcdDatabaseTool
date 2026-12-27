@@ -54,6 +54,8 @@ export function keyOf(list: string, el: unknown): string | undefined {
     case 'fields': return text('tag');
     // The receiver ends of an analog channel.
     case 'receivers': return text('device');
+    // The LRUs of which a need for sources says that they make the value themselves.
+    case 'own': return text('device');
     // The names of a list are read from one file, and are one value.
     case 'symbols': return undefined;
     default: return text('id') ?? text('name');
@@ -156,7 +158,7 @@ export function same(a: unknown, b: unknown): boolean {
  */
 const RECORDS = new Set([
   'signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'buses', 'mappings', 'discreteLinks', 'connectors',
-  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'targets', 'signalBindings', 'configurations', 'symbolLists',
+  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'sourceNeeds', 'targets', 'signalBindings', 'configurations', 'symbolLists',
 ]);
 const isRecords = (path: string[]) => RECORDS.has(path.at(-1) ?? '') && (path.length === 1 || (path.length === 2 && path[0] === 'committed'));
 

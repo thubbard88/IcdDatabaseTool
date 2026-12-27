@@ -71,7 +71,7 @@ export interface ChangedRow {
 const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'LRU', buses: 'Bus', realizations: 'Message on a bus', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type', requirementIds: 'Requirement IDs',
-  definitions: 'Message definition', interfaces: 'LRU description', subscriptions: 'Receiver', unplaced: 'Roles without a message',
+  definitions: 'Message definition', interfaces: 'LRU description', subscriptions: 'Receiver', sourceNeeds: 'Sources needed', unplaced: 'Roles without a message',
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyProject } from '../src/core/model/empty';
 import type { Bus, Device, Project, Realization, Role } from '../src/core/model/types';
-import { lossKey, sourceLoss, type Loss, type NeedResult, type SourceNeed } from '../src/core/sourceLoss';
+import { lossKey, sourceLoss, type Loss, type NeedResult, type AskedNeed } from '../src/core/sourceLoss';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { sampleProject } from '../src/webview/model/sample';
 import { big } from './manySignals';
@@ -27,8 +27,8 @@ function project(sent: Sent[]): Project {
     roles: Object.fromEntries(sent.map((s, i) => [`M${i + 1}`, Object.fromEntries([...[s.from].flat().map((d) => [d, 'P' as Role]), ...s.to.map((d) => [d, 'S' as Role])])])),
   } as Project;
 }
-const need = (receiver: string, more: Partial<SourceNeed> = {}): SourceNeed => ({ signalId: 'SIG', receiver, nominal: 3, minimum: 2, ...more });
-const judge = (p: Project, n: SourceNeed): NeedResult => sourceLoss(p, [n])[0];
+const need = (receiver: string, more: Partial<AskedNeed> = {}): AskedNeed => ({ signalId: 'SIG', receiver, nominal: 3, minimum: 2, ...more });
+const judge = (p: Project, n: AskedNeed): NeedResult => sourceLoss(p, [n])[0];
 const at = (r: NeedResult, key: string) => r.losses.find((x) => lossKey(x.loss) === key);
 const FCCS = ['FCC-1', 'FCC-2'];
 const ADCS = ['ADC-1', 'ADC-2', 'ADC-3'];
@@ -91,7 +91,7 @@ describe('what a need can ask', () => {
   });
   it('does not judge a need that cannot be read', () => {
     const p = adcs(['A', 'B', 'C']);
-    const problems = (n: SourceNeed) => { const r = judge(p, n); expect(r).toMatchObject({ state: 'unknown', losses: [] }); return r.problems; };
+    const problems = (n: AskedNeed) => { const r = judge(p, n); expect(r).toMatchObject({ state: 'unknown', losses: [] }); return r.problems; };
     expect(problems(need('FCC-9'))).toEqual(['receiver']);
     expect(problems(need('FCC-1', { signalId: 'GONE' }))).toEqual(['signal']);
     for (const counts of [{ minimum: 4 }, { minimum: 0 }, { nominal: 2.5 }, { nominal: NaN }]) expect(problems(need('FCC-1', counts))).toEqual(['counts']);
@@ -199,7 +199,7 @@ describe('a large project', () => {
   it('judges 200 receivers of 10,000 signals against every loss in under a second', () => {
     const p = big();
     // Three more messages for each of 200 signals, so that each has several sources to lose.
-    const needs = Array.from({ length: 200 }, (_, i): SourceNeed => {
+    const needs = Array.from({ length: 200 }, (_, i): AskedNeed => {
       const message = p.messages[i * 5];
       const receiver = Object.entries(p.roles[message.id]).find(([, role]) => role === 'S')![0];
       return { signalId: message.signalIds[0], receiver, nominal: 3, minimum: 2 };

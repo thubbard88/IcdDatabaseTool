@@ -161,6 +161,10 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     diagram: { label: 'Place on the diagram', parts: { ...place, w: 'Width', kind: { label: 'Drawn as', choices: { bar: 'A bar', link: 'A line between two LRUs', stub: 'A short bar' } }, route: { label: 'Line', choices: { over: 'Over the LRUs', straight: 'Straight' } } } },
   },
   mappings: { device: 'LRU', signalId: 'Signal', discreteId: 'Discrete', variable: 'Software variable', type: 'Software type', unit: 'Software unit', requirement: 'Software requirement', simulation: 'Simulation signal', subscriptionId: 'Source', frameId: 'Path', port: 'Port', unassigned: 'Not assigned to a path', aside: KEPT },
+  sourceNeeds: {
+    id: 'ID', signalId: 'Signal', receiver: 'LRU', nominal: 'Independent sources', minimum: 'Left after any one loss', separateBuses: 'Each by a bus of its own',
+    losses: { label: 'Losses looked at', choices: { lru: 'LRU', bus: 'Bus', connection: 'Connection' } }, own: { label: 'LRUs that make the value themselves', one: 'LRU', parts: { device: 'LRU', reason: 'Reason' } },
+  },
   unplaced: { messageId: 'Message', device: 'LRU', role: 'Role' },
   discreteLinks: {
     bus: 'Link', from: 'From', to: 'To', source: 'Source output', receiver: 'Receiver input',
