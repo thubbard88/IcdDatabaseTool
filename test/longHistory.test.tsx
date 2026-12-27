@@ -22,6 +22,7 @@ import * as shared from '../src/core/shared';
 import { browserSum } from '../src/webview/lib/browserSum';
 import { useAnalysis } from '../src/webview/model/analysis';
 import { sampleProject } from '../src/webview/model/sample';
+import type { ProjectRepository } from '../src/storage/repository';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { writeFolder } from './folder';
@@ -123,6 +124,37 @@ describe('changed by hand in the files:', () => {
     open(pictures);
     await wait(() => { expect(store.source.folder).toBe(dir); expect(store.source.unchecked).toBeFalsy(); expect(seen.at(-1)!.state).toBe('current'); expect(found(seen.at(-1)!)).toEqual(texts); });
     await wait(() => expect(errors.join()).toContain(texts.join(' ')));
+  }, 60_000);
+});
+
+describe('while a save is under way', () => {
+  it('the host does not go on with the history, as others wait for the lock meanwhile, and finds the same after it', async () => {
+    BY_HAND['a value in an old commit']();
+    const texts = historyProblems(await read()).map((x) => x.text);
+    const told: string[] = [];
+    let opened: Project | undefined;
+    let [waits, later]: (boolean | undefined)[] = [];
+    let saved: (() => void) | undefined;
+    const end = new Promise<void>((done) => { saved = done; });
+    const inner = jsonRepository(dir);
+    const repository: ProjectRepository = { ...inner, watch: undefined, change: async (work, options) => {
+      waits = historyWaits(opened!);
+      await new Promise((done) => setTimeout(done, 1000));
+      later = historyWaits(opened!);
+      return inner.change!(work, options);
+    } };
+    const mine = host = new SessionHost(() => repository, { post: (m) => {
+      if (m.type === 'project') {
+        opened = named(m.project as Project);
+        void mine.receive({ type: 'save', session: m.session, version: 1, base: m.revision, project: toSend(describeSignal(3, 'mine')(opened)) } as ToHost);
+      } else if (m.type === 'saved') saved!();
+      else if (m.type === 'saveFailed') told.push(m.message);
+    }, ask: async () => undefined, error: (e) => told.push(e), show: () => {}, reopen: () => {} }, { known: 'me', need: async () => 'me' });
+    await mine.start(at(dir));
+    await end;
+    expect([waits, later]).toEqual([true, true]);
+    await wait(() => expect(told.join()).toContain(texts.join(' ')));
+    expect((await read()).signals[3].description).toBe('mine');
   }, 60_000);
 });
 
