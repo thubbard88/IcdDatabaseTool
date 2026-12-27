@@ -49,7 +49,7 @@ Edits can also be stored without the page: **Save** in the question before anoth
 | Others stored first, and a person has to look: both changed the same, the two do not fit together, or it is a commit, a release or a decision | `conflict` with what is stored, and `why` where there is nothing to choose. When the watch has told of another version meanwhile, it is read again, so that the later one comes last | Puts both together, or asks. It is not saved | Keeps the draft. The watch does not tell of the same version again |
 | The files are gone | `conflict` without a project | Keeps the edits. Save stores them anew | Keeps the draft |
 | Not stored | `saveFailed` | Keeps the edits, says why | Keeps the draft |
-| Not known | `saveFailed`, for a commit or a release with `unsure` | Keeps the edits. Never says that it was stored, and of a commit or release not that it was not | Keeps the draft. If it was stored, the watch or the next save brings it, and it is found to hold the edits already |
+| Not known | `saveFailed`, for a commit or a release with `unsure` | Keeps the edits. Never says that it was stored, and of a commit or release not that it was not | Keeps the draft. If it was stored, the watch or the next save brings it, and it is found to hold the edits already, also a new record that got another ID there |
 
 ## What must always hold
 

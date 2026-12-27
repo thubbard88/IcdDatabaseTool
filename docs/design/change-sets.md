@@ -245,6 +245,11 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 - **Names in software get their path on the host too** where one person gave a signal a second path and the other a name for it. Otherwise the page would do it after the save, and ask for another one.
 - **Two new names that are the same, and a reference that leads nowhere**, are stored by the next Save, as the design says. Checks then shows them.
 
+- **Edits that were stored without their author hearing of it** are found again, also where they got another ID, part number or label on the way (`newSignalIds.ts`, `newParts.ts`, `beside.ts`). Otherwise a program that ends between storing and answering would store a new signal twice. A part that was edited again after that is not recognised, and stands there twice.
+- **What the watch brings in before Save** is said as a save would say it: one name for two things, a record that both edited (`shownTogether`). The next Save rests on the stored version already, and asks nothing.
+- **A signal that was committed while somebody else changed its values** goes through, with a note, as its ID says two things then.
+- **A save on a folder looks once more whether it still has the lock**, before it writes and before it takes anything back.
+
 ### Proving that no edit is lost
 
 **The random test of page and host** (`test/playedWorkbench.tsx`) writes words into four signals, and asks where each word is. It gets more:

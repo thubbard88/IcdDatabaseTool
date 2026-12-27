@@ -16,6 +16,7 @@ import { rename } from '../src/core/rename';
 import { designOf } from '../src/core/stored/migrate';
 import { named, settled as withIds, stored } from '../src/core/stored/names';
 import { designOfStored, kept, received, withDesign } from '../src/core/stored/records';
+import { sameContent } from '../src/extension/leftEdits';
 import { SessionHost } from '../src/extension/session';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { sampleProject } from '../src/webview/model/sample';
@@ -159,9 +160,11 @@ async function pressed(theirs: Project): Promise<{ outcome: Outcome; said: strin
     expect(said).toMatch(/^Saved\. Ben stored changes meanwhile: .+\. They are in your project now\./);
     act(() => now.undo?.());
     expect(now.dirty).toBe(false);
+    // What the page shows as saved is what is in the folder.
+    expect(sameContent(now.project, await onDisk())).toBe(true);
     return { outcome: 'first Save', said };
   }
-  expect(said).toMatch(/^Nothing was saved yet\. Save again to store your edits\./);
+  expect(said).toMatch(/^Nothing was saved yet(\. Save again to store your edits\.|, because the two versions do not fit together\. Mend what is named here, and then save again\.)/);
   expect(await onDisk()).toEqual(theirs);
   const more = said.split('Undo goes back to the stored version.')[1]!.trim();
   await save();

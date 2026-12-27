@@ -29,6 +29,7 @@ const PEOPLE = ['Ann', 'Ben'] as const;
 type Who = (typeof PEOPLE)[number];
 const START = withIds(releasable());
 const WORD = /\b(?:Ann|Ben)_\d+\b/g;
+const WORDS_IN = /^\[(?:Ann|Ben)_\d+\]$/;
 const wordsOf = (p: Project | undefined): Set<string> => new Set(p ? JSON.stringify([p.signals, p.devices]).match(WORD) ?? [] : []);
 const field = (i: number, k: 'description' | 'owner', word: string) => (p: Project): Project => ({ ...p, signals: p.signals.map((s, n) => (n === i ? { ...s, [k]: word } : s)) });
 
@@ -76,6 +77,8 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
   /** Whether this storage has a `change` of its own, or whole saves have to do. */
   const own = chance(0.5);
   const faulty = chance(0.5);
+  /** Many saves are stored without an answer, and many new signals get one ID. */
+  const lossy = seed % 4 === 0;
   let [calm, number] = [false, 0];
   let gates: Gate[] = [];
 
@@ -210,7 +213,7 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
   ];
   const edit = (x: Person) => {
     const word = `${x.who}_${++number}`;
-    const [what, make] = one(EDITS);
+    const [what, make] = lossy && chance(0.4) ? EDITS.find(([x]) => x === 'new signal')! : one(EDITS);
     log.push(`${x.who} edits: ${what} ${word}`);
     const change = make(x, word);
     meant(x, () => void x.now!.update(change));
@@ -235,7 +238,7 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
   const moves: [number, (x: Person) => boolean, (x: Person) => void][] = [
     [7, (x) => x.toPage.length > 0, (x) => { log.push(`to ${x.who}'s page: ${x.toPage[0].type}`); give(x); }],
     [7, (x) => x.toHost.length > 0, (x) => { log.push(`to ${x.who}'s host: ${x.toHost[0].type}`); hand(x); }],
-    [6, (x) => gates.some((g) => g.who === x.who), (x) => { const g = gates.find((y) => y.who === x.who)!; gates = gates.filter((y) => y !== g); const how = chance(0.9) ? 'done' : g.what === 'storing' && chance(0.5) ? 'lost' : 'failed'; log.push(`${x.who} ${g.what}: ${how}`); g.go(how); }],
+    [6, (x) => gates.some((g) => g.who === x.who), (x) => { const g = gates.find((y) => y.who === x.who)!; gates = gates.filter((y) => y !== g); const how = chance(lossy ? 0.6 : 0.9) ? 'done' : g.what === 'storing' && chance(0.5) ? 'lost' : 'failed'; log.push(`${x.who} ${g.what}: ${how}`); g.go(how); }],
     [5, ready, edit],
     [4, (x) => ready(x) && x.now!.dirty, (x) => { log.push(`${x.who} saves`); press(x); }],
     [0.7, (x) => ready(x) && x.now!.edits > 0, (x) => { log.push(`${x.who} undoes`); meant(x, () => x.now!.undo()); }],
@@ -287,6 +290,9 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
 
   const there = wordsOf(held);
   for (const w of living) if (!there.has(w)) wrong(`lost: ${w}`);
+  // The word of a new signal is its name. What was stored without its author hearing of it is not stored once more.
+  const called = held.signals.map((s) => s.name).filter((n) => WORDS_IN.test(n));
+  for (const n of called) if (called.indexOf(n) !== called.lastIndexOf(n)) wrong(`stored twice: ${n}`);
   for (const who of PEOPLE) {
     const { now, host } = people[who];
     if (now!.dirty) wrong(`${who} cannot get everything saved: ${now!.notice ?? ''}`);

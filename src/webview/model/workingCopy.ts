@@ -363,7 +363,7 @@ export function overtaken(s: State, now: Disk, about: About, why?: string[]): St
   const { state } = next;
   const again = settling?.act === 'commit' ? 'commit again' : 'release again';
   const said: Effect[] = settling ? notMade(s, state.conflict ? `Someone else changed the same values meanwhile. Settle that in the bar at the top, save, and then ${again}.` : `${changedText(about.kind)} meanwhile. Look at what came in, and then ${again}.`)
-    : isDirty(state) ? [{ do: 'sayNotDone', text: state.conflict ? 'Nothing was saved. Settle the conflicts below, and then save again.' : 'Nothing was saved yet. Save again to store your edits.' }] : [];
+    : isDirty(state) ? [{ do: 'sayNotDone', text: state.conflict ? 'Nothing was saved. Settle the conflicts below, and then save again.' : why?.length ? 'Nothing was saved yet, because the two versions do not fit together. Mend what is named here, and then save again.' : 'Nothing was saved yet. Save again to store your edits.' }] : [];
   return step(state, ...next.effects, ...said);
 }
 

@@ -80,7 +80,7 @@ describe('one removes an LRU, and the other makes it a receiver', () => {
     act(() => void now.update(mine));
     await other(theirs);
     await save();
-    expect(bar()).toMatch(/Nothing was saved yet\. Save again/);
+    expect(bar()).toMatch(/Nothing was saved yet, because the two versions do not fit together\. Mend what is named here, and then save again/);
     expect(now.blocked).toBe(false);
     expect(asked).toEqual([]);
     const before = errors(await onDisk());

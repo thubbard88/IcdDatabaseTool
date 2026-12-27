@@ -114,6 +114,24 @@ describe('a save on top of somebody else’s', () => {
     expect(approval(base).approvalRecords).toHaveLength((base.approvalRecords?.length ?? 0) + 1);
   });
 
+  it('asks of two software endpoints with one key, once where the name is the same as well', () => {
+    const endpoint = (id: string, name: string, key: string) => (p: Project): Project => ({ ...p, targets: [{ id, name, key, kind: 'software' }] });
+    const of = (name: string, key: string) => { const r = together(base, endpoint('ICD-TGT-777771', 'Rig', 'rig')(base), endpoint('ICD-TGT-777772', name, key)(base)); return 'asks' in r ? r.why : r.notes; };
+    expect(of('Bench', 'RIG')).toEqual([expect.stringMatching(/^Two software endpoints have the key (rig|RIG) now: .* give one another key\.$/)]);
+    expect(of('Rig', 'rig')).toEqual([expect.stringMatching(/^Two software endpoints are called Rig now/)]);
+    expect(of('Bench', 'bench')).toEqual([]);
+  });
+
+  it('says when a new signal was committed without our edit of what it is, as that cannot be edited in place any more', () => {
+    const start = newSignal('ICD-SIG-777777', '[Fresh]')(base);
+    for (const x of [{ unit: 'kt' }, { max: 5 }]) {
+      const r = together(start, signal('ICD-SIG-777777', x)(start), commit(start));
+      expect('notes' in r && r.notes).toEqual([expect.stringMatching(/^The signal \[Fresh\] was committed meanwhile, without your edit of (unit|maximum)\. /)]);
+    }
+    const words = together(start, signal('ICD-SIG-777777', { description: 'a' })(start), commit(start));
+    expect('notes' in words && words.notes).toEqual([]);
+  });
+
   it('two drafts of a commit message ask, and one goes through', () => {
     const draft = (x: string): Project => ({ ...base, commitDraft: x });
     expect(together(base, draft('a'), draft('b'))).toMatchObject({ asks: [{ path: ['commitDraft'] }] });
