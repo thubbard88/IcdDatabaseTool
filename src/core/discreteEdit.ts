@@ -1,6 +1,6 @@
 import { NUMBERS } from './newNumbers';
 import { settled } from './stored/names';
-import type { Bus, Connector, Design, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from './model/types';
+import type { Bus, Connector, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from './model/types';
 import { attachDevice, busNameProblem, detachDevice, diagramFor, portProblem } from './busEdit';
 import { contactIds, EMPTY_PIN } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
@@ -87,7 +87,7 @@ const plain = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase(
 
 /** A new ID for a discrete, that none ever had: also none committed, baselined or since removed. */
 export function nextDiscreteId(p: Project, from = NUMBERS): string {
-  const part = (d: Pick<Design, 'buses' | 'discreteLinks'>) => [d.buses.map((b) => b.id), d.discreteLinks];
+  const part = (d: { buses: { id: string }[]; discreteLinks: object[] }) => [d.buses.map((b) => b.id), d.discreteLinks];
   const seen = JSON.stringify([part(p), part(p.committed), p.baselines.map((b) => b.snapshot && part(b.snapshot)), p.history.map((h) => h.changes),
     // A name that is kept for one that is gone would be that of the new one.
     p.signalBindings]);

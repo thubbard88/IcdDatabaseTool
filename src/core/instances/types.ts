@@ -1,4 +1,4 @@
-import type { Design, Device, Frame, Message, Port, Realization, Requirement, SoftwareMapping } from '../model/types';
+import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Connector, Design, Device, Discrete, DiscreteLink, Frame, Message, Port, Realization, Requirement, SoftwareMapping } from '../model/types';
 
 /**
  * The records of docs/design/redundancy.md: what a message is stands once, in
@@ -103,12 +103,95 @@ export interface InterfaceContent {
   typeIds: string[];
   outputs: InterfaceOutput[];
   inputs: InterfaceInput[];
+  /** What each unit has the same: docs/design/shared-hardware.md. Only where `typeIds` names one LRU type. */
+  hardware?: HardwareContent;
 }
 export type InterfaceRevision = RevisionHead & InterfaceContent;
 export interface InterfaceDefinition {
   id: string;
   revisions: InterfaceRevision[];
 }
+
+/* ---------- Hardware that is described once (issue 408) ---------- */
+
+export interface HardwareContent {
+  connectors?: SharedConnector[];
+  discretes?: SharedDiscrete[];
+  analog?: SharedAnalog[];
+}
+export interface HardwarePart {
+  /** ICD-IFC-0001-H1. The same in every revision that has it. */
+  id: string;
+  /** "Enable input" */
+  name: string;
+  /** Fields that an LRU may set for itself, as `fieldsOfPart` in hardware.ts calls them: "invalidBelow", "errors.offset", "Reads ground below". */
+  configurable: string[];
+}
+/** What a contact is for: a port, or a word such as "Power". */
+export interface SharedPin { name: string; /** PortType.id */ port?: string; use?: string; direction: string }
+export interface SharedConnector extends HardwarePart {
+  /** What it is called on the unit: "J1". An LRU can call it otherwise. */
+  ref: string;
+  /** ConnectorType.id */
+  type: string;
+  gender: Connector['gender'];
+  pins: Record<string, SharedPin>;
+}
+/** One wire of a discrete port. */
+export interface SharedWire {
+  /** ICD-IFC-0001-H1-W1 */
+  id: string;
+  name: string;
+  activeState?: Discrete['activeState'];
+  /** What the output does without power. */
+  unpowered?: Discrete['unpoweredSource'];
+  contact?: { /** HardwarePart.id of a connector. */ connector: string; pin: string };
+}
+export interface SharedDiscrete extends HardwarePart {
+  /** PortType.id */
+  port: string;
+  side: 'source' | 'receiver';
+  /** At least one. Its ID is ICD-IFC-0001-H1-M1. */
+  modes: { id: string; name: string; rows: [label: string, value: string][] }[];
+  wires: SharedWire[];
+}
+export type SharedEnd = Omit<Partial<AnalogSourceEnd & AnalogReceiverEnd>, 'device' | 'port' | 'description' | 'use'> & Pick<AnalogEnd, 'kind' | 'wiring'>;
+export interface SharedAnalog extends HardwarePart {
+  /** PortType.id */
+  port: string;
+  side: 'source' | 'receiver';
+  /**
+   * At least one. `pins.connector` of an end is the HardwarePart.id of a connector. The scaling is of a source, for one signal:
+   * at an input it belongs to the sensor.
+   */
+  modes: { id: string; name: string; quantity: AnalogChannel['quantity']; end: SharedEnd; scaling?: { signalId: string } & NonNullable<AnalogChannel['scaling']> }[];
+}
+/** A value that one LRU has for itself. */
+export interface OwnValue { field: string; /** null: not stated here. */ value: unknown; reason: string }
+/** Which part an installed connector, input or output is. What the part says stands there and nowhere else. */
+export interface HardwareUse {
+  /** HardwarePart.id, looked up in the revision that the LRU is on. */
+  of: string;
+  /** Always there for a discrete and an analog end, also when there is only one. */
+  mode?: string;
+  own?: OwnValue[];
+}
+
+type Absent<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+/** An analog end as it is stored. With a `use` it has nothing but that, its device and its description. */
+export type StoredEnd<E extends AnalogEnd> = Absent<E, 'kind' | 'wiring'>;
+/** With a `use` at the source the quantity is not here, and neither is a scaling that the description states for this signal. */
+export interface StoredChannel extends Omit<AnalogChannel, 'quantity' | 'source' | 'receivers'> {
+  quantity?: AnalogChannel['quantity'];
+  source: StoredEnd<AnalogSourceEnd>;
+  receivers: StoredEnd<AnalogReceiverEnd>[];
+}
+/** Without the two states where the wire of the source states them. */
+export type StoredDiscrete = Absent<Discrete, 'activeState' | 'unpoweredSource'>;
+/** The rows of an end with a use are an empty list. */
+export interface StoredLink extends Omit<DiscreteLink, 'discretes'> { discretes: StoredDiscrete[] }
+/** With a `use` it has no type and gender, and of a contact that the description has only the wire and where it goes. */
+export type StoredConnector = Absent<Connector, 'type' | 'gender'>;
 
 export interface InstalledPort extends Port {
   /** "P1": unique in the device, and never used again in it. */
@@ -163,7 +246,8 @@ export interface FrameAssignment extends Partial<Omit<Frame, 'id'>> {
   of?: string;
 }
 /** One transmission. */
-export interface Transmission extends Omit<Realization, 'frames'> {
+export interface Transmission extends Omit<Realization, 'frames' | 'channels'> {
+  channels?: StoredChannel[];
   /** InstalledPort.id of the publisher. Without one, any port on the bus that can send. */
   port?: string;
   encodingId?: string;
@@ -186,7 +270,7 @@ export interface UnplacedRole {
 }
 
 /** The design with shared definitions. Everything not named here is as in `Design`. */
-export interface InstanceDesign extends Omit<Design, 'messages' | 'roles' | 'realizations' | 'devices' | 'mappings' | 'records'> {
+export interface InstanceDesign extends Omit<Design, 'messages' | 'roles' | 'realizations' | 'devices' | 'mappings' | 'discreteLinks' | 'connectors' | 'records'> {
   definitions: MessageDefinition[];
   interfaces: InterfaceDefinition[];
   messages: PublishedMessage[];
@@ -194,6 +278,8 @@ export interface InstanceDesign extends Omit<Design, 'messages' | 'roles' | 'rea
   realizations: Transmission[];
   devices: InstalledDevice[];
   mappings: SourceMapping[];
+  discreteLinks: StoredLink[];
+  connectors: StoredConnector[];
   unplaced?: UnplacedRole[];
 }
 
@@ -204,7 +290,7 @@ export type Records = Pick<InstanceDesign, 'definitions' | 'interfaces' | 'messa
 export type MessageContent = Omit<Message, 'id'>;
 
 /** The kinds of record that need a new ID. `within` is the record that a part belongs to. */
-export type NewIdKind = 'signal' | 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface' | 'revision' | 'output' | 'input' | 'encoding' | 'encodingFrame' | 'frame';
+export type NewIdKind = 'signal' | 'device' | 'deviceType' | 'message' | 'realization' | 'definition' | 'interface' | 'revision' | 'output' | 'input' | 'encoding' | 'encodingFrame' | 'frame' | 'hardware' | 'hardwareMode' | 'hardwareWire';
 /** Gives an ID that was never used. How it is made is not decided here. */
 export type NewId = (kind: NewIdKind, within?: string) => string;
 

@@ -2,7 +2,9 @@ import { builtInProtocols } from '../protocols';
 import { BUILT_IN_TYPES } from '../connectorTypes';
 import { keyOf } from '../diff';
 import { STANDARD_METHODS } from '../sampling';
-import type { InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, PublishedMessage, Subscription, Transmission } from './types';
+import type { DiscreteLink } from '../model/types';
+import { partsOf } from './hardware';
+import type { HardwareUse, InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, PublishedMessage, Subscription, Transmission } from './types';
 
 /**
  * Every reference between the records of a design, in one table. What can be taken apart, such as when some of the
@@ -23,6 +25,8 @@ interface Reference {
   typed?: true;
   /** A text that is a reference only when it looks like this. */
   only?: RegExp;
+  /** Of a list by keys: where in each it stands. */
+  under?: string;
 }
 /** The record, then the parts in it that lead to the text. */
 type Place = readonly object[];
@@ -74,6 +78,26 @@ const definition: Reference = { to: 'definition revision', among: (x) => x.defin
 const sibling: Reference = { to: 'revision', among: (_x, [owner]) => ids((owner as { revisions: { id: string }[] }).revisions) };
 const portType: Reference = { to: 'port type', among: (x, at) => new Set((at[1] as InterfaceRevision).typeIds.flatMap((id) => x.types.get(id)?.ports.map((p) => p.id) ?? [])) };
 
+/** A part of what is described once for each unit, in the description that the LRU is on. */
+const hardware = (deviceOf: (at: Place) => string, useOf: (at: Place) => HardwareUse | undefined = (at) => at.at(-1) as HardwareUse) => {
+  const found = (x: Index, at: Place) => { const pin = pinOf(x, deviceOf(at)); return pin === undefined ? undefined : partsOf(pin?.hardware); };
+  const own = (x: Index, at: Place) => { const all = found(x, at); return all && all.find((y) => y.id === useOf(at)?.of); };
+  return {
+    use: {
+      of: { to: 'hardware of the description', among: (x, at) => { const all = found(x, at); return all && ids(all); } } satisfies Reference as Reference,
+      mode: { to: 'mode of the hardware', among: (x, at) => { const p = own(x, at); return p && ('modes' in p ? ids<{ id: string }>(p.modes) : NONE); } } satisfies Reference as Reference,
+      own: { field: 'text', value: 'text', reason: 'text' },
+    },
+    wire: { to: 'wire of the hardware', among: (x, at) => { const p = own(x, at); return p && ('wires' in p ? ids(p.wires) : NONE); } } satisfies Reference as Reference,
+  } as const;
+};
+const ofEnd = hardware((at) => (at.at(-2) as { device: string }).device);
+const [ofSource, ofReceiver] = [hardware(([l]) => (l as DiscreteLink).from), hardware(([l]) => (l as DiscreteLink).to)];
+const [wireFrom, wireTo] = [hardware(([l]) => (l as DiscreteLink).from, ([l]) => (l as DiscreteLink).sourceUse), hardware(([l]) => (l as DiscreteLink).to, ([l]) => (l as DiscreteLink).receiverUse)];
+/** A connector of the same description. */
+const ownConnector: Reference = { to: 'connector of the description', among: (_x, at) => ids((at[1] as InterfaceRevision).hardware?.connectors ?? []) };
+const connectorType: Reference = { to: 'connector type', among: (x) => x.connectorTypes };
+
 const requirements = { id: 'text', title: 'text', url: 'text' } as const;
 const code = { name: 'text', unit: 'text', value: 'text', raw: 'text', signalId: signal } as const;
 const layout = { colLeft: 'text', colRight: 'text', tickNote: 'text', fields: { tag: 'own', name: 'text', color: 'text', detail: 'text', signalId: signal, code } } as const;
@@ -88,8 +112,10 @@ const end = {
     connector: { to: 'connector', typed: true, among: (x, at) => { const { device: of } = at.at(-2) as { device: string }; return x.devices.has(of) ? x.connectors.get(of) ?? NONE : undefined; } } satisfies Reference as Reference,
     high: 'text', low: 'text', shield: 'text',
   },
-  responseMs: stated, transferMs: stated, convertMs: stated,
+  responseMs: stated, transferMs: stated, convertMs: stated, use: ofEnd.use,
 } as const;
+const { device: _device, port: _port, description: _description, use: _use, ...sharedEnd } = end;
+const part = { id: 'own', name: 'text', configurable: 'text' } as const;
 /** What a library package calls something, and where it is from, leads to nothing in the project. */
 const origin = { id: 'text', label: 'text', supplier: 'text', source: 'text', hash: 'text' } as const;
 const head = { id: 'own', label: 'text', released: { by: 'text', date: 'text', checksum: 'text' }, basedOn: sibling, origin } as const;
@@ -108,6 +134,14 @@ export const REFERENCES: Described<InstanceDesign> = {
       ...head, name: 'text', description: 'text', typeIds: type,
       outputs: { id: 'own', definition, ports: portType, encodings: { to: 'encoding', among: (x, at) => { const r = x.definitions.get((at.at(-1) as InterfaceOutput).definition); return r && ids(r.encodings); } } },
       inputs: { id: 'own', name: 'text', accepts: definition, ports: portType, resolution: { signalId: signal } },
+      hardware: {
+        connectors: { ...part, ref: 'text', type: connectorType, pins: { ...portType, under: 'port' } },
+        discretes: { ...part, port: portType, modes: { id: 'own', name: 'text', rows: 'text' }, wires: { id: 'own', name: 'text', contact: { connector: ownConnector, pin: 'text' } } },
+        analog: {
+          ...part, port: portType,
+          modes: { id: 'own', name: 'text', scaling: { signalId: signal }, end: { ...sharedEnd, pins: { ...sharedEnd.pins, connector: ownConnector }, settleMs: stated, complianceV: stated, muxMs: stated, acquireMs: stated, senseOhm: stated, onInvalid: 'text' } },
+        },
+      },
     },
   },
   messages: {
@@ -156,8 +190,8 @@ export const REFERENCES: Described<InstanceDesign> = {
   },
   // Kept from old data because they lead nowhere.
   unplaced: { messageId: 'text', device: 'text', role: 'text' },
-  discreteLinks: { bus, from: device, to: device, source: 'text', receiver: 'text', discretes: { id: 'own', name: 'text', type: 'text', pins: 'text', trueLabel: 'text', falseLabel: 'text' } },
-  connectors: { dev: device, ref: 'own', type: { to: 'connector type', among: (x) => x.connectorTypes }, pins: { ...bus, only: /^ICD-BUS-\d+$/ } },
+  discreteLinks: { bus, from: device, to: device, source: 'text', receiver: 'text', discretes: { id: 'own', name: 'text', type: 'text', pins: 'text', trueLabel: 'text', falseLabel: 'text', fromWire: wireFrom.wire, toWire: wireTo.wire }, sourceUse: ofSource.use, receiverUse: ofReceiver.use },
+  connectors: { dev: device, ref: 'own', type: connectorType, pins: { ...bus, only: /^ICD-BUS-\d+$/ }, use: { ...hardware(([c]) => (c as { dev: string }).dev).use, mode: 'text' } },
   connectorTypes: { id: 'own', label: 'text', standard: 'text', list: 'text' },
   samplingMethods: { id: 'own', label: 'text', summary: 'text' },
   deviceTypes: { id: 'own', name: 'text', manufacturer: 'text', partNumber: 'text', revision: 'text', libraryIds: 'text', portChanges: { text: 'text', reason: 'text' }, ports: { id: 'own', protocol, variant: 'text', electrical: 'text', connectorPins: 'text', resource: 'text' } },
@@ -227,7 +261,7 @@ export function referencesOf(d: InstanceDesign, which: 'all' | 'dangling' = 'all
     if (value === undefined || value === null || typeof table !== 'object' || table === null) return;
     if (Array.isArray(value)) { for (const x of value) visit(table, x); return; }
     if (isReference(table)) {
-      if (typeof value === 'object') { for (const x of Object.values(value)) visit(table, x); return; }
+      if (typeof value === 'object') { for (const x of Object.values(value)) visit(table, table.under && typeof x === 'object' && x !== null ? (x as Record<string, unknown>)[table.under] : x); return; }
       if (typeof value !== 'string' || value === '' || (table.only && !table.only.test(value))) return;
       const leads = table.among(index, at)?.has(value) ?? true;
       if (leads && which === 'dangling') return;

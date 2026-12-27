@@ -1,5 +1,6 @@
-import { withDesign } from '../../src/core/stored/records';
-import { named } from '../../src/core/stored/names';
+import { designRead, instancesOf, withDesign } from '../../src/core/stored/records';
+import { named, stored } from '../../src/core/stored/names';
+import { usesHardware } from '../../src/core/instances/hardware';
 import { toMessages } from '../../src/core/instances/form';
 import type { InstanceDesign } from '../../src/core/instances/types';
 import type { Project } from '../../src/core/model/types';
@@ -11,6 +12,8 @@ export function projectOf(given: InstanceDesign): Project {
   const d = { ...given, devices: given.devices.map((x) => ({ ...x, code: x.code ?? x.name })) };
   const plain = toMessages(copy(d));
   const p = withDesign(named({ ...storedSample(), ...plain, committed: plain, history: [], baselines: [] }), d);
+  // With shared hardware the description of an LRU says what its records are, so it has to be there.
+  if (usesHardware(d)) return { ...p, committed: designRead(instancesOf(stored(p))) as Project['committed'] };
   return { ...p, committed: { ...toMessages(copy(d)), records: p.records } as Project['committed'] };
 }
 

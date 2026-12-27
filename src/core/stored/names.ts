@@ -1,4 +1,5 @@
 import type { Bus, Connector, Design, Device, Project, Realization } from '../model/types';
+import type { Records } from '../instances/types';
 import { convertOld } from './oldNames';
 import { freeCode } from './requirementCodes';
 
@@ -376,7 +377,7 @@ export function oneByOne(names: Names): { named: OneByOne; stored: OneByOne } {
   };
 }
 /** Any text or reference in a record, brought to the stored form again: a name that led nowhere can have found its record since. */
-export function again(n: Names): { device: (x: string) => string; bus: (x: string) => string; realization: <T extends Pick<Realization, 'bus' | 'title' | 'channels'>>(r: T) => T } {
+export function again(n: Names): { device: (x: string) => string; bus: (x: string) => string; realization: <T extends Pick<Records['realizations'][number], 'bus' | 'title' | 'channels'>>(r: T) => T } {
   const [reading, keeping] = [toNames(n, new Map()), toIds(n, false)];
   return {
     device: (x) => keeping.deviceRef(reading.deviceRef(x)), bus: (x) => keeping.busRef(reading.busRef(x)),

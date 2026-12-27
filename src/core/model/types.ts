@@ -1,4 +1,4 @@
-import type { InstanceDesign, Records } from '../instances/types';
+import type { HardwareUse, InstanceDesign, Records } from '../instances/types';
 /**
  * The ICD data model. Three layers, as in the requirements:
  * devices (LRUs and their ports), the logical layer (signals grouped into
@@ -411,6 +411,8 @@ export interface AnalogEnd {
   pins?: { connector: string; high: string; low?: string; shield?: string };
   /** Response of an end with no converter. */
   responseMs?: StatedSpan;
+  /** The part of the description that the rest of this end is worked out from, but for `description` (issue 408). */
+  use?: HardwareUse;
 }
 
 export interface AnalogSourceEnd extends AnalogEnd {
@@ -519,6 +521,9 @@ export interface Discrete {
   pins: string;
   trueLabel: string;
   falseLabel: string;
+  /** SharedWire.id in the part that the source of the link uses, and in that of the receiver. */
+  fromWire?: string;
+  toWire?: string;
 }
 
 export interface DiscreteLink {
@@ -529,6 +534,9 @@ export interface DiscreteLink {
   /** Label and value; an empty value is not set yet. JSON has no undefined, so unset is ''. */
   source: [string, string][];
   receiver: [string, string][];
+  /** The part of the description that the rows of an end are worked out from (issue 408). */
+  sourceUse?: HardwareUse;
+  receiverUse?: HardwareUse;
 }
 
 /** signal name, interface, direction, wire, goes to */
@@ -540,6 +548,8 @@ export interface Connector {
   type: string;
   gender: 'pin' | 'socket';
   pins: Record<string, PinDef>;
+  /** The part of the description that its type, contacts and what each is for are worked out from (issue 408). */
+  use?: HardwareUse;
 }
 
 export interface ConnectorType {

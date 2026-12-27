@@ -1,5 +1,6 @@
 import type { Design, Frame, Message, Realization, Role } from '../model/types';
 import { frameCodeName } from '../codegen';
+import { connectorsRead, discreteLinksRead, hardwareOf, realizationWhole } from './hardware';
 import type { DefinitionRevision, FrameAssignment, InstanceDesign, InstalledDevice, InstalledPort, MessageDefinition, PublishedMessage, SourceMapping, Subscription, Transmission, UnplacedRole } from './types';
 import { frameOver } from './values';
 
@@ -131,8 +132,10 @@ export function toMessages(d: InstanceDesign): Design {
     if (u.device !== undefined) row.set(u.device, u.role as Role);
   }
 
+  const hardware = hardwareOf(d);
   return {
     ...rest,
+    discreteLinks: discreteLinksRead(hardware, d.discreteLinks), connectors: connectorsRead(hardware, d.connectors),
     devices: devices.map((x) => ({ ...bringBack(x, NEW.device), ports: x.ports.map((port) => bringBack(port, NEW.port)) }) as Design['devices'][number]),
     mappings: mappings.map((m) => bringBack(m, NEW.mapping) as Design['mappings'][number]),
     messages: messages.map((m): Message => ({ name: m.id, subsystemId: '', signalIds: [], requirements: [], ...bringBack(revisions.get(m.definition) ?? {}, NEW.message), id: m.id })),
@@ -144,7 +147,7 @@ export function toMessages(d: InstanceDesign): Design {
       const definition = m && revisions.get(m.definition);
       const encoding = definition?.encodings.find((e) => e.id === r.encodingId);
       const whole = frames.flatMap((f) => { const x = f.of === undefined ? (f as Frame) : frameOver(encoding?.frames.find((y) => y.id === f.of), f); return x ? [x] : []; });
-      const back = { ...bringBack(own, NEW.realization), frames: whole } as Realization;
+      const back = realizationWhole(hardware, { ...bringBack(own, NEW.realization), frames: whole } as Realization);
       if (!m?.code) return back;
       const name = definition?.name ?? m.id;
       return { ...back, frames: whole.map((f) => (f.code ? { ...f, code: { ...f.code, name: `${frameCodeName(back, f, name)}_${m.code}` } } : f)) };
