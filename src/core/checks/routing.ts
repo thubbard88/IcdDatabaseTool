@@ -14,11 +14,14 @@ import type { Finding, FindingTarget } from './types';
 
 /** Whether each message gets from its publisher to its receivers, and the ports, buses and pins that it needs for that. */
 
+/** Every kind, so that the type check fails when one is not listed. */
+const ISSUE_KINDS: Record<RoutingIssue['kind'], true> = { 'no-publisher': true, publishers: true, 'no-subscriber': true, 'publisher-off-bus': true, undelivered: true, 'no-sender': true, 'no-reach': true };
+
 const aboutIssue = (i: RoutingIssue) => [i.messageId, i.about].filter(Boolean).join('/');
 
 export const routing = rule({
   id: 'routing', needs: ['routing'],
-  gives: ['no-publisher', 'publishers', 'no-subscriber', 'publisher-off-bus', 'undelivered', 'no-sender', 'no-reach'].map((x) => `routing-${x}`),
+  gives: Object.keys(ISSUE_KINDS).map((x) => `routing-${x}`),
   check: ({ p, routing: issues }) => ({ findings: issues.map((i) => {
     const byDevice = i.kind === 'undelivered' || i.kind === 'publisher-off-bus';
     const about = messageById(p, i.messageId);
