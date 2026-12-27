@@ -466,6 +466,9 @@ export function everCalled(p: Project): Map<string, Set<string>> {
   return out;
 }
 
+/** The signal and the LRU of a need for sources, which its ID is made of, so that they are known when it is gone. */
+const needOf = (collection: string, id: string) => { const m = collection === 'sourceNeeds' ? /^ICD-SRC-(\w+)-(\w+)$/.exec(id) : null; return m ? { signalId: `ICD-SIG-${m[1]}`, receiver: `ICD-DEV-${m[2]}` } : undefined; };
+
 /** Revisions that touched a record, newest first. Matches its ID or key, or a name containing the text, also one it no longer has. */
 export function historyOf(p: Project, query: string): Revision[] {
   const q = query.trim().toLowerCase();
@@ -479,10 +482,11 @@ export function historyOf(p: Project, query: string): Revision[] {
     const [collection, id = ''] = c.path;
     const value = (c.after ?? c.before) as { name?: unknown } | undefined;
     const name = nameNow(collection as Collection, id) ?? nameThen(collection as Collection, id) ?? (typeof value?.name === 'string' ? value.name : '');
-    const first = collection === 'devices' ? id : collection === 'mappings' || collection === 'connectors' ? id.slice(0, id.indexOf('|')) : collection === 'buses' || collection === 'discreteLinks' ? id : undefined;
+    const first = collection === 'devices' ? id : collection === 'mappings' || collection === 'connectors' ? id.slice(0, id.indexOf('|')) : collection === 'buses' || collection === 'discreteLinks' ? id : needOf(collection, id)?.receiver;
     // A commit from before devices had IDs goes by what the device was called then.
     const own = first === undefined ? undefined : !h.format && collection !== 'buses' && Object.hasOwn(known, first) ? known[first] : first;
-    return [id, name, ...also(collection, id, value), ...(own === undefined ? [] : [own, ...(names.get(own) ?? [])])].some((x) => x.toLowerCase().includes(q));
+    const signal = needOf(collection, id)?.signalId;
+    return [id, name, ...(signal === undefined ? [] : [signal, nameNow('signals', signal) ?? nameThen('signals', signal) ?? '']), ...also(collection, id, value), ...(own === undefined ? [] : [own, ...(names.get(own) ?? [])])].some((x) => x.toLowerCase().includes(q));
   }));
 }
 

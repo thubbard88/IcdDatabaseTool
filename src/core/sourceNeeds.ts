@@ -18,7 +18,8 @@ export type NeedField = 'signalId' | 'receiver' | 'nominal' | 'minimum' | 'losse
 export type NeedProblems = Partial<Record<NeedField, string>>;
 export type NeedEdited = { project: Project; id: string; refused?: never } | { refused: string; project?: never; id?: never };
 
-const uidOf = (p: Project, ref: string): string | undefined => deviceOf(p, ref)?.uid;
+/** In a project as it is stored, the ID of an LRU is the permanent one. */
+const uidOf = (p: Project, ref: string): string | undefined => { const d = deviceOf(p, ref); return d && (d.uid ?? d.id); };
 
 /** The need of this LRU for this signal. `receiver` is a name or a permanent ID. */
 export function sourceNeedOf(p: Project, signalId: string, receiver: string): SourceNeed | undefined {
