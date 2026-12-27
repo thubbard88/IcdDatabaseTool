@@ -437,7 +437,9 @@ export class SessionHost {
     try {
       // Before the reading, so that nothing is waited for between that and showing what was read.
       if (s.repository.access) await this.desk.askAccess(s);
-      const stored = await s.repository.load();
+      let [known, stored] = [s.known.revision, await s.repository.load()];
+      // Something was stored or came in while it was read, so what was read can be the older one. The page keeps what it is told last.
+      for (let again = 0; again < 3 && this.active === s && s.known.revision !== known; again++) [known, stored] = [s.known.revision, await s.repository.load()];
       if (this.active !== s || !stored) return;
       this.desk.tell(s);
       if (stored.revision === s.known.revision && isShown(s) && !s.unchecked) return;

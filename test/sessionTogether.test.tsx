@@ -223,6 +223,27 @@ describe('Save in the question before another project is opened', () => {
     expect([now.dirty, now.edits, host.unsaved, texts(now.project), texts(now.saved)]).toEqual([false, 0, false, ['mine', 'was'], ['mine', 'was']]);
   });
 
+  it('and a commit asked for meanwhile: goes on from what was stored, and is not put back to it', async () => {
+    await mount();
+    edit(described('mine'));
+    const slow = held();
+    places['/a'].before = slow.wait;
+    answer = () => 'Save';
+    let [moving, read] = [undefined as Promise<boolean> | undefined, 0];
+    places['/b'].reading = () => { if (++read > 1) throw new Error('gone'); };
+    act(() => { moving = host.switchTo(at('/b')); });
+    await slow.reached;
+    edit(described('more', 1));
+    act(() => now.settle({ act: 'commit', seen: now.project, change: (p) => ({ ...p, nextRelease: 'x' }), done: () => {} }));
+    // What was stored without the page comes to it like a change by others, during its commit.
+    places['/a'].after = () => { const { project, revision } = places['/a'].stored()!; places['/a'].after = undefined; give({ type: 'project', reason: 'external', session: now.session, revision, project, folder: '/a' }); };
+    slow.go();
+    await act(async () => { await moving; });
+    await settled();
+    expect([stored(), places['/a'].stored()!.project.nextRelease]).toEqual([['mine', 'more'], 'x']);
+    expect([now.source.folder, now.dirty, texts(now.project), texts(now.saved)]).toEqual(['/a', false, ['mine', 'more'], ['mine', 'more']]);
+  });
+
   it('with an edit since: only that one is unsaved, and it is stored by the next save without a question', async () => {
     await mount();
     edit(described('mine'));

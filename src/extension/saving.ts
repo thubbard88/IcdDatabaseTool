@@ -9,7 +9,7 @@ import { doneWith, isDone, leftOf, offered, onActed, overAct, overDone, saved, s
 import { sameContent } from './leftEdits';
 import type { Session } from './openProject';
 import { failureOf, refusedMessage, savedMessage, type Asked } from './outcome';
-import type { Storing } from './storing';
+import type { Result, Storing } from './storing';
 import type { UnsavedEdits } from './unsavedEdits';
 
 export const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD Workbench: Choose Data Folder" and pick an empty folder: it then offers to save this project there. Your edits are still here.';
@@ -61,6 +61,11 @@ export class Saving {
     return isDone(d, done) ? undefined : overDone(d, done);
   }
 
+  /** A save that went on from another revision than the page knows of. Those in between may have reached the page during the save, and are older than it. */
+  private wentOver(s: Session, base: string, on: string, result: Result): Result {
+    return on === base ? result : { ...result, over: [...this.done(s).map((d) => d.revision), ...result.over] };
+  }
+
   private settle(work: Promise<void>): Promise<void> {
     this.settling = work.finally(() => { this.settling = undefined; });
     return this.settling;
@@ -100,7 +105,7 @@ export class Saving {
     try {
       await s.storingAlone;
       const on = overDone({ session: s, version: to.version, base, project: given }, this.done(s));
-      const result = await this.storing.store(s, on.project, on.base);
+      const result = this.wentOver(s, base, on.base, await this.storing.store(s, on.project, on.base));
       // The page has not seen what the server made of the ones before.
       if (on.base !== base && this.done(s).some((x) => x.made)) result.made = true;
       this.noteDone(s, doneWith(on, { given, ...result }, false));
@@ -167,7 +172,7 @@ export class Saving {
       // What the server made something else of has to be seen before it is committed.
       const done = this.done(s);
       const on = done.some((x) => x.made && x.base === base) ? { version: to.version, project: given, base } : overDone({ session: s, version: to.version, base, project: given }, done);
-      const result = await this.storing.store(s, on.project, on.base);
+      const result = this.wentOver(s, base, on.base, await this.storing.store(s, on.project, on.base));
       desk.rememberOurs(s, { project: result.project, revision: result.revision });
       const now = { given, ...result };
       this.noteDone(s, doneWith(on, now, false, (d) => onActed(d, now)));

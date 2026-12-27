@@ -94,6 +94,7 @@ Two things stay apart, as they mean different things. A start of the page is ove
 
 - An edit is lost with a crash in the half second before it is on disk (`keptEdits.ts`), or when the page is closed before the message has left it.
 - The host knows the last five openings that were left. An edit that comes later than that is dropped.
+- When others change what is stored and put it back, both during one save, the page can show the state in between until the next change. Nothing is written on it: the next save finds out.
 - Whoever chooses Discard, and whose page then puts a change by others under the same edits before it hears that the project was left, is asked about these edits once more. Nothing is lost by that.
 
 ## How it is tested

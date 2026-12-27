@@ -9,7 +9,7 @@ import { SessionHost } from '../src/extension/session';
 import type { EditKeeper } from '../src/extension/unsavedEdits';
 import type { Location } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
-import { ConflictError, UnreachableError } from '../src/storage/repository';
+import { ConflictError, UnreachableError, type ProjectRepository } from '../src/storage/repository';
 import { held, played, type Played } from './playedStorage';
 import { releasable } from './releaseFixture';
 
@@ -248,6 +248,26 @@ describe('a page that starts while another project is being read', () => {
     expect(await moving).toBe(true);
     // The page drops what is of an opening before the one it has.
     expect([last('project').folder, last('project').session > before]).toEqual(['/b', true]);
+  });
+});
+
+describe('a save that is stored while the project is read again', () => {
+  it('is not put back to what was read before it', async () => {
+    const { h, draft, save } = await opened();
+    const mine = described('mine')(START);
+    await draft(1, mine);
+    const load = held();
+    const before = places['/a'].stored()!;
+    const repository = (h as unknown as { active: { repository: ProjectRepository } }).active.repository;
+    const real = repository.load.bind(repository);
+    // Read before the save, and given back after it.
+    repository.load = async () => { repository.load = real; await load.wait(); return before; };
+    const again = h.refresh();
+    await load.reached;
+    await save(1, mine);
+    load.go();
+    await again;
+    expect([last('project').reason, texts(h.shown?.project)]).toEqual(['load', ['mine', 'was']]);
   });
 });
 

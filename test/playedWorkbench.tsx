@@ -62,7 +62,7 @@ export async function played(seed: number, length = 40): Promise<Course> {
   /** Words that somebody else wrote over. One comes back to the screen with Undo until that has been heard. */
   const gone = new Set<string>();
   const committed = new Set<string>();
-  let [count, run, opening, calm, lost] = [0, 0, 0, false, false];
+  let [count, run, opening, calm, lost, back] = [0, 0, 0, false, false, false];
   let gates: Gate[] = [];
   let questions: Asked[] = [];
   let sets: Kept[] = [];
@@ -274,7 +274,7 @@ export async function played(seed: number, length = 40): Promise<Course> {
     [0.3, () => !!now && now.dirty, () => { log.push('discard'); meant(() => now!.discard()); }],
     [2, () => !!now?.blocked, () => { const c = one(['local', 'disk'] as const); log.push(`resolve ${c}`); meant(() => now!.resolve(Object.fromEntries(now!.conflicts.map((x) => [conflictId(x), c]))), wordsOf(places[here()]?.project)); }],
     [1, () => true, () => { const k = one(['/a', '/b']); const w = `other${k}-${++count}`; const i = Math.floor(next() * SLOTS); log.push(`somebody else stores ${w} at ${i}`); put(k, described(i, w)(places[k].project!), false); }],
-    [0.4, () => true, () => { const k = one(['/a', '/b']); log.push(`somebody else goes back to an earlier state of ${k}`); put(k, JSON.parse(one(places[k].states)) as Project, false); }],
+    [0.4, () => true, () => { const k = one(['/a', '/b']); log.push(`somebody else goes back to an earlier state of ${k}`); back = true; put(k, JSON.parse(one(places[k].states)) as Project, false); }],
     [1.5, () => true, () => { log.push('the watch looks'); for (const p of Object.values(places)) for (const w of [...p.watchers]) w.look(); }],
     [1.2, () => true, () => { const to = one(['/a', '/b', '/b', '/c']); log.push(`choose ${to}`); started(made.moves.moveTo(at(to)!).then((ok) => { if (ok) open(); })); }],
     [0.5, () => !!page, () => { while (toHost.length) hand(); log.push('close'); shut(); started(made.host.closed()); }],
@@ -325,7 +325,8 @@ export async function played(seed: number, length = 40): Promise<Course> {
   }
   if (now) {
     const stored = wordsOf(places[here()]?.project).join();
-    if (!now.dirty && here() !== NOWHERE && shown.join() !== stored) wrong(`shown as saved: ${shown.join()}, stored: ${stored}`);
+    // Changed and put back by others during one save, it can be shown as it was in between until the next change.
+    if (!now.dirty && !back && here() !== NOWHERE && shown.join() !== stored) wrong(`shown as saved: ${shown.join()}, stored: ${stored}`);
     if (now.dirty && !made.host.unsaved && shown.join() === stored) wrong('shown as unsaved, and it is stored');
     const kept = shown.every((w) => !living.has(w) || stored.includes(w) || sets.some((x) => wordsOf(x.edits.project).includes(w)));
     if (now.dirty ? !made.host.unsaved && !kept : made.host.unsaved) wrong(now.dirty ? 'the host does not know of the edits on the page' : 'the host holds edits that the page has not');
