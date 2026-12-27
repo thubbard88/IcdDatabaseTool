@@ -130,7 +130,8 @@ parentPort.on('message', ({ what, files }) => {
 });`;
 
 class Thread {
-  private readonly worker = new Worker(CODE, { eval: true, execArgv: [] });
+  /** With little room for what is thrown away at once. Otherwise all of them together take a hundred megabytes more, and no less time. */
+  private readonly worker = new Worker(CODE, { eval: true, execArgv: [], resourceLimits: { maxYoungGenerationSizeMb: 8 } });
   private readonly waiting: ((answer: unknown[] | undefined) => void)[] = [];
   gone = false;
 
