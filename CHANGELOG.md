@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **What several LRUs have the same can go into their description, and one LRU moves to other hardware without the rest.** The program proposes what is the same, asks where it differs, and refuses when a value would change that nobody chose. An upgrade names each value that changes, contacts that moved, and levels that no longer fit the other LRU. There is no screen for it yet (#408).
 - **A project can hold hardware that a description says once for several LRUs.** Connectors, discretes and analog ends of a description reach every LRU that uses them, and a value that one LRU has different needs a reason. There is no screen for it yet. Such a project needs this version, and the first save of it asks. All other projects stay as they are (#408).
 - **The server of governed projects can hold a project to a release policy,** and can ask that an account which does nothing else has checked the design before it is released. This is form 4 of the protection, and the administrator [brings a database to it](docs/database.md#bring-the-protection-up-to-date). No screen sets it yet, and a project without a policy goes on as before (#403, #405).
 - **A release of a project with a release policy goes by that policy.** What the policy settles or blocks holds up the release, and the release keeps the policy and what was found. An approval is for one policy, and ends when the policy changes. A project without a policy releases as before (#403).

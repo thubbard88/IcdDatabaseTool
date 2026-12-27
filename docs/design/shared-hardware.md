@@ -1,6 +1,6 @@
 # Hardware described once: discretes, analog channels and connectors
 
-Issue #408. The record, its reading and its form are built (package 3), and can be used by code only: sharing, the upgrade and the screens are still to come. It builds on [redundancy.md](redundancy.md) and needs format 7 of [release-policy.md](release-policy.md).
+Issue #408. The record, its reading and its form (package 3) and sharing, own values and the upgrade (package 4) are built, and can be used by code only: the screens are still to come. It builds on [redundancy.md](redundancy.md) and needs format 7 of [release-policy.md](release-policy.md).
 
 **In short.** A revision of a description gets a part `hardware`. An installed LRU says which part it uses, in which mode, and what is different here and why. The whole values are worked out on reading, as frames are today, so most code does not notice. Nothing is shared until a person says so.
 
@@ -95,6 +95,8 @@ An own value needs a reason. It is shown as "set here", with the value of the de
 
 Today the last flag exists for analog only. Discrete levels are compared in the form (`limitProblems` in `discreteEdit.ts`) and nowhere in Checks, so a revised threshold would pass in silence. That comparison has to become a rule.
 
+**As built** (`instances/upgradeHardware.ts`). A part, mode or wire that is gone is a choice that the upgrade needs: nothing is applied before each has an answer. One part with a single mode, or a single wire on both sides, is not asked again once the part is chosen. LRUs with own data are no finding. Checks also finds a part whose port is not wired to its link or goes the other way, and two connectors of one LRU that are the same part.
+
 ## 4. From six LRUs to one description
 
 All six must be on the same description. If not, **Combine LRUs** comes first. Then **Share hardware data** on the description:
@@ -112,6 +114,8 @@ All six must be on the same description. If not, **Combine LRUs** comes first. T
 **Proof before Apply:** the program reads the design before and after. If a value differs that nobody chose to change, it refuses. The review also says that approvals end, because the design has changed.
 
 LRUs that are not ticked keep their data, and are listed as "has its own data", which is no error. Taking an LRU off its description writes the whole values back into it.
+
+**As built** (`instances/shareHardware.ts`). A contact, the state of a wire and a scaling that the description leaves out stay in the record of the LRU, and need no reason. Any other field left with each LRU becomes an own value with one reason, and is opened in `configurable`. The connector type, its contacts (pins or sockets), the kind and wiring of an analog end and its quantity cannot be left out. The response of a filter goes with the rest of the filter. An LRU can also join a part that is there, which changes no description, so a released one stays as it is.
 
 ## 5. The code that reads these values
 
