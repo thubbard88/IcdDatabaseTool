@@ -1,6 +1,6 @@
 # A save hands over what changed
 
-Issue #388. A design. Package 2 is built, see [Building it](#building-it); the rest is not. Before, a save handed over the whole project, and was refused when anything else had been stored since. In a large project one save took 1.7 s, and four people who saved at once waited up to 8 s, although they edited different things.
+Issue #388. A design. Which packages are built is in [Building it](#building-it). Before, a save handed over the whole project, and was refused when anything else had been stored since. In a large project one save took 1.7 s, and four people who saved at once waited up to 8 s, although they edited different things.
 
 Decided by the owner: two people who edit different things both get their save through, without a second Save. The same thing asks, as today. Two people who each make something new with one name, or give one name to two things, are asked too (2026-12-27). That also holds for two new LRUs or buses with one name that are not equal. The budgets are in [Budgets](#budgets).
 
@@ -231,7 +231,7 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 | 4 | **The folder writes only what changed** | `jsonRepository.ts`, `jsonFiles.ts`, `manyFiles.ts` | The contract for `change`. A change by hand, by Git and by a whole save at each step. A break after each file | Opus |
 | 5 | **PostgreSQL writes only what changed** | `postgresRepository.ts`, `postgresGoverned.ts` | The contract. Two and four connections on the real server. SQL by hand between the steps. All governed tests as they are | Opus |
 | 6 | **Checks before a save look at what was touched** | `prepareSave.ts`, `storing.ts`, `storable.ts`, `checkWritable` in `jsonRepository.ts` | Against the check of everything, on random edits | Sonnet |
-| 7 | **From host to page by change sets**: `project` and `conflict` | `desk.ts`, `openProject.ts`, `source.ts`, `store.tsx` | The page has the base, has it no more, has another one | Sonnet |
+| 7 | **From host to page by change sets**: `project` and `conflict`. **Built** | `desk.ts`, `openProject.ts`, `source.ts`, `store.tsx` | The page has the base, has it no more, has another one | Sonnet |
 
 **Order.** 1 at any time, best first. 2, then 3, as both change `saving.ts` and `store.tsx`. After 3, side by side: 4, 5 and 7. 6 after 4, as both change `jsonRepository.ts`. 4 waits for speed/open. After 3 the owner's decision is in the program, although it is not fast yet. Each of 4, 5 and 6 lowers its limits in the benchmark.
 
@@ -250,6 +250,16 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 - **One variable for two values that an LRU receives, and one channel of a recorder in two signal bindings,** count as one name for two things. The pages of the bindings show the same as `written-twice` and `channel-twice`.
 - **A signal that was committed while somebody else changed its values** goes through, with a note, as its ID says two things then.
 - **A save on a folder looks once more whether it still has the lock**, before it writes and before it takes anything back.
+
+### What was built otherwise in package 7
+
+- **The host goes by what it sent last**, not by what the page reports: a set of `project` starts from the version of the last message to the page, one of `conflict` from the version that the save was made on. The page looks for the base among the version it saved, the one in conflict and the one that waits for a save to end. Where it has none, it asks.
+- **`wanted` from the page has no `of`.** With a `version` it is about `saved` or `conflict`, without one about `project`. What comes again is the whole of what is stored by then, not of what was refused, so that a later version that the page could not use either is not lost.
+- **The marks go whole** beside the set, as in `saved`, since no set holds them.
+- **The page says in `ready` that it takes sets.** One of an older build gets whole projects, as it would take a set for a place with nothing stored.
+- **What a server of a governed project made (`governed`) still goes whole.**
+
+Measured with 10,000 signals on one computer: the message for what somebody else stored went from 19 MB to 450 bytes, the time until the page shows it from 2.2 to 1.7 s (the rest is reading the folder), what the page needs of that from 0.35 to 0.11 s. The memory of the host did not change.
 
 ### Proving that no edit is lost
 

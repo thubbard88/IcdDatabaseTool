@@ -58,7 +58,7 @@ function asHost(): void {
           post: (out) => { if (out.type !== 'access') say({ text: asText(out) }); },
           ask: async () => undefined, error: (e) => failed(new Error(e)), show: () => {}, reopen: () => {},
         }, { need: async () => 'Test Engineer', known: 'Test Engineer' }, undefined, kept, undefined, pictures);
-        await host.start({ kind: 'folder', path: m.start });
+        await host.start({ kind: 'folder', path: m.start }, true);
       } else if ('page' in m) {
         const message = JSON.parse(m.page) as ToHost;
         await host.receive(message);

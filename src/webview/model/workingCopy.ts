@@ -126,6 +126,9 @@ export function open(stored: Project, at: { session: number; base: string }, unc
   return step({ ...fresh(stored, at, opened), unchecked }, { do: 'say', text: pathsWritten(stored, opened) });
 }
 
+/** The stored versions that the page has, by which the host can say another one. */
+export const versionsHeld = (s: State): Disk[] => [{ disk: s.saved, revision: s.base }, ...[s.conflict, s.waiting].filter((d) => d !== undefined)];
+
 /** The stored version is another one than before. During a save it waits for the answer. */
 export const arrived = (s: State, d: Disk, about: About): Step => (isBusy(s) ? step({ ...s, waiting: d }) : takeIn(s, d, about));
 

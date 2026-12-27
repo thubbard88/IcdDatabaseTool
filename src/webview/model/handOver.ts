@@ -62,10 +62,15 @@ export class HandOver {
   }
 }
 
-/** What is stored after a save that went on top of others' work, from what was `sent`, with the marks of who changed what. Undefined where what the host said does not fit that. */
-export function putTogether(sent: Project, { sent: base, set: text, project }: OnTop, marks: Project['lastChanged']): Project | undefined {
-  if (project) return received(project);
-  const set = setFromText(text ?? '');
-  const got = set && withChangeSet(toSend(sent), base, set);
+/** A version that the host sent as what differs from one that the page has, with its marks. Undefined where the page does not have that one, or the set does not fit it. */
+export function fromHost(held: readonly { revision: string; disk: Project }[], text: string, marks: Project['lastChanged']): Project | undefined {
+  const set = setFromText(text);
+  const at = set && held.find((x) => x.revision === set.base);
+  const got = at && withChangeSet(toSend(at.disk), at.revision, set);
   return got && 'made' in got ? received(withMarks(got.made, marks)) : undefined;
+}
+
+/** What is stored after a save that went on top of others' work, from what was `sent`. Undefined where what the host said does not fit that. */
+export function putTogether(sent: Project, { sent: revision, set, project }: OnTop, marks: Project['lastChanged']): Project | undefined {
+  return project ? received(project) : fromHost([{ revision, disk: sent }], set ?? '', marks);
 }

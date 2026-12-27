@@ -60,7 +60,7 @@ describe('store inside the extension', () => {
   it('asks the host for the project and shows what it sends', async () => {
     await mount();
     expect(screen.getByRole('status').textContent).toBe('Loading project…');
-    expect(posted[0]).toEqual({ type: 'ready' });
+    expect(posted[0]).toEqual({ type: 'ready', sets: true });
     fromHost({ type: 'project', project: { ...sampleProject(), baselineLabel: 'from disk' }, folder: '/data/icd' });
     expect(screen.getByTestId('label').textContent).toBe('from disk');
     expect(screen.getByTestId('source').textContent).toBe('/data/icd true');

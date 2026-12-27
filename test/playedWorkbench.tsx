@@ -23,8 +23,9 @@ import { releasable } from './releaseFixture';
  * Each edit writes a word of its own into the description of one of four signals. A word lives until the person writes over it,
  * takes it back, gives it up in an answer, or somebody else changes it where it is stored. One that lives has to be somewhere.
  *
- * In most courses some of what the page sends is damaged on its way, or a draft comes once more later (issue #388). Whatever
- * the host makes of a message has to be what the page had, or it asks for the whole.
+ * In most courses some of what either side sends is damaged on its way, or a draft comes once more later (issue #388). Whatever
+ * the host makes of a message has to be what the page had, or it asks for the whole. A page that cannot use a set of the host
+ * asks for the whole too.
  */
 
 const SLOTS = 4;
@@ -73,13 +74,15 @@ interface Asked { message: string; choices: string[]; run: number; answer: (choi
 /** `states`: all it ever held. As in a folder, a revision tells what is there, so it comes back with an earlier state. */
 interface Place { project?: Project; states: string[]; number: number; watchers: Set<{ look: () => void }>; readOnly: boolean }
 
-export interface Course { problems: string[]; log: string[]; steps: number; /** How the edits went to the host, and how often it asked for the whole. */ sets: number; wholes: number; wanted: number }
+export interface Course { problems: string[]; log: string[]; steps: number; /** How the edits went to the host, and how often it asked for the whole. */ sets: number; wholes: number; wanted: number; /** Sets of the host, and how often the page asked for the whole in the place of one. */ told: number; unfit: number }
 
 export async function played(seed: number, length = 40): Promise<Course> {
   const next = dice(seed);
   /** Of its own, so that the rest of a course is as it was without faults, up to the first one. */
   const fault = dice(seed ^ 0x5f3759df);
   const faulty = fault() < 0.7;
+  /** The same for the sets of the host. */
+  const otherFault = dice(seed ^ 0x2545f491);
   const chance = (p: number) => next() < p;
   const one = <T,>(xs: T[]): T => xs[Math.floor(next() * xs.length)];
   const log: string[] = [];
@@ -102,7 +105,7 @@ export async function played(seed: number, length = 40): Promise<Course> {
   /** What the page had when it sent a message, and what it had for those that the host could not use and has not had again. */
   const meantBy = new WeakMap<ToHost, Project>();
   let unused: { session: number; version: number; meant: Project }[] = [];
-  const sent = { sets: 0, wholes: 0, wanted: 0 };
+  const sent = { sets: 0, wholes: 0, wanted: 0, told: 0, unfit: 0 };
   let now: ReturnType<typeof useProject> | undefined;
   let page: { unmount: () => void } | undefined;
   let home: Location | undefined = at(chance(0.1) ? NOWHERE : '/a');
@@ -232,6 +235,7 @@ export async function played(seed: number, length = 40): Promise<Course> {
     link = (m) => {
       const copy = structuredClone(m);
       if (handing) { meantBy.set(copy, handing); sent[(m as { set?: string }).set === undefined ? 'wholes' : 'sets'] += 1; }
+      if (m.type === 'wanted' && m.version === undefined) sent.unfit += 1;
       toHost.push(copy);
     };
     act(() => { page = render(<ProjectProvider><Spy /></ProjectProvider>); });
@@ -240,7 +244,7 @@ export async function played(seed: number, length = 40): Promise<Course> {
   const started = (work: Promise<unknown>) => void work.catch((e: unknown) => failures.push(e));
   const hand = () => {
     const m = toHost.shift()!;
-    if (m.type === 'ready') return started(made.host.start(home));
+    if (m.type === 'ready') return started(made.host.start(home, m.sets));
     const meant = meantBy.get(m);
     asking = false;
     let broken = false;
@@ -262,6 +266,10 @@ export async function played(seed: number, length = 40): Promise<Course> {
   };
   const give = () => {
     const m = toPage.shift()!;
+    if ((m.type === 'project' || m.type === 'conflict') && m.set !== undefined) {
+      sent.told += 1;
+      if (faulty && !calm && otherFault() < 0.2) { m.set = damaged(m.set, otherFault); log.push('   damaged on its way to the page'); }
+    }
     act(() => void window.dispatchEvent(new MessageEvent('message', { data: m })));
   };
 

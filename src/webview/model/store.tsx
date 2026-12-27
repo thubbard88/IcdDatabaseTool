@@ -19,7 +19,7 @@ import type { Answers, GovernedAct, Question } from '../../core/model/governed';
 import type { PageAddress, ToWebview } from '../../storage/messages';
 import { CutOff } from '../components/CutOff';
 import { handoverLink, pageRun, watchHost } from './cutOff';
-import { HandOver, putTogether } from './handOver';
+import { fromHost, HandOver, putTogether } from './handOver';
 import { host, onHostMessage } from './host';
 import { afterPress } from './press';
 import { emptyProject, isEmptyProject } from '../../core/model/empty';
@@ -237,10 +237,13 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (m.type === 'project') {
       // Late, and about another opening.
       if (s && (m.session < s.session || (m.reason === 'external' && m.session !== s.session))) return;
+      const got = m.set !== undefined ? s && fromHost(copy.versionsHeld(s), m.set, m.lastChanged) : m.project && received(m.project);
+      // Nothing is used of a set that does not fit. The same comes once more, whole.
+      if (m.set !== undefined && !got) return link!.postMessage({ type: 'wanted', session: m.session });
       setError(undefined);
       // Nothing stored yet: start empty. Files that are damaged or incomplete never get here; the host reports them instead.
-      const loaded = m.project ? named(received(m.project)) : emptyProject();
-      setSource(cameFrom(m, m.project !== undefined));
+      const loaded = got ? named(got) : emptyProject();
+      setSource(cameFrom(m, got !== undefined));
       if (!s || m.reason === 'load') return begin(m, loaded);
       // The page that was left, which what was shown before the check did not have. Not when somebody has moved since.
       if (m.place && s.unchecked && !copy.isBusy(s) && began.current === addressOf(currentRoute())) beginAt(routeOf(m.place));
@@ -288,8 +291,12 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       over?.heard(m.session, m.no);
       go(copy.confirmed(s, { ...m, stored: m.stored && named(received(m.stored)), onTop: m.onTop && { ...m.onTop, project: named(all!) } }, about.current));
     } else if (m.type === 'saveFailed') go(copy.failed(s, m.message, m.unsure, about.current));
-    else if (m.project) go(copy.overtaken(s, { disk: named(received(m.project)), revision: m.revision }, about.current, m.why));
-    else go(copy.gone(s, m.revision));
+    else {
+      const got = m.set !== undefined ? fromHost(copy.versionsHeld(s), m.set, m.lastChanged) : m.project && received(m.project);
+      // As above. The save waits for the whole.
+      if (m.set !== undefined && !got) return link!.postMessage({ type: 'wanted', session: s.session, version: m.version });
+      go(got ? copy.overtaken(s, { disk: named(got), revision: m.revision }, about.current, m.why) : copy.gone(s, m.revision));
+    }
   }, [link, put, go, begin, setNotice, setSource, questions]);
 
   /** A project whose unsaved edits are still on their way, and what else was said of it. It is shown with them. */
@@ -319,7 +326,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       const s = now.current;
       if (s) over?.wanted(m.of, m.session, m.version, { ...s, working: copy.isUnsaved(s) ? s.working : undefined }, copy.isAwaited(s, m.version));
     });
-    link.postMessage({ type: 'ready' });
+    link.postMessage({ type: 'ready', sets: true });
     return () => { stop(); letGo(); };
   }, [link, over, hear]);
 
