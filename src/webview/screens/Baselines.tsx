@@ -19,7 +19,7 @@ import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { FILES } from '../lib/files';
 import { HINTS } from '../lib/hints';
 import { approvalsAt, NOT_VERIFIED } from '../../core/approvals';
-import { baselineDesign, candidateOf, blockedText, blockersOf, labelProblem, release, type Candidate } from '../../core/baselines';
+import { baselineDesign, candidateOf, blockedText, checkedText, blockersOf, labelProblem, release, type Candidate } from '../../core/baselines';
 import { checksOf, comparedOf, pendingCount } from '../../core/shared';
 import { isAboutCoverage, signedBy, sortFindings, tally } from '../../core/dispositions';
 import { cleanName, NOT_RECORDED } from '../../core/people';
@@ -217,6 +217,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                       <div className="muted">Released by: {b.actor || NOT_RECORDED}{source.governed && b.actor ? ` ${markOf(source.governed, 'releases', i)}` : ''}</div>
                       {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} {b.validation.accepted === undefined ? 'warnings' : `open warnings, ${b.validation.accepted} accepted`}, {b.validation.unassessed ?? 0} not assessed</div>}
                       {b.policy && <div className="muted">Release policy: {policyName({ preset: b.policy.effective.preset, number: b.policy.number })}</div>}
+                      {(b.policy || b.checked) && <div className="muted">{checkedText(b, !!governed)}</div>}
                       {([['Accepted warnings', (d) => !isAboutCoverage(d.finding)], ['Accepted losses of coverage', (d) => isAboutCoverage(d.finding)]] as [string, (d: Disposition) => boolean][]).map(([title, which]) => {
                         const decisions = b.validation?.decisions?.filter(which);
                         return !!decisions?.length && (

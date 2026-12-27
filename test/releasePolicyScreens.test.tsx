@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { approve } from '../src/core/approvals';
@@ -14,6 +14,7 @@ import { filesOf, newRelease } from '../src/webview/lib/prepareRelease';
 import { releaseGuide } from '../src/webview/lib/prepareReleaseSession';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
+import { fromFiles, toFiles } from './present';
 import { releasable } from './releaseFixture';
 import { complete } from './simulinkFixture';
 
@@ -204,4 +205,65 @@ describe('a release', () => {
     show(release(p, candidateOf(p), '2.4', 'someone', NOW).project);
     expect(screen.getAllByText('Release policy: Development, number 1')).toHaveLength(1);
   });
+});
+
+/** A host that opens a project from its files and stores what it is told to save. */
+function hosted(p: Project) {
+  const saves: ToHost[] = [];
+  const say = (m: ToWebview) => window.dispatchEvent(new MessageEvent('message', { data: JSON.parse(JSON.stringify(m)) }));
+  link = {
+    postMessage: (m) => queueMicrotask(() => act(() => {
+      if (m.type === 'ready') say({ type: 'project', reason: 'load', session: 1, revision: 'v1', project: stored(p), folder: '/data/icd', user: 'someone' });
+      if (m.type === 'save') { saves.push(m); say({ type: 'saved', session: 1, version: m.version, revision: `v${saves.length + 1}` }); }
+      if (m.type === 'exportFolder') say({ type: 'exportFolder', id: m.id, path: '/out' });
+      if (m.type === 'exportBytes') say({ type: 'exported', id: m.id, outcome: 'saved' });
+    })),
+  };
+  return saves;
+}
+
+it('choose a policy, save, approve, release, and open the release again', async () => {
+  const saves = hosted(releasable());
+  act(() => navigate('baselines'));
+  const first = render(<ProjectProvider><Grab /><Shell /></ProjectProvider>);
+  await screen.findByRole('button', { name: 'Choose a release policy' });
+  press('Choose a release policy');
+  fireEvent.click(radio(/^Own rules/));
+  fireEvent.change(screen.getByRole('combobox', { name: /^An approval/ }), { target: { value: 'block' } });
+  press('Use this policy');
+  // Not before it is saved.
+  expect(button('Release baseline 2.4').disabled).toBe(true);
+  press('Save');
+  await waitFor(() => expect(now.dirty).toBe(false));
+  for (const role of now.project.approvals) {
+    press(`Record ${role}`);
+    fireEvent.change(screen.getByLabelText('Approved by'), { target: { value: 'R. Viewer' } });
+    press('Record approval');
+  }
+  press('Prepare a baseline release');
+  press('Continue');
+  expect(document.querySelector('[data-effect="blocks"]')).toBeNull();
+  press('Continue');
+  press('Continue to review');
+  expect(page()).toContain('Own rules, number 1');
+  for (const x of within(screen.getByRole('table', { name: 'Files to make' })).getAllByRole('checkbox')) if (/Will be skipped/.test(x.closest('tr')!.textContent!)) fireEvent.click(x);
+  press('Choose a folder');
+  await screen.findByText(/^\/out/);
+  press('Release baseline 2.4 and save');
+  await screen.findByText(/The package is complete/);
+  expect(page()).toContain('Checks as reported by the workbench that released it');
+  expect(saves.length).toBeGreaterThan(1);
+
+  // As another window finds it in the folder.
+  const again = fromFiles(toFiles(now.saved));
+  first.unmount();
+  releaseGuide.end();
+  cleanup();
+  hosted(again);
+  act(() => navigate('baselines'));
+  render(<ProjectProvider><Grab /><Shell /></ProjectProvider>);
+  await screen.findByText('Release policy: Own rules, number 1');
+  expect(page()).toContain('Checks as reported by the workbench that released it');
+  expect(now.project.baselines[0]).toMatchObject({ label: '2.4', policy: { number: 1 }, evaluation: { result: 'passes' } });
+  expect(now.dirty).toBe(false);
 });
