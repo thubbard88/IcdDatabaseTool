@@ -55,6 +55,13 @@ export const JOURNAL_OF_INTEGRATION = 5;
 export const JOURNAL_OF_SYMBOLS = 6;
 /** Saves take milliseconds; a lock this old was left by a program that stopped. */
 const STALE_MS = 30_000;
+/** A new file that was not touched for this long is of no save that is under way: every one tells every few seconds that it is alive. */
+const LEFT_MS = 10 * 60_000;
+/** The name of a file on its way to its place. */
+const NEW_FILE = /^\.icd-tmp-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+/** How long the folder is waited for by default: a save does it for longer, as somebody else's takes seconds in a large project. */
+const WAIT_MS = 2000;
+const SAVE_WAIT_MS = 10_000;
 /** How soon a folder that another program held is tried again. */
 const AGAIN_MS = 5000;
 
@@ -268,17 +275,18 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     });
   }
 
-  /** Names of the workbench's own files that are there, and of others beside them that look like data. */
-  private async names(meanwhile?: () => void): Promise<{ own: string[]; strays: string[] }> {
+  /** Names of the workbench's own files that are there, of others beside them that look like data, and of new files that never came to their place. */
+  private async names(meanwhile?: () => void): Promise<{ own: string[]; strays: string[]; left: string[] }> {
     const places = allPlaces(this.layout);
     const own = new Set(places.flatMap((p) => (isFile(p) ? [p.file] : isRecords(p) ? p.files.map((f) => prefixOf(p) + f) : [])));
     const strays: string[] = [];
     const within: string[] = [];
+    const unplaced: string[] = [];
     const sort = (folder: string, deeper: boolean, held: Entry[]) => {
       for (const [n, kind] of held) {
         const name = `${folder}/${n}`;
         if (isOwn(name, this.layout)) own.add(name);
-        else if (n.startsWith('.')) continue;
+        else if (n.startsWith('.')) { if (kind !== 'folder' && NEW_FILE.test(n)) unplaced.push(name); }
         else if (deeper && kind === 'folder') within.push(name);
         else if (name.endsWith('.json')) strays.push(name);
       }
@@ -300,13 +308,13 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       await askOfMany('list', within, this.at, (folder, held) => { if (held) sort(folder, false, held); else left.push(folder); }, meanwhile);
     } else meanwhile?.();
     await each(left, (folder) => look(folder, false));
-    return { own: [...own], strays: strays.sort() };
+    return { own: [...own], strays: strays.sort(), left: unplaced };
   }
 
   private areMany = (names: string[]) => names.length >= (this.options.many ?? MANY);
 
   /** `meanwhile` is done while very many files are looked at, and not at all when they are few. `got` is told of each file that is read from the disk. */
-  private async read(goOn = () => {}, { meanwhile, got: tell }: { meanwhile?: () => void; got?: (name: string, text: string) => void } = {}): Promise<{ files: FileSet | undefined; strays: string[] }> {
+  private async read(goOn = () => {}, { meanwhile, got: tell }: { meanwhile?: () => void; got?: (name: string, text: string) => void } = {}): Promise<{ files: FileSet | undefined; strays: string[]; left: string[] }> {
     // Files that were read before are looked at while the folders are listed.
     const looked = new Map<string, string | undefined>();
     const known = this.areMany([...this.seen.keys()]) ? [...this.seen.keys()] : [];
@@ -315,7 +323,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       known.length ? askOfMany('look', known, this.at, (name, got, asked) => { goOn(); looked.set(name, got && settledLook(got, asked)); }) : undefined,
     ]);
     for (const x of [listed, asked]) if (x.status === 'rejected') throw x.reason;
-    const { own, strays } = (listed as PromiseFulfilledResult<Awaited<ReturnType<JsonRepository['names']>>>).value;
+    const { own, strays, left: unplaced } = (listed as PromiseFulfilledResult<Awaited<ReturnType<JsonRepository['names']>>>).value;
     const texts = new Map<string, string>();
     const take = (name: string, look: string | undefined, text: string | undefined) => {
       if (text !== undefined) { texts.set(name, text); tell?.(name, text); }
@@ -340,10 +348,10 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       if (!same(name, look)) take(name, look, await this.text(name));
     });
     for (const name of this.seen.keys()) if (!texts.has(name)) this.seen.delete(name);
-    if (!texts.size) return { files: undefined, strays };
+    if (!texts.size) return { files: undefined, strays, left: unplaced };
     const { last } = this;
-    if (last && Object.keys(last).length === texts.size && Object.keys(last).every((name) => texts.get(name) === last[name])) return { files: last, strays };
-    return { files: (this.last = Object.fromEntries([...texts.keys()].sort().map((name) => [name, texts.get(name)!]))), strays };
+    if (last && Object.keys(last).length === texts.size && Object.keys(last).every((name) => texts.get(name) === last[name])) return { files: last, strays, left: unplaced };
+    return { files: (this.last = Object.fromEntries([...texts.keys()].sort().map((name) => [name, texts.get(name)!]))), strays, left: unplaced };
   }
 
   private revision(files: FileSet | undefined): string {
@@ -381,10 +389,10 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
   }
 
-  private async withLock<T>(work: () => Promise<T>): Promise<T> {
+  private async withLock<T>(work: () => Promise<T>, waitMs = WAIT_MS): Promise<T> {
     if (this.options.readOnly) throw new ReadOnlyError('This folder was opened to read only.');
     const token = `${randomUUID()} ${process.pid} ${HERE}`;
-    const until = Date.now() + (this.options.lockWaitMs ?? 2000);
+    const until = Date.now() + (this.options.lockWaitMs ?? waitMs);
     for (;;) {
       try {
         await patiently(() => fs.writeFile(this.at(LOCK), token, { flag: 'wx' }));
@@ -418,6 +426,23 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       // One that cannot be removed is not believed after a while. What became of the save is not to be hidden by that.
       if ((await this.text(LOCK).catch(() => undefined)) === token) await patiently(() => fs.rm(this.at(LOCK), { force: true })).catch(() => {});
     }
+  }
+
+  /**
+   * Removes the new files that programs left when they were stopped in the middle of a save. Call with the lock held, so
+   * nobody else is saving. All the same only old ones go, by the clock of the disk that they are on: one that is young can
+   * be of a program that lost its lock and does not know it. Nothing depends on this, so a failure is not told.
+   */
+  private async clearLeft(names: string[]): Promise<void> {
+    try {
+      const top = (await patiently(() => fs.readdir(this.folder, { withFileTypes: true }))).filter((e) => e.isFile() && NEW_FILE.test(e.name)).map((e) => e.name);
+      if (!top.length && !names.length) return;
+      const lock = await fs.stat(this.at(LOCK));
+      await each([...top, ...names], async (name) => {
+        const s = await fs.lstat(this.at(name));
+        if (s.isFile() && lock.ctimeMs - s.mtimeMs > LEFT_MS) await fs.rm(this.at(name), { force: true });
+      });
+    } catch { /* The next save tries again. */ }
   }
 
   /** Finishes a save that was interrupted. Call with the lock held. Gives a warning when it could not. */
@@ -643,7 +668,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     };
     const done = await this.withLock(async () => {
       await this.recover();
-      const { files: disk } = await this.read();
+      const { files: disk, left } = await this.read();
       const current = this.revision(disk);
       // Somebody else saved. Nothing will be written, so the others need not wait until it is worked out what to say.
       if (current !== base) return { disk, current };
@@ -679,8 +704,9 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       this.known = revisionOf(target);
       this.last = Object.fromEntries(Object.keys(target).sort().map((name) => [name, target[name]]));
       this.about = { files: this.last, revision: this.known, extras: this.extras };
+      await this.clearLeft(left);
       return this.known;
-    });
+    }, SAVE_WAIT_MS);
     if (typeof done === 'string') return done;
     const { disk, current } = done;
     const { target, there } = onto(disk);
