@@ -183,7 +183,7 @@ export const releaseIn = (p: Project, d: ReleaseDraft): Baseline | undefined =>
 
 const OTHER: Record<string, string> = {
   history: 'commits', baselines: 'releases', approvals: 'the list of approvals asked for', approvalRecords: 'approvals given', dispositions: 'accepted warnings',
-  missingApprovals: 'the rule on missing approvals', commitDraft: 'the commit message being written', library: 'the name this project exports libraries under',
+  missingApprovals: 'the rule on missing approvals', releasePolicy: 'the release policy', commitDraft: 'the commit message being written', library: 'the name this project exports libraries under',
   targets: 'software endpoints', signalBindings: 'signal bindings', configurations: 'configurations', symbolLists: 'lists of names',
 };
 /** What a save would store: records of the design, and what else of the project is edited. */

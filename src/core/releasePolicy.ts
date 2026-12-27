@@ -162,6 +162,20 @@ export function readReleasePolicy(value: unknown): { policy: ReleasePolicy; erro
   }
 }
 
+/** The policy of a project, or why it cannot be read. `undefined` in a project without one. */
+export const policyIn = (project: { releasePolicy?: unknown }): ReturnType<typeof readReleasePolicy> | undefined =>
+  (project.releasePolicy === undefined ? undefined : readReleasePolicy(project.releasePolicy));
+
+/**
+ * The project with the rule on missing approvals as its policy has it, for all that goes by that rule alone. The very same
+ * project where that is so already, where there is no policy, and where it cannot be read.
+ */
+export function alongPolicy<P extends { releasePolicy?: unknown; missingApprovals?: 'warn' | 'block' }>(project: P): P {
+  const policy = policyIn(project)?.policy;
+  const missingApprovals = policy?.rules.approvals === 'block' ? 'block' : 'warn';
+  return !policy || project.missingApprovals === missingApprovals ? project : { ...project, missingApprovals };
+}
+
 /**
  * Rule by rule the stricter level, and the files of both. The rest stays as in
  * the first, so a second policy from outside can only add to it.

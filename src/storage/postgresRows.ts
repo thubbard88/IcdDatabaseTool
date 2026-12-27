@@ -1,7 +1,7 @@
 import { createHash, type Hash } from 'node:crypto';
 import { keyOf } from '../core/diff';
 import type { Content } from '../core/stored/storedProject';
-import { isShared, PROJECT_KEYS, STORED_KEYS } from './checked';
+import { isShared, KNOWN_KEYS, PROJECT_KEYS } from './checked';
 import { TABLES, type Form } from './postgresTables';
 
 /** Maps what is stored to rows and back, and works out which rows a save has to touch. Pure: no database here. */
@@ -69,7 +69,7 @@ export function summedOf(content: Content, before?: Summed): Summed {
 }
 
 /** The parts that this version does not know. */
-export const unknownIn = (content: Content): Content => Object.fromEntries(Object.entries(content).filter(([k]) => !((isShared(content) ? STORED_KEYS : PROJECT_KEYS) as string[]).includes(k)));
+export const unknownIn = (content: Content): Content => Object.fromEntries(Object.entries(content).filter(([k]) => !((isShared(content) ? KNOWN_KEYS : PROJECT_KEYS) as string[]).includes(k)));
 
 export function toParts(content: Content): Part[] {
   return Object.entries(content).map(([name, value]) => {
