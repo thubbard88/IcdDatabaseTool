@@ -1,18 +1,19 @@
 import { useMemo, useRef, useState } from 'react';
 import { waitingIn } from '../../../core/instances/adoption';
 import { encodingLabel } from '../../../core/instances/installed';
-import { releaseTogether, releaseTogetherProblems, workingDefinitions } from '../../../core/instances/interfaceEdit';
+import { releaseTogether, releaseTogetherProblems } from '../../../core/instances/interfaceEdit';
 import type { InstanceDesign, InterfaceDefinition, InterfaceRevision } from '../../../core/instances/types';
 import { definitionRevision, interfaceRevision } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go, INTERFACE_EDIT } from '../../lib/router';
-import { list, plural } from '../../../core/routing';
+import { list } from '../../../core/routing';
 import { ExportPackage } from '../library/ExportPackage';
 import { upgradable } from '../../lib/upgradeLrus';
 import { beginUpgrade } from '../../lib/upgradeLrusSession';
 import { useProject } from '../../model/store';
 import { useArrival } from '../useArrival';
 import { InterfaceEditor, SETTING_NAMES } from './InterfaceEditor';
+import { ReleasedToo } from './ReleaseHere';
 import { RevisionState, Revisions } from './Revisions';
 import { UpgradeReview } from './UpgradeReview';
 import './installation.css';
@@ -84,10 +85,7 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
           {x.state === 'released' && <button type="button" className="btn" aria-label={`Export ${x.label}`} title="As a file for other projects" onClick={() => leave(() => { go(x.id); setDoing({ what: 'export', id: x.id }); })}>Export</button>}
         </>}
         releaseWith={releaseTogether} problemsOf={releaseTogetherProblems}
-        releaseNote={(x) => {
-          const along = workingDefinitions(design, x.id).map((id) => { const m = definitionRevision(design, id)!; return `${m.name} ${m.label}`; });
-          return along.length > 0 && <p>This also releases {plural(along.length, 'message definition')}: {list(along)}.</p>;
-        }}
+        releaseNote={(x) => <ReleasedToo design={design} revision={x.id} />}
       />
       {!doing && r.state === 'working' && r === owner.revisions.at(-1) && installed(design, [r.id]).length === 0 && others(r.id) > 0 && <p>No LRU has {r.label} yet. Edit it until it says what is new, and then press <strong>Upgrade LRUs to {r.label}</strong>.</p>}
       {!doing && waiting.length > 0 && <p>Next steps for {waiting.map((x, i) => <span key={x.id}>{i > 0 && ', '}<Go to="messages" target={{ definition: design.definitions.find((y) => y.revisions.includes(x))!.id, revision: x.id }}>{x.name} {x.label}</Go></span>)}, which nobody sends yet.</p>}

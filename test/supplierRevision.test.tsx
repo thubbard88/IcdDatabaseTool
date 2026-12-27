@@ -168,14 +168,26 @@ describe('A revised workbook of a supplier', () => {
     expect(d.definitions[0].revisions[0].signalIds).toHaveLength(16);
   });
 
-  it('is not taken into a working revision that an LRU has', async () => {
+  it('is not taken into a working revision that an LRU has, which is released beside the button', async () => {
     const { p, lines } = fuel(1);
     await open(editRecords(p, (d) => { const next = structuredClone(d); next.interfaces[0].revisions[0].state = 'working'; delete next.interfaces[0].revisions[0].released; return { design: next, problems: [], notes: [] }; }).project);
     lines[0].rate = lines[1].rate = lines[2].rate = lines[3].rate = '50';
     await choose(lines);
     pick('What the sheet lists', 'partial');
     expect(within(review()).getByText(/so release 1\.0 first/)).toBeTruthy();
+    press('Take the supplier’s for all 4 changed values');
     expect(within(review()).getByRole('button', { name: 'Change draft 1.0' })).toHaveProperty('disabled', true);
+    expect(within(review()).getByText('Release 1.0 first')).toBeTruthy();
+    // Escape in the form of the release closes that one alone.
+    fireEvent.click(within(review()).getByRole('button', { name: 'Release revision 1.0' }));
+    fireEvent.keyDown(within(review()).getByRole('textbox', { name: 'Released by' }), { key: 'Escape' });
+    expect(within(review()).queryByRole('textbox', { name: 'Released by' })).toBeNull();
+    fireEvent.click(within(review()).getByRole('button', { name: 'Release revision 1.0' }));
+    fireEvent.change(within(review()).getByRole('textbox', { name: 'Released by' }), { target: { value: 'A. Reviewer' } });
+    fireEvent.click(within(review()).getByRole('button', { name: 'Confirm release' }));
+    expect(await within(review()).findByText(/^Released Fuel unit 1\.0/)).toBe(document.activeElement);
+    // The answers are still there.
+    await waitFor(() => expect(within(review()).getByRole('button', { name: 'Make draft revision' })).toHaveProperty('disabled', false), { timeout: 20_000 });
   });
 });
 

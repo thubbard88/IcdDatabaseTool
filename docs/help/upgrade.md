@@ -1,6 +1,6 @@
 # Upgrade an LRU
 
-At the end one LRU uses a new revision of its description, and you saw what this changes before you did it.
+At the end one LRU uses a new revision of its description, and you saw first what this changes.
 
 A description has revisions. A revision that is **Released** is never changed: to change something, you make a new one. A revision that is **Working** can still be edited. Each installed LRU stays on its revision until you upgrade it.
 
@@ -64,8 +64,9 @@ Try a new revision on one LRU first. When it works, move the others with **Upgra
 
 1. On **Revisions**, press **Compare with a supplier workbook**, then **Choose the workbook**.
 2. Choose the port, and whether the sheet lists all that the port sends.
-3. Go through **To settle**. For each value that differs, take the supplier’s, or keep the project’s with a reason. For each new row and new name, say what it is. One button answers all that are left. A scale that does not reach the required range needs a tick, and Checks shows an error until it is settled.
-4. Press **Make draft revision**, then **Upgrade LRUs to** the draft.
+3. Go through **To settle**. For each value that differs, take the supplier’s, or keep the project’s with a reason. For each new row or name, say what it is. One button answers all that are left. A scale that does not reach the required range needs a tick, and Checks shows an error until it is settled.
+4. If it says so, press **Release revision** at the bottom first.
+5. Press **Make draft revision**, then **Upgrade LRUs to** the draft.
 
 [Spreadsheets](../spreadsheet.md) says how rows are matched and what is kept.
 

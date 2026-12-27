@@ -101,7 +101,7 @@ A PDF is not read. A table that was copied from one into a sheet can have a colu
 One edit makes a new revision of the description from the chosen one, and a new revision of each message that differs, and of no other. Parts keep their IDs, so an upgrade keeps wiring and values set on an LRU.
 
 - A **draft** that no LRU uses takes the change itself, and no further revision is made.
-- A **working revision that an LRU uses** can be compared, but not changed from here: the change would reach that LRU before anybody chose it. It is released first. The comparison is always with the newest revision.
+- A **working revision that an LRU uses** can be compared, but not changed from here: the change would reach that LRU before anybody chose it. It is released first, with a button in the comparison, which keeps the answers. The comparison is always with the newest revision.
 - **The same import again** finds no difference and offers nothing to apply, whether or not LRUs were upgraded in between.
 
 Before Apply, the review tries the edit and then the move of every LRU of this description on a copy. It shows the LRUs, routes, receivers, bus loads, delays and names in software that this would reach, with the lists of the upgrade.

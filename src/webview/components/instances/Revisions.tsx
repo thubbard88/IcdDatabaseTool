@@ -177,7 +177,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
   );
 }
 
-function ReleaseForm({ revision: r, problems, note, failed, onRelease, onCancel }: { revision: AnyRevision; problems: string[]; note?: ReactNode; failed: string[]; onRelease: (by: string) => void; onCancel: () => void }) {
+export function ReleaseForm({ revision: r, problems, note, failed, onRelease, onCancel }: { revision: AnyRevision; problems: string[]; note?: ReactNode; failed: string[]; onRelease: (by: string) => void; onCancel: () => void }) {
   const you = useYourName();
   const { saving } = useProject();
   const held = useNoRelease();

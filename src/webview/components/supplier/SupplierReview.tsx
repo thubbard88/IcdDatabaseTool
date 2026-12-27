@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { projectWith } from '../../../core/editRecords';
 import { trialIds } from '../../../core/instances/sharedEdit';
 import type { InterfaceDefinition } from '../../../core/instances/types';
@@ -21,6 +21,7 @@ import { changesToo, leftBehind, portsToCompare } from '../../lib/supplier/ports
 import { likelySheet, readSheet } from '../../lib/supplier/read';
 import { useOutcome } from '../../model/analysis';
 import { Findings } from '../instances/Findings';
+import { ReleaseHere } from '../instances/ReleaseHere';
 import { useReviewBox } from '../instances/ReviewParts';
 import { Problems } from '../instances/Revisions';
 import { AffectedBy } from '../library/AffectedBy';
@@ -58,6 +59,11 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
   };
   const [choice, setChoice] = useState<Choice>(() => start(brought?.file, brought?.port ?? (ports.length === 1 ? ports[0].id : ''), brought?.sheet));
   const [day] = useState(today);
+  // The revision has to be released first. It is done here, so that the answers stay.
+  const [releasing, setReleasing] = useState(false);
+  const [released, setReleased] = useState('');
+  const line = useRef<HTMLSpanElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
 
   const port = ports.find((x) => x.id === choice.port);
   const grid = file?.grids[choice.sheet];
@@ -121,7 +127,7 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
     const now = interfaceRevision(done.design, made)!;
     onDone(made, `${now.name} ${now.label} is a draft from ${file!.name}. No LRU uses it yet. Undo takes it back.`);
   };
-  const missing = wait ? '' : !file ? '' : !port ? 'Choose the port' : !read ? '' : !decided.scope ? 'Choose what the sheet lists' : comparison?.open ? `${comparison.open} to settle` : trial?.wrong.length ? `${plural(trial.wrong.length, 'point')} to settle` : '';
+  const missing = !file ? '' : !port ? 'Choose the port' : !read ? '' : !decided.scope ? 'Choose what the sheet lists' : comparison?.open ? `${comparison.open} to settle` : trial?.wrong.length ? `${plural(trial.wrong.length, 'point')} to settle` : '';
   const again = !!decided.scope && !!comparison && !comparison.open && !anything;
   return (
     <section ref={box} tabIndex={-1} className="callout stack" aria-label="Compare with a supplier workbook" onKeyDown={(e) => { if (e.key === 'Escape' && !changed) onCancel(); }}>
@@ -157,10 +163,13 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
         </>
       )}
       <Problems title="Nothing was changed" problems={failed} />
+      {releasing && wait && <ReleaseHere view={view} revision={r} onCancel={() => { setReleasing(false); opener.current?.focus(); }} onReleased={(said) => { setReleasing(false); setReleased(said); line.current?.focus(); }} />}
       <div className="as-bar">
         <Editing><button type="button" className="btn primary" disabled={!trial?.project || outcome.state === 'pending'} onClick={apply}>{r.state === 'released' ? 'Make draft revision' : `Change draft ${r.label}`}</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         {missing && <span className="warn">{missing}</span>}
+        {wait && file && <><span className="warn">Release {r.label} first</span><Editing><button ref={opener} type="button" className="btn" aria-expanded={releasing} onClick={() => setReleasing(!releasing)}>Release revision {r.label}</button></Editing></>}
+        <span ref={line} tabIndex={-1} role="status" className={released ? 'ok' : 'sr-only'}>{released}</span>
       </div>
     </section>
   );
