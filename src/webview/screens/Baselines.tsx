@@ -12,6 +12,7 @@ import { markOf, missingRoles, PROTECTION, releaseBlocker } from '../../core/gov
 import { Protection } from '../components/governed/Protection';
 import { ActButton, useActOff, useSaid } from '../components/governed/Act';
 import { Release } from '../components/governed/Release';
+import { LostCoverage } from '../components/review/LostCoverage';
 import { useArrival } from '../components/useArrival';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { FILES } from '../lib/files';
@@ -193,6 +194,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
               )}
             </Panel>
             </div>
+            {before && !lost && <LostCoverage key={against} always before={before} since={`baseline ${against}`} project={project} />}
           </>
         }
         aside={

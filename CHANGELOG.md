@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A failure no longer goes away without a word because its limit was removed.** **Changes**, **Baselines** and the guided release list under **Lost coverage** which limits, receivers, paths, software variables and proofs are gone since an earlier version, with the values before and after. You can accept each with a reason. `icd-workbench validate --since <label>` lists the same, and fails for it with `--fail-on coverage` (#402).
 - **A misspelled rule in `--fail-on` no longer lets a build pass.** The command line tool took any name after `rule:`. Now a rule that does not exist ends the command with exit code 2, and the closest name is said. `--help` lists all rules (#404).
 - **The audit history of a governed project can be exported.** `icd-workbench govern history` writes every recorded act, with its account and time, to a JSON or CSV file, and `icd-workbench govern verify` says whether the file is unchanged and still agrees with the database. The command line tool now holds the driver for PostgreSQL to read it, and changes nothing there (#182).
 - **The keyboard stays where a command or link leads.** Now and then the editor gave the workbench the focus twice, and the row or part just opened, for example a generated requirement from **Find Object**, lost it (#357).
