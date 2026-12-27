@@ -79,7 +79,7 @@ class MovedError extends Error {}
 const MOVED_TRIES = 5;
 const NEWER_GONE = 'Nothing was written. This project has integration data made by a newer version of ICD Workbench, which is not in the folder any more and was never read here, so it cannot be written again. Take the folder "integration" back, for example from Git.';
 const TAKEN_OVER = 'Nothing was written, because the folder was taken over by another program in the middle of this save. Your computer may have been asleep. Save again.';
-const KEEP_CHANGING = 'Nothing was written, because another program keeps changing the files. Save again when it has finished.';
+const keepChanging = (name: string) => `Nothing was written, because another program keeps changing the files, the last time ${name}. Save again when it has finished.`;
 /** The lock is looked at again after this time. Only a computer that slept loses it. */
 const HELD_MS = 1000;
 
@@ -141,7 +141,7 @@ const finishing = new Map<string, Promise<string | undefined>>();
 const code = (e: unknown) => (e as NodeJS.ErrnoException).code;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** Writes a file so that it holds either the old text or the new, never part of one. `last` is asked just before it takes its place, and stops it with an error. */
+/** Writes a file so that it holds either the old text or the new, never part of one. `last` is asked just before it takes its place, and stops it with an error: at each try, as whoever had the file open on Windows may have stored something in it. */
 export async function replaceFile(file: string, text: string | Uint8Array, last?: () => Promise<void>): Promise<void> {
   // Follow a link, so that it keeps pointing at the file it did.
   const target = await fs.realpath(file).catch(() => file);
@@ -154,8 +154,7 @@ export async function replaceFile(file: string, text: string | Uint8Array, last?
     } finally {
       await handle.close();
     }
-    await last?.();
-    await patiently(() => fs.rename(temp, target));
+    await patiently(async () => { await last?.(); await fs.rename(temp, target); });
   } catch (e) {
     await patiently(() => fs.rm(temp, { force: true })).catch(() => {});
     throw e;
@@ -445,6 +444,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     });
     left.push(...this.fixed().filter((name) => !Object.hasOwn(last, name)));
     let folders = stood.folders;
+    const listed = new Map<string, ReadonlySet<string>>();
     if (relisted.length) {
       const now = new Map(stood.folders);
       const top = new Set(this.folders());
@@ -452,6 +452,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         const look = await this.standing(folder, tells);
         const { files, ...found } = this.sortOut(folder, top.has(folder), await this.held(folder));
         now.set(folder, { look, ...found });
+        listed.set(folder, new Set(files));
         left.push(...files.filter((name) => !Object.hasOwn(last, name)));
         for (const x of found.within) if (!stood.folders.has(x)) await list(x);
       };
@@ -466,6 +467,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       if (look && text !== undefined) this.seen.set(name, { look, text }); else this.seen.delete(name);
       if (text !== last[name]) changed.set(name, text);
     });
+    // Where "a" and "A" are the same to the disk, it also finds a file whose name is no longer the workbench's own. That one counts by its name, as in a full reading.
+    if (listed.size) for (const name of names) if (listed.get(name.slice(0, name.lastIndexOf('/')))?.has(name) === false) changed.set(name, undefined);
     const files = changed.size ? withChanges(last, new Map([...changed].map(([name, text]) => [name, text ?? null]))) : last;
     this.last = files;
     this.stood = { of: files, folders };
@@ -656,7 +659,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       // Neither the old text nor the new: a checkout or an editor has been here since, and is not to be undone.
       if (now !== before && now !== after) other ??= name;
     });
-    if (other) return setAside(`${other} has been changed since`);
+    // On the way back such a file is left as it is, and the others are taken back all the same, as whoever began it would have done.
+    if (other && journal.direction !== 'back') return setAside(`${other} has been changed since`);
     const notice = this.options.finishing?.();
     try {
       await this.putAll(journal, journal.direction, held, (name) => { other = name; }, notice?.report);
@@ -685,7 +689,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   /** Puts one file in place, or removes it. `last` is asked just before. */
   private async put(name: string, text: string | null, last: (name: string) => Promise<void>): Promise<void> {
     if ((await this.text(name)) === (text ?? undefined)) return;
-    if (text === null) { await last(name); await patiently(() => fs.rm(this.at(name), { force: true })); }
+    if (text === null) await patiently(async () => { await last(name); await fs.rm(this.at(name), { force: true }); });
     else await this.replace(this.at(name), text, () => last(name));
   }
 
@@ -737,9 +741,10 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     let done = 0;
     let sure = since;
     const last = async (name: string) => {
-      if (Date.now() - sure > HELD_MS || Date.now() < sure) { if (!(await held())) throw new BusyError(TAKEN_OVER); sure = Date.now(); }
+      // Until the answer comes at once: the computer can also fall asleep during the question.
+      for (let asked = Date.now(); asked - sure > HELD_MS || asked < sure; asked = Date.now()) { if (!(await held())) throw new BusyError(TAKEN_OVER); sure = asked; }
       const now = (await this.text(name)) ?? null;
-      if (now !== files[name].before && now !== files[name].after) { on(name); throw new MovedError(`${name} was changed in the middle of this save`); }
+      if (now !== files[name].before && now !== files[name].after) { this.seen.delete(name); on(name); throw new MovedError(`${name} was changed in the middle of this save`); }
     };
     const all = Object.entries(files).map(([name, f]) => [name, direction === 'back' ? f.before : f.after] as const);
     const others = new Set<string>();
@@ -891,7 +896,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         const { target, there } = onto(disk);
         const changes = differing(disk ?? {}, target);
         if (disk && !changes.size) return (this.known = current);
-        if (!(await this.write(disk ?? {}, changes, held, progress))) { if (tries === MOVED_TRIES) throw new Error(KEEP_CHANGING); continue; }
+        const moved = await this.write(disk ?? {}, changes, held, progress);
+        if (moved) { if (tries === MOVED_TRIES) throw new Error(keepChanging(moved)); continue; }
         this.extras = extrasOf(target, this.layout, undefined, disk && there && { files: disk, extras: there });
         this.known = revisionOf(target);
         this.last = Object.fromEntries(Object.keys(target).sort().map((name) => [name, target[name]]));
@@ -918,10 +924,10 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   /**
-   * Writes these files as one step, with the lock held. False when somebody changed one of them since `disk` was read:
-   * then nothing is written, and it is to be looked at anew.
+   * Writes these files as one step, with the lock held. Gives the name of a file that somebody changed since `disk` was
+   * read: then nothing is written, and it is to be looked at anew.
    */
-  private async write(disk: FileSet, changes: Changes, held: Holding, progress?: Progress): Promise<boolean> {
+  private async write(disk: FileSet, changes: Changes, held: Holding, progress?: Progress): Promise<string | undefined> {
     const names = [...changes.keys()];
     const lost = fixedProblem(some(disk, names), Object.fromEntries([...changes].flatMap(([name, text]) => (text === null ? [] : [[name, text]]))), this.layout);
     if (lost) throw new Error(lost);
@@ -932,9 +938,14 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     let since = 0;
     const still = async () => { const now = Date.now(); if (!(await held())) throw new BusyError(TAKEN_OVER); since = now; };
     await still();
-    let moved = false;
-    await each(names, async (name) => { moved ||= ((await this.text(name)) ?? null) !== (disk[name] ?? null); });
-    if (moved) return false;
+    let moved: string | undefined;
+    await each(names, async (name) => {
+      if (((await this.text(name)) ?? null) === (disk[name] ?? null)) return;
+      moved = name;
+      // Not every disk tells of each change. Whatever it says of this file, it is read the next time.
+      this.seen.delete(name);
+    });
+    if (moved) return moved;
     await replaceFile(this.at(JOURNAL), JSON.stringify(journal), still);
     let writing = 'The folder';
     // Whoever has the folder now has finished this save by its journal, and may have saved on top of it. Nothing of that is taken back.
@@ -956,13 +967,13 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         // The record still says forward, so the next opening goes on with the save.
         throw back ? e : unsure(e, `${why} The save is finished the next time the folder can be read.`);
       }
-      if (e instanceof MovedError) return false;
+      if (e instanceof MovedError) return writing;
       throw new Error(`${why} The stored files are as they were.`);
     }
     // The record that is there may be of somebody else's save by now.
     if (!(await held())) throw takenOver();
     await patiently(() => fs.rm(this.at(JOURNAL), { force: true })).catch((e: Error) => { throw unsure(e, `All files were written, but ${JOURNAL} could not be removed: ${e.message}.`); });
-    return true;
+    return undefined;
   }
 
   /** Puts edits on what is stored by then, in the order they were asked for, as saves are. */
@@ -985,7 +996,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         const seen = now.revision === base;
         const next = work({ project: now.project, revision: now.revision }, seen);
         const changes = this.toWrite(now, next);
-        if (changes.size && !(await this.write(disk, changes, held, progress))) { if (tries === MOVED_TRIES) throw new Error(KEEP_CHANGING); continue; }
+        const moved = changes.size ? await this.write(disk, changes, held, progress) : undefined;
+        if (moved) { if (tries === MOVED_TRIES) throw new Error(keepChanging(moved)); continue; }
         if (changes.size) await this.clearLeft(unplaced);
         return { now, next, changes, seen };
       }

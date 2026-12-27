@@ -77,10 +77,10 @@ const file = (id: string) => join(dir, 'devices', `${id}.json`);
 const opened = async (options: RepositoryOptions = {}) => { const r = new JsonRepository(dir, { lockWaitMs: 200, ...options }); const { project: known, revision: base } = (await r.load())!; return { r, known, base }; };
 /** As a program that is started afterwards finds it, after the while that a lock is believed. */
 const now = async () => { own.step = undefined; ahead += 60_000; const got = (await new JsonRepository(dir).load())!; expect(got.warning).toBeUndefined(); return got.project; };
-/** Counts the steps, and does something at one of them. `max` is how many there were. */
-function atStep(n: number, act: (what: string, file: string, half?: () => Promise<unknown>) => Promise<void> | void) {
+/** Counts the steps, and does something at one of them. While `not` says so, it waits for the next one. */
+function atStep(n: number, act: (what: string, file: string, half?: () => Promise<unknown>) => Promise<void> | void, not = () => false) {
   const seen = { steps: 0, at: '' };
-  own.step = async (what, name, half) => { if (seen.steps++ !== n) return; seen.at = `${what} ${name.slice(dir.length + 1)}`; await act(what, name, half); };
+  own.step = async (what, name, half) => { if (seen.at || seen.steps++ < n || not()) return; seen.at = `${what} ${name.slice(dir.length + 1)}`; await act(what, name, half); };
   return seen;
 }
 
@@ -100,6 +100,12 @@ describe('an editor, a script or Git changes files without a look at the lock', 
   /** Between the last look at a file and the new one in its place nobody can be kept out. Those few steps are left out. */
   const isGap = (what: string, name: string) => (what === 'rename' && name === file(FIRST)) || (own.at.includes(file(FIRST)) && existsSync(join(dir, '.icd-journal.json')));
 
+  /**
+   * Windows replaces no file that the program is reading, and here the editor is in the program, which cannot read on while
+   * the editor waits for it. So it comes at the next step at which none of its files is open.
+   */
+  const isOpen = () => process.platform === 'win32' && [FIRST, SECOND, BY_HAND, GONE].some((id) => own.at.includes(file(id)));
+
   it('at any step: both are there', async () => {
     let gap = 0;
     let over = 0;
@@ -107,7 +113,7 @@ describe('an editor, a script or Git changes files without a look at the lock', 
       start();
       const { r, known, base } = await opened();
       let inGap = false;
-      const seen = atStep(n, (what, name) => { if (isGap(what, name)) { inGap = true; gap += 1; return; } byEditor(n); });
+      const seen = atStep(n, (what, name) => { if (isGap(what, name)) { inGap = true; gap += 1; return; } byEditor(n); }, isOpen);
       const got = await r.change(mine(), { base, known });
       own.step = undefined;
       if (!seen.at) break;
@@ -129,7 +135,7 @@ describe('an editor, a script or Git changes files without a look at the lock', 
       const [first, second] = [40 + below(80), 1 + below(40)];
       let steps = 0;
       let last = -1;
-      own.step = (what, name) => { steps += 1; if (steps < first || last >= first || (last >= 0 && steps < first + second) || isGap(what, name)) return; last = last < 0 ? 0 : first; byEditor(last); };
+      own.step = (what, name) => { steps += 1; if (steps < first || last >= first || (last >= 0 && steps < first + second) || isGap(what, name) || isOpen()) return; last = last < 0 ? 0 : first; byEditor(last); };
       const e = await r.change(mine(), { base, known }).then(() => undefined, (x: Error) => x);
       own.step = undefined;
       if (last < 0) continue;

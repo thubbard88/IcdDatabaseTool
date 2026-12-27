@@ -257,6 +257,9 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 - **Whether it is settled is asked once, before the lock**, at the first save after opening (0.5 s in the large project). After an edit by hand or a merge in Git it may not be. Then that one save is worked out as a whole.
 - **What a few changed files say is held against the whole:** a project read from them counts only when a save of it would leave these very files. When somebody committed or released, more than 2,000 files differ, or a file has a fault, all is read.
 - **Each file is looked at twice more**, just before the journal and just before it is replaced. When somebody without the lock was there, the save is taken back, their file stays, and it starts again, five times at most.
+- **On Windows a file is looked at again at each try to replace or remove it**, as the program that had it open may have stored something in it before it let go.
+- **A file that turns out to be another one is read the next time, whatever the disk says of its times.** Some network drives and sync tools put back a file with the size and the times that it had. Of a file that is not to be written this is only noticed at the next opening.
+- **A save that is being taken back is taken back to the end**, also by the next opening after a stop. A file that somebody else changed meanwhile stays as it is.
 - **After more than a second the lock is looked at again** before each file, as a computer that slept may have lost it.
 - **A folder with the time that it had is not listed again** only on APFS, the disk of a Mac. On Linux, on Windows and on a network drive all folders are listed as before. How the folders stand is known from the opening.
 - **Commits, releases and decisions still take `save`**, which works out all files, and goes through the same steps under the lock. So does the watch, which reads all.

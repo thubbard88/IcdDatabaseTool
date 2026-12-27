@@ -3,7 +3,7 @@ import { deltaOf, withDelta } from '../core/delta';
 import { INTEGRATION_KEYS } from '../core/bindings/data';
 import type { StoredProject } from '../core/stored/storedProject';
 import { instanceShapeProblems } from '../core/stored/validate';
-import { STORED_KEYS } from './checked';
+import { isOptional, STORED_KEYS } from './checked';
 import { early, extrasOf, heldBy, holds, ontoStored, OWN_MARKS, pick, storedFormat, toFiles, within, write, type Extras, type FileSet } from './jsonFiles';
 import { formatFor, isFile, isFolder, isRecords, prefixOf, PROJECT_FILE, type FolderPlace, type Had, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
 import { markKeys, PEOPLE_FILE, writePeople } from './peopleFile';
@@ -200,7 +200,7 @@ export function readChanged(was: StoredProject, files: FileSet, changed: Readonl
           const held = value as Obj;
           // A release was made, or taken out.
           if (p.file === PROJECT_FILE && !sameJson(held.releases, releasesOf(was, layout))) return undefined;
-          for (const k of p.keys) if (k in held) next[k] = sameRecords(k, before[k], held[k]); else delete next[k];
+          for (const k of p.keys) if (k in held) next[k] = sameRecords(k, before[k], held[k]); else if (isOptional(k)) delete next[k]; else return undefined;
         }
         continue;
       }
