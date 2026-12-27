@@ -18,6 +18,7 @@ export const RULES = {
   estimated: ['report', 'block'],
   open: ['report', 'block'],
   coverage: ['report', 'settle'],
+  retired: ['report', 'settle'],
   warnings: ['report', 'settle'],
 } as const satisfies Record<string, readonly Level[]>;
 export type Rule = keyof typeof RULES;
@@ -30,20 +31,20 @@ export type FileKind = (typeof FILE_KINDS)[number];
 export interface PolicyValues { rules: Rules; files: FileKind[] }
 
 /**
- * The table of presets, here and nowhere else. The owner has not confirmed it yet. Once a version with it is published, other values
+ * The table of presets, here and nowhere else. Once a version with it is published, other values
  * need a new form, and this table stays for reading records of this one.
  */
 export const PRESETS = {
   development: {
-    rules: { approvals: 'report', receivers: 'report', bindings: 'report', unassessed: 'report', estimated: 'report', open: 'report', coverage: 'report', warnings: 'report' },
+    rules: { approvals: 'report', receivers: 'report', bindings: 'report', unassessed: 'report', estimated: 'report', open: 'report', coverage: 'report', retired: 'report', warnings: 'report' },
     files: [],
   },
   integration: {
-    rules: { approvals: 'block', receivers: 'settle', bindings: 'report', unassessed: 'block', estimated: 'report', open: 'report', coverage: 'settle', warnings: 'report' },
+    rules: { approvals: 'block', receivers: 'settle', bindings: 'report', unassessed: 'block', estimated: 'report', open: 'report', coverage: 'settle', retired: 'report', warnings: 'report' },
     files: ['c-headers', 'cpp-headers'],
   },
   controlled: {
-    rules: { approvals: 'block', receivers: 'settle', bindings: 'settle', unassessed: 'block', estimated: 'block', open: 'report', coverage: 'settle', warnings: 'settle' },
+    rules: { approvals: 'block', receivers: 'settle', bindings: 'settle', unassessed: 'block', estimated: 'block', open: 'report', coverage: 'settle', retired: 'settle', warnings: 'settle' },
     files: ['pins', 'requirements', 'latency', 'c-headers', 'cpp-headers'],
   },
 } satisfies Record<string, PolicyValues>;
