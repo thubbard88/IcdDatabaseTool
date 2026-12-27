@@ -142,9 +142,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx vitest run test/governed test/postgres
+      - run: npx vitest run test/governed test/postgres test/operations.test.ts
         env:
           ICD_TEST_POSTGRES: postgres://postgres:only-for-this-job@localhost:5432/postgres
+          # For the tests of backup and restore, as above.
+          ICD_TEST_PG_CONTAINER: ${{ job.services.postgres.id }}
 
   # Installs that same .vsix in an editor and works with it.
   smoke:

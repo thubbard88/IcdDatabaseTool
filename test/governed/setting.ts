@@ -99,5 +99,7 @@ export async function setting({ before = async (_c: Connection, _as: (name: stri
     await server.sql(`select icd_governed.govern($1, $2, array['Systems', 'Safety'], false, 'test')`, [made.id, as('manager')]);
     return made;
   };
-  return { server, at, as, session, own, rows, call, attempt, state, events, commit, approve, release, right, settle, usualRights, project, governed, stop };
+  /** Somebody, or with nobody named the administrator, in another database of this server. */
+  const into = (database: string, who?: Who) => connect({ ...server.at('', who && as(who)), database }, who ? password : server.password, { encryption: 'auto' });
+  return { server, at, as, own, session, into, password, rows, call, attempt, state, events, commit, approve, release, right, settle, usualRights, project, governed, stop };
 }

@@ -241,12 +241,15 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 
 **Out again.** A governed project is not made ordinary again. **Copy Project** makes an ordinary copy, in which every approval is a recorded name. The audit records go beside it as an export, and not into the copy as if they were checked there.
 
-**Backup.** By the administrator, for the whole database, with the accounts (`pg_dumpall --roles-only`). An ordinary account cannot make a whole backup any more: `pg_dump` stops at rows it may not see. The present guide shows it with the account of a user and has to change.
+**Backup.** By the administrator, for the whole database, with the accounts (`pg_dumpall --roles-only`). The steps are in [operations.md](../operations.md#a-database-with-governed-projects). An ordinary account cannot make a backup: `pg_dump` stops at the numbers and rows it may not see, also when it is told to leave out rows (`--enable-row-security`). It leaves a file that is not whole.
 
 **Restore.**
 
+- **Approvals and releases are refused after every `pg_restore`**, until the administrator runs `protect()` again. Owners, rights, row security, policies, triggers and functions are the same, but the server writes the rights of two functions and the text of one view (`routing`) in another way, and the sum over the protection holds that text. To tell this from a real change, the guide has a sum over the functions alone, which stays the same.
 - On the same server: `verify` with the last exported sum tells whether events are missing since the backup. The administrator records the restore as an event.
-- On another server the accounts have new numbers, so no right counts and nobody can open the project until the administrator has confirmed each account. That is meant so.
+- On another server the accounts have new numbers, so no right counts and nobody can open the project until the administrator has confirmed each account, or at least the project manager, who then gives the other rights again. That is meant so. A right needs the name and the number: somebody whose account got the old number of another gets nothing by it. Approvals from before do not count there.
+- **What was taken away after the backup is back**, rights and approvals too. The project manager compares.
+- `pg_restore` gives the rights last, after row security and triggers. So a restore that is under way, or stopped, opens nothing.
 
 **Export.** JSON, one event on each line, with its sum, and CSV for reading. By any reader, also from the command line tool, which can check such a file by itself.
 
@@ -266,6 +269,7 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 | `prepared.test.ts` | What somebody can leave in the database for the administrator |
 | `boundaries.test.ts` | Each rule in each form of the protection, and an upgrade that is refused or cut off. Also on the embedded engine |
 | `installed.test.ts`, `security.test.ts` | What is installed, to the letter, and the list of objects in [governed-security.md](governed-security.md) |
+| `restore.test.ts` | Backup and restore, with the commands of the guide |
 | `managed.test.ts` | Set up by an administrator who is not a superuser, but may create accounts and owns the database |
 
 Shown, with the functions and with SQL of the person's own:
@@ -292,7 +296,9 @@ All tables and catalogs are named in full in the functions. Functions, operators
 
 Time for 720 signals, server on the same computer and busy with other tests: a save of one change 0.1 s and a save with a commit 1.1 s, against 0.05 s and 0.2 s in an ordinary project. Approve 0.07 s, release 0.3 s, verify 0.2 s.
 
-**Not tried:** `pg_dump` and restore of a governed project (step 6). A managed service: only an administrator with fewer rights on a server of our own. The sign-in on the embedded engine, which has none. Nobody outside has reviewed the rules. That should happen before the word "protected" appears in the product.
+**Backup and restore** were tried on 2026-12-27 with PostgreSQL 16.16 and 18.7 on macOS, on each and from 16.16 to 18.7, with form 2 of the protection. The ways were: `pg_dump` and `pg_restore` with `pg_dumpall --roles-only`, beside the database in use, in its place and on another server; a whole server with `pg_dumpall`; and `pg_basebackup`, from a server to one of the same version. After each, every row and the numbers of new rows were as before, and the attempts of each account to change a record failed. After `pg_restore` all that the catalogs say of the two schemas was compared too, and was the same. `verify` found nothing for whoever has a right. The attempts also failed while a restore was under way: they were made after every twelve of its 430 steps, and after each single right that it gives at the end, and in a database whose restore was killed. The tests of `test/governed` hold on databases that went through a restore, but for those that begin with a database without the protection, where there is nothing to restore. `restore.test.ts` repeats the commands of the guide in CI.
+
+**Not tried:** A managed service, for backup and restore as well: only an administrator with fewer rights on a server of our own. The sign-in on the embedded engine, which has none. Nobody outside has reviewed the rules. That should happen before the word "protected" appears in the product.
 
 ## 6. Acceptance lines
 
@@ -320,7 +326,7 @@ The number is the step. Lines of steps 3 and 4 name their tests in `test/governe
 | Direct writes cannot alter releases or audit records, also by other ways | As above, and *is still held when given the rights to all tables*, *cannot become someone else* (4). The present connector, the last released extension, and SQL (5) |
 | Access across projects fails | *shows one project to nobody who has rights in another only*, over every table and view there is, so that a new one is included (4) |
 | A next release keeps the exact earlier one | *keeps a release to the letter*, C *goes from an edit to a release* (3, 4) |
-| Restore and replay show traceability | Back up, restore on the same and on another server, `verify`, confirm accounts. Rights and rules worked out from the events are those that hold (6) |
+| Restore and replay show traceability | `restore.test.ts`: *is the same when it is restored beside, and what was lost since the backup is noticed*, *gives nobody a right where the accounts have other numbers, until they are confirmed*, *is open to nobody until the restore is done* (6). Not yet: rights and rules worked out from the events are those that hold |
 | Changes are detected | *shows a change to a release, an event or the history* (4) |
 | Audit records can be queried by themselves | *does not show it once all sums were worked out again* reads them with SQL and checks the export without the database (4). The same from the command line tool (6) |
 | No claim of tamper-proofness | The same test shows the limit. *never calls anything tamper-proof* in `test/acts.test.ts` (4) |
@@ -336,7 +342,7 @@ Each can be merged by itself. Until step 5 nobody sees a governed project.
 | 3 | **Built, and used from step 4 on** (`src/core/stored/acts.ts`). **Records apart from the working copy.** The connector tells a new commit, approval, release or decision from an edit. The state of a release is worked out. Ordinary projects are stored as now | 2 |
 | 4 | **Built, and used from step 5 on** (`src/storage/postgresProtection.ts`, `src/storage/protection/`, `src/storage/postgresGoverned.ts`). **The protection in the database**, from the prototype, as a script an administrator can read before running it. Its own version number. Tests on PostgreSQL 16, 17 and 18. The connector uses the functions | 3, decisions 1 to 4 |
 | 5 | **Built but for the screens** (`src/storage/postgresMoveOver.ts`, `src/core/model/governed.ts`, `src/core/governed.ts`). **Moving a project over**, rights, rules and events on screen, earlier approvals marked. A reason asked for when an approval or a decision is taken back. The screens follow the last section | 4 |
-| 6 | **Audit export and check** in the workbench and the command line tool. The last sum in the release manifest. Backup and restore with their tests. Guide | 5 |
+| 6 | **Audit export and check** in the workbench and the command line tool. The last sum in the release manifest. **Built:** backup and restore with their tests, and the guide | 5 |
 | 7 | **A review by someone else**, with the rights of an editor and the aim to approve ([guide](governed-review.md)). Then the texts of the product | 6, decision 5 |
 
 Beside this: a released revision of a shared message definition can be changed in the working copy with SQL. Commits and releases hold their own copy of it, and the workbench reports the changed checksum. Closing it on the server fits after step 4.
