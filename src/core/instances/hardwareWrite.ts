@@ -24,7 +24,8 @@ const refuse = (why: string): never => { throw new EditRefused(why); };
 // Words
 
 const { channels } = FIELDS.realizations;
-const ANALOG = { ...channels.parts.receivers.parts, ...channels.parts.source.parts, quantity: channels.parts.quantity, scaling: channels.parts.scaling };
+/** Every field of an analog end, whichever side it is on, with its words. */
+export const ANALOG = { ...channels.parts.receivers.parts, ...channels.parts.source.parts, quantity: channels.parts.quantity, scaling: channels.parts.scaling };
 /** What people call a field of a part: "Errors › Offset", "Pin 4 › Signal name". */
 export function fieldLabel(kind: PartKind, field: string): string {
   if (kind === 'connector') {
@@ -134,7 +135,7 @@ const usesDevices = (collection: keyof WholeDesign, x: Whole): string[] => {
 };
 
 /** Fields that no end and no connector can be without. */
-const NEEDED: ReadonlySet<string> = new Set(['kind', 'wiring', 'quantity', 'type', 'gender']);
+export const NEEDED: ReadonlySet<string> = new Set(['kind', 'wiring', 'quantity', 'type', 'gender']);
 
 /** The change as fields of the part, with the connector and the port called as the description calls them. */
 function asFields(h: Hardware, { at, field, value }: Change): [field: string, value: unknown][] {
@@ -165,7 +166,7 @@ export const ownProblem = (part: Part, x: Pick<OwnValue, 'field' | 'reason'> & {
         : !x.reason.trim() ? `"${fieldLabel(part.kind, x.field)}" of ${part.name} differs from the description. Say why.` : undefined);
 
 /** The use with these values set here. One that is what the description says is not kept. */
-function withOwnValues(part: Part, use: HardwareUse, given: [string, unknown][], reason: string): HardwareUse {
+export function withOwnValues(part: Part, use: HardwareUse, given: [string, unknown][], reason: string): HardwareUse {
   const shared = fieldsOfPart(part, use.mode) ?? new Map<string, unknown>();
   const own = [...(use.own ?? [])];
   for (const [field, value] of given) {
