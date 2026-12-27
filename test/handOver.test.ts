@@ -20,11 +20,13 @@ let stored: { project: Project; number: number };
 let told: ToWebview[];
 let said: string[];
 let kept: Project | undefined;
+/** Edits of a project that was left. */
+let aside: Project[];
 const last = <T extends ToWebview['type']>(type: T) => told.filter((m): m is Extract<ToWebview, { type: T }> => m.type === type).at(-1);
 
 async function opened() {
   stored = { project: words('was')(START), number: 0 };
-  [told, said, kept] = [[], [], undefined];
+  [told, said, kept, aside] = [[], [], undefined, []];
   const repository = () => ({
     load: async () => ({ project: stored.project, revision: `v${stored.number}` }),
     save: async (project: Project, base: string) => {
@@ -34,7 +36,7 @@ async function opened() {
     },
   }) as ProjectRepository;
   const host = new SessionHost(repository, { post: (m) => told.push(m), ask: async () => undefined, error: (m) => said.push(m), show: () => {}, reopen: () => {} }, { known: 'me', need: async () => 'me' }, undefined,
-    { hold: (now) => { kept = now()?.project; }, any: async () => false, find: async () => [], adopt: async () => false, drop: async () => {} });
+    { hold: (now) => { kept = now()?.project; }, any: async () => false, find: async () => [], adopt: async () => false, drop: async () => {}, leave: async (u) => { aside.push(u.project); return 'file'; } });
   await host.start({ kind: 'folder', path: '/a' });
   const { session } = last('project')!;
   const say = (m: object) => host.receive({ session, base: 'v0', ...m } as ToHost);
@@ -102,6 +104,22 @@ describe('the host', () => {
     expect(textOf(kept)?.[0]).toBe('one');
   });
 
+  it('says that nothing was committed when the page closes before the whole of a commit has come', async () => {
+    const { host, say, base } = await opened();
+    await say({ type: 'save', version: 0, act: 'commit', set: 'nonsense' });
+    await host.closed();
+    expect([said, stored.number]).toEqual([[expect.stringMatching(/^Nothing was committed\. It was for/)], 0]);
+    expect(base).toBe(stored.project);
+  });
+
+  it('says nothing of a commit whose whole has come', async () => {
+    const { host, say, base } = await opened();
+    await say({ type: 'save', version: 0, act: 'commit', set: 'nonsense' });
+    await say({ type: 'save', version: 0, act: 'commit', project: toSend(words('mine')(base)) });
+    await host.closed();
+    expect([said, stored.number]).toEqual([[], 1]);
+  });
+
   it('still misses the edits of a draft when a commit made on them arrives and is not stored', async () => {
     const { host, say, base } = await opened();
     await say({ type: 'draft', version: 1, set: 'nonsense' });
@@ -110,6 +128,21 @@ describe('the host', () => {
     expect([last('conflict')?.version, host.unsaved, kept]).toEqual([1, true, undefined]);
     await host.closed();
     expect(said).toEqual([expect.stringMatching(/did not arrive whole/)]);
+  });
+
+  it('keeps the edits of such a draft when their whole comes after another project was opened', async () => {
+    const { host, say, base } = await opened();
+    await say({ type: 'draft', version: 1, set: 'nonsense' });
+    stored.number = 5;
+    await say({ type: 'save', version: 1, act: 'commit', set: setOf(base, words('mine')(base)) });
+    await host.switchTo({ kind: 'folder', path: '/b' });
+    await say({ type: 'draft', version: 1, project: toSend(words('mine')(base)) });
+    expect(aside.map((p) => textOf(p)?.[0])).toEqual(['mine']);
+    // Once more, as the answer and what the page sends when it leaves can both come.
+    await say({ type: 'draft', version: 1, project: toSend(words('mine')(base)) });
+    expect(aside).toHaveLength(1);
+    await host.closed();
+    expect(said.filter((x) => /did not arrive whole/.test(x))).toEqual([]);
   });
 
   it('drops a draft that comes late, behind a later one', async () => {

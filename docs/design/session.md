@@ -76,7 +76,7 @@ The host looks at the version of the set, at `base`, at the sum of each record b
 | `wanted` for a draft after the whole of that or a later version was sent | Dropped |
 | The files are gone | The page rests on a revision that the host has no project of. The first set is answered with `wanted` |
 | The project was left, and a set of it does not fit | Nothing is asked. The page sends its edits whole when it hears that the project was left |
-| The page is closed, or starts again, before the whole has come | These edits are lost. It is said, and the ones before are held and asked about |
+| The page is closed, or starts again, before the whole has come | These edits are lost. It is said, and the ones before are held and asked about. Of a commit or a release it is said that nothing was made |
 | An Undo, a merge, a save during the edit | Nothing special: the next set is made against the `base` that there is then |
 
 Who changed what is not in a set, and its sum does not count it: the host makes the marks.
@@ -122,7 +122,7 @@ Two things stay apart, as they mean different things. A start of the page is ove
 - When others change what is stored and put it back, both during one save, the page can show the state in between until the next change. Nothing is written on it: the next save finds out.
 - Whoever chooses Discard, and whose page then puts a change by others under the same edits before it hears that the project was left, is asked about these edits once more. Nothing is lost by that.
 
-- With a conflict open, Undo can take back the last own edit. Then nothing is unsaved, and the question stays until it is answered.
+- With a conflict open, Undo can take back what was in conflict. Then there is nothing left to choose, and the stored version comes in, under the edits that are left.
 
 ## How it is tested
 

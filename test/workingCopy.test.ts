@@ -48,6 +48,29 @@ describe('an edit', () => {
   });
 });
 
+describe('Undo while a conflict is open', () => {
+  const asked = (...mine: ((p: Project) => Project)[]) => copy.arrived(edited(at(), ...mine), { disk: described('theirs')(START), revision: 'v1' }, {}).state;
+  const undone = (s: State) => copy.undo(s, {}) as Step;
+
+  it('takes in the stored version when nothing of the edits is left, and does not show the one before as saved', () => {
+    const s = asked(described('mine'));
+    expect(s.conflict).toBeDefined();
+    const { state } = undone(s);
+    expect([texts(state.working), texts(state.saved), state.base, state.conflict, copy.isDirty(state), state.past]).toEqual([['theirs', 'was'], ['theirs', 'was'], 'v1', undefined, false, []]);
+    expect(state.version).toBeGreaterThan(s.version);
+  });
+
+  it('puts the edits that are left on the stored version when none of them is in conflict', () => {
+    const { state } = undone(asked(described('other', 1), described('mine')));
+    expect([texts(state.working), state.base, state.conflict, copy.isDirty(state)]).toEqual([['theirs', 'other'], 'v1', undefined, true]);
+  });
+
+  it('goes on asking while something is in conflict', () => {
+    const { state } = undone(asked(described('mine'), described('other', 1)));
+    expect([texts(state.working), state.base, copy.clashes(state).length]).toEqual([['mine', 'was'], 'v0', 1]);
+  });
+});
+
 describe('a save', () => {
   it('starts only when there is something to store, and nothing in its way', () => {
     const s = edited(at(), described('a'));
