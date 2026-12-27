@@ -7,10 +7,11 @@ import type { StoredProject } from '../core/stored/storedProject';
 import { checkFileFormat, checkFormat, conversionOf, early, formatOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Early, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
 import { isIntegrationFile, isSymbolsFile } from './integrationFiles';
-import { askOfMany, MANY, type Entry, type Look } from './manyFiles';
+import { askOfMany, MANY, type Entry, type Look, type Part, type Taken } from './manyFiles';
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
+import { wholeFolder, withoutCopy, type Whole } from './wholeFolder';
 import { ConflictError, EMPTY, ReadOnlyError, unknownAccess, type Access, type Progress, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
 type Stored = StoredAs<StoredProject>;
@@ -145,12 +146,16 @@ export async function replaceFile(file: string, text: string): Promise<void> {
 export function revisionOf(files: FileSet | undefined): string {
   if (!files) return EMPTY;
   const hash = createHash('sha256');
+  // Some at a time, as each call takes longer than the few characters of a file.
+  let some = '';
   for (const name of Object.keys(files).sort()) {
     const marks = name === PEOPLE_FILE ? readPeople(files[name]) : undefined;
     if (marks && !Object.keys(marks).length) continue;
     const text = marks ? JSON.stringify(marks) : plainText(files[name]);
-    hash.update(`${name}\0${text.length}:${text}\0`);
+    some += `${name}\0${text.length}:${text}\0`;
+    if (some.length > 65_536) { hash.update(some); some = ''; }
   }
+  hash.update(some);
   return hash.digest('hex').slice(0, 24);
 }
 
@@ -210,10 +215,13 @@ async function each<T>(items: T[], work: (item: T) => Promise<void>): Promise<vo
 }
 
 /** What the opening of a project does while the disk is still at work: with each file that was read, and with all of them while it is looked whether they are still the same. */
-interface Ahead { got(name: string, text: string): void; open(files: FileSet, strays: string[], warning: string | undefined): void }
+interface Ahead { got(file: Pick<Taken, 'name' | 'text' | 'value' | 'like'>): void; open(files: FileSet, strays: string[], warning: string | undefined): void }
 
 /** What was seen of a file, unless it had been changed a moment before that. */
 const settledLook = ({ look, changedMs }: Look, asked: number) => (changedMs < asked - JUST_NOW_MS ? look : undefined);
+
+/** What `read` gives. `again` says whether all is still as it was read, where that can be asked in less time than by reading again. */
+interface Found { files: FileSet | undefined; strays: string[]; again?: () => Promise<boolean> }
 
 export class JsonRepository implements ProjectRepository<StoredProject> {
   /** Revision last loaded or saved here, so that our own writes are not reported as outside changes. */
@@ -268,57 +276,91 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     });
   }
 
-  /** Names of the workbench's own files that are there, and of others beside them that look like data. */
-  private async names(meanwhile?: () => void): Promise<{ own: string[]; strays: string[] }> {
-    const places = allPlaces(this.layout);
-    const own = new Set(places.flatMap((p) => (isFile(p) ? [p.file] : isRecords(p) ? p.files.map((f) => prefixOf(p) + f) : [])));
-    const strays: string[] = [];
+  /** The folders with files of the workbench in them, or with a folder for each record. */
+  private folders(): string[] {
+    return [...new Set(allPlaces(this.layout).flatMap((p) => (isFolder(p) ? [p.folder] : isRecords(p) ? p.folders.map((f) => prefixOf(p) + f) : [])))];
+  }
+
+  /** What is in a folder, and nothing when there is none. */
+  private async held(folder: string): Promise<Entry[]> {
+    try {
+      return (await patiently(() => fs.readdir(this.at(folder), { withFileTypes: true }))).map((e): Entry => [e.name, e.isDirectory() ? 'folder' : 'other']);
+    } catch (e) {
+      if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') return [];
+      throw new Error(`${folder} could not be read: ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * Names of the workbench's own files that are there, and of others beside them that look like data. With `begin`, the
+   * files of a very large project are read as well while the rest is still being listed.
+   */
+  private async names(meanwhile?: () => void, begin?: (found: (folder: string, held: Entry[] | undefined) => void) => Whole): Promise<{ own: string[]; strays: string[] }> {
+    const own = new Set(allPlaces(this.layout).flatMap((p) => (isFile(p) ? [p.file] : isRecords(p) ? p.files.map((f) => prefixOf(p) + f) : [])));
+    const strays = new Set<string>();
+    let left: string[] = [];
     const within: string[] = [];
-    const sort = (folder: string, deeper: boolean, held: Entry[]) => {
+    const sort = (folder: string, deeper: boolean, held: Entry[]): Part => {
+      const found: Part = { files: [], folders: [] };
       for (const [n, kind] of held) {
         const name = `${folder}/${n}`;
-        if (isOwn(name, this.layout)) own.add(name);
+        if (own.has(name)) continue;
+        if (isOwn(name, this.layout)) { own.add(name); found.files.push(name); }
         else if (n.startsWith('.')) continue;
-        else if (deeper && kind === 'folder') within.push(name);
-        else if (name.endsWith('.json')) strays.push(name);
+        else if (deeper && kind === 'folder') { within.push(name); found.folders.push(name); }
+        else if (name.endsWith('.json')) strays.add(name);
       }
+      return found;
     };
-    const look = async (folder: string, deeper: boolean): Promise<void> => {
-      try {
-        const held = await patiently(() => fs.readdir(this.at(folder), { withFileTypes: true }));
-        sort(folder, deeper, held.map((e): Entry => [e.name, e.isDirectory() ? 'folder' : 'other']));
-      } catch (e) {
-        if (code(e) === 'ENOENT' || code(e) === 'ENOTDIR') return;
-        throw new Error(`${folder} could not be read: ${(e as Error).message}`);
-      }
-    };
-    const folders = new Set(places.flatMap((p) => (isFolder(p) ? [p.folder] : isRecords(p) ? p.folders.map((f) => prefixOf(p) + f) : [])));
-    await each([...folders], (folder) => look(folder, true));
-    let left = within;
-    if (this.areMany(within)) {
-      left = [];
-      await askOfMany('list', within, this.at, (folder, held) => { if (held) sort(folder, false, held); else left.push(folder); }, meanwhile);
-    } else meanwhile?.();
-    await each(left, (folder) => look(folder, false));
-    return { own: [...own], strays: strays.sort() };
+    const whole = begin?.((folder, held) => { if (held) sort(folder, false, held); else left.push(folder); });
+    whole?.more({ files: [...own], folders: [] });
+    // Those of the project and of its committed copy together, so that both are known before either is read.
+    const pairs = new Map<string, string[]>();
+    for (const folder of this.folders()) { const own = withoutCopy(folder); pairs.set(own, [...(pairs.get(own) ?? []), folder]); }
+    let taken = false;
+    try {
+      await each([...pairs.values()], async (pair) => {
+        const found = await Promise.all(pair.map(async (folder) => { const held = await this.held(folder); whole?.listed(folder, held); return sort(folder, true, held); }));
+        whole?.more({ files: found.flatMap((x) => x.files), folders: found.flatMap((x) => x.folders) });
+      });
+    } finally {
+      taken = !!await whole?.end();
+    }
+    if (!taken) {
+      left = within;
+      if (this.areMany(within)) {
+        left = [];
+        await askOfMany('list', within, this.at, (folder, held) => { if (held) sort(folder, false, held); else left.push(folder); }, meanwhile);
+      } else meanwhile?.();
+    }
+    await each(left, async (folder) => { sort(folder, false, await this.held(folder)); });
+    return { own: [...own], strays: [...strays].sort() };
   }
 
   private areMany = (names: string[]) => names.length >= (this.options.many ?? MANY);
 
   /** `meanwhile` is done while very many files are looked at, and not at all when they are few. `got` is told of each file that is read from the disk. */
-  private async read(goOn = () => {}, { meanwhile, got: tell }: { meanwhile?: () => void; got?: (name: string, text: string) => void } = {}): Promise<{ files: FileSet | undefined; strays: string[] }> {
+  private async read(goOn = () => {}, { meanwhile, got: tell }: { meanwhile?: () => void; got?: Ahead['got'] } = {}): Promise<Found> {
+    const texts = new Map<string, string>();
+    // When a project is opened there is nothing to compare with, and all of it is to be read.
+    let whole: Whole | undefined;
+    const begin = !tell || this.seen.size ? undefined : (found: (folder: string, held: Entry[] | undefined) => void) => (whole = wholeFolder({
+      folder: this.folder, root: this.root, many: this.options.many ?? MANY, settledMs: JUST_NOW_MS, list: (folder) => this.held(folder), found,
+      got: (files) => { goOn(); for (const file of files) { const { name, look, text } = file; texts.set(name, text); if (look) this.seen.set(name, { look, text }); tell(file); } },
+    }));
     // Files that were read before are looked at while the folders are listed.
     const looked = new Map<string, string | undefined>();
     const known = this.areMany([...this.seen.keys()]) ? [...this.seen.keys()] : [];
     const [listed, asked] = await Promise.allSettled([
-      this.names(known.length ? meanwhile : undefined),
+      this.names(known.length ? meanwhile : undefined, begin),
       known.length ? askOfMany('look', known, this.at, (name, got, asked) => { goOn(); looked.set(name, got && settledLook(got, asked)); }) : undefined,
     ]);
     for (const x of [listed, asked]) if (x.status === 'rejected') throw x.reason;
     const { own, strays } = (listed as PromiseFulfilledResult<Awaited<ReturnType<JsonRepository['names']>>>).value;
-    const texts = new Map<string, string>();
+    // Whatever lies there under a name that is not the workbench's own is none of its business.
+    if (texts.size) { const all = new Set(own); for (const name of texts.keys()) if (!all.has(name)) { texts.delete(name); this.seen.delete(name); } }
     const take = (name: string, look: string | undefined, text: string | undefined) => {
-      if (text !== undefined) { texts.set(name, text); tell?.(name, text); }
+      if (text !== undefined) { texts.set(name, text); tell?.({ name, text }); }
       if (look && text !== undefined) this.seen.set(name, { look, text });
       else this.seen.delete(name);
     };
@@ -328,7 +370,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       texts.set(name, seen.text);
       return true;
     };
-    let left = own.filter((name) => !same(name, looked.get(name)));
+    let left = own.filter((name) => !texts.has(name) && !same(name, looked.get(name)));
+    const others = left;
     if (this.areMany(left)) {
       const many = left;
       left = [];
@@ -343,7 +386,10 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     if (!texts.size) return { files: undefined, strays };
     const { last } = this;
     if (last && Object.keys(last).length === texts.size && Object.keys(last).every((name) => texts.get(name) === last[name])) return { files: last, strays };
-    return { files: (this.last = Object.fromEntries([...texts.keys()].sort().map((name) => [name, texts.get(name)!]))), strays };
+    // What was read one by one is not among what the threads can say something of. Of what was not there, it is asked again.
+    const standsStill = others.some((name) => texts.has(name)) ? undefined : whole?.again;
+    const again = standsStill && (async () => (await Promise.all([standsStill(), ...others.map(async (name) => (await this.text(name)) === undefined)])).every(Boolean));
+    return { again, strays, files: (this.last = Object.fromEntries([...texts.keys()].sort().map((name) => [name, texts.get(name)!]))) };
   }
 
   private revision(files: FileSet | undefined): string {
@@ -351,11 +397,11 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   /** The project in the files, with everything to tell the user in one text. */
-  private open(files: FileSet, strays: string[], warning?: string, parsed?: ReadonlyMap<string, Early>): Pick<ReadFiles, 'project' | 'values'> & { warning?: string } {
-    const { project, warnings, values } = readFiles(files, this.layout, parsed);
+  private open(files: FileSet, strays: string[], warning?: string, parsed?: ReadonlyMap<string, Early>): Omit<ReadFiles, 'warnings'> & { warning?: string } {
+    const { project, warnings, values, inPlaces } = readFiles(files, this.layout, parsed);
     const other = strays.length ? [`${strays.slice(0, 3).join(', ')}${strays.length > 3 ? ` and ${strays.length - 3} more` : ''} ${strays.length === 1 ? 'does' : 'do'} not have a name the workbench gives, so ${strays.length === 1 ? 'it was' : 'they were'} not read. Such a file is often a copy made by a program that keeps folders in step.`] : [];
     const said = [...(warning ? [warning] : []), ...warnings, ...other];
-    return { project, values, ...(said.length ? { warning: said.join(' ') } : {}) };
+    return { project, values, inPlaces, ...(said.length ? { warning: said.join(' ') } : {}) };
   }
 
   /**
@@ -566,8 +612,16 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         await this.checkWritable();
         warning = await this.finish();
       }
-      const { files, strays } = await this.read(goOn, { got: ahead?.got });
-      const { files: again } = await this.read(goOn, { meanwhile: files && ahead && (() => ahead.open(files, strays, warning)) });
+      const { files, strays, again: ask } = await this.read(goOn, { got: ahead?.got });
+      if (files && ask) {
+        // All that is still to be asked of the disk, while the project is put together.
+        const asked = ask();
+        ahead?.open(files, strays, warning);
+        if (await asked && (await this.text(JOURNAL)) === undefined) { this.busy = false; return { files, strays, warning }; }
+        goOn();
+      }
+      // Something changed, or it could not be told in that way. So all is looked at anew, and what is not as before is read.
+      const { files: again } = await this.read(goOn, { meanwhile: files && !ask && ahead ? () => ahead.open(files, strays, warning) : undefined });
       this.busy = false;
       if (sameFiles(files ?? {}, again ?? {}) && (await this.text(JOURNAL)) === undefined) return { files, strays, warning };
       await sleep(25);
@@ -581,11 +635,15 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     const know = (files: FileSet, strays: string[], warning?: string) => {
       // First, as it says best what is wrong with files that cannot be read.
       const got = this.open(files, strays, warning, parsed);
-      return { files, strays, warning, got, extras: extrasOf(files, this.layout, got.values), revision: this.revision(files) };
+      return { files, strays, warning, got, extras: extrasOf(files, this.layout, got.values, undefined, got.inPlaces), revision: this.revision(files) };
     };
     let done: ReturnType<typeof know> | undefined;
     const { files, strays, warning } = await this.afterSaves({
-      got: (name, text) => { const file = early(name, text); if (file) parsed.set(name, file); },
+      got: ({ name, text, value, like }) => {
+        // A copy holds the same, so it is the same object. Nobody changes what was read.
+        const file = (like !== undefined && parsed.get(like)) || (value !== undefined && name !== PEOPLE_FILE ? { text, value, laid: true } : early(name, text));
+        if (file) parsed.set(name, file);
+      },
       // When something is wrong with them, it is found again below, once it is known that they are to be read as they are.
       open: (...of) => { try { done = know(...of); } catch { done = undefined; } },
     });
@@ -595,7 +653,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     this.extras = extras;
     this.about = { files, revision, extras };
     const unknown = Object.assign({}, ...Object.values(extras)) as Record<string, unknown>;
-    const { values: _values, ...stored } = got;
+    const { values: _values, inPlaces: _places, ...stored } = got;
     return { ...stored, revision, ...(Object.keys(unknown).length ? { unknown } : {}) };
   }
 
@@ -750,9 +808,9 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         if (!stopped && revision === this.known) onFine?.(true);
         else if (!stopped) {
           if (!files) throw new Error('The data files are gone from the folder. What is on screen has been kept.');
-          const { values, ...got } = this.open(files, strays, warning);
+          const { values, inPlaces, ...got } = this.open(files, strays, warning);
           this.known = revision;
-          this.extras = extrasOf(files, this.layout, values);
+          this.extras = extrasOf(files, this.layout, values, undefined, inPlaces);
           this.about = { files, revision, extras: this.extras };
           onChange({ ...got, revision });
         }
