@@ -391,6 +391,8 @@ function cleared(collection: string, x: Obj, missing: (id: string) => boolean): 
     case 'devices': {
       drop('interfaceRevision', (v) => `the description of ${x.id as string} (${v} is removed)`);
       if (lacks(next.typeId)) { drop('typeId', (v) => `the type of ${x.id as string} (${v} is removed)`); next.ports = objects(next.ports).map(({ portId: _of, ...p }) => p); }
+      // Without the port of its type, the port of the LRU is one of its own.
+      else if (next.typeId !== undefined && objects(next.ports).some((p) => p.portId !== undefined && lacks(portOf(next.typeId, p.portId)))) next.ports = objects(next.ports).map((p) => { if (p.portId === undefined || !lacks(portOf(next.typeId, p.portId))) return p; const { portId: _of, ...own } = p; return own; });
       if (objects(next.ports).some((p) => lacks(p.bus))) next.ports = objects(next.ports).map((p) => { if (!lacks(p.bus)) return p; dropped.push(`the wiring of ${p.name as string} of ${x.id as string} (${p.bus as string} is removed)`); return { ...p, bus: '' }; });
       break;
     }

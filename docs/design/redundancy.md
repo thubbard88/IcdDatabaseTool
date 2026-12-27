@@ -61,7 +61,7 @@ The last one is the reason for the main rule: **a delivery belongs to one instan
 
 ### New numbers when two people work on branches
 
-Today a new record gets the highest number plus one. Two people on two branches then both make an `ICD-DEV-0090`, for two different LRUs. **No way of splitting files helps against that.** Both files have one name, and every reference to it is ambiguous. In one shared folder `newIds.ts` moves one of the two, but Git cannot.
+Today a new record gets the highest number plus one. Two people on two branches then both make an `ICD-DEV-0090`, for two different LRUs. **No way of splitting files helps against that.** Both files have one name, and every reference to it is ambiguous. In one shared folder `newIds.ts` moves one of the two, and `newSignalIds.ts` does the same for signals and messages (#388), but Git cannot.
 
 **Decided:** every new record gets a free random number of six digits, such as `ICD-DEV-482137`. That holds for signals and buses too. IDs that exist stay. The numbers are built with format 3 (#53). If two people each add 10 records of one kind, the chance that a number is given twice is about 1 in 9,000. With 100 each it is about 1 in 90. If it happens, Git reports it for devices, instances and definitions, because it is one file. For the others the check for repeated IDs does.
 
@@ -406,7 +406,7 @@ committed/...                        the same once more, as last committed
 
 The merged folder held exactly both edits each time. Two other layouts were tried and dropped. With subscriptions *in the file of the receiver*, two new ADCs for one FCC conflict. With subscriptions *in the file of the instance*, two receivers conflict.
 
-What Git merges can still be wrong together: two people assign one input, or one deletes what the other uses. Both are found by the checks after the merge.
+What Git merges can still be wrong together: two people assign one input, or one deletes what the other uses. Both are found by the checks after the merge. One removes a message and the other edits it: Git stops only at the file that was edited, and the steps are in [A project in Git](../git.md#one-branch-removed-a-message-and-the-other-edited-it). In a shared folder or a database the records of the message are one choice (`core/instances/removedTogether.ts`, #388).
 
 **The cost.** The design of the sample takes about 40 files where it had 9, and `committed` as many again. A project with 200 LRUs, 1000 instances and 4000 subscriptions has over 5000, twice. Loading and saving have to be measured at that size. Saving writes only files that changed, as today. The journal, the lock and the recovery must work with folders whose content varies. Format 3 needs that for commits already. It should be built there so that any collection can use it.
 
@@ -531,7 +531,7 @@ The list comes from searching the code for every use of roles, publishers, subsc
 | `storage/jsonFiles.ts`, `jsonRepository.ts`, `checked.ts`, `storable.ts`, `validate.ts`, `names.ts`, `migrate.ts`, `oldNames.ts` | Folders of records, format, shapes, references, names |
 | `storage/postgresTables.ts`, `postgresRows.ts`, `postgresRepository.ts`, `copyProject.ts`° | Tables and views |
 | `core/diff.ts`, `changes.ts`, `commits.ts`, `baselines.ts`, `approvals.ts`° | New collections, keys, `Rewind`, `sumsOf`. Differences of a shared definition say which LRUs they are for (`changeWords.ts`) |
-| `core/usedIds.ts`, `newIds.ts`, `rename.ts`, `currentName.ts`, `people.ts`, `storage/peopleFile.ts`° | New kinds of ID, new numbers, marks and names. `newIds.ts` moves only devices and buses today |
+| `core/usedIds.ts`, `newIds.ts`, `rename.ts`, `currentName.ts`, `people.ts`, `storage/peopleFile.ts`° | New kinds of ID, new numbers, marks and names. `newIds.ts` moves devices and buses, `newSignalIds.ts` signals and messages |
 
 **Readers of `roles`**, which ask the functions instead: `extension/sidebarTree.ts`, `screens/Routing.tsx`, `screens/Signals.tsx`, and in `lib/` `addMessage`, `addSignal`, `addSignalReview`, `deviceCatalogue`, `deviceEdit`, `editMessage`, `fixLatency`, `flows`, `impact`, `lookup`, `ports`, `requirements`, `roleEdit`, `routing`, `signalCatalogue`, `suggestMappings`, `timingCandidate`, `usedIds`.
 
