@@ -1,7 +1,9 @@
 import type { AuditSaid } from '../../core/model/governed';
+import { candidateOf } from '../../core/baselines';
 import type { Baseline, Project } from '../../core/model/types';
-import { createGuide, type Origin, type Place } from './guided/session';
-import { confirmRelease, filesOf, newRelease, problemsByStep, rebaseRelease, releaseIn, releaseStates, STEPS, type ReleaseDraft, type StepId } from './prepareRelease';
+import { createGuide, isElsewhere, type Origin, type Place } from './guided/session';
+import { pendingCount } from '../../core/shared';
+import { confirmRelease, filesOf, movedText, newRelease, problemsByStep, rebaseRelease, releaseIn, releaseStates, STEPS, takeCandidate, type ReleaseDraft, type StepId } from './prepareRelease';
 import { packageFolder, writeRelease, type Results } from '../../core/releaseFiles';
 import { saveBytes, type ExportFolder } from './saveFile';
 
@@ -25,8 +27,29 @@ export const releaseGuide = createGuide<ReleaseDraft, StepId, undefined, Extras>
   start: newRelease, idOf: (d) => d.candidate.revision, nameOf: (_base, d) => d.label.trim() || undefined,
   isIn: (live, d) => !!releaseIn(live, d),
   confirm: confirmRelease, rebase: rebaseRelease, enter: (_base, d, step) => (step > 1 && !d.begun ? { ...d, begun: true } : d),
+  // First what is not committed is settled, as that makes another commit.
+  onward: (live, d) => { const says = pendingCount(live) ? undefined : movedText(live, d); return says === undefined ? undefined : { says, label: reviewLabel(live, d) }; },
+  resume: reviewCommitted,
   probe: (base, d, so) => { releaseStates(base, d, so, problemsByStep(base, d, { saved: base, conflicts: 0 })); },
 });
+
+/** On the button that goes on with the design as it is committed now. */
+export function reviewLabel(p: Project, d: ReleaseDraft): string {
+  const { revision } = candidateOf(p);
+  return revision === d.candidate.revision ? `Review ${revision} as it is now` : `Review ${revision}`;
+}
+
+/**
+ * Goes on with the design that is committed now, at the step that is open. All that was entered stays. Asking for this is the
+ * choice of the candidate, so a finished first step stays finished; what was looked at in the others is looked at again.
+ */
+export function reviewCommitted(live: Project, at: Place): void {
+  releaseGuide.recheck(live, at);
+  const s = releaseGuide.current();
+  if (!s || isElsewhere(s, at)) return;
+  const draft = takeCandidate(s.base, s.draft);
+  releaseGuide.patch({ draft, confirmed: s.confirmed[1] ? confirmRelease(s.base, draft, 1, s.confirmed) : s.confirmed });
+}
 
 /** From a button that starts the workflow. */
 export const beginRelease = (p: Project, at: Place, origin: Origin): void => releaseGuide.start(p, at, { origin });

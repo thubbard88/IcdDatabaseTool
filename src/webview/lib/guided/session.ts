@@ -110,6 +110,9 @@ export interface Rules<D, S extends number, H> {
   take?: (d: D, ask: string, made: Made) => D;
   /** Fills in what a draft kept by an earlier version lacks. */
   mend?: (d: D) => void;
+  /** Where the project has moved on and the workflow can go on with that at once: what is said on the other screens, and on the button there. `resume` does it. */
+  onward?: (live: Project, d: D) => { says: string; label: string } | undefined;
+  resume?: (live: Project, at: Place) => void;
   /** Goes through every step, so that a draft the screens could not show fails here instead. */
   probe: (base: Project, d: D, so: Confirmed<S>) => void;
 }

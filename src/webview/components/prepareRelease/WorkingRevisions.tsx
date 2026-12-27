@@ -49,7 +49,7 @@ export function WorkingRevisions({ base, you }: { base: Project; you: ReturnType
   };
   return (
     <Panel title="Working revisions in use" note={all.length ? plural(all.length, 'revision') : 'None'}>
-      {released.length > 0 && <p ref={line} tabIndex={-1} className="callout" role="status">Released {released.length > FIRST ? plural(released.length, 'revision') : list(released)}, and saved. That changes the design, so commit it on Changes and then review the new commit from the start.</p>}
+      {released.length > 0 && <p ref={line} tabIndex={-1} className="callout" role="status">Released {released.length > FIRST ? plural(released.length, 'revision') : list(released)}, and saved. That changes the design, so commit it on Changes and then go on with the review of the new commit.</p>}
       {all.length > 0 && <>
         <p className="warn" style={{ fontSize: 13 }}>LRUs use these, and they can still change. The baseline keeps an exact copy, so it can be released with them. Releasing them first makes their content final. It saves the project at once, with every unsaved edit in it, and cannot be undone.</p>
         <ul className="as-list" style={{ paddingLeft: 0, listStyle: 'none' }}>
