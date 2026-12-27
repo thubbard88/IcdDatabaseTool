@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The server of governed projects can hold a project to a release policy,** and can ask that an account which does nothing else has checked the design before it is released. This is form 4 of the protection, and the administrator [brings a database to it](docs/database.md#bring-the-protection-up-to-date). It also has approvals and releases wait while somebody can take on the account of somebody else in the project. An update stops, and changes nothing, where a project could not be opened after it. No screen sets it yet, and a project without a policy goes on as before (#403, #405).
 - **A release says that it was checked again only where the server recorded that check.** A release from before the project was governed says that its checks are not verified, and so does a folder, where no server is asked. The list of the files and the command line tool say the same (#405).
 - **`icd-checker` gives each project a limit of time.** One that takes longer than 300 seconds, or as many as `--time-limit` says, gets no report. The program says so, checks the others, and ends with 30. Its JSON writes characters that do not show as escapes, and no message repeats a very long name whole. [The guide](docs/checker.md) has limits for the timers too (#405).
 - **Names in texts are read in a time that goes with the length of the text,** whatever the text holds and however long a name is (#405).

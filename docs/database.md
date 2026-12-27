@@ -148,6 +148,8 @@ psql -X -v ON_ERROR_STOP=1 -h <server> -U <administrator> -d icd -f try.sql
 
 Then the same without `--check`. It changes no record, rule, approval or right in a project, and each governed project gets an event for each form.
 
+**When it stops at a project that could not be read afterwards,** nothing was changed, and the versions in use go on. It names each such project and what cannot be read. Somebody who may edit there mends that or takes it out, and commits. Then run it again. For a project that nobody needs any more, write its name into the line `icd_update.may_stay_closed` of the script, as `'["Old rig"]'`. Its records stay, and nobody can open it. The others are brought up to date.
+
 **Look at what it lists.** At the end the script lists for each project what approvals and releases wait for, also with `--check`. No line means that all is well. Most often it is an account that is **above the rules**: one that has a right in the project, and can also do what only an administrator should. The server looks at the account and at every role that it may take on, also by way of another role. An example:
 
 > ann has a right here and is above the rules: it can take on the role dba_group (ann in team, granted by postgres; team in dba_group, granted by postgres), which is a superuser; so can everybody else in the role team. An administrator of the database takes that away, or gives this person a second account for work in the project.
@@ -171,6 +173,7 @@ In brackets is the way by which the account comes to the role, step by step, wit
 | May read pg_authid, or another table where the server keeps passwords or values | `revoke all on pg_catalog.pg_authid from ann;` also where the right is to single columns |
 | May call a function that reaches files on the server | `revoke all on function pg_catalog.pg_read_file(text) from ann;` with the function as the list names it |
 | It is not known who ann with the number 16390 is here | Say whose account it is: [After the restore](operations.md#after-the-restore), step 4. It comes after a move to another server, and when an account got another name or was removed whose work is not released yet |
+| carl can take on the account ann, which has a right here (carl in ann, granted by postgres) | `revoke ann from carl;` Otherwise the two names can stand for one person. Where there are more steps, take away one of them, as above. A superuser and an account that can make accounts are not listed |
 | It checks here, and a checker can do nothing else | Take away the role or the right that the line names. A right in a project is taken back by its project manager |
 | It may check here, and is not named as a checker | `select icd_governed.name_checker('checker', true, 'why');` where it is one. Otherwise the project manager takes the right away |
 | The working copy holds edits that nobody is noted for | See [below](#edits-that-nobody-is-noted-for) |
@@ -196,7 +199,7 @@ from icd_workbench.projects p where p.name = 'Demo';
 
 When it cannot be found out, name everybody who had the right to edit in that time. Those who are named are authors of the next commit, as if the server had noted them, so none of them approves it. An event in the project says who was named, by whom and why. Nothing is changed in the design.
 
-The update itself can find this: where the working copy is not what was last committed, and nobody is noted. That is also so when a project was made governed while it held edits that were not committed, and nobody has edited it since. Name those who worked on it before.
+The update itself can find this: where the working copy is not what was last committed, and nobody is noted. That is also so when a project was made governed while it held edits that were not committed, and nobody has edited it since. Name those who worked on it before. The update to form 4 also lists a project that already holds how many independent sources an LRU needs. Name those who entered that.
 
 **What cannot be found afterwards:**
 

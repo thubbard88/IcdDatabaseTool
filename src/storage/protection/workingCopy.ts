@@ -272,6 +272,15 @@ begin
 end $$;`;
 
 /**
+ * Where a later form counts more to a design. The sum of a project stays, as nothing of the new part is in it, except where the project
+ * already holds one. Then somebody has to look. The workbench writes such a part only once the database has that form, so few projects wait.
+ */
+export const COUNTED_BEFORE = `select set_config('icd_governed.counted', (icd_governed.shapes() -> 'design')::text, true);`;
+export const COUNTED_NOW = `-- No sum for a project that already holds a part which comes to the design with this form: settle() names whose that is.
+update icd_governed.tally t set held = null where exists (select from jsonb_array_elements_text(icd_governed.shapes() -> 'design') k join icd_workbench.project_parts x on x.project_id = t.project_id
+  where not current_setting('icd_governed.counted')::jsonb ? k and (x.name = k or x.name = 'committed' and x.value::jsonb ? k));`;
+
+/**
  * For the projects that are governed already when form 3 comes: what is there is taken as it is, but where the design in the working copy
  * is another one than the committed and nobody is noted for the difference.
  */

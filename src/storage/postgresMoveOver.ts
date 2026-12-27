@@ -97,6 +97,7 @@ export const protectionUpdateScript = (check = false): string => `${ENCODING}
 -- have before something is approved or released: also at roles that it may take on, at rights to settings, and at rights to the tables of the
 -- protection. It also has a commit wait while the working copy holds edits that nobody is noted for. Form 4 can hold
 -- a project to a release policy, and take the report of an account that only checks. A project without a policy goes on as before.
+-- What each project says that it needs is then made from what is in it.
 -- The forms that are missing are put in one after the other.
 -- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
 -- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.
@@ -108,7 +109,8 @@ export const protectionUpdateScript = (check = false): string => `${ENCODING}
 -- of icd_governed.settle() that says whose it may be. Until then commits wait there as well.
 -- Where a governed project has a number that did not come from the server, the numbers of new projects go on after it.
 -- It waits for saves that are under way, and while it runs, which takes a moment, reading and saving wait for it.
--- Afterwards versions of ICD Workbench that know only the form before no longer open the governed projects of this database.${check ? '\n-- THIS ONE ONLY TRIES IT: at the end it takes everything back.' : ''}
+-- Afterwards versions of ICD Workbench that know only the form before no longer open the governed projects of this database. So it looks
+-- whether the version of now can read each of them, and stops where it cannot: then nothing was changed, and the versions in use go on.${check ? '\n-- THIS ONE ONLY TRIES IT: at the end it takes everything back.' : ''}
 
 ${BEGIN}
 
@@ -123,6 +125,9 @@ end $icd_look$;
 -- Nobody saves half under one form and half under the other, and of two runs of this script the second finds the work done.
 lock table ${HELD} in access exclusive mode;
 lock table ${GOVERNED_TABLES} in access exclusive mode;
+-- Governed projects that may stay closed, as a list of names in JSON, such as '["Old rig"]'. Leave it empty until this script has named one that
+-- cannot be read, and nobody needs it any more. All records of such a project stay, and nobody can open it.
+select set_config('icd_update.may_stay_closed', '[]', true) as projects_that_may_stay_closed;
 do $icd_look$
 begin
   if coalesce((select format from icd_governed.meta), 0) < 1 then raise exception 'The protection in this database has a form that ICD Workbench never made. Look at what was changed. Nothing was changed.'; end if;
@@ -138,6 +143,19 @@ ${sql}
 $icd_protection$;
   end if;
 end $icd_put$;`).join('\n')}
+
+-- Whether each governed project can be read by the version of ICD Workbench that made this script.
+do $icd_look$
+declare
+  left_closed jsonb := current_setting('icd_update.may_stay_closed')::jsonb;
+  bad text;
+begin
+  select string_agg(format('"%s": %s', w.name, x.what), '; ' order by w.name) into bad from icd_governed.projects g join icd_workbench.projects w on w.id = g.project_id
+    cross join lateral (select icd_governed.unreadable(g.project_id)) x (what) where x.what is not null and not left_closed ? w.name;
+  if bad is not null then raise exception 'ICD Workbench could not open these governed projects after the update, as it cannot read what is named: %. Somebody who may edit the project mends it or takes it out, and commits that, before this script runs again. What is recorded in a commit or a release cannot be mended. To bring the others up to date all the same, write the name of the project into the line "icd_update.may_stay_closed" of this script. Nothing was changed.', bad; end if;
+end $icd_look$;
+select w.name as project_that_stays_closed, icd_governed.unreadable(w.id) as cannot_be_read
+from icd_workbench.projects w join icd_governed.projects g on g.project_id = w.id where current_setting('icd_update.may_stay_closed')::jsonb ? w.name and icd_governed.unreadable(w.id) is not null order by 1;
 
 -- What approvals and releases wait for, a line for each thing. No line means that there is nothing to do.
 select p.name as project, f.x as approvals_and_releases_wait_for

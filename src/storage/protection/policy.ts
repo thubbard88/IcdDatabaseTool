@@ -1,3 +1,4 @@
+import { LIMITS } from '../../core/stored/limits';
 import { FILE_KINDS, LEVELS, POLICY_FORM, PRESETS, RULES } from '../../core/releasePolicy';
 
 /**
@@ -68,7 +69,7 @@ begin
   if json_typeof(said) = 'object' then
     bad := icd_governed.fields_error(said, '{version,sha256}');
     if bad is not null then return bad; end if;
-    if json_typeof(said -> 'version') <> 'string' or said ->> 'version' = '' then return '"version" in the release policy must be the version of the checker.'; end if;
+    if json_typeof(said -> 'version') <> 'string' or length(said ->> 'version') > ${LIMITS.name} or not icd_governed.visible(said ->> 'version') then return '"version" in the release policy must be the version of the checker.'; end if;
     if json_typeof(said -> 'sha256') <> 'string' or said ->> 'sha256' !~ '^[0-9a-f]{64}$' then return '"sha256" in the release policy must be a SHA-256 in lower-case hex.'; end if;
   end if;
   -- The name of a preset says what its values are.

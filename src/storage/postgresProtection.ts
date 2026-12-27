@@ -1,13 +1,13 @@
 import { APPROVE, AUTHORS, COUNTING, RELEASE, REVOKE } from './protection/approvals';
 import { EVENTS_TABLE, KEEP, RECORD, REFUSALS_KEPT, REFUSED_TABLE, SIGNED, SUMS, VERIFY } from './protection/audit';
-import { COMMIT, COMMIT_IS, COMMIT_WAITS, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, GOVERN_SAYS_4, PROJECTS_TABLE, PUT_PART, STANDING, TAKE } from './protection/commits';
+import { COMMIT, COMMIT_IS, COMMIT_SPELLED, COMMIT_WAITS, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, GOVERN_SAYS_4, PROJECTS_TABLE, PUT_PART, SPELLED, STANDING, TAKE } from './protection/commits';
 import { CHECKERS, CHECKERS_TABLE, EVIDENCE_TABLE, FITTING, RECORD_CHECK, RELEASE_4, REPORT_ERROR, ROWS_4, STANDING_4, TO_CHECK, VERIFY_4 } from './protection/evidence';
 import { POLICY, POLICY_COLUMNS } from './protection/policy';
 import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
 import { ABOVE_3, CALLS_4, GRANTS, GRANTS_3, GRANTS_4, MAY, OWNERS, RIGHT_TO_CHECK, RIGHTS_TABLE, ROLES, SET_POLICY, SET_POLICY_4, SET_RIGHT, SET_RIGHT_4, SHUT_3 } from './protection/rolesAndRights';
 import { COMPARED, FAULTS_4, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, RIGHTS_3, SHAPE, SHAPE_ALSO_3, SHAPE_ALSO_4, STRUCTURE } from './protection/schemaGuards';
-import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, VIEWS_3 } from './protection/workingCopy';
-import { COMMIT_ASKS, NEEDS, WROTE_NEEDS } from './protection/needs';
+import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, COUNTED_NOW, COUNTED_BEFORE, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, VIEWS_3 } from './protection/workingCopy';
+import { COMMIT_ASKS, NEEDS, NEEDS_FIRST, WROTE_NEEDS } from './protection/needs';
 import { COMMIT_NOTES, CONTRIBUTORS_BY_PAIR, MOVED } from './protection/movedAccounts';
 import { type Verb } from './protection/common';
 import { SHAPES_1 } from './postgresShapes1';
@@ -184,7 +184,8 @@ select icd_governed.protect();
 
 /**
  * Form 4 holds a governed project to a release policy (docs/design/release-policy.md), where it has one, and takes the report of an account
- * that can only check. A project without a policy goes on as before. No record, rule, right or approval in a project is touched.
+ * that can only check. A project without a policy goes on as before. No record, rule, right or approval in a project is touched. What a
+ * project says that it needs is made from what is in it, and one that already holds what comes to the design with this form waits for settle().
  */
 const FORM_4 = String.raw`do $$
 begin
@@ -206,7 +207,11 @@ ${CHECKERS_TABLE}
 
 ${EVIDENCE_TABLE}
 
+${COUNTED_BEFORE}
+
 ${SHAPE_DATA('create or replace', SHAPES)}
+
+${COUNTED_NOW}
 
 ${TAKE('create or replace')}
 
@@ -214,7 +219,11 @@ ${POLICY}
 
 ${NEEDS}
 
-${COMMIT('create or replace', COMMIT_WAITS, COMMIT_NOTES, COMMIT_ASKS)}
+${NEEDS_FIRST}
+
+${SPELLED}
+
+${COMMIT('create or replace', COMMIT_WAITS, COMMIT_NOTES, `${COMMIT_ASKS}${COMMIT_SPELLED}`)}
 
 ${CHECKERS}
 

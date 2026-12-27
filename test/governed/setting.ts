@@ -66,7 +66,12 @@ export async function setting({ before = async (_c: Connection, _as: (name: stri
   /** One more session of an account, on a real server. */
   const session = (who: Who) => connect(server.at('', as(who)), password, { encryption: 'auto' });
   const rows = async (who: Who, sql: string, values?: unknown[]) => (await at[who].query(sql, values)).rows;
-  const call = async (who: Who, f: string, ...values: unknown[]) => (await rows(who, `select icd_governed.${f}(${values.map((_, i) => `$${i + 1}`)}) as a`, values))[0].a as Answer;
+  /** From form 4 on set_policy() wants the number of the rules that were looked at. Where a test says none, those are the rules of now. */
+  const seenRules = async (who: Who, p: unknown) => (Number((await rows(who, "select format from icd_governed.meta"))[0].format) < 4 ? [] : [null, await rulesSeen(who, p)]);
+  /** As that account sees it, in its own session: another one could wait for a transaction of this one. */
+  const rulesSeen = async (who: Who, p: unknown): Promise<number> => (await rows(who, 'select policy_no from icd_governed.projects where project_id = $1', [p]))[0]?.policy_no as number ?? 1;
+  const call = async (who: Who, f: string, ...given: unknown[]) => callWith(who, f, f === 'set_policy' && given.length === 4 ? [...given, ...await seenRules(who, given[0])] : given);
+  const callWith = async (who: Who, f: string, values: unknown[]) => (await rows(who, `select icd_governed.${f}(${values.map((_, i) => `$${i + 1}`)}) as a`, values))[0].a as Answer;
   /** "denied", or how many rows a statement changed: under row security a refusal can be silent. */
   const attempt = async (who: Who, sql: string, values?: unknown[]) => {
     try { return (await at[who].query(`with x as (${sql} returning 1) select count(*)::int as n from x`, values)).rows[0].n as number; } catch (e) { return (e as { code: string }).code === '42501' ? 'denied' : Promise.reject(e); }
@@ -104,5 +109,5 @@ export async function setting({ before = async (_c: Connection, _as: (name: stri
   };
   /** Somebody, or with nobody named the administrator, in another database of this server. */
   const into = (database: string, who?: Who) => connect({ ...server.at('', who && as(who)), database }, who ? password : server.password, { encryption: 'auto' });
-  return { server, at, as, own, session, into, password, rows, call, attempt, state, events, commit, approve, release, right, settle, usualRights, project, governed, stop };
+  return { server, at, as, own, session, into, password, rows, call, rulesSeen, attempt, state, events, commit, approve, release, right, settle, usualRights, project, governed, stop };
 }

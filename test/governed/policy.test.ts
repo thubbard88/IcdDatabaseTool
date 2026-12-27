@@ -20,6 +20,7 @@ const policies: unknown[] = [
   { ...good, more: 1 }, { more: 1, ...good, form: 2 }, { ...without(good, 'files'), more: 1, other: 2 }, { ...good, 'a "key"\n': 1 }, { ...good, Form: 1 }, { ...good, rules: { ...good.rules, more: 'block' } }, { ...good, rules: { ...good.rules, constructor: 'block' } },
   { ...good, files: [...good.files].reverse() }, { ...good, files: [...good.files, ...good.files] }, { ...good, files: good.files.slice(1) }, { ...good, files: FILE_KINDS }, { ...good, preset: 'own', files: FILE_KINDS }, { ...good, files: ['pins', 'Pins', 7] }, { ...good, files: ['pins', null] },
   ...['version', 'sha256'].flatMap((k) => [{ ...good, recheck: without(CHECKER, k) }, ...ODD_VALUES.map((v) => ({ ...good, recheck: { ...CHECKER, [k]: v } }))]),
+  ...['0.0.40\u202e', '0.0.40\n', ' ', ' 0.0.40', '0.0\u200b.40', 'x'.repeat(200), 'x'.repeat(201)].map((version) => ({ ...good, recheck: { ...CHECKER, version } })),
   { ...good, recheck: { ...CHECKER, sha256: 'A'.repeat(64) } }, { ...good, recheck: { ...CHECKER, sha256: `${'a'.repeat(64)}\n` } }, { ...good, recheck: { ...CHECKER, more: 1 } },
   // Two things wrong: the same one is said first.
   { ...good, number: 0, preset: 'x' }, { ...good, rules: { ...good.rules, warnings: 'x', approvals: 'x' } }, { ...good, files: 7, recheck: 7 }, { ...presetPolicy('development', 1), preset: 'controlled', files: [] },
@@ -81,7 +82,7 @@ describe.each([['the embedded engine', true], ...(hasReal ? [['a real server', f
     const { id: p, name } = await governed();
     const format = await formOf(p);
     expect(await s.commit(p, 'ann', 'r2')).toMatchObject({ ok: true });
-    // The call of an earlier program, with four values.
+    // Without a word about a release policy.
     expect(await s.call('manager', 'set_policy', p, ['Systems', 'Safety'], false, 'as before')).toMatchObject({ ok: true });
     await c.approveAll(p);
     // What is said of an evaluation is not looked at, as nothing asks for one.
@@ -125,6 +126,7 @@ describe.each([['the embedded engine', true], ...(hasReal ? [['a real server', f
       [{ ...good, rules: { ...good.rules, more: 'block' } }, {}, 'The release policy has "more", which this version does not know.'],
       [presetPolicy('development', 1), {}, 'A governed project is not released without its approvals. "approvals" in its release policy can only be "block".'],
       [good, { why: ' ' }, 'and give a reason.'], [good, { roles: [] }, 'Name at least one approval'],
+      [good, { seen: null }, 'Say which rules were looked at, by their number, in "seen_policy".'],
       [good, { seen: 7 }, 'The rules were changed by somebody else meanwhile. Look at them, and change them again.'],
     ];
     for (const [policy, more, why] of refused) expect(await c.setPolicy(p, policy, more)).toMatchObject({ ok: false, why: expect.stringContaining(why) });
@@ -183,7 +185,9 @@ describe.each([['the embedded engine', true], ...(hasReal ? [['a real server', f
     const { id: p } = await s.project(sampleProject());
     const govern = () => s.server.sql(`select icd_governed.govern($1, $2, array['Systems'], false, 'test')`, [p, s.as('manager')]).then(() => 'done', (e) => (e as Error).message);
     await s.server.sql(`update icd_workbench.projects set format = 7 where id = $1`, [p]);
-    await s.server.sql(`insert into icd_workbench.project_parts (project_id, name, kind, value) values ($1, 'needs', 'value', '["other", "release-policy"]')`, [p]);
+    await s.server.sql(`insert into icd_workbench.project_parts (project_id, name, kind, value) values ($1, 'needs', 'value', '["later", "release-policy"]')`, [p]);
+    expect(await govern()).toBe('The project says that it needs "later", made by a newer version of ICD Workbench. The protection of this database does not know what that is. Nothing was changed.');
+    await s.server.sql(`update icd_workbench.project_parts set value = '["release-policy"]' where project_id = $1 and name = 'needs'`, [p]);
     await put(p, { ...good, form: 2 });
     expect(await govern()).toBe('The release policy has form 2, which this version does not know. Change the release policy of the project first. Nothing was changed.');
     await put(p, presetPolicy('development', 4));
@@ -191,7 +195,7 @@ describe.each([['the embedded engine', true], ...(hasReal ? [['a real server', f
     await put(p, { ...good, number: 4 });
     expect(await govern()).toBe('done');
     expect(await c.row(p)).toMatchObject({ policy_no: 1, release_policy: { ...good, number: 1 } });
-    expect([await part(p, 'needs'), await formOf(p), (await s.events(p, 'governed'))[0].releasePolicy]).toEqual([['other', 'release-policy'], 1007, { ...good, number: 1 }]);
+    expect([await part(p, 'needs'), await formOf(p), (await s.events(p, 'governed'))[0].releasePolicy]).toEqual([['release-policy'], 1007, { ...good, number: 1 }]);
     expect(await c.lines('verify', p)).toEqual([]);
   });
 

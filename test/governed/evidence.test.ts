@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hasReal } from '../postgresServer';
 import { CHECKER, checking, COUNTS, policyWith, reason, RECHECKED, WEAKER, type Checking } from './checking';
+import type { Place } from '../../src/core/places';
 import { codeOf, PEOPLE, setting, type Setting, type Who } from './setting';
 
 /**
@@ -72,7 +73,7 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
     });
 
     it('old: The last independent check was of r11. The design, the policy, the accepted warnings or the last release changed since.', async () => {
-      const { id: p } = await c.ready();
+      const { id: p, name } = await c.ready();
       const old = (what: string, of = 'r2') => `The last independent check was of ${of}. ${what} changed since.`;
       const again = async () => { await c.approveAll(p); return why(p); };
       expect(await c.check(p)).toMatchObject({ ok: true });
@@ -86,9 +87,14 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
       expect(await again()).toBe(old('The accepted warnings', 'r3'));
       expect(await c.check(p)).toMatchObject({ ok: true });
       expect(await c.release(p, '1')).toMatchObject({ ok: true });
-      // The same commit once more: the approvals count still, but the coverage was held against another release.
-      expect(await why(p)).toBe(old('The last release', 'r3'));
+      // The coverage was held against another release.
+      expect((await c.standing(name)).recheck.says).toBe(old('The last release', 'r3'));
       expect(await c.check(p)).toMatchObject({ ok: true });
+      // The same commit with the same approvals once more is no new release. With another approval it is one.
+      expect(await why(p, '2')).toBe('Nothing has changed since the last release, 1.');
+      const [{ event }] = (await c.standing(name)).approvals.filter((a: { role: string }) => a.role === 'Systems');
+      expect(await s.call('rita', 'revoke_approval', p, event, 'once more')).toMatchObject({ ok: true });
+      expect(await s.approve(p, 'rita', 'Systems')).toMatchObject({ ok: true });
       expect(await c.release(p, '2')).toMatchObject({ ok: true });
       expect([await c.lines('problems', p), await c.lines('verify', p)]).toEqual([[], []]);
     });
@@ -112,15 +118,44 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
     });
 
     it('account without the right: The account that checked r12 may not do so any more. Run the check with another one.', async () => {
-      const { id: p } = await c.ready();
+      const { id: p, name } = await c.ready();
       await c.approveAll(p);
       const { event } = await c.check(p);
       expect(await s.right(p, 'checker', 'check', '', false)).toMatchObject({ ok: true });
       expect(await c.fitting(p)).toBeNull();
       expect(await why(p)).toBe('The account that checked r2 may not do so any more. Run the check with another one.');
-      // As with an approval, it counts again when the same account has the right again and nothing else changed.
+      // What it said before does not come back with the right: the checker finds the project due, and its new report counts.
       expect(await s.right(p, 'checker', 'check')).toMatchObject({ ok: true });
-      expect(await c.fitting(p)).toBe(event);
+      expect(await c.fitting(p)).toBeNull();
+      expect(await why(p)).toBe(`The account that checked r2 was named as a checker, or given the right to check, anew since. Run the check again: icd-checker --project "${name}".`);
+      const due = ((await s.rows('checker', 'select icd_governed.to_check() as x'))[0].x as { projects: { project: number; evidence: number | null }[] }).projects.find((x) => x.project === p)!;
+      expect(due.evidence).toBeNull();
+      const again = await c.check(p);
+      expect(again.event).toBeGreaterThan(event!);
+      expect(await c.fitting(p)).toBe(again.event);
+      // The same when the administrator names the account anew, and in every project where it checks.
+      await c.name('checker', true, 'it has a new password');
+      expect(await c.fitting(p)).toBeNull();
+      expect(await why(p)).toContain('anew since. Run the check again');
+      await c.check(p);
+      expect(await c.release(p, '1')).toMatchObject({ ok: true });
+    });
+
+    it('the newest check, whoever made it: where that does not count, no older one takes its place', async () => {
+      const { id: p } = await c.ready();
+      await c.name('spare');
+      try {
+        expect(await s.right(p, 'spare', 'check')).toMatchObject({ ok: true });
+        await c.approveAll(p);
+        expect(await c.check(p, undefined, { by: 'spare' })).toMatchObject({ passed: true });
+        expect(await c.check(p, await c.report(p, [reason('a')]))).toMatchObject({ passed: false });
+        expect(await why(p)).toContain('found 1 thing that blocks a release');
+        expect(await s.right(p, 'checker', 'check', '', false)).toMatchObject({ ok: true });
+        expect(await c.fitting(p)).toBeNull();
+        expect(await why(p)).toBe('The account that checked r2 may not do so any more. Run the check with another one.');
+        expect(await c.check(p, undefined, { by: 'spare' })).toMatchObject({ passed: true });
+        expect(await c.release(p, '1')).toMatchObject({ ok: true });
+      } finally { await c.name('spare', false); }
     });
 
     it('another checker: This project asks for checker 0.0.40, and this is 0.0.41.', async () => {
@@ -147,6 +182,8 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
       expect(await c.check(p, seen, { commit: then.commit_no, checksum: then.checksum })).toEqual(stale);
       // A report on the design of before, said to be about that of now.
       expect(await c.check(p, seen)).toEqual({ ok: false, why: 'The report is about another design.' });
+      const good = await c.report(p);
+      expect(await c.check(p, { ...good, candidate: { ...good.candidate, revision: 'r2' } })).toEqual({ ok: false, why: 'The report is about another design.' });
       // An administrator changed the stored design.
       const change = (to: string) => admin(`update icd_workbench.project_parts set value = $2 where project_id = $1 and name = 'committed'`, [p, to]);
       const [{ was }] = await admin(`select value::text as was from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [p]);
@@ -167,6 +204,8 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
       for (const policy of [{ ...good.policy, number: policy_no - 1 }, { ...good.policy, checksum: 'x' }, { ...good.policy, preset: 'own' }]) expect(await c.check(p, { ...good, policy })).toEqual(other);
       const base = { ok: false, why: 'The report was held against another last release.' };
       expect(await c.check(p, { ...good, base: { label: '1', checksum: 'x' } })).toEqual(base);
+      const { base: _none, ...unsaid } = good;
+      expect(await c.check(p, unsaid)).toMatchObject({ ok: false });
       expect(await c.check(p, good)).toMatchObject({ ok: true });
       await c.approveAll(p);
       expect(await c.release(p, '1')).toMatchObject({ ok: true });
@@ -186,6 +225,8 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
       [null, { ok: false, why: 'Say what the checks found by the release policy of this project.' }], [[], odd], [{}, odd], [{ ...good, reasons: {} }, odd], [{ ...good, reasons: null }, odd], [{ ...good, result: 'fine' }, odd],
       ...['none', 'Blocks', null, 1].map((effect): [unknown, object] => [{ ...good, reasons: [{ ...reason('a'), effect }] }, odd]),
       [{ ...good, reasons: [{ ...reason('a'), effect: undefined }] }, odd], [{ ...good, reasons: [{ ...reason('a'), rule: 'other' }] }, odd], [{ ...good, policy: null }, odd],
+      [{ ...good, validation: { errors: 5, warnings: 0 } }, { ok: false, why: 'The report counts errors, and names nothing that blocks a release.' }],
+      ...[{ screen: 5 }, { screen: 'a b' }, { param: 'x' }, { screen: 'checks', param: 5 }, { screen: 'checks', target: 'x' }, { screen: 'checks', target: { signal: 5 } }, 'checks', null].map((place): [unknown, object] => [{ ...good, reasons: [{ ...reason('a', 'reported'), place }] }, odd]),
       [{ ...good, validation: undefined }, { ok: false, why: 'The report does not say what the checks found, in "validation".' }], [{ ...good, validation: { errors: 'none' } }, odd],
       [{ ...good, validation: { ...COUNTS, decisions: [{ finding: 'rule/nobody', item: 'x', text: 'x', reason: 'x', reviewer: 'x', date: '2026-01-01', evidence: 'x' }] } }, { ok: false, why: 'What the checks found names a warning that nobody accepted.' }],
     ];
@@ -199,6 +240,12 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
     expect((await s.events(p, 'refused')).filter((r) => r.tried === 'check').length).toBe(wrong.length + 2);
     expect(await c.lines('verify', p)).toEqual([]);
   }, 60_000);
+
+  it('takes a place in the project with a reason, as the workbench writes it', async () => {
+    const { id: p } = await c.ready();
+    const place: Place = { screen: 'baselines', param: 'A', target: { signal: 'ICD-SIG-0001', show: 'open-needs' } };
+    expect(await c.check(p, await c.report(p, [{ ...reason('a', 'reported'), place }, { ...reason('b', 'reported'), place: { screen: 'endtoend' } }]))).toMatchObject({ ok: true });
+  });
 
   it('gives back the first for the same report on the same state, and adds nothing', async () => {
     const { id: p } = await c.ready();
@@ -226,6 +273,11 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
         expect((await s.rows('max', `select ${call} as a`))[0].a).toEqual(MAY_NOT);
         const results = (await s.at.max.query(`begin; set local role ${as('checker')}; select ${call} as a, icd_governed.to_check() as b; commit`)) as unknown as { rows: { a: unknown; b: unknown }[] }[];
         expect(results.flatMap((r) => r.rows)).toEqual([{ a: MAY_NOT, b: { ok: false, why: 'This account is not a checker.' } }]);
+        // Two names could stand for one person, so everything waits, and no such account is named.
+        const lines = await c.lines('problems', p);
+        expect(lines).toEqual([expect.stringMatching(new RegExp(`^${as('max')} can take on the account ${as('checker')}, which has a right here \\(${as('max')} in ${as('checker')}, granted by .*\\)\\.`))]);
+        expect(await c.check(p)).toEqual({ ok: false, why: `The database is not set up safely: ${lines[0]}` });
+        await expect(c.name('checker')).rejects.toThrow(`${as('max')} can take it on`);
       } finally { await admin(`revoke ${as('checker')} from ${as('max')}`); }
       expect(await evidence(p)).toEqual([]);
     });
@@ -345,8 +397,19 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
       await admin(`grant ${as('icd_readers')} to ${as('spare')}; alter role ${as('spare')} createrole`);
       expect(await name('spare')).toContain('it can make and change accounts');
       await admin(`alter role ${as('spare')} nocreaterole`);
+      await admin(`grant ${as('checker')} to ${as('spare')}`);
+      expect(await name('spare')).toBe(only('spare', `it can take on the account ${as('checker')}`));
+      await admin(`revoke ${as('checker')} from ${as('spare')}`);
       expect(await name('spare', true, 'the second one')).toBe('done');
       expect((await s.events(p, 'checker')).at(-1)).toMatchObject({ to: as('spare'), given: true, reason: 'the second one' });
+      // A project that was governed after that has it in the event of the right.
+      const { id: q } = await s.governed();
+      expect(await s.right(q, 'spare', 'check')).toMatchObject({ ok: true });
+      expect(await s.events(q, 'checker')).toEqual([]);
+      expect((await s.events(q, 'right')).at(-1)).toMatchObject({ to: as('spare'), named: { by: s.server.at('').user, at: expect.stringMatching(/^\d{4}-.*Z$/), reason: 'the second one' } });
+      // And no checker becomes a project manager.
+      const { id: r } = await s.project();
+      await expect(admin(`select icd_governed.govern($1, $2, array['A'], false, 'test')`, [r, as('spare')])).rejects.toThrow('is a checker, and a checker can have no other right');
       // Ended, its right goes in every project, and so do its checks.
       expect(await s.right(p, 'spare', 'check')).toMatchObject({ ok: true });
       const { event } = await c.check(p, undefined, { by: 'spare' });
@@ -430,6 +493,19 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
     expect([await c.lines('problems', p), await c.lines('verify', p)]).toEqual([[], []]);
   });
 
+  describe('where the policy asks for no second check', () => {
+    it('is refused with errors that the checks counted, for another revision, and without a change since the last', async () => {
+      const { id: p } = await c.ready(policyWith());
+      await c.approveAll(p);
+      const good = await c.report(p);
+      expect(await c.release(p, '1', { found: { errors: 3, warnings: 0 }, evaluation: good })).toEqual({ ok: false, why: 'What the checks found counts errors, and an error always blocks a release.' });
+      expect(await c.release(p, '1', { evaluation: { ...good, validation: { errors: 3, warnings: 0 } } })).toMatchObject({ ok: false, why: expect.stringContaining('counts errors') });
+      expect(await c.release(p, '1', { evaluation: { ...good, candidate: { ...good.candidate, revision: 'r1' } } })).toEqual({ ok: false, why: 'The report is about another design.' });
+      expect(await c.release(p, '1', { evaluation: good })).toMatchObject({ ok: true });
+      expect(await c.release(p, '2', { evaluation: await c.report(p) })).toEqual({ ok: false, why: 'Nothing has changed since the last release, 1.' });
+    });
+  });
+
   describe.skipIf(inside)('at the same moment', () => {
     const waiting = (n = 1) => expect.poll(async () => (await admin(`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock'`))[0].n, { timeout: 10_000 }).toBeGreaterThanOrEqual(n);
 
@@ -444,6 +520,37 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
         await s.at.ann.query('commit');
         expect(await late).toEqual({ ok: false, why: 'The committed design is not the one that was checked.' });
       } finally { await s.at.ann.query('rollback').catch(() => {}); }
+    });
+
+    it('as the end of its checker, a report waits for it, and is refused', async () => {
+      const { id: p } = await c.ready();
+      const [now, report, second] = [await c.row(p), await c.report(p), await s.server.connect()];
+      try {
+        await second.query('begin');
+        await second.query('select icd_governed.name_checker($1, false, $2)', [as('checker'), 'ended']);
+        const late = s.call('checker', 'record_check', p, now.commit_no, now.checksum, now.policy_no, now.decisions_no, JSON.stringify(CHECKER), JSON.stringify(report));
+        await waiting();
+        await second.query('commit');
+        expect((await late).ok).toBe(false);
+        expect(await evidence(p)).toEqual([]);
+      } finally { await second.query('rollback').catch(() => {}); second.close(); await c.name('checker'); }
+    });
+
+    it('as a change of the policy, or the end of the right to check, a release waits for it, and is refused', async () => {
+      for (const change of [(p: number) => c.setPolicy(p, policyWith()), (p: number) => s.right(p, 'checker', 'check', '', false)]) {
+        const { id: p } = await c.ready();
+        await c.approveAll(p);
+        await c.check(p);
+        const now = await c.row(p);
+        await s.at.manager.query('begin');
+        try {
+          expect(await change(p)).toMatchObject({ ok: true });
+          const late = s.call('max', 'release', p, now.commit_no, now.checksum, now.policy_no, '1', JSON.stringify(COUNTS), 'test', null, null);
+          await waiting();
+          await s.at.manager.query('commit');
+          expect((await late).ok).toBe(false);
+        } finally { await s.at.manager.query('rollback').catch(() => {}); }
+      }
     });
 
     it('as a save, a change of the policy waits, and both go through', async () => {

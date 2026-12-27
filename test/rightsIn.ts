@@ -2,7 +2,7 @@ import type { Server } from './postgresServer';
 
 /** What forms 3 and 4 of the protection bring, for nobody but the protection itself. */
 const NEW = new RegExp(String.raw`^icd_governed\.((tally|checkers|evidence)$|(${['above_by', 'faults', 'way', 'mark', 'tallied', 'unnoted', 'settle', 'authors', 'strangers', 'confirm',
-  'blocking', 'checks', 'does_more', 'effective_policy', 'fields_error', 'hold_policy', 'is_checker', 'joined', 'last_release', 'name_checker', 'policy_error', 'policy_record', 'policy_refused', 'recheck_says', 'report_error', 'asks', 'has_need', 'recorded', 'needed'].join('|')})\()`);
+  'blocking', 'checks', 'does_more', 'effective_policy', 'fields_error', 'hold_policy', 'is_checker', 'joined', 'last_release', 'name_checker', 'policy_error', 'policy_record', 'policy_refused', 'recheck_says', 'report_error', 'asks', 'has_need', 'recorded', 'needed', 'counts_errors', 'misspelled', 'takers'].join('|')})\()`);
 /** What form 4 also opens to whoever reads: a report, and three functions that ask for the right themselves. */
 const TO_READERS = /^icd_governed\.(evidence$|(fitting_evidence|record_check|to_check)\()/;
 const NEW_TABLES = ['tally', 'checkers', 'evidence'];

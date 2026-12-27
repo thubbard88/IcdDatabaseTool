@@ -85,7 +85,7 @@ describe.each(ENGINES)('what a governed project needs, on %s', (_engine, inside)
         [NOTHING('sources'), FORM.replace('$P', '$P and false'), needs('sources'), FORM], [NOTHING('supplier-source'), needs('supplier-source'), FORM], [NOTHING('release-policy'), needs('release-policy'), FORM],
         [NOTHING('supplier-source'), needs('sources', 'supplier-source'), SOURCES, FORM],
         [UNSAID('sources'), SOURCES], [UNSAID('supplier-source'), SHEET], [UNSAID('supplier-source'), needs('sources'), SOURCES, SHEET, FORM],
-        // What is there for a moment does not count, nor what comes under another name first.
+        // What is gone again when the transaction ends does not count, nor what comes under another name first.
         [NOTHING('sources'), needs('sources'), SOURCES, `delete from icd_workbench.project_parts where project_id = $P and name = 'sourceNeeds'`, FORM],
         [NOTHING('sources'), needs('sources').replace(`'needs'`, `'other'`), `update icd_workbench.project_parts set name = 'needs' where project_id = $P and name = 'other'`, FORM],
         ['A project that says what it needs has the form 7.', needs('sources'), SOURCES],
@@ -121,6 +121,29 @@ describe.each(ENGINES)('what a governed project needs, on %s', (_engine, inside)
         { path: ['interfaces', 'x'], after: d.interfaces[0] }, { path: ['interfaces', 'x', 'revisions', 'y', 'name'], after: 'a' }, { path: ['signals', 'x', 'use'], after: 'a' },
       ]) expect([c.path, await asks(null, [c])]).toEqual([c.path, [...needsOf({ ...plain, history: [{ changes: [c] }] })]]);
       expect(await run(id, needs('shared-hardware'), ...Object.values(steps), FORM)).toBe('done');
+    });
+
+    it('has a project say what it holds from the moment it is governed, and refuses one with hardware that cannot be read', async () => {
+      const { id, name } = await s.project(fuel(2).p);
+      const hardware = (v: unknown) => s.server.sql(`update icd_workbench.interface_revisions set data = jsonb_set(data::jsonb, '{revision,hardware}', $2::jsonb)::json where ctid = (select min(ctid) from icd_workbench.interface_revisions where project_id = $1)`, [id, JSON.stringify(v)]);
+      const govern = () => s.server.sql(`select icd_governed.govern($1, $2, array['Systems', 'Safety'], false, 'test')`, [id, s.as('manager')]).then(() => 'done', (e) => (e as Error).message);
+      await hardware({ connectors: [{ id: 5 }] });
+      expect(await govern()).toMatch(/^ICD Workbench could not read the row "[^"]+" of the table interface_revisions\. Mend or remove it first\. Nothing was changed\.$/);
+      await hardware({ connectors: [] });
+      expect(await govern()).toBe('done');
+      expect(await stored(s, id)).toEqual({ format: 1007, needs: ['shared-hardware'] });
+      await s.usualRights(id);
+      expect((await openIn(s, name, 'ann').load())!.project.signals.length).toBeGreaterThan(0);
+      expect(await s.rows('eve', 'select icd_governed.problems($1)', [id])).toEqual([]);
+      const before = await stored(s, id);
+      expect(await run(id, `update icd_workbench.interface_revisions set data = jsonb_set(data::jsonb, '{revision,hardware}', '{"discretes":[]}')::json where project_id = $P`)).toBe('done');
+      expect(await stored(s, id)).toEqual(before);
+      // The names that a project has stay, and nothing is added to one that holds nothing of them.
+      const has = await s.project({ ...withSources(fuel(2).p) });
+      await s.server.sql(`delete from icd_workbench.project_parts where project_id = $1 and name = 'sourceNeeds'`, [has.id]);
+      await s.server.sql(`select icd_governed.govern($1, $2, array['Systems'], false, 'test')`, [has.id, s.as('manager')]);
+      expect(await stored(s, has.id)).toEqual({ format: 1007, needs: ['sources'] });
+      expect(await stored(s, (await make()).id)).toMatchObject({ needs: null });
     });
 
     it('refuses to take a name away, and one that is not known', async () => {
