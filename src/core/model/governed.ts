@@ -28,6 +28,8 @@ export interface Governed {
   approvals: GivenApproval[];
   /** The protection in the database is of form 1, which takes no list of names and no flight software variable of a discrete. */
   oldRules?: true;
+  /** There is a newer form of the protection than the one in the database. */
+  updateDue?: true;
 }
 
 /** What the server carries out at once. No save and no Undo has to do with it. */
@@ -53,7 +55,7 @@ export interface GovernedEvent {
   /** In UTC, of the server. */
   at: string;
   account: string;
-  action: 'governed' | 'protected' | 'commit' | 'approve' | 'revoke' | 'release' | 'decide' | 'policy' | 'right';
+  action: 'governed' | 'protected' | 'settled' | 'confirmed' | 'commit' | 'approve' | 'revoke' | 'release' | 'decide' | 'policy' | 'right';
   reason?: string;
   revision?: string;
   checksum?: string;
@@ -70,6 +72,8 @@ export interface GovernedEvent {
   required?: string[];
   selfApproval?: boolean;
   manager?: string;
+  /** Those whom an administrator named for edits that nobody was noted for, or whose account an author is. */
+  accounts?: string[];
 }
 export interface Refusal { number: number; at: string; account: string; tried: string; why: string }
 

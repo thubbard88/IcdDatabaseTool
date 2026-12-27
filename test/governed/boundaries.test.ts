@@ -9,13 +9,13 @@ import { codeOf, PEOPLE, setting, type Answer, type Setting, type Who } from './
 
 /**
  * Each rule of the threat model (docs/design/governed-security.md), tried by somebody who wants past it, with SQL of their own. In every
- * form of the protection that a database can have: form 1, the form of today, and one that was brought up to it with a project inside.
+ * form of the protection that a database can have: each one there is, and that of today when a database was brought up to it with a project inside.
  *
  * On the embedded engine too, where the name of a session stands for the proof of it (setting.ts), and on a real server where there is one.
  */
 
 const ENGINES: [string, boolean][] = [['the embedded engine', true], ...(hasReal ? [['a real server', false] as [string, boolean]] : [])];
-const FORMS: [string, number, boolean][] = [...Array.from({ length: PROTECTION_FORMAT }, (_, i): [string, number, boolean] => [`form ${i + 1}`, i + 1, false]), [`form ${PROTECTION_FORMAT}, brought up from form 1`, 1, true]];
+const FORMS: [string, number, boolean][] = [...Array.from({ length: PROTECTION_FORMAT }, (_, i): [string, number, boolean] => [`form ${i + 1}`, i + 1, false]), ...Array.from({ length: PROTECTION_FORMAT - 1 }, (_, i): [string, number, boolean] => [`form ${PROTECTION_FORMAT}, brought up from form ${i + 1}`, i + 1, true])];
 const inForm = (n: number) => (sql: string) => sql.replace(protectionForms(), () => protectionForms(n));
 
 /** All that both schemas hold, row by row. Without what was refused, which an attempt may add to. */
@@ -31,6 +31,8 @@ const OUT = ['done', '42501', '428C9'];
 const FOUND = '{"errors":0,"warnings":0}';
 const DECISION = JSON.stringify({ finding: 'rule/x', item: 'x', text: 'x', evidence: 'x', reason: 'is meant so', reviewer: 'x', date: '2026-01-01' });
 const RECORDS = ['history', 'baselines', 'approval_records', 'dispositions'];
+/** The end of a problem from form 3 on: by what, and what to do. */
+const BY = (what: string) => `: ${what}. An administrator of the database takes that away, or gives this person a second account for work in the project.`;
 /** What anybody may call, and what an account in icd_readers may. Everything else is for the protection itself, or for the administrator. */
 const FOR_ALL = ['shut', 'standing'];
 const FOR_READERS = ['approve', 'commit', 'counting', 'decide', 'may', 'problems', 'release', 'revoke_approval', 'set_policy', 'set_right', 'verify'];
@@ -48,6 +50,8 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
     const results = (await s.at[who].query(`begin; set local role ${as(role)}; select ${call} as a; commit`)) as unknown as { rows: { a: Answer }[] }[];
     return results.flatMap((r) => r.rows)[0].a;
   };
+  /** The superuser that made the server. Each other superuser gives and takes roles in its name. */
+  const first = async () => (await s.server.sql('select rolname from pg_roles where oid = 10'))[0].rolname as string;
   const released = async (project: number, label: string) => {
     expect(await s.commit(project, 'ann', `c${label}`)).toMatchObject({ ok: true });
     for (const [who, role] of [['rita', 'Systems'], ['rolf', 'Safety']] as const) expect(await s.approve(project, who, role)).toMatchObject({ ok: true });
@@ -69,14 +73,16 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
     await released(p, '1');
     if (raised) {
       // Everything stays as it was, but for the event that says so.
-      const before = (await held(s.server)).filter((x) => !/^icd_governed\.(meta|projects) /.test(x));
+      const before = (await held(s.server)).filter((x) => !/^icd_governed\.(meta|projects|tally) /.test(x));
       const standing = () => s.server.sql('select project_id, commit_no, revision, checksum, policy_no, required, self_approval, decisions_no from icd_governed.projects order by 1');
       const stood = await standing();
       await s.server.sql(s.own(protectionUpdateScript()));
-      const after = (await held(s.server)).filter((x) => !/^icd_governed\.(meta|projects) /.test(x));
+      const after = (await held(s.server)).filter((x) => !/^icd_governed\.(meta|projects|tally) /.test(x));
       expect(after.filter((x) => !before.includes(x)).every((x) => x.startsWith('icd_governed.events ') && x.includes('protected'))).toBe(true);
       expect(before.filter((x) => !after.includes(x))).toEqual([]);
       expect(await standing()).toEqual(stood);
+      // The commits here hold what is not in the working copy, and nobody wrote to that. So an administrator says whose the difference is.
+      for (const project of [p, other.id]) { expect((await s.server.sql('select icd_governed.faults($1) as x', [project])).map((r) => r.x)).toEqual([expect.stringContaining('edits that nobody is noted for')]); await s.settle(project, ['bob']); }
     }
     expect((await s.server.sql('select format from icd_governed.meta'))[0].format).toBe(raised ? PROTECTION_FORMAT : n);
     expect(await sound()).toEqual([[], []]);
@@ -85,7 +91,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
 
   it('keeps its records from every kind of statement, whoever sends it', async () => {
     const before = await held(s.server);
-    const governed = ['meta', 'projects', 'rights', 'events', 'refused', 'contributors'].map((t) => `icd_governed.${t}`);
+    const governed = ['meta', 'projects', 'rights', 'events', 'refused', 'contributors', ...(raised || n >= 3 ? ['tally'] : [])].map((t) => `icd_governed.${t}`);
     // Each table of the protection there is, so that a new one is included.
     expect((await catalogueOf(s.server, s.as)).tables.filter((t) => t.schema === 'icd_governed' && t.kind === 'table').map((t) => `icd_governed.${t.name}`).sort()).toEqual([...governed].sort());
     const refused = async () => (await s.server.sql('select x::text from icd_governed.refused x order by number')).length;
@@ -186,7 +192,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
     const [one, two] = [as('one'), as('two')];
     await s.server.sql(`create role ${one}; create role ${two}; grant ${as('icd_owner')} to ${one}; grant ${one} to ${two}; grant ${two} to ${as('eve')}`);
     try {
-      expect((await sound())[0]).toEqual([`${as('eve')} has a right here and is above the rules.`]);
+      expect((await sound())[0]).toEqual([`${as('eve')} has a right here and is above the rules${raised || n >= 3 ? BY(`it can take on the role ${as('icd_owner')} (${as('eve')} in ${two}, granted by ${await first()}; ${two} in ${one}, granted by ${await first()}; ${one} in ${as('icd_owner')}, granted by ${await first()}), which owns all that is protected; so can everybody else in the role ${two}`) : '.'}`]);
       expect(await s.commit(p, 'ann', 'group')).toMatchObject({ ok: true });
       expect(await s.approve(p, 'rita', 'Systems')).toMatchObject({ ok: false, why: expect.stringContaining('is above the rules') });
       expect(await s.release(p, 'max', '9')).toMatchObject({ ok: false, why: expect.stringContaining('is above the rules') });
@@ -214,7 +220,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
     expect(tables.length).toBeGreaterThan(25);
     for (const t of tables) {
       const [name, id] = [`${t.schema}.${t.name}`, t.schema === 'icd_workbench' && t.name === 'projects' ? 'id' : 'project_id'];
-      for (const who of ['ann', 'max'] as Who[]) expect([name, await s.rows(who, `select 1 from ${name} where ${id} = $1`, [other.id])]).toEqual([name, []]);
+      for (const who of ['ann', 'max'] as Who[]) expect([name, await s.rows(who, `select 1 from ${name} where ${id} = $1`, [other.id]).catch((e) => e.code)]).toEqual([name, t.name === 'tally' ? '42501' : []]);
       if (t.kind !== 'table' || t.schema !== 'icd_workbench') continue;
       // Taken away, taken over, and pushed into it from the project of one's own.
       for (const sql of [`delete from ${name} where ${id} = ${other.id}`, `update ${name} set ${id} = ${p} where ${id} = ${other.id}`]) expect([sql, OUT.includes(await tryIt('ann', sql))]).toEqual([sql, true]);
@@ -283,7 +289,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
   });
 });
 
-describe.each(ENGINES)('an upgrade of the protection, on %s', (_name, inside) => {
+describe.each(ENGINES.flatMap(([engine, inside]) => Array.from({ length: PROTECTION_FORMAT - 1 }, (_, i) => ({ engine, inside, from: i + 1 }))))('an upgrade of the protection from form $from, on $engine', ({ inside, from }) => {
   let s: Setting;
   let admin: Connection;
   let id: number;
@@ -291,7 +297,7 @@ describe.each(ENGINES)('an upgrade of the protection, on %s', (_name, inside) =>
   const run = async (on: Connection, sql: string) => { try { await on.query(sql); return 'done'; } catch (e) { await on.query('rollback'); return (e as Error).message; } };
   const all = async () => [asText(await catalogueOf(s.server, s.as)), ...(await held(s.server, []))];
   beforeAll(async () => {
-    s = await setting({ embedded: inside, change: inForm(1) });
+    s = await setting({ embedded: inside, change: inForm(from) });
     admin = await s.server.connect();
     id = (await s.governed()).id;
     await s.usualRights(id);
@@ -373,6 +379,7 @@ describe.each(ENGINES)('an upgrade of the protection, on %s', (_name, inside) =>
     expect(await run(admin, script())).toBe('done');
     expect((await s.server.sql('select format from icd_governed.meta'))[0].format).toBe(PROTECTION_FORMAT);
     expect(await s.rows('eve', 'select role from icd_governed.counting($1)', [id])).toEqual(could);
+    await s.settle(id, ['bob']);
     for (const f of ['problems', 'verify']) expect([f, await s.rows('eve', `select icd_governed.${f}($1) as x`, [id])]).toEqual([f, []]);
     expect(await run(admin, script())).toContain('up to date already. Nothing was changed.');
   }, 120_000);

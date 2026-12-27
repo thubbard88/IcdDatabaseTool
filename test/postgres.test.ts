@@ -393,7 +393,10 @@ describe.skipIf(!hasReal)('what only a real server can show', () => {
     // Accounts belong to the whole server, so the ones here get names of their own.
     const mark = `_${Date.now()}`;
     const doc = readFileSync(join(__dirname, '../docs/database.md'), 'utf8').replace(/\b(icd_editors|icd_readers|ann|bob)\b/g, `$1${mark}`);
-    const [, accounts, rights, governed, question, rename] = [...doc.matchAll(/```sql\n([^]*?)```/g)].map((m) => m[1]);
+    // By what is in them, as there are others.
+    const blocks = [...doc.matchAll(/```sql\n([^]*?)```/g)].map((m) => m[1]);
+    const block = (has: string) => { const found = blocks.filter((x) => x.includes(has)); expect([has, found.length]).toEqual([has, 1]); return found[0]; };
+    const [accounts, rights, governed, question, rename] = [`create role ann${mark}`, 'grant usage on schema', 'grant icd_members to', 'select s.name, f.bus_name', `'Old name'`].map(block);
     const [ann, bob] = [`ann${mark}`, `bob${mark}`];
     expect(governed).toContain(`grant icd_members to ${ann}`);
     await server.sql(accounts);

@@ -19,9 +19,14 @@ const FOR: Record<string, string> = {
   'table events': 'What happened, with a sum over each event and the one before.',
   'table refused': 'What was refused to somebody with a right in the project.',
   'table contributors': 'Who wrote to the working copy since a commit held all of it.',
+  'table tally': 'What the design in the working copy of each project adds up to, as far as wrote() saw its changes.',
   'sequence refused_number_seq': 'Numbers the refusals.',
   // Functions
-  above: 'Whether an account has one of the attributes and memberships that lead past the rules.',
+  above: 'Whether an account is above the rules: whether above_by() says anything.',
+  above_by: 'By what an account is above the rules, itself or by a role that it may take on, in words.',
+  authors: 'The authors of what the next release would add, with the accounts that an administrator named for them.',
+  confirm: 'Says whose account here a recorded author is. It adds authors, and takes none away.',
+  strangers: 'The authors that no account here has the name and the number of, as long as nobody has said whose they are.',
   approve: 'Gives an approval for the committed design.',
   are_roles: 'Whether a list of approvals can be a rule.',
   blank: 'Whether a text holds nothing that people see.',
@@ -31,6 +36,7 @@ const FOR: Record<string, string> = {
   counting: 'The approvals that count now.',
   decide: 'Accepts a warning, or takes that back.',
   enter: 'The lock on a project, for an account with a right in it.',
+  faults: 'What is wrong with the setup, in words, for the administrator.',
   fits: 'Whether a value has a shape.',
   govern: 'Makes a project governed, and seals the earlier records.',
   holds: 'Whether an account, by name and number, has a right.',
@@ -38,8 +44,9 @@ const FOR: Record<string, string> = {
   is_design: 'Whether a value is a whole design.',
   keep: 'Trigger: refuses each change of a record that stays.',
   look: 'A text as people see it, to find two that look the same.',
+  mark: 'A row of the design as a number, for the sum in tally.',
   may: 'Whether the account that signed in has a right. Never without proof of who it is.',
-  problems: 'What is wrong with the setup, in words.',
+  problems: 'The same as faults(), for an account with a right in the project.',
   protect: 'Sets up owners, row security, policies, triggers and rights, and keeps the sum over them.',
   put_part: 'Writes a part of a project that is closed to users.',
   readable: 'Whether a value can be kept and has a shape.',
@@ -51,22 +58,26 @@ const FOR: Record<string, string> = {
   saved: 'Trigger: a governed project keeps its name and form, and the server fills in who saved.',
   set_policy: 'Changes which approvals are needed, and whether people may approve their own work.',
   set_right: 'Gives a right in a project, or takes it away.',
+  settle: 'Names the accounts that may have made edits which nobody is noted for.',
   shape: 'One sum over all that the protection rests on.',
   shapes: 'The checks of the program, as data.',
-  shut: 'The governed projects in which the account has no such right. The policies ask it.',
+  shut: 'The numbers of projects that are closed to the account, as ranges. The policies ask it.',
   signed: 'Puts the account and the time of the server on a record.',
   sound: 'Whether a value can be kept: no key twice, no number that the program cannot hold, not too deep.',
   standing: 'How a project stands for the account that asks.',
   structure: 'What a schema is made of, a line for each thing.',
   sum_of: 'The SHA-256 of a text.',
   take: 'The lock on a project, and the number of the next event.',
+  tallied: 'What the design in the working copy adds up to now.',
   too_deep: 'Whether a value is nested too deep, for the words of a refusal.',
   twice: 'An LRU that is in the working copy twice.',
+  unnoted: 'Whether the design in the working copy holds an edit that nobody is noted for.',
   unreadable: 'The first thing in a project that the workbench could not read.',
   verify: 'Works out every sum again and says what does not fit.',
   visible: 'Whether people can read a name and tell it from another.',
+  way: 'By which roles, and by whom, an account came by a role.',
   working: 'The design in the working copy.',
-  wrote: 'Trigger: after each statement of a user, checks the right, closes the records, and notes the author.',
+  wrote: 'Trigger: after each statement of a user, checks the right, closes the records, notes the author, and counts the change.',
   // Policies and triggers, by name
   'policy seen': 'Which rows an account sees.',
   'policy added': 'Which rows it may add.',
@@ -106,7 +117,7 @@ export function objectsAsText(c: Catalogue): string {
   const caller = (f: FunctionInfo) => {
     if (f.returns === 'trigger') return 'triggers only';
     if (f.grants.some((g) => g.startsWith('public:'))) return 'everybody';
-    return f.grants.length ? f.grants.map((g) => `\`${g.split(':')[0]}\``).join(', ') : ['protect', 'govern'].includes(f.plain) ? 'the administrator' : 'the protection itself';
+    return f.grants.length ? f.grants.map((g) => `\`${g.split(':')[0]}\``).join(', ') : ['protect', 'govern', 'faults', 'settle', 'confirm'].includes(f.plain) ? 'the administrator' : 'the protection itself';
   };
   /** Tables that share a set of policies or triggers, in words. */
   const grouped = <T extends { table: string }>(all: T[], key: (x: T) => string) => {

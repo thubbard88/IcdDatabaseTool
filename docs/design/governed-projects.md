@@ -87,7 +87,7 @@ Two layers:
 - The account is `session_user`, which is who signed in. No setting and no `set role` changes it.
 - **The server must have asked for proof.** PostgreSQL 16 and later say how a session signed in (`system_user`), and say nothing when the server lets a name in unchecked ("trust"). Such a session has no rights in a governed project, not even to read. Tried by hand.
 - A right names the account and its internal number. When an account is removed and a new person gets the same name, the right does not count.
-- Administrators, accounts that can create accounts, copy the whole server or reach its files or programs, and whoever may act for the owner of the database, cannot be given rights in a project. They use a second account for that work.
+- Administrators, accounts that can create accounts, copy the whole server or reach its files or programs, and whoever may act for the owner of the database, cannot be given rights in a project. They use a second account for that work. Form 3 of the protection also looks at every role that an account may take on, by however many steps, at rights to settings, and at rights to the tables of the protection ([the whole list](governed-security.md#who-is-above-the-rules)).
 - Everyone needs an account of their own. A connection pool that signs in for everybody makes all people one person, so it cannot be used with this.
 - Passwords stay in the secret storage of the editor. A server can check them against the directory of an organisation (LDAP) without a change here. Certificates per person and Kerberos need work in the connector and are not part of this.
 
@@ -127,7 +127,7 @@ and while it is not revoked.
 **A right that is given back brings the approval back**, when nothing else in this list changed meanwhile. Only commits, accepted warnings and rules cancel an approval for good (section 8, decision 4). Whoever wants an approval gone for good takes it back, with a reason. The screen says so beside **Take away**.
 
 - The checksum is the one the workbench shows and prints. The server works it out itself from what is stored, and compares it with what the reviewer saw. For a design of 2.5 MB that takes 0.3 s.
-- **Self-approval.** The authors of a commit are who made it, and every account whose edits may be in it. An account that wrote to the working copy stays an author of each commit until one holds all that is in the working copy, so that nobody approves an edit of theirs that an earlier commit left out. That can also name somebody whose edit is not in the commit. Nobody who is an author of a commit since the last release can approve, unless the rules of the project allow it. Authors are kept by name and by number, so neither a new name nor an account made anew helps.
+- **Self-approval.** The authors of a commit are who made it, and every account whose edits may be in it. An account that wrote to the working copy stays an author of each commit until one holds all that is in the working copy, so that nobody approves an edit of theirs that an earlier commit left out. That can also name somebody whose edit is not in the commit. Nobody who is an author of a commit since the last release can approve, unless the rules of the project allow it. Authors are kept by name together with the number. After a new name, an account made anew or a move to another server, approvals wait until an administrator has said whose account it is.
 - **An edit under way holds up a commit**, and one that began before the last commit, rule or right fails and starts over.
 - **Whoever accepts a warning may approve.** The events show both, with the same account. The owner is asked whether that should be refused.
 - **Names and times come from the server** in a commit, an accepted warning and a release, whatever the caller says. The accepted warnings in a release are copied from the records.
@@ -140,6 +140,7 @@ and while it is not revoked.
 - **Names that stay for good can be seen.** The ID and label of a commit, the label of a release and the name of an approval hold no character that people cannot see, and a reason holds at least one that they can.
 - **The list of changes in a commit is what the caller says.** The server refuses a commit without one, or an empty one when the design changed, and does not work out whether the list is right. The workbench does, for the newest commits, and warns in Checks and when the project is opened. A reviewer compares the design with the last release and does not rely on the list.
 - A version of the workbench that stores something new in a known field so needs a new form of the protection. Form 2 is the first: it takes the flight software variable of a discrete (#338) and lists of names of software endpoints (#339). An administrator brings a database to it with the script of `icd-workbench govern update`, which makes five functions anew and changes no record. It also holds the newer fields `strapped`, `portChanges` and the needs of an interface input to their shape, which form 1 takes as they are. What form 1 is made of is fixed (`src/storage/postgresShapes1.ts`), as databases have it. Until then the workbench refuses to save either in a governed project, before anything is written.
+- **Form 3 takes nothing new.** It looks at more of what an account can have (2.3), has commits wait for edits that nobody is noted for, says by what an account is above the rules and what the administrator does about it, and has `faults()`, with which the administrator sees what approvals and releases wait for. The same script brings a database to it, from form 1 or 2. Until then a governed project goes on as it is, and the page Protection says in one line that there is an update and who runs it.
 - **A list of names** is written by whoever may edit, as a signal binding is: it is in no commit, ends no approval and makes nobody an author. The server takes no unknown field in it, and at most 20,000,000 characters. The number of the integration data goes up to 3 with the first list. It goes down again only when no list is left, to 2, or to 1 where no signal binding says where it belongs. The row that holds it cannot be removed.
 - **What the server made of a save comes back with it.** The account and the time that it put into a commit are not a change by somebody else, so the edits after it and the steps of Undo stay.
 - **One save, all or nothing.** The connector writes the edits and calls the functions in one transaction. When the server refuses one of them, nothing of that save is stored: the edits stay unsaved in the workbench, with the reason. The refusal is recorded when it was the first act of the save. When an earlier act of the same save went through, the refusal is undone with it.
@@ -170,7 +171,9 @@ So the last number and sum go into the manifest of each exported release and int
 | A right is taken away while someone works | It holds for the next statement. An edit in a save already under way can still reach the working copy, but no record |
 | Wrong password, no connection | As now: no retry by itself, edits stay on screen. Buttons to approve and release are off |
 | The workbench cannot tell its rights | It opens read-only |
-| A table without row security, a view that shows all projects, a person above the rules with a right in the project, a rule switched off | Approvals and releases are refused, and the reason names it |
+| A table without row security, a view that shows all projects, a person above the rules with a right in the project, a rule switched off | Approvals and releases are refused, and the reason names it. For a person it says by what, also when it comes by a role, and what the administrator does. Reading and editing go on. Approvals that were given stay, and count again for a release once it is mended |
+| The working copy holds edits that were made while the triggers did not run | Commits, approvals and releases are refused, and the reason says so. Other edits go on. The administrator names who may have made them, with a reason. They are authors of the next commit, and an event says so |
+| An update of the protection finds a person above the rules | It goes through and lists them. Then the line above holds: no approval is taken away, and nothing new is approved or released until the administrator has mended it. An approval that this person gave stays too. The project manager can take it back |
 | PostgreSQL older than 16 | A project cannot be made governed. Others work as now |
 | An older version of the workbench | Is shut out of this project by its number: 1000 is added to the format of a governed project, which an older version takes for a newer form. The tables keep their version, so it goes on with the other projects in the database. With direct SQL it could do no more than anyone |
 | Rules in a newer form than this version knows | The project is left alone, and the message says to update |
@@ -178,6 +181,11 @@ So the last number and sum go into the manifest of each exported release and int
 | The tables are not as ICD Workbench makes them when the script is run: a condition, default, index, key, inheriting table, publication, view, function or type of somebody else | The script stops and names the first one. It makes the tables beside them for a moment and compares. An index that an administrator added has to go too |
 
 ### 2.8 Known limits
+
+- **Something can be learned of numbers of projects.** Everybody who can connect to the database can ask `shut()` which numbers are closed to them, also an account without any role: the policies ask it with the rights of whoever reads. The answer covers all up to the highest number of a governed project, and does not say which of them belong to a governed project, to one that was removed, or to none. So it tells how high these numbers go. A row for a number above that is refused with another error than one below. No name and no content is told.
+- **A project whose number does not come from the server cannot be governed.** The script says so. A copy of it can. Where one was governed in form 1 or 2, the update has the numbers of new projects go on after it, or stops where too few are left.
+- **Edits that nobody is noted for are found, and not whose they are** ([how, and what is not found](governed-security.md#edits-that-nobody-is-noted-for)). The administrator names who may have made them.
+- **What an administrator opened with functions of their own is not found**, nor what a role for monitoring shows of the statements of others.
 
 - **A reader can fill the list of refusals**, with 60 in a minute for as long as they like. Each line names their account. Nobody can remove lines, an administrator neither without switching a trigger off.
 - **Numbers of refusals have gaps.** They count over all projects in the database, so a gap tells that something was refused in another project, or was undone. It tells nothing more.
@@ -237,9 +245,9 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 
 **Restore.**
 
-- **Approvals and releases are refused after every `pg_restore`**, until the administrator runs `protect()` again. Owners, rights, row security, policies, triggers and functions are the same, but the server writes the rights of two functions and the text of one view (`routing`) in another way, and the sum over the protection holds that text. To tell this from a real change, the guide has a sum over the functions alone, which stays the same.
-- On the same server: `verify` with the last exported sum tells whether events are missing since the backup. The administrator records the restore as an event.
-- On another server the accounts have new numbers, so no right counts and nobody can open the project until the administrator has confirmed each account, or at least the project manager, who then gives the other rights again. That is meant so. A right needs the name and the number: somebody whose account got the old number of another gets nothing by it. Approvals from before do not count there.
+- **From form 3 on, the sum over the protection is the same after `pg_restore`**, so nobody has to run `protect()`. In form 1 and 2 it is another one each time, as the server writes the rights of two functions and the text of one view (`routing`) in another way. Approvals and releases are refused there until the administrator has looked and run it. The guide has a sum over the functions alone, which stays the same.
+- On the same server: `verify` with the last exported sum tells whether events are missing since the backup.
+- On another server the accounts have new numbers, so no right counts and nobody can open the project until the administrator has confirmed the project manager, also under another name, who then gives the other rights again. That is meant so. A right needs the name and the number: somebody whose account got the old number of another gets nothing by it. Approvals from before do not count there.
 - **What was taken away after the backup is back**, rights and approvals too. The project manager compares.
 - `pg_restore` gives the rights last, after row security and triggers. So a restore that is under way, or stopped, opens nothing.
 
@@ -257,6 +265,7 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 | `connector.test.ts` | The same people through the connector and the session, from an edit to a release |
 | `attacks.test.ts`, `shapes.test.ts` | What a review found, and what the server takes |
 | `recheck.test.ts`, `kept.test.ts` | What the second and the third review found about records that stay |
+| `roles.test.ts` | What an account has by roles, settings and rights to the tables of the protection, in form 3 and after an update to it. Also on the embedded engine |
 | `prepared.test.ts` | What somebody can leave in the database for the administrator |
 | `boundaries.test.ts` | Each rule in each form of the protection, and an upgrade that is refused or cut off. Also on the embedded engine |
 | `installed.test.ts`, `security.test.ts` | What is installed, to the letter, and the list of objects in [governed-security.md](governed-security.md) |
@@ -426,7 +435,7 @@ The question says: "This takes effect at once and cannot be withdrawn. A later r
 
 ### A page "Protection"
 
-A part of Baselines, linked from the approvals, the rules and the details in the bar. It is there only with `source.governed`. Everybody who can open the project sees all of it. First on it: `PROTECTED`.
+A part of Baselines, linked from the approvals, the rules and the details in the bar. It is there only with `source.governed`. Everybody who can open the project sees all of it. First on it: `PROTECTED`. Below it `UPDATE_DUE`, one line, where `governed.updateDue` says that the database has an older form of the protection.
 
 **State.** `inquire({ about: 'protection' })` when the page opens and with a button **Look again**. It works out every sum, which takes a moment: "Looking at the records…".
 

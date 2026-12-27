@@ -11,3 +11,6 @@ export const REFUSED = 'ICD01';
 
 /** Functions that a later form makes anew start with the second. */
 export type Verb = 'create' | 'create or replace';
+
+/** Who gave a right, where it was not the owner: a `revoke` of an administrator takes away what the owner gave, and nothing else. */
+export const GRANTED = (owner: string) => `case when a.grantor = ${owner} then '' else ', granted by ' || pg_get_userbyid(a.grantor) end`;

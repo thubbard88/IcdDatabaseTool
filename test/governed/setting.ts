@@ -60,6 +60,8 @@ export async function setting({ before = async (_c: Connection, _as: (name: stri
     for (const x of PEOPLE) at[x] = inside ? inTurn(c, as(x), server.at('').user) : await connect(server.at('', as(x)), password, { encryption: 'auto' });
   } catch (e) { await c.query('rollback'); await stop(); throw e; }
 
+  /** One more session of an account, on a real server. */
+  const session = (who: Who) => connect(server.at('', as(who)), password, { encryption: 'auto' });
   const rows = async (who: Who, sql: string, values?: unknown[]) => (await at[who].query(sql, values)).rows;
   const call = async (who: Who, f: string, ...values: unknown[]) => (await rows(who, `select icd_governed.${f}(${values.map((_, i) => `$${i + 1}`)}) as a`, values))[0].a as Answer;
   /** "denied", or how many rows a statement changed: under row security a refusal can be silent. */
@@ -79,6 +81,8 @@ export async function setting({ before = async (_c: Connection, _as: (name: stri
   const approve = async (p: number, who: Who, role: string) => { const s = await state(p); return call(who, 'approve', p, s.commit_no, s.checksum, s.policy_no, s.decisions_no, role); };
   const release = async (p: number, who: Who, label: string) => { const s = await state(p); return call(who, 'release', p, s.commit_no, s.checksum, s.policy_no, label, '{"errors":0,"warnings":0}', 'test'); };
   const right = (p: number, who: Who, what: string, role = '', give = true) => call('manager', 'set_right', p, as(who), what, role, give, 'test');
+  /** What an administrator does about edits that nobody is noted for. */
+  const settle = (p: number, who: string[] = ['ann'], reason = 'test') => server.sql('select icd_governed.settle($1, $2, $3)', [p, who.map(as), reason]);
   const usualRights = async (p: number) => {
     for (const [who, what, role] of [['ann', 'edit'], ['bob', 'edit'], ['rita', 'review', 'Systems'], ['rolf', 'review', 'Safety'], ['max', 'release'], ['eve', 'read']] as [Who, string, string?][]) {
       const answer = await right(p, who, what, role);
@@ -97,5 +101,5 @@ export async function setting({ before = async (_c: Connection, _as: (name: stri
   };
   /** Somebody, or with nobody named the administrator, in another database of this server. */
   const into = (database: string, who?: Who) => connect({ ...server.at('', who && as(who)), database }, who ? password : server.password, { encryption: 'auto' });
-  return { server, at, as, own, into, password, rows, call, attempt, state, events, commit, approve, release, right, usualRights, project, governed, stop };
+  return { server, at, as, own, session, into, password, rows, call, attempt, state, events, commit, approve, release, right, settle, usualRights, project, governed, stop };
 }
