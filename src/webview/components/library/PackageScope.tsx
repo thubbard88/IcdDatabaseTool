@@ -21,7 +21,7 @@ export function PackageScope({ pack }: { pack: LibraryPackage }) {
   groups.push(['record that is not in the file', 'records that are not in the file', pack.dependencies.map((x) => x.id).filter((id) => !known.has(id))]);
   return (
     <div>
-      {main && <p>Revision {main.label} of {main.name}, released {main.released.date || 'on a date the file does not give'}{from.length ? `, made from ${list(from)}` : ''}. It sends {main.outputs.length ? plural(main.outputs.length, 'message') : 'no message'} and needs {main.inputs.length ? plural(main.inputs.length, 'input') : 'no input'}.</p>}
+      {main && <p>Revision {main.label} of {main.name}, released {main.released.date || 'on a date the file does not give'}{from.length ? `, made from ${list(from)}` : ''}. It sends {main.outputs.length ? plural(main.outputs.length, 'message') : 'no message'} and {main.inputs.length ? `has ${plural(main.inputs.length, 'need')}` : 'needs nothing'}.</p>}
       {pack.dependencies.length === 0 ? <p className="muted">It depends on nothing else.</p> : (
         <div role="group" aria-label="What it depends on">
           <p>It depends on, and brings along:</p>

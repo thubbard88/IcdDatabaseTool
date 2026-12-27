@@ -70,7 +70,7 @@ const FORMS: Form[] = [
   { name: 'New LRU', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'New LRU type', at: ['descriptions'], open: () => { press('Add a description'); press('Start with the part and its ports'); }, box: /^Name|^Type name/, around: 'Add a description' },
   { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name' },
-  { name: 'New input', at: INTERFACE, of: shared, open: () => { press('Needs'); press('Add an input'); press('Choose a message that is described already'); }, box: /^Name of input/, around: 'Add an input' },
+  { name: 'New need', at: INTERFACE, of: shared, open: () => { press('Needs'); press('Add a need'); press('Choose a message that is described already'); }, box: /^Name of need/, around: 'Add a need' },
   { name: 'New revision', at: INTERFACE, of: finished, open: () => press(/^New revision from/), box: /^Label of the new revision/ },
   { name: 'Release a revision', at: INTERFACE, of: shared, open: () => press(/^Release 1/), box: 'Released by' },
   { name: 'Redundancy group', at: ['devices', ADC.adcs[0]], of: shared, open: () => press(/^(Change|Set) group$/), box: 'Group' },
@@ -245,15 +245,15 @@ describe('the rule', () => {
     press('Copy the part and ports');
     type('Revision', 'B');
     press('Needs');
-    press('Add an input');
+    press('Add a need');
     press('Choose a message that is described already');
-    type(/^Name of input/, 'Half done');
+    type(/^Name of need/, 'Half done');
     press(/^Apply/);
     expect(store.project.deviceTypes!.some((t) => t.revision === 'B')).toBe(true);
-    expect(question()!.textContent).toContain('New input');
+    expect(question()!.textContent).toContain('New need');
     expect(question()!.textContent).not.toContain('LRU type');
     answer('Keep editing');
-    expect(main().getByLabelText<HTMLInputElement>(/^Name of input/).value).toBe('Half done');
+    expect(main().getByLabelText<HTMLInputElement>(/^Name of need/).value).toBe('Half done');
   });
   it('asks before a guided workflow is opened, and starts none when the form is kept', () => {
     show(sampleProject(), 'devices');

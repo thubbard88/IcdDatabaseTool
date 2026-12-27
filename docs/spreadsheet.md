@@ -71,7 +71,7 @@ These wait for your decision. The same answer can be given to all of one kind.
 | A signal differs in what is fixed, because it is committed or in use | replace it with a new signal, keep the definition of the project, or leave it out |
 | A signal has another unit | take the unit and the numbers of the file, keep those of the project, or leave it out |
 | A message has another publisher | take the publisher of the file, or keep the one there is |
-| An input of an LRU is read from another LRU | take the source of the file, or keep the one there is. The software variables of the input go along |
+| A need of an LRU is read from another LRU | take the source of the file, or keep the one there is. The software variables of the need go along |
 
 The layout of a frame is taken as a whole or not at all. If one of its fields overlaps another, goes past the end or names a signal that is not there, the layout stays as it was, and the fields are listed with the reason. The byte order and the way bits are numbered are never assumed: if the file does not say, they stay open.
 
@@ -87,7 +87,7 @@ An import does not move a transmission to another bus, and does not change the p
 
 - **What several LRUs share is on sheets of its own.** Message definitions, with Definition signals, Definition requirements, Definition frames and Definition fields, and Interfaces, with Interface outputs and Interface inputs. One row or group of rows is one *revision*. A message that is there once, and whose definition nobody has made a revision of, stays on the sheets of version 1.
 - **What one LRU has for itself stays with its messages.** On Messages, **Definition revision ID** says which revision an LRU sends. On Frames, a value is there only if it is set for that LRU. `(none)` takes it away, and the value of the definition holds again.
-- **LRUs** says which interface an LRU has, **Routing** which input a message is for, **Signal bindings** which source a variable is for, and **Receiver paths** which port and transmission a receiver uses, where that was chosen.
+- **LRUs** says which interface an LRU has, **Routing** which need a message is for, **Signal bindings** which source a variable is for, and **Receiver paths** which port and transmission a receiver uses, where that was chosen.
 
 Where a revision is asked for, write its ID, or its name and label, such as `AirData_Status 1.2`.
 
@@ -314,7 +314,7 @@ One row is one LRU of a message. Who publishes each message and who receives it.
 | Message |  | The message, by name. Enough by itself when only one message has the name. | Text |
 | LRU | needed | The LRU. Several with semicolons between are read too. | Several, with ; between |
 | Role | needed | Whether it publishes or receives the message. | One of: Publishes; Receives |
-| Interface input |  | Version 2. Which input of the interface of the receiver takes it, by name or ID. | Text |
+| Interface input |  | Version 2. Which need of the interface of the receiver takes it, by name or ID. | Text |
 
 ### Transmissions
 
@@ -691,7 +691,7 @@ Version 2. One row is one input. What an LRU with the interface reads.
 |---|---|---|---|
 | Revision ID | needed | The revision of the interface, by its permanent ID. Another revision or a new one can also be named as "AirData_Status 1.3". | Text |
 | Interface |  | Its name and label, for the reader. | Text |
-| Input ID |  | Permanent ID of the input, such as ICD-IFC-0001-I1. Leave it empty for a new one. | Text |
+| Input ID |  | Permanent ID of the need, such as ICD-IFC-0001-I1. Leave it empty for a new one. | Text |
 | Input | needed | What it is called, such as Air data 1. | Text |
 | Accepts |  | Every definition revision it can read, by ID, with semicolons between. | Several, with ; between |
 | Required | needed | Yes when it has to have a source. | Yes or No |

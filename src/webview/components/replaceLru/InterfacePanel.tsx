@@ -17,7 +17,7 @@ export function InterfacePanel({ fit, device, ports = false }: { fit: InterfaceF
       {ports && fit.needs.length > 0 && (
         <div className="scroll-x as-gap">
           <table className="t" aria-label="What the interface needs">
-            <thead><tr><th scope="col">Message or input</th><th scope="col">Ports the interface allows</th><th scope="col">On the new hardware</th></tr></thead>
+            <thead><tr><th scope="col">Message or need</th><th scope="col">Ports the interface allows</th><th scope="col">On the new hardware</th></tr></thead>
             <tbody>{fit.needs.map((x) => <tr key={`${x.sent} ${x.name}`}><th scope="row">{x.name}<div className="muted">{x.sent ? 'Sent' : 'Read'}{x.required ? ', required' : ''}</div></th><td>{list(x.ports) || 'None'}</td><td>{list(x.there) || <span className="warn">None of them</span>}</td></tr>)}</tbody>
           </table>
         </div>

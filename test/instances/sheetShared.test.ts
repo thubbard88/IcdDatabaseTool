@@ -437,7 +437,7 @@ describe('the source of an input', () => {
   it('has to be an input of the receiver, and the source of a variable a message it receives', async () => {
     const got = await planCsv(example, { Routing: `Message ID,LRU,Role,Interface input\n${left.id},FCC-1,Receives,Nothing like it`, Software: `LRU,Signal,Source message ID,Variable\nFCC-1,Calibrated Airspeed,${right.id},x` });
     expect(got.project).toBe(example);
-    expect(got.notes.map((n) => n.text)).toEqual([expect.stringContaining('the interface of FCC-1 has no input of this name'), expect.stringContaining(`FCC-1 does not receive ${right.id}`)]);
+    expect(got.notes.map((n) => n.text)).toEqual([expect.stringContaining('the interface of FCC-1 has no need of this name'), expect.stringContaining(`FCC-1 does not receive ${right.id}`)]);
   });
   it('can be one path of several', async () => {
     const d = keptDesign(example);

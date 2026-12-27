@@ -209,7 +209,7 @@ describe('what the wizard says and fills in', () => {
     const own = d.interfaces.find((x) => x.revisions[0].inputs.length)!;
     const bare = { id: 'ICD-IFC-0909', revisions: [{ ...own.revisions[0], id: 'ICD-IFC-0909-R1', name: 'Bare', inputs: [], outputs: [] }] };
     toReceivers(saved(withDesign(p, { ...d, interfaces: [...d.interfaces, bare], devices: d.devices.map((x) => (x.name === 'FCC-D' ? { ...x, interfaceRevision: 'ICD-IFC-0909-R1' } : x)) })));
-    const line = screen.getByText(/^1 LRU without a free input that accepts AirData/);
+    const line = screen.getByText(/^1 LRU without a free need that accepts AirData/);
     expect(line.closest('details')!.textContent).toContain('FCC-D');
   });
 

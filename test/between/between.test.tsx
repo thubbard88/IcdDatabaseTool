@@ -138,7 +138,7 @@ describe('J3: a sender for what a bought LRU waits for', () => {
   });
   /** The specification of the bought LRU, entered with "Enter what it expects". Its clicks are those of J2. */
   const enter = (port: string, figures: [string | RegExp, string][]) => {
-    fireEvent.click(screen.getByRole('button', { name: 'Add an input' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a need' }));
     const at = () => within(screen.getByRole('form', { name: /^Enter what it expects on/ }));
     fireEvent.change(at().getByLabelText('Port'), { target: { value: port } });
     for (const [label, value] of [...figures, ['Name of the new signal', 'Height expected'], ['Unit, if it has one', 'ft'], ['Minimum', '0'], ['Maximum', '2000'], ['Rate (Hz)', '20'], ['Name of the new message', 'HeightIn']] as const) fireEvent.change(at().getByLabelText(label), { target: { value } });
@@ -300,7 +300,7 @@ describe('J8: LRUs that are installed without the specification of their hardwar
     const mine = design().subscriptions.filter((s) => s.device === t.id('FCC-A'));
     expect(new Set(mine.map((s) => s.input))).toEqual(new Set(r.inputs.map((i) => i.id)));
     const texts = runChecks(now.project).findings.map((f) => f.text).join(' ');
-    expect(texts).not.toMatch(/is not an output of|without an input for it/);
+    expect(texts).not.toMatch(/is not an output of|without a need for it/);
     act(() => now.undo());
     expect(now.project).toBe(p);
   });

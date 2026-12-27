@@ -35,7 +35,7 @@ The bar has six workspaces. The one that is open shows its screens in the row be
 
 | Workspace | Screens | For |
 |---|---|---|
-| **Descriptions** | LRU descriptions | What LRUs of one kind are, send and need: ports, words and frames, signals, inputs and revisions |
+| **Descriptions** | LRU descriptions | What LRUs of one kind are, send and need: ports, words and frames, signals, needs and revisions |
 | **Aircraft** | Installed LRUs, Connections, Discretes, Analog I/O, Topology | What is installed and wired |
 | **Catalogue** | Signals, Messages, Routing | What the system needs |
 | **Analysis** | End to end, Health, Checks, Timing | What does not add up |

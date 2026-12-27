@@ -45,7 +45,7 @@ export function expectsProblems(d: InstanceDesign, place: At, out: Problems): vo
   const x = place.expects;
   if (!x) return;
   const name = x.name.trim().toLowerCase();
-  if (name && place.revisionId && interfaceRevision(d, place.revisionId)?.inputs.some((i) => i.name.trim().toLowerCase() === name)) out.inputName = `There is an input ${x.name.trim()} already.`;
+  if (name && place.revisionId && interfaceRevision(d, place.revisionId)?.inputs.some((i) => i.name.trim().toLowerCase() === name)) out.inputName = `There is a need ${x.name.trim()} already.`;
   for (const [key, field] of [['minRate', 'minRate'], ['timeout', 'timeout']] as const) if (x[key].trim() && !((readNumber(x[key]) ?? 0) > 0)) out[field] = 'Enter a number above zero.';
 }
 /** The input that a new message is expected at. */

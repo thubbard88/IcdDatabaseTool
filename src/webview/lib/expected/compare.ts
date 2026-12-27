@@ -164,7 +164,7 @@ export function compareOnWire(sent: readonly Frame[], expected: readonly Frame[]
   for (const { x, y } of expected.flatMap((e) => sent.map((f) => ({ x: f, y: e, n: likeness(f, e, at.bus) }))).filter((c) => c.n > 0).sort((a, b) => b.n - a.n)) {
     if (!pairs.has(y) && !taken.has(x)) { pairs.set(y, x); taken.add(x); }
   }
-  const rows = expected.flatMap((y) => {
+  const rows = expected.flatMap((y): WireRow[] => {
     const name = frameName(at.bus, y) || frameAddress(at.bus, y) || y.id;
     const about = expected.length > 1 ? name : '';
     const x = pairs.get(y);

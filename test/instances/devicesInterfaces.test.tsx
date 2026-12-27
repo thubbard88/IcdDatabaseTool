@@ -388,10 +388,10 @@ describe('interfaces', () => {
     const output = screen.getByRole('group', { name: 'Output 1' });
     tick(/CAN1/, output);
     tick('Rate and jitter', output);
-    press('Add input');
-    set('Name of input 1', 'Configuration');
-    set('Accepts at input 1', s.configuration);
-    tick(/CAN1/, screen.getByRole('group', { name: 'Input 1' }));
+    press('Add a need');
+    set('Name of need 1', 'Configuration');
+    set('Accepts at need 1', s.configuration);
+    tick(/CAN1/, screen.getByRole('group', { name: 'Need 1' }));
     press('Make interface');
     const made = shown.design.interfaces[1].revisions[0];
     expect(made).toMatchObject({

@@ -235,7 +235,7 @@ export function Readers({ choices, chosen, title, name, field, onChange, onAlike
       {away.length > 0 && <details open={!!find || away.length === choices.length || away.some((c) => chosen.includes(c.key)) || undefined}><summary>LRUs that are not on its bus</summary><div className="as-picks">{away.map(box)}</div></details>}
       {alike(choices, chosen).map((x) => <div key={x.keys[0]} className="as-gap"><button type="button" className="btn" onClick={() => (onAlike ? onAlike(x.keys) : onChange([...chosen, ...x.keys]))}>Also {x.input} of {list(x.lrus)}</button></div>)}
       {end && <div className="as-gap">{end}</div>}
-      {rest.length > 0 && <details className="as-gap"><summary>{plural(rest.length, 'LRU')} without a free input that accepts {title}</summary><p style={{ fontSize: 13 }}>{list(rest)}</p></details>}
+      {rest.length > 0 && <details className="as-gap"><summary>{plural(rest.length, 'LRU')} without a free need that accepts {title}</summary><p style={{ fontSize: 13 }}>{list(rest)}</p></details>}
     </fieldset>
   );
 }

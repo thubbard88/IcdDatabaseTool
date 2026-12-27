@@ -29,10 +29,10 @@ export function inputsFor(d: InstanceDesign, { messageId, device }: RoleAt): { f
   if (free.length) return { free };
   if (!accepting.length) {
     const own = interfaceRevision(d, deviceOf(d, device)?.interfaceRevision);
-    return { free, why: `${name} has no input for ${nameOf(d, messageId)}.${own ? ` Its interface is ${own.name} ${own.label}.` : ''}` };
+    return { free, why: `${name} has no need for ${nameOf(d, messageId)}.${own ? ` Its interface is ${own.name} ${own.label}.` : ''}` };
   }
   const taken = accepting.map((i) => `${i.name} reads ${sourcesOf(i).map((s) => { const m = messageOf(d, s.messageId); return m ? messageLabel(d, m) : s.messageId; }).join(', ')}`);
-  return { free, why: `Every input of ${name} for it has a source: ${taken.join('; ')}. An input takes one source, so end that subscription first.` };
+  return { free, why: `Every need of ${name} for it has a source: ${taken.join('; ')}. A need takes one source, so end that subscription first.` };
 }
 
 /** Whether a role can be set at once, needs an answer first, or cannot be set. */
@@ -108,7 +108,7 @@ function put(d: InstanceDesign, at: RoleAt, role: Role, input?: string): string 
   if (pinned && to === undefined) {
     const { free, why: none } = inputsFor(d, at);
     if (free.length === 1) to = free[0].id;
-    else why = none ?? `${name} has several inputs for it. Set this one by itself and choose.`;
+    else why = none ?? `${name} has several needs for it. Set this one by itself and choose.`;
   }
   const x = { messageId, device, ...(to === undefined ? {} : { input: to }) };
   why ??= subscriptionProblems(d, x)[0];
@@ -135,7 +135,7 @@ export function planReceivers(d: InstanceDesign, cells: RoleAt[]): { why?: strin
     if (!inputs.length) return { why: put(trial, c, 'S') };
     const near = inputs.length > 1 ? inputs.filter((i) => isOnItsBus(d, lru!, i, c.messageId)) : inputs;
     const input = inputs.some((i) => i.id === c.input) ? c.input : near.length === 1 ? near[0].id : undefined;
-    if (input === undefined) return { inputs, why: `${deviceName(d, c.device)} has several inputs for it. Choose one here.` };
+    if (input === undefined) return { inputs, why: `${deviceName(d, c.device)} has several needs for it. Choose one here.` };
     return { inputs, input, why: put(trial, { ...c, input }, 'S') };
   });
 }

@@ -161,7 +161,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     const own = pinOf(s.device);
     if (own) {
       const input = own.inputs.find((i) => i.id === s.input);
-      if (!input) say('Error', 'input', s.id, `${s.id}/no input`, `${nameOf(s.device)} reads ${labelOf(m)} without an input for it.`, at);
+      if (!input) say('Error', 'input', s.id, `${s.id}/no input`, `${nameOf(s.device)} reads ${labelOf(m)} without a need for it.`, at);
       else {
         // Where the message is on a bus of this LRU, and only at ports that the input does not take. Checks says it with the routes.
         const on = input.ports.length ? sentOn(d, s.messageId) : [];

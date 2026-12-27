@@ -36,7 +36,7 @@ export function interfaceDraftProblems(d: InstanceDesign, x: InterfaceContent): 
     // What an input accepts can wait: a need is entered from the specification before its message is described.
     ...x.inputs.flatMap((input, i) => {
       const name = input.name.trim();
-      return !name ? [`Give input ${i + 1} a name.`] : names.indexOf(names[i]) < i ? [`There are two inputs ${name}.`] : limitProblems(input);
+      return !name ? [`Give need ${i + 1} a name.`] : names.indexOf(names[i]) < i ? [`There are two needs ${name}.`] : limitProblems(input);
     }),
   ];
 }

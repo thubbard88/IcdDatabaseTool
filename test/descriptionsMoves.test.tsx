@@ -32,28 +32,28 @@ describe('what an LRU needs', () => {
   it('is added, changed and removed before anything sends it, and comes back after save and reopen', () => {
     open(described(), 'needs');
     const before = inputs().length;
-    press('Add an input');
+    press('Add a need');
     press('Choose a message that is described already');
-    press('Add the input');
-    expect(screen.getByRole('alert').textContent).toContain('Give the input a name.');
-    set(/^Name of input/, 'Gear position');
-    press('Add the input');
+    press('Add the need');
+    expect(screen.getByRole('alert').textContent).toContain('Give the need a name.');
+    set(/^Name of need/, 'Gear position');
+    press('Add the need');
     expect(inputs()).toHaveLength(before + 1);
     expect(inputs().at(-1)).toMatchObject({ name: 'Gear position', required: true, accepts: [], ports: [] });
     expect(designOfStored(kept(saved(store.project))).interfaces).toEqual(design().interfaces);
-    press('Edit input Gear position');
-    const form = screen.getByRole('form', { name: 'Edit an input' });
+    press('Edit need Gear position');
+    const form = screen.getByRole('form', { name: 'Edit a need' });
     fireEvent.click(within(form).getByRole('checkbox', { name: 'Required' }));
     const port = within(form).getAllByRole('checkbox')[1];
     fireEvent.click(port);
-    press('Change the input');
+    press('Change the need');
     expect(inputs().at(-1)!.required).toBe(false);
     expect(inputs().at(-1)!.ports).toHaveLength(1);
     const row = within(screen.getByRole('table', { name: 'Needs' })).getByText('Gear position').closest('tr')!;
     expect(row.textContent).toMatch(/Optional.*No message chosen yet/);
     // A click takes the focus in a browser, which ends the run of keystrokes that is one step of Undo.
     (document.activeElement as HTMLElement).blur();
-    press('Remove input Gear position');
+    press('Remove need Gear position');
     expect(inputs()).toHaveLength(before);
     act(() => store.undo());
     expect(inputs().map((x) => x.name)).toContain('Gear position');
@@ -65,10 +65,10 @@ describe('what an LRU needs', () => {
     open(p, 'needs');
     expect(r.state).toBe('working');
     const before = store.project;
-    press('Add an input');
+    press('Add a need');
     press('Choose a message that is described already');
-    set(/^Name of input/, 'Another');
-    press('Add the input');
+    set(/^Name of need/, 'Another');
+    press('Add the need');
     expect(store.project).toBe(before);
     press(/^Change( all \d+)?$/);
     expect(inputs().at(-1)!.name).toBe('Another');
@@ -76,32 +76,32 @@ describe('what an LRU needs', () => {
 });
 
 describe('a released revision', () => {
-  it('keeps its inputs, and says why', () => {
+  it('keeps its needs, and says why', () => {
     const p = described();
     const d = designOfStored(kept(p));
     const own = interfaceOf(p).revisions.at(-1)!;
     const done = releaseAll(d, [...new Set([...own.outputs.map((o) => o.definition), ...own.inputs.flatMap((i) => i.accepts), own.id])], 'A. Reviewer', '2026-12-25');
     expect(done.problems).toEqual([]);
     open(named(opened({ ...kept(p), ...done.design })), 'needs');
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add an input' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add a need' }).disabled).toBe(true);
     expect(document.getElementById('desc-needs-released')!.textContent).toContain('released');
-    expect(screen.queryByRole('button', { name: /^Edit input/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit need/ })).toBeNull();
   });
 });
 
 describe('the sections', () => {
   it('keep a form that is open, and return each to where it was scrolled', () => {
     open(described(), 'needs');
-    press('Add an input');
+    press('Add a need');
     press('Choose a message that is described already');
-    set(/^Name of input/, 'Half typed');
+    set(/^Name of need/, 'Half typed');
     const scroll = vi.mocked(window.scrollTo);
     Object.defineProperty(window, 'scrollY', { value: 340, configurable: true });
     fireEvent.click(within(section()).getByRole('button', { name: /^Sends/ }));
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
     expect(screen.queryByRole('alertdialog')).toBeNull();
     fireEvent.click(within(section()).getByRole('button', { name: /^Needs/ }));
-    expect(screen.getByLabelText<HTMLInputElement>(/^Name of input/).value).toBe('Half typed');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Name of need/).value).toBe('Half typed');
     expect(scroll).toHaveBeenLastCalledWith(0, 340);
     // Another description would drop it, so that is asked.
     fireEvent.click(within(screen.getByRole('navigation', { name: 'LRU descriptions' })).getAllByRole('button')[1]);

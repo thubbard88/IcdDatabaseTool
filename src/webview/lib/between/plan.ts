@@ -341,7 +341,7 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
             const called = (n: number): string => { const text = n > 1 ? `${revision.name} ${n}` : revision.name; return c.inputs.some((y) => y.name.trim().toLowerCase() === text.toLowerCase()) ? called(n + 1) : text; };
             return { ...c, inputs: [...c.inputs, { id: '', name: called(1), accepts: [definition], required: alone, ports: port.portId === undefined ? [] : [port.portId] }] };
           },
-          (r, others) => (had ? `Input ${had.name} of ${r.name} ${r.label} takes ${title} at ${port.name}.` : `${r.name} ${r.label} needs ${title} at ${port.name}.${others}`));
+          (r, others) => (had ? `Need ${had.name} of ${r.name} ${r.label} takes ${title} at ${port.name}.` : `${r.name} ${r.label} needs ${title} at ${port.name}.${others}`));
         input = spec ? meant(interfaceRevision(d, deviceOf(d, id)!.interfaceRevision)!) : undefined;
         at.push(port.name);
       }

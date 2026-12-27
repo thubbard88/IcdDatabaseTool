@@ -96,7 +96,7 @@ function Done() {
       <Panel title="What it is now">
         <KeyValue rows={[
           ['Interface', `${pin.name} ${pin.label}`], ['LRUs that have it', plural(d.devices.filter((x) => x.interfaceRevision === pin.id).length, 'LRU')],
-          ['LRU type', d.deviceTypes?.find((t) => t.id === model.typeId)?.name], ['Sends', plural(pin.outputs.length, 'message')], ['Reads', plural(pin.inputs.length, 'input')],
+          ['LRU type', d.deviceTypes?.find((t) => t.id === model.typeId)?.name], ['Sends', plural(pin.outputs.length, 'message')], ['Needs', plural(pin.inputs.length, 'need')],
         ]} />
         <p className="as-hint as-gap">An edit of a shared message now reaches all of them. To take one LRU out again, open it and use This installation.</p>
       </Panel>

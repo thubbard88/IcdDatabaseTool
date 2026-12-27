@@ -376,7 +376,7 @@ export function created(before: InstanceDesign, after: InstanceDesign): string[]
   }
   for (const i of interfaces) {
     const old = oldInterfaces.find((y) => y.id === i.id);
-    for (const x of i.inputs) if (!old?.inputs.some((y) => y.id === x.id)) out.push(`the input ${x.name} at ${x.ports.join(' and ')}, ${x.required ? 'required' : 'optional'}${[limitsText(after.signals, x)].filter(Boolean).map((t) => `, ${t}`).join('')}`);
+    for (const x of i.inputs) if (!old?.inputs.some((y) => y.id === x.id)) out.push(`the need ${x.name} at ${x.ports.join(' and ')}, ${x.required ? 'required' : 'optional'}${[limitsText(after.signals, x)].filter(Boolean).map((t) => `, ${t}`).join('')}`);
   }
   for (const m of fresh(before.messages, after.messages)) {
     const device = after.devices.find((y) => y.id === m.publisher);

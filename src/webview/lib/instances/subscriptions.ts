@@ -24,9 +24,9 @@ export function subscriptionProblems(d: InstanceDesign, x: NewSubscription, inst
   if (m.publisher === x.device || m.publishersToSettle?.includes(x.device)) return [`${name} publishes ${messageLabel(d, m)} itself.`];
   const others = d.subscriptions.filter((s) => s.device === x.device && s.id !== instead);
   if (others.some((s) => s.messageId === x.messageId)) return [`${name} is a receiver of ${messageLabel(d, m)} already.`];
-  if (!interfaceRevision(d, device.interfaceRevision)) return x.input === undefined ? [] : [`${name} has no interface, so it has no inputs.`];
+  if (!interfaceRevision(d, device.interfaceRevision)) return x.input === undefined ? [] : [`${name} has no interface, so it has no needs.`];
   const input = inputsOf(d, x.device).find((i) => i.id === x.input);
-  if (!input) return [`Choose the input of ${name} that reads it.`];
+  if (!input) return [`Choose the need of ${name} that reads it.`];
   if (!acceptsMessage(d, input, device, m.id)) return [`${input.name} of ${name} does not accept ${messageLabel(d, m)} ${notAccepted(d, input, m)}.`];
   return inputIsTaken(others.filter((s) => s.input === input.id)) ? [`${input.name} of ${name} has a source already.`] : [];
 }

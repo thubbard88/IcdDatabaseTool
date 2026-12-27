@@ -26,6 +26,7 @@ const GONE: [word: string, found: RegExp, instead: string][] = [
   ['drafts for review', /\bdrafts for review\b/i, 'proposed texts'],
   ['Define (a page)', /\bDefine (Physical Interface|ports of)\b/, 'Open the ports of'],
   ['bus or link', /\bbus(es)? (or|and) links?\b/i, 'bus, buses'],
+  ['input', /\binputs?\b/i, 'need'],
 ];
 
 /** Whole files that are not for reading on a screen, or whose words are a format. */
@@ -43,6 +44,11 @@ const SHEET = 'Names the sheet Transmissions of the spreadsheet, which is the fi
 const EVIDENCE = 'The words an accepted warning was accepted on. New words would reopen it.';
 const DRAFT = 'A guided flow that is not applied is a draft.';
 const KEY = 'A key that a kept draft holds. It is shown with "LRU".';
+const ELEMENT = 'A CSS selector for the HTML element.';
+const ELECTRIC = 'An electrical input: a pin and its circuit.';
+const SAMPLED = 'All that an LRU reads each cycle, at its sample rate. It is not one need.';
+const CALCULATION = 'A value that goes into a calculation.';
+const CODE = 'A name in code or a key, not shown.';
 const SCREEN = 'The name of the screen Analysis › End to end (issue 307), which follows a path. It is not the completeness of a signal.';
 
 /** Single texts: the word, the file ('' for any), the whole or a part of the text, and why it stays. */
@@ -83,6 +89,52 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['device', 'src/webview/lib/interfaces.ts', 'Define the missing capabilities in Devices.', 'Kept as it was: it is compared with recorded answers and accepted findings.'],
   ['subscriber', 'src/webview/lib/simulation/gaps.ts', 'The LRU subscribes to the message', 'A text of the simulation export, a file that other programs read.'],
   ['device', 'src/webview/lib/askedActions.ts', ' device', 'Names of actions that the side bar asks for, not shown.'],
+  ['input', 'src/webview/components/descriptions/Needs.tsx', 'input, select, textarea', ELEMENT],
+  ['input', 'src/webview/components/governed/Act.tsx', 'input, select, textarea', ELEMENT],
+  ['input', 'src/webview/components/inspector/rows.ts', 'a, button, input', ELEMENT],
+  ['input', 'src/webview/components/installLru/LrusStep.tsx', 'last-of-type input', ELEMENT],
+  ['input', 'src/webview/components/installed/Receives.tsx', '"] input', ELEMENT],
+  ['input', 'src/webview/components/instances/Revisions.tsx', 'input:not([readonly])', ELEMENT],
+  ['input', 'src/webview/components/logical/MessageTools.tsx', 'form input', ELEMENT],
+  ['input', 'src/webview/components/logical/SignalEditor.tsx', 'input, select', ELEMENT],
+  ['input', 'src/webview/model/press.ts', 'button, a, input', ELEMENT],
+  ['input', 'src/webview/screens/Descriptions.tsx', 'input, select, textarea', ELEMENT],
+  ['input', 'src/webview/components/DiscreteEditor.tsx', 'Receiver input', ELECTRIC],
+  ['input', 'src/webview/components/analog/AnalogPanels.tsx', 'At the input', ELECTRIC],
+  ['input', 'src/webview/lib/analog.ts', /input/, ELECTRIC],
+  ['input', 'src/webview/lib/analogChecks.ts', /input/, ELECTRIC],
+  ['input', 'src/webview/lib/analogCode.ts', 'A/D input', ELECTRIC],
+  ['input', 'src/webview/lib/analogEdit.ts', /^Input /, ELECTRIC],
+  ['input', 'src/webview/lib/fieldWords.ts', /^(Input (impedance|filter)|Receiver input)$/, ELECTRIC],
+  ['input', 'src/webview/lib/discreteEdit.ts', 'Input', ELECTRIC],
+  ['input', 'src/webview/model/sample.ts', 'Input', ELECTRIC],
+  ['input', 'src/webview/lib/protocols/help.ts', 'samples its inputs', ELECTRIC],
+  ['input', 'src/webview/lib/rename.ts', 'analog inputs', ELECTRIC],
+  ['input', 'src/webview/screens/Analog.tsx', 'A/D input', ELECTRIC],
+  ['input', 'src/webview/components/addLru/AddLru.tsx', /[Rr]eads its inputs|inputs is not known/, SAMPLED],
+  ['input', 'src/webview/components/addLru/WiringStep.tsx', /[Rr]eads its inputs|inputs is not known/, SAMPLED],
+  ['input', 'src/webview/components/addSignal/RoutesPanel.tsx', /[Rr]eads its inputs|inputs is not known/, SAMPLED],
+  ['input', 'src/webview/components/guided/LruSetup.tsx', /[Rr]eads its inputs|inputs is not known/, SAMPLED],
+  ['input', 'src/webview/components/replaceLru/RecordsStep.tsx', /[Rr]eads its inputs|inputs is not known/, SAMPLED],
+  ['input', 'src/webview/components/replaceLru/ReplacementStep.tsx', /[Rr]eads its inputs|inputs is not known/, SAMPLED],
+  ['input', 'src/webview/components/replaceLru/ReviewStep.tsx', /[Rr]eads its inputs|inputs is not known/, SAMPLED],
+  ['input', 'src/webview/lib/addBus.ts', 'inputs is not known', SAMPLED],
+  ['input', 'src/webview/lib/addLru.ts', /[Rr]eads its inputs|inputs is not known/, SAMPLED],
+  ['input', 'src/webview/components/addLru/ReviewStep.tsx', 'Timing inputs', CALCULATION],
+  ['input', 'src/webview/components/addLru/WiringStep.tsx', 'Timing inputs', CALCULATION],
+  ['input', 'src/webview/components/DelayTable.tsx', 'A missing input', CALCULATION],
+  ['input', 'src/webview/lib/busBound.ts', 'Invalid input', CALCULATION],
+  ['input', 'src/webview/lib/delayModel.ts', 'Invalid input', CALCULATION],
+  ['input', 'src/webview/lib/inputFaults.ts', 'Invalid input', CALCULATION],
+  ['input', 'src/webview/lib/latencyBudget.ts', 'Invalid input', CALCULATION],
+  ['input', 'src/webview/lib/timingCandidate.ts', /(Invalid|Missing) input/, CALCULATION],
+  ['input', 'src/webview/screens/Timing.tsx', 'Invalid input', CALCULATION],
+  ['input', 'src/storage/validate.ts', 'input of ', CODE],
+  ['input', 'src/webview/lib/codec/python.ts', 'help hex id input', CODE],
+  ['input', 'src/webview/lib/between/plan.ts', 'input gone', CODE],
+  ['input', 'src/webview/lib/instances/settle.ts', 'input gone', CODE],
+  ['input', 'src/webview/lib/instances/findings.ts', '/no input', CODE],
+  ['input', 'src/webview/lib/simulation/gaps.ts', 'an input that reads nothing', 'A text of the simulation export, a file that other programs read.'],
 ];
 
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? files(join(dir, x.name)) : /\.tsx?$/.test(x.name) ? [join(dir, x.name)] : []));

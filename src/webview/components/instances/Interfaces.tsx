@@ -123,8 +123,8 @@ function Content({ design, revision: r }: { design: InstanceDesign; revision: In
         </table>
       </div>
       <div className="scroll-x">
-        <table className="t" aria-label={`Inputs of ${r.label}`} style={{ minWidth: 640 }}>
-          <thead><tr><th scope="col">Input</th><th scope="col">Required</th><th scope="col">Ports</th><th scope="col">Accepts</th></tr></thead>
+        <table className="t" aria-label={`Needs of ${r.label}`} style={{ minWidth: 640 }}>
+          <thead><tr><th scope="col">Need</th><th scope="col">Required</th><th scope="col">Ports</th><th scope="col">Accepts</th></tr></thead>
           <tbody>
             {r.inputs.length === 0 && <tr><td colSpan={4} className="muted">It needs nothing.</td></tr>}
             {r.inputs.map((i) => (

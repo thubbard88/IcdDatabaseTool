@@ -127,7 +127,7 @@ describe('ARINC 429', () => {
       'Radio altimeter 1.0 sends GPWC_RadioHeightIn 1.0 through A429 TX1.',
       'Ground proximity warning computer gets a new port A429 RX2, as GPWC-1 has none free for A429-RA. Check that the hardware has it.',
       'Port A429 RX2 of GPWC-1 is wired to A429-RA.',
-      'Input Radio height of Ground proximity warning computer 1.0 takes GPWC_RadioHeightIn 1.0 at A429 RX2.',
+      'Need Radio height of Ground proximity warning computer 1.0 takes GPWC_RadioHeightIn 1.0 at A429 RX2.',
     ]);
     const type = design(plan.project).deviceTypes![2];
     expect(type.ports.map((x) => [x.id, x.direction])).toEqual([['A429 RX1', 'Receive'], ['A429 RX2', 'Receive']]);
@@ -200,8 +200,8 @@ describe('what the form begins with', () => {
   it('says beside each LRU what it lacks', () => {
     const t = trial({ altimeters: 2 });
     const [on, off] = lrusFor(t.p, design(t.p), 'receive', [t.id('FCC-A')], t.p.buses[0], t.command);
-    expect(on.offers.map((x) => x.label)).toEqual(['RA-1: CAN1 only transmits, no input accepts it yet', 'RA-2: CAN1 only transmits, no input accepts it yet', 'FCC-B']);
-    expect(off).toMatchObject({ title: 'Not on CAN-B', offers: [{ label: 'GPWC-1: needs a new port, no input accepts it yet' }] });
+    expect(on.offers.map((x) => x.label)).toEqual(['RA-1: CAN1 only transmits, no need accepts it yet', 'RA-2: CAN1 only transmits, no need accepts it yet', 'FCC-B']);
+    expect(off).toMatchObject({ title: 'Not on CAN-B', offers: [{ label: 'GPWC-1: needs a new port, no need accepts it yet' }] });
   });
 });
 

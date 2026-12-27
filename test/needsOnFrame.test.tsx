@@ -66,7 +66,7 @@ describe('small things that were said wrongly', () => {
     const own = designOfStored(kept(p)).interfaces.find((x) => x.revisions[0].name.startsWith('FCC'))!;
     act(() => navigate('descriptions', undefined, { interface: own.id, tab: 'needs' }));
     render(<ProjectProvider initial={p}><Shell /></ProjectProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit input Air data L' }));
-    expect(within(screen.getByRole('form', { name: 'Edit an input' })).queryByText(/can be chosen later/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit need Air data L' }));
+    expect(within(screen.getByRole('form', { name: 'Edit a need' })).queryByText(/can be chosen later/)).toBeNull();
   });
 });

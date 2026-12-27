@@ -99,7 +99,7 @@ describe('what an upgrade touches', () => {
   it('names the subscriptions that would no longer be available, by the rule that decides it', () => {
     const { p, own } = revised({ accepted: false });
     const fcc = touchedBy(p, take(p, own, 'ADAHRS-L'), [idOf(p, 'ADAHRS-L')]).find((x) => x.name === 'FCC-A')!;
-    expect(fcc.unavailable).toEqual([expect.stringContaining('No input of FCC-A accepts AirData 1.1')]);
+    expect(fcc.unavailable).toEqual([expect.stringContaining('No need of FCC-A accepts AirData 1.1')]);
   });
 
   it('names the bindings that would be set aside', () => {

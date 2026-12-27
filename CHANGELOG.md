@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Add a need** on the page of an LRU opens the form of the need at once. What the screens called an **input** of an LRU is called a **need** everywhere. Files, spreadsheet headings and the command line keep their words (#385).
 - **Open the sender** and **Open what is expected** end on the **Edit** of the word that differs, in view. After **Change** the page stays at that row and does not go back to the top (#385).
 - **A form applies, the bar saves.** The button of a word, frame, pasted table, sampling method or bus type said **Save**, as the one in the bar does. It says **Apply** now: it takes the entry into the working copy, and **Save** stores the project (#385).
 - **A discrete has a flight software variable, at the LRU that sets it and at the one that reads it.** Enter it on **Signal bindings**, on the page of the LRU or on the page of the endpoint, also for Simulation. **Fill many** and the CSV file take it too, and a list of names checks it. It is part of the ICD and waits for a commit. The first one asks before it is saved, as versions up to 0.0.30 no longer open that project afterwards; every other project stays as it is. In a governed project the administrator first runs the script of `icd-workbench govern update`, which makes room for lists of names too (#338).

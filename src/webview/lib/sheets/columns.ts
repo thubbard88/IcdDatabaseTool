@@ -248,7 +248,7 @@ export const SHEETS: readonly Sheet[] = [
     columns: [
       ...messageRef, col('lru', 'LRU', 'refs', 'The LRU. Several with semicolons between are read too.', { ref: 'lru', needed: true, names: ['Device', 'Source', 'Source LRU', 'Transmitter', 'Sender', 'Publisher', 'Destination', 'Receiver', 'Receivers', 'Sink', 'Subscriber'] }),
       col('role', 'Role', 'choice', 'Whether it publishes or receives the message.', { needed: true, choices: [['P', 'Publishes', 'publisher', 'source', 'transmit', 'tx', 'sender', 'p'], ['S', 'Receives', 'receiver', 'destination', 'sink', 'subscriber', 'receive', 'rx', 's']] }),
-      v2(col('input', 'Interface input', 'name', 'Which input of the interface of the receiver takes it, by name or ID.')),
+      v2(col('input', 'Interface input', 'name', 'Which need of the interface of the receiver takes it, by name or ID.')),
     ],
   },
   {
@@ -403,7 +403,7 @@ export const SHEETS: readonly Sheet[] = [
   {
     key: 'inputs', since: 2, name: 'Interface inputs', row: 'input', about: 'What an LRU with the interface reads.', own: ['revision', 'id', 'name'],
     columns: [
-      ...revision('interfaceRevision', 'interface'), col('id', 'Input ID', 'id', 'Permanent ID of the input, such as ICD-IFC-0001-I1. Leave it empty for a new one.'), val('name', 'Input', 'name', 'What it is called, such as Air data 1.', { needed: true }),
+      ...revision('interfaceRevision', 'interface'), col('id', 'Input ID', 'id', 'Permanent ID of the need, such as ICD-IFC-0001-I1. Leave it empty for a new one.'), val('name', 'Input', 'name', 'What it is called, such as Air data 1.', { needed: true }),
       val('accepts', 'Accepts', 'refs', 'Every definition revision it can read, by ID, with semicolons between.', { ref: 'revision' }), val('required', 'Required', 'yesno', 'Yes when it has to have a source.', { needed: true }), val('ports', 'Ports', 'refs', 'Ports of the LRU type where it can arrive, with semicolons between.'),
     ],
   },

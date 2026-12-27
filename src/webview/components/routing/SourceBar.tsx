@@ -28,9 +28,9 @@ export function SourceBar({ step, device, messageId, message, label, whyNot, onI
   const cancel = (text = 'Cancel') => <button type="button" className="btn" onClick={onCancel}>{text}</button>;
   if (step.kind === 'choose') {
     return (
-      <Bar label="Choose the input" onEscape={onCancel}>
-        {head(`Which input of ${device} reads ${label}?`)}
-        <Editing><div id="source-why" role="radiogroup" aria-label={`Inputs of ${device}`} className="row">
+      <Bar label="Choose the need" onEscape={onCancel}>
+        {head(`Which need of ${device} reads ${label}?`)}
+        <Editing><div id="source-why" role="radiogroup" aria-label={`Needs of ${device}`} className="row">
           {step.inputs.map((i) => (
             <label key={i.id} className="row" style={{ minHeight: 32 }}>
               <input type="radio" name="source-input" value={i.id} checked={input === i.id} onChange={() => setInput(i.id)} /> {i.name}{i.required ? '' : ' (optional)'}{whyNot(i) && <span className="warn"> {whyNot(i)}</span>}
@@ -38,7 +38,7 @@ export function SourceBar({ step, device, messageId, message, label, whyNot, onI
           ))}
         </div></Editing>
         <div className="row">
-          <Editing><button type="button" className="btn primary" disabled={!input} title={input ? undefined : 'Choose an input first'} onClick={() => onInput(input)}>Assign</button></Editing>
+          <Editing><button type="button" className="btn primary" disabled={!input} title={input ? undefined : 'Choose a need first'} onClick={() => onInput(input)}>Assign</button></Editing>
           {cancel()}
         </div>
       </Bar>

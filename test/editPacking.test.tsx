@@ -164,3 +164,10 @@ describe('a message of an LRU, on Messages', () => {
     expect(clicks).toBe(3);
   });
 });
+
+it('“Add a need” of an LRU opens the form of a need at once', () => {
+  show(agreed(), 'devices', 'FCC-A', { show: 'receives' });
+  fireEvent.click(screen.getByRole('link', { name: 'Add a need' }));
+  const at = document.activeElement as HTMLElement;
+  expect(at.closest('form')!.getAttribute('aria-label')).toMatch(/^(Enter what it expects on |New need$)/);
+});

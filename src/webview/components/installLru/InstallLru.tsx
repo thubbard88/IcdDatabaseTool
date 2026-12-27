@@ -28,7 +28,7 @@ export interface StepProps {
 const HEAD: Record<StepId, [title: string, lede: string]> = {
   1: ['Choose the interface and name the LRUs', 'The interface says what each LRU sends and needs. Install one, or several alike at once.'],
   2: ['Wire the ports', 'Which bus each port of each LRU is on. A port can stay free.'],
-  3: ['Set what each sends and reads', 'Where each message goes out, under which address, who reads it, and the source of each input.'],
+  3: ['Set what each sends and reads', 'Where each message goes out, under which address, who reads it, and the source of each need.'],
   4: ['Review and apply', 'What is installed, what it sends and reads, and what that does to the findings.'],
 };
 const editLru: StepProps['editLru'] = (id, change) => installGuide.edit((d) => ({ ...d, lrus: d.lrus.map((x) => (x.id === id ? change(x) : x)) }));

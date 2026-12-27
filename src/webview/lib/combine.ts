@@ -288,8 +288,8 @@ function pairProblems(d: InstanceDesign, x: CombineDraft): Problem[] {
         const chosen = own(x.reads, s.id);
         if (chosen === OWN) return [];
         const label = messageLabel(d, messageOf(d, s.messageId)!);
-        if (!inputs.some((i) => i.key === chosen)) return [say(`Say which input of the interface ${name} reads ${label} at.`, readField(s.id))];
-        return reads.some((y) => y !== s && own(x.reads, y.id) === chosen) ? [say(`${name} would read two messages at one input, which takes one. Give ${label} an input of its own.`, readField(s.id))] : [];
+        if (!inputs.some((i) => i.key === chosen)) return [say(`Say which need of the interface ${name} reads ${label} at.`, readField(s.id))];
+        return reads.some((y) => y !== s && own(x.reads, y.id) === chosen) ? [say(`${name} would read two messages at one need, which takes one. Give ${label} a need of its own.`, readField(s.id))] : [];
       }),
     ];
   });

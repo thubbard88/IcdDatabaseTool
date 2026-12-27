@@ -39,7 +39,7 @@ const form = () => screen.getByRole('form', { name: /^Add a (word|frame) on/ });
 const box = (label: string | RegExp) => within(form()).getByLabelText(label) as HTMLInputElement;
 const type = (label: string | RegExp, value: string) => fireEvent.change(box(label), { target: { value } });
 const choose = (label: string | RegExp, value: string) => { clicks += 1; type(label, value); };
-const save = () => press(/^Save (word|frame)$/);
+const save = () => press('Apply');
 
 beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); window.location.hash = ''; clicks = 0; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
