@@ -32,7 +32,14 @@ describe('every kind of edit', () => {
   // The project is frozen, so an edit that changed it in place would throw. Undo puts back that same project.
   it.each(Object.keys(EDITS))('%s: gives what it gave before, can be saved, and Undo gives the same files', (name) => {
     const q = made(p, name);
-    expect(answer(p, q)).toBe((before as Record<string, string>)[name]);
+    // Since #388 a definition that goes is noted as removed too. The answers are from before that, so these notes are looked at by themselves.
+    const isNew = (id: string) => /^ICD-DEF-\d+$/.test(id) && !Object.hasOwn(p.removedIds ?? {}, id);
+    const is = new Set(q.records?.definitions.map((d) => d.id));
+    // One is made and deleted in the same edit.
+    expect(Object.keys(q.removedIds ?? {}).filter(isNew)).toEqual(name === 'a message deleted' ? ['ICD-DEF-0171'] : []);
+    expect(is.has('ICD-DEF-0171') && name === 'a message deleted').toBe(false);
+    const old = q.removedIds && { ...q, removedIds: Object.fromEntries(Object.entries(q.removedIds).filter(([id]) => !isNew(id))) };
+    expect(answer(p, old ?? q)).toBe((before as Record<string, string>)[name]);
     const back = named(fromFiles(toFiles(q)));
     expect([back.messages, back.realizations, back.roles]).toEqual([q.messages, q.realizations, q.roles]);
     expect(toFiles(p)).toEqual(files);

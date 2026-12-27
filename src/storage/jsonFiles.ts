@@ -8,7 +8,7 @@ import { designOf } from '../core/stored/migrate';
 import { INTEGRATION_KEYS } from '../core/bindings/data';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { backAgain, REMOVED } from './removedFiles';
+import { backAgain, stillRemoved, REMOVED } from './removedFiles';
 import type { StoredProject } from '../core/stored/storedProject';
 import { DESIGN_KEYS, describe, INSTANCE_KEYS } from '../core/stored/validate';
 
@@ -451,7 +451,8 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT, parsed: Reado
   // A save leaves out the note of a record that is there, so this comes from a merge: one removed it, and the other changed it.
   const back = layout.places.some((p) => isRecords(p) && p.records === REMOVED.records) ? backAgain(raw) : [];
   if (back.length) {
-    warnings.push(`${list(back)} ${back.length === 1 ? 'was removed, and is' : 'were removed, and are'} in the project all the same. This comes from a Git merge in which one side removed what the other changed. Remove ${back.length === 1 ? 'it' : 'them'} again if that is what you want. Otherwise the next save keeps ${back.length === 1 ? 'it' : 'them'}.`);
+    const left = stillRemoved(raw, back);
+    warnings.push(`${list(back)} ${back.length === 1 ? 'was removed, and is' : 'were removed, and are'} in the project all the same. This comes from a Git merge in which one side removed what the other changed. Remove ${back.length === 1 ? 'it' : 'them'} again if that is what you want. Otherwise the next save keeps ${back.length === 1 ? 'it' : 'them'}.${left.length ? ` Still removed, though ${left.length === 1 ? 'it belongs' : 'they belong'} to ${back.length === 1 ? 'it' : 'them'}: ${list(left.length > 9 ? [...left.slice(0, 8), `${left.length - 8} more`] : left)}. The page “A project in Git” says how to bring ${left.length === 1 ? 'it' : 'them'} back.` : ''}`);
   }
 
   /** "signals.json at [3].rateHz", or "messages.json at messages[3].name" in a file that holds several collections. */

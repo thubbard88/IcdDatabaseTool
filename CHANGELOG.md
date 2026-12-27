@@ -2,6 +2,11 @@
 
 ## Not released yet
 
+- **When one person removes a message and another edits it, the answer brings back the whole message.** Before, only its definition came back, and nothing said so. Now what it is sent on, its sender, its receivers and its names in software come back too, and what cannot, because something else was removed as well, is listed. Keeping the removal removes all of it. The question says before you answer what comes back or goes. The same holds for descriptions, buses, signals and software endpoints. After a Git merge the workbench names what is still removed, and [A project in Git](docs/git.md) says how to bring it back (#388).
+- **Two new signals, messages, descriptions or LRU types that got the same ID are both kept.** The one saved later gets another ID, with all that points to it, also in commits that are not stored yet, and a note says so. One of these that is in a release keeps its ID (#388).
+- **A commit that is put on top of somebody else's no longer brings back what they removed without asking.** Where it now holds something else than you committed, a note says what. A release you made stays as it is, and a note says when its commit or an approval no longer fits (#388).
+- **After a merge every reference that leads nowhere is named**, such as a receiver of an LRU that the other person removed (#388).
+- **Putting your edits together with those of somebody else is faster** in a large project: about half a second instead of a second and a half for 10,000 signals (#388).
 - **Checks take less than half the time in a large project.** What they say is the same (#390).
 - **What the protection of governed projects puts into a database can be reviewed more easily.** The SQL is the same, now in parts with a list of every object and a test for each rule (#391).
 - **Paste rows reads a column “Bits” right.** A number of bits, such as 15, is no longer taken for a position. Where the program is not sure, it asks. The preview shows the bits of every row (#385).

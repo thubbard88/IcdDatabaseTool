@@ -281,6 +281,8 @@ export interface Conflict {
   disk: unknown;
   /** What else goes along with this choice, as the variables of a source do. */
   also?: Omit<Conflict, 'also'>[];
+  /** One of the two removed it, with what is in `also`: only what the other changed is worth showing. */
+  whole?: true;
 }
 export const conflictId = (c: Conflict) => c.path.join('/');
 
@@ -408,7 +410,9 @@ export function merge<T>(before: T, own: T, stored: T, choose: Record<string, 'l
   const chosen = conflicts.filter((c) => choose[conflictId(c)] === 'local').flatMap((c) => [c, ...(c.also ?? [])]).map((c): Change => {
     // The question about a variable that got its path is asked at the key it had, and the record stands at another.
     const key = asked.includes(c) ? keyOf('mappings', c.local ?? c.disk) : undefined;
-    return { path: key === undefined ? c.path : [...c.path.slice(0, -1), key], ...(key === undefined || c.disk === undefined ? {} : { before: c.disk }), ...(c.local === undefined ? {} : { after: c.local }) };
+    // Back at its place, and not at the end of its list.
+    const place = c.disk === undefined && c.local !== undefined && key === undefined && Array.isArray(valueAt(local, c.path.slice(0, -1))) ? { prev: '' } : {};
+    return { ...place, path: key === undefined ? c.path : [...c.path.slice(0, -1), key], ...(key === undefined || c.disk === undefined ? {} : { before: c.disk }), ...(c.local === undefined ? {} : { after: c.local }) };
   });
   return { merged: applyChanges(disk, [...keep, ...chosen], local), conflicts };
 }

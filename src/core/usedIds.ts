@@ -102,6 +102,7 @@ function labels(p: Project): Map<string, string> {
   const out = new Map<string, string>();
   for (const x of p.devices) if (x.uid) out.set(x.uid, x.id);
   for (const kind of ['signals', 'messages', 'buses', 'deviceTypes'] as const) for (const x of p[kind] ?? []) out.set(x.id, x.name);
+  for (const x of [...(p.records?.definitions ?? []), ...(p.records?.interfaces ?? [])]) out.set(x.id, x.revisions.at(-1)?.name ?? x.id);
   const messages = new Map(p.messages.map((m) => [m.id, m.name]));
   for (const r of p.realizations) for (const id of idsOf(r)) out.set(id, `${messages.get(r.messageId) ?? r.messageId} on ${r.bus}`);
   return out;

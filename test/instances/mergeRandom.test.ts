@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { named } from '../../src/core/stored/names';
 import { designOfStored, kept, opened } from '../../src/core/stored/records';
 import { checksum } from '../../src/core/sha256';
+import { runChecks } from '../../src/core/checks';
 import { commitChanges, pendingChanges, withWords } from '../../src/core/changes';
 import { historyProblems, mergeProjects } from '../../src/core/commits';
-import { changeId, conflictId, diff, same, valueAt } from '../../src/core/diff';
+import { changeId, conflictId, diff, overlapping, same, valueAt } from '../../src/core/diff';
 import { allRevisions, revisionSum, type AnyRevision } from '../../src/core/instances/edit';
 import { changeSource, subscribe } from '../../src/core/instances/subscriptions';
+import { asksAbout, newlyDangling } from '../../src/core/instances/references';
 import { inputsOf } from '../../src/core/instances/values';
 import { repeatedRecordIds } from '../../src/core/instances/form';
 import type { InstanceDesign, NewId } from '../../src/core/instances/types';
@@ -86,15 +88,29 @@ describe('random edits of two people, put together', () => {
         const theirReleased = [...theirs.definitions, ...theirs.interfaces].filter((x) => !chosen.has(x.id)).flatMap((x): AnyRevision[] => x.revisions);
         for (const x of theirReleased) if (x.state === 'released') expect(checksum(now.get(x.id)), `${at}: ${x.id} was released there`).toBe(checksum(x));
         expect(historyProblems(merged), at).toEqual([]);
+        // What leads nowhere and did not before is told, and Checks gives an error for it.
+        const loose = newlyDangling(d, own, theirs).filter(asksAbout);
+        if (loose.length) {
+          expect(notes.join(' '), `${at}: ${loose.map((x) => x.key).join()}`).toMatch(/do not fit yet, see Checks: .*, which does not exist\./);
+          const errors = runChecks(named(merged)).findings.filter((f) => f.level === 'Error').map((f) => JSON.stringify(f));
+          // By ID, or by the name that the other one had for it.
+          const nameOf = (id: string) => [was, own, theirs].flatMap((q) => q.devices).find((y) => y.id === id)?.name ?? id;
+          for (const x of loose) expect(errors.some((e) => [x.record[1], x.item, x.id, nameOf(x.id)].some((y) => e.includes(y))), `${at}: ${x.key}`).toBe(true);
+        }
+        // Nothing that they took out and committed is back in the committed design, unless that was asked.
+        const [wasEarly, theirEarly, nowEarly] = [base, disk, merged].map((p) => kept(p).committed);
+        const about = conflicts.flatMap((c) => [c, ...(c.also ?? [])]);
+        for (const c of diff(wasEarly, theirEarly)) if (c.after === undefined && c.path.length === 2 && valueAt(own, c.path) !== undefined && !about.some((x) => overlapping(x, c))) expect(valueAt(nowEarly, c.path), `${at}: ${changeId(c)} is back in the committed design`).toBeUndefined();
         expect(same(design(named(opened(kept(merged)))), d), at).toBe(true);
         // What the other person stored is there, or was asked about, or is said.
-        const asked = conflicts.map((c) => c.path);
+        const asked = conflicts.flatMap((c) => [c, ...(c.also ?? [])]).map((c) => c.path);
         for (const c of diff(was, theirs)) {
           if (asked.some((a) => a.every((x, i) => i >= c.path.length || x === c.path[i]))) continue;
           const held = valueAt(d, c.path);
           if (!same(held, c.after) && !(c.path[0] === 'realizations' && c.path[2] === 'frames')) {
-            // Something of ours can be in it as well: then it holds at least what they put there.
-            expect(diff(c.after, held).filter((x) => x.before !== undefined && x.after === undefined && !followed(x.before)), `${at}: ${changeId(c)} ${notes.join(' ')}`).toEqual([]);
+            // Something of ours can be in it as well: then it holds at least what they put there. The name of something that an answer removed goes with that.
+            const removed = (x: unknown) => typeof x === 'string' && x.startsWith('ICD-') && conflicts.some((y) => y.whole) && !JSON.stringify(d).includes(`"id":"${x}"`);
+            expect(diff(c.after, held).filter((x) => x.before !== undefined && x.after === undefined && !followed(x.before) && !removed(x.before)), `${at}: ${changeId(c)} ${notes.join(' ')}`).toEqual([]);
           }
         }
       }

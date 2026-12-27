@@ -232,6 +232,12 @@ export function referencesOf(d: InstanceDesign, which: 'all' | 'dangling' = 'all
 export const nowhere = (x: Found, say: (id: string) => string = (id) => id): string =>
   `${say(x.item)}: ${x.to === protocol.to ? `Has the bus type ${x.id}, which this project does not define and this version does not know.` : `Refers to ${x.to} ${say(x.id)}, which does not exist.`}`;
 
+/**
+ * Whether a person is told of it when they save or merge. Not of a variable whose source is gone: the delete that does it says so, Checks
+ * reports it, and Software lists it. Nor of a name that may be typed before there is such a thing.
+ */
+export const asksAbout = (x: Found): boolean => !x.typed && x.kind !== 'mappings.subscriptionId';
+
 /** What leads nowhere in a design and did not in any of the others, once each. */
 export function newlyDangling(d: InstanceDesign, ...before: InstanceDesign[]): Found[] {
   const found = referencesOf(d, 'dangling');

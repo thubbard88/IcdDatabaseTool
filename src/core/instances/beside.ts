@@ -15,7 +15,8 @@ type Shared = Pick<InstanceDesign, 'definitions' | 'interfaces'>;
 type Owner = { id: string; revisions: AnyRevision[] };
 const KINDS = ['definitions', 'interfaces'] as const;
 const ownersOf = (d: Shared, kind: (typeof KINDS)[number]) => d[kind] as Owner[];
-const find = (d: Shared, kind: (typeof KINDS)[number], owner: string, id: string) => ownersOf(d, kind).find((x) => x.id === owner)?.revisions.find((r) => r.id === id);
+/** By ID, to look one up for each of many. Of two with one ID it is the first, as a search would find. */
+const ownersById = (d: Shared, kind: (typeof KINDS)[number]): Map<string, Owner> => new Map([...ownersOf(d, kind)].reverse().map((x) => [x.id, x]));
 const content = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _from, ...x }: AnyRevision) => canonical(x);
 const called = (r: AnyRevision) => `${r.name} ${r.label}`;
 
@@ -36,10 +37,9 @@ export function beside(base: Shared, local: Shared & { committed: Shared }, disk
   const turns: { kind: (typeof KINDS)[number]; owner: string; work: (x: Owner, was: Owner | undefined) => Owner }[] = [];
   const gone: { kind: (typeof KINDS)[number]; owner: Owner; release: string }[] = [];
   for (const kind of KINDS) {
+    const [was, own, committed] = [base, local, local.committed].map((d) => ownersById(d, kind));
     for (const theirs of ownersOf(disk, kind)) {
-      const before = ownersOf(base, kind).find((x) => x.id === theirs.id);
-      const mine = ownersOf(local, kind).find((x) => x.id === theirs.id);
-      const early = ownersOf(local.committed, kind).find((x) => x.id === theirs.id);
+      const [before, mine, early] = [was, own, committed].map((x) => x.get(theirs.id));
       const taken = [...theirs.revisions, ...(before?.revisions ?? []), ...(mine?.revisions ?? []), ...(early?.revisions ?? [])].map((r) => ({ label: r.label }));
       const label = (from: string) => { const next = nextLabel(taken, from); taken.push({ label: next }); return next; };
 
@@ -55,6 +55,8 @@ export function beside(base: Shared, local: Shared & { committed: Shared }, disk
         const changed = [mine, early].flatMap((x) => x?.revisions.filter((y) => y.id === r.id && !known.has(content(y))) ?? []);
         const fresh = changed.length ? { id: newId('revision', theirs.id), label: label(r.label) } : undefined;
         if (fresh) notes.push(`${called(r)} was released${by} meanwhile, so it stays as it was released. Your edits of it are in ${changed[0].name} ${fresh.label}, which no LRU uses yet.`);
+        const own = mine?.revisions.find((x) => x.id === r.id);
+        if (!fresh && own?.state === 'released' && content(own) !== content(r)) notes.push(`You and someone else both released ${called(r)}. The other one${by} was stored first and is not the same, so that one stays. Look at whether it is what you want.`);
         turns.push({ kind, owner: theirs.id, work: (x, was) => {
           const at = x.revisions.findIndex((y) => y.id === r.id);
           const own = x.revisions[at];
@@ -96,7 +98,7 @@ export function beside(base: Shared, local: Shared & { committed: Shared }, disk
         for (const g of gone) {
           const had = g.kind === kind ? ownersOf(was, kind).find((x) => x.id === g.owner.id) : undefined;
           const at = had?.revisions.findIndex((r) => r.id === g.release) ?? -1;
-          if (!had || at < 0 || find({ ...next, [kind]: owners }, kind, had.id, g.release)) continue;
+          if (!had || at < 0 || owners.find((x) => x.id === had.id)?.revisions.some((r) => r.id === g.release)) continue;
           owners = owners.some((x) => x.id === had.id)
             ? owners.map((x) => (x.id === had.id ? { ...x, revisions: [...x.revisions.slice(0, at), had.revisions[at], ...x.revisions.slice(at)] } : x))
             : [...owners, { ...had, revisions: [had.revisions[at]] }];
@@ -113,11 +115,14 @@ export function beside(base: Shared, local: Shared & { committed: Shared }, disk
  * there is no taking half from each.
  */
 export function releasedBeside(base: Shared, local: Shared, disk: Shared): string[][] {
-  return KINDS.flatMap((kind) => ownersOf(base, kind).flatMap((x) => x.revisions.filter((r) => {
-    if (r.state === 'released') return false;
-    const both = [local, disk].map((d) => find(d, kind, x.id, r.id));
-    return both.every((y) => y && canonical(y) !== canonical(r)) && both.some((y) => y!.state === 'released');
-  }).map((r) => [kind, x.id, 'revisions', r.id])));
+  return KINDS.flatMap((kind) => {
+    const sides = [local, disk].map((d) => ownersById(d, kind));
+    return ownersOf(base, kind).flatMap((x) => x.revisions.filter((r) => {
+      if (r.state === 'released') return false;
+      const both = sides.map((owners) => owners.get(x.id)?.revisions.find((y) => y.id === r.id));
+      return both.every((y) => y && canonical(y) !== canonical(r)) && both.some((y) => y!.state === 'released');
+    }).map((r) => [kind, x.id, 'revisions', r.id]));
+  });
 }
 
 /**

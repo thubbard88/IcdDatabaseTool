@@ -196,21 +196,29 @@ function Conflicts() {
           <tbody>
             {conflicts.flatMap((c) => {
               const id = conflictId(c);
-              const cell = (v: string | undefined) => (v === undefined ? <span className="muted">(none)</span> : <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 160, overflow: 'auto' }}>{v}</div>);
-              return c.said.map((said, i) => { const { label, text } = clashWords(said.path, nameOf); return (
+              // Where one removed it, a blank says that, and not that there was no value.
+              const cell = (v: string | undefined, none = '(none)') => (v === undefined ? <span className="muted">{none}</span> : <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 160, overflow: 'auto' }}>{v}</div>);
+              const what = c.answers && (
+                <tr key={`what/${id}`}>
+                  <td colSpan={5} id={`what/${id}`} style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+                    {c.answers.why}<br /><strong>Mine:</strong> {c.answers.local}<br /><strong>Stored:</strong> {c.answers.disk}
+                  </td>
+                </tr>
+              );
+              return [what, ...c.said.map((said, i) => { const { label, text } = clashWords(said.path, nameOf); return (
                 <tr key={`${i}/${id}`}>
                   <th scope="row">{label}</th>
-                  {[said.base, said.local, said.disk].map((v, n) => <td key={n}>{cell(v === undefined ? undefined : text(v))}</td>)}
+                  {[said.base, said.local, said.disk].map((v, n) => <td key={n}>{cell(v === undefined ? undefined : text(v), n > 0 && c.answers ? '(removed)' : undefined)}</td>)}
                   {i === 0 && (
                     <td rowSpan={c.said.length}>
-                      <div role="radiogroup" aria-label={`Keep for ${label}${c.said.length > 1 ? ` and ${c.said.length - 1} more` : ''}`}>
-                        <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'local'} onChange={() => setChoice({ ...choice, [id]: 'local' })} /> Mine</label>
-                        <label style={{ display: 'block' }}><input type="radio" name={id} checked={choice[id] === 'disk'} onChange={() => setChoice({ ...choice, [id]: 'disk' })} /> Stored</label>
+                      <div role="radiogroup" aria-describedby={c.answers ? `what/${id}` : undefined} aria-label={`Keep for ${label}${c.said.length > 1 ? ` and ${c.said.length - 1} more` : ''}`}>
+                        <label style={{ display: 'block', whiteSpace: 'nowrap' }}><input type="radio" name={id} checked={choice[id] === 'local'} onChange={() => setChoice({ ...choice, [id]: 'local' })} /> Mine</label>
+                        <label style={{ display: 'block', whiteSpace: 'nowrap' }}><input type="radio" name={id} checked={choice[id] === 'disk'} onChange={() => setChoice({ ...choice, [id]: 'disk' })} /> Stored</label>
                       </div>
                     </td>
                   )}
                 </tr>
-              ); });
+              ); })];
             })}
           </tbody>
         </table>
