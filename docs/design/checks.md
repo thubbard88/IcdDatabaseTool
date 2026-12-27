@@ -76,9 +76,15 @@ Three things made the difference: names of messages and frames are found by a ta
 Issue #357. A project is never changed in place, so an object that is the same has the same content. Two things rest on that:
 
 - `once` (`src/core/once.ts`) keeps a result for an object, such as the table of messages for the list of messages.
-- `seenAlone` (`src/core/seenAlone.ts`) gives two versions of a project the same object when they differ only in lists that ports, connections and buses hardly ever read, such as signals and names. What was worked out from that object then stays: who sends and receives, and the paths of a value.
+- `seenAlone` (`src/core/seenAlone.ts`) wraps a function that works on a project. In place of the project the function gets an object that is the same for two versions that differ only in lists that ports, connections and buses hardly ever read, such as signals and names. What it keeps by that object then stays: who sends and receives, and the paths of a value.
 
-Nobody declares what such a result reads. The object sees it: when something reads one of those lists, the object belongs to that one version from then on, and the next version gets a new one. So whoever keeps a result this way works it out from the object that `seenAlone` gives, and from nothing beside it. `test/keptResults.test.ts` makes long random series of edits with Undo and compares every answer with that for a copy of the project that was never seen before.
+Nobody declares what such a function reads. The object sees it: when something reads one of those lists, the object belongs to that one version from then on, and the next version gets a new one. A new field of the model tells versions apart until somebody adds it to the list there.
+
+Three mistakes are possible, and each shows:
+
+- To read the project beside the object: the function has no name for it. What it gets as other arguments has to be in the key of what it keeps.
+- To read one of the lists later, after an `await` or in a function that is handed out: that throws.
+- To forget such an argument in a key: `test/keptResults.test.ts` makes long random series of edits with Undo, in two projects in turn, and compares every answer with that for a copy of the project that was never seen before. `SEED=100 EDITS=350` before the command tries others.
 
 A project that is edited in place would get old results. Only some tests do that. The load and the delays of a bus are not kept, as such tests ask for them again after the edit.
 

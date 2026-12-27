@@ -158,15 +158,14 @@ const outputs = (p: Project, k: Known, d: Device, r: Realization): Endpoint[] =>
   portsOf(k.senders, d, r.bus, () => sendersOn(p, d, r.bus)).filter((e) => sendsBy(p, d, e, r));
 
 /** Each pair of ports that takes a realization from one of these sources to this receiver: the wiring joins them, and no port or path that is named rules them out. */
-export function pairsBetween(project: Project, messageId: string, sources: readonly Device[], receiver: Device): { realization: Realization; from: Endpoint; to: Endpoint }[] {
-  const p = seenAlone(project);
+export const pairsBetween = seenAlone((p: Project, messageId: string, sources: readonly Device[], receiver: Device): { realization: Realization; from: Endpoint; to: Endpoint }[] => {
   const k = knownOf(p);
   return realizationsOf(p, messageId).flatMap((realization) => {
     const { bus } = realization;
     const listeners = portsOf(k.listeners, receiver, bus, () => listenersOn(p, receiver, bus)).filter((e) => takesBy(p, receiver, e, realization));
     return listeners.length ? sources.flatMap((d) => fitting(outputs(p, k, d, realization), listeners)).map((x) => ({ realization, from: x.from, to: x.to })) : [];
   });
-}
+});
 
 /** The ports of a receiver that an input lists, or what it lists where the LRU has no such port. */
 function portsNamed(p: Project, d: Device, i: InterfaceInput): SeenPort[] {
@@ -230,8 +229,7 @@ export function barred(p: Project, messageId: string, from: Endpoint, to: Endpoi
 }
 
 /** The realizations that bring a message from any of these sources to this receiver, whatever Routing says about them. Callers share the result and must not change it. */
-export function pathsBetween(project: Project, messageId: string, sources: readonly Device[], receiver: Device): Path[] {
-  const p = seenAlone(project);
+export const pathsBetween = seenAlone((p: Project, messageId: string, sources: readonly Device[], receiver: Device): Path[] => {
   const { between } = knownOf(p);
   let own = between.get(messageId);
   if (!own) between.set(messageId, (own = new Map()));
@@ -247,11 +245,10 @@ export function pathsBetween(project: Project, messageId: string, sources: reado
   const made = [...paths.values()];
   own.set(receiver, { sources, paths: made });
   return made;
-}
+});
 
 /** Every connection of a message. Callers share the result and must not change it. */
-export function connectionsOf(project: Project, messageId: string): Connections {
-  const p = seenAlone(project);
+export const connectionsOf = seenAlone((p: Project, messageId: string): Connections => {
   const k = knownOf(p);
   const have = k.messages.get(messageId);
   if (have) return have;
@@ -266,7 +263,7 @@ export function connectionsOf(project: Project, messageId: string): Connections 
   };
   k.messages.set(messageId, made);
   return made;
-}
+});
 
 /** The bus counts too, because a damaged project can have an ID twice. */
 const isOf = (r: Realization) => (x: { realization: Realization }) => x.realization.id === r.id && x.realization.bus === r.bus;
@@ -283,19 +280,17 @@ export const receiversOf = (p: Project, r: Realization): string[] =>
 export const isSent = (p: Project, r: Realization): boolean => connectionsOf(p, r.messageId).sent.some((x) => isOf(r)(x) && x.senders.length > 0);
 
 /** Everyone who can send this realization, by name. Of two devices with one name the first counts, as in deviceById. Callers share the result and must not change it. */
-export function sendersOf(project: Project, r: Realization): readonly string[] {
-  const p = seenAlone(project);
+export const sendersOf = seenAlone((p: Project, r: Realization): readonly string[] => {
   const { sending } = knownOf(p);
   let names = sending.get(r);
   if (!names) sending.set(r, (names = devicesWith(p, r.messageId, 'P').map((d) => d.id).filter((id) => sentBy(p, r.messageId, id).some((x) => isOf(r)({ realization: x })))));
   return names;
-}
+});
 
 /** The realizations a device sends a message with. */
-export function sentBy(project: Project, messageId: string, device: string): Realization[] {
-  const p = seenAlone(project);
+export const sentBy = seenAlone((p: Project, messageId: string, device: string): Realization[] => {
   const d = deviceById(p, device);
   if (!d || roleOf(p, messageId, device) !== 'P') return [];
   const k = knownOf(p);
   return connectionsOf(p, messageId).sent.filter((x) => outputs(p, k, d, x.realization).length).map((x) => x.realization);
-}
+});

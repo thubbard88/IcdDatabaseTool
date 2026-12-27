@@ -97,8 +97,7 @@ interface OfLru {
 
 const carried = once((_p: Project) => new Map<Device, Map<string, SignalPath[]>>());
 /** The paths of each value of one LRU. They rest on the connections alone, so an edit of a signal or a name leaves them. */
-function pathsOfValues(project: Project, device: Device, values: Value[]): ValuePaths[] {
-  const p = seenAlone(project);
+const pathsOfValues = seenAlone((p: Project, device: Device, values: Value[]): ValuePaths[] => {
   const all = carried(p);
   let own = all.get(device);
   if (!own) all.set(device, (own = new Map()));
@@ -108,7 +107,7 @@ function pathsOfValues(project: Project, device: Device, values: Value[]): Value
     if (!paths) own.set(key, (paths = pathsOf(p, { ...value, signalId: value.signal.id })));
     return { value, paths };
   });
-}
+});
 
 const known = once((_p: Project) => new Map<Device, OfLru>());
 function ofLru(project: Project, lru: string): OfLru | undefined {

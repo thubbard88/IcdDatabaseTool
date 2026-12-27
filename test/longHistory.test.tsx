@@ -229,6 +229,43 @@ describe('until the history has been gone through', () => {
       await sum;
       expect(checkedHistory(again)).toEqual([]);
     });
+    it('an answer that comes after an edit, after closing, or not at all is not taken for one about what is on screen', async () => {
+      BY_HAND['a value in an old commit']();
+      const p = await read();
+      const texts = historyProblems(p).map((x) => x.text);
+      const waiting: { yes: () => void; no: () => void }[] = [];
+      sumLaterWith((pieces) => new Promise((done, fail) => { waiting.push({ yes: () => done(sha256(pieces.join(''))), no: () => fail(new Error('no')) }); }));
+      const next = async (how: 'yes' | 'no') => { await act(async () => { waiting.shift()?.[how](); await vi.advanceTimersByTimeAsync(400); }); };
+      seen = [];
+      vi.useFakeTimers();
+      try {
+        const page = render(<ProjectProvider initial={p}><Probe /></ProjectProvider>);
+        act(() => vi.runAllTimers());
+        expect(waiting).toHaveLength(1);
+        act(() => store.update(describeSignal(100, 'typed meanwhile')));
+        await next('yes');
+        expect(seen.at(-1)!.state).toBe('pending');
+        for (let i = 0; i < 100 && seen.at(-1)!.state === 'pending'; i++) await next(i % 2 ? 'yes' : 'no');
+        expect(seen.at(-1)!.state).toBe('current');
+        expect(seen.at(-1)!.results!.project.signals[100].description).toBe('typed meanwhile');
+        expect(found(seen.at(-1)!)).toEqual(texts);
+        page.unmount();
+
+        // Closed while an answer is on its way.
+        const other = { ...p, history: [...p.history] };
+        waiting.length = 0;
+        const second = render(<ProjectProvider initial={other}><Probe /></ProjectProvider>);
+        act(() => vi.runAllTimers());
+        expect(waiting).toHaveLength(1);
+        second.unmount();
+        const times = seen.length;
+        await next('yes');
+        expect(vi.getTimerCount()).toBe(0);
+        expect(seen).toHaveLength(times);
+        expect(historyWaits(other)).toBe(true);
+        expect(checkedHistory(other).map((x) => x.text)).toEqual(texts);
+      } finally { vi.useRealTimers(); }
+    }, 30_000);
     it('the other parts of the checks go on meanwhile, and there are no results before the history is done', async () => {
       const p = await read();
       const waiting: (() => void)[] = [];

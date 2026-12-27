@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { afterEach, expect, it } from 'vitest';
-import { canonical, canonicalPieces, checksum, ownSha256, sha256, sumWith, type Bytes, type Written } from '../src/core/sha256';
+import { afterEach, expect, it, vi } from 'vitest';
+import { canonical, canonicalPieces, checksum, ownSha256, sha256, sumLater, sumLaterWith, sumWith, type Bytes, type Written } from '../src/core/sha256';
 import { browserSum } from '../src/webview/lib/browserSum';
 
 const of = (x: string | Uint8Array) => createHash('sha256').update(x).digest('hex');
@@ -48,3 +48,20 @@ it('gives the same text in pieces, and the browser the same sum of them, also wh
     last = pieces;
   }
 });
+
+it('has no sum by the browser where that does not offer one, and then nobody waits for it', async () => {
+  vi.resetModules();
+  vi.stubGlobal('crypto', {});
+  try {
+    const page = await import('../src/webview/lib/browserSum');
+    expect(page.browserSum).toBeUndefined();
+    sumLaterWith(page.browserSum);
+    expect(sumLater(['a'], new Map())).toBeUndefined();
+  } finally { vi.unstubAllGlobals(); vi.resetModules(); }
+});
+
+it('gives the same sum for a text longer than any design', async () => {
+  const piece = 'é🛩'.repeat(2_000_000);
+  const pieces = [piece, 'x', piece, piece, ''];
+  expect(await browserSum!(pieces)).toBe(of(pieces.join('')));
+}, 30_000);
