@@ -16,7 +16,7 @@ interface Props {
   save: (text: string) => Promise<{ text: string; bad?: boolean } | undefined>;
 }
 
-/** What the file will not hold, before it is written (issue #409). */
+/** What the file will not hold, before it is written (issue 409). */
 export function Omissions({ what, list, onExport, onCancel, save }: Props) {
   const box = useRef<HTMLDialogElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
