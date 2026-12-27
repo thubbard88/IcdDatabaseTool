@@ -255,6 +255,9 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 
 - **The host goes by what it sent last**, not by what the page reports: a set of `project` starts from the version of the last message to the page, one of `conflict` from the version that the save was made on. The page looks for the base among the version it saved, the one in conflict and the one that waits for a save to end. Where it has none, it asks.
 - **`wanted` from the page has no `of`.** With a `version` it is about `saved` or `conflict`, without one about `project`. What comes again is the whole of what is stored by then, not of what was refused, so that a later version that the page could not use either is not lost.
+- **What comes again can be the version that the page has already**, as a save was confirmed before it, or as somebody went back to that version. Then nothing is taken in, but a conflict with the version in between ends, and so does the check of the folder. Trouble with the storage is told once more after it.
+- **A save that went straight onto its base while the host knew another version** names that one in `over`: somebody had gone back from it, and it can still be on its way to the page.
+- **VS Code keeps the order and doubles nothing.** Messages of the two directions cross, and those to a page that has gone are lost. The random test also loses, doubles and delays sets of `project`. The page may then be behind until the next version comes, and never holds a wrong one after that.
 - **The marks go whole** beside the set, as in `saved`, since no set holds them.
 - **The page says in `ready` that it takes sets.** One of an older build gets whole projects, as it would take a set for a place with nothing stored.
 - **What a server of a governed project made (`governed`) still goes whole.**
