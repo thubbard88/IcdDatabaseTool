@@ -51,8 +51,8 @@ export const changed = (from: PolicyValues, to: PolicyValues): (Rule | 'files')[
   ...RULE_NAMES.filter((r) => from.rules[r] !== to.rules[r]), ...(sameFiles(from.files, to.files) ? [] : ['files' as const]),
 ];
 
-/** "Integration, number 2" */
-export const policyName = (p: Pick<ReleasePolicy, 'preset'> & { number: number }): string => `${PRESET_WORDS[p.preset][0]}, number ${p.number}`;
+/** "Integration, version 2". Each change of the policy makes the next version. */
+export const policyName = (p: Pick<ReleasePolicy, 'preset'> & { number: number }): string => `${PRESET_WORDS[p.preset][0]}, version ${p.number}`;
 
 /** How many approvals count now, and end with another policy. */
 export const approvalsThatEnd = (p: Project): number => approvalStates(p).filter((s) => s.current).length;

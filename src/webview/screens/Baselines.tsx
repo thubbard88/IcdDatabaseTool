@@ -223,7 +223,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                       {b.validation && <div className="muted">Counted at the release: {b.validation.errors} errors, {b.validation.warnings} {b.validation.accepted === undefined ? 'warnings' : `open warnings, ${b.validation.accepted} accepted`}, {b.validation.unassessed ?? 0} not assessed</div>}
                       {b.policy && <div className="muted">Release policy: {policyName({ preset: b.policy.effective.preset, number: b.policy.number })}</div>}
                       {(b.policy || b.checked || (governed && madeByAccount(governed, 'releases', i))) && <div className="muted">{checkedText(b, governed && serverSays(governed, b))}</div>}
-                      {governed && b.checked && serverSays(governed, b)?.check === b.checked.event && <Report g={governed} event={b.checked.event} />}
+                      {governed && b.checked && serverSays(governed, b)?.check === b.checked.event && <Report g={governed} event={b.checked.event} by={b.checked} />}
                       {([['Accepted warnings', (d) => !isAboutCoverage(d.finding)], ['Accepted losses of coverage', (d) => isAboutCoverage(d.finding)]] as [string, (d: Disposition) => boolean][]).map(([title, which]) => {
                         const decisions = b.validation?.decisions?.filter(which);
                         return !!decisions?.length && (

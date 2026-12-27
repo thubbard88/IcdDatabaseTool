@@ -130,7 +130,7 @@ describe('the release policy of a governed project', () => {
     await press('Use this policy');
     expect(acts).toEqual([{ kind: 'rules', seen: 3, required: ['Systems', 'Safety'], selfApproval: false, reason: 'start of the rule', policy: governedPolicy('integration', null) }]);
     expect([now.dirty, document.activeElement?.textContent]).toEqual([false, 'The release policy is changed.']);
-    expect(page()).toContain('Release policy: Integration, number 2');
+    expect(page()).toContain('Release policy: Integration, version 2');
   });
 
   it('says what becomes weaker, and takes it away', async () => {
@@ -207,7 +207,7 @@ describe('the state of the second check', () => {
     ['old', () => checkOf({ says: 'The last independent check was of r1. The design changed since.', last: LAST }), 'Out of date', 'The design changed since.', 'Run the checker again', 'looks after the checker'],
     ['no right', () => checkOf({ says: 'The account that checked r1 may not do so any more. Run the check with another one.', last: LAST }), 'The account has no right any more', 'may not do so any more', 'A project manager gives the right to check', 'project manager'],
     ['none', () => checkOf({ says: 'r1 has not been checked independently. The checker was last seen on 2030-01-01 09:00 UTC. Run it again: icd-checker --project "Demo".' }), 'Not checked', 'icd-checker --project "Demo"', 'Run the checker again', 'looks after the checker'],
-    ['never seen', () => checkOf({ says: 'r1 has not been checked independently. The checker has never been here. Ask the administrator of the database.', checkers: [{ ...NAMED, seen: null }] }), 'The checker was never here', 'never been here', NAME_CHECKER, 'administrator of the database'],
+    ['never seen', () => checkOf({ says: 'r1 has not been checked independently. The checker has never been here. Ask the administrator of the database.', checkers: [{ ...NAMED, seen: null }] }), 'No checker has looked at this project yet', 'never been here', NAME_CHECKER, 'administrator of the database'],
   ];
 
   describe.each(STATES)('%s', (_name, check, label, text, mend, who) => {
@@ -248,6 +248,7 @@ describe('the state of the second check', () => {
     button('Show the report').focus();
     await press('Show the report');
     expect(asked).toEqual([{ about: 'report', event: 7 }]);
+    expect(screen.getByRole('heading', { name: 'Report of the checker icd_check, r118, 2030-01-01' }).closest('section')!.textContent).toContain('This is what the checker found.');
     expect(page()).toContain('Only the checker');
     expect(page()).toContain('The report finds this, and the workbench does not');
     expect(page()).toContain('The report counts.');

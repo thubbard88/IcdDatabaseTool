@@ -165,7 +165,7 @@ describe('choosing a release policy', () => {
     expect(page()).toContain('A change of the release policy cancels the approvals. 1 approval given for the design as it is now will no longer count.');
     press('Use this policy');
     expect(policyIn(now.project)!.policy).toMatchObject({ preset: 'integration', number: 1 });
-    expect(page()).toContain('Release policy: Integration, number 1.');
+    expect(page()).toContain('Release policy: Integration, version 1.');
     expect(page()).toContain('Nothing can be released until you save.');
     expect(page()).toContain('the release policy is another one now');
     expect(screen.queryByLabelText('When an approval is missing')).toBeNull();
@@ -223,7 +223,7 @@ describe('choosing a release policy', () => {
     link = { postMessage: (m) => { if (m.type === 'ready') queueMicrotask(() => act(() => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'project', reason: 'load', session: 1, revision: 'v1', project: stored(p), folder: '/data/icd', readOnly: 'You can read this project.' } satisfies ToWebview })))); } };
     act(() => navigate('baselines'));
     render(<ProjectProvider><Grab /><Shell /></ProjectProvider>);
-    await screen.findByText('Release policy: Controlled, number 1.');
+    await screen.findByText('Release policy: Controlled, version 1.');
     expect(button('Change the release policy').closest('fieldset')!.disabled).toBe(true);
     expect(within(rules()).getAllByRole('row').length).toBeGreaterThan(9);
   });
@@ -233,7 +233,7 @@ describe('choosing a release policy', () => {
     const governed = { account: 'ann', rights: [], rules: { number: 1, required: [], selfApproval: false }, commits: 0, releases: 0, approvals: [] };
     link = { postMessage: (m) => { if (m.type === 'ready') queueMicrotask(() => act(() => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'project', reason: 'load', session: 1, revision: 'v1', project: stored(p), folder: '/data/icd', governed } as unknown as ToWebview })))); } };
     render(<ProjectProvider><Grab /><ApprovalsPanel /></ProjectProvider>);
-    await screen.findByText('Release policy: Integration, number 1.');
+    await screen.findByText('Release policy: Integration, version 1.');
     const change = button('Change the release policy');
     expect([change.getAttribute('aria-disabled'), change.title]).toEqual(['true', 'Only a project manager can change this.']);
   });
@@ -271,7 +271,7 @@ describe('a release', () => {
   it('says which policy it was made under, and one without says nothing', () => {
     const p = setReleasePolicy(releasable(), 'development');
     show(release(p, candidateOf(p), '2.4', 'someone', NOW).project);
-    expect(screen.getAllByText('Release policy: Development, number 1')).toHaveLength(1);
+    expect(screen.getAllByText('Release policy: Development, version 1')).toHaveLength(1);
   });
 });
 
@@ -313,7 +313,7 @@ it('choose a policy, save, approve, release, and open the release again', async 
   expect(document.querySelector('[data-effect="blocks"]')).toBeNull();
   press('Continue');
   press('Continue to review');
-  expect(page()).toContain('Own rules, number 1');
+  expect(page()).toContain('Own rules, version 1');
   for (const x of within(screen.getByRole('table', { name: 'Files to make' })).getAllByRole('checkbox')) if (/Will be skipped/.test(x.closest('tr')!.textContent!)) fireEvent.click(x);
   press('Choose a folder');
   await screen.findByText(/^\/out/);
@@ -330,7 +330,7 @@ it('choose a policy, save, approve, release, and open the release again', async 
   hosted(again);
   act(() => navigate('baselines'));
   render(<ProjectProvider><Grab /><Shell /></ProjectProvider>);
-  await screen.findByText('Release policy: Own rules, number 1');
+  await screen.findByText('Release policy: Own rules, version 1');
   expect(page()).toContain('Checks as reported by the workbench that released it');
   expect(now.project.baselines[0]).toMatchObject({ label: '2.4', policy: { number: 1 }, evaluation: { result: 'passes' } });
   expect(now.dirty).toBe(false);
