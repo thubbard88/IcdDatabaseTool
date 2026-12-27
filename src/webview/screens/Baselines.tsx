@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
+import type { Disposition } from '../../core/model/types';
 import { ApprovalsPanel } from '../components/ApprovalsPanel';
 import { ComparedItems } from '../components/ComparedItems';
 import { namesFrom } from '../../core/changeLines';
@@ -12,6 +13,7 @@ import { markOf, missingRoles, PROTECTION, releaseBlocker } from '../../core/gov
 import { Protection } from '../components/governed/Protection';
 import { ActButton, useActOff, useSaid } from '../components/governed/Act';
 import { Release } from '../components/governed/Release';
+import { LostCoverage } from '../components/review/LostCoverage';
 import { useArrival } from '../components/useArrival';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { FILES } from '../lib/files';
@@ -19,7 +21,7 @@ import { HINTS } from '../lib/hints';
 import { approvalsAt, NOT_VERIFIED } from '../../core/approvals';
 import { baselineDesign, candidateOf, blockedText, blockersOf, labelProblem, release, type Candidate } from '../../core/baselines';
 import { checksOf, comparedOf, pendingCount } from '../../core/shared';
-import { signedBy, sortFindings, tally } from '../../core/dispositions';
+import { isAboutCoverage, signedBy, sortFindings, tally } from '../../core/dispositions';
 import { cleanName, NOT_RECORDED } from '../../core/people';
 import { beginRelease, PREPARE_RELEASE } from '../lib/prepareReleaseSession';
 import { blocksRelease } from '../../core/releaseRule';
@@ -193,6 +195,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
               )}
             </Panel>
             </div>
+            {before && !lost && <LostCoverage key={against} always before={before} since={`baseline ${against}`} project={project} />}
           </>
         }
         aside={
@@ -211,14 +214,17 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                       {b.id && <div className="mono muted" style={{ overflowWrap: 'anywhere' }}>{b.id}</div>}
                       <div className="muted">Released by: {b.actor || NOT_RECORDED}{source.governed && b.actor ? ` ${markOf(source.governed, 'releases', i)}` : ''}</div>
                       {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} {b.validation.accepted === undefined ? 'warnings' : `open warnings, ${b.validation.accepted} accepted`}, {b.validation.unassessed ?? 0} not assessed</div>}
-                      {!!b.validation?.decisions?.length && (
-                        <details>
-                          <summary>Accepted warnings in {b.label}</summary>
-                          <ul style={{ margin: 0, paddingLeft: 18, textAlign: 'left' }}>
-                            {b.validation.decisions.map((d) => <li key={d.finding}><strong>{d.item}</strong>: {d.text} <span className="muted">{d.reason} ({signedBy(d)})</span></li>)}
-                          </ul>
-                        </details>
-                      )}
+                      {([['Accepted warnings', (d) => !isAboutCoverage(d.finding)], ['Accepted losses of coverage', (d) => isAboutCoverage(d.finding)]] as [string, (d: Disposition) => boolean][]).map(([title, which]) => {
+                        const decisions = b.validation?.decisions?.filter(which);
+                        return !!decisions?.length && (
+                          <details key={title}>
+                            <summary>{title} in {b.label}</summary>
+                            <ul style={{ margin: 0, paddingLeft: 18, textAlign: 'left' }}>
+                              {decisions.map((d) => <li key={d.finding}><strong>{d.item}</strong>: {d.text} <span className="muted">{d.reason} ({signedBy(d)})</span></li>)}
+                            </ul>
+                          </details>
+                        );
+                      })}
                       {b.approvals?.given.map((a) => <div key={a.role} className="muted">{a.role}: {a.name} {source.governed ? markOf(source.governed, 'releases', i) : NOT_VERIFIED}, {localDay(a.date)}</div>)}
                       {!!b.approvals?.missing.length && <div className="warn">Released without {list(b.approvals.missing)}</div>}
                       {!b.snapshot && <div className="muted">Content not kept</div>}

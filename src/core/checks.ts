@@ -30,6 +30,9 @@ export const RULES: readonly Rule[] = [
   unmapped, namesUnassigned, instances, header, pathLost, history,
 ];
 
+/** Every kind of finding that a rule gives, Finding.rule: the names that `--fail-on rule:<name>` of the command line tool takes. */
+export const FINDING_RULES: readonly string[] = [...new Set(RULES.flatMap((r) => r.gives ?? [r.id]))].sort();
+
 const ORDER = { Error: 0, Warning: 1, Info: 2 };
 
 /** What some rules say of a project, errors first. */

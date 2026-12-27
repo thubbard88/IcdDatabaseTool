@@ -6,6 +6,7 @@ import type { ScreenProps } from '../App';
 import { keptToShow } from '../../core/stored/records';
 import { DESIGN_KEYS } from '../../core/stored/validate';
 import { ImpactPanel } from '../components/ImpactPanel';
+import { LostCoverage } from '../components/review/LostCoverage';
 import { Paged } from '../components/Paged';
 import { ReplacedAttention } from '../components/ReplacedAttention';
 import { NameField, useYourName } from '../components/YourName';
@@ -195,6 +196,7 @@ export function Changes({ param }: ScreenProps) {
                   {current.replacedBy && <ReplacedAttention project={reviewed} id={current.id} />}
                 </Panel>
                 <ImpactPanel key={current.key} project={reviewed} items={shown} title={`Impact of ${current.name}`} />
+                <LostCoverage before={reviewed.committed} since={baseRev ?? 'the last commit'} project={reviewed} />
               </>
             ) : (
               <Panel title="Nothing to review">

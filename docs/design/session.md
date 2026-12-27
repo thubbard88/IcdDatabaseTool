@@ -103,4 +103,4 @@ Two things stay apart, as they mean different things. A start of the page is ove
 
 ## Where change sets go (issue #388)
 
-A save hands over the whole project today. To hand over what changed, these places change and no others: `startSave` and `confirmed` in `workingCopy.ts`, the messages `save` and `saved`, and `Storing` in `storing.ts` with the interface of storage. Who owns what, and what must hold, stays.
+A save hands over the whole project today. To hand over what changed, these places change and no others: `startSave` and `confirmed` in `workingCopy.ts`, the messages `save` and `saved`, and `Storing` in `storing.ts` with the interface of storage. Who owns what, and what must hold, stays. How it is to be done: [change-sets.md](change-sets.md).

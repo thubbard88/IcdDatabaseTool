@@ -2,11 +2,14 @@ import { realpath } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { version } from '../../package.json';
-import { about, timing, TIMING_CLASSES, validate, VALIDATE_CLASSES } from './assess';
+import { about, timing, TIMING_CLASSES, needsSince, validate, VALIDATE_CLASSES, validateSince } from './assess';
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
+import { FINDING_RULES } from '../core/checks';
+import { COVERAGE_RULES } from '../core/lostCoverage';
 import { readOptions } from '../core/provenance';
 import { connections, CONNECTIONS_CLASSES, EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
 import { govern, governUpdate } from './govern';
+import { HISTORY_COMMANDS } from './history';
 import { namesExport, namesResolve, NAMES_CLASSES } from './names';
 import { Output } from './output';
 import { open, versionOf, type Opened } from './project';
@@ -27,6 +30,8 @@ interface Command {
   failOn: string[];
   /** The command reads files that it is given, and takes no data folder. */
   noFolder?: boolean;
+  /** With noFolder: the one thing that is named without an option. */
+  one?: string;
   run: (folder: string, v: Values) => Promise<{ result: Result; opened?: Opened; version?: string }>;
 }
 
@@ -64,7 +69,15 @@ const SIDES = { from: text, to: text, against: text };
 const madeOf = (v: Values, o: Opened) => (one(v, 'baseline') === undefined ? `working copy ${o.revision}` : `baseline ${one(v, 'baseline')}`);
 
 export const COMMANDS: Record<string, Command> = {
-  validate: { usage: 'validate <folder> [--baseline <label>]', what: 'Runs every check, as Checks does, and says which critical paths are not proven', options: { baseline: text }, classes: VALIDATE_CLASSES, failOn: ['error', 'unassessed'], run: assessed(validate) },
+  validate: {
+    usage: 'validate <folder> [--baseline <label>] [--since <label>]', what: 'Runs every check, as Checks does, and says which critical paths are not proven. With --since also what is no longer covered since that baseline', options: { baseline: text, since: text }, classes: VALIDATE_CLASSES, failOn: ['error', 'unassessed'],
+    run: async (folder, v) => {
+      const opened = await open(folder);
+      const chosen = versionOf(opened, one(v, 'baseline'));
+      const since = one(v, 'since');
+      return { result: since === undefined ? validate(chosen) : validateSince(chosen, opened, since), opened, version: about(chosen) };
+    },
+  },
   timing: { usage: 'timing <folder> [--baseline <label>]', what: 'The delay of every signal to every LRU against its end-to-end limit', options: { baseline: text }, classes: TIMING_CLASSES, failOn: ['error', 'unassessed'], run: assessed(timing) },
   diff: {
     usage: 'diff <folder> [--from <label>] [--to <label>] [--against <folder>]', what: 'What changed since the last commit, a baseline or another folder', options: SIDES, classes: DIFF_CLASSES, failOn: [],
@@ -168,6 +181,7 @@ export const COMMANDS: Record<string, Command> = {
       return { result: await governUpdate(v.check === true, output, file) };
     },
   },
+  ...HISTORY_COMMANDS,
   'release verify': {
     usage: 'release verify <release folder> --project <folder> [--baseline <label>]', what: 'Holds exported release files against their manifest and the baseline', options: { project: text, baseline: text }, classes: VERIFY_CLASSES, failOn: ['error'],
     run: async (folder, v) => {
@@ -189,16 +203,48 @@ ${Object.values(COMMANDS).map((c) => `  icd-workbench ${c.usage}\n      ${c.what
   --fail-on <list>   What ends the command with a failure, separated by commas
   --version, --help
 
+Rules that validate takes as rule:<name>:
+${FINDING_RULES.join(', ').replace(/(.{1,100})(?: |$)/g, '  $1\n')}
+And with --since, as the class coverage does for all but coverage-retired:
+${COVERAGE_RULES.join(', ').replace(/(.{1,100})(?: |$)/g, '  $1\n')}
 Exit codes: 0 nothing fails, 20 something fails, 21 a critical path is not assessed, 30 the project or release cannot be used,
 2 the command is not written correctly, 1 the tool itself failed or could not write a file.
 `;
+
+/** How many letters have to be added, removed or changed to make one word of the other. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) next.push(Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    row = next;
+  }
+  return row[b.length];
+}
+/** The known name that was most likely meant, when one is close. A rule written without "rule:" is meant too. */
+function meant(asked: string, known: string[]): string | undefined {
+  const wanted = asked.toLowerCase();
+  const prefixed = known.find((k) => k === `rule:${wanted}`);
+  if (prefixed || wanted === 'rule:') return prefixed;
+  // Of a rule only the name is compared, so that "rule:" does not make every short name look close.
+  const found = known.filter((k) => k.startsWith('rule:') === wanted.startsWith('rule:')).map((k) => ({ k, d: distance(wanted.replace(/^rule:/, ''), k.replace(/^rule:/, '')), length: k.replace(/^rule:/, '').length }));
+  const best = found.sort((x, y) => x.d - y.d)[0];
+  return best && best.d <= Math.min(3, Math.floor(best.length / 3)) ? best.k : undefined;
+}
 
 function failOnOf(command: Command, v: Values): string[] {
   if (v['fail-on'] === undefined) return command.failOn;
   const asked = all(v, 'fail-on');
   if (!asked.length || (asked.includes('none') && asked.length > 1)) throw new Refusal(EXIT.usage, '--fail-on needs a list such as error,warning, or none by itself.');
-  const odd = asked.filter((x) => x !== 'none' && !Object.hasOwn(command.classes, x) && !(command.classes === VALIDATE_CLASSES && /^rule:./.test(x)));
-  if (odd.length) throw new Refusal(EXIT.usage, `--fail-on does not know ${odd.map((x) => `"${x}"`).join(', ')} here. It knows ${[...Object.keys(command.classes), 'none'].join(', ')}.`);
+  const rules = command.classes === VALIDATE_CLASSES;
+  const known = [...Object.keys(command.classes), 'none', ...(rules ? [...FINDING_RULES, ...COVERAGE_RULES].map((r) => `rule:${r}`) : [])];
+  const odd = [...new Set(asked.filter((x) => !known.includes(x)))];
+  if (odd.length) {
+    const said = odd.map((x) => { const near = meant(x, known); return `"${x}"${near ? ` (did you mean ${near}?)` : ''}`; });
+    throw new Refusal(EXIT.usage, `--fail-on does not know ${said.join(', ')} here. It knows ${[...Object.keys(command.classes), 'none'].join(', ')}${rules ? ' and rule:<name>' : ''}. See --help for ${rules ? 'the names of all rules' : 'what each command takes'}.`);
+  }
+  const alone = v.since === undefined ? asked.filter(needsSince) : [];
+  if (alone.length) throw new Refusal(EXIT.usage, `--fail-on ${[...new Set(alone)].join(', ')} needs a baseline to compare with. Name it with --since <label>.`);
   return asked.filter((x) => x !== 'none');
 }
 
@@ -213,7 +259,7 @@ export async function run(argv: string[]): Promise<Ran> {
   try {
     if (argv.includes('--version')) return { code: EXIT.ok, stdout: `${version}\n`, stderr: '' };
     if (!argv.length || argv.includes('--help')) return { code: argv.length ? EXIT.ok : EXIT.usage, stdout: HELP, stderr: '' };
-    const words = argv[0] === 'release' || argv[0] === 'names' || (argv[0] === 'govern' && argv[1] === 'update') ? 2 : 1;
+    const words = argv[0] === 'release' || argv[0] === 'names' || (argv[0] === 'govern' && ['update', 'history', 'verify'].includes(argv[1])) ? 2 : 1;
     const asked = argv.slice(0, words).join(' ');
     const command = Object.hasOwn(COMMANDS, asked) ? COMMANDS[asked] : undefined;
     if (!command) return stop(EXIT.usage, `There is no command "${asked}". There is ${Object.keys(COMMANDS).join(', ')}. See --help.`);
@@ -225,7 +271,7 @@ export async function run(argv: string[]): Promise<Ran> {
     } catch (e) {
       return stop(EXIT.usage, `${(e as Error).message}\nicd-workbench ${command.usage}`);
     }
-    if (positionals.length !== (command.noFolder ? 0 : 1)) return stop(EXIT.usage, `${command.noFolder ? 'Name the files with their options' : 'Name one folder'}.\nicd-workbench ${command.usage}`);
+    if (positionals.length !== (command.noFolder && !command.one ? 0 : 1)) return stop(EXIT.usage, `${command.one ? `Name ${command.one}` : command.noFolder ? 'Name the files with their options' : 'Name one folder'}.\nicd-workbench ${command.usage}`);
     const failOn = failOnOf(command, values);
     const [folder] = positionals;
     const { result, opened, version: of } = await command.run(folder, values);

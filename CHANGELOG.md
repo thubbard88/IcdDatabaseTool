@@ -3,6 +3,10 @@
 ## Not released yet
 
 - **A large project shows what the checks found sooner after it is opened,** in about half the time, and the checks after an edit take a quarter to a third less. What they say is the same (#357).
+- **A failure no longer goes away without a word because its limit was removed.** **Changes**, **Baselines** and the guided release list under **Lost coverage** which limits, receivers, paths, software variables and proofs are gone since an earlier version, with the values before and after. You can accept each with a reason, and the next release keeps that decision. `icd-workbench validate --since <label>` lists the same, and fails for it with `--fail-on coverage` (#402).
+- **A misspelled rule in `--fail-on` no longer lets a build pass.** The command line tool took any name after `rule:`. Now a rule that does not exist ends the command with exit code 2, and the closest name is said. `--help` lists all rules (#404).
+- **The audit history of a governed project can be exported.** `icd-workbench govern history` writes every recorded act, with its account and time, to a JSON or CSV file, and `icd-workbench govern verify` says whether the file is unchanged and still agrees with the database. The command line tool now holds the driver for PostgreSQL to read it, and changes nothing there (#182).
+- **Governed projects can be backed up and restored by a tested guide.** [Running it](docs/operations.md#a-database-with-governed-projects) has the steps for the administrator of the database, also for another server, where nobody has a right until the accounts are confirmed, and says how to notice that events are missing. Tried with PostgreSQL 16 and 18 (#182).
 - **The keyboard stays where a command or link leads.** Now and then the editor gave the workbench the focus twice, and the row or part just opened, for example a generated requirement from **Find Object**, lost it (#357).
 - **An edit made while another project is being opened is not lost.** When it was asked whether to restore edits that a closed window had left in the other project, an edit made meanwhile went without a word. It is asked about now (#389).
 - **The last edit before another project is shown is kept.** An edit made in that very moment was dropped without a word. Now it is said in one line that it is kept, and you are asked about it when you open the project again (#389).
@@ -90,6 +94,7 @@
 - **Whoever is overtaken by another save no longer holds up the others** while it is worked out what changed: the project folder is free again about five times sooner (#357).
 - **A project that was closed just as it had been checked is no longer watched on.** Since 0.0.30 its folder or database was asked for changes and rights until the editor ended. In a very large folder the rights are also asked for less often (#357).
 - **Type in any drop-down box to find a name.** Open it, or just start to type on it: only names with a word that starts with what you type stay, those that begin with it first. Brackets and capital letters do not count, so “cal” finds [Calibrated Airspeed], and “eng 1 oil” finds [Engine 1 Oil Pressure].
+- **Your edits are put together with what someone else stored in less than half the time** in a large project (#388).
 
 ## 0.0.30
 

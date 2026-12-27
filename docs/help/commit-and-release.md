@@ -26,6 +26,15 @@ You should see that the changes are committed as r3, and saved. The sample had r
 
 A commit cannot be undone. It also saves everything that you have not saved yet. To take something back later, make a new change and commit it.
 
+### If something is listed under Lost coverage
+
+A failure also goes away when its limit is removed. So the page says what is no longer covered since the last commit, for example "The 100 ms limit was removed. Before, this delivery took 120.0 ms and failed."
+
+- If it was a mistake, press **Open** and put it back.
+- If it is right, press **Accept with a reason**. The decision is kept with the project. It opens again when one of the values changes.
+
+**Taken out** lists signals and LRUs that were removed. **Mended** lists what failed before and is within its limit now. The page **Baselines** has the same list for everything since the last baseline.
+
 ## Release a baseline
 
 1. Press **Release**, then **Baselines**.

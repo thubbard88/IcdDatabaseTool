@@ -91,7 +91,7 @@ function Workflow() {
               onTake={() => { edit((d) => takeCandidate(base, d)); releaseGuide.patch({ confirmed: {}, notes: [] }); }}
             />
           );
-          case 2: return <AssessmentStep base={recorded} unsaved={governed && <UnsavedAccepted project={base} saved={saved} />} />;
+          case 2: return <AssessmentStep base={recorded} against={draft.against} unsaved={governed && <UnsavedAccepted project={base} saved={saved} />} />;
           case 3: return <ApprovalsStep base={base} saved={saved} />;
           case 4: return review && <ConfirmStep {...{ base, draft, edit, review, files }} by={releasedBy(draft, around)} saved={saved} folder={s.filesTo} preview={!inFolder} governed={governed} onFolder={(folder) => releaseGuide.patch({ filesTo: folder })} />;
         }

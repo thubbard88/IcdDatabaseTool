@@ -1,6 +1,6 @@
 # Running it: platforms, upgrades, backup and recovery
 
-For whoever looks after the ICD data of a team. The commands for backup and restore are run by the tests as they are written (`test/operations.test.ts`), against a real Git and a real PostgreSQL 17 server.
+For whoever looks after the ICD data of a team. The commands for backup and restore are run by the tests as they are written (`test/operations.test.ts`, and `test/governed/restore.test.ts` for governed projects), against a real Git and real PostgreSQL servers of versions 16, 17 and 18.
 
 This is evaluation software. Keep a backup that does not depend on it, and check any result you base a decision on by other means.
 
@@ -77,13 +77,19 @@ Without Git: close the workbench, and copy the whole folder.
 
 ### A database
 
-This writes the whole database `icd` to one file. Use the account that created the tables. The rights in [database.md](database.md) are not enough for it. People can go on working meanwhile: the file holds the state at the start.
+This writes the whole database `icd` to one file. Use the account that created the tables, or with a governed project an administrator of the server. The rights in [database.md](database.md) are not enough for it. People can go on working meanwhile: the file holds the state at the start.
 
 ```sh
 pg_dump --host=db.example.com --username=postgres --format=custom --file=icd.dump icd
 ```
 
-The accounts are not in that file. Whoever runs the server backs them up with `pg_dumpall --roles-only`.
+The accounts are not in that file. Whoever runs the server backs them up with this. The file holds the passwords as the server keeps them, so keep it as safe as passwords.
+
+```sh
+pg_dumpall --host=db.example.com --username=postgres --roles-only --file=accounts.sql
+```
+
+If the database has a [governed project](database.md#make-a-project-governed), [write down its last sums](#before-the-backup) first.
 
 **ICD Workbench: Copy Project** also copies one project to a folder that you can keep in Git.
 
@@ -113,7 +119,7 @@ The backup is restored beside the database in use, so nobody has to stop.
 
 ```sh
 createdb --host=db.example.com --username=postgres --template=template0 --encoding=UTF8 icd_restored
-pg_restore --host=db.example.com --username=postgres --dbname=icd_restored icd.dump
+pg_restore --host=db.example.com --username=postgres --exit-on-error --dbname=icd_restored icd.dump
 ```
 
 1. Connect to `icd_restored` with **ICD Workbench: Connect to Database**, choose the project, and look at it.
@@ -128,7 +134,88 @@ pg_restore --host=db.example.com --username=postgres --dbname=icd_restored icd.d
 pg_restore --host=db.example.com --username=postgres --create --clean --if-exists --exit-on-error --dbname=postgres icd.dump
 ```
 
-On another server, create the accounts first.
+On another server, make the accounts first, with the file from [the backup](#a-database):
+
+```sh
+psql -X --host=db.example.com --username=postgres --dbname=postgres --file=accounts.sql
+```
+
+- It says that the role `postgres` is there already. Any other error needs a look.
+- Afterwards every account has the password and the roles that it had on the old server, `postgres` too. That also changes an account of the same name that was on this server before. On a server that is used for something else, take only the lines of the accounts that you need out of the file.
+- Without the accounts the restore stops with `role "..." does not exist`. Then remove the database, make the accounts, and begin again.
+
+When a restore stops for any reason, nobody can use what is there, as the rights are given at the very end. Remove that database and restore again.
+
+### A database with governed projects
+
+An administrator of the server does this. It was tried with PostgreSQL 16.16 and 18.7 on macOS, and from 16.16 to 18.7: one database beside the one in use, in its place, and on another server; a whole server with `pg_dumpall`; and a copy of the files of a server with `pg_basebackup`. The tests repeat the first three. **A service that runs the database for you was not tried**, and neither was an administrator who is not a superuser. There the tools may not be allowed to do the same: try it before you rely on it.
+
+An account that works in a project cannot make a backup. `pg_dump` stops with an error at rows or numbers that it may not see. It leaves a file all the same: a file of a run that ended with an error is no backup.
+
+#### Before the backup
+
+With `psql`, connected to `icd`:
+
+```sql
+select 'the protection' as name, m.format as number, case when m.shape = icd_governed.shape() then 'as it was set up' else 'CHANGED' end as sum from icd_governed.meta m
+union all select 'its functions', count(*), encode(sha256(convert_to(string_agg(pg_get_functiondef(f.oid), '' order by f.proname collate "C", pg_get_function_identity_arguments(f.oid) collate "C"), 'UTF8')), 'hex')
+  from pg_catalog.pg_proc f where f.pronamespace = 'icd_governed'::regnamespace
+union all select p.name, g.events, g.last_sum from icd_governed.projects g join icd_workbench.projects p on p.id = g.project_id
+order by name;
+```
+
+- It gives the number and the sum of the last event of each governed project. Keep them with the backup, and also somewhere that the administrators of the database cannot reach. Do the same after each release: only with a sum from after the backup can you see later that events are missing.
+- If the line **the protection** says **CHANGED**, find out why before anything else. A backup keeps that change.
+
+Then [back up](#a-database) the database and the accounts.
+
+#### After the restore
+
+Until step 3, nobody can approve or release: the workbench says that the protection is not as it was set up. That is always so after `pg_restore`, as the server then writes a few of the definitions in another way.
+
+1. Run the statement from above again, connected to the restored database. The line **its functions** has to be the same as before the backup. If it is not, stop: something in the protection was changed. The projects have the sums from when the backup was made. **the protection** says **CHANGED** until step 3.
+2. See whose rights do not count:
+
+```sql
+select p.name as project, r.login as account, r.what as may, r.role as approval, a.oid is not null as is_there
+from icd_governed.rights r join icd_workbench.projects p on p.id = r.project_id left join pg_catalog.pg_roles a on a.rolname = r.login
+where a.oid is distinct from r.login_id order by 1, 2, 3, 4;
+```
+
+   A right belongs to the name and the internal number of an account. On another server every account has another number, so there it lists all of them, and nobody sees a governed project. On the same server it lists accounts that were removed or made again since the backup. **Whoever only has the same name, or the same number, gets nothing.**
+
+3. Confirm the accounts, set up the protection again and record it. Name each account of which you know that it belongs to the same person as before, at least the project manager of each project. If step 2 listed nothing, name nobody: `in ('')`.
+
+```sql
+begin;
+update icd_governed.rights r set login_id = a.oid from pg_catalog.pg_roles a
+  where a.rolname = r.login and r.login in ('mia');
+select icd_governed.protect();
+select (icd_governed.take(project_id)).events, icd_governed.record(project_id, 'protected', json_build_object('reason', 'Restored from the backup of 27 December 2026. Accounts confirmed: mia'))
+  from icd_governed.projects;
+commit;
+```
+
+   Each governed project gets two events, the second with the reason.
+
+4. The project manager opens the project, then **Details**, **Protection, rights and events**. For each account that you did not name, they give its rights again, or take them away. Until then nobody can approve or release, and the page names the accounts.
+5. With the account of somebody who may read the project, not that of the administrator, look for faults. Put in the newest number and sum that you kept, also when they are from after the backup:
+
+```sql
+select icd_governed.problems(id) from icd_workbench.projects where name = 'Demo';
+select icd_governed.verify(id, 14, 'the sum of event 14') from icd_workbench.projects where name = 'Demo';
+```
+
+   Nothing is as it should be when either gives a line. **Event 14 is not the one that was exported** means that events up to that one were lost: what was committed, approved or released after the backup is gone.
+
+What to know:
+
+- **What was taken away after the backup is back**: rights, approvals, and the use of a label that a lost release had. The project manager compares the rights with what they should be.
+- **On another server, approvals from before no longer count** for the next release, also of accounts that you confirmed. They are given again. Releases, commits and events stay to the letter.
+- **While a restore runs** nobody can use the database. The rights are given at the very end, when everything that guards the records is there. So the same holds after a restore that stopped in the middle.
+- **In a database beside the one in use** the same accounts have the same rights. Leave out step 3 there, so that nobody releases in it, and remove it when you are done. A right to connect that you gave or took for `icd` does not come along: `createdb` makes a database that every account can connect to.
+- **A governed project is not put back by itself.** **ICD Workbench: Copy Project** makes an ordinary copy of it. To go back, restore the whole database.
+- **A copy of all files of the server** (`pg_basebackup`) keeps the numbers of the accounts and the sum of the protection. There is nothing to confirm, but do step 5.
 
 ## Edits that are not saved
 
@@ -205,3 +292,31 @@ When several people save at the very same moment, one is let through and the oth
 This is storage and calculation only. The time the screens need to draw, the network between a computer and its database, and projects larger than this were not measured.
 
 `npm run benchmark` repeats it. CI does so for each change, and fails when a step takes longer than its limit in `scripts/benchmark.limits.json`. On the slowest of GitHub's computers, opening a folder can be over its limit.
+
+The tables above are of storage and calculation. The benchmark also measures what people wait for:
+
+- One save from the page to the disk and back, for one changed word. The page and the extension host are two programs, and the messages between them go as text. What VS Code does itself and drawing are not in it.
+- The same for an edit that is not saved, until the host has it on the disk.
+- Four people who edit other records and save at the same moment, each a program of its own, until the edit is stored. A writer who is refused goes on from what the other one stored. The merge that the page does then is not in it.
+- The most memory of the extension host, after it has opened the project, taken 20 edits and saved 20 times.
+- The same for a small project: 1,000 signals, 40 LRUs, 10 buses, 100 commits.
+
+The budgets are what 95 % of the runs are to stay within on GitHub's computers. Memory is the most at any moment. The limits in `scripts/benchmark.limits.json` are looser: they are where the program was when they were set, with some room. Bring a limit down to its budget when a change gets there.
+
+| Line in the benchmark | Budget on GitHub | Budget on a fast computer (Apple M4 Pro) |
+|---|---|---|
+| Folder: one save, page to page | 2.0 s | 1.0 s |
+| Folder: save one edit while 4 programs save at once | 6 s | 3 s |
+| PostgreSQL: save one edit while 4 programs save at once | 4 s | none |
+| Folder: an edit told to the host | 0.3 s | 0.15 s |
+| Folder: most memory of one host | 1.0 GB | 1.0 GB |
+| Small folder: one save, page to page | 0.5 s | 0.25 s |
+| Small folder: save one edit while 4 programs save at once | 1.0 s | 0.5 s |
+| Small folder: open | 0.6 s | 0.3 s |
+| Checks of the whole project, small | 0.3 s | 0.15 s |
+| Small folder: most memory of one host | 0.4 GB | 0.4 GB |
+| Folder: open | 2.0 s | 2.0 s |
+| Folder: shown | 1.25 s | 0.5 s |
+| Checks of the whole project | 3.0 s | 1.0 s |
+
+On GitHub the benchmark runs in two parts side by side, `--part=project` and `--part=people`.

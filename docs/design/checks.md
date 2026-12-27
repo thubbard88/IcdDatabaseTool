@@ -39,6 +39,8 @@ Each is a file in `src/core/checks/`.
 | `software.ts` | Names in code, variables that are missing, C headers |
 | `history.ts` | Whether the kept history is whole |
 
+A comparison with an earlier version is no rule: [lost-coverage.md](lost-coverage.md).
+
 ## How to add a rule
 
 1. Write it with `rule({ ... })` in the file of its subject. Make each finding with `finding(kind, about, ...)`. `about` is the ID of the record, never a name or a place in a list.

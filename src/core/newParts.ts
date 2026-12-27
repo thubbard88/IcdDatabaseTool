@@ -11,15 +11,18 @@ import { canonical, checksum } from './sha256';
 const PART = /(?<![\w-])ICD-(?:(?:DEF|IFC)-[\w.]+(?:-[REOIF]\d+)+|PHY-[\w.]+-F\d+)(?![\w-])/g;
 const idsIn = (text: string) => new Set([...text.matchAll(PART)].map((m) => m[0]));
 
-/** What each part says, by ID. One that is in several revisions can say several things. */
-function partsOf(...designs: InstanceDesign[]): Map<string, Set<string>> {
-  const out = new Map<string, Set<string>>();
-  const add = (x: { id: string }) => out.set(x.id, (out.get(x.id) ?? new Set()).add(canonical(x)));
+/** Each part by its ID. One that is in several revisions can say several things. */
+function eachPart(designs: InstanceDesign[], add: (x: { id: string }) => void): void {
   for (const d of designs) {
     for (const r of d.definitions.flatMap((x) => x.revisions)) { add(r); for (const e of r.encodings) { add(e); e.frames.forEach(add); } }
     for (const r of d.interfaces.flatMap((x) => x.revisions)) { add(r); r.outputs.forEach(add); r.inputs.forEach(add); }
     for (const r of d.realizations) r.frames.forEach(add);
   }
+}
+/** What the parts say that are not among `old`. */
+function saidIn(old: ReadonlySet<string>, ...designs: InstanceDesign[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  eachPart(designs, (x) => { if (!old.has(x.id)) out.set(x.id, (out.get(x.id) ?? new Set()).add(canonical(x))); });
   return out;
 }
 const alike = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((x) => b.has(x));
@@ -27,8 +30,9 @@ const alike = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].ev
 /** `local`, with other IDs for the parts it added where `disk` gave the same ones to something else. The same project when there is nothing to change. */
 export function withFreeParts(base: StoredProject, local: StoredProject, disk: StoredProject): { project: StoredProject; notes: string[] } {
   // Quick to rule out: what is not touched on both sides is the same object, or reads the same.
-  const old = partsOf(base, base.committed);
-  const added = (p: StoredProject) => new Map([...partsOf(p, p.committed)].filter(([id]) => !old.has(id)));
+  const old = new Set<string>();
+  eachPart([base, base.committed], (x) => old.add(x.id));
+  const added = (p: StoredProject) => saidIn(old, p, p.committed);
   const theirs = added(disk);
   if (!theirs.size || ![...added(local).keys()].some((id) => theirs.has(id))) return { project: local, notes: [] };
 
