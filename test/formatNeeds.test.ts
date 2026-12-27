@@ -14,6 +14,7 @@ import { alongPolicy, policyIn, presetPolicy } from '../src/core/releasePolicy';
 import { checksum } from '../src/core/sha256';
 import { designOf } from '../src/core/stored/migrate';
 import { stored } from '../src/core/stored/names';
+import { kept } from '../src/core/stored/records';
 import { together } from '../src/core/together';
 import { prepareSave } from '../src/extension/prepareSave';
 import { copyProject } from '../src/storage/copyProject';
@@ -61,7 +62,7 @@ describe('the table of names', () => {
   it('has a project here for every name, and finds nothing in one without', () => {
     expect(Object.keys(HOLDS).sort()).toEqual([...KNOWN_NEEDS].sort());
     expect(needsOf(stored(base))).toEqual([]);
-    for (const [name, p] of Object.entries(HOLDS)) expect(needsOf(stored(p))).toEqual([name]);
+    for (const [name, p] of Object.entries(HOLDS)) expect(needsOf(kept(p))).toEqual([name]);
   });
   it('never makes the list shorter, and gives back the very same one when nothing is new', () => {
     const had = ['release-policy'];

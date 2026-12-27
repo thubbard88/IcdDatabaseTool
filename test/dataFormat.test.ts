@@ -92,7 +92,9 @@ describe('the data format reference', () => {
 
   it.each<[string, Record<string, boolean>]>([
     ['Definition revision', revision('DefinitionContent')],
-    ['Interface revision', without(revision('InterfaceContent'), 'released', 'basedOn', 'origin')],
+    ['Interface revision', { ...without(revision('InterfaceContent'), 'released', 'basedOn', 'origin'), supplierSheets: false }],
+    ['Supplier sheet', records.get('SupplierSheet')!],
+    ['Row left out', records.get('LeftRow')!],
     ['Origin', records.get('Origin')!],
     ['Encoding', records.get('Encoding')!],
     ['Published message', records.get('PublishedMessage')!],
