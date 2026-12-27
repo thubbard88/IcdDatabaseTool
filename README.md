@@ -280,10 +280,11 @@ Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the ex
 | `npm run notices` | Writes the licence notices of the code and fonts in the package. Build first |
 | `npm run smoke` | Installs that `.vsix` in a downloaded VS Code with a throwaway profile, and works with it. Opens a window. `npm run smoke -- minimum` uses the oldest supported version. On Linux without a display, put `xvfb-run -a` in front |
 | `npm run help-pictures` | Takes the pictures of `docs/help` again from the program itself, in a headless Chrome. It fails when a step of the pages does not work any more. The steps are in `scripts/help/steps.ts` |
-| `npm run benchmark` | Times storage and calculations on 10,000 signals, 300 LRUs and 1,000 commits. `-- --check` compares with `scripts/benchmark.limits.json` |
+| `npm run benchmark` | Times storage, calculations, and what people wait for, on 10,000 signals, 300 LRUs and 1,000 commits and on a small project. `-- --check` compares with `scripts/benchmark.limits.json` |
 | `node scripts/oldVersions.mjs` | Writes data folders with the code of released versions, or has those versions open a folder |
 | `npm run build:cli` | Builds the command line tool as one file, `dist/cli/icd-workbench.js`. `npm run package:cli` also packs it for npm, in `build/`. Neither publishes anything |
 | `npm run sample-data -- <folder>` | Writes the example project to a folder |
+| `npm run sample-aircraft -- <folder>` | Builds the large sample aircraft, see below |
 
 CI runs all but the last two on Linux, with the smoke test on both versions. On Windows and macOS it runs the tests, the package and the smoke test. A job without a database server sets `ICD_TEST_POSTGRES` to `none`.
 
@@ -314,6 +315,12 @@ Storage sits behind `ProjectRepository` in `src/storage/repository.ts` (`load`, 
 A new field of a record needs nothing in either backend, only its check in `validate.ts`. A new part of a project also needs an entry in `checked.ts`, and one in `layout.ts` for the file it goes in; the database takes it as it is. The tables are in `src/storage/postgresTables.ts`; a released form of them is never edited, only followed by another step. [docs/design/storage-backends.md](docs/design/storage-backends.md) explains the design.
 
 Requirements are in [ICD_REQUIREMENTS_DRAFT.md](ICD_REQUIREMENTS_DRAFT.md) (original notes: [ICD_GENERATION_TOOL.md](ICD_GENERATION_TOOL.md)). Changes by version are in [CHANGELOG.md](CHANGELOG.md).
+
+### The large sample aircraft
+
+`npm run sample-aircraft -- <folder>` builds an invented twin-engine transport with 60 LRUs, to try the workbench on a large project. It is not the Puffin P-212 that the workbench opens as its sample. The folder has to be empty or not there yet; nothing is written outside it, except the bundled script in `build/`. Every run writes the same bytes. The `README.md` in the folder says what is in it and which errors and warnings are there on purpose.
+
+The script is in `scripts/aircraft/`. It starts from the project in `scripts/aircraft/start/` and adds the aircraft, described as tables in `systems/`, with the same operations that the screens use. `test/sampleAircraft.test.ts` builds it and holds the errors against that `README.md`, which is `data-readme.md` here.
 
 ## Licence
 

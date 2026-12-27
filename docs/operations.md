@@ -290,3 +290,31 @@ When several people save at the very same moment, one is let through and the oth
 This is storage and calculation only. The time the screens need to draw, the network between a computer and its database, and projects larger than this were not measured.
 
 `npm run benchmark` repeats it. CI does so for each change, and fails when a step takes longer than its limit in `scripts/benchmark.limits.json`. On the slowest of GitHub's computers, opening a folder can be over its limit.
+
+The tables above are of storage and calculation. The benchmark also measures what people wait for:
+
+- One save from the page to the disk and back, for one changed word. The page and the extension host are two programs, and the messages between them go as text. What VS Code does itself and drawing are not in it.
+- The same for an edit that is not saved, until the host has it on the disk.
+- Four people who edit other records and save at the same moment, each a program of its own, until the edit is stored. A writer who is refused goes on from what the other one stored. The merge that the page does then is not in it.
+- The most memory of the extension host, after it has opened the project, taken 20 edits and saved 20 times.
+- The same for a small project: 1,000 signals, 40 LRUs, 10 buses, 100 commits.
+
+The budgets are what 95 % of the runs are to stay within on GitHub's computers. Memory is the most at any moment. The limits in `scripts/benchmark.limits.json` are looser: they are where the program was when they were set, with some room. Bring a limit down to its budget when a change gets there.
+
+| Line in the benchmark | Budget on GitHub | Budget on a fast computer (Apple M4 Pro) |
+|---|---|---|
+| Folder: one save, page to page | 2.0 s | 1.0 s |
+| Folder: save one edit while 4 programs save at once | 6 s | 3 s |
+| PostgreSQL: save one edit while 4 programs save at once | 4 s | none |
+| Folder: an edit told to the host | 0.3 s | 0.15 s |
+| Folder: most memory of one host | 1.0 GB | 1.0 GB |
+| Small folder: one save, page to page | 0.5 s | 0.25 s |
+| Small folder: save one edit while 4 programs save at once | 1.0 s | 0.5 s |
+| Small folder: open | 0.6 s | 0.3 s |
+| Checks of the whole project, small | 0.3 s | 0.15 s |
+| Small folder: most memory of one host | 0.4 GB | 0.4 GB |
+| Folder: open | 2.0 s | 2.0 s |
+| Folder: shown | 1.25 s | 0.5 s |
+| Checks of the whole project | 3.0 s | 1.0 s |
+
+On GitHub the benchmark runs in two parts side by side, `--part=project` and `--part=people`.

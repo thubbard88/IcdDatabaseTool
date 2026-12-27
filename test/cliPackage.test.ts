@@ -23,7 +23,7 @@ beforeAll(() => {
 
 describe('the command line package', () => {
   it('holds one program, its description and the licence, and cannot be published by mistake', () => {
-    expect(readdirSync(built).sort()).toEqual(['LICENSE', 'README.md', 'icd-workbench.js', 'package.json']);
+    expect(readdirSync(built).sort()).toEqual(['LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.md', 'icd-workbench.js', 'package.json']);
     const manifest = JSON.parse(readFileSync(join(built, 'package.json'), 'utf8'));
     expect(manifest).toMatchObject({ version, private: true, bin: { 'icd-workbench': 'icd-workbench.js' } });
     expect(manifest.dependencies).toBeUndefined();
@@ -55,6 +55,14 @@ describe('the command line package', () => {
     expect(r.code).toBe(30);
     expect(JSON.parse(r.stdout).error).toMatch(/interrupted/);
     expect(held(folder)).toEqual(before);
+  });
+
+  it('holds the driver for PostgreSQL, to read the audit history of a governed project', () => {
+    const file = join(scratch(), 'history.json');
+    // Nothing listens there, so it is the driver that says so.
+    const r = node([tool, 'govern', 'history', 'Demo', '--database', 'postgresql://ann@127.0.0.1:1/icd', '--out', file, '--json'], { cwd: alone, env: { ICD_WORKBENCH_PASSWORD: 'x' } });
+    expect([r.code, JSON.parse(r.stdout).error]).toEqual([30, expect.stringContaining('could not be reached')]);
+    expect(readFileSync(join(built, 'THIRD-PARTY-NOTICES.md'), 'utf8')).toMatch(/^## pg$/m);
   });
 
   it('ends with the code of a fault when a write is refused', () => {

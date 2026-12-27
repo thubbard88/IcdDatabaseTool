@@ -20,6 +20,11 @@ const WHERE: Record<InstanceFinding['rule'], 'messages' | 'devices' | 'routing' 
   input: 'devices', sources: 'routing', mapping: 'software', hardware: 'devices', group: 'devices', released: 'messages', reference: 'messages',
 };
 
+/** The name of the rule of a finding here. */
+const kindOf = (rule: InstanceFinding['rule']) => `instance-${rule.replace(/ /g, '-')}`;
+/** Every kind that `shownFindings` gives. WHERE has every rule, or the type check fails. */
+export const INSTANCE_KINDS: readonly string[] = [...(Object.keys(WHERE) as InstanceFinding['rule'][]).map(kindOf), 'instance-record'];
+
 /**
  * The rules for definitions, interfaces and installations, as Checks, Health and the side bar show them. None for a
  * design without instances: the rules of before say all there is to say. `p` is the project on screen, and `d` its design.
@@ -43,7 +48,7 @@ export function shownFindings(p: Project, d: InstanceDesign): ShownFinding[] {
     return {
       ...(wire ? { wire } : {}),
       ...(f.unassessed ? { unassessed: true as const } : {}),
-      rule: `instance-${f.rule.replace(/ /g, '-')}`, about: f.about, evidence: f.evidence ?? f.about, level: f.level === 'Information' ? 'Info' : f.level, text: f.text, where, devices,
+      rule: kindOf(f.rule), about: f.about, evidence: f.evidence ?? f.about, level: f.level === 'Information' ? 'Info' : f.level, text: f.text, where, devices,
       item, targets: targets.length ? targets : [{ label: item, action: 'Open', screen: where }],
     };
   });

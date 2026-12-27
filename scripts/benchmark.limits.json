@@ -15,5 +15,17 @@
   "The history explains the design": 20000,
   "The design as of the first commit": 250,
   "Draft of all requirements": 3500,
-  "C header of one LRU": 50
+  "C header of one LRU": 50,
+  "Folder: an edit told to the host": 2300,
+  "Folder: one save, page to page": 6500,
+  "Folder: most memory of one host": 2300,
+  "Folder: save one edit while 4 programs save at once": 30000,
+  "PostgreSQL: save one edit while 4 programs save at once": 16000,
+  "Small folder: open": 600,
+  "Small folder: save one edit": 400,
+  "Small folder: an edit told to the host": 200,
+  "Small folder: one save, page to page": 650,
+  "Small folder: most memory of one host": 900,
+  "Small folder: save one edit while 4 programs save at once": 4500,
+  "Checks of the whole project, small": 500
 }

@@ -223,6 +223,23 @@ select p.name, f from icd_workbench.projects p join icd_governed.projects g on g
 
 **Afterwards versions that know only the forms before no longer open the governed projects of this database**, so everybody who works on them updates first. Until it is done, all other work in a governed project goes on as before.
 
+### Export the audit history
+
+Everybody with a right in a governed project can write its records to a file, with the [command line tool](cli.md#export-the-audit-history-of-a-governed-project). It reads the database and changes nothing. The administrator installs nothing for it.
+
+```sh
+read -rs ICD_WORKBENCH_PASSWORD && export ICD_WORKBENCH_PASSWORD
+icd-workbench govern history Demo --database postgresql://bob@db.example.org/icd --out demo-audit.json
+icd-workbench govern history Demo --database postgresql://bob@db.example.org/icd --out demo-audit.csv --format csv
+icd-workbench govern verify demo-audit.json --database postgresql://bob@db.example.org/icd --control <number>
+```
+
+**Keeping it.** Export at fixed times, and at each release. Keep the JSON file and its control number where the administrator of the database cannot change them: a signed message, the document system of your organisation, a Git repository of others, or your customer. Each export holds the whole history, so the newest one is enough to read. Older ones show whether anything was changed since.
+
+**After a restore**, run `govern verify` with the last export. Events that the backup did not hold are listed as not in the database. On another server nobody has rights until the administrator has given them again, so nobody can export or compare before that.
+
+**Retention.** The database keeps every record for as long as it holds the project. ICD Workbench removes none, and users cannot. How long the records and the exports are kept is for your organisation to decide. Both hold the names of accounts, which are personal data.
+
 ## Copy a project in and out
 
 Run **ICD Workbench: Copy Project** from the command palette, or from the **...** menu of the side bar. It copies the project that is open to a folder or to a database, with all commits, baselines, decisions and approvals, and with its software endpoints, signal bindings and configurations.
