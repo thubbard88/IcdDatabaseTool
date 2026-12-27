@@ -53,7 +53,7 @@ const alter = (name: string, by: (v: any) => void) => { const v = JSON.parse(rea
 
 describe('the table of names', () => {
   /** One project for each name that holds it. A new name needs one here. */
-  const HOLDS: Record<string, Project> = { 'release-policy': both };
+  const HOLDS: Record<string, Project> = { 'release-policy': both, sources: { ...base, sourceNeeds: [{ id: 'ICD-SRC-0611-0009', signalId: 'ICD-SIG-0611', receiver: sampleProject().devices[0].uid!, nominal: 1, minimum: 1 }] } };
   it('has a project here for every name, and finds nothing in one without', () => {
     expect(Object.keys(HOLDS).sort()).toEqual([...KNOWN_NEEDS].sort());
     expect(needsOf(stored(base))).toEqual([]);
@@ -351,11 +351,11 @@ describe.each(servers)('a database, on %s', (_name, start) => {
     const got = (await open('n').load())!;
     const mine = open('n');
     await mine.load();
-    await setPart('n', 'needs', '["release-policy","sources"]');
-    await expect(open('n').load()).rejects.toThrow(/This project holds sources, made by a newer version/);
-    await expect(open('n').save({ ...got.project, nextRelease: '9' }, got.revision)).rejects.toThrow(/holds sources/);
-    await expect(mine.change!(({ project: p }) => ({ ...p, nextRelease: '9' }), { base: got.revision, known: got.project })).rejects.toThrow(/holds sources/);
-    expect(JSON.parse((await partOf('n', 'needs'))!)).toEqual(['release-policy', 'sources']);
+    await setPart('n', 'needs', '["release-policy","shared-hardware"]');
+    await expect(open('n').load()).rejects.toThrow(/This project holds shared-hardware, made by a newer version/);
+    await expect(open('n').save({ ...got.project, nextRelease: '9' }, got.revision)).rejects.toThrow(/holds shared-hardware/);
+    await expect(mine.change!(({ project: p }) => ({ ...p, nextRelease: '9' }), { base: got.revision, known: got.project })).rejects.toThrow(/holds shared-hardware/);
+    expect(JSON.parse((await partOf('n', 'needs'))!)).toEqual(['release-policy', 'shared-hardware']);
     expect(await partOf('n', 'nextRelease')).not.toContain('"9"');
   });
 

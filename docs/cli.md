@@ -54,6 +54,18 @@ icd-workbench validate icd --since 2.4 --fail-on error,unassessed,coverage
 
 Without `coverage` or one of its rules in `--fail-on`, a loss changes no exit code. Without `--since` both are refused, since there is nothing to compare with. A loss that somebody accepted with a reason does not count, until a value before or after it changes. With `--baseline`, the decisions that the release holds come first, and then those of the working copy.
 
+### Independent sources after one loss
+
+```
+icd-workbench sources <folder> [--baseline <label>]
+```
+
+An LRU can need several independent sources of a signal: a number while nothing is lost, and a number that is left after any one LRU, bus or connection is lost. `sources` lists each of these needs, whether it is **met**, **not met** or **unknown**, and each loss that touches a source, with what is left after it. It also lists what two or more sources share, and why something is unknown. [Enough sources after one loss](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/source-loss.md) says how sources are counted. **It goes by the modelled connections only. This is no safety analysis.**
+
+With `--fail-on`: `error` (needs that are not met) and `unassessed` (unknown). Both by default, so the exit code is 20 when a need is not met, else 21 when one is unknown. A project without needs passes.
+
+With `--json`: `needs`, `summary` (`needs`, `met`, `notMet`, `unknown`) and `note`. Each need has its `id`, `signal` and `receiver` (each `id` and `name`), what is `asked` (`nominal`, `minimum`, `separateBuses`, `losses`, null for every kind, and `own`), `state`, `problems` (why it cannot be judged), `nominal`, `undelivered`, `losses`, `shared` and `unknown`. A loss has `loss` (`kind` `lru` or `bus` with `id` and `name`, or `connection` with `lru`, `port` and `bus`), `state`, `surviving`, `doubtful`, `lost`, and `sure` and `possible`, the lowest and highest number of independent sources.
+
 ### Compare
 
 ```

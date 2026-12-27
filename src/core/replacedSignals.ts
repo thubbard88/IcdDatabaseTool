@@ -3,6 +3,7 @@ import type { Signal } from './model/types';
 import { natureOf, shownId, type ChangedItem, type ChangedRow } from './changes';
 import { same, type Change } from './diff';
 import { inTableOrder, tableOf } from './fieldWords';
+import { sourceNeedId } from './sourceNeeds';
 import { impactDevices, inRank, type Impact, type ImpactRow } from './impact';
 
 /**
@@ -36,7 +37,7 @@ export const idsOf = (i: ChangedItem): string => `${shownId(i)}${i.replacedBy ? 
 export const ITEM_TONE = { added: 'ok', modified: 'warn', removed: 'error', replaced: 'warn' } as const;
 
 /** The fields in which two records differ, in the order in which they are shown elsewhere. */
-function differences(collection: 'signals' | 'mappings', id: string, was: object, is: object, ids: string[], skip: ReadonlySet<string> = new Set()): ChangedRow[] {
+function differences(collection: 'signals' | 'mappings' | 'sourceNeeds', id: string, was: object, is: object, ids: string[], skip: ReadonlySet<string> = new Set()): ChangedRow[] {
   const [a, b] = [was, is] as Record<string, unknown>[];
   return inTableOrder(tableOf(collection), [...new Set([...Object.keys(a), ...Object.keys(b)])]).filter((k) => !skip.has(k) && !same(a[k], b[k])).map((field): ChangedRow => {
     const change: Change = { path: [collection, id, field], ...(a[field] === undefined ? {} : { before: a[field] }), ...(b[field] === undefined ? {} : { after: b[field] }) };
@@ -46,7 +47,7 @@ function differences(collection: 'signals' | 'mappings', id: string, was: object
 
 const differing = (x: { old: Signal; now: Signal }, ids: string[]) => differences('signals', x.old.id, x.old, x.now, ids, LINEAGE);
 
-/** Items with each replaced signal as one of them, and each software mapping that went from the old signal to the new one. */
+/** Items with each replaced signal as one of them, and each software mapping and need for sources that went from the old signal to the new one. */
 export function joinReplaced(items: ChangedItem[], before: AnyDesign, after: AnyDesign): ChangedItem[] {
   if (!items.some((i) => i.collection === 'signals' && i.kind === 'added')) return items;
   const replaced = replacedBetween(before, after);
@@ -77,6 +78,14 @@ export function joinReplaced(items: ChangedItem[], before: AnyDesign, after: Any
     const [was, is] = [item.rows[0]?.before, other?.rows[0]?.after];
     if (!other || other.kind !== 'added' || item.rows.length !== 1 || other.rows.length !== 1 || !isRecord(was) || !isRecord(is)) continue;
     join(item, [other], (ids) => ({ key: other.key, id: other.id, label: other.label, name: other.name, rows: differences('mappings', other.id, was, is, ids) }));
+  }
+  for (const item of items) {
+    const was = item.collection === 'sourceNeeds' && item.kind === 'removed' ? item.changes[0]?.before : undefined;
+    const pair = isRecord(was) ? replaced.get(String(was.signalId)) : undefined;
+    const other = pair && byKey.get(`sourceNeeds/${sourceNeedId(pair.now.id, String((was as Record<string, unknown>).receiver))}`);
+    const [before, after] = [item.rows[0]?.before, other?.rows[0]?.after];
+    if (!other || other.kind !== 'added' || item.rows.length !== 1 || other.rows.length !== 1 || !isRecord(before) || !isRecord(after)) continue;
+    join(item, [other], (ids) => ({ key: other.key, id: other.id, label: other.label, name: other.name, rows: differences('sourceNeeds', other.id, before, after, ids, new Set(['id'])) }));
   }
   return items.flatMap((i) => (gone.has(i) ? [] : [instead.get(i) ?? i]));
 }
