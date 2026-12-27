@@ -4,7 +4,7 @@ import { migrate } from '../core/stored/migrate';
 import { TwoFormsError } from '../core/stored/names';
 import { inOrder } from '../core/stored/order';
 import { converted } from '../core/stored/records';
-import { ConflictError, type Access, type ProjectRepository, type Stored } from './repository';
+import { ConflictError, type Access, type ChangeOptions, type ProjectRepository, type Stored, type Work } from './repository';
 import { refusal, storeProblems } from '../core/stored/storable';
 import type { StoredProject } from '../core/stored/storedProject';
 import { describe, INSTANCE_KEYS, instanceShapeProblems, shapeProblems } from '../core/stored/validate';
@@ -101,6 +101,12 @@ export function checked(repository: ProjectRepository<StoredProject>): ProjectRe
       assertStorable(project);
       return repository.save(project, base, unknown, progress, made && ((stored) => made(accept(stored)))).catch(conflict);
     },
+    ...(repository.change && {
+      change: async (work: Work<StoredProject>, options: ChangeOptions<StoredProject>) => {
+        const done = await repository.change!((stored, seen) => { const next = work(seen ? stored : accept(stored), seen); assertStorable(next); return next; }, options).catch(conflict);
+        return { ...done, stored: accept(done.stored) };
+      },
+    }),
     ...(repository.act && { act: async (act: GovernedAct, base: string) => { const stored = await repository.act!(act, base).catch(conflict); return stored && accept(stored); } }),
     ...(repository.ask && { ask: (question: Question) => repository.ask!(question) }),
     ...(repository.conversion && { conversion: (project?: StoredProject) => repository.conversion!(project) }),

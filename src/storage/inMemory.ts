@@ -19,6 +19,13 @@ export function inMemory(repository: ProjectRepository<StoredProject>, open: (s:
       assertStorable(project);
       return repository.save(close(project), base, unknown, progress, made && ((s) => made(shown(s)))).catch(conflict);
     },
+    ...(repository.change && {
+      change: async (work, { known, ...options }) => {
+        // What is known already is not made once more, so that its records stay the same objects.
+        const done = await repository.change!((s, seen) => { const next = work(seen ? { ...s, project: known } : shown(s), seen); assertStorable(next); return close(next); }, { ...options, known: close(known) }).catch(conflict);
+        return { ...done, stored: shown(done.stored) };
+      },
+    }),
     ...(repository.act && { act: async (act, base) => { const s = await repository.act!(act, base).catch(conflict); return s && shown(s); } }),
     ...(repository.ask && { ask: (question) => repository.ask!(question) }),
     ...(repository.conversion && { conversion: (project) => repository.conversion!(project && close(project)) }),

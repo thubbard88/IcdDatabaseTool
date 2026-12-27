@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { designOf } from '../src/core/stored/migrate';
 import { named, stored } from '../src/core/stored/names';
-import { ConflictError, EMPTY } from '../src/storage/repository';
+import { changeIn } from '../src/storage/byWhole';
+import { ConflictError, EMPTY, type Work } from '../src/storage/repository';
 import { identityOf } from '../src/core/commits';
 import { fixRequirementIds, formerIds } from '../src/core/requirementIds';
 import { projectRequirements } from '../src/core/requirements';
@@ -168,6 +169,71 @@ export function repositoryContract(name: string, make: () => AsyncStorage | Prom
       await r.save(next, stored.revision);
       expect(JSON.stringify(await at.held())).toContain('from the future');
       expect((await open().load())!.project).toEqual(next);
+    });
+
+    describe('changes what is stored', () => {
+      const words = (text: string, i = 0): Work => ({ project }) => ({ ...project, signals: project.signals.map((x, k) => (k === i ? { ...x, description: text } : x)) });
+
+      it('and leaves just what a save of the same project leaves', async () => {
+        const r = open();
+        const first = await r.save(old, EMPTY);
+        const { stored: made, over } = await changeIn(r, () => next, { base: first, known: old });
+        expect(over).toBe(false);
+        expect(made.project).toEqual(next);
+        const changed = await at.held();
+        await at.put(old);
+        const again = open();
+        const revision = await again.save(next, (await again.load())!.revision);
+        expect(made.revision).toBe(revision);
+        expect(await open().load()).toMatchObject({ project: next, revision });
+        if (at.path.startsWith('/')) expect(await at.held()).toEqual(changed);
+      });
+
+      it('on top of what others stored since, which it is given', async () => {
+        const r = open();
+        const first = await r.save(old, EMPTY);
+        const theirs = await open().save(next, first);
+        const given: [string, boolean][] = [];
+        const { stored: made, over } = await changeIn(r, (now, seen) => { given.push([now.revision, seen]); return seen ? words('mine')(now, seen) : words('mine', 1)(now, seen); }, { base: first, known: old });
+        expect([given.at(-1), over]).toEqual([[theirs, false], true]);
+        expect(made.project).toEqual(words('mine', 1)({ project: next, revision: theirs }, false));
+        expect(await open().load()).toMatchObject({ project: made.project, revision: made.revision });
+        // It goes on from there as after a save.
+        expect((await changeIn(r, words('more', 2), { base: made.revision, known: made.project })).over).toBe(false);
+      });
+
+      it('and writes nothing when the work is refused, whose error comes out as it is', async () => {
+        const r = open();
+        const first = await r.save(old, EMPTY);
+        await open().save(next, first);
+        const before = await at.held();
+        const no = new Error('Not like this.');
+        expect(await failure(changeIn(r, (_now, seen) => { if (!seen) throw no; return old; }, { base: first, known: old }))).toBe(no);
+        expect(await at.held()).toEqual(before);
+      });
+
+      it('and not a project that is not whole', async () => {
+        const r = open();
+        const first = await r.save(old, EMPTY);
+        const before = await at.held();
+        expect((await failure(changeIn(r, () => ({ ...old, signals: undefined }) as unknown as Project, { base: first, known: old }))).message).toMatch(/signals/);
+        expect(await at.held()).toEqual(before);
+      });
+
+      it('and keeps what it does not know', async () => {
+        const r = open();
+        await at.put(old);
+        await at.addUnknown('kept');
+        const { revision, project } = (await r.load())!;
+        await changeIn(r, words('mine'), { base: revision, known: project });
+        expect(JSON.stringify(await at.held())).toContain('kept');
+      });
+
+      it('for four at once, and every one is in it', async () => {
+        const first = await open().save(old, EMPTY);
+        await Promise.all([0, 1, 2, 3].map((i) => changeIn(open(), words(`by ${i}`, i), { base: first, known: old })));
+        expect((await open().load())!.project.signals.slice(0, 4).map((x) => x.description)).toEqual(['by 0', 'by 1', 'by 2', 'by 3']);
+      });
     });
 
     it('leaves a newer form alone', async () => {
