@@ -8,6 +8,9 @@ import {
 } from '../../core/discreteEdit';
 import { list, plural } from '../../core/routing';
 import type { Project } from '../../core/model/types';
+import { wireField } from '../../core/instances/hardware';
+import { hereOf } from '../lib/hardware/here';
+import { DescriptionLink } from './hardware/Whom';
 import { Panel } from './ui';
 import './discreteEditor.css';
 import { useChanged, useUnapplied } from './Unapplied';
@@ -74,6 +77,15 @@ export function DiscreteEditor({ project: stored, id: editing, onSave, onCancel 
   const own = link !== '' && link === form.own?.bus;
   const sharing = links.find((l) => l.bus === link)?.discretes.length ?? 0;
   const left = emptied(project, form);
+  // What the description of an LRU says is not typed here, but changed on its own, where it is asked for whom.
+  const on = links.find((l) => l.bus === link);
+  const said = {
+    source: on?.sourceUse && hereOf(stored, { kind: 'discrete', bus: link, side: 'source', device: on.from }),
+    receiver: on?.receiverUse && hereOf(stored, { kind: 'discrete', bus: link, side: 'receiver', device: on.to }),
+  };
+  const wire = own ? stored.discreteLinks.find((l) => l.bus === link)?.discretes.find((d) => d.id === editing)?.fromWire : undefined;
+  const ofWire = (f: 'activeState' | 'unpowered') => wire !== undefined && (said.source?.fields.get(wireField(wire, f))?.value ?? undefined) !== undefined;
+  const fixed = (label: string, value: string) => <div className="field" key={label}><span>{label}</span><div className="readonly">{value || 'Not set'}</div><span className="hw-from">In the description</span></div>;
 
   const end = (side: Side) => {
     const e = form[side];
@@ -118,10 +130,11 @@ export function DiscreteEditor({ project: stored, id: editing, onSave, onCancel 
     <fieldset key={side}>
       <legend>{side === 'source' ? 'Source output' : 'Receiver input'}</legend>
       <div className="discrete-form-grid">
-        {limits(project, form, side).map((x) => (x.fixed
+        {limits(project, form, side).map((x) => (said[side] ? fixed(x.label, x.value) : x.fixed
           ? <div className="field" key={x.label}><span>{x.label}</span><div className="readonly">{x.value}</div></div>
           : text(`${side}.${x.label}`, x.label, x.value, (v) => set({ [side]: { ...form[side], [x.label]: v } }), { placeholder: EXAMPLES[x.label] && `e.g. ${EXAMPLES[x.label]}` })))}
       </div>
+      {said[side] && <p className="muted discrete-form-note">They are from <DescriptionLink here={said[side]} />. To change one, close this form and choose it under {side === 'source' ? 'Source' : 'Receiver'} · {said[side].device}.</p>}
     </fieldset>
   );
 
@@ -138,10 +151,10 @@ export function DiscreteEditor({ project: stored, id: editing, onSave, onCancel 
         <fieldset>
           <legend>Logic</legend>
           <div className="discrete-form-grid">
-            {select('activeState', 'Active when the wire is', form.activeState, (v) => set({ activeState: v as DiscreteForm['activeState'] }), state)}
+            {ofWire('activeState') ? fixed('Active when the wire is', form.activeState) : select('activeState', 'Active when the wire is', form.activeState, (v) => set({ activeState: v as DiscreteForm['activeState'] }), state)}
             {text('trueLabel', 'Active means', form.trueLabel, (trueLabel) => set({ trueLabel }), { placeholder: 'e.g. Healthy' })}
             {text('falseLabel', 'Otherwise it means', form.falseLabel, (falseLabel) => set({ falseLabel }), { placeholder: 'e.g. Not healthy' })}
-            {select('unpoweredSource', 'With the source unpowered it is', form.unpoweredSource, (v) => set({ unpoweredSource: v as DiscreteForm['unpoweredSource'] }), state)}
+            {ofWire('unpowered') ? fixed('With the source unpowered it is', form.unpoweredSource) : select('unpoweredSource', 'With the source unpowered it is', form.unpoweredSource, (v) => set({ unpoweredSource: v as DiscreteForm['unpoweredSource'] }), state)}
           </div>
         </fieldset>
         <div className="discrete-form-ends">{end('from')}{end('to')}</div>

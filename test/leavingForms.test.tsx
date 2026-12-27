@@ -20,6 +20,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { threeAdcs, withConfiguration } from './instances/fixtures';
+import { sharedHardware } from './instances/hardwareFixture';
 import { analogProject } from './analogFixture';
 import { releasable } from './releaseFixture';
 import { groupOf } from '../src/webview/lib/screens';
@@ -94,6 +95,8 @@ const FORMS: Form[] = [
   { name: 'Add a port', at: ['devices', 'EICAS'], open: () => press('Add port'), box: 'Port name' },
   { name: 'Rename a port', at: ['devices', 'EICAS'], open: () => press(/^Rename (?!EICAS$)/), box: /^New name of/ },
   { name: 'A figure of an analog link', at: ['analog', 'ANA-SPL'], of: analogProject, open: () => press(/: change description/), box: /^Description/, around: /^Wire and scaling of / },
+  { name: 'A discrete value of a description', at: ['discretes', 'ICD-DSC-0700'], of: () => holding(sharedHardware().d), open: () => press(/: change maximum current of ADC-L$/), box: 'Maximum current' },
+  { name: 'A contact of a description', at: ['connectors', 'ADC-L'], of: () => holding(sharedHardware().d), open: () => { press('Edit pin 5'); press(/: change signal name of pin 5 of J1$/); }, box: 'Signal name' },
   { name: 'Accept a finding', at: ['checks'], open: () => press(/^Accept warning/), box: /reason/i },
   { name: 'Release', at: ['baselines'], of: releasable, open: () => press(/^Release baseline /), box: 'Label' },
   { name: 'New interface', at: ['descriptions'], of: shared, open: () => { press('Add a description'); press('Start with what it sends and needs'); }, box: 'Name', around: 'Add a description' },
@@ -120,7 +123,7 @@ const STAYS = 'it is always there';
 const NOT_CLOSED: Record<string, string> = {
   'Description': GOES, 'Software names': GOES, 'Validity, loss and owner': GOES, 'Fastest change': GOES, 'Edit a definition': 'its button only opens it',
   'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS,
-  'Why a source makes the value': GOES, 'Rename a port': 'its button only opens it', 'Edit an interface': 'its button only opens it', 'Accept a finding': GOES, 'Release': 'its button is off while it is open',
+  'Why a source makes the value': GOES, 'Rename a port': 'its button only opens it', 'Edit an interface': 'its button only opens it', 'Accept a finding': GOES, 'A discrete value of a description': GOES, 'A contact of a description': GOES, 'Release': 'its button is off while it is open',
 };
 const closer = (f: Form) => (f.around ? main().getAllByRole('button', { name: f.around })[0] : opener);
 
