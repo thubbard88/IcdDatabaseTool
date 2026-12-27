@@ -197,11 +197,11 @@ export interface Kept<T> {
 
 /**
  * `merge`, where a record that one removed and the other changed goes or comes back with all that belongs to it. `choose`
- * is as there, or one side for every question.
+ * is as there, or gives the side for each question.
  */
-export function mergeWhole<T extends object>(base: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> | 'local', whole: string[][] = [], units: string[][][] = []): Kept<T> {
-  const answers = (conflicts: Conflict[]) => (choose === 'local' ? Object.fromEntries(conflicts.map((c) => [conflictId(c), 'local' as const])) : choose);
-  const none = choose !== 'local' && !Object.keys(choose).length;
+export function mergeWhole<T extends object>(base: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> | ((c: Conflict) => 'local' | 'disk'), whole: string[][] = [], units: string[][][] = []): Kept<T> {
+  const answers = (conflicts: Conflict[]) => (typeof choose === 'function' ? Object.fromEntries(conflicts.map((c) => [conflictId(c), choose(c)])) : choose);
+  const none = typeof choose !== 'function' && !Object.keys(choose).length;
   const first = merge(base, local, disk, {}, whole, units);
   const clashes = first.conflicts.flatMap((c) => [c, ...(c.also ?? [])].filter(isRemoved).map((x) => ({ ...x, unit: !!c.also })));
   if (!clashes.length) return { ...(none || !first.conflicts.length ? first : merge(base, local, disk, answers(first.conflicts), whole, units)), told: [] };
@@ -351,7 +351,7 @@ const WORDS: [collection: string, one: string, many: string][] = [
 ];
 
 /** A record in a sentence. `without` are the things it needs that are gone. */
-function called(path: string[], value: unknown, without: string[] = []): string {
+export function called(path: string[], value: unknown, without: string[] = []): string {
   const x = (isObj(value) ? value : {}) as Record<string, string | undefined>;
   const why = without.length ? ` (${list([...new Set(without)])} ${without.length === 1 ? 'is' : 'are'} removed)` : '';
   const text = (): string => {

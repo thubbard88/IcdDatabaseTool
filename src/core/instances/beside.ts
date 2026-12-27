@@ -55,6 +55,8 @@ export function beside(base: Shared, local: Shared & { committed: Shared }, disk
         const changed = [mine, early].flatMap((x) => x?.revisions.filter((y) => y.id === r.id && !known.has(content(y))) ?? []);
         const fresh = changed.length ? { id: newId('revision', theirs.id), label: label(r.label) } : undefined;
         if (fresh) notes.push(`${called(r)} was released${by} meanwhile, so it stays as it was released. Your edits of it are in ${changed[0].name} ${fresh.label}, which no LRU uses yet.`);
+        const own = mine?.revisions.find((x) => x.id === r.id);
+        if (!fresh && own?.state === 'released' && content(own) !== content(r)) notes.push(`You and someone else both released ${called(r)}. The other one${by} was stored first and is not the same, so that one stays. Look at whether it is what you want.`);
         turns.push({ kind, owner: theirs.id, work: (x, was) => {
           const at = x.revisions.findIndex((y) => y.id === r.id);
           const own = x.revisions[at];

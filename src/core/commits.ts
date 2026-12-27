@@ -12,13 +12,14 @@ import { applyChanges, conflictId, diff, inOrderOf, overlapping, revertWaiting, 
 import { mended } from './instances/mend';
 import { inWords } from './changeWords';
 import { beside, leftBehind, releasedBeside, wrongTogether } from './instances/beside';
-import { mergeWhole } from './instances/removedTogether';
+import { called, mergeWhole } from './instances/removedTogether';
 import { sourceUnits } from './instances/oneSource';
 import { newIdFor } from './instances/present';
 import type { InstanceDesign, NewId, Note } from './instances/types';
 import { withFreeIds } from './newIds';
-import { withFreeSignalIds } from './newSignalIds';
+import { madeForAnother, withFreeSignalIds } from './newSignalIds';
 import { withFreeParts } from './newParts';
+import { asksAbout, newlyDangling, type Found } from './instances/references';
 import { list } from './routing';
 import { checksum, type Written } from './sha256';
 
@@ -394,18 +395,58 @@ export function statesOf(p: StoredProject, newest: Revision[]): InstanceDesign[]
 
 /** How many of the things that do not fit are named. */
 const FIRST = 5;
+/** How many are named that refer to one thing that is not there. */
+const NAMED = 12;
+/** References that lead nowhere, by what is not there. */
+const nowhereIn = (found: Found[]): string[] => {
+  const by = new Map<string, { to: string; id: string; items: Set<string> }>();
+  for (const x of found.filter(asksAbout)) { const one = by.get(`${x.to} ${x.id}`) ?? { to: x.to, id: x.id, items: new Set() }; by.set(`${x.to} ${x.id}`, one); one.items.add(x.record[0] === 'mappings' ? x.item : x.record[1]); }
+  return [...by.values()].map(({ to, id, items }) => `${list([...[...items].slice(0, NAMED), ...(items.size > NAMED ? [`${items.size - NAMED} more`] : [])])} ${items.size === 1 ? 'names' : 'name'} ${/^ICD-/.test(id) ? '' : `the ${to} `}${id}, which does not exist.`);
+};
 /** IDs for parts of a definition, passing over those that either side has or had. */
 function partIds(...all: StoredProject[]): NewId {
   let give: NewId | undefined;
   return (kind, within) => (give ??= newIdFor(() => { throw new Error('Only parts are numbered here.'); }, new Set(all.flatMap((p) => [...JSON.stringify(p).matchAll(/ICD-(?:DEF|IFC)-[\w.-]+/g)].map((m) => m[0])))))(kind, within);
 }
 
-/** `to` was made from `from`; gives the same step made on `at`. What the step changed wins over what `at` holds. */
-function rebase(from: InstanceDesign, to: InstanceDesign, at: InstanceDesign): InstanceDesign {
+/** `to` was made from `from`; gives the same step made on `at`. `side` says which of the two holds where both changed one thing. */
+function rebase(from: InstanceDesign, to: InstanceDesign, at: InstanceDesign, side: (c: Conflict) => 'local' | 'disk'): InstanceDesign {
   if (same(from, at)) return to;
   const whole = releasedBeside(from, to, at);
   const units = sourceUnits(from, to, at);
-  return mergeWhole(from, to, at, 'local', whole, units).merged;
+  // As the working copy is mended, so that no frame is left as a change that nobody made.
+  return mended(mergeWhole(from, to, at, side, whole, units).merged);
+}
+
+/**
+ * What a commit holds where somebody else committed another value first. The later commit holds where that was a question,
+ * whatever the answer: a stored value that was kept is then a pending change. Where nothing was asked, only one of the two
+ * changed the working copy, and the commit follows that. So it never brings back, unasked, what the other person removed.
+ */
+const sideOf = (work: { merged: object; conflicts: Conflict[] }) => {
+  const asked = work.conflicts.flatMap((c) => [c, ...(c.also ?? [])]);
+  return (c: Conflict): 'local' | 'disk' => {
+    if (asked.some((x) => overlapping(x, c))) return 'local';
+    const now = valueAt(work.merged, c.path);
+    const removed = (c.local === undefined) !== (c.disk === undefined);
+    return (removed ? (now === undefined) === (c.disk === undefined) : same(now, c.disk)) ? 'disk' : 'local';
+  };
+};
+
+/** What a commit changes on top of somebody else's that it did not before, and what it does not change any more, apart from what a question was about. */
+function otherwise(rev: string, own: Change[], now: Change[], next: InstanceDesign, work: { conflicts: Conflict[] }): string[] {
+  const asked = work.conflicts.flatMap((c) => [c, ...(c.also ?? [])]);
+  const names = (cs: Change[]) => {
+    const all = [...new Map(cs.map((c) => [c.path.slice(0, 2).join('/'), c] as const)).values()].map((c) => called(c.path.slice(0, 2), valueAt(next, c.path.slice(0, 2)) ?? c.before ?? c.after));
+    return list(all.length > FIRST + 1 ? [...all.slice(0, FIRST), `${all.length - FIRST} more`] : all);
+  };
+  const open = (c: Change) => !asked.some((x) => overlapping(x, c));
+  const more = now.filter((c) => open(c) && !own.some((x) => overlapping(x, c)));
+  const less = own.filter((c) => open(c) && !same(valueAt(next, c.path), c.after) && !now.some((x) => overlapping(x, c)));
+  return [
+    ...(more.length ? [`Your commit ${rev} now also changes ${names(more)}, to fit what someone else stored.`] : []),
+    ...(less.length ? [`Your commit ${rev} no longer has what it changed in ${names(less)}, because someone else changed or removed that after you both had it.`] : []),
+  ];
 }
 
 /** Labels for records about to go on top of a stored history. Stored labels stay as they are, and so does one that a baseline names. */
@@ -441,8 +482,16 @@ export function mergeProjects(before: Project, ours: Project, theirs: Project, c
   const say = inWords([whole, own, disk, base]);
   const missed = leftBehind(base, own, disk, whole).map((x) => `${x.by ?? x.message} ${x.by ? 'sends' : 'uses'} ${x.to} now, which does not have what was changed in ${x.from} at the same time.`);
   const merged = opened(whole === designOfStored(codes.project) ? codes.project : { ...codes.project, ...whole });
-  const wrong = wrongTogether(own, disk, whole);
-  const told = [...made.told, ...lost.map((n) => n.text), ...missed, ...(wrong.length ? [`Together the two versions do not fit yet, see Checks: ${wrong.slice(0, FIRST).join(' ')}${wrong.length > FIRST ? ` And ${wrong.length - FIRST} more.` : ''}`] : [])];
+  // One removed something, and the other made something new with it. Each is named, and Checks gives an error for it.
+  const settled = conflicts.every((c) => choose[conflictId(c)]);
+  const loose = settled ? newlyDangling(whole, own, disk) : [];
+  const early = settled ? newlyDangling(both.committed, own, disk, whole, ...[ours, theirs].map((p) => kept(p).committed)) : [];
+  const wrong = wrongTogether(own, disk, whole).filter((x) => !loose.length || !/which does not exist\.$/.test(x));
+  const unfit = [...nowhereIn(loose), ...wrong.slice(0, FIRST), ...(wrong.length > FIRST ? [`And ${wrong.length - FIRST} more.`] : [])];
+  const told = [
+    ...made.told, ...lost.map((n) => n.text), ...missed, ...(unfit.length ? [`Together the two versions do not fit yet, see Checks: ${unfit.join(' ')}`] : []),
+    ...nowhereIn(early).map((x) => `In the committed design, ${x} Commit the pending changes to end that.`),
+  ];
   return { merged, conflicts, notes: [...notes, ...codes.notes, ...told.map(say)] };
 }
 
@@ -484,7 +533,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
 
   const mine = local.history.filter((r) => !stored.has(identityOf(r)) && !known.has(identityOf(r)));
   if (!mine.length && same(base.committed, local.committed)) {
-    return { merged: { ...work.merged, ...marks, history: disk.history, committed: disk.committed }, conflicts: work.conflicts, notes, told: work.told };
+    return { merged: { ...work.merged, ...marks, history: disk.history, committed: disk.committed }, conflicts: work.conflicts, notes, told: [...work.told, ...madeForAnother(local, disk, work.merged as StoredProject, work.conflicts, choose)] };
   }
 
   const released = local.baselines.filter((b) => !disk.baselines.some((x) => x.id === b.id && x.label === b.label));
@@ -507,20 +556,33 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
 
   let committed = disk.committed;
   let history = disk.history;
+  const side = sideOf(work);
+  const told = [...work.told, ...madeForAnother(local, disk, work.merged as StoredProject, work.conflicts, choose)];
   for (let i = mine.length - 1; i >= 0; i--) {
     const [from, to] = [states[mine.length - 1 - i], states[mine.length - i]];
     const parents = heads(history);
-    const next = rebase(from, to, committed);
+    const next = rebase(from, to, committed, side);
     const asMade = local === given && same(from, committed) && same(parents, mine[i].parents) && labels[i] === mine[i].rev;
-    history = [asMade ? mine[i] : { ...mine[i], rev: labels[i], format: FORM, parents, changes: diff(committed, next), design: designSum(next) }, ...history];
+    const changes = asMade ? mine[i].changes! : diff(committed, next);
+    if (!asMade) told.push(...otherwise(labels[i], diff(from, to), changes, next, work));
+    history = [asMade ? mine[i] : { ...mine[i], rev: labels[i], format: FORM, parents, changes, design: designSum(next) }, ...history];
     committed = next;
   }
+  // A release keeps its own copy and its checksum, and an approval the checksum it was given for. The commit is another one now.
+  mine.forEach((r, i) => {
+    const now = history[i].design;
+    if (!r.design || now === r.design) return;
+    const names = released.filter((b) => b.checksum === r.design).map((b) => b.label);
+    if (names.length) notes.push(`Your release ${list(names)} stays as you made it. Commit ${labels[i]} now holds what someone else stored as well, so it is not the same as the release any more.`);
+    const roles = (local.approvalRecords ?? []).filter((a) => a.checksum === r.design && !disk.approvalRecords?.some((x) => same(x, a))).map((a) => a.role);
+    if (roles.length) notes.push(`Your approval as ${list([...new Set(roles)])} was for what you had committed, and does not count for the two together.`);
+  });
   // The order of these says nothing, so it is not left as a change to commit.
   const ordered = { ...work.merged, subscriptions: inOrderOf(committed.subscriptions, work.merged.subscriptions, 'subscriptions'), mappings: inOrderOf(committed.mappings, work.merged.mappings, 'mappings') };
   const merged: StoredProject = { ...ordered, ...marks, history, committed };
   const overruled = work.conflicts.filter((c) => choose[conflictId(c)] === 'disk' && !same(valueAt(committed, c.path), valueAt(disk.committed, c.path)));
   if (overruled.length) notes.push('You kept a stored value over one you had committed. It is now a pending change, to commit with a message.');
-  return { merged, conflicts: work.conflicts, notes, told: work.told };
+  return { merged, conflicts: work.conflicts, notes, told };
 }
 
 /** Records that were in one version of the history and are not in the next, by label. */
