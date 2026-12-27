@@ -142,6 +142,8 @@ async function programs(name: string, at: Where, load: () => Promise<Project>): 
   if (lost.length) throw new Error(`Lost: ${lost.join('; ')}.`);
   record(`${name}: save one edit while ${EDITORS} programs save at once`, all.map((x) => x.ms));
   console.log(`  ${triesText(all)}; no edit lost`);
+  // In the first round each program does everything for the first time.
+  console.log(`  the slowest of each round: ${Array.from({ length: ROUNDS }, (_, i) => ms(Math.max(...all.slice(i * EDITORS, (i + 1) * EDITORS).map((x) => x.ms)))).join(', ')}`);
 }
 
 /** What a person waits for who works on a project in a folder: a program for the page, one for the host, and one for each writer. */

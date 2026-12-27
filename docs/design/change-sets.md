@@ -262,11 +262,12 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 - **An error of `work` counts only when it was asked about something that was stored.** With SQL by hand between steps 2 and 3 it may not have been. Then it starts over.
 - **It starts over up to 25 times**, and then it is a conflict. In a governed project that is each time somebody else got the lock first, at the first statement.
 - **A row that says the same in other words**, such as JSON with spaces from SQL by hand, is not written. A full save writes it. In a governed project this would make somebody an author who changed nothing.
+- **The numbers of transactions are of one server and one past.** After a restore, or on a copy that took over, another transaction can have the number of one that is known, and a save would write over its rows unseen. So the time when the server was started is among the stamps. With another one, all is read again.
 - **What is known is never wrong, only old**: it is what was stored at one moment. So a save whose confirmation was lost, a full save and an act of a governed project need not touch it.
 - **Opening reads all, and the watch only what is new.**
 - **A commit, a release and an approval still go through `save`**, which reads all, as they are tied to what was seen.
 
-Measured on the embedded engine, large project, storage alone: one edit 0.22 s in place of 0.48 s, and one on top of what somebody else stored 0.31 s in place of 0.98 s. The lock is held for 0.26 s of that. About 0.1 s of it are the checks of the whole project, which package 6 makes smaller. Four writers at once were not measured, as that needs a real server.
+Measured on the embedded engine, large project, storage alone: one edit 0.22 s in place of 0.48 s, and one on top of what somebody else stored 0.31 s in place of 0.98 s. The lock is held for 0.26 s of that. About 0.1 s of it are the checks of the whole project, which package 6 makes smaller. Four writers at once, on GitHub with a real server: median 1.6 s and 95 % within 4.7 s, in place of 10.2 s and 15.3 s. **That is not yet the budget of 4 s.** With one edit on top of another, on the embedded engine, the lock is held for 0.26 s, and only 0.07 s of that are SQL. The rest is the program: reading the project's shape, the merge, the marks, the checks before a save and the revision. The fourth of four waits for all of it four times. So the benchmark fails from 8 s on, which shows a fall back to whole saves, and package 6 has to bring it to 4 s.
 
 ### Proving that no edit is lost
 
