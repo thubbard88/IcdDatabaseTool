@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Checks can hold a project to the number of independent sources that an LRU needs.** Such a need says how many sources of a signal there are, and how many are left after the loss of any one LRU, bus or connection, as modelled. One that is not met is an error, and one that is removed or made easier is listed under **Lost coverage**. No screen enters a need yet. A project that has one is stored in [format 7](docs/data-format.md#version-7), which earlier versions refuse and leave alone (#406).
 - **A supplier's scale that does not reach the required range can go into a draft revision.** You tick it at its row. Checks shows an error, also while no LRU uses the draft, and the project cannot be released until it is settled. The required range stays (#407).
 - **A project can hold a release policy, a record that says what blocks a release.** Nothing uses it yet, and no screen makes one. A project that has one is stored in [format 7](docs/data-format.md#version-7), which earlier versions refuse and leave alone, so the first such save asks. Every other project stays as it is, to the byte (#403).
 - **The first save after opening a large project no longer keeps the others waiting so long.** The check of the commit history pauses while you save. A save to a PostgreSQL database also asks the server less often, which helps over a slow network (#388).
