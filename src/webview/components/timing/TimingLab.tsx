@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { unedited } from '../../lib/savedAs';
 import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { samplingMethods } from '../../lib/sampling';
 import { delayText, marginText, outcomeTone, signalText, type TimingPath } from '../../lib/timing';
@@ -62,7 +63,9 @@ export function TimingLab({ shown = true, result: r, paths, onTrial }: { /** Its
   // Times the whole project once for each rate it tries, so not before it is looked at.
   const faster = useMemo(() => (shown ? whatIfFaster(project, path) : undefined), [shown, project, path]);
   const invalid = !!(frameRate.problem || receiverRate.problem);
-  const stale = !!preview && preview.basis !== project;
+  const stale = !!preview && !unedited(preview.basis, project);
+  // After a save the same preview is worked out again, on the project as it now is, or it could not be applied.
+  if (preview && !stale && preview.basis !== project) setPreview(previewOf(project, ref, candidate));
   const trying = cmp.changed && !invalid;
   useEffect(() => {
     onTrial?.(trying ? { ref: { realization: realization.id, frame: frame.id, signal: signal.id, receiver }, values: { frameHz, receiverHz, method } } : undefined);

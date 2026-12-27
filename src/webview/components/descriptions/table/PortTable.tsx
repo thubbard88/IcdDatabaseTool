@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
+import { unedited } from '../../../lib/savedAs';
 import { created, takesWords, type Place } from '../../../lib/descriptions/entry';
 import { countsFrom, hasBits, kinds, pastedRows, readPaste, type Kind } from '../../../lib/descriptions/table/paste';
 import { enterRows, fill, fromOtherPorts, messageWith, rowsEdit, typeOfCell, type Cells, type Col, type TableRow, type TableSettings } from '../../../lib/descriptions/table/rows';
@@ -137,7 +138,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
   const done = () => { applied(ENTRY_EDIT); onDone(`Added ${plural(ticked.length, 'signal')} on ${place.port.id}. Undo takes it back.`); };
   const now = JSON.stringify([typed, off, text, mapped, counted, settings]);
   /** The preview of a change that reaches installed LRUs has its own Apply and Cancel. */
-  const previewed = preview?.of === now && preview.at === project && !!place.revisionId;
+  const previewed = preview?.of === now && unedited(preview.at, project) && !!place.revisionId;
   const will = trial.result.problems.length ? [] : created(d, trial.result.design);
   const bad = Object.keys(trial.problems);
   const message = (change: Partial<TableSettings['message']>) => setSettings({ ...set, message: { ...set.message, ...change } });
