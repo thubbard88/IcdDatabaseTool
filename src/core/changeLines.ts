@@ -96,7 +96,7 @@ export const labelOf = (r: ChangedRow): string => (r.shared ? r.field : labelled
 /** What of a project is beside its design. */
 const BESIDE: Record<string, string> = {
   history: 'Commit', baselines: 'Release', baselineLabel: 'Baseline it is based on', baseline: 'Baseline it is based on', nextRelease: 'Next release', approvals: 'Approvals asked for', approvalRecords: 'Approval given', dispositions: 'Accepted warning',
-  missingApprovals: 'Rule on missing approvals', commitDraft: 'Commit message being written', library: 'Name this project exports libraries under',
+  missingApprovals: 'Rule on missing approvals', releasePolicy: 'Release policy', commitDraft: 'Commit message being written', library: 'Name this project exports libraries under',
 };
 
 /** A clash of two edits, whose path has names already: what it is about, and a value of it as the forms show it. */
