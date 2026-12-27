@@ -4,6 +4,8 @@ An ICD can leave the workbench as an Excel workbook or as CSV files, be changed 
 
 **Import and export**, a button on Baselines, Signals, Messages, Installed LRUs and Connections, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, on the first screen of an empty project, and under **Add a description** on Descriptions.
 
+**Before a file is written**, the workbench says what it will not hold of this project. It makes the file, reads it into an empty project and compares the two, so the list is that of your project. It opens only if something would be lost. It gives for each kind how many records it is, which they are, why, and what happens when the file is imported into an empty project and when it updates this one. **Export** then writes the file, **Save this list** saves the list as a CSV file, and **Cancel** writes nothing. For a baseline it is what that baseline holds and its file does not. To keep everything, keep the project's own files: a baseline keeps a frozen copy of the design only, without endpoints and bindings.
+
 Two rules hold throughout:
 
 - **Nothing is made up.** A cell that is missing or cannot be read is listed with its sheet, row and column. The value stays as the project has it, or stays open.
@@ -743,5 +745,8 @@ Version 2. One row is one path. Which transmission a receiver takes, and at whic
 - Flight software variables of discretes. A project that has them keeps them. The CSV of Signal bindings has them.
 - Which library package a record came from. A project that has it already keeps it.
 - Commits, releases, approvals, accepted warnings and who changed what.
+- Software endpoints, signal bindings and configurations. Only the variables of Flight software are on the sheet Software. A project that has them keeps them.
+- Receivers of a message that is not completely defined, or does not reach them. A project that has them keeps them.
+- IDs that are not of the form the project gives, such as P-12. An import makes a new one.
 
 <!-- end of columns -->

@@ -30,6 +30,7 @@ import { busesOf, carrierBuses, deviceById, list, messageById, plural, realizati
 import { arrangeMessages, DEFAULT_MATRIX_VIEW, deviceTexts, findDevices, isLarge, matrixRows, passesFilter, unfiltered, withFamilies, type MatrixEntry, type MatrixView, type MessageGroup } from '../lib/routingMatrix';
 import { calledWithSource } from '../../core/sources';
 import { useView } from '../lib/useView';
+import { NamedViews } from '../components/NamedViews';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../../core/model/types';
@@ -409,6 +410,7 @@ export function Routing({ param, target }: ScreenProps) {
                 <div className="sig-toolbar">{filters}</div>
               </details>
             ) : filters}
+            <NamedViews table="routing" now={view} standard={DEFAULT_MATRIX_VIEW} apply={setView} />
           </CatalogueToolbar>
           <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
             <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'LRU')}.</span>

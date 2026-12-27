@@ -12,6 +12,7 @@ import { Go, useRoute, type Route } from '../../lib/router';
 import type { Target as Place } from '../../../core/places';
 import { plural } from '../../../core/routing';
 import { useView } from '../../lib/useView';
+import { NamedViews } from '../NamedViews';
 import { useProject } from '../../model/store';
 import type { Configuration, Target } from '../../../core/model/types';
 import { Drafts } from '../bindings/DraftInput';
@@ -213,6 +214,10 @@ export function EndpointVariables({ target: t, configuration, onConfiguration, b
               <div className="row ep-show">
                 <ChipGroup label="Show" options={chips} value={show} onChange={(x) => showOnly(x)} />
                 <input type="search" className="ep-find" aria-label="Find a variable or a signal" placeholder="Find a variable or a signal" value={text} onChange={(e) => { setKept(new Set()); setText(e.target.value); }} />
+                <NamedViews
+                  table="endpoint variables" now={{ show, find: text, by }} standard={{ show: 'all' as Show, find: '', by: 'LRU' as Grouping }}
+                  apply={(x) => { setText(x.find); onBy(x.by); showOnly(x.show); }}
+                />
               </div>
               <EntryLines edit={edit} has={(_, row, col) => col === column.key && keys.has(row)} onGo={() => { setText(''); showOnly('all'); }} />
               {items.length > 0

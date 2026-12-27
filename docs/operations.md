@@ -283,6 +283,8 @@ An invented project of 10,000 signals in 10,000 messages, 300 LRUs, 60 buses and
 | Save while four save at the same moment, folder | 18 s | 28 s |
 | Save while four save at the same moment, PostgreSQL | 8.2 s | 12 s |
 
+These figures are from before opening a folder was made faster (#357): its files are now listed and read in one go, and the committed copy of a record that did not change is read, but not taken apart again.
+
 A folder of this size was much faster up to version 0.0.23, which kept everything in 11 files: 0.4 s to open and 0.6 s to save. Most of the time goes into looking at the many files, so a smaller project is not affected as much: one with 6,500 files opened in 0.8 to 1.5 s and saved in 0.5 to 0.7 s on an Apple M4 Pro. A project that is too slow in a folder is faster in PostgreSQL.
 
 The open project took 27 MB of memory, and the program that measured used 3.8 GB at its highest.

@@ -28,6 +28,7 @@ None of them is part of the project, so none is saved, undone or marked as a cha
 
 - Entries go by permanent IDs, also where an address uses a name. After a rename, Back opens the same device and not the one that has the name now.
 - Another data folder empties the history, the views and the selection.
+- What comes back, what a removed row leads to and the named views of a table are in [navigation.md](navigation.md).
 - The open page is told to the extension, which keeps the last one of each project in the workspace storage of the editor (`lastPlace.ts`) and opens the project there. A record that is gone leads to its screen. An empty project begins on Philosophy. A guided workflow is not kept: its draft is offered on every page.
 - Keep a view with `useView('<screen>', initial)`, or `'<screen>/<part>'` for more than one. The key has to start with the ID of the screen, or it is not brought back.
 - Give each row `data-place`, made of permanent IDs, so that the focus finds it. Give a box that scrolls by itself `data-scroll="<name>"`.

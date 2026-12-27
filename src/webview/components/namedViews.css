@@ -1,0 +1,3 @@
+.named-views { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.named-views select { max-width: 240px; }
+.named-views form { flex-wrap: wrap; }
