@@ -106,7 +106,7 @@ function Content({ design, revision: r }: { design: InstanceDesign; revision: In
   const ports = (x: string[]) => list(x) || <span className="warn">None chosen</span>;
   return (
     <div className="stack">
-      <p><RevisionState revision={r} />. Runs on {hardware(design, r)}.</p>
+      <p><RevisionState revision={r} />. {r.typeIds.length > 1 ? 'LRU types' : 'LRU type'}: {hardware(design, r)}.</p>
       {r.origin && <p>From {r.origin.supplier}{r.origin.source && `, ${r.origin.source}`}{r.origin.label !== r.label && `, where it is ${r.origin.label}`}. <span className="mono muted" style={{ overflowWrap: 'anywhere' }}>{r.origin.id}</span></p>}
       {r.description && <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{r.description}</p>}
       <div className="scroll-x">

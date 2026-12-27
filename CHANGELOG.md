@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The list of LRU types is called LRU type** in the guides for installing and adding an LRU and on the revisions of a description, as on the page of an LRU.
 - **More places say sends, sender and required.** The revisions of a description have the column **Sends**, a discrete or analog end is **A sender** or **A receiver**, the formulas of Generated requirements say sender, and a rate is **required**, no longer needed.
 - **A permission that is added in a description is not lost on the way back.** **Back to Discretes** asks while it is not stored, and the form names both steps, **Apply** and **Change all**.
 - **Health** says what stands in the way of a release in the same words as **Baselines**.

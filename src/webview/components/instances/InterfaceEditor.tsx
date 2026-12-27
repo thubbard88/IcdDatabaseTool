@@ -93,7 +93,7 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
         </div>
         <label className="field"><span>Description</span><textarea rows={2} value={x.description ?? ''} onChange={(e) => change({ ...x, description: e.target.value })} /></label>
         <Ticks
-          legend="Hardware it runs on" none="No LRU types yet. Describe a part with its ports first." chosen={x.typeIds} onChange={(typeIds) => change({ ...x, typeIds })}
+          legend="LRU types it runs on" none="No LRU types yet. Describe a part with its ports first." chosen={x.typeIds} onChange={(typeIds) => change({ ...x, typeIds })}
           options={types.map((t) => ({ value: t.id, label: `${t.name}${t.revision ? `, revision ${t.revision}` : ''}` }))}
         />
 

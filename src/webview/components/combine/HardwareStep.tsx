@@ -18,7 +18,7 @@ export function HardwareStep({ d, draft, edit, problems }: StepProps) {
       <Panel title="LRU type">
         {given ? <p>{deviceName(d, given)} is <strong>{name}</strong> already, so all of them are.</p> : (
           <div className="as-form">
-            <Pick field="typeId" label="Hardware of all of them" value={type} onChange={(typeId) => edit((x) => withPorts(d, { ...x, typeId, ports: {} }))} problems={problems}>
+            <Pick field="typeId" label="LRU type of all of them" value={type} onChange={(typeId) => edit((x) => withPorts(d, { ...x, typeId, ports: {} }))} problems={problems}>
               <option value={NEW_TYPE}>New type, made from {model}</option>
               {(d.deviceTypes ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}
             </Pick>

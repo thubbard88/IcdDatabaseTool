@@ -65,7 +65,7 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
         <Panel title="LRU type" note="Hardware, defined once and installed as often as needed">
           <div className="as-form">
             <Pick
-              field="typeId" label="Hardware it is" value={draft.typeId} problems={problems}
+              field="typeId" label="LRU type" value={draft.typeId} problems={problems}
               // Another type has other ports, so what was wired is not carried over.
               onChange={(typeId) => edit((d) => ({ ...d, typeId, wires: {} }))}
             >

@@ -25,7 +25,7 @@ const title = () => screen.getByRole('heading', { level: 1 }).textContent;
 const next = () => press('Continue');
 const acceptErrors = () => { const box = screen.queryByRole('checkbox', { name: /^Apply with th/ }); if (box) fireEvent.click(box); };
 
-const describeIt = () => { type('What it is', 'Heater monitor'); type('Subsystem, optional', 'air'); type('Hardware it is', '+'); type('Type name', 'Heater monitor unit'); type('Part number, if known', 'HM-10'); };
+const describeIt = () => { type('What it is', 'Heater monitor'); type('Subsystem, optional', 'air'); type('LRU type', '+'); type('Type name', 'Heater monitor unit'); type('Part number, if known', 'HM-10'); };
 const listPorts = () => { press('Add port'); type('Port ID', 'CAN X'); type('Protocol', 'CAN'); type('Variants', 'CAN 2.0B'); type('Direction', 'Receive'); type('Supported rates, bit/s', '500 kbit/s'); };
 const toReview = () => {
   press('Add LRU');
@@ -64,7 +64,7 @@ describe('from LRUs', () => {
     const p = hardware();
     open(p);
     press('Add LRU');
-    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('Hardware it is', FCC.id); next();
+    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('LRU type', FCC.id); next();
     expect(screen.getByRole('table', { name: 'Ports' })).toBeTruthy();
     expect(screen.getByText('FCC-A, FCC-B')).toBeTruthy();
     next();
@@ -120,7 +120,7 @@ describe('from LRUs', () => {
   it('opens by its address, and leads to the editor of a shared type with the draft kept', () => {
     open(hardware(), ['devices', ADD_LRU]);
     expect(title()).toBe('Name the LRU and its hardware');
-    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('Hardware it is', FCC.id); next();
+    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('LRU type', FCC.id); next();
     press('Change the type itself');
     expect(parseHash(window.location.hash)).toEqual({ screen: 'descriptions', target: { type: FCC.id } });
     expect(screen.getByRole('form', { name: `Edit ${FCC.name}` })).toBeTruthy();
