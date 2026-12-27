@@ -4,6 +4,7 @@ import type { Project } from '../src/core/model/types';
 import { kept } from '../src/core/stored/records';
 import { stored } from '../src/core/stored/names';
 import type { StoredProject } from '../src/core/stored/storedProject';
+import { presetPolicy } from '../src/core/releasePolicy';
 import { together } from '../src/core/together';
 import { PostgresRepository, setUpTables, type Connection } from '../src/storage/postgresRepository';
 import { SCHEMA, TABLES } from '../src/storage/postgresTables';
@@ -85,6 +86,24 @@ describe.each(servers)('a change on %s', (engine, begin) => {
   const same = async (a: string, b: string, why: string) => { const [x, y] = [await rows(a), await rows(b)]; for (const t of Object.keys(x)) expect(x[t], `${why}, ${t}`).toEqual(y[t]); };
   const signalSaid = (name: string, i: number, text: string) => server.sql(`update ${SCHEMA}.signals set data = (data::jsonb || jsonb_build_object('description', $3::text))::json where project_id = ${idOf} and record = $2`, [name, start().signals[i].id, text]);
   const said = (p: StoredProject, i: number, text: string): StoredProject => ({ ...p, signals: p.signals.map((s, k) => (k === i ? { ...s, description: text } : s)) });
+
+  it('takes no old answer for what the project needs, after it waited for the lock', async () => {
+    const name = fresh();
+    const base = { ...start(), releasePolicy: presetPolicy('integration', 1) };
+    const revision = await raw(name).save(base, EMPTY);
+    // As a server answers when another save brought the project to format 7 meanwhile: the locked row as it is now, and the other table as it was.
+    let asked = 0;
+    const r = raw(name, (c) => ({ close: c.close, get lost() { return c.lost; }, query: async (sql, values) => {
+      const answer = await c.query(sql, values);
+      return sql.includes('for update of p') && ++asked ? { ...answer, rows: answer.rows.map((x) => ({ ...x, needs: null })) } : answer;
+    } }));
+    await r.change(({ project }) => said(project, 0, 'changed'), { base: revision, known: base });
+    const after = (await raw(name).load())!;
+    await r.save(said(after.project, 1, 'saved'), after.revision);
+    expect(asked).toBeGreaterThan(1);
+    const now = (await raw(name).load())!.project;
+    expect([now.signals[0].description, now.signals[1].description, now.releasePolicy]).toEqual(['changed', 'saved', presetPolicy('integration', 1)]);
+  });
 
   it('leaves the rows of a full save, for random edits of all kinds of records', async () => {
     const touched = new Set<string>();
@@ -401,7 +420,7 @@ describe.skipIf(!hasReal)('two connections at one moment, on a real server', () 
   const said = (p: StoredProject, i: number, text: string): StoredProject => ({ ...p, signals: p.signals.map((s, k) => (k === i ? { ...s, description: text } : s)) });
   const byHand = `update ${SCHEMA}.signals set data = (data::jsonb || '{"description":"by hand"}')::json where record = $2 and project_id = (select id from ${SCHEMA}.projects where name = $1)`;
   const open = (name: string, wrap: (c: Connection) => Connection = (c) => c) => new PostgresRepository(name, { connect: async () => wrap(await server.connect()), user: 'me' });
-  const STATEMENTS = ['begin', 'select id, format', 'with p as', `update ${SCHEMA}.signals`, `update ${SCHEMA}.projects`, 'commit'];
+  const STATEMENTS = ['begin', 'select p.id, p.format', 'with p as', `update ${SCHEMA}.signals`, `update ${SCHEMA}.projects`, 'commit'];
 
   it.each(STATEMENTS.flatMap((s) => [[s, 0], [s, 1]] as [string, number][]))('SQL by hand before "%s", in row %i, is not lost, and neither is the save', async (before, row) => {
     const name = `h ${before} ${row}`;
@@ -431,6 +450,24 @@ describe.skipIf(!hasReal)('two connections at one moment, on a real server', () 
     // The next change is given it, whether it came before or after.
     const next = await r.change((s) => s.project, { base: revision, known: base });
     expect(next.stored.project.signals[row].description).toBe(now[row].description);
+  });
+
+  it('a save that waits while another one brings the project to format 7 goes on', async () => {
+    const revision = await open('raised').save(base, EMPTY);
+    const holder = await server.connect();
+    const r = open('raised');
+    await r.load();
+    await holder.query('begin');
+    await holder.query(`select 1 from ${SCHEMA}.projects where name = 'raised' for update`);
+    const mine = r.change(({ project }) => said(project, 0, 'mine'), { base: revision, known: base });
+    await new Promise((d) => { setTimeout(d, 300); });
+    await holder.query(`insert into ${SCHEMA}.project_parts (project_id, name, kind, value) select id, x.name, 'value', x.value::json from ${SCHEMA}.projects, (values ('needs', '["release-policy"]'), ('releasePolicy', $2::text)) as x (name, value) where projects.name = $1`, ['raised', JSON.stringify(presetPolicy('integration', 1))]);
+    await holder.query(`update ${SCHEMA}.projects set format = 7 where name = 'raised'`);
+    await holder.query('commit');
+    holder.close();
+    await mine;
+    const now = (await open('raised').load())!.project;
+    expect([now.signals[0].description, now.releasePolicy]).toEqual(['mine', presetPolicy('integration', 1)]);
   });
 
   it('a transaction that began first and ends last is seen, though the number of its rows is lower', async () => {

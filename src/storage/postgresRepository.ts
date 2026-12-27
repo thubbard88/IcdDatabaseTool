@@ -219,6 +219,8 @@ async function headOf(c: Connection, name: string, lock = ''): Promise<Head | un
   }
   // Before the rest: records in a newer form may make no sense here.
   checkFormat(format, 'The format of the project', FORMAT_NEEDS);
+  // The row is as it is now, but where this one waited for it, another table was read as it stood before. Asked again, with the lock.
+  if (locked && project.needs === null && format >= FORMAT_NEEDS) project.needs = (await c.query(HEAD, [name])).rows[0].needs as string | null;
   readNeeds(project.needs === null ? undefined : JSON.parse(project.needs), format, NEEDS_AT);
   // It was made, or mended, between the two questions.
   if (lock && !locked && !(standing && !standing.mayEdit)) return headOf(c, name, lock);
