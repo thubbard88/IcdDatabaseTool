@@ -35,7 +35,7 @@ export function Done() {
   useEffect(() => { if (wanted && !nowhere && !results && !writing) write(); }, [b, wanted, nowhere, results, writing]);
   const lacking = useMemo(() => (writing ? [] : notWritten(b, draft, (key) => { const r = results?.[key]; return !!r && 'sum' in r; })), [b, draft, results, writing]);
 
-  const outcome = results && !writing ? outcomeOf(files, off, results) : undefined;
+  const outcome = results && !writing ? outcomeOf(files, off, results, lacking.length > 0) : undefined;
   const elsewhere = async () => {
     const next = await chooseExportFolder();
     if (!next) return;

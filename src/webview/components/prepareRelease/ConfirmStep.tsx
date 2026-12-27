@@ -70,7 +70,7 @@ export function ConfirmStep({ base, recorded = base, draft, edit, review, files,
         </Panel>
 
         <Panel title="Files" note={`${wanted.length} of ${files.length} selected`}>
-          {required.length > 0 && <p style={{ fontSize: 13, marginBottom: 12 }}>The release policy asks that the release can give some of these files, and they are ticked. The release does not wait for them to be written: untick what you do not need now. You can write it {LATER}.</p>}
+          {required.length > 0 && <p style={{ fontSize: 13, marginBottom: 12 }}>The release policy asks that the release can give some of these files, and they are ticked. The release does not wait for them to be written: untick what you do not need now. The package counts as complete only with all of them. You can write them {LATER}.</p>}
           <div style={{ marginBottom: 12 }}><div className="as-hint" style={{ marginBottom: 6 }}>Values in the headers</div><ChipGroup label="Values in the headers" options={[{ value: 'values' as const, label: 'Engineering values' }, { value: 'raw' as const, label: 'Raw counts' }]} value={draft.mode} onChange={(mode) => edit((d) => ({ ...d, mode }))} /></div>
           <div className="row" style={{ marginBottom: 12, gap: '12px 28px', alignItems: 'flex-end' }}>
             <label className="as-check"><input type="checkbox" checked={!!options.codecs} onChange={(e) => { const on = e.target.checked; edit(({ noCodecs: _, ...d }) => ({ ...d, codecs: on && !anyCodec ? DEFAULT_CODEC : undefined, ...(on || !anyCodec ? {} : { noCodecs: true }) })); }} /><span>Wire codecs in C, for CAN, CAN FD and ARINC 429{anyCodec && asks}</span></label>
@@ -117,7 +117,7 @@ export function ConfirmStep({ base, recorded = base, draft, edit, review, files,
           <ol className="as-list">
             <li>Revision {b.revision} is frozen as {b.label}.</li>
             <li>{governed ? AT_ONCE : `The project is saved${others ? ', together with the unsaved edits listed in step 1' : ''}. From then on the release cannot be taken back.`}</li>
-            <li>{wanted.length && !preview && !folder ? 'You are asked for a folder for the files. Without one, no file is written.' : wanted.length ? 'The files are made from the stored baseline, one after the other. If one fails, you can try it again from the same baseline.' : 'No files are made.'}</li>
+            <li>{wanted.length && !preview && !folder ? 'After that you can choose a folder for the files. Without one, no file is written.' : wanted.length ? 'The files are made from the stored baseline, one after the other. If one fails, you can try it again from the same baseline.' : 'No files are made.'}</li>
           </ol>
         </Panel>
       </div>

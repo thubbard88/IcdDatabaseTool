@@ -223,14 +223,14 @@ export async function writeRelease(
 
 export interface Outcome { tone: 'ok' | 'warn' | 'error'; text: string; /** Something failed, so it can be tried again. */ failed: number }
 
-/** What may be said about the package as a whole. It is complete only when everything asked for is in the folder. */
-export function outcomeOf(files: ReleaseFile[], off: string[], results: Results): Outcome {
+/** What may be said about the package as a whole. It is complete only when everything asked for is in the folder, `lacking` of the release policy too. */
+export function outcomeOf(files: ReleaseFile[], off: string[], results: Results, lacking = false): Outcome {
   const wanted = [...files.filter((f) => !off.includes(f.key)).map((f) => f.key), MANIFEST];
   const count = (state: FileResult['state']) => wanted.filter((k) => results[k]?.state === state).length;
   const [written, handed, skipped, failed] = (['written', 'handed', 'skipped', 'failed'] as const).map(count);
   const tally = [written && `${written} written`, handed && `${handed} handed to the browser`, skipped && `${skipped} skipped`, failed && `${failed} failed`].filter(Boolean).join(', ');
   if (failed) return { tone: 'error', text: `The package is not complete: ${tally}.`, failed };
-  if (skipped || written + handed < wanted.length) return { tone: 'warn', text: `The package is not complete: ${tally}.`, failed };
+  if (lacking || skipped || written + handed < wanted.length) return { tone: 'warn', text: `The package is not complete: ${tally}.`, failed };
   if (handed) return { tone: 'warn', text: `${plural(handed, 'file')} handed to the browser as downloads. Whether each was stored cannot be seen from here.`, failed };
   return { tone: 'ok', text: `The package is complete: ${plural(written, 'file')} written.`, failed };
 }

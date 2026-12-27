@@ -196,7 +196,8 @@ describe('a release, step by step', () => {
     press('Choose a folder');
     await screen.findByText(/^\/out/);
     press('Release baseline 2.4 and save');
-    await screen.findByText(/The package is complete/);
+    // As `icd-workbench release verify` says of such a package.
+    await screen.findByText(/The package is not complete: \d+ written\./);
     expect(page()).toContain('Not written, although the release policy asks for it: Pin lists. You can write it any time later');
   });
 
