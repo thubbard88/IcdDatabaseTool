@@ -16,8 +16,12 @@ export interface DeviceMessage {
   mapped: number;
 }
 
-export function deviceMessages(p: Project, device: string): DeviceMessage[] {
-  const out: DeviceMessage[] = [];
+export const deviceMessages = (p: Project, device: string): DeviceMessage[] =>
+  handledBy(p, device).map((x) => ({ ...x, buses: carrierBuses(p, x.message.id, device), mapped: x.signals.filter((s) => s.mapping).length }));
+
+/** The same without the buses and the count, for who has no use for them. */
+export function handledBy(p: Project, device: string): Pick<DeviceMessage, 'message' | 'role' | 'signals'>[] {
+  const out: Pick<DeviceMessage, 'message' | 'role' | 'signals'>[] = [];
   for (const message of messagesAt(p, device)) {
     const role = roleOf(p, message.id, device);
     if (role === '') continue;
@@ -25,7 +29,7 @@ export function deviceMessages(p: Project, device: string): DeviceMessage[] {
       const signal = signalById(p, id);
       return signal ? [{ signal, mapping: mappingFor(p, device, id, message.id) }] : [];
     });
-    out.push({ message, role, buses: carrierBuses(p, message.id, device), signals, mapped: signals.filter((s) => s.mapping).length });
+    out.push({ message, role, signals });
   }
   return out;
 }
@@ -62,10 +66,11 @@ export function pathCover(p: Project, device: string): PathCover[] {
 }
 
 /** How many of the LRU's paths have a variable. */
-export function coverage(p: Project, device: string): { mapped: number; total: number } {
-  const all = pathCover(p, device);
+export const coverage = (p: Project, device: string): { mapped: number; total: number } => counted(pathCover(p, device));
+/** The same of the lines, for who has them already. */
+export function counted(all: PathCover[]): { mapped: number; total: number } {
   return { mapped: all.filter((x) => x.mapping).length, total: all.length };
 }
 
 /** Whether there are more paths than signals to count, so that what is counted are paths. */
-export const countsPaths = (p: Project, device: string): boolean => coverage(p, device).total > pairs(p, device).length;
+export const countsPaths = (p: Project, device: string, total = coverage(p, device).total): boolean => total > pairs(p, device).length;

@@ -1,7 +1,7 @@
 import type { Project } from './model/types';
 import type { Place, ScreenId } from './places';
 import { frameSignals, layoutSignals } from './frames';
-import { busOf, deviceOf } from './lookup';
+import { busOf, deviceOf, realizationById } from './lookup';
 import { recordsOf } from './sharedRecords';
 import { busByName, deviceById, messageById, roleOf, signalById } from './routing';
 
@@ -43,7 +43,7 @@ export function missingParts(p: Project, { screen, param, target: t = {} }: Plac
   const kinds = PARAM[screen];
   if (param && kinds && !kinds.some((k) => exists(p, k, param))) gone(kinds.length === 1 ? kinds[0] : 'item', param, true);
 
-  const realization = p.realizations.find((r) => r.id === t.realization);
+  const realization = t.realization === undefined ? undefined : realizationById(p, t.realization);
   if (t.realization && !realization) gone('realization', t.realization);
   const about = kinds?.[0] === 'message' && param ? messageById(p, param) : undefined;
   if (realization && about && realization.messageId !== about.id) moved('realization', realization.id, `${realization.id} no longer belongs to ${about.name}.`);

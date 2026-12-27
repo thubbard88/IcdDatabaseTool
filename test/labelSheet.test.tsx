@@ -8,6 +8,8 @@ import { emptyProject } from '../src/core/model/empty';
 import { FILES } from '../src/webview/lib/files';
 import { saveType } from '../src/core/interfaces';
 import { navigate } from '../src/webview/lib/router';
+import { editRecords } from '../src/core/editRecords';
+import { releaseTogether } from '../src/core/instances/interfaceEdit';
 import { propose } from '../src/core/sheets/mapping';
 import { labelSheetsOf } from '../src/webview/lib/sheets/labelSheet';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
@@ -73,6 +75,24 @@ describe('the label sheet of a supplier', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new subsystem' }), { target: { value: 'Navigation' } });
     press('Apply 5 signals');
     expect(store.project.signals.map((s) => [s.rateHz, s.accuracy])).toEqual(Array(5).fill([undefined, undefined]));
+  });
+
+  it('is compared with a released description, which stays as it is (issue 407)', async () => {
+    // The unit that sends these labels, with its description released.
+    const p = await puffin();
+    const released = editRecords(p, (d) => { const next = structuredClone(d); const x = next.interfaces.find((y) => /AH-3/.test(y.revisions[0].name))!; const r = x.revisions.at(-1)!; return releaseTogether(next, r.id, 'A. Reviewer', '2026-01-10'); }).project;
+    await open(released);
+    const ports = screen.getByRole('combobox', { name: 'Port that sends these labels' }) as HTMLSelectElement;
+    const mine = [...ports.options].find((o) => /AH-3/.test(o.textContent!))!;
+    expect(mine.textContent).toContain('(released)');
+    fireEvent.change(ports, { target: { value: mine.value } });
+    expect(screen.queryByRole('button', { name: 'Open in Paste rows' })).toBeNull();
+    press('Compare with the description');
+    const review = await screen.findByRole('region', { name: 'Compare with a supplier workbook' });
+    expect(within(review).getByText('borealis-ah3-labels.csv')).toBeTruthy();
+    expect(within(review).getByRole('table', { name: 'The sheet and the project' })).toBeTruthy();
+    expect(within(review).getByText('Choose what the sheet lists')).toBeTruthy();
+    expect(store.project.records).toBe(released.records);
   });
 
   it('sends the person to the descriptions where no port can send words', async () => {

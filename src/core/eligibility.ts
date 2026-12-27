@@ -309,12 +309,14 @@ export function missingText(missing: Missing[]): string {
   return (['logical', 'physical'] as const).flatMap((layer) => {
     // Several things that one signal or frame has not got are told in one: "has no range or rate".
     const each = new Map<string, string[]>();
-    for (const x of missing.filter((m) => m.layer === layer)) each.set(x.about, [...(each.get(x.about) ?? []), x.lacks]);
+    const put = (to: Map<string, string[]>, key: string, x: string) => { const own = to.get(key); if (own) own.push(x); else to.set(key, [x]); };
+    for (const x of missing) if (x.layer === layer) put(each, x.about, x.lacks);
+    if (!each.size) return [];
     const groups = new Map<string, string[]>();
     for (const [about, all] of each) {
       const nouns = all.flatMap((x) => (x.startsWith('has no ') ? [x.slice(7)] : []));
       const said = about && nouns.length > 1 ? [`has no ${nouns.slice(0, -1).join(', ')} or ${nouns.at(-1)}`, ...all.filter((x) => !x.startsWith('has no '))] : all;
-      for (const lacks of said) groups.set(lacks, [...(groups.get(lacks) ?? []), about]);
+      for (const lacks of said) put(groups, lacks, about);
     }
     const said = [...groups].map(([lacks, about]) => {
       const names = [...new Set(about.filter(Boolean))];
@@ -362,8 +364,13 @@ function onPath(p: Project, m: Message, r: Realization): DefinitionState {
   return s;
 }
 
+/** The words for a state, which many receivers of one message share. */
+const worded = new WeakMap<DefinitionState, string>();
 function incomplete(s: DefinitionState): Reason[] {
-  return s.complete ? [] : [{ kind: 'incomplete', text: missingText(s.missing), at: s.missing[0].at, missing: s.missing }];
+  if (s.complete) return [];
+  let text = worded.get(s);
+  if (text === undefined) worded.set(s, (text = missingText(s.missing)));
+  return [{ kind: 'incomplete', text, at: s.missing[0].at, missing: s.missing }];
 }
 
 function revisionReason(p: Project, m: Message, d: Device, path?: string): Reason[] {
@@ -443,10 +450,10 @@ export function availability(p: Project, receiver: string, messageId: string, pa
   const paths = all.filter((r) => sent.includes(r));
   const revision = revisionReason(p, m, d, path);
   if (paths.length) {
-    const states = paths.map((r) => ({ r, ...onPath(p, m, r) }));
-    const good = states.filter((s) => s.complete);
+    const states = paths.map((r) => onPath(p, m, r));
+    const good = paths.filter((_, i) => states[i].complete);
     const reasons = [...revision, ...(good.length ? [] : incomplete(nearest(states)))];
-    return { available: !reasons.length, reasons, paths: reasons.length ? [] : good.map((s) => s.r.id) };
+    return { available: !reasons.length, reasons, paths: reasons.length ? [] : good.map((r) => r.id) };
   }
   // No path: the definition is judged where it is sent, and without that by its description.
   const packings = sent.length ? sent.map((r) => onPath(p, m, r)) : path === undefined ? packingsOf(p, m).map((x) => definitionState(p, m, x)) : [];

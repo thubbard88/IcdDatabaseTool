@@ -1,5 +1,5 @@
 import type { Discrete, Message, Project, Signal, SoftwareMapping } from '../model/types';
-import { deviceMessages } from '../coverage';
+import { handledBy } from '../coverage';
 import { list, publishersOf } from '../routing';
 import { isApart } from '../signalCatalogue';
 import { mappingFor, otherSources, subscriptionOf } from '../sources';
@@ -97,7 +97,7 @@ export function pathRows(p: Project, device: string): PathRow[] {
 
 export function valueRows(p: Project, device: string): ValueRow[] {
   const rows = new Map<string, ValueRow>();
-  for (const { message, role, signals } of deviceMessages(p, device)) {
+  for (const { message, role, signals } of handledBy(p, device)) {
     const sends = role === 'P';
     for (const { signal, mapping } of signals) {
       const key = JSON.stringify(sends ? [device, signal.id] : [device, signal.id, subscriptionOf(p, message.id, device) ?? message.id]);
