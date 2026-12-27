@@ -275,7 +275,7 @@ The file holds no time of the export and no name of who made it. Two exports of 
 | `events` | What the server recorded, in the order of its numbers: the account, the time of the server in UTC, the action, the IDs, checksums before and after where there are any, the reason, and the sums. For a commit the reason is its message. For an accepted warning `before` and `after` are checksums of what was said. `record` is the stored text of the event, with every field |
 | `refused` | Attempts that the server refused, by their own numbers. They are in no sum, and one can be missing: see [the design](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/governed-projects.md#25-the-records) |
 
-The JSON file is one object: `format` (`icd-workbench-audit`), `formatVersion` (1), `project`, `range`, `last` (number and sum of the last event in the file), the three parts with one entry on each line, and `control`. The CSV file has one row for each entry and a last row with the control number. `formatVersion` goes up when a field is removed, renamed or changes its meaning.
+The JSON file is one object: `format` (`icd-workbench-audit`), `formatVersion` (1), `project`, `range`, `last` (number and sum of the last event in the file), the three parts with one entry on each line, and `control`. The CSV file has one row for each entry and a last row with the control number. `formatVersion` goes up with every change of the fields, also with a new one, as the check compares to the letter. A JSON file of a newer version is refused with exit code 30.
 
 #### What the check shows, and what not
 
@@ -283,24 +283,24 @@ The **control number** is a checksum (SHA-256) over the file. `govern history` p
 
 | `govern verify` | Shows |
 |---|---|
-| The file alone | That it fits its control number, and in JSON that each event fits its sum and follows the one before. **Whoever changes a file can work all of these out again** |
+| The file alone | That it fits its control number, that nothing is there twice or out of its place, and in JSON that each event fits its sum. The message of a commit is in no sum of an event. **Whoever changes a file can work all of these out again** |
 | With `--control` | That the file is the one the number was printed for, when the number was kept out of reach of whoever could change the file |
-| With `--database` | Entries that are in only one of the two, entries that differ, how many entries the database holds that are newer, and what the server itself finds changed in its records. Newer entries are no fault |
+| With `--database` | Entries that are in only one of the two, entries that differ, how many entries the database holds that are newer, and what the server itself finds changed in its records. Newer entries are no fault. **A file whose end was cut off looks like an older one**, so give `--control` as well |
 
 A governed project is protected against changes by users. **The administrator of the database is trusted.** They can change the records and work out all sums again, and then the database agrees with itself. Only a file or a control number that was kept where they cannot change it shows that: the check then finds entries that are different or missing. A file says nothing about what happened before it was made, so export regularly.
 
 With `--fail-on`: `changed` (the control number), `altered` (sums that do not fit, in the file or the database), `missing` and `different`. All of them by default.
 
-With `--json`, `govern history` gives `project`, `format`, `range`, `control`, `last`, `entries` and `files`. `govern verify` gives `project`, `range`, `control`, `last`, `unchanged`, `database` (null without `--database`) and `findings`.
+With `--json`, `govern history` gives `project`, `format`, `range`, `control`, `last`, `entries`, `files` and `findings`: events in the database that do not fit their sums. They do not change the exit code of the export. `govern verify` gives `project`, `range`, `control`, `last`, `unchanged`, `database` (null without `--database`) and `findings`.
 
 ## Exit codes
 
 | Code | `outcome` | Meaning |
 |---|---|---|
 | 0 | `ok` | Nothing that `--fail-on` names was found |
-| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone |
+| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone, an exported audit history was changed or does not agree with the database |
 | 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged |
-| 30 | `invalid` | The project, baseline or release cannot be read or used |
+| 30 | `invalid` | The project, baseline, release, database or exported audit history cannot be read or used |
 | 2 | `usage` | The command is not written correctly, or names a baseline, bus or configuration that is not there |
 | 1 | `fault` | The tool itself failed, or could not write a file. Node ends with 1 too when it cannot run the tool |
 

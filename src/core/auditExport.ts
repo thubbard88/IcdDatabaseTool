@@ -7,7 +7,7 @@ import { sha256 } from './sha256';
  */
 
 export const AUDIT_FORMAT = 'icd-workbench-audit';
-/** Goes up when a field is removed, renamed or changes its meaning. A new field does not change it. */
+/** Goes up with every change of what is written, also with a new field: a file is held against what this version would write, to the letter. */
 export const AUDIT_VERSION = 1;
 
 /** Events by their number, both ends included. Null for an end that was not given. */
@@ -15,7 +15,8 @@ export interface Range { from: number | null; to: number | null }
 
 /** What the database holds, see storage/governedHistory.ts. */
 export interface History {
-  events: { number: number; data: string; previous: string; sum: string }[];
+  /** `beforeSeal`: of an accepted warning that was changed or taken back, the seal of the record as it was then. */
+  events: { number: number; data: string; previous: string; sum: string; beforeSeal?: string | null }[];
   records: { t: string; record: string; copy: number; name: string | null; time: string | null; revision: string | null; checksum: string | null; reason: string | null; role: string | null; label: string | null; id: string | null; seal: string }[];
   refused: { number: number; time: string; account: string; accountId: number; signedIn: string | null; action: string; reason: string }[];
 }
@@ -61,15 +62,17 @@ function earlierEntries(h: History): Entry[] {
   const first = h.events[0] && JSON.parse(h.events[0].data) as Data;
   if (first?.action !== 'governed') return [];
   // An accepted warning that was changed or taken back since stands in the event that did it.
-  const before = new Map<string, Data>();
+  const before = new Map<string, { was: Data; seal: string | null | undefined }>();
   for (const e of h.events) {
     const d = JSON.parse(e.data) as Data;
-    if (d.action === 'decide' && d.before && !before.has(d.about)) before.set(d.about, d.before as Data);
+    if (d.action === 'decide' && d.before && !before.has(d.about)) before.set(d.about, { was: d.before as Data, seal: e.beforeSeal });
   }
   const held = new Map(h.records.map((r) => [JSON.stringify([r.t, r.record, r.copy]), r]));
   return (first.earlier as { in: string; record: string; copy: number; seal: string }[]).map((x, i): Entry => {
     const now = held.get(JSON.stringify([x.in, x.record, x.copy]));
-    const was = x.in === 'dispositions' ? before.get(x.record) : undefined;
+    const changed = x.in === 'dispositions' ? before.get(x.record) : undefined;
+    // Only when it was still the record that was sealed.
+    const was = changed?.seal === x.seal ? changed.was : undefined;
     const r = was ? { name: was.reviewer ?? null, time: was.date ?? null, revision: null, checksum: null, reason: was.reason ?? null, role: null, label: null, id: null } : now?.seal === x.seal ? now : undefined;
     const ids: Data = x.in === 'history' ? { id: r?.id ?? x.record, revision: r?.revision } : x.in === 'baselines' ? { label: r?.label ?? x.record, revision: r?.revision }
       : x.in === 'approval_records' ? { record: x.record, role: r?.role, revision: r?.revision } : { about: x.record };
@@ -138,7 +141,7 @@ export interface Exported {
 }
 
 export class NotAnExport extends Error {
-  constructor() { super('This is not an export of an audit history, or it is damaged so that it cannot be read.'); }
+  constructor(message = 'This is not an export of an audit history that this version can read, or it is damaged.') { super(message); }
 }
 
 const jsonEntries = (a: Pick<Audit, (typeof PARTS)[number]>) => new Map(PARTS.flatMap((k) => a[k].map((e) => [`${KINDS[k]} ${e.number}`, JSON.stringify(e)] as const)));
@@ -147,6 +150,29 @@ const csvEntries = (rows: string[][]) => new Map(rows.slice(1, -1).map((r) => [`
 
 /** The entries of what the database holds, in the form of the file, to compare with. */
 export const entriesOf = (a: Audit, form: Exported['form']): Map<string, string> => (form === 'json' ? jsonEntries(a) : csvEntries(csvRows(auditCsv(a)).rows));
+
+const FORM = 'The file is not written as an export is. Something in it is there twice, or does not belong there.';
+const isNumber = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
+const isSum = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+/** What is shown, or asked of the database, has to be what it says it is. */
+function sound(range: Range | null, last: Audit['last'], entries: { number: number }[]): void {
+  const ends = range ? [range.from, range.to].filter((n) => n !== null) : [];
+  if (!ends.every(isNumber) || (last && !(isNumber(last.number) && isSum(last.sum))) || !entries.every((e) => isNumber(e.number))) throw new NotAnExport();
+}
+
+/** The same for the rows of a CSV file, as far as they tell it: they do not hold the stored text that the sums are made of. */
+function withinCsv(rows: string[][], range: Range | null): string[] {
+  const found: string[] = [];
+  const kinds = PARTS.map((k) => KINDS[k]);
+  rows.forEach((r, i) => {
+    const before = rows[i - 1] as string[] | undefined;
+    const [kind, number] = [kinds.indexOf(r[0]), Number(r[1])];
+    const first = before?.[0] !== r[0];
+    if (before && (kinds.indexOf(before[0]) > kind || (!first && Number(before[1]) >= number))) found.push(`"${r[0]} ${r[1]}" is there twice, or out of its place.`);
+    else if (r[0] === KINDS.events && (first ? number !== (range?.from ?? 1) : number !== Number(before![1]) + 1 || r[11] !== before![12])) found.push(`Event ${number} does not follow the one before.`);
+  });
+  return found;
+}
 
 /** Whether the events in a file fit each other: their sums, their order, and that each line says what its stored text says. */
 function within(a: Audit): string[] {
@@ -176,8 +202,12 @@ export function readExport(text: string): Exported {
     if (text.startsWith('{')) {
       const at = text.lastIndexOf(`\n${CONTROL}`) + 1;
       const a = JSON.parse(text) as Audit & { format: string; formatVersion: number; control: string };
+      if (a.format === AUDIT_FORMAT && a.formatVersion > AUDIT_VERSION) throw new NotAnExport('This export was written by a newer version of ICD Workbench. Update the command line tool to check it.');
       if (a.format !== AUDIT_FORMAT || a.formatVersion !== AUDIT_VERSION || typeof a.project !== 'string') throw new NotAnExport();
-      return { form: 'json', project: a.project, range: a.range, last: a.last, control: a.control, unchanged: text.slice(at) === `${CONTROL}"${sha256(text.slice(0, at))}"\n}\n`, entries: jsonEntries(a), altered: within(a) };
+      sound(a.range, a.last, PARTS.flatMap((k) => a[k]));
+      // Read and written again it is the same, unless a name is there twice, of which only the last is read, or something was added.
+      const same = auditJson({ ...a, range: a.range && { from: a.range.from, to: a.range.to }, last: a.last && { number: a.last.number, sum: a.last.sum } }).startsWith(text.slice(0, at));
+      return { form: 'json', project: a.project, range: a.range, last: a.last, control: a.control, unchanged: text.slice(at) === `${CONTROL}"${sha256(text.slice(0, at))}"\n}\n`, entries: jsonEntries(a), altered: [...(same ? [] : [FORM]), ...within(a)] };
     }
     const { rows, open } = csvRows(text);
     const control = rows.at(-1) ?? [];
@@ -187,12 +217,16 @@ export function readExport(text: string): Exported {
     const at = text.lastIndexOf('\ncontrol,') + 1;
     const range = from || to ? { from: from ? Number(from) : null, to: to ? Number(to) : null } : null;
     const end = rows.filter((r) => r[0] === KINDS.events).at(-1);
+    const last = end ? { number: Number(end[1]), sum: end[12] } : null;
+    const held = rows.slice(1, -1);
+    if (!held.every((r) => Object.values(KINDS).includes(r[0]) && /^[1-9]\d*$/.test(r[1]))) throw new NotAnExport();
+    sound(range, last, held.map((r) => ({ number: Number(r[1]) })));
     return {
-      form: 'csv', project, range, last: end ? { number: Number(end[1]), sum: end[12] } : null, control: sum,
-      unchanged: text.slice(at) === toCsv([['control', sha256(text.slice(0, at) + about), project, from && Number(from), to && Number(to)]]), entries: csvEntries(rows), altered: [],
+      form: 'csv', project, range, last, control: sum,
+      unchanged: text.slice(at) === toCsv([['control', sha256(text.slice(0, at) + about), project, from && Number(from), to && Number(to)]]), entries: csvEntries(rows), altered: [...(toCsv(rows) === text ? [] : [FORM]), ...withinCsv(held, range)],
     };
-  } catch {
-    throw new NotAnExport();
+  } catch (e) {
+    throw e instanceof NotAnExport ? e : new NotAnExport();
   }
 }
 

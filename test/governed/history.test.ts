@@ -154,6 +154,8 @@ describe('the export of the audit history', () => {
     const r = await cli('govern', 'history', p.name, '--database', url('eve').replace('@', ':topsecret@'), '--out', at('no.json'));
     expect(r.code).toBe(2);
     expect(JSON.stringify(r)).not.toContain('topsecret');
+    const odd = await cli('govern', 'history', p.name, '--database', 'postgresql://%zz@db.example.org/icd', '--out', at('no.json'));
+    expect([odd.code, odd.error]).toEqual([2, expect.stringContaining('Name the database as')]);
     vi.unstubAllEnvs();
     delete process.env.ICD_WORKBENCH_PASSWORD;
     expect((await out('eve', 'no.json')).error).toContain('ICD_WORKBENCH_PASSWORD');
@@ -191,6 +193,61 @@ describe('checking an export', () => {
     expect(r.database.missingFromFile).toEqual(['event 9']);
   });
 
+  /** The control number of a CSV file is over its rows and what its last row names. */
+  const forgedCsv = (change: (rows: string[]) => string[]) => {
+    const raw = read('a.csv');
+    const at0 = raw.lastIndexOf('\ncontrol,') + 1;
+    const body = change(raw.slice(0, at0).split(/(?<=\r\n)/)).join('');
+    const about = `${raw.slice(at0).split(',').slice(2).join(',')}`;
+    writeFileSync(at('forged.csv'), `${body}control,${sha256(body + about)},${about}`);
+    return 'forged.csv';
+  };
+
+  it('finds an entry that is there twice, moved or left out in a CSV file whose control number was worked out again', async () => {
+    signIn();
+    expect(await against(forgedCsv((rows) => rows))).toMatchObject({ code: 0, unchanged: true });
+    const nine = (l: string) => l.startsWith('event,9,');
+    // The true row comes last, so that it is the one that stands for event 9.
+    const twice = await against(forgedCsv((rows) => rows.flatMap((l) => (nine(l) ? [l.replace('approve', 'revoke'), l] : [l]))));
+    expect([twice.code, twice.unchanged, twice.findings]).toEqual([20, true, ['"event 9" is there twice, or out of its place.']]);
+    const moved = await against(forgedCsv((rows) => [...rows.filter((l) => !nine(l)), ...rows.filter(nine)]));
+    expect([moved.code, moved.findings.join()]).toEqual([20, expect.stringContaining('out of its place')]);
+    expect((await look(forgedCsv((rows) => rows.filter((l) => !nine(l))))).findings).toEqual(['Event 10 does not follow the one before.']);
+  });
+
+  it('finds a second value under one name, and what does not belong in the file', async () => {
+    signIn();
+    for (const change of [
+      (body: string) => body.replace('"reason":"no longer accepted"', '"reason":"never accepted","reason":"no longer accepted"'),
+      (body: string) => `${body}"note": "all of it was checked",\n`,
+      (body: string) => body.replace('"range": null', '"range": null,\n"approved": true'),
+    ]) {
+      const r = await against(forged('a.json', change));
+      expect([r.code, r.unchanged, r.findings]).toEqual([20, true, [expect.stringContaining('there twice, or does not belong there')]]);
+    }
+  });
+
+  it('refuses a file of a newer version and one that is no text, and says which project and events a file is about', async () => {
+    const newer = await look(forged('a.json', (body) => body.replace('"formatVersion": 1', '"formatVersion": 2')));
+    expect([newer.code, newer.error]).toEqual([30, expect.stringContaining('newer version')]);
+    writeFileSync(at('bytes.json'), Buffer.concat([Buffer.from(read('a.json')), Buffer.from([0xff])]));
+    expect((await look('bytes.json')).code).toBe(30);
+    // Asked of the database it would be an error of the server.
+    expect((await look(forged('a.json', (body) => body.replace(/"last": \{"number":\d+/, '"last": {"number":1.5')))).code).toBe(30);
+    const said = (await run(['govern', 'verify', at('range.json')])).stdout;
+    expect(said).toContain(`Project ${JSON.stringify(p.name)}, only events from 8 to 9`);
+  });
+
+  it('says that a file whose end was cut off looks like an older one, and finds it with the number that was kept', async () => {
+    signIn();
+    const whole = JSON.parse(read('a.json'));
+    const cut = forged('a.json', (body) => body.split('\n').filter((l) => !l.startsWith('{"number":11,')).join('\n')
+      .replace(/(\{"number":10,.*\}),\n/, '$1\n').replace(/"last": .*/, `"last": ${JSON.stringify({ number: 10, sum: whole.events[9].sum })},`));
+    expect(await against(cut)).toMatchObject({ code: 0, findings: [], database: { newer: 1 } });
+    expect((await run(['govern', 'verify', at(cut), '--database', url('eve')])).stdout).toContain('looks like an older one');
+    expect((await against(cut, '--control', whole.control)).code).toBe(20);
+  });
+
   it('counts what is newer, and that is no fault', async () => {
     signIn();
     await s.commit(p.id, 'bob', 'second');
@@ -212,5 +269,18 @@ describe('checking an export', () => {
     const t = await against('a.json');
     expect(t.database.different).toContain('event 11');
     expect(t.findings).toContain('In the database: Event 11 was changed.');
+    // An export made now says so too.
+    expect(await out('eve', 'late.json')).toMatchObject({ code: 0, findings: ['Event 11 was changed.'] });
+    // What the event says the warning was is not what was sealed.
+    await s.server.sql(`update icd_governed.events set data = replace(data::text, 'Somebody', 'Nobody')::json where project_id = $1 and number = 11`, [p.id]);
+    await out('eve', 'later.json');
+    expect(JSON.parse(read('later.json')).earlier.find((e: any) => e.action === 'accepted warning')).toMatchObject({ asSealed: false, recordedName: null });
+  });
+
+  it('leaves a project alone that newer rules govern', async () => {
+    signIn();
+    await s.server.sql('update icd_governed.meta set format = 99');
+    const r = await out('eve', 'newer.json');
+    expect([r.code, r.error, existsSync(at('newer.json'))]).toEqual([30, expect.stringContaining('newer version'), false]);
   });
 });
