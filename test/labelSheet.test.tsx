@@ -55,7 +55,7 @@ describe('the label sheet of a supplier', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new message' }), { target: { value: 'AH4_ATTITUDE' } });
     const subsystem = screen.getByRole('combobox', { name: 'Subsystem' }) as HTMLSelectElement;
     fireEvent.change(subsystem, { target: { value: [...subsystem.options].find((o) => o.textContent === 'Navigation')!.value } });
-    press('Save 5 signals');
+    press('Apply 5 signals');
     const d = designOfStored(kept(store.project));
     const made = d.definitions.flatMap((x) => x.revisions).find((r) => r.name === 'AH4_ATTITUDE')!;
     const said = made.encodings[0].frames.map((f) => { const x = f.layout!.fields.find((y) => y.signalId)!; const code = Array.isArray(x.code) ? x.code[0] : x.code!; return [f.address, f.rateHz, x.start + 1, x.len, code.scale]; });
@@ -71,7 +71,7 @@ describe('the label sheet of a supplier', () => {
     await screen.findByRole('table', { name: 'Words on A429-TX1' });
     fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new message' }), { target: { value: 'AH4' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new subsystem' }), { target: { value: 'Navigation' } });
-    press('Save 5 signals');
+    press('Apply 5 signals');
     expect(store.project.signals.map((s) => [s.rateHz, s.accuracy])).toEqual(Array(5).fill([undefined, undefined]));
   });
 
