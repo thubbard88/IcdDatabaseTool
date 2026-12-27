@@ -140,9 +140,29 @@ describe('a given policy', () => {
   });
 });
 
-it('has the files of a release that is already made', async () => {
-  const p = releasable();
-  const { project } = release(p, candidateOf(p), '2.4', 'someone', '2026-05-06T07:08:09Z');
-  const r = await check(folderOf(project));
-  expect(r.out.reasons.map((x: { key: string }) => x.key)).toContain('standing:same');
+describe('nothing changed since the last release', () => {
+  const releasedUnder = (policy?: ReleasePolicy): Project => {
+    const p: Project = { ...releasable(), approvals: [], ...(policy ? { releasePolicy: policy } : {}) };
+    const { project, error } = release(p, candidateOf(p), '2.4', 'someone', '2026-05-06T07:08:09Z');
+    expect(error).toBeUndefined();
+    return project;
+  };
+
+  it.each([['with a policy', presetPolicy('development', 1)], ['without one', undefined]])('is listed and does not fail the check, %s', async (_, policy) => {
+    const p = releasedUnder(policy);
+    const folder = folderOf(p);
+    const r = await check(folder);
+    expect([r.code, r.out.result, r.out.summary.blocks]).toEqual([EXIT.ok, 'passes', 0]);
+    expect(r.out.reasons.find((x: { key: string }) => x.key === 'standing:same')).toMatchObject({ effect: 'reported', text: 'Nothing to release: nothing has changed since 2.4.' });
+    const said = await run(['release', 'check', folder]);
+    expect(said.stdout).toContain('Nothing to release: nothing has changed since 2.4.');
+    expect(said.stdout).toContain('Result: ok (exit code 0).');
+    // The release itself goes on refusing it.
+    expect(release(p, candidateOf(p), '2.5', 'someone', '2026-05-06T07:08:09Z').error).toMatch(/nothing has changed since 2\.4/i);
+  });
+  it('leaves the other reasons to decide the exit code', async () => {
+    const r = await check(folderOf(releasedUnder()), '--policy', 'controlled');
+    expect(r.out.reasons.find((x: { key: string }) => x.key === 'standing:same').effect).toBe('reported');
+    expect([r.code, r.out.result]).toEqual([EXIT.failing, 'blocked']);
+  });
 });

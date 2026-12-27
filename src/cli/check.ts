@@ -6,13 +6,19 @@ import type { Opened } from './project';
 import { EXIT, Refusal, section, type Classes, type Result } from './result';
 
 /**
- * `release check`: whether the project can be released now. The judgement is that of core/releaseEvaluation.ts, and nothing
- * here adds to it or takes from it.
+ * `release check`: whether the project can be released now. The judgement is that of core/releaseEvaluation.ts, with one
+ * difference: that nothing changed since the last release is only listed. The check is made to be required of every pull
+ * request, also of one that does not touch the ICD. A release itself still refuses it.
  */
 
 export const CHECK_CLASSES: Classes = { failing: 'failing', unassessed: 'unassessed' };
 
 interface Given { from: string; policy: ReleasePolicy; number: number | null }
+
+const NOTHING_NEW = 'standing:same';
+const listedOnly = (r: Reason): Reason => (r.key !== NOTHING_NEW ? r : {
+  ...r, effect: 'reported', text: `Nothing to release: ${r.text.charAt(0).toLowerCase()}${r.text.slice(1).replace(/\.$/, '')}.`, mend: 'Nothing has to be done.',
+});
 
 /** What --policy names: a preset, or a file with a policy as `release-policy.json` holds one. */
 export async function givenPolicy(from: string): Promise<Given> {
@@ -38,8 +44,13 @@ export async function releaseCheck(o: Opened, asked: string | undefined): Promis
   // The one of the project has been read, so this cannot be the answer that it cannot be.
   const ruling = rulingOf(o.project, given?.policy) as Numbered | undefined;
   // A preset on its own is no record of anybody, so it has no number.
-  const e = evaluateRelease(o.project, o.project, ruling && (!own && given?.number === null ? { ...ruling, number: 0 } : ruling));
-  const of = (effect: Reason['effect']) => e.reasons.filter((r) => r.effect === effect);
+  const judged = evaluateRelease(o.project, o.project, ruling && (!own && given?.number === null ? { ...ruling, number: 0 } : ruling));
+  const listed = judged.reasons.map(listedOnly);
+  const of = (effect: Reason['effect']) => listed.filter((r) => r.effect === effect);
+  // In the order of the core, what blocks first.
+  const reasons = (['blocks', 'reported', 'optional', 'accepted'] as const).flatMap(of);
+  const e = { ...judged, result: of('blocks').length ? 'blocked' : 'passes', reasons };
+  const nothingNew = reasons.find((r) => r.key === NOTHING_NEW);
   const blocking = of('blocks');
   const sources = {
     project: own ? { number: own.policy.number, preset: own.policy.preset } : null,
@@ -50,6 +61,7 @@ export async function releaseCheck(o: Opened, asked: string | undefined): Promis
     ...(sources.project ? [`  of the project: ${sources.project.preset}, number ${sources.project.number}`] : []),
     ...(sources.given ? [`  from --policy ${sources.given.from}: ${sources.given.preset}${sources.given.number === null ? '' : `, number ${sources.given.number}`}`] : []),
     ...(e.base ? [`Compared with baseline ${e.base.label}.`] : e.policy ? ['Nothing to compare with: there is no release yet.'] : []),
+    ...(nothingNew ? [nothingNew.text] : []),
   ];
   return {
     data: { ...e, sources, summary: Object.fromEntries(HEADINGS.map(([effect]) => [effect, of(effect).length])) },

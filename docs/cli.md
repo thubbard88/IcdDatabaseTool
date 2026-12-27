@@ -108,6 +108,8 @@ icd-workbench release check <folder> [--policy <file or preset>]
 
 Judges the folder by its [release policy](design/release-policy.md), the file `release-policy.json`, and says what blocks a release now. The judgement is the one that the workbench makes: the content as last committed, and beside it the approvals, uncommitted changes and whether anything changed since the last release. Signal bindings and the history change no result. A project without a policy is blocked by what blocks a release without one: errors, uncommitted changes, an empty design, a missing approval where the project blocks on it, and nothing changed.
 
+That nothing changed since the last release does not fail this check, so that it can be required of pull requests that do not touch the ICD: it is listed as `Nothing to release`, and the release itself still refuses it.
+
 Each reason has a key, and one of four effects:
 
 | Effect | What it means |
@@ -588,7 +590,7 @@ jobs:
 
 A pull request that weakens `release-policy.json`, or removes it, is still held to the one of the base branch. The file has to be on the base branch already, else the job ends with exit code 30. Give `release-policy.json`, `project.json`, which names the approvals, and `.github/` owners of their own.
 
-The job passes only when the branch could be released as it is. So everything has to be committed in the workbench, the approvals that the policy asks for have to be recorded, and something has to have changed since the last release. A pull request that changes nothing in the ICD right after a release fails for that last reason. Require the job only where a release is meant, such as on a release branch.
+The job passes only when nothing blocks a release of the branch. So everything has to be committed in the workbench, and the approvals that the policy asks for have to be recorded.
 
 ## TeamCity
 
