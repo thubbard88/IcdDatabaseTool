@@ -18,7 +18,7 @@
 .hw-row { border-top: 1px solid var(--line); padding-top: 10px; }
 .hw-choice { display: flex; align-items: flex-start; gap: 8px; min-height: 28px; font-size: 13px; overflow-wrap: anywhere; }
 .hw-choice input { flex: none; margin-top: 3px; }
-.hw-lru { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; }
+.hw-lru { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: 13px; }
 .hw-lru > strong { flex: 0 1 180px; overflow-wrap: anywhere; font-weight: 600; }
 .hw-lru input[type='text'] { flex: 1 1 200px; min-width: 0; }
 .hw-form .as-bar { background: var(--panel); }
