@@ -1,4 +1,4 @@
-import type { Device, Project } from './model/types';
+import type { Device, LossKind, Project, SourceNeed } from './model/types';
 import { pairsBetween } from './connections';
 import { frameSignals } from './frames';
 import { busByName, deviceOf, devicesWith, messagesWith, roleOf, signalById } from './lookup';
@@ -14,7 +14,6 @@ import { withBusTypes } from './protocols';
  * loss takes out the ways that need it. So only what a loss touches is looked at, and a loss never adds a way.
  */
 
-export type LossKind = 'lru' | 'bus' | 'connection';
 export const LOSS_KINDS: readonly LossKind[] = ['lru', 'bus', 'connection'];
 
 /** What is lost. A connection is one port of one LRU, with its wire to the bus. LRUs and buses go by name, as everywhere in the core. */
@@ -22,22 +21,8 @@ export type Loss =
   | { kind: 'lru' | 'bus'; id: string }
   | { kind: 'connection'; device: string; /** Port.id, or its name while it has none. */ port: string; name: string; bus: string };
 
-/** What one receiver needs of one signal. */
-export interface SourceNeed {
-  signalId: string;
-  /** An LRU, by permanent ID or by name. */
-  receiver: string;
-  /** Independent sources while nothing is lost. */
-  nominal: number;
-  /** Independent sources that have to be left after any one of the losses. From 1 up to `nominal`. */
-  minimum: number;
-  /** While nothing is lost, `nominal` sources each arrive by a bus that none of the others needs. */
-  separateBuses?: boolean;
-  /** Which losses are looked at. Without it all of them. An empty list: only the nominal delivery. */
-  losses?: LossKind[];
-  /** LRUs that receive the signal and send it, and of which somebody states that they make the value themselves. */
-  own?: { device: string; reason: string }[];
-}
+/** What is asked: a need of the design, or one that is not entered yet. An LRU in it can also go by its name. */
+export type AskedNeed = Omit<SourceNeed, 'id'> & { id?: string };
 
 /** `unknown`: the project does not show whether there are enough. It is no pass. */
 export type SourceState = 'met' | 'not met' | 'unknown';
@@ -70,7 +55,7 @@ export type Unknown =
 
 export type NeedProblem = 'signal' | 'receiver' | 'counts' | 'twice';
 export interface NeedResult {
-  need: SourceNeed;
+  need: AskedNeed;
   /** The worst of the nominal delivery and the losses that are looked at. */
   state: SourceState;
   /** Why the need cannot be judged. Nothing else is worked out then. */
@@ -167,7 +152,7 @@ function onOwnBuses(sources: Map<string, Way[]>): number {
 
 const worst = (states: SourceState[]): SourceState => (states.includes('not met') ? 'not met' : states.includes('unknown') ? 'unknown' : 'met');
 
-function judged(p: Project, { losses, placeOf, waysTo }: ReturnType<typeof waysIn>, need: SourceNeed, receiver: Device): NeedResult {
+function judged(p: Project, { losses, placeOf, waysTo }: ReturnType<typeof waysIn>, need: AskedNeed, receiver: Device): NeedResult {
   const { ways, publishers } = waysTo(need.signalId, receiver);
   // In the order of the project, whatever order the messages are in.
   const found = new Map<string, Way[]>();
@@ -260,7 +245,7 @@ function judged(p: Project, { losses, placeOf, waysTo }: ReturnType<typeof waysI
 }
 
 /** Judges each need, in the order given. The project has to be in the form the program works on, with names. */
-export function sourceLoss(p: Project, needs: readonly SourceNeed[]): NeedResult[] {
+export function sourceLoss(p: Project, needs: readonly AskedNeed[]): NeedResult[] {
   return withBusTypes(p.busTypes, () => {
     const known = waysIn(p);
     const receivers = needs.map((n) => deviceOf(p, n.receiver));

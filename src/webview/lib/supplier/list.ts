@@ -19,7 +19,10 @@ export function isIn(x: Entry, f: Filter, wrong: ReadonlySet<string>): boolean {
   if (f === 'all') return true;
   if (x.gone) return f === 'gone' || (f === 'settle' && (!x.gone.earlier || wrong.has(x.gone.held.key))) || (f === 'kept' && x.gone.is === 'keep');
   const { state, question, differences, row, held } = x.row;
-  if (f === 'settle') return !!question || differences.some((d) => d.is === 'open' || (d.cannot && !d.earlier)) || wrong.has(row.key) || (!!held && wrong.has(held.key));
+  // A row that was new stays where it was answered.
+  const left = x.row.left?.needed && x.row.left.earlier === undefined;
+  if (f === 'settle') return !!question || left || differences.some((d) => d.is === 'open' || (d.cannot && !d.earlier)) || wrong.has(row.key) || (!!held && wrong.has(held.key));
+  if (f === 'new' && left) return true;
   if (f === 'new' || f === 'same') return state === f || (f === 'same' && (state === 'repeat' || state === 'out'));
   if (f === 'noted') return x.row.read.notes.length > 0;
   if (f === 'kept') return differences.some((d) => d.is === 'keep');
@@ -40,16 +43,16 @@ const STATE = { open: 'To settle', new: 'New', changed: 'Changed', kept: 'Kept',
 export const stateOf = (x: Entry): string => (x.gone ? { remove: 'Removed', keep: 'Kept', open: 'Not listed' }[x.gone.is] : STATE[x.row.state]);
 export const DECISION: Record<Difference['is'], string> = { take: 'Taken', keep: 'Kept', open: 'To settle' };
 
-/** The comparison as a file for beside the workbook, with the row and the ID of the supplier, for which the project has no place. */
+/** The comparison as a file for beside the workbook, with the row and the ID of the supplier as the project keeps them. */
 export function comparisonCsv(c: Comparison, about: { file: string; sheet: string; sum: string; document: string; revision: string; date: string; port: string }): string {
-  const head = ['Document', 'Document revision', 'File', 'SHA-256', 'Read on', 'Sheet', 'Row', 'ID of the supplier', 'Name in the sheet', 'Port', 'Signal ID', 'Signal', 'Matched', 'State', 'What', 'In the project', 'In the sheet', 'Decision', 'Reason', 'Notes'];
+  const head = ['Document', 'Document revision', 'File', 'SHA-256', 'Read on', 'Sheet', 'Row', 'Page', 'ID of the supplier', 'Name in the sheet', 'Port', 'Signal ID', 'Signal', 'Matched', 'State', 'What', 'In the project', 'In the sheet', 'Decision', 'Reason', 'Notes'];
   const of = [about.document, about.revision, about.file, about.sum, about.date, about.sheet];
   const lines = entriesOf(c).flatMap((x): string[][] => {
-    if (x.gone) return [[...of, '', '', '', about.port, x.gone.held.signal.id, x.gone.held.signal.name, '', stateOf(x), '', '', '', '', x.gone.reason ?? '', '']];
-    const { row, held, how, differences, read, uses } = x.row;
-    const start = [...of, String(row.n), row.id, row.name, about.port, held?.signal.id ?? uses?.id ?? '', held?.signal.name ?? uses?.name ?? '', how ? HOW[how] : '', stateOf(x)];
+    if (x.gone) return [[...of, '', '', '', '', about.port, x.gone.held.signal.id, x.gone.held.signal.name, '', stateOf(x), '', '', '', '', x.gone.reason ?? '', '']];
+    const { row, held, how, differences, read, uses, left } = x.row;
+    const start = [...of, String(row.n), row.page ?? '', row.id, row.name, about.port, held?.signal.id ?? uses?.id ?? '', held?.signal.name ?? uses?.name ?? '', how ? HOW[how] : '', stateOf(x)];
     const notes = read.notes.join(' ');
-    return differences.length ? differences.map((d) => [...start, FIELD[d.field], d.before, d.after, DECISION[d.is], d.reason ?? '', notes]) : [[...start, '', '', '', '', '', notes]];
+    return differences.length ? differences.map((d) => [...start, FIELD[d.field], d.before, d.after, DECISION[d.is], d.reason ?? '', notes]) : [[...start, '', '', '', '', left?.reason ?? '', notes]];
   });
   return toCsv([head, ...lines]);
 }

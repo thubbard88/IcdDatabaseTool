@@ -3,6 +3,8 @@ import { INSTANCE_KEYS, RELEASES, shapeOf, VALIDATION } from '../../core/stored/
 import { isOptional, STORED_KEYS } from '../checked';
 import { TABLES } from '../postgresTables';
 import type { Verb } from './common';
+import { REPORT_SHAPES } from './evidence';
+import { POLICY_DATA } from './policy';
 
 /**
  * What does the server take? A record stays for good, so one that the workbench could not read would shut everybody out. The checks of
@@ -30,13 +32,13 @@ function once(shapes: Record<string, unknown>): string {
   return `{\n${[...parts, ['again', again] as const].map(([k, v]) => `${JSON.stringify(k)}: ${isObj(v) ? lines(v) : JSON.stringify(v)}`).join(',\n')}\n}`;
 }
 const listed = (key: string) => (shapeOf(key) as { list: unknown }).list;
-/** The project keys whose shape a statement is held to, and which table holds what, as the checks of today have it. Form 2 has these. */
+/** The project keys whose shape a statement is held to, and which table holds what, as the checks of today have it. The newest form has these. */
 export const SHAPES = once({
-  closed: RECORD_PARTS, needed: STORED_KEYS.filter((k) => !isOptional(k)), design: INSTANCE_KEYS,
+  closed: [...new Set([...RECORD_PARTS, 'releasePolicy'])], needed: STORED_KEYS.filter((k) => !isOptional(k)), design: INSTANCE_KEYS,
   tables: Object.fromEntries(Object.entries(TABLES).map(([k, { table, form }]) => [k, { table, form }])),
-  parts: Object.fromEntries([...new Set([...STORED_KEYS, ...Object.keys(TABLES)])].filter((k) => k !== 'baselines').map((k) => [k, shapeOf(k)])),
+  parts: Object.fromEntries([...new Set([...STORED_KEYS, ...Object.keys(TABLES)])].filter((k) => k !== 'baselines').map((k) => [k, shapeOf(k)]).concat([['needs', { list: 'key' }]])),
   integration: { target: listed('targets'), signalBinding: listed('signalBindings'), configuration: listed('configurations'), symbolList: listed('symbolLists') },
-  validation: VALIDATION, releases: RELEASES,
+  validation: VALIDATION, releases: RELEASES, policy: POLICY_DATA, reports: REPORT_SHAPES,
 });
 
 /** Whether the part `x` of a project can be read, and whether the row `x` of a table can, which holds the collection `t.key` in the form `t.form`. */

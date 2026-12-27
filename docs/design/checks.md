@@ -23,7 +23,7 @@ A rule is an object of the type `Rule` (`src/core/checks/rule.ts`):
 
 ## The analysis
 
-`analyse(project)` in `src/core/checks/analysis.ts` gives the tables that several rules read: `frames`, `sent`, `required`, `routing` and `instances`. Each is made when the first rule asks for it, and once. The analysis goes when the run ends. `checksOf` in `src/core/shared.ts` keeps the report for a version of the project.
+`analyse(project)` in `src/core/checks/analysis.ts` gives the tables that several rules read: `frames`, `sent`, `required`, `routing`, `sources` and `instances`. Each is made when the first rule asks for it, and once. The analysis goes when the run ends. `checksOf` in `src/core/shared.ts` keeps the report for a version of the project.
 
 ## The groups
 
@@ -33,6 +33,7 @@ Each is a file in `src/core/checks/`.
 |---|---|
 | `references.ts` | Records that are named and not there, names used twice, numbers that cannot be used, retired signals, definitions and installed LRUs |
 | `routing.ts` | Who publishes and receives, ports, pins, paths that are lost |
+| `sources.ts` | Whether each LRU has the independent sources that it needs: [source-loss.md](source-loss.md) |
 | `encoding.ts` | Fields, payloads, scaling, priorities and frame IDs |
 | `timing.ts` | Rates, delays and the load of buses |
 | `analog.ts` | Analog links. The rules themselves are in `core/analogChecks.ts` |

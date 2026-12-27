@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { projectWith } from '../src/core/editRecords';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { mergeProjects } from '../src/core/commits';
 import { changeId } from '../src/core/diff';
@@ -13,6 +14,7 @@ import { alongPolicy, policyIn, presetPolicy } from '../src/core/releasePolicy';
 import { checksum } from '../src/core/sha256';
 import { designOf } from '../src/core/stored/migrate';
 import { stored } from '../src/core/stored/names';
+import { kept } from '../src/core/stored/records';
 import { together } from '../src/core/together';
 import { prepareSave } from '../src/extension/prepareSave';
 import type { ToWebview } from '../src/storage/messages';
@@ -27,6 +29,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { readFolder, writeFolder } from './folder';
 import { sharedProject } from './instances/hardwareFixture';
 import { servers, type Server } from './postgresServer';
+import { fuel } from './supplierFixture';
 import { checked, fromFiles, jsonRepository, postgresRepository, toFiles } from './present';
 
 /** Issue #403: format 7, in which a project says by name what it needs, and the release policy, the first of the names. */
@@ -54,11 +57,15 @@ const alter = (name: string, by: (v: any) => void) => { const v = JSON.parse(rea
 
 describe('the table of names', () => {
   /** One project for each name that holds it. A new name needs one here. */
-  const HOLDS: Record<string, Project> = { 'release-policy': both, 'shared-hardware': sharedProject().p };
+  const unit = fuel(1);
+  const design = unit.design();
+  design.interfaces[0].revisions[0].supplierSheets = [];
+  const taken = projectWith(unit.p, design);
+  const HOLDS: Record<string, Project> = { 'release-policy': both, 'shared-hardware': sharedProject().p, 'supplier-source': taken, sources: { ...base, sourceNeeds: [{ id: 'ICD-SRC-0611-0009', signalId: 'ICD-SIG-0611', receiver: sampleProject().devices[0].uid!, nominal: 1, minimum: 1 }] } };
   it('has a project here for every name, and finds nothing in one without', () => {
     expect(Object.keys(HOLDS).sort()).toEqual([...KNOWN_NEEDS].sort());
     expect(needsOf(stored(base))).toEqual([]);
-    for (const [name, p] of Object.entries(HOLDS)) expect(needsOf(stored(p))).toEqual([name]);
+    for (const [name, p] of Object.entries(HOLDS)) expect(needsOf(kept(p))).toEqual([name]);
   });
   it('never makes the list shorter, and gives back the very same one when nothing is new', () => {
     const had = ['release-policy'];
@@ -352,11 +359,11 @@ describe.each(servers)('a database, on %s', (_name, start) => {
     const got = (await open('n').load())!;
     const mine = open('n');
     await mine.load();
-    await setPart('n', 'needs', '["release-policy","sources"]');
-    await expect(open('n').load()).rejects.toThrow(/This project holds sources, made by a newer version/);
-    await expect(open('n').save({ ...got.project, nextRelease: '9' }, got.revision)).rejects.toThrow(/holds sources/);
-    await expect(mine.change!(({ project: p }) => ({ ...p, nextRelease: '9' }), { base: got.revision, known: got.project })).rejects.toThrow(/holds sources/);
-    expect(JSON.parse((await partOf('n', 'needs'))!)).toEqual(['release-policy', 'sources']);
+    await setPart('n', 'needs', '["release-policy","not-known-yet"]');
+    await expect(open('n').load()).rejects.toThrow(/This project holds not-known-yet, made by a newer version/);
+    await expect(open('n').save({ ...got.project, nextRelease: '9' }, got.revision)).rejects.toThrow(/holds not-known-yet/);
+    await expect(mine.change!(({ project: p }) => ({ ...p, nextRelease: '9' }), { base: got.revision, known: got.project })).rejects.toThrow(/holds not-known-yet/);
+    expect(JSON.parse((await partOf('n', 'needs'))!)).toEqual(['release-policy', 'not-known-yet']);
     expect(await partOf('n', 'nextRelease')).not.toContain('"9"');
   });
 

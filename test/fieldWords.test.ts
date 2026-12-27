@@ -20,6 +20,9 @@ const ON_NO_FORM = [
   'Steps that are enough for it', 'Strapped IDs', 'Message on a bus', 'IDs in libraries', 'Came from', 'ID in the library', 'Label there', 'Source document', 'Hash of the package',
   // Hardware that a description says once: stored, and not on a screen yet (#408).
   'Discrete ends', 'Modes', 'Electrical properties', 'Wires', 'Without power it is', 'In the description', 'Set here', 'Source output in the description', 'Receiver in the description', 'Wire of the source', 'Wire of the receiver',
+  'ID of the supplier', 'Read on', 'Rows taken in', 'SHA-256 of the file', 'Sheets of the supplier',
+  // Until there is a form for the sources that an LRU needs (issue 406).
+  'Independent sources', 'Left after any one loss', 'Each by a bus of its own', 'Losses looked at', 'LRUs that make the value themselves',
 ];
 
 it('calls a field what the form calls it that it is edited in, or the sheet where there is no form', () => {

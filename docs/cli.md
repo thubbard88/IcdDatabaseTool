@@ -54,6 +54,18 @@ icd-workbench validate icd --since 2.4 --fail-on error,unassessed,coverage
 
 Without `coverage` or one of its rules in `--fail-on`, a loss changes no exit code. Without `--since` both are refused, since there is nothing to compare with. A loss that somebody accepted with a reason does not count, until a value before or after it changes. With `--baseline`, the decisions that the release holds come first, and then those of the working copy.
 
+### Independent sources after one loss
+
+```
+icd-workbench sources <folder> [--baseline <label>]
+```
+
+An LRU can need several independent sources of a signal: a number while nothing is lost, and a number that is left after any one LRU, bus or connection is lost. `sources` lists each of these needs, whether it is **met**, **not met** or **unknown**, and each loss that touches a source, with what is left after it. It also lists what two or more sources share, and why something is unknown. [Enough sources after one loss](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/source-loss.md) says how sources are counted. **It goes by the modelled connections only. This is no safety analysis.**
+
+With `--fail-on`: `error` (needs that are not met) and `unassessed` (unknown). Both by default, so the exit code is 20 when a need is not met, else 21 when one is unknown. A project without needs passes.
+
+With `--json`: `needs`, `summary` (`needs`, `met`, `notMet`, `unknown`) and `note`. Each need has its `id`, `signal` and `receiver` (each `id` and `name`), what is `asked` (`nominal`, `minimum`, `separateBuses`, `losses`, null for every kind, and `own`), `state`, `problems` (why it cannot be judged), `nominal`, `undelivered`, `losses`, `shared` and `unknown`. A loss has `loss` (`kind` `lru` or `bus` with `id` and `name`, or `connection` with `lru`, `port` and `bus`), `state`, `surviving`, `doubtful`, `lost`, and `sure` and `possible`, the lowest and highest number of independent sources.
+
 ### Compare
 
 ```
@@ -261,7 +273,7 @@ With `--json`: `project`, `manager`, `approvals`, `selfApproval`, `check` and `f
 icd-workbench govern update [--check] --out <file.sql> [--replace]
 ```
 
-Writes the script with which an administrator brings the protection in a database that has governed projects already to the form that this version knows. It is needed once for each new form. From form 2 on a governed project can hold a flight software variable of a discrete, or a list of names of a software endpoint. Form 3 looks at more before something is approved or released: also at roles that an account may take on, at rights to settings, and at rights to the tables of the protection. It also has a commit wait while there are edits that nobody is noted for. One script leads there from form 1 or 2. This command connects to nothing. The script is one transaction, changes no record, rule, approval or right in a project, and is run as the one above. At its end it lists what approvals and releases wait for, with what to do. With `--check` it only tries, and gives the same list. Afterwards versions that know only the form before no longer open the governed projects of this database. See [Bring the protection up to date](database.md#bring-the-protection-up-to-date).
+Writes the script with which an administrator brings the protection in a database that has governed projects already to the form that this version knows. It is needed once for each new form. From form 2 on a governed project can hold a flight software variable of a discrete, or a list of names of a software endpoint. Form 3 looks at more before something is approved or released: also at roles that an account may take on, at rights to settings, and at rights to the tables of the protection. It also has a commit wait while there are edits that nobody is noted for. Form 4 can hold a project to a release policy, and ask for a second check by an account that does nothing else. One script leads there from any earlier form. This command connects to nothing. The script is one transaction, changes no record, rule, approval or right in a project, and is run as the one above. At its end it lists what approvals and releases wait for, with what to do. With `--check` it only tries, and gives the same list. Afterwards versions that know only the form before no longer open the governed projects of this database. See [Bring the protection up to date](database.md#bring-the-protection-up-to-date).
 
 With `--json`: `check` and `files`.
 

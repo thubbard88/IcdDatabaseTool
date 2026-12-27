@@ -1,6 +1,6 @@
 import type { Project } from '../model/types';
 import { keptDesign } from '../stored/records';
-import { GENERATOR } from '../baselines';
+import { GENERATOR } from '../released';
 import { checksum } from '../sha256';
 import { cHeader, codecFileName, cSource, optionsText, withUsableNames, type CodecOptions } from './cCodec';
 import { PYTHON_VERSION, pythonFileName, pythonModule, withPythonNames } from './python';

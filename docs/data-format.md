@@ -13,6 +13,7 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`definitions/`](#definitions) | one file for each revision of a message definition: what a message is, its signals, frames and layouts |
 | [`messages/`](#messages) | one file for each message as one LRU publishes it, with the buses it is sent on |
 | [`subscriptions/`](#subscriptions) | one file for each LRU that receives a message |
+| [`sourceNeeds/`](#sourceneeds) | one file for each LRU that needs a number of independent sources of a signal. Absent in a project without one |
 | [`devices/`](#devices) | one file for each device (LRU), with its ports |
 | [`interfaces/`](#interfaces) | one file for each revision of an interface: what every LRU of one kind sends and receives |
 | [`unplaced.json`](#unplacedjson) | an object: what belongs to no message. Absent when there is nothing |
@@ -52,6 +53,7 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 | Message definition | `ICD-DEF-0142` | the ID of a revision, `ICD-DEF-0142-R1` |
 | Interface | `ICD-IFC-0001` | the ID of a revision, `ICD-IFC-0001-R1` |
 | Subscription | `ICD-SUB-0142-0004` | `id`. Made of the message and the device |
+| Source need | `ICD-SRC-0611-0004` | nothing. Made of the signal and the device |
 | Bus | `ICD-BUS-0001` | `id`, never its name `CAN-A` |
 | Realization | `ICD-PHY-0301` | `id` |
 | Frame | `ICD-PHY-0301-F1` | `id` |
@@ -464,7 +466,7 @@ A kind of bus the workbench has no rules for, defined by the project. A bus or p
 
 ### Approval record
 
-Who approved what. A note in a file that others can edit, not a signature. It counts only while nothing is uncommitted and `checksum` is that of the committed design. One record for each role and checksum.
+Who approved what. A note in a file that others can edit, not a signature. It counts only while nothing is uncommitted and `checksum` is that of the committed design. In a project with a [release policy](#release-policyjson) it also has to name that policy, so any change of the policy ends it. One record for each role and checksum.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -473,6 +475,7 @@ Who approved what. A note in a file that others can edit, not a signature. It co
 | `date` | text | yes | ISO 8601 date and time it was recorded |
 | `revision` | text | yes | `rev` of the latest commit at that time. That commit can get another label later, so go by `checksum` |
 | `checksum` | text | yes | SHA-256 of the committed design that was approved |
+| `policy` | text | no | SHA-256 of the effective release policy it was given under: the policy without its `number`, and with the approvals asked for. Absent in a project without a policy |
 
 ### Disposition
 
@@ -514,7 +517,7 @@ What blocks a release of this project. The file is absent in a project without a
 | `files` | list of text | yes | The kinds of file that a release has to give |
 | `recheck` | an object or `null` | yes | The checker that a governed release asks for: `version` and `sha256`. `null` for none |
 
-- **No version uses the policy for a release yet.** This one stores it, and keeps it when it saves.
+- **A release goes by the policy as it is saved.** A release and a change of the policy, or of the approvals asked for, cannot be stored in one save. A policy that cannot be read blocks a release and nothing else.
 - A policy with a key or a value that this version does not know, or in a higher `form`, does not stop the project from opening. It counts as a policy that cannot be read, never as none. A save keeps the file to the letter.
 - While there is a policy, `missingApprovals` in `project.json` follows it: `warn` for `report`, and `block` for `block`. A folder in which the two differ is read as the policy says, and the next save writes it.
 - When two people change the policy at the same time, one of the two is chosen as a whole. The workbench asks which. Do the same when Git stops in this file: rules of one and of the other make a policy that nobody chose. The workbench does not open a folder with a merge left unfinished in it.
@@ -588,14 +591,14 @@ A requirement kept in another database.
 
 ## One file for each record
 
-Devices, messages, subscriptions, and revisions of definitions and interfaces have a file each, so that two people who add one each, on two Git branches, add two files. The name of the file is the ID of the record. An ID that a script made, and that does not look like `ICD-DEV-0004`, has a file called `x-` and the first 24 digits of the SHA-256 of the ID.
+Devices, messages, subscriptions, needs for sources, and revisions of definitions and interfaces have a file each, so that two people who add one each, on two Git branches, add two files. The name of the file is the ID of the record. An ID that a script made, and that does not look like `ICD-DEV-0004`, has a file called `x-` and the first 24 digits of the SHA-256 of the ID.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `place` | number | yes | Where the record comes among those of its kind: lowest first, and of two with the same number the lower ID. A new record at the end gets the highest number plus one. It need not be whole: 2.5 is between 2 and 3 |
 | `changed` | a [last change](#last-change) | no | Who last changed the record, and when. A script leaves it as it is |
 
-Beside these is the record, under the name of its kind: `device`, `message`, `subscription` or `revision`. When two people both add at the end their records get the same `place`, and nothing has to be settled.
+Beside these is the record, under the name of its kind: `device`, `message`, `subscription`, `need` or `revision`. When two people both add at the end their records get the same `place`, and nothing has to be settled.
 
 Only the workbench writes a second file for an ID, called `ICD-DEV-0004~2.json`, for data in which two records have one ID. Both are shown on the Checks screen.
 
@@ -1105,6 +1108,38 @@ One LRU that receives one message.
 | `realizationId` | text, not empty | yes | ID of the realization it is received from |
 | `port` | text, not empty | yes | ID of the port of the receiving device |
 
+## `sourceNeeds/`
+
+How many independent sources of one signal one LRU needs, and how many have to be left after a loss. The folder is there only in a project that has such a need, and brings it to [version 7](#version-7). A need is a requirement on the design. Whether it is met is not stored.
+
+```json
+{
+  "place": 1,
+  "need": {
+    "id": "ICD-SRC-0611-0004",
+    "signalId": "ICD-SIG-0611",
+    "receiver": "ICD-DEV-0004",
+    "nominal": 3,
+    "minimum": 2
+  }
+}
+```
+
+### Source need
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-SRC-0611-0004`, made of the numbers of the signal and the device. So two people who both enter this need change one record |
+| `signalId` | text, not empty | yes | ID of the signal |
+| `receiver` | text, not empty | yes | ID of the device that receives it |
+| `nominal` | number | yes | Independent sources while nothing is lost. A whole number, 1 or more |
+| `minimum` | number | yes | Independent sources that are left after any one loss. From 1 to `nominal` |
+| `separateBuses` | `true` | no | While nothing is lost, each of the `nominal` sources arrives by a bus of its own |
+| `losses` | list of `lru`, `bus`, `connection` | no | The kinds of loss that are looked at. Without it all three. An empty list: none |
+| `own` | list | no | Devices that receive the signal and send it as well, and make the value themselves. Each has the ID of the `device` and the `reason` |
+
+A signal and a device have one need at most.
+
 ## `devices/`
 
 A device is one unit (LRU) that sends or receives.
@@ -1200,6 +1235,32 @@ What every LRU of one kind sends and receives, defined once. A device names the 
 | `outputs` | list of [outputs](#interface-output) | yes | What it sends |
 | `inputs` | list of [inputs](#interface-input) | yes | What it receives |
 | `hardware` | [hardware](#hardware) | no | What each unit has the same: connectors, discretes and analog ends. Only with exactly one device type. Needs [version 7](#version-7) |
+| `supplierSheets` | list of [supplier sheets](#supplier-sheet) | no | Which sheets of a supplier this revision was made from. Only a folder of [version 7](#version-7) has it. A revision that is made from this one does not repeat it: `basedOn` leads there. It is in the checksum of the revision, and not in a library package |
+
+### Supplier sheet
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `port` | text | yes | ID of the [port type](#port-type) that the sheet was compared with |
+| `document` | text | yes | Number of the supplier's document. May be empty |
+| `revision` | text | yes | Its revision. May be empty |
+| `file` | text | yes | Name of the file, without a path |
+| `sheet` | text | yes | Name of the sheet |
+| `sum` | text | yes | SHA-256 of the file |
+| `date` | text | yes | Day it was taken in: `2026-12-27` |
+| `rows` | list of text | yes | One for each signal that a row was found for, sorted: ID of the frame, `/`, ID of the signal, then the row of the sheet, the ID of the supplier and the page of the document, with a tab before each. What is empty at the end is left off. An ID in it may be of something that is gone by now |
+| `left` | list of [rows left out](#row-left-out) | no | New rows that somebody left out |
+
+### Row left out
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `row` | number | yes | Row of the sheet |
+| `page` | text | no | Page of the document |
+| `id` | text | no | ID of the supplier |
+| `name` | text | yes | Name in the sheet |
+| `says` | text | yes | What else the row said. While the next workbook says the same, the row is not asked about again |
+| `reason` | text | yes | Why it was left out |
 
 ### Interface output
 
@@ -1649,7 +1710,25 @@ One file for each release, written once and never changed. The name is made from
 | `approvals` | object | no | Who had approved the released design. Absent on releases from before this was kept |
 | `approvals.given` | list of [approval records](#approval-record) | yes | Approvals that counted, copied. Required inside `approvals` |
 | `approvals.missing` | list of text | yes | Roles asked for that had not approved. Required inside `approvals` |
+| `policy` | object | no | The [release policy](#release-policyjson) it was released by. Absent on a release without one, as are `evaluation` and `checked` |
+| `policy.number` | number | yes | The `number` of the policy at that time. Required inside `policy` |
+| `policy.checksum` | text | yes | SHA-256 of `policy.effective`. Required inside `policy` |
+| `policy.effective` | object | yes | What it was judged by: the fields of the policy without `number`, with `approvals`, the names asked for, and `selfApproval`, `null` in a project that is not governed. Required inside `policy` |
+| `evaluation` | object | no | What was found by that policy: `policy`, `candidate`, `base` (the release before), `result` and `reasons`, each with a `key` that stays the same when something is renamed |
+| `checked` | [second check](#checked) or `null` | no | The second check of a governed release. `null` where none was asked for |
 | `snapshot` | object | no | The released design, by collection. With `format` 4 it holds `definitions`, `interfaces`, `devices`, `messages`, `subscriptions`, `realizations` and `unplaced`, each a list of the records alone, and the lists of the other files. An older one is a [design](#design). Without it, nothing can be exported |
+
+### Checked
+
+The second check that a release of a governed project rests on. The server writes it.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text | yes | The account that checked it |
+| `date` | text | yes | ISO 8601 date and time of the check |
+| `version` | text | yes | Version of the checker, as it said of itself |
+| `sha256` | text | yes | SHA-256 of the file of the checker, as it said of itself |
+| `event` | number | yes | The number of the check in the audit history |
 
 ## `committed/`
 
@@ -1678,6 +1757,7 @@ What `snapshot` of a baseline from before format 4 holds: the design by collecti
 | `deviceTypes` | as in [`project.json`](#projectjson) | no | |
 | `busTypes` | as in [`project.json`](#projectjson) | no | |
 | `requirementIds` | as in [`project.json`](#projectjson) | no | A baseline without it goes on giving the IDs it gave |
+| `sourceNeeds` | list of [source needs](#source-need) | no | |
 
 ### Message
 
@@ -1757,6 +1837,8 @@ From this version on the number says little, and names say what matters. `projec
 |---|---|
 | `release-policy` | The project has a [release policy](#release-policyjson) |
 | `shared-hardware` | A description says what its [hardware](#hardware) is, or an LRU [uses](#hardware-use) that. It counts in the design, in what is committed, in a commit and in a release |
+| `supplier-source` | A description keeps which row of a supplier's workbook its values are from: a [supplier sheet](#supplier-sheet), also in a commit or a release |
+| `sources` | The design, a commit or a release says [how many independent sources](#sourceneeds) an LRU needs |
 
 - **Only a folder that holds something from this table goes to version 7.** Every other folder stays in version 5 or 6, byte for byte, and earlier versions go on opening it. The other files are those of version 5.
 - A version that does not know one of the names does not open the folder, and says the name: "This project holds ..., made by a newer version of ICD Workbench." It writes nothing, and it leaves an interrupted save and the lock file alone.

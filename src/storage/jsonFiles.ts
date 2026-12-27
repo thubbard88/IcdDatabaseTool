@@ -53,8 +53,8 @@ const FORMAT_KEY = 'formatVersion';
 const NEEDS_KEY = 'needs';
 /** The beginning of project.json. */
 export const formKeys = ({ format, needs }: Form): Obj => ({ [FORMAT_KEY]: format, ...(format < NEEDS_FROM ? {} : { [NEEDS_KEY]: needs }) });
-/** Integration data keeps its marks in its own files, and a folder without any has no place for it in people.json. */
-export const OWN_MARKS: ReadonlySet<string> = new Set([...INTEGRATION_KEYS, 'integrationNewer']);
+/** Integration data keeps its marks in its own files, and a folder without any has no place for it in people.json. The same holds for the needs for sources (#406). */
+export const OWN_MARKS: ReadonlySet<string> = new Set([...INTEGRATION_KEYS, 'integrationNewer', 'sourceNeeds']);
 
 export type FileSet = Record<string, string>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);

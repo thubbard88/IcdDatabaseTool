@@ -1,7 +1,7 @@
 import { designOfStored, keptToShow } from '../stored/records';
 import type { Basis, Project } from '../model/types';
 import { analogDelays, analogPaths, columnOf, timedPaths, type AnalogDelay, type DelayColumn } from '../analogDelay';
-import { baselineProject, exportProblem, GENERATOR } from '../baselines';
+import { baselineProject, exportProblem, GENERATOR } from '../released';
 import { estimateBasis } from '../busBound';
 import { busLoad, loadAssumption } from '../busLoad';
 import { partOf, type DelayPart } from '../delayModel';

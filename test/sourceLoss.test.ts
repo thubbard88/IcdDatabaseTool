@@ -1,34 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { emptyProject } from '../src/core/model/empty';
-import type { Bus, Device, Project, Realization, Role } from '../src/core/model/types';
-import { lossKey, sourceLoss, type Loss, type NeedResult, type SourceNeed } from '../src/core/sourceLoss';
+import type { Device, Project } from '../src/core/model/types';
+import { lossKey, sourceLoss, type Loss, type NeedResult, type AskedNeed } from '../src/core/sourceLoss';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import { sampleProject } from '../src/webview/model/sample';
 import { big } from './manySignals';
+import { project } from './sourcesFixture';
 
 /* Issue #406. docs/design/source-loss.md says what the words mean. */
 
-/** One message: who sends it to whom, and on which buses. The signal is SIG unless another is named. */
-interface Sent { from: string | string[]; to: string[]; on: string[]; signal?: string }
-/** Every LRU has one port for each bus it needs. */
-function project(sent: Sent[]): Project {
-  const can = sampleProject().buses.find((b) => b.name === 'CAN-A')!;
-  const wired = new Map<string, Set<string>>();
-  for (const s of sent) for (const d of [s.from, s.to].flat()) wired.set(d, new Set([...(wired.get(d) ?? []), ...s.on]));
-  const names = [...new Set(sent.flatMap((s) => s.on))];
-  return {
-    ...emptyProject(),
-    signals: [...new Set(sent.map((s) => s.signal ?? 'SIG'))].map((id) => ({ id, name: id, type: 'float' })),
-    buses: names.map((name, i): Bus => ({ ...can, name, id: `ICD-BUS-${i + 1}` })),
-    devices: [...wired].map(([id, on], i): Device => ({ id, uid: `ICD-DEV-${i + 1}`, title: id, ports: [...on].map((bus, k) => ({ id: `P${k + 1}`, name: `CAN${k + 1}`, bus })), diagram: { x: 0, y: 0 } })),
-    messages: sent.map((s, i) => ({ id: `M${i + 1}`, name: `M${i + 1}`, subsystemId: '', signalIds: [s.signal ?? 'SIG'], requirements: [] })),
-    realizations: sent.flatMap((s, i) => s.on.map((bus): Realization => ({ id: `R${i + 1}-${bus}`, messageId: `M${i + 1}`, bus, title: '', frames: [{ id: `R${i + 1}-${bus}-F1`, address: `0x${i + 1}`, rateHz: 50, payloadBytes: 8 }] }))),
-    roles: Object.fromEntries(sent.map((s, i) => [`M${i + 1}`, Object.fromEntries([...[s.from].flat().map((d) => [d, 'P' as Role]), ...s.to.map((d) => [d, 'S' as Role])])])),
-  } as Project;
-}
-const need = (receiver: string, more: Partial<SourceNeed> = {}): SourceNeed => ({ signalId: 'SIG', receiver, nominal: 3, minimum: 2, ...more });
-const judge = (p: Project, n: SourceNeed): NeedResult => sourceLoss(p, [n])[0];
+const need = (receiver: string, more: Partial<AskedNeed> = {}): AskedNeed => ({ signalId: 'SIG', receiver, nominal: 3, minimum: 2, ...more });
+const judge = (p: Project, n: AskedNeed): NeedResult => sourceLoss(p, [n])[0];
 const at = (r: NeedResult, key: string) => r.losses.find((x) => lossKey(x.loss) === key);
 const FCCS = ['FCC-1', 'FCC-2'];
 const ADCS = ['ADC-1', 'ADC-2', 'ADC-3'];
@@ -91,7 +72,7 @@ describe('what a need can ask', () => {
   });
   it('does not judge a need that cannot be read', () => {
     const p = adcs(['A', 'B', 'C']);
-    const problems = (n: SourceNeed) => { const r = judge(p, n); expect(r).toMatchObject({ state: 'unknown', losses: [] }); return r.problems; };
+    const problems = (n: AskedNeed) => { const r = judge(p, n); expect(r).toMatchObject({ state: 'unknown', losses: [] }); return r.problems; };
     expect(problems(need('FCC-9'))).toEqual(['receiver']);
     expect(problems(need('FCC-1', { signalId: 'GONE' }))).toEqual(['signal']);
     for (const counts of [{ minimum: 4 }, { minimum: 0 }, { nominal: 2.5 }, { nominal: NaN }]) expect(problems(need('FCC-1', counts))).toEqual(['counts']);
@@ -199,7 +180,7 @@ describe('a large project', () => {
   it('judges 200 receivers of 10,000 signals against every loss in under a second', () => {
     const p = big();
     // Three more messages for each of 200 signals, so that each has several sources to lose.
-    const needs = Array.from({ length: 200 }, (_, i): SourceNeed => {
+    const needs = Array.from({ length: 200 }, (_, i): AskedNeed => {
       const message = p.messages[i * 5];
       const receiver = Object.entries(p.roles[message.id]).find(([, role]) => role === 'S')![0];
       return { signalId: message.signalIds[0], receiver, nominal: 3, minimum: 2 };

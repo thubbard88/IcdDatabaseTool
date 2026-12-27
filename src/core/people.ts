@@ -150,7 +150,7 @@ export function unnamedProblem(before: Signed, after: Signed): string | undefine
   const bad: [string, string | undefined][] = [
     ...added(before.history, after.history, (r) => r.id).map((r): [string, string | undefined] => [`Commit ${r.rev}`, r.author]),
     ...added(before.baselines, after.baselines, (b) => b.id).map((b): [string, string | undefined] => [`Release ${b.label}`, b.actor]),
-    ...added(before.approvalRecords, after.approvalRecords, (a) => `${a.role}|${a.checksum}`).map((a): [string, string | undefined] => [`The record of ${a.role}`, a.name]),
+    ...added(before.approvalRecords, after.approvalRecords, (a) => `${a.role}|${a.checksum}${a.policy ? `|${a.policy}` : ''}`).map((a): [string, string | undefined] => [`The record of ${a.role}`, a.name]),
     ...added(before.dispositions, after.dispositions, (d) => `${d.finding}|${d.date}`).map((d): [string, string | undefined] => [`The accepted warning on ${d.item}`, d.reviewer]),
   ];
   for (const [what, name] of bad) {

@@ -205,7 +205,7 @@ function oneNameTwice(mine: StoredProject, theirs: StoredProject, merged: Stored
 /** What a record is called before its name. What is not here is a single value, or has no fields that two people could share. */
 const WORD: Record<string, string> = {
   signals: 'signal', devices: 'LRU', buses: 'bus', definitions: 'message', interfaces: 'description', deviceTypes: 'LRU type', subsystems: 'subsystem', messages: 'message', realizations: 'message',
-  subscriptions: 'receiver', mappings: 'variable', discreteLinks: 'discrete link', connectors: 'connector', connectorTypes: 'connector type', samplingMethods: 'sampling method', busTypes: 'bus type',
+  subscriptions: 'receiver', sourceNeeds: 'need for sources', mappings: 'variable', discreteLinks: 'discrete link', connectors: 'connector', connectorTypes: 'connector type', samplingMethods: 'sampling method', busTypes: 'bus type',
   targets: 'software endpoint', signalBindings: 'name', configurations: 'configuration', symbolLists: 'list of names', dispositions: 'accepted warning',
 };
 /** How many fields of one person are named. */
@@ -221,6 +221,7 @@ function nameOf(collection: string, x: Obj, id: string, say: (text: string) => s
     case 'mappings': return `${text('variable') ?? 'without a name'} of ${say(text('device') ?? '')}`;
     case 'signalBindings': return `${text('path') ?? id} of ${say(text('device') ?? '')}`;
     case 'connectors': return `${text('ref') ?? id} of ${say(text('dev') ?? '')}`;
+    case 'sourceNeeds': return `of ${say(text('signalId') ?? '')} at ${say(text('receiver') ?? '')}`;
     case 'dispositions': return `of ${text('item') ?? id}`;
     case 'discreteLinks': return say(text('bus') ?? id);
     default: return text('name') ?? text('label') ?? say(id);
