@@ -151,6 +151,28 @@ describe('a save', () => {
     post({ type: 'saved', session: 1, version: 2, revision: 'r2' });
     expect(screen.getByRole('status').textContent).toBe('Unsaved changes · 1 edit');
   });
+  it('that went on top of others says who and what, in lines of their own, and leads there', async () => {
+    await mount();
+    load('/work/icd');
+    edit();
+    click('Save');
+    const sent = now.project;
+    const id = sent.signals[0].id;
+    const saved = { type: 'saved' as const, session: 1, version: 1, revision: 'r3', over: ['r2'] } satisfies Partial<ToWebview>;
+    const others = { by: ['Ben'], what: '1 signal', first: `signals/${id}` };
+    // A set that does not fit is not used for anything. The save waits for the whole.
+    post({ ...saved, onTop: { sent: 'sent-1', set: '{"v":1}', notes: [], others } });
+    expect(posted.at(-1)).toEqual({ type: 'wanted', session: 1, version: 1 });
+    expect(screen.getByRole('status').textContent).toMatch(/Saving/);
+    post({ ...saved, onTop: { sent: 'sent-1', project: { ...sent, signals: sent.signals.map((x, i) => (i ? x : { ...x, description: 'theirs' })) } as never, notes: ['Both edited it.'], others } });
+    expect([now.dirty, now.project.signals[0].description]).toEqual([false, 'theirs']);
+    const said = within(bar()).getByRole('alert');
+    expect([...said.querySelectorAll('p')].map((x) => x.textContent)).toEqual(['Saved. Ben stored changes meanwhile: 1 signal. They are in your project now. See what changed', 'Both edited it.']);
+    const link = within(said).getByText('See what changed');
+    link.focus();
+    expect(document.activeElement).toBe(link);
+    expect(decodeURIComponent(link.closest('a')!.getAttribute('href')!)).toBe(`#/changes/signals/${id}`);
+  });
   it('waits for conflicts, which the bar counts and leads to', async () => {
     await mount();
     load('/work/icd');

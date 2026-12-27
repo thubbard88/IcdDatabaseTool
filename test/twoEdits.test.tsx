@@ -16,6 +16,7 @@ import { rename } from '../src/core/rename';
 import { designOf } from '../src/core/stored/migrate';
 import { named, settled as withIds, stored } from '../src/core/stored/names';
 import { designOfStored, kept, received, withDesign } from '../src/core/stored/records';
+import { sameContent } from '../src/extension/leftEdits';
 import { SessionHost } from '../src/extension/session';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { sampleProject } from '../src/webview/model/sample';
@@ -26,20 +27,21 @@ import { checked, jsonRepository, toFiles } from './present';
  * Two people with one folder, each with an edit of their own. One saves, and then the other presses Save. The page, the host
  * and a real folder together, for each pair of edits, both ways round. Issue #388, section 4 of its analysis.
  *
- * The column `outcome` says what happens at that second person today:
- * - "second Save": nothing is stored at first, both edits are on screen, and pressing Save again stores them.
- * - "notes": the same, and the bar says more about what was done to put them together.
- * - "asks": nothing is stored until a question is answered: which of two values holds, or whether to save all the same.
- * - "nothing to save": the other one has stored the very same, so nothing is left to store.
- * - "first Save": both are stored at once. No pair does that today. The owner decided on 2026-12-26 that two people who edit
- *   different things shall: those rows change to it, and nothing else here does.
+ * The column `outcome` says what happens at that second person:
+ * - "first Save": both are stored at once. The owner decided on 2026-12-26 that two people who edit different things get this.
+ * - "asks": nothing is stored until the person has looked: at a question which of two values holds, at one whether to save all
+ *   the same, or at what the bar says does not fit. In that last case the next Save stores it.
+ * - "second Save": nothing is stored at first, and nothing says why. No pair may do that.
+ *
+ * `says` is what the bar has to say beside that, where it matters.
  */
 
-type Outcome = 'first Save' | 'second Save' | 'notes' | 'asks' | 'nothing to save';
+type Outcome = 'first Save' | 'second Save' | 'asks';
 type Edit = (p: Project) => Project;
 interface Pair {
   edits: string;
   outcome: Outcome;
+  says?: RegExp;
   one: Edit;
   two: Edit;
   /** What both start with, beside the sample. */
@@ -83,24 +85,24 @@ const NEW = 'ICD-SIG-777771';
 const names = (p: Project, ...of: string[]) => p.signals.filter((s) => of.includes(s.name)).map((s) => s.name).sort();
 
 const PAIRS: Pair[] = [
-  { edits: 'two signals', outcome: 'second Save', one: signal(A, { description: 'one' }), two: signal(B, { description: 'two' }), holds: (p) => [signalOf(p, A)!.description, signalOf(p, B)!.description], want: ['one', 'two'] },
-  { edits: 'a signal and an LRU', outcome: 'second Save', one: signal(A, { description: 'one' }), two: title('FCC-A', 'two'), holds: (p) => [signalOf(p, A)!.description, p.devices.find((d) => d.id === 'FCC-A')!.title], want: ['one', 'two'] },
-  { edits: 'two fields of one signal', outcome: 'second Save', one: signal(A, { description: 'one' }), two: signal(A, { unit: 'm/s' }), holds: (p) => [signalOf(p, A)!.description, signalOf(p, A)!.unit], want: ['one', 'm/s'] },
+  { edits: 'two signals', outcome: 'first Save', one: signal(A, { description: 'one' }), two: signal(B, { description: 'two' }), holds: (p) => [signalOf(p, A)!.description, signalOf(p, B)!.description], want: ['one', 'two'] },
+  { edits: 'a signal and an LRU', outcome: 'first Save', one: signal(A, { description: 'one' }), two: title('FCC-A', 'two'), holds: (p) => [signalOf(p, A)!.description, p.devices.find((d) => d.id === 'FCC-A')!.title], want: ['one', 'two'] },
+  { edits: 'two fields of one signal', outcome: 'first Save', says: /both edited the signal/, one: signal(A, { description: 'one' }), two: signal(A, { unit: 'm/s' }), holds: (p) => [signalOf(p, A)!.description, signalOf(p, A)!.unit], want: ['one', 'm/s'] },
   { edits: 'one field of one signal, with two values', outcome: 'asks', one: signal(A, { description: 'one' }), two: signal(A, { description: 'two' }) },
-  { edits: 'one field of one signal, with the same value', outcome: 'nothing to save', one: signal(A, { description: 'same' }), two: signal(A, { description: 'same' }), holds: (p) => signalOf(p, A)!.description, want: 'same' },
-  { edits: 'the name of an LRU, and its title', outcome: 'second Save', one: renamed('FCC-A', 'FLIGHT-1'), two: title('FCC-A', 'two'), holds: (p) => p.devices.find((d) => d.id === 'FLIGHT-1')!.title, want: 'two' },
+  { edits: 'one field of one signal, with the same value', outcome: 'first Save', one: signal(A, { description: 'same' }), two: signal(A, { description: 'same' }), holds: (p) => signalOf(p, A)!.description, want: 'same' },
+  { edits: 'the name of an LRU, and its title', outcome: 'first Save', says: /both edited the LRU/, one: renamed('FCC-A', 'FLIGHT-1'), two: title('FCC-A', 'two'), holds: (p) => p.devices.find((d) => d.id === 'FLIGHT-1')!.title, want: 'two' },
   { edits: 'two new names for one LRU', outcome: 'asks', one: renamed('FCC-A', 'X1'), two: renamed('FCC-A', 'X2') },
-  // Both are stored under the one name, and nothing is said. Checks gives an error for each.
-  { edits: 'one new name for two LRUs', outcome: 'second Save', one: renamed('FCC-A', 'SAME'), two: renamed('FCC-B', 'SAME'), holds: (p) => p.devices.filter((d) => d.id.startsWith('SAME')).map((d) => d.uid).sort(), want: ['ICD-DEV-0004', 'ICD-DEV-0005'] },
+  // There is nothing to choose, so the bar says what does not fit. Stored all the same, Checks gives an error for each.
+  { edits: 'one new name for two LRUs', outcome: 'asks', says: /SAME/, one: renamed('FCC-A', 'SAME'), two: renamed('FCC-B', 'SAME'), holds: (p) => p.devices.filter((d) => d.id.startsWith('SAME')).map((d) => d.uid).sort(), want: ['ICD-DEV-0004', 'ICD-DEV-0005'] },
   { edits: 'a signal removed, and edited', outcome: 'asks', start: spareSignal, one: dropSignal(SPARE), two: signal(SPARE, { description: 'two' }) },
   { edits: 'an LRU removed, and edited', outcome: 'asks', start: spareLru, one: dropLru, two: title('GONE-1', 'two') },
   { edits: 'a message removed, and edited', outcome: 'asks', one: dropMessage, two: messageWords },
-  { edits: 'one signal removed by both', outcome: 'nothing to save', start: spareSignal, one: dropSignal(SPARE), two: dropSignal(SPARE), holds: (p) => signalOf(p, SPARE), want: undefined },
-  { edits: 'two new signals with one name', outcome: 'second Save', one: newSignal('ICD-SIG-777771', '[New]'), two: newSignal('ICD-SIG-777772', '[New]'), holds: (p) => names(p, '[New]'), want: ['[New]', '[New]'] },
+  { edits: 'one signal removed by both', outcome: 'first Save', start: spareSignal, one: dropSignal(SPARE), two: dropSignal(SPARE), holds: (p) => signalOf(p, SPARE), want: undefined },
+  { edits: 'two new signals with one name', outcome: 'asks', says: /New/, one: newSignal('ICD-SIG-777771', '[New]'), two: newSignal('ICD-SIG-777772', '[New]'), holds: (p) => names(p, '[New]'), want: ['[New]', '[New]'] },
   { edits: 'two new LRUs with one name', outcome: 'asks', one: newLru('SAME', 'ICD-DEV-800001', 'Mine'), two: newLru('SAME', 'ICD-DEV-800002', 'Yours') },
-  { edits: 'two new signals with one ID', outcome: 'notes', one: newSignal(NEW, '[Mine]'), two: newSignal(NEW, '[Yours]'), holds: (p) => names(p, '[Mine]', '[Yours]'), want: ['[Mine]', '[Yours]'] },
-  { edits: 'two new LRUs with one ID', outcome: 'second Save', one: newLru('MINE', 'ICD-DEV-800000'), two: newLru('YOURS', 'ICD-DEV-800000'), holds: lrus, want: ['MINE', 'YOURS'] },
-  { edits: 'two new messages with one ID', outcome: 'notes', one: newMessage('Mine', 'ICD-DEV-0004'), two: newMessage('Yours', 'ICD-DEV-0002'), holds: (p) => p.messages.filter((m) => m.name === 'Mine' || m.name === 'Yours').map((m) => m.name).sort(), want: ['Mine', 'Yours'] },
+  { edits: 'two new signals with one ID', outcome: 'first Save', says: /ICD-/, one: newSignal(NEW, '[Mine]'), two: newSignal(NEW, '[Yours]'), holds: (p) => names(p, '[Mine]', '[Yours]'), want: ['[Mine]', '[Yours]'] },
+  { edits: 'two new LRUs with one ID', outcome: 'first Save', says: /ICD-/, one: newLru('MINE', 'ICD-DEV-800000'), two: newLru('YOURS', 'ICD-DEV-800000'), holds: lrus, want: ['MINE', 'YOURS'] },
+  { edits: 'two new messages with one ID', outcome: 'first Save', says: /ICD-/, one: newMessage('Mine', 'ICD-DEV-0004'), two: newMessage('Yours', 'ICD-DEV-0002'), holds: (p) => p.messages.filter((m) => m.name === 'Mine' || m.name === 'Yours').map((m) => m.name).sort(), want: ['Mine', 'Yours'] },
   { edits: 'an LRU removed, and made a receiver', outcome: 'asks', start: spareLru, one: dropLru, two: useLru },
 ];
 
@@ -145,25 +147,33 @@ async function mount(p: Project) {
   await waitFor(() => expect(now?.project.devices.length).toBeTruthy());
 }
 
-/** Presses Save, and says what came of it. */
-async function pressed(theirs: Project): Promise<Outcome> {
+/** Presses Save, and says what came of it, and what the bar said. */
+async function pressed(theirs: Project): Promise<{ outcome: Outcome; said: string }> {
   await save();
   if (now.blocked) {
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(await onDisk()).toEqual(theirs);
-    return 'asks';
+    return { outcome: 'asks', said: '' };
   }
-  if (!now.dirty) return /holds? every edit that you had here/.test(now.notice ?? '') ? 'nothing to save' : 'first Save';
-  expect(now.notice).toMatch(/^Nothing was saved yet\. Save again to store your edits\./);
+  const said = now.notice!;
+  if (!now.dirty) {
+    expect(said).toMatch(/^Saved\. Ben stored changes meanwhile: .+\. They are in your project now\./);
+    act(() => now.undo?.());
+    expect(now.dirty).toBe(false);
+    // What the page shows as saved is what is in the folder.
+    expect(sameContent(now.project, await onDisk())).toBe(true);
+    return { outcome: 'first Save', said };
+  }
+  expect(said).toMatch(/^Nothing was saved yet(\. Save again to store your edits\.|, because the two versions do not fit together\. Mend what is named here, or save again to store it as it is\.)/);
   expect(await onDisk()).toEqual(theirs);
-  const more = now.notice!.split('Undo goes back to the stored version.')[1]!.trim();
+  const more = said.split('Undo goes back to the stored version.')[1]!.trim();
   await save();
   if (asked.length) {
     expect(await onDisk()).toEqual(theirs);
-    return 'asks';
+    return { outcome: 'asks', said };
   }
   expect(now.dirty).toBe(false);
-  return more ? 'notes' : 'second Save';
+  return { outcome: more ? 'asks' : 'second Save', said };
 }
 
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'icd-two-edits-')); [asked, running] = [[], []]; });
@@ -181,7 +191,9 @@ it.each(WAYS)('%s, %s: %s', async (_edits, _way, outcome, pair, mine, theirs) =>
   act(() => void now.update(mine));
   expect(now.dirty).toBe(true);
   await other(theirs);
-  expect(await pressed(await onDisk())).toBe(outcome);
+  const came = await pressed(await onDisk());
+  expect(came.outcome, came.said).toBe(outcome);
+  if (pair.says) expect(came.said).toMatch(pair.says);
   if (pair.holds) {
     const after = await onDisk();
     expect(pair.holds(after)).toEqual(pair.want);

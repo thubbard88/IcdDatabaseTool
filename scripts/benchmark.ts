@@ -20,7 +20,7 @@ import { projectRequirements } from '../src/core/requirements';
 import type { Project } from '../src/core/model/types';
 import { pageAndHost, runProgram, writersAtOnce, type Where } from './benchmarkParts/programs';
 import { commit, describe, LARGE, makeProject, SMALL } from './benchmarkParts/project';
-import { lostEdits, triesText } from './benchmarkParts/writers';
+import { lostEdits, savedAgain, triesText } from './benchmarkParts/writers';
 
 /**
  * How long the storage and the calculations take on a large invented project, without a screen: npm run benchmark
@@ -137,6 +137,8 @@ const heap = () => { (globalThis as { gc?: () => void }).gc?.(); return process.
 async function programs(name: string, at: Where, load: () => Promise<Project>): Promise<void> {
   const all = await writersAtOnce(at, EDITORS, ROUNDS);
   const lost = lostEdits(await load(), EDITORS, ROUNDS);
+  const again = savedAgain(all);
+  if (again) throw new Error(`${again} times somebody had to save a second time, though each edits something else.`);
   if (lost.length) throw new Error(`Lost: ${lost.join('; ')}.`);
   record(`${name}: save one edit while ${EDITORS} programs save at once`, all.map((x) => x.ms));
   console.log(`  ${triesText(all)}; no edit lost`);

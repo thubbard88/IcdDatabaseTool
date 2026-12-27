@@ -259,10 +259,11 @@ Nobody's work is overwritten without their knowing.
 
 1. Ann and Bob both have the project open. Ann saves.
 2. Bob's workbench looks for changes every five seconds. If Bob has no unsaved edits, it shows Ann's version. If he has, the two are combined.
-3. If Bob saves before that, the save is refused, nothing is written, and the two are combined in the same way.
-4. Where they changed different things, Bob is told, and saves again. Where both changed the same value, Bob sees both side by side and chooses. Commits of both are kept. Where Bob's commit now holds something else than he committed, or something refers to a record that Ann removed, a note names it.
+3. If Bob saves before that, and they changed different things, his save goes on top of hers. Both are stored, and Bob does not save again. The bar says who stored what meanwhile, with a link to it, and names each record that both edited.
+4. Where both changed the same value, nothing is written. Bob sees both side by side, chooses, and saves again. The same holds where the two do not fit together, such as one name for two LRUs: the bar says what it is.
+5. A commit or a release by Bob stops, as he has not seen what Ann stored. He looks at it and tries again. Commits of both are kept. Where Bob's commit now holds something else than he committed, or something refers to a record that Ann removed, a note names it.
 
-The same holds for [software endpoints, signal bindings and configurations](data-format.md#integration): two people who change different bindings only save again, and where both changed one binding, it is named and Bob chooses.
+The same holds for [software endpoints, signal bindings and configurations](data-format.md#integration): two people who change different bindings both get their save through, and where both changed one binding, it is named and Bob chooses.
 
 A save is one transaction: all of it is stored, or none. If the connection breaks at the very moment a save is confirmed, the workbench cannot know which of the two happened, and says so. Save again: if it was stored after all, nothing is written twice.
 

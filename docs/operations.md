@@ -289,8 +289,10 @@ Reading a folder with tens of thousands of files takes seconds. When it took lon
 | The editor or the computer stopped during a save | Nothing is lost that was saved before | Open the project again. The save is finished, or was never begun. Then look whether your last edits are there |
 | "An earlier save was interrupted and ... has been changed since" | Something else, such as a checkout, wrote to the files before the save could be finished | The files are as that program left them. What the save held is in `.icd-journal-unused-<time>.txt`. Enter what you still need again, and delete that file |
 | "... could not be written ... The stored files are as they were" | The disk is full, or the file may not be written, or another program kept it open | Mend that and save again. Your edits are still on screen |
-| "Another program is saving to this folder" | Another window or computer is saving, or one stopped while it did | Save again. A lock left behind is removed after half a minute |
-| The stored project changed since you opened it | Someone else saved first. Nothing was overwritten | Their work and yours are combined. Choose where both changed the same value, and save again |
+| "Another program is saving to this folder" | Another window or computer has been saving for more than ten seconds, or one stopped while it did | Save again. A lock left behind is removed after half a minute |
+| "Saved. Ben stored changes meanwhile" | Someone else saved first, and edited other things. Both are stored | Nothing. **See what changed** leads to their edits. A line below says when you both edited one record |
+| "Nothing was saved yet", with "Save again to store your edits" or "because the two versions do not fit together" | Someone else saved first, and the two versions do not go together by themselves. Nothing was overwritten | Choose where both changed the same value. Mend what the bar names, such as one name for two LRUs. Then save again |
+| "The folder was taken over by another program in the middle of this save" | The computer slept, or stopped answering, for more than half a minute while it saved, and somebody else saved | Look at what is stored now. Save again if your edits are not in it |
 | "... holds a Git merge that is not finished" | Git stopped at a conflict | Settle it in the files the message names, or `git merge --abort` |
 | "project.json says that the folder is in format ..., but ... are from a later one", or files of an older format are named | Files of two formats are mixed, as after half a restore or a merge of a branch from before the upgrade | Restore with both commands above, or undo the merge (`git merge --abort`), open the older branch with this version, change any value and change it back, such as the description of a signal, press **Save**, and merge again. See [format 5](data-format.md#version-5), and for older folders [format 4](data-format.md#version-4) |
 | "The data is in format ..., written by a newer version" | Someone has upgraded | Upgrade too. Nothing was written |
@@ -335,7 +337,7 @@ The tables above are of storage and calculation. The benchmark also measures wha
 
 - One save from the page to the disk and back, for one changed word. The page and the extension host are two programs, and the messages between them go as text. What VS Code does itself and drawing are not in it.
 - The same for an edit that is not saved, until the host has it on the disk.
-- Four people who edit other records and save at the same moment, each a program of its own, until the edit is stored. A writer who is refused goes on from what the other one stored. The merge that the page does then is not in it.
+- Four people who edit other records and save at the same moment, each a program of its own, until the edit is stored. Each is a page and its host, and what the others stored meanwhile is put under the edit on the way. The benchmark fails when somebody has to save a second time, or an edit is lost.
 - The most memory of the extension host, after it has opened the project, taken 20 edits and saved 20 times.
 - The same for a small project: 1,000 signals, 40 LRUs, 10 buses, 100 commits.
 

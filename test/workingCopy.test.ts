@@ -6,7 +6,7 @@ import { changeId, conflictId } from '../src/core/diff';
 import * as copy from '../src/webview/model/workingCopy';
 import type { State, Step } from '../src/webview/model/workingCopy';
 import { cameFrom, offlineWhy, placedIn, withRights } from '../src/webview/model/source';
-import { say, sayChanged, sayNotDone, unsay } from '../src/webview/model/said';
+import { say, sayChanged, sayNotDone, sayStored, unsay } from '../src/webview/model/said';
 import { Questions } from '../src/webview/model/questions';
 import { releasable } from './releaseFixture';
 
@@ -192,6 +192,47 @@ describe('what others store', () => {
   });
 });
 
+describe('a save that went on top of others', () => {
+  const answer = (project: Project, more: Partial<NonNullable<copy.Answer['onTop']>> = {}): copy.Answer => ({ revision: 'v2', over: ['v1'], onTop: { sent: 'sent-1', project, notes: ['One note.', 'Another.'], others: { by: ['Ben'], what: '1 signal', first: 'signals/x' }, ...more } });
+  const mine = edited(at(), described('mine'));
+
+  it('shows what is stored, with nothing to save or to undo, and one line for each thing', () => {
+    const both = described('theirs', 1)(mine.working);
+    const { state, effects } = copy.confirmed(saving(mine), answer(both));
+    expect([state.base, texts(state.saved), copy.isDirty(state), state.saving, state.past, copy.undo(state, {})]).toEqual(['v2', ['mine', 'theirs'], false, undefined, [], undefined]);
+    expect(effects).toEqual([{ do: 'sayStored', see: 'signals/x', lines: ['Saved. Ben stored changes meanwhile: 1 signal. They are in your project now.', 'One note.', 'Another.'] }]);
+  });
+
+  it('keeps what was typed meanwhile, and Undo goes back to what is stored', () => {
+    const later = edited(saving(mine), described('typed'), described('typed more'));
+    const both = described('theirs', 1)(mine.working);
+    const { state } = copy.confirmed(later, answer(both));
+    expect([state.base, texts(state.working), copy.isDirty(state), state.past.length]).toEqual(['v2', ['typed more', 'theirs'], true, 1]);
+    const back = copy.undo(state, {}) as { state: State };
+    expect([texts(back.state.working), copy.isDirty(back.state)]).toEqual([['mine', 'theirs'], false]);
+  });
+
+  it('leaves what was taken back during it as an edit, although it is stored now', () => {
+    const back = copy.undo(saving(mine), {}) as { state: State };
+    const { state } = copy.confirmed(back.state, answer(described('theirs', 1)(mine.working)));
+    expect([texts(state.saved), texts(state.working), copy.isDirty(state)]).toEqual([['mine', 'theirs'], ['was', 'theirs'], true]);
+  });
+
+  it('asks where that clashes with theirs: the edits rest on what was sent until somebody has chosen', () => {
+    const later = edited(saving(mine), described('typed', 1));
+    const both = described('theirs', 1)(mine.working);
+    const { state, effects } = copy.confirmed(later, answer(both));
+    expect([state.base, texts(state.saved), texts(state.conflict?.disk), state.conflict?.revision, texts(state.working)]).toEqual(['sent-1', ['mine', 'was'], ['mine', 'theirs'], 'v2', ['mine', 'typed']]);
+    expect(effects).toEqual([expect.objectContaining({ do: 'sayStored', lines: expect.arrayContaining([expect.stringMatching(/not saved yet, and clashes/)]) })]);
+  });
+
+  it('looks after that at what came in meanwhile, but not at what is under it', () => {
+    const both = described('theirs', 1)(mine.working);
+    const wait = (revision: string) => copy.arrived(saving(mine), { disk: START, revision }, {}).state;
+    expect([copy.confirmed(wait('v1'), answer(both)).then, copy.confirmed(wait('v2'), answer(both)).then, copy.confirmed(wait('v3'), answer(both)).then?.revision]).toEqual([undefined, undefined, 'v3']);
+  });
+});
+
 describe('an act of the server', () => {
   const asked = (s: State, done = vi.fn()): State => ({ ...s, governing: { id: 7, done } });
   it('counts only the answer that is waited for, once', () => {
@@ -254,6 +295,12 @@ describe('where the project came from', () => {
 });
 
 describe('what the bar says', () => {
+  it('of a save on top of others has its link only for as long as it is there', () => {
+    const s = sayStored({}, ['One.', 'Two.'], 'signals/x');
+    expect(s).toEqual({ notice: 'One.\nTwo.', see: { record: 'signals/x' } });
+    for (const next of [say(s, 'other'), sayChanged(s, 'other'), sayNotDone(s, 'other'), unsay(s, s.notice)]) expect(next.see).toBeUndefined();
+  });
+
   it('keeps in front that something was not made, until the next try', () => {
     let s = sayNotDone(say({}, 'before'), 'Nothing was committed.');
     expect(s.notice).toBe('Nothing was committed. before');
@@ -277,5 +324,38 @@ describe('questions', () => {
     q.answered(ids[2], { answer: 'late' }, undefined);
     expect(await Promise.allSettled([a, b, c])).toMatchObject([{ reason: { message: 'no' } }, { value: 'b' }, { reason: { message: 'gone' } }]);
     expect(new Set([...ids, q.number()]).size).toBe(4);
+  });
+});
+
+describe('what others stored, coming in under edits before Save is pressed', () => {
+  // The watch brings it within moments, so this is the usual way, and the save after it asks nothing any more.
+  const signal = (id: string, name: string) => (p: Project): Project => ({ ...p, signals: [...p.signals, { id, name, type: 'float' }] });
+  const field = (x: object) => (p: Project): Project => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, ...x })) });
+  const said = (mine: (p: Project) => Project, theirs: (p: Project) => Project) => { const { state, effects } = copy.arrived(edited(at(), mine), { disk: theirs(START), revision: 'v1' }, {}); return { state, text: effects.map((e) => ('text' in e ? e.text : '')).join(' ') }; };
+
+  it('says that two things have one name now, as a save would', () => {
+    const { state, text } = said(signal('ICD-SIG-777771', '[Same]'), signal('ICD-SIG-777772', '[Same]'));
+    expect(copy.isDirty(state)).toBe(true);
+    expect(text).toMatch(/Those changes were added to yours\. .*Two signals are called \[Same\] now: one is yours/);
+    expect(text).not.toMatch(/nothing overlapped/);
+  });
+  it('names a record that both edited, as two fields can belong together', () => {
+    const { text } = said(field({ unit: 'km/h' }), field({ max: 99 }));
+    expect(text).toMatch(/You and someone else both edited the signal .+\. Both edits are kept: yours of unit, and the one by someone else of maximum\./);
+    expect(text).not.toMatch(/nothing overlapped/);
+  });
+  it('says so after a question was answered, too', () => {
+    const { state } = said((p) => signal('ICD-SIG-777771', '[Same]')(described('mine')(p)), (p) => signal('ICD-SIG-777772', '[Same]')(described('theirs')(p)));
+    const done = copy.resolved(state, Object.fromEntries(copy.clashes(state).map((c) => [conflictId(c), 'local' as const])))!;
+    expect(done.effects).toMatchObject([{ do: 'say', text: expect.stringMatching(/Two signals are called \[Same\] now/) }]);
+  });
+  it('does not say that the stored version holds an edit that had no place any more', () => {
+    const rig = { ...START, targets: [{ id: 'ICD-TGT-777777', name: 'Rig', key: 'rig', kind: 'software' as const }] };
+    const mine = edited(copy.open(rig, { session: 3, base: 'v0' }).state, (p) => ({ ...p, symbolLists: [{ id: 'ICD-TGT-777777', source: 'a.map', symbols: [{ name: 'a' }] }] } as unknown as Project));
+    const { targets: _gone, ...without } = rig;
+    const step = copy.overtaken(saving(mine), { disk: without, revision: 'v1' }, {}, ['The list of names of Rig is not kept, because the endpoint was deleted at the same time.']);
+    const text = step.effects.map((e) => ('text' in e ? e.text : '')).join(' ');
+    expect(text).toMatch(/Nothing is left of your edits to save\. .*not kept, because the endpoint was deleted/);
+    expect(text).not.toMatch(/holds? every edit/);
   });
 });

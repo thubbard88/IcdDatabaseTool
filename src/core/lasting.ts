@@ -1,6 +1,7 @@
 import type { Disposition, Project } from './model/types';
 import { editRecords } from './editRecords';
 import { allRevisions, type AnyRevision } from './instances/edit';
+import { same } from './diff';
 import { withMarks } from './people';
 import { canonical } from './sha256';
 
@@ -49,6 +50,12 @@ export function onlyWrittenDown(was: Project, now: Project): boolean {
   const others = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => !(WRITTEN_DOWN as readonly string[]).includes(k)) as (keyof Project)[];
   return others.every((k) => was[k] === now[k] || alike(was[k], now[k]));
 }
+
+/** Parts in which a person says something about exactly the project that they see: a commit, a release, an approval, an accepted warning. */
+const DECIDED = ['history', 'baselines', 'baseline', 'baselineLabel', 'approvalRecords', 'dispositions'] as const;
+
+/** Whether these edits hold a decision. It counts for the project that was on screen, so it is not put on top of somebody else's work without a look. */
+export const holdsDecision = (was: Project, edited: Project): boolean => DECIDED.some((k) => !same(was[k], edited[k]));
 
 /** An edited project that rests on `was`, with what was written down since. Everything else stays the same object. */
 export function withWrittenDown(stored: Project, was: Project, edited: Project): Project {

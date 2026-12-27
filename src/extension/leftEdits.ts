@@ -36,7 +36,7 @@ export async function askAboutLeft(keeper: EditKeeper, ui: Ui, s: Session, store
       if (overtaken()) return undefined;
       if (choice === 'Discard') await keeper.drop(f);
       else if (choice !== 'Restore') return undefined;
-      else if (await keeper.adopt(f, () => !overtaken())) return { session: { ...s, known: alsoKnown(NOTHING_KNOWN, edits.base, edits.stored) }, version: 0, base: edits.base, project: edits.project };
+      else if (await keeper.adopt(f, () => !overtaken())) return { session: { ...s, known: alsoKnown(NOTHING_KNOWN, edits.base, edits.stored) }, version: 0, base: edits.base, project: edits.project, asks: edits.asks };
       else if (overtaken()) return undefined;
       else ui.error('Another window has taken these edits.');
     }

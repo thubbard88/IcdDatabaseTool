@@ -56,6 +56,13 @@ export const JOURNAL_OF_INTEGRATION = 5;
 export const JOURNAL_OF_SYMBOLS = 6;
 /** Saves take milliseconds; a lock this old was left by a program that stopped. */
 const STALE_MS = 30_000;
+/** A new file that was not touched for this long is of no save that is under way: every one tells every few seconds that it is alive. */
+const LEFT_MS = 10 * 60_000;
+/** The name of a file on its way to its place. */
+const NEW_FILE = /^\.icd-tmp-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+/** How long the folder is waited for by default: a save does it for longer, as somebody else's takes seconds in a large project. */
+const WAIT_MS = 2000;
+const SAVE_WAIT_MS = 10_000;
 /** How soon a folder that another program held is tried again. */
 const AGAIN_MS = 5000;
 
@@ -221,7 +228,7 @@ interface Ahead { got(file: Pick<Taken, 'name' | 'text' | 'value' | 'like'>): vo
 const settledLook = ({ look, changedMs }: Look, asked: number) => (changedMs < asked - JUST_NOW_MS ? look : undefined);
 
 /** What `read` gives. `again` says whether all is still as it was read, where that can be asked in less time than by reading again. */
-interface Found { files: FileSet | undefined; strays: string[]; again?: () => Promise<boolean> }
+interface Found { files: FileSet | undefined; strays: string[]; /** New files that never came to their place. */ unplaced: string[]; again?: () => Promise<boolean> }
 
 export class JsonRepository implements ProjectRepository<StoredProject> {
   /** Revision last loaded or saved here, so that our own writes are not reported as outside changes. */
@@ -292,12 +299,14 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   }
 
   /**
-   * Names of the workbench's own files that are there, and of others beside them that look like data. With `begin`, the
-   * files of a very large project are read as well while the rest is still being listed.
+   * Names of the workbench's own files that are there, of others beside them that look like data, and of new files that
+   * never came to their place. With `begin`, the files of a very large project are read as well while the rest is still
+   * being listed.
    */
-  private async names(meanwhile?: () => void, begin?: (found: (folder: string, held: Entry[] | undefined) => void) => Whole): Promise<{ own: string[]; strays: string[] }> {
+  private async names(meanwhile?: () => void, begin?: (found: (folder: string, held: Entry[] | undefined) => void) => Whole): Promise<{ own: string[]; strays: string[]; unplaced: string[] }> {
     const own = new Set(allPlaces(this.layout).flatMap((p) => (isFile(p) ? [p.file] : isRecords(p) ? p.files.map((f) => prefixOf(p) + f) : [])));
     const strays = new Set<string>();
+    const unplaced = new Set<string>();
     let left: string[] = [];
     const within: string[] = [];
     const sort = (folder: string, deeper: boolean, held: Entry[]): Part => {
@@ -306,7 +315,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         const name = `${folder}/${n}`;
         if (own.has(name)) continue;
         if (isOwn(name, this.layout)) { own.add(name); found.files.push(name); }
-        else if (n.startsWith('.')) continue;
+        else if (n.startsWith('.')) { if (kind !== 'folder' && NEW_FILE.test(n)) unplaced.add(name); }
         else if (deeper && kind === 'folder') { within.push(name); found.folders.push(name); }
         else if (name.endsWith('.json')) strays.add(name);
       }
@@ -334,7 +343,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       } else meanwhile?.();
     }
     await each(left, async (folder) => { sort(folder, false, await this.held(folder)); });
-    return { own: [...own], strays: [...strays].sort() };
+    return { own: [...own], strays: [...strays].sort(), unplaced: [...unplaced] };
   }
 
   private areMany = (names: string[]) => names.length >= (this.options.many ?? MANY);
@@ -356,7 +365,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       known.length ? askOfMany('look', known, this.at, (name, got, asked) => { goOn(); looked.set(name, got && settledLook(got, asked)); }) : undefined,
     ]);
     for (const x of [listed, asked]) if (x.status === 'rejected') throw x.reason;
-    const { own, strays } = (listed as PromiseFulfilledResult<Awaited<ReturnType<JsonRepository['names']>>>).value;
+    const { own, strays, unplaced } = (listed as PromiseFulfilledResult<Awaited<ReturnType<JsonRepository['names']>>>).value;
     // Whatever lies there under a name that is not the workbench's own is none of its business.
     if (texts.size) { const all = new Set(own); for (const name of texts.keys()) if (!all.has(name)) { texts.delete(name); this.seen.delete(name); } }
     const take = (name: string, look: string | undefined, text: string | undefined) => {
@@ -383,13 +392,13 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       if (!same(name, look)) take(name, look, await this.text(name));
     });
     for (const name of this.seen.keys()) if (!texts.has(name)) this.seen.delete(name);
-    if (!texts.size) return { files: undefined, strays };
+    if (!texts.size) return { files: undefined, strays, unplaced };
     const { last } = this;
-    if (last && Object.keys(last).length === texts.size && Object.keys(last).every((name) => texts.get(name) === last[name])) return { files: last, strays };
+    if (last && Object.keys(last).length === texts.size && Object.keys(last).every((name) => texts.get(name) === last[name])) return { files: last, strays, unplaced };
     // What was read one by one is not among what the threads can say something of. Of what was not there, it is asked again.
     const standsStill = others.some((name) => texts.has(name)) ? undefined : whole?.again;
     const again = standsStill && (async () => (await Promise.all([standsStill(), ...others.map(async (name) => (await this.text(name)) === undefined)])).every(Boolean));
-    return { again, strays, files: (this.last = Object.fromEntries([...texts.keys()].sort().map((name) => [name, texts.get(name)!]))) };
+    return { again, strays, unplaced, files: (this.last = Object.fromEntries([...texts.keys()].sort().map((name) => [name, texts.get(name)!]))) };
   }
 
   private revision(files: FileSet | undefined): string {
@@ -427,10 +436,10 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
   }
 
-  private async withLock<T>(work: () => Promise<T>): Promise<T> {
+  private async withLock<T>(work: (held: () => Promise<boolean>) => Promise<T>, waitMs = WAIT_MS): Promise<T> {
     if (this.options.readOnly) throw new ReadOnlyError('This folder was opened to read only.');
     const token = `${randomUUID()} ${process.pid} ${HERE}`;
-    const until = Date.now() + (this.options.lockWaitMs ?? 2000);
+    const until = Date.now() + (this.options.lockWaitMs ?? waitMs);
     for (;;) {
       try {
         await patiently(() => fs.writeFile(this.at(LOCK), token, { flag: 'wx' }));
@@ -457,13 +466,32 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     }
     // Converting a long history on a slow disk may take longer than a lock is believed.
     const alive = setInterval(() => { const now = new Date(); fs.utimes(this.at(LOCK), now, now).catch(() => {}); }, STALE_MS / 6);
+    // A computer that slept for longer than a lock is believed wakes up without it, and does not know it.
+    const held = () => this.text(LOCK).then((holder) => holder === token, () => true);
     try {
-      return await work();
+      return await work(held);
     } finally {
       clearInterval(alive);
       // One that cannot be removed is not believed after a while. What became of the save is not to be hidden by that.
       if ((await this.text(LOCK).catch(() => undefined)) === token) await patiently(() => fs.rm(this.at(LOCK), { force: true })).catch(() => {});
     }
+  }
+
+  /**
+   * Removes the new files that programs left when they were stopped in the middle of a save. Call with the lock held, so
+   * nobody else is saving. All the same only old ones go, by the clock of the disk that they are on: one that is young can
+   * be of a program that lost its lock and does not know it. Nothing depends on this, so a failure is not told.
+   */
+  private async clearLeft(names: string[]): Promise<void> {
+    try {
+      const top = (await patiently(() => fs.readdir(this.folder, { withFileTypes: true }))).filter((e) => e.isFile() && NEW_FILE.test(e.name)).map((e) => e.name);
+      if (!top.length && !names.length) return;
+      const lock = await fs.stat(this.at(LOCK));
+      await each([...top, ...names], async (name) => {
+        const s = await fs.lstat(this.at(name));
+        if (s.isFile() && lock.ctimeMs - s.mtimeMs > LEFT_MS) await fs.rm(this.at(name), { force: true });
+      });
+    } catch { /* The next save tries again. */ }
   }
 
   /** Finishes a save that was interrupted. Call with the lock held. Gives a warning when it could not. */
@@ -699,9 +727,9 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         throw new Error(`Nothing was written, because the stored files cannot be read. ${(e as Error).message}`);
       }
     };
-    const done = await this.withLock(async () => {
+    const done = await this.withLock(async (held) => {
       await this.recover();
-      const { files: disk } = await this.read();
+      const { files: disk, unplaced } = await this.read();
       const current = this.revision(disk);
       // Somebody else saved. Nothing will be written, so the others need not wait until it is worked out what to say.
       if (current !== base) return { disk, current };
@@ -713,12 +741,16 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       const own = formatOf(target) ?? this.layout.format;
       const format = changed.some(isIntegrationFile) ? Math.max(own, changed.some(isSymbolsFile) ? JOURNAL_OF_SYMBOLS : JOURNAL_OF_INTEGRATION) : own;
       const journal: Journal = { format, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] ?? null }])) };
+      // Somebody else may have saved since these files were read, and would be written over.
+      if (!(await held())) throw new BusyError('Nothing was written, because the folder was taken over by another program in the middle of this save. Your computer may have been asleep. Save again.');
       await replaceFile(this.at(JOURNAL), JSON.stringify(journal));
       let writing = 'The folder';
       try {
         await this.putAll(journal, 'forward', (name) => { writing = name; }, progress);
       } catch (e) {
         const why = `${writing} could not be written: ${(e as Error).message}.`;
+        // Whoever has the folder now has finished this save by its journal, and may have saved on top of it. Nothing of that is taken back.
+        if (!(await held())) { const text = 'The folder was taken over by another program in the middle of this save, which may have finished it. Look at what is stored now, and save again if your edits are not in it.'; throw unsure(new Error(text), text); }
         let back = false;
         try {
           await replaceFile(this.at(JOURNAL), JSON.stringify({ ...journal, direction: 'back' }));
@@ -737,8 +769,9 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       this.known = revisionOf(target);
       this.last = Object.fromEntries(Object.keys(target).sort().map((name) => [name, target[name]]));
       this.about = { files: this.last, revision: this.known, extras: this.extras };
+      await this.clearLeft(unplaced);
       return this.known;
-    });
+    }, SAVE_WAIT_MS);
     if (typeof done === 'string') return done;
     const { disk, current } = done;
     const { target, there } = onto(disk);
