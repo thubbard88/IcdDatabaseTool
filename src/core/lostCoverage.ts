@@ -96,6 +96,29 @@ const LIMITS: Limit[] = [
   { id: 'accuracy', inUnit: true, of: (s) => s.accuracy, easier: (was, now) => above(now, was), value: (n, s) => `±${plainNumber(n)}${unit(s)}`, gone: (v) => `The needed accuracy of ${v} was removed.`, moved: (was, now) => `The needed accuracy was relaxed from ${was} to ${now}.` },
 ];
 
+type Wire = { from: string; to: string; x: Discrete };
+const wiresOf = (q: Project) => new Map(q.discreteLinks.flatMap((l) => l.discretes.map((x): [string, Wire] => [x.id, { from: l.from, to: l.to, x }])).reverse());
+
+/** Which record of `now` each record of `was` is. By this every comparison of two versions says that one is the same. */
+export function matchOf(was: Coverage, now: Coverage) {
+  const [old, p] = [was.project, now.project];
+  // The one that took the place of a signal is that signal here.
+  const replaced = replacedBetween({ signals: old.signals } as Design, { signals: p.signals } as Design);
+  // So is a new one of the same name, where the old one is gone: taken out and made anew, or an LRU that was exchanged. What it has not got is lost.
+  const signalAnew = sameName(was.signals, now.signals, (s) => s.name);
+  const lruAnew = sameName(was.devices, now.devices, (d) => d.id);
+  const busAnew = sameName(was.buses, now.buses, (b) => b.name);
+  const wiresNow = wiresOf(p);
+  const wireAnew = sameName(wiresOf(old), wiresNow, (w) => w.x.name);
+  return {
+    nowOf: (id: string): Signal | undefined => replaced.get(id)?.now ?? now.signals.get(signalAnew.get(id) ?? id),
+    /** By permanent ID. */
+    seat: (uid: string) => lruAnew.get(uid) ?? uid,
+    busNow: (id: string) => now.buses.get(busAnew.get(id) ?? id),
+    wireNow: (id: string) => wiresNow.get(wireAnew.get(id) ?? id),
+  };
+}
+
 /**
  * What `now` no longer covers of what `was` did, by rule and ID. `history` only adds to the words which commit took out a
  * signal or an LRU: no ID, evidence or kind depends on it, so two people with the same two designs find the same.
@@ -111,26 +134,13 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
   };
   const [old, p] = [was.project, now.project];
 
-  // The one that took the place of a signal is that signal here.
-  const replaced = replacedBetween({ signals: old.signals } as Design, { signals: p.signals } as Design);
-  // So is a new one of the same name, where the old one is gone: taken out and made anew, or an LRU that was exchanged. What it has not got is lost.
-  const signalAnew = sameName(was.signals, now.signals, (s) => s.name);
-  const lruAnew = sameName(was.devices, now.devices, (d) => d.id);
-  const busAnew = sameName(was.buses, now.buses, (b) => b.name);
-  const nowOf = (id: string): Signal | undefined => replaced.get(id)?.now ?? now.signals.get(signalAnew.get(id) ?? id);
-  const seat = (uid: string) => lruAnew.get(uid) ?? uid;
+  const { nowOf, seat, busNow, wireNow } = matchOf(was, now);
   const lruNow = (uid: string) => now.devices.get(seat(uid));
-  const busNow = (id: string) => now.buses.get(busAnew.get(id) ?? id);
   const signalNamed = (id: string): Named => ({ id, name: nowOf(id)?.name ?? was.signals.get(id)?.name ?? id });
   const lruNamed = (uid: string): Named => ({ id: uid, name: (lruNow(uid) ?? was.devices.get(uid))?.id ?? uid });
   const removed = (id: string) => { const h = takenOut(history).get(id); return h ? `was removed in ${labelOf(history, h)}: ${h.message.split('\n')[0].replace(/\.$/, '')}.` : 'was removed.'; };
   /** Why nothing is asked of the signal any more. Undefined while it is in use. */
   const signalGone = (id: string) => { const s = nowOf(id); return s?.retiredBy ? `was retired in favour of ${signalNamed(s.retiredBy).name} (${s.retiredBy}).` : s ? undefined : removed(id); };
-  type Wire = { from: string; to: string; x: Discrete };
-  const wiresOf = (q: Project) => new Map(q.discreteLinks.flatMap((l) => l.discretes.map((x): [string, Wire] => [x.id, { from: l.from, to: l.to, x }])).reverse());
-  const wiresNow = wiresOf(p);
-  const wireAnew = sameName(wiresOf(old), wiresNow, (w) => w.x.name);
-  const wireNow = (id: string) => wiresNow.get(wireAnew.get(id) ?? id);
   const messageNamed = (id: string) => { const q = messageById(p, id) ? p : old; const m = messageById(q, id); return m ? messageText(q, m) : id; };
 
   const openSignal = (id: string): FindingTarget => ({ label: signalNamed(id).name, action: 'Open', screen: 'signals', param: nowOf(id)?.id });
