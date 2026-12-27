@@ -34,7 +34,7 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
   2: ['Match the hardware', 'One LRU type for all of them, and which port of it each of their ports is.'],
   3: ['Match the messages', 'Which message of each LRU is the same as one of the first. Proposed from the signals and layouts, never from a name.'],
   4: ['Settle the differences', 'What the messages say differently, and what becomes of it.'],
-  5: ['Define the interface', 'What each LRU may set for itself, and what an LRU of this kind can do without.'],
+  5: ['Define the description', 'What each LRU may set for itself, and what an LRU of this kind can do without.'],
   6: ['Look at the names', 'Every name that changes in the workbench and in generated code.'],
   7: ['Review and apply', 'What is shared afterwards. Everything is still sent and received as it is now.'],
 };
@@ -90,13 +90,13 @@ function Done() {
   if (!model || !pin) return null;
   return (
     <Applied
-      guide={combineGuide} title={`${namesOfAll(d, draft)} have one interface in the working copy`} undo="Undo all of it"
+      guide={combineGuide} title={`${namesOfAll(d, draft)} have one description in the working copy`} undo="Undo all of it"
       actions={<button type="button" className="btn primary" onClick={() => { combineGuide.end(); navigate('devices', draft.model); }}>Open {deviceName(d, draft.model)}</button>}
     >
       <Panel title="What it is now">
         <KeyValue rows={[
-          ['Interface', `${pin.name} ${pin.label}`], ['LRUs that have it', plural(d.devices.filter((x) => x.interfaceRevision === pin.id).length, 'LRU')],
-          ['LRU type', d.deviceTypes?.find((t) => t.id === model.typeId)?.name], ['Sends', plural(pin.outputs.length, 'message')], ['Reads', plural(pin.inputs.length, 'input')],
+          ['Description', `${pin.name} ${pin.label}`], ['LRUs that have it', plural(d.devices.filter((x) => x.interfaceRevision === pin.id).length, 'LRU')],
+          ['LRU type', d.deviceTypes?.find((t) => t.id === model.typeId)?.name], ['Sends', plural(pin.outputs.length, 'message')], ['Needs', plural(pin.inputs.length, 'need')],
         ]} />
         <p className="as-hint as-gap">An edit of a shared message now reaches all of them. To take one LRU out again, open it and use This installation.</p>
       </Panel>

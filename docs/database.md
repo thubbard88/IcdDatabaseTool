@@ -201,7 +201,7 @@ Everything is in the schema `icd_workbench`. Each collection has a table with on
 
 `published_messages`, `message_signals`, `routing`, `ports`, `frames` and `frame_fields` are views that unfold lists inside records and put together what belongs together. `frames` has each frame as it is sent: what the LRU sets for itself, and otherwise what the definition says. For most questions the views are the better choice.
 
-In `definition_revisions` and `interface_revisions`, `data` holds the revision under `revision`, and in `of` the ID of the definition or interface it belongs to. `message_roles` holds the roles of projects that nobody has saved since format 4, and is empty after that. The views read both.
+In `definition_revisions` and `interface_revisions`, `data` holds the revision under `revision`, and in `of` the ID of the definition or description it belongs to. `message_roles` holds the roles of projects that nobody has saved since format 4, and is empty after that. The views read both.
 
 In each table, `data` is the whole record, in the form that [the data format](data-format.md) describes. The columns after it are read out of `data` by the database, for the fields that are asked for most. Any other field can be read with `data ->> 'fieldName'`.
 

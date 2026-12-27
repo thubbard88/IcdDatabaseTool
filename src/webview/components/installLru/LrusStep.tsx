@@ -19,10 +19,10 @@ export function LrusStep({ at, draft, edit, editLru, problems }: StepProps) {
   return (
     <div className="as-body two">
       <div className="as-main">
-        <Panel title="Interface">
+        <Panel title="Description">
           <div className="as-form">
             <Pick field="revision" label="Install from" value={draft.revision} onChange={(revision) => edit((x) => withInterface(p, x, revision))} problems={problems} hint="Required">
-              <option value="">Choose an interface</option>
+              <option value="">Choose a description</option>
               {installable(d).map((r) => <option key={r.id} value={r.id}>{r.name} {r.label}{r.state === 'working' ? ', working' : ''}</option>)}
             </Pick>
             <Pick
@@ -44,7 +44,7 @@ export function LrusStep({ at, draft, edit, editLru, problems }: StepProps) {
           <div className="as-gap"><button type="button" className="btn" id={controlId('add-lru')} onClick={add}>Add another LRU</button></div>
         </Panel>
       </div>
-      <aside className="as-side" aria-label="About the interface">
+      <aside className="as-side" aria-label="About the description">
         {own && (
           <Panel title={`${own.name} ${own.label}`} note={own.state === 'working' ? 'Working revision' : 'Released'}>
             <KeyValue rows={[

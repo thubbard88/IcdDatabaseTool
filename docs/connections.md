@@ -120,7 +120,7 @@ Nothing is said where the list cannot tell: it has the structure `adc` and none 
 
 | `code` | `level` | Means |
 |---|---|---|
-| `unbound` | `error`, or `warning` where the interface does not require the value | A path that is needed has no name. That another path of the signal has one does not count |
+| `unbound` | `error`, or `warning` where the description does not require the value | A path that is needed has no name. That another path of the signal has one does not count |
 | `path-not-assigned` | The same | A path that is needed has no name, and there is one that nobody has assigned to a path. It is said at each such path, and `record` is that one binding: one name to assign, not two that are missing. `warning` without a `frame`: no path waits for the name |
 | `written-twice` | `error` | Two paths write one variable, also two paths of one signal |
 | `set-aside` | `warning` | The path of a name is not in this design. `reason` says why: `lru-gone`, `signal-gone`, `subscription-gone`, `not-sent`, `not-received`, `not-handled` (a variable from before, which does not say which of the two it was), `frame-gone`, `not-carried` (the frame has the signal no longer), `port-gone` or `not-chosen` (in Routing) |

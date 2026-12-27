@@ -35,7 +35,7 @@ The bar has six workspaces. The one that is open shows its screens in the row be
 
 | Workspace | Screens | For |
 |---|---|---|
-| **Descriptions** | LRU descriptions | What LRUs of one kind are, send and need: ports, words and frames, signals, inputs and revisions |
+| **Descriptions** | LRU descriptions | What LRUs of one kind are, send and need: ports, words and frames, signals, needs and revisions |
 | **Aircraft** | Installed LRUs, Connections, Discretes, Analog I/O, Topology | What is installed and wired |
 | **Catalogue** | Signals, Messages, Routing | What the system needs |
 | **Analysis** | End to end, Health, Checks, Timing | What does not add up |
@@ -62,7 +62,7 @@ Equipment designed in house can also begin from what a value means: **Add signal
 - **Signals, Messages and Routing** show the whole aircraft, to search and compare. **Auto-assign from requirements** proposes a layout from the range, resolution, rate and specified delay of the signals of a message. Routing shows who publishes each message, who is a receiver of it, and whether a bus joins them. Under **Edit** on Routing, receivers of several LRUs can be set at once.
 - **Checks** and **Timing.** Work through what does not add up. Timing adds up the end-to-end delay of each signal: the delay specified for the publisher, the wait for the bus, the transmission and one period of the receiver. Where the signal has an end-to-end limit, the delay is held against it. Give a signal its fastest change, such as 10 kt/s, and Timing also shows how far its value can be off between two samples. Each term opens to the numbers behind it and a link to change them. Try another rate in the Rate optimization tab before you apply it. **Change rate step by step**, there and on a signal, keeps the rate that a signal needs apart from the rate its frames are sent at, and compares every bus and receiver before anything changes. **Resolve step by step**, on Health, Checks and Timing, says what makes a delivery late or what is missing from it, compares what could mend it, and goes on to the next one. Fix each problem, or accept a warning with a written reason. **Health** counts what has been verified, what fails and what nobody can tell yet.
 - **Changes.** Review every value that differs from the last commit, and commit it with a message.
-- **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a release** takes you through what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Wire codecs and MATLAB files for Simulink are added if you choose them. Every file names the same revision. **Import and export**, a button at the top, lists every file that can go in or out, and starts it.
+- **Baselines.** Release a frozen copy that every team works from. Errors and uncommitted changes block a release. So do missing approvals, if you choose that there for the project. **Prepare a baseline release** takes you through what is released, what has been verified, who approved it, and a review. Then it saves the baseline and writes its files to one folder: pin lists, requirements, the latency report, and the C and C++ headers that are ready. Wire codecs and MATLAB files for Simulink are added if you choose them. Every file names the same revision. **Import and export**, a button at the top, lists every file that can go in or out, and starts it.
 - **Requirements** and **Code.** Export requirement text, C or C++ headers, and [MATLAB files with Simulink bus objects](docs/simulink.md). If you choose it, Code also makes the code between values and the bytes on a CAN, CAN FD or ARINC 429 bus in C or Python, with test vectors, and Wireshark dissectors for CAN: [docs/wire-codecs.md](docs/wire-codecs.md). A [file for simulation, SIL and HIL](docs/simulation.md) has the LRUs, messages, rates and encodings of the system as JSON. A [connection plan](docs/connections.md), made by the command line tool, says what one configuration connects: which variable fills which field, how it is converted, and what real hardware takes part.
 
 If the ICD is in a workbook already, **Import spreadsheet**, under **Import and export** on Baselines, reads it, also when its sheets and headings are your own. **[docs/spreadsheet.md](docs/spreadsheet.md)** describes the format, how to map an older workbook, and what a spreadsheet does not hold.
@@ -97,7 +97,7 @@ Then click the **ICD Workbench** icon in the activity bar on the left. Its side 
 The side bar is a tree: the screens, what you pinned and opened lately, the logical architecture (messages and their signals), the physical architecture (LRUs and buses) and the places to review the design. Clicking an item opens its record and opens it in the tree; the arrow closes it.
 
 - **LRUs** open to their ports, then the bus each port is wired to, then the messages the LRU sends and receives there, then their signals. A port says which way it works, and what is missing about it: no hardware type, not in its LRU type, capabilities not defined, wiring problems. Ports wired to nothing are together under **Unconnected ports**. Messages an LRU handles that are on no bus are under **No bus**.
-- **Message definitions** and **Interfaces** are listed once the project has an interface, or a definition that several LRUs send. They open to their revisions, and these to the messages and LRUs that use them. Messages of one name then show who sends each.
+- **Message definitions** and **Descriptions** are listed once the project has a description, or a definition that several LRUs send. They open to their revisions, and these to the messages and LRUs that use them. Messages of one name then show who sends each.
 - **Buses** open to their messages, and these to the signals the bus carries; a discrete link shows its discretes. A bus with nothing on it says "empty".
 - **Pinned** and **Recent** are kept for each project, by where it is stored, in this workspace's storage on this computer. They are not part of the project's data and are never shown for another project. They refer to records by their permanent IDs, so a rename keeps them and a deleted record drops out. Right-click an item for **Pin** or **Unpin**; **Clear Recent** is on the Recent heading.
 - **Errors and warnings** from the checks show beside the items they are about, as words ("2 errors, 1 warning") and as a badge, and as a total on the view. The checks run a moment after the tree is shown, once for each saved revision. A finding that is about several records is counted once in the total. A finding you have accepted on Checks is not counted. **Show Findings** opens Checks, for a message on that message's findings.
@@ -113,7 +113,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | Command | What it does |
 |---|---|
 | **ICD Workbench: Open** | Opens the workbench, or brings it forward |
-| **ICD Workbench: Find Object** | Finds a signal, message, definition, interface, LRU, bus, port, frame, discrete, requirement, software variable or simulation signal and opens it. See [Find anything](#find-anything) |
+| **ICD Workbench: Find Object** | Finds a signal, message, definition, description, LRU, bus, port, frame, discrete, requirement, software variable or simulation signal and opens it. See [Find anything](#find-anything) |
 | **ICD Workbench: Choose Data Folder** | Picks the folder that holds the data, and opens it |
 | **ICD Workbench: Connect to Database** | Asks for a PostgreSQL database, the password and a project, and opens it |
 | **ICD Workbench: Copy Project** | Copies the project to an empty folder or to a database, with its history |
@@ -125,7 +125,7 @@ The side bar shows what is stored: the project as last loaded or saved. Edits yo
 | **ICD Workbench: Import DBC** | Compares a DBC file with a CAN or CAN FD bus, and takes over what you choose. See [docs/dbc.md](docs/dbc.md) |
 | **ICD Workbench: Import Spreadsheet** | Compares an Excel workbook or CSV files with the project, and takes over what you choose. See [docs/spreadsheet.md](docs/spreadsheet.md) |
 | **ICD Workbench: Replace LRU** | Asks for an LRU and starts the guided steps to give it other hardware |
-| **ICD Workbench: Combine LRUs** | Asks for an LRU and starts the guided steps to give it and others of its kind one interface |
+| **ICD Workbench: Combine LRUs** | Asks for an LRU and starts the guided steps to give it and others of its kind one description |
 | **ICD Workbench: Change Signal Rate** | Asks for a signal and starts the guided steps to change its rate |
 | **ICD Workbench: Resolve Late or Unassessed Delivery** | Asks for a delivery that is over its end-to-end limit or cannot be judged, and starts the guided steps to correct it |
 | **ICD Workbench: Show Messages Published by LRU** | Asks for an LRU and lists what it sends |
@@ -189,7 +189,7 @@ Saving and committing are two steps, and Git is a third, outside the workbench.
 
 A good order: save while you work, commit when a change is complete, then `git commit` and push. The workbench never runs Git. With a [database](docs/database.md) there is no third step: Save shares your work with everyone who uses it.
 
-A **release** on Baselines is saved at once in the same way, and cannot be undone. So is releasing a revision of a shared message definition or of an interface. When a commit or a release cannot be stored, there is none: your edits are still there, and the page says why. It also stops when somebody else has saved in the meantime. Their changes are then added to yours, for you to look at before you try again.
+A **release** on Baselines is saved at once in the same way, and cannot be undone. So is releasing a revision of a shared message definition or of a description. When a commit or a release cannot be stored, there is none: your edits are still there, and the page says why. It also stops when somebody else has saved in the meantime. Their changes are then added to yours, for you to look at before you try again.
 
 ### Who changed what
 
@@ -244,7 +244,7 @@ What still makes Git stop:
 | touched one record: one removed it, the other changed it | the file with the record, and the same file in `committed/`. Git leaves the changed one there | `git rm` both to remove it, `git add` both to keep it. When it is kept, the workbench names it on opening |
 | made a release | `project.json`, at `releases` and the labels above it | Keep both entries, and let one of them be `Released` |
 | added the same receiver to a message | the file in `subscriptions/`, at who did it | Take either side whole |
-| made the next revision of one definition or interface | the file of that revision, and the same file in `committed/` | Keep one, and make the other again as a further revision |
+| made the next revision of one definition or description | the file of that revision, and the same file in `committed/` | Keep one, and make the other again as a further revision |
 | changed or added the same or neighbouring records of a list | `people.json` | Nothing to choose: `git add people.json`. The workbench reads it as it is |
 
 The workbench does not open a folder with an unfinished merge, and names the files. Do not use `merge=union` for any file but `people.json`: it can run two records into one. The workbench notices that, and refuses the file.

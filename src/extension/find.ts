@@ -52,7 +52,7 @@ export interface Desk {
 
 const ICONS: Record<Kind, string> = {
   LRU: 'server', Bus: 'git-commit', Message: 'mail', Signal: 'symbol-variable', Port: 'plug', Frame: 'symbol-array', Discrete: 'symbol-boolean', Requirement: 'list-ordered',
-  Definition: 'symbol-structure', Interface: 'symbol-interface',
+  Definition: 'symbol-structure', Description: 'symbol-interface',
   Variable: 'symbol-field', 'Simulation signal': 'pulse',
 };
 const rowOf = (e: Entry): Row<Entry> => ({

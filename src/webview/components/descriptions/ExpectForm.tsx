@@ -41,13 +41,13 @@ export function ExpectForm({ view, type, revisionId, ports, start, message, onPo
           <summary>More</summary>
           <Editing>
             <div className="entry-fields">
-              <Field label="Name of the input" problem={problems.inputName}>{(about) => <input {...about} placeholder="As the message" value={x.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
+              <Field label="Name of the need" problem={problems.inputName}>{(about) => <input {...about} placeholder="As the message" value={x.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
               <Field label="Slowest rate it needs (Hz)" problem={problems.minRate}>{(about) => <input {...about} inputMode="decimal" value={x.minRate} onChange={(e) => set({ minRate: e.target.value })} />}</Field>
               <Field label="Times out after (ms)" problem={problems.timeout}>{(about) => <input {...about} inputMode="decimal" value={x.timeout} onChange={(e) => set({ timeout: e.target.value })} />}</Field>
             </div>
             <label className="inst-tick"><input type="checkbox" checked={x.required} onChange={(e) => set({ required: e.target.checked })} /><span>Required</span></label>
             {!words && <label className="inst-tick"><input type="checkbox" checked={x.strapped} onChange={(e) => set({ strapped: e.target.checked })} /><span>ID set on each unit</span></label>}
-            <p className="muted">The step of a signal that is enough for this unit: under Edit, once the input is there.</p>
+            <p className="muted">The step of a signal that is enough for this unit: under Edit, once the need is there.</p>
           </Editing>
         </details>
       )}

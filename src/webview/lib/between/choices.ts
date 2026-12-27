@@ -65,7 +65,7 @@ export function lrusFor(p: Project, d: InstanceDesign, way: Way, others: string[
   for (const x of d.devices.filter((y) => !others.includes(y.id))) {
     const at = bus && atBus(p, d, x, bus, way);
     const spec = definition === undefined || way === 'send' ? undefined : specOf(d, x);
-    const unread = spec && !spec.inputs.some((i) => acceptsDefinition(d, i, x, definition!)) ? 'no input accepts it yet' : undefined;
+    const unread = spec && !spec.inputs.some((i) => acceptsDefinition(d, i, x, definition!)) ? 'no need accepts it yet' : undefined;
     const notes = [at?.note, unread].filter(Boolean).join(', ');
     const here = x.ports.some((y) => (bus ? y.bus === bus.id : theirs.has(y.bus)));
     (here ? near : far).push({ id: x.id, label: `${deviceName(d, x.id)}${notes ? `: ${notes}` : ''}`, ...(at?.why ? { why: at.why } : {}) });

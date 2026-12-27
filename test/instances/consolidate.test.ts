@@ -94,7 +94,7 @@ describe('what stands in the way', () => {
   const why = (change: (d: InstanceDesign) => void, x = status) => { const d = copy(start); change(d); const got = consolidate(d, x, newId); expect(got.design).toBe(d); return got.problems; };
 
   it('is a CAN ID of its own while no interface permits it, and it says what to do', () => {
-    expect(why(() => {})).toEqual(['ICD-PHY-03012-F1 has its own address. ADC-2 has no LRU type, so no interface can permit it. Choose its hardware first.']);
+    expect(why(() => {})).toEqual(['ICD-PHY-03012-F1 has its own address. ADC-2 has no LRU type, so no description can permit it. Choose its hardware first.']);
     expect(why((d) => { d.devices.find((x) => x.id === ADC2)!.typeId = 'ICD-LRU-0001'; })).toEqual([expect.stringContaining('Make one, or permit it there.')]);
     expect(consolidate(start, { into: STATUS[0], messages: [STATUS[2]] }, newId).problems).toEqual([]);
   });

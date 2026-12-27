@@ -72,7 +72,7 @@ function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[
           });
         } else {
           out.push({
-            key: `input:${s.id}`, device, text: `${name} reads ${messageLabel(d, m)}, and ${now} has no input for it.`, otherwise: keep,
+            key: `input:${s.id}`, device, text: `${name} reads ${messageLabel(d, m)}, and ${now} has no need for it.`, otherwise: keep,
             options: [...inputsFor(d, s).map((i) => { const { why } = arrival(device, i.id, s.messageId); return { value: i.id, label: `Read it at ${i.name}${why ? `: ${why}` : ''}` }; }), off], step: (x, to) => (to === OFF ? unsubscribe(x, s.id) : setInput(x, s.id, to)),
           });
         }
@@ -146,7 +146,7 @@ function changesIn(before: InstanceDesign, after: InstanceDesign, device: string
   const out: Change[] = [];
   const add = (text: string, shared = text) => { out.push({ text, shared }); };
   const revisionOf = (d: InstanceDesign) => { const id = deviceOf(d, device)?.interfaceRevision; return id === undefined ? 'none' : interfaceRevision(d, id)?.label ?? id; };
-  if (revisionOf(before) !== revisionOf(after)) add(`Interface ${revisionOf(before)} becomes ${revisionOf(after)}.`);
+  if (revisionOf(before) !== revisionOf(after)) add(`Description ${revisionOf(before)} becomes ${revisionOf(after)}.`);
   for (const m of after.messages.filter((x) => x.publisher === device)) {
     const was = messageOf(before, m.id);
     const now = definitionRevision(after, m.definition);

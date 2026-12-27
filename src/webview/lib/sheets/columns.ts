@@ -117,7 +117,7 @@ const FIELD: Column[] = [
 const COLOR = v2(val('color', 'Colour', 'text', 'Colour in the drawing, such as #6fb1ff.'));
 
 const revision = (key: 'revision' | 'interfaceRevision', what: string): Column[] => [
-  col('revision', 'Revision ID', 'ref', `The revision of the ${what}, by its permanent ID. ${REVISION}`, { ref: key, needed: true }), col('revisionName', what === 'interface' ? 'Interface' : 'Message definition', 'name', 'Its name and label, for the reader.'),
+  col('revision', 'Revision ID', 'ref', `The revision of the ${what === 'interface' ? 'description' : what}, by its permanent ID. ${REVISION}`, { ref: key, needed: true }), col('revisionName', what === 'interface' ? 'Interface' : 'Message definition', 'name', 'Its name and label, for the reader.'),
 ];
 const head = (what: string, prefix: string, name: string, more: Column[]): Column[] => [
   col('owner', `${name} ID`, 'id', `Permanent ID of the ${what}, such as ${prefix}-0001. Its revisions have the same. Leave it empty for a new one.`), col('id', 'Revision ID', 'id', `Permanent ID of the revision, such as ${prefix}-0001-R1. Leave it empty for a new one.`),
@@ -211,7 +211,7 @@ export const SHEETS: readonly Sheet[] = [
       val('power.holdUp', 'Hold-up time', 'text', 'How long it runs without power.'), val('power.powerUp', 'Power-up time', 'text', 'How long until it works.'),
       val('sampling.method', 'Sampling method', 'text', 'How it turns received samples into a value. The ID of a method the project knows, such as zoh.'),
       val('sampling.rateHz', 'Sampling rate (Hz)', 'number', 'How often it samples what it receives.', { measure: 'frequency', min: 0, above: true }),
-      v2(val('interfaceRevision', 'Interface revision ID', 'ref', 'The revision of the interface it is installed from.', { ref: 'interfaceRevision' })), v2(col('interfaceName', 'Interface', 'name', 'Its name and label, for the reader.')),
+      v2(val('interfaceRevision', 'Interface revision ID', 'ref', 'The revision of the description it is installed from.', { ref: 'interfaceRevision' })), v2(col('interfaceName', 'Interface', 'name', 'Its name and label, for the reader.')),
       v2(val('redundancy.group', 'Redundancy group', 'text', 'What the LRUs that are alike are called together, such as ADC. For people only.')), v2(val('redundancy.channel', 'Redundancy channel', 'text', 'Which of them it is, such as L.')),
     ],
   },
@@ -229,7 +229,7 @@ export const SHEETS: readonly Sheet[] = [
       { ...id('message', 'ICD-MSG-0142'), names: ['Message ID'] }, val('name', 'Name', 'name', 'Unique name.', { needed: true, names: ['Message', 'Message name', 'Msg', 'Msg name', 'Frame name'] }),
       val('subsystemId', 'Subsystem', 'ref', 'The subsystem it belongs to, by name.', { ref: 'subsystem', needed: true, names: ['System'] }), val('description', 'Description', 'text', 'What it is for.', { names: ['Message description'] }),
       v2(col('definition', 'Definition revision ID', 'ref', 'The revision of the message definition that it is sent with. Name, subsystem, description, signals and frames are then those of the definition, and are changed there.', { ref: 'revision' })),
-      v2(col('output', 'Interface output ID', 'ref', 'Which output of the interface of its publisher it is.', { ref: 'output' })), v2(col('code', 'End of names in code', 'text', 'What its names in generated code end with, such as ADC_L.')),
+      v2(col('output', 'Interface output ID', 'ref', 'Which output of the description of its publisher it is.', { ref: 'output' })), v2(col('code', 'End of names in code', 'text', 'What its names in generated code end with, such as ADC_L.')),
     ],
   },
   {
@@ -248,7 +248,7 @@ export const SHEETS: readonly Sheet[] = [
     columns: [
       ...messageRef, col('lru', 'LRU', 'refs', 'The LRU. Several with semicolons between are read too.', { ref: 'lru', needed: true, names: ['Device', 'Source', 'Source LRU', 'Transmitter', 'Sender', 'Publisher', 'Destination', 'Receiver', 'Receivers', 'Sink', 'Subscriber'] }),
       col('role', 'Role', 'choice', 'Whether it publishes or receives the message.', { needed: true, choices: [['P', 'Publishes', 'publisher', 'source', 'transmit', 'tx', 'sender', 'p'], ['S', 'Receives', 'receiver', 'destination', 'sink', 'subscriber', 'receive', 'rx', 's']] }),
-      v2(col('input', 'Interface input', 'name', 'Which input of the interface of the receiver takes it, by name or ID.')),
+      v2(col('input', 'Interface input', 'name', 'Which need of the description of the receiver takes it, by name or ID.')),
     ],
   },
   {
@@ -388,22 +388,22 @@ export const SHEETS: readonly Sheet[] = [
     ],
   },
   {
-    key: 'interfaces', since: 2, name: 'Interfaces', row: 'revision of an interface', about: 'What a kind of LRU sends and needs.', own: ['owner', 'id', 'name', 'label'],
+    key: 'interfaces', since: 2, name: 'Interfaces', row: 'revision of a description', about: 'What a kind of LRU sends and needs.', own: ['owner', 'id', 'name', 'label'],
     columns: head('interface', 'ICD-IFC', 'Interface', [val('description', 'Description', 'text', 'What it is for.'), val('typeIds', 'LRU types', 'refs', 'The hardware it runs on, by ID or name, with semicolons between.', { ref: 'type' })]),
   },
   {
-    key: 'outputs', since: 2, name: 'Interface outputs', row: 'output', about: 'What an LRU with the interface sends.', own: ['revision', 'id', 'definition'],
+    key: 'outputs', since: 2, name: 'Interface outputs', row: 'output', about: 'What an LRU with the description sends.', own: ['revision', 'id', 'definition'],
     columns: [
       ...revision('interfaceRevision', 'interface'), col('id', 'Output ID', 'id', 'Permanent ID of the output, such as ICD-IFC-0001-O1. Leave it empty for a new one.'),
       val('definition', 'Definition revision ID', 'ref', 'The revision of the message definition that it sends.', { ref: 'revision', needed: true }), col('message', 'Message', 'name', 'Its name and label, for the reader.'),
-      val('required', 'Required', 'yesno', 'Yes when every LRU with the interface has to send it.', { needed: true }), val('ports', 'Ports', 'refs', 'Ports of the LRU type where it can be sent, with semicolons between.'),
+      val('required', 'Required', 'yesno', 'Yes when every LRU with the description has to send it.', { needed: true }), val('ports', 'Ports', 'refs', 'Ports of the LRU type where it can be sent, with semicolons between.'),
       val('encodings', 'Encodings', 'refs', 'IDs of the encodings that can be used, the usual one first.', { ref: 'encoding' }), val('configurable', 'Each LRU can set', 'refs', 'What an LRU can set for itself.', { choices: [['address', 'Frame ID'], ['rate', 'Rate'], ['layout', 'Layout']] }),
     ],
   },
   {
-    key: 'inputs', since: 2, name: 'Interface inputs', row: 'input', about: 'What an LRU with the interface reads.', own: ['revision', 'id', 'name'],
+    key: 'inputs', since: 2, name: 'Interface inputs', row: 'input', about: 'What an LRU with the description reads.', own: ['revision', 'id', 'name'],
     columns: [
-      ...revision('interfaceRevision', 'interface'), col('id', 'Input ID', 'id', 'Permanent ID of the input, such as ICD-IFC-0001-I1. Leave it empty for a new one.'), val('name', 'Input', 'name', 'What it is called, such as Air data 1.', { needed: true }),
+      ...revision('interfaceRevision', 'interface'), col('id', 'Input ID', 'id', 'Permanent ID of the need, such as ICD-IFC-0001-I1. Leave it empty for a new one.'), val('name', 'Input', 'name', 'What it is called, such as Air data 1.', { needed: true }),
       val('accepts', 'Accepts', 'refs', 'Every definition revision it can read, by ID, with semicolons between.', { ref: 'revision' }), val('required', 'Required', 'yesno', 'Yes when it has to have a source.', { needed: true }), val('ports', 'Ports', 'refs', 'Ports of the LRU type where it can arrive, with semicolons between.'),
     ],
   },

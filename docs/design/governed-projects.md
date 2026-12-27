@@ -385,7 +385,7 @@ Rules that hold everywhere:
 | Who accepted a warning (`signedBy`: `FindingList`, `Decisions`, `Inspector`) | No mark. The events say who it was |
 | Fields that ask for a name ("Approved by", "Released by", "Accepted by") | Leave them out. Say "It is recorded with the account `account`." |
 
-### Approvals, on Baselines (`ApprovalsPanel.tsx`) and in Prepare a release (`ApprovalsStep.tsx`)
+### Approvals, on Baselines (`ApprovalsPanel.tsx`) and in Prepare a baseline release (`ApprovalsStep.tsx`)
 
 Use `governed.approvals` and `governed.rules`, not `approvalStates`. That one shows nothing as given while somebody has uncommitted changes, and here an approval is for the committed design whatever is in the working copy.
 
@@ -399,7 +399,7 @@ Use `governed.approvals` and `governed.rules`, not `approvalStates`. That one sh
 
 Beside the list: "Any new commit, change to the accepted warnings or change to the rules cancels these approvals." and `selfApprovalText(rules.selfApproval)`. After it went through say "Approved.", or "Taken back."
 
-### Release, on Baselines and in Prepare a release
+### Release, on Baselines and in Prepare a baseline release
 
 | Control | Call | Off |
 |---|---|---|
@@ -411,7 +411,7 @@ The question says: "This takes effect at once and cannot be withdrawn. A later r
 
 | Control | Call | Off |
 |---|---|---|
-| **Accept** | As now: an edit, stored with the next **Save**. Until then a release does not record it: `unsavedAccepted` says so on Baselines and in Prepare a release. Add `WITHDRAW_ENDS` below the reason | As now |
+| **Accept** | As now: an edit, stored with the next **Save**. Until then a release does not record it: `unsavedAccepted` says so on Baselines and in Prepare a baseline release. Add `WITHDRAW_ENDS` below the reason | As now |
 | **Withdraw**, for one that is in `saved.dispositions`: with a reason | `govern({ kind: 'withdraw', finding, reason })`, and `WITHDRAW_ENDS` above the button | `withdrawBlocker(governed)` |
 | The same for one that is only in `project.dispositions` | `update((p) => withdrawDecision(p, finding))`, as now, without a reason: nothing was recorded yet | As now |
 

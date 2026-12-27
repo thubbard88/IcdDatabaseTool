@@ -73,7 +73,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
           {revisions.map((r) => <option key={r.id} value={r.id}>{r.label}, {r.state}</option>)}
         </select>
       </label>
-      {movable.length === 0 ? <p>Every LRU with this interface is on {label} already.</p> : (
+      {movable.length === 0 ? <p>Every LRU with this description is on {label} already.</p> : (
         <ChooseLrus
           view={view} label="LRUs to upgrade" to={label} trial={everyone} ticked={ticked} onTicked={setTicked}
           rows={movable.map((x) => ({ id: x.id, lru: x.id, name: x.name ?? x.id, from: interfaceRevision(design, x.interfaceRevision)?.label, messages: design.messages.filter((m) => m.publisher === x.id).map((m) => m.id) }))}

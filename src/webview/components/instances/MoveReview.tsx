@@ -74,7 +74,7 @@ export function MoveReview({ view, definition, to, onDone, onCancel }: {
           {revisions.map((r) => <option key={r.id} value={r.id}>{r.label}, {r.state}</option>)}
         </select>
       </label>
-      {movable.length === 0 ? <p>Every LRU without an interface is on {label} already.</p> : (
+      {movable.length === 0 ? <p>Every LRU without a description is on {label} already.</p> : (
         <ChooseLrus
           view={view} label="LRUs to move" to={label} trial={everyone} ticked={ticked} onTicked={setTicked}
           rows={movable.map((m) => ({ id: m.id, name: nameOf(design, m), from: definitionRevision(design, m.definition)?.label, messages: [m.id] }))}

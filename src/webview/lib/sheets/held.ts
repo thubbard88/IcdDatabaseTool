@@ -35,7 +35,7 @@ const heldIn = once((d: Records): Held => {
     const mine = x.revisions.flatMap((r) => instances.get(r.id) ?? []);
     const [r] = x.revisions;
     const reason = mine.length > 1 ? 'Several LRUs send this message definition' : x.revisions.some((y) => y.state === 'released') ? 'The definition of this message is released' : x.revisions.length > 1 ? 'The definition of this message has several revisions'
-      : named.has(r?.id) ? 'An interface has this message' : !mine.length || r.label !== '1' || r.basedOn !== undefined || r.encodings.some((e) => e.name !== undefined || sent.get(e.id) !== 1 || own.has(e.id)) ? 'This message has a definition with rows of its own' : undefined;
+      : named.has(r?.id) ? 'A description has this message' : !mine.length || r.label !== '1' || r.basedOn !== undefined || r.encodings.some((e) => e.name !== undefined || sent.get(e.id) !== 1 || own.has(e.id)) ? 'This message has a definition with rows of its own' : undefined;
     if (reason) for (const m of mine) why.set(m.id, reason);
     return !!reason;
   });

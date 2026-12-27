@@ -35,7 +35,7 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
   const { design } = view;
   const [{ content: first, title }] = useState(() => {
     const old = interfaceRevision(design, revisionId);
-    if (!old) return { content: { ...emptyInterface(), ...initial }, title: 'New interface' };
+    if (!old) return { content: { ...emptyInterface(), ...initial }, title: 'New description' };
     const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, ...content } = structuredClone(old);
     return { content: content as InterfaceContent, title: `Edit ${old.name} ${old.label}` };
   });
@@ -102,14 +102,14 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
         {x.outputs.map((o, i) => <OutputForm key={keys.outputs[i]} design={design} at={i + 1} value={o} ports={send} onChange={(to) => set('outputs', i, to)} onRemove={() => remove('outputs', i)} />)}
         <div><button type="button" className="btn" onClick={() => add('outputs')}>Add output</button></div>
 
-        <h4>Inputs</h4>
+        <h4>Needs</h4>
         {x.inputs.length === 0 && <p className="muted">It needs nothing yet.</p>}
         {x.inputs.map((y, i) => <InputForm key={keys.inputs[i]} design={design} at={i + 1} value={y} ports={receive} typeIds={x.typeIds} onChange={(to) => set('inputs', i, to)} onRemove={() => remove('inputs', i)} />)}
-        <div><button type="button" className="btn" onClick={() => add('inputs')}>Add input</button></div></Editing>
+        <div><button type="button" className="btn" onClick={() => add('inputs')}>Add a need</button></div></Editing>
 
         <Problems title="Nothing was changed" problems={tried && problems.length ? problems : failed} />
         <div className="row">
-          <Editing><button type="submit" className="btn primary">{revisionId === undefined ? 'Make interface' : 'Preview changes'}</button></Editing>
+          <Editing><button type="submit" className="btn primary">{revisionId === undefined ? 'Make description' : 'Preview changes'}</button></Editing>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         </div>
       </form>
@@ -204,20 +204,20 @@ export function NoPort({ design, typeIds }: { design: InstanceDesign; typeIds: s
 
 export function InputForm({ design, at, value: x, ports, typeIds, onChange, onRemove }: { design: InstanceDesign; at: number; value: InterfaceInput; ports: PortType[]; /** The hardware whose ports they are. */ typeIds: string[]; onChange: (x: InterfaceInput) => void; /** Absent where the form is of one need by itself. */ onRemove?: () => void }) {
   return (
-    <div className="inst-part" role="group" aria-label={`Input ${at}`}>
+    <div className="inst-part" role="group" aria-label={`Need ${at}`}>
       <div className="row" style={{ alignItems: 'flex-end' }}>
-        <label className="field" style={{ flex: '1 1 220px', minWidth: 0 }}><span>Name of input {at}</span><input type="text" autoComplete="off" placeholder="Air data 1" value={x.name} onChange={(e) => onChange({ ...x, name: e.target.value })} /></label>
+        <label className="field" style={{ flex: '1 1 220px', minWidth: 0 }}><span>Name of need {at}</span><input type="text" autoComplete="off" placeholder="Air data 1" value={x.name} onChange={(e) => onChange({ ...x, name: e.target.value })} /></label>
         <Required value={x.required} onChange={(required) => onChange({ ...x, required })} />
-        {onRemove && <button type="button" className="btn" aria-label={`Remove input ${at}`} onClick={onRemove}>Remove</button>}
+        {onRemove && <button type="button" className="btn" aria-label={`Remove need ${at}`} onClick={onRemove}>Remove</button>}
       </div>
       <div className="row">
         {x.accepts.map((id) => {
           const r = definitionRevision(design, id);
           const name = r ? `${r.name} ${r.label}` : id;
-          return <span key={id} className="row inst-accepts">{r ? name : <span className="error">{id} (does not exist)</span>}<button type="button" className="btn inst-small" aria-label={`Do not accept ${name} at input ${at}`} onClick={() => onChange({ ...x, accepts: x.accepts.filter((y) => y !== id) })}>Remove</button></span>;
+          return <span key={id} className="row inst-accepts">{r ? name : <span className="error">{id} (does not exist)</span>}<button type="button" className="btn inst-small" aria-label={`Do not accept ${name} at need ${at}`} onClick={() => onChange({ ...x, accepts: x.accepts.filter((y) => y !== id) })}>Remove</button></span>;
         })}
         <label className="field">
-          <span>Accepts at input {at}</span>
+          <span>Accepts at need {at}</span>
           <select value="" onChange={(e) => e.target.value && onChange({ ...x, accepts: [...x.accepts, e.target.value] })}>
             <option value="">{x.accepts.length ? 'Add another revision…' : 'Choose…'}</option>
             <RevisionOptions design={design} without={x.accepts} />

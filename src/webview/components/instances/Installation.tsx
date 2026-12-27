@@ -288,7 +288,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
   const name = deviceName(design, device);
   const own = interfaceRevision(design, deviceOf(design, device)?.interfaceRevision);
   const owner = own && design.interfaces.find((i) => i.revisions.some((r) => r.id === own.id));
-  const label = input?.name ?? 'No input';
+  const label = input?.name ?? 'No need';
   const strap = deviceOf(design, device)?.strapped?.find((x) => x.input === input?.id)?.address ?? '';
   // Each row has a form of its own.
   const key = `source${uid}`;

@@ -39,12 +39,12 @@ describe('what an LRU expects', () => {
   it('is entered in one form, in 3 clicks, with no sender', () => {
     show(part({ id: 'TX1', protocol: 'ARINC 429', direction: 'Transmit' }, RX), 'descriptions', undefined, { type: 'ICD-LRU-0001', tab: 'overview' });
     press(/^Needs/);
-    press('Add an input');
+    press('Add a need');
     expect((within(form()).getByLabelText('Port') as HTMLSelectElement).value).toBe('RX1');
     type('Label, octal', '164'); type('SDI, bits 9–10', '01 = this unit'); type('First data bit', '13'); type('Scale, per count', '0.125');
     number();
-    expect(within(form()).getByRole('region', { name: 'What will be created' }).textContent).toContain('the input RadioHeight at RX1, required');
-    press('Save input', form());
+    expect(within(form()).getByRole('region', { name: 'What will be created' }).textContent).toContain('the need RadioHeight at RX1, required');
+    press('Apply', form());
     expect(steps).toHaveLength(3);
     const d = design();
     expect(d.interfaces).toHaveLength(1);
@@ -64,16 +64,16 @@ describe('what an LRU expects', () => {
 
   it('takes limits and an ID of each unit under More, and a second frame into the same message', () => {
     show(part(CAN), 'descriptions', undefined, { type: 'ICD-LRU-0001', tab: 'needs' });
-    press('Add an input');
+    press('Add a need');
     type('Frame ID', '0x321'); type('Start bit, from 0', '0'); type('Length in bits', '16'); type('Scale, per count', '0.125');
     number();
     type('Slowest rate it needs (Hz)', '10'); type('Times out after (ms)', '150');
     fireEvent.click(within(form()).getByLabelText('ID set on each unit'));
-    press('Save and add another', form());
+    press('Apply and add another', form());
     expect(design().interfaces[0].revisions[0].inputs).toMatchObject([{ minRateHz: 10, timeoutMs: 150, configurable: ['address'] }]);
     type('Frame ID', '0x322'); type('Rate (Hz)', '20'); type('Name of the new signal', 'Height Rate'); type('Minimum', '0'); type('Maximum', '100');
     type('Start bit, from 0', '0'); type('Length in bits', '16'); type('Scale, per count', '1');
-    press('Save input', form());
+    press('Apply', form());
     const d = design();
     expect([d.definitions.length, d.interfaces[0].revisions[0].inputs.length]).toEqual([1, 1]);
     expect(d.definitions[0].revisions[0].encodings[0].frames.map((f) => f.address)).toEqual(['0x321', '0x322']);
@@ -83,15 +83,15 @@ describe('what an LRU expects', () => {
   it('is not asked for where no port can receive, and says where one is made', () => {
     show(part({ id: 'TX1', protocol: 'ARINC 429', direction: 'Transmit' }), 'descriptions', undefined, { type: 'ICD-LRU-0001', tab: 'needs' });
     expect(document.body.textContent).toContain('No port of Radio altimeter can receive. Make one bidirectional under Physical ports.');
-    expect((screen.getByRole('button', { name: 'Add an input' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Add a need' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('link', { name: 'Physical ports' })).toBeTruthy();
   });
 
   it('can still be a message that is described already, and the list says which nobody sends', () => {
     show(described(), 'descriptions', undefined, { type: 'ICD-LRU-0001', tab: 'needs' });
-    press('Add an input');
+    press('Add a need');
     press('Choose a message that is described already', form());
-    const accepts = within(screen.getByRole('form', { name: 'New input' })).getByLabelText(/^Accepts at input/);
+    const accepts = within(screen.getByRole('form', { name: 'New need' })).getByLabelText(/^Accepts at need/);
     const options = [...accepts.querySelectorAll('option')].map((o) => o.textContent);
     expect(options).toContain('BaroSetting 1.0, working, expected by ADAHRS, nobody sends it yet');
     expect(options).toContain('AirData 1.0, working');

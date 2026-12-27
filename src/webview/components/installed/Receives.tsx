@@ -172,7 +172,7 @@ function Stored({ view, project, device }: Props) {
       {own && owner && (
         <Panel
           title="Needs"
-          actions={<Go className="btn" to="devices" target={{ interface: owner.id, revision: own.id, tab: 'needs' }} comeBack={{ label: `${name} › Receives` }} title="A need is part of the description, so every LRU of it has it. No source is needed to add one.">Add a need</Go>}
+          actions={<Go className="btn" to="devices" target={{ interface: owner.id, revision: own.id, tab: 'needs', show: 'need' }} comeBack={{ label: `${name} › Receives` }} title="A need is part of the description, so every LRU of it has it. No source is needed to add one.">Add a need</Go>}
         >
           <NeedsTable view={view} project={project} device={device} run={run} chosen={need} onChoose={toNeed} />
         </Panel>

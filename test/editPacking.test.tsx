@@ -62,7 +62,7 @@ describe('what a sender sends differently from what is expected', () => {
     expect(wire()).toEqual([]);
     click(screen as never, what);
     work();
-    click(form(), 'Save');
+    click(form(), 'Apply');
     await apply();
     expect(screen.queryByRole('form', { name: /^Edit / })).toBeNull();
     const after = store.project;
@@ -87,9 +87,32 @@ describe('what a sender sends differently from what is expected', () => {
   it('one Undo takes it back', async () => {
     const { before } = await break_('Edit label 206', () => type('Scale, per count', '0.125'));
     show(before, ...SENDS);
-    click(screen as never, 'Edit label 206'); type('Scale, per count', '0.125'); click(form(), 'Save'); await apply();
+    click(screen as never, 'Edit label 206'); type('Scale, per count', '0.125'); click(form(), 'Apply'); await apply();
     act(() => store.undo());
     expect(design()).toEqual(design(before));
+  });
+});
+
+/** Issue #385: the two links under what differs lead to the Edit of the word, and the page stays there. */
+describe('from what differs to the word', () => {
+  it('Open the sender ends on the Edit of the word, and the focus is there again after the change', async () => {
+    show(agreed(), ...SENDS);
+    click(screen as never, 'Edit label 206'); type('Scale, per count', '0.125'); click(form(), 'Apply'); await apply();
+    show(store.project, 'devices', 'FCC-A', { show: 'receives' });
+    fireEvent.click(screen.getAllByRole('link', { name: /^Open the sender/ })[0]);
+    const edit = () => screen.getByRole('button', { name: /^Edit label 206 of / });
+    expect(document.activeElement).toBe(edit());
+    fireEvent.click(edit()); type('Scale, per count', '0.0625'); click(form(), 'Apply'); await apply();
+    expect(document.activeElement).toBe(edit());
+    expect(screen.getByText(/^Changed label 206 on .*Undo takes it back\./).textContent).toBeTruthy();
+  });
+  it('Open what is expected ends on the Edit of the word that is expected', async () => {
+    show(agreed(), ...SENDS);
+    click(screen as never, 'Edit label 206'); type('Scale, per count', '0.125'); click(form(), 'Apply'); await apply();
+    show(store.project, 'devices', 'FCC-A', { show: 'receives' });
+    fireEvent.click(screen.getAllByRole('link', { name: /^Open what is expected/ })[0]);
+    expect((document.activeElement as HTMLElement).dataset.word).toBeTruthy();
+    expect(document.activeElement!.getAttribute('aria-label')).toMatch(/^Edit .*206 of /);
   });
 });
 
@@ -99,7 +122,7 @@ describe('a description that nobody has installed', () => {
     click(screen as never, 'Edit label 206');
     expect(form().queryByRole('region', { name: 'What will be created' })).toBeNull();
     type('Scale, per count', '0.125');
-    click(form(), 'Save');
+    click(form(), 'Apply');
     expect(JSON.stringify(airOf(design()).encodings[0].frames[0].layout)).toContain('0.125');
     expect(screen.getByText('Changed label 206 on A429-TX1. Undo takes it back.')).toBeTruthy();
     expect(clicks).toBe(2);
@@ -110,7 +133,7 @@ describe('a description that nobody has installed', () => {
     show(p, ...SENDS);
     click(screen as never, 'Edit label 206');
     type('Scale, per count', '0.125');
-    click(form(), 'Save as a new revision');
+    click(form(), 'Apply as a new revision');
     const after = design();
     expect(after.interfaces[0].revisions[0]).toEqual(before.interfaces[0].revisions[0]);
     expect(after.interfaces[0].revisions).toHaveLength(2);
@@ -123,7 +146,7 @@ describe('a description that nobody has installed', () => {
     click(screen as never, 'Edit label 206');
     type('Label, octal', '205');
     const before = design();
-    click(form(), 'Save');
+    click(form(), 'Apply');
     expect(form().getAllByRole('alert').length).toBeGreaterThan(0);
     expect(design()).toEqual(before);
   });
@@ -135,9 +158,16 @@ describe('a message of an LRU, on Messages', () => {
     show(p, 'messages', undefined, { definition: design(p).definitions[0].id });
     click(within(screen.getByRole('table', { name: 'Frames' })), 'Edit label 206 of ARINC 429');
     type('Scale, per count', '0.125');
-    click(form(), 'Save');
+    click(form(), 'Apply');
     await apply();
     expect(wire().map((f) => f.text).join(' ')).toContain('Scale 0.125 kt per count, expected 0.0625 kt per count');
     expect(clicks).toBe(3);
   });
+});
+
+it('“Add a need” of an LRU opens the form of a need at once', () => {
+  show(agreed(), 'devices', 'FCC-A', { show: 'receives' });
+  fireEvent.click(screen.getByRole('link', { name: 'Add a need' }));
+  const at = document.activeElement as HTMLElement;
+  expect(at.closest('form')!.getAttribute('aria-label')).toMatch(/^(Enter what it expects on |New need$)/);
 });

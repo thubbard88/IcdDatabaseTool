@@ -80,10 +80,10 @@ describe('receivers of several LRUs on Routing', () => {
     click(bar().getByRole('button', { name: 'Receive' }));
     // FCC-2 has one input free, which it gets. FCC-1 has two. FCC-3 is on no bus of ADC-L.
     expect(bar().getByText(/^1 cell changes.*2 refused/)).toBeTruthy();
-    expect(bar().getByText(/has several inputs for it/)).toBeTruthy();
+    expect(bar().getByText(/has several needs for it/)).toBeTruthy();
     expect(bar().getAllByRole('row').some((r) => r.textContent!.includes(', for Air data 3'))).toBe(true);
     expect(bar().getByText(/FCC-3 is not connected to|FCC-3 has no/)).toBeTruthy();
-    act(() => { fireEvent.change(bar().getByRole('combobox', { name: /^Input of FCC-1 / }), { target: { value: 'ICD-IFC-0600-I3' } }); });
+    act(() => { fireEvent.change(bar().getByRole('combobox', { name: /^Need of FCC-1 / }), { target: { value: 'ICD-IFC-0600-I3' } }); });
     click(bar().getByRole('button', { name: 'Set 2 cells to Receive' }));
     expect(store.edits).toBe(1);
     const here = read();

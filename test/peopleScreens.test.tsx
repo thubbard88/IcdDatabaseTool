@@ -123,13 +123,13 @@ describe('blocking a release while an approval is missing', () => {
     await mount('Baselines');
     load(releasable(), 'Ann');
     const rule = () => screen.getByLabelText('When an approval is missing') as HTMLSelectElement;
-    expect([rule().value, button('Release 2.4').disabled]).toEqual(['warn', false]);
+    expect([rule().value, button('Release baseline 2.4').disabled]).toEqual(['warn', false]);
     fireEvent.change(rule(), { target: { value: 'block' } });
-    expect(button('Release 2.4').disabled).toBe(true);
+    expect(button('Release baseline 2.4').disabled).toBe(true);
     expect(screen.getByText('Blocked by 1 missing approval (Systems approval)')).toBeTruthy();
     expect(screen.getByText(/Your edits are not saved yet/)).toBeTruthy();
     click('Undo');
-    expect(button('Release 2.4').disabled).toBe(false);
+    expect(button('Release baseline 2.4').disabled).toBe(false);
   });
   it('says who set it, and stays in force until a change of it is saved', async () => {
     const base = releasable();
@@ -139,10 +139,10 @@ describe('blocking a release while an approval is missing', () => {
     expect(screen.getByText(/Last saved by Ann, 2026-05-06 07:08\./)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('When an approval is missing'), { target: { value: 'warn' } });
     expect(screen.getByText(/Releases stay blocked until you save this/)).toBeTruthy();
-    expect(button('Release 2.4').disabled).toBe(true);
+    expect(button('Release baseline 2.4').disabled).toBe(true);
     click('Undo');
     act(() => now.update((x) => approve(x, candidateOf(x), 'Systems approval', 'R. Viewer', NOW).project));
-    click('Release 2.4');
+    click('Release baseline 2.4');
     click('Confirm release');
     expect(now.project.baselines).toEqual(p.baselines);
     confirm();

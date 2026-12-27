@@ -29,14 +29,14 @@ export function withDefinition(d: InstanceDesign, o: InterfaceOutput, definition
 export function interfaceDraftProblems(d: InstanceDesign, x: InterfaceContent): string[] {
   const names = x.inputs.map((i) => i.name.trim().toLowerCase());
   return [
-    ...(x.name.trim() ? [] : ['Give the interface a name.']),
+    ...(x.name.trim() ? [] : ['Give the description a name.']),
     ...(x.typeIds.length ? [] : ['Choose the hardware it runs on.']),
     ...x.outputs.flatMap((o, i) => (!o.definition ? [`Choose the message of output ${i + 1}.`]
       : definitionRevision(d, o.definition)?.encodings.length && !o.encodings.length ? [`Choose an encoding for output ${i + 1}.`] : [])),
     // What an input accepts can wait: a need is entered from the specification before its message is described.
     ...x.inputs.flatMap((input, i) => {
       const name = input.name.trim();
-      return !name ? [`Give input ${i + 1} a name.`] : names.indexOf(names[i]) < i ? [`There are two inputs ${name}.`] : limitProblems(input);
+      return !name ? [`Give need ${i + 1} a name.`] : names.indexOf(names[i]) < i ? [`There are two needs ${name}.`] : limitProblems(input);
     }),
   ];
 }

@@ -102,9 +102,9 @@ function BaselinesScreen({ param, target }: ScreenProps) {
     <Page>
       <PageHead title="Baselines" lede="A baseline is a frozen copy of the whole committed ICD. The files for other teams come from one, so everybody builds from the same revision.">
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
-        {(!readOnly || governed) && <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a release</button>}
-        {governed && <ActButton why={off ?? barred ?? blockedText(blockers)} expanded={!!candidate} onClick={() => { if (!candidate) { say(''); open(); } }}>Release {project.nextRelease}</ActButton>}
-        {!readOnly && !governed && <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate || !!held} title={held} aria-describedby="release-reason" onClick={open}>Release {project.nextRelease}</button>}
+        {(!readOnly || governed) && <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a baseline release</button>}
+        {governed && <ActButton why={off ?? barred ?? blockedText(blockers)} expanded={!!candidate} onClick={() => { if (!candidate) { say(''); open(); } }}>Release baseline {project.nextRelease}</ActButton>}
+        {!readOnly && !governed && <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate || !!held} title={held} aria-describedby="release-reason" onClick={open}>Release baseline {project.nextRelease}</button>}
       </PageHead>
       {governed ? releasedLine : <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>}
 
@@ -112,7 +112,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
         main={
           <>
             <Panel
-              title={`Release ${project.nextRelease}`}
+              title={`Release baseline ${project.nextRelease}`}
               note={<span id="release-reason" className={!blockers.length && !barred ? 'ok' : blockers[0]?.kind === 'same' ? 'muted' : 'error'}>{blockedText(blockers) ?? barred ?? 'Ready to release'}</span>}
             >
               {candidate && governed && (

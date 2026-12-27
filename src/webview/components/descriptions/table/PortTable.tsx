@@ -33,7 +33,7 @@ const nameFrom = (text: string) => text.replace(/[^A-Za-z0-9]+/g, '_').replace(/
 
 /**
  * The words or frames of many signals on one port, in one table: those that another port sends already, or rows that are
- * pasted from a supplier's table. Save makes all of them as one edit.
+ * pasted from a supplier's table. Apply makes all of them as one edit.
  */
 export function PortTable({ view, place, paste: pasting, start = '', onClose, onDone }: {
   view: InstanceView; place: Place;
@@ -139,7 +139,7 @@ export function PortTable({ view, place, paste: pasting, start = '', onClose, on
       // The name of a new signal is in its own box beside this.
       head: signal ? signal.name : <span className="muted">New signal</span>,
       ...(row.note ? { note: row.note } : {}),
-      // What was pasted wrong is told at once. What is only empty waits for Save.
+      // What was pasted wrong is told at once. What is only empty waits for Apply.
       ...(on(row.key) && unplaced && (tried || filled[i].doubts.row) ? { problem: unplaced } : {}),
     };
   });
@@ -241,12 +241,12 @@ export function PortTable({ view, place, paste: pasting, start = '', onClose, on
       <Problems title="Nothing was changed" problems={failed} />
       {tried && bad.length > 0 && (
         <div className="row">
-          <p className="error" role="status">Not saved. {plural(bad.length, 'row has', 'rows have')} a problem.</p>
+          <p className="error" role="status">Not applied. {plural(bad.length, 'row has', 'rows have')} a problem.</p>
           <button type="button" className="btn" onClick={() => setOff((was) => [...was, ...bad])}>Leave these rows out</button>
         </div>
       )}
       {!previewed && <div className="row">
-        <Editing><button type="button" className="btn primary" disabled={!ticked.length} onClick={save}>Save {plural(ticked.length, 'signal')}</button></Editing>
+        <Editing><button type="button" className="btn primary" disabled={!ticked.length} onClick={save}>Apply {plural(ticked.length, 'signal')}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>}
     </section>

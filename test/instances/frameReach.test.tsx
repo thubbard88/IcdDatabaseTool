@@ -59,7 +59,7 @@ describe('changing the rate', () => {
   it('is refused with a reason where neither can be changed', () => {
     const { p, frames, signal } = scene();
     expect(problemsByStep(p, draft(p, signal, frames[0]), false)[2][0].text).toContain('AirData_Status 1.2 is released and cannot be changed. Make a new revision of the message.');
-    expect(problemsByStep(p, draft(p, signal, frames[0], { only: [frames[0]] }), false)[2][0].text).toContain('The interface of ADC-L does not let it set its own rate.');
+    expect(problemsByStep(p, draft(p, signal, frames[0], { only: [frames[0]] }), false)[2][0].text).toContain('The description of ADC-L does not let it set its own rate.');
     expect(() => reviewRate(p, draft(p, signal, frames[0]))).not.toThrow();
   });
 

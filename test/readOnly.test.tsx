@@ -242,7 +242,7 @@ describe('an account that may only read', () => {
     expect(screen.queryByRole('button', { name: /^Commit \d/ })).toBeNull();
     expect(screen.getByText(/Nothing can be committed/).textContent).toContain(WHY);
     go('baselines');
-    expect(screen.queryByRole('button', { name: /^(Prepare a release|Release )/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Prepare a baseline release|Release )/ })).toBeNull();
     expect(screen.getByText(/Nothing can be released/).textContent).toContain(WHY);
   });
 });
@@ -257,7 +257,7 @@ describe('an account that may edit', () => {
       expect(screen.getByRole('button', { name: 'Save' }), to).toBeTruthy();
     }
     go('baselines');
-    expect(screen.getByRole('button', { name: 'Prepare a release' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Prepare a baseline release' })).toBeTruthy();
   }, 60_000);
 });
 
@@ -277,7 +277,7 @@ describe('storage that cannot be reached', () => {
     await mount();
     go('baselines');
     trouble(AWAY);
-    const release = screen.getByRole<HTMLButtonElement>('button', { name: `Release ${project.nextRelease}` });
+    const release = screen.getByRole<HTMLButtonElement>('button', { name: `Release baseline ${project.nextRelease}` });
     expect(release.disabled && release.title).toContain(AWAY);
     expect(screen.getAllByText(/Nothing can be approved or released until/).length).toBeGreaterThan(1);
     expect(screen.getByRole('textbox', { name: 'Ask for another approval' }).matches(':disabled')).toBe(true);
@@ -540,7 +540,7 @@ describe('what only looks on the screens of the LRU-first workflow', () => {
     await mount(WHY, wide);
     const off: [NonNullable<typeof NEW_ROUTES[number]>, (string | RegExp)[]][] = [
       [['descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[1].id, tab: 'sends' }], [/^Add word on/, /^Add frame on/, /^Duplicate label/]],
-      [['descriptions', undefined, { interface: fcc.id, revision: fcc.revisions[1].id, tab: 'needs' }], ['Add an input', /^Edit input/]],
+      [['descriptions', undefined, { interface: fcc.id, revision: fcc.revisions[1].id, tab: 'needs' }], ['Add a need', /^Edit need/]],
       [['descriptions', undefined, { show: 'new' }], ['Import package']],
       [['devices', 'FCC-A'], ['Change group', /^Change source of/, /^\+ Add variable, /, '+ Add endpoint…']],
       [['buses'], ['Add connection']],

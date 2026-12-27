@@ -58,28 +58,22 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
   const done = (text: string) => { setDoing(undefined); setSaid(text); line.current?.focus(); };
   const others = (id: string) => installed(design, owner.revisions.map((x) => x.id)).filter((x) => x.interfaceRevision !== id).length;
   const newest = owner.revisions.at(-1)!;
-  const section = useRef<HTMLElement>(null);
-  // Opens the form of the table below, which says what else is released and asks for a name.
-  const release = () => section.current?.querySelector<HTMLButtonElement>(`table [aria-label="Release ${r.label}"]`)?.click();
   return (
-    <section ref={section} className="stack" aria-label={r.name}>
+    <section className="stack" aria-label={r.name}>
       <div className="row">
         <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
         {others(newest.id) > 0 && <button type="button" className="btn" title="Compare the revisions, see what is touched, and choose which installed LRUs move" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'upgrade', id: newest.id }); })}>Update supplier ICD</button>}
-        {guided && <Editing><button type="button" className="btn" title="A new revision of a message, the interfaces and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'descriptions', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Upgrade step by step</button></Editing>}
+        {guided && <Editing><button type="button" className="btn" title="A new revision of a message, the descriptions and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'descriptions', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Change message step by step</button></Editing>}
       </div>
       {guided && r.state === 'working' && (
-        <Editing><div className="row">
-          <p>{r.label} is not released, so Upgrade step by step changes its messages as they are. It makes a new revision only of what is released.</p>
-          <button type="button" className="btn" onClick={release}>First release {r.label}</button>
-        </div></Editing>
+        <Editing><p>{r.label} is not released, so Change message step by step changes its messages as they are. It makes a new revision only of what is released. To release it first, press Release revision {r.label}.</p></Editing>
       )}
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <Revisions
         view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { if (doing?.what !== 'edit' || doing.id !== id) leave(() => { go(id); setDoing({ what: 'edit', id }); }); }} onGone={onGone}
         uses={(x) => <Lrus design={design} revisions={[x.id]} />}
         actions={(x) => <>
-          {others(x.id) > 0 && <button type="button" className="btn" aria-label={`Upgrade LRUs to ${x.label}`} onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>Upgrade LRUs</button>}
+          {others(x.id) > 0 && <button type="button" className="btn" onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>Upgrade LRUs to {x.label}</button>}
           {x.state === 'released' && <button type="button" className="btn" aria-label={`Export ${x.label}`} title="As a file for other projects" onClick={() => leave(() => { go(x.id); setDoing({ what: 'export', id: x.id }); })}>Export</button>}
         </>}
         releaseWith={releaseTogether} problemsOf={releaseTogetherProblems}
@@ -88,7 +82,7 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
           return along.length > 0 && <p>This also releases {plural(along.length, 'message definition')}: {list(along)}.</p>;
         }}
       />
-      {!doing && r.state === 'working' && r === owner.revisions.at(-1) && installed(design, [r.id]).length === 0 && others(r.id) > 0 && <p>No LRU has {r.label} yet. Edit it until it says what is new, and then press <strong>Upgrade LRUs</strong>.</p>}
+      {!doing && r.state === 'working' && r === owner.revisions.at(-1) && installed(design, [r.id]).length === 0 && others(r.id) > 0 && <p>No LRU has {r.label} yet. Edit it until it says what is new, and then press <strong>Upgrade LRUs to {r.label}</strong>.</p>}
       {!doing && waiting.length > 0 && <p>Next steps for {waiting.map((x, i) => <span key={x.id}>{i > 0 && ', '}<Go to="messages" target={{ definition: design.definitions.find((y) => y.revisions.includes(x))!.id, revision: x.id }}>{x.name} {x.label}</Go></span>)}, which nobody sends yet.</p>}
       {doing?.what === 'upgrade' && <UpgradeReview key={doing.id} view={view} interfaceId={owner.id} to={doing.id} onCancel={() => setDoing(undefined)} onDone={done} />}
       {doing?.what === 'export' && <ExportPackage key={doing.id} design={design} revision={interfaceRevision(design, doing.id)!} onCancel={() => setDoing(undefined)} onDone={done} />}
@@ -123,8 +117,8 @@ function Content({ design, revision: r }: { design: InstanceDesign; revision: In
         </table>
       </div>
       <div className="scroll-x">
-        <table className="t" aria-label={`Inputs of ${r.label}`} style={{ minWidth: 640 }}>
-          <thead><tr><th scope="col">Input</th><th scope="col">Required</th><th scope="col">Ports</th><th scope="col">Accepts</th></tr></thead>
+        <table className="t" aria-label={`Needs of ${r.label}`} style={{ minWidth: 640 }}>
+          <thead><tr><th scope="col">Need</th><th scope="col">Required</th><th scope="col">Ports</th><th scope="col">Accepts</th></tr></thead>
           <tbody>
             {r.inputs.length === 0 && <tr><td colSpan={4} className="muted">It needs nothing.</td></tr>}
             {r.inputs.map((i) => (

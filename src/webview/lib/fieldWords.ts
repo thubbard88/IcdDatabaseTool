@@ -114,15 +114,15 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
       parts: {
         ...head, name: 'Name', description: 'Description', typeIds: 'Hardware it runs on',
         outputs: { label: 'Outputs', one: 'Output', parts: { id: 'ID', definition: 'Message', required: 'Required', ports: 'Ports it may be sent through', encodings: 'Encodings it may use', configurable: { label: 'Each LRU may set its own', choices: { address: 'Frame ID and priority', rate: 'Rate and jitter', layout: 'Layout' } } } },
-        inputs: { label: 'Inputs', one: 'Input', parts: { id: 'ID', name: 'Name', accepts: 'Accepts', required: 'Required', ports: 'Ports it may arrive at', minRateHz: ['Slowest rate it needs', 'Hz'], timeoutMs: ['Times out after', 'ms'], resolution: { label: 'Steps that are enough for it', one: 'Step', parts: { signalId: 'Signal', value: 'Step' } }, configurable: { label: 'ID set on each unit', choices: { address: 'Yes' } } } },
+        inputs: { label: 'Needs', one: 'Need', parts: { id: 'ID', name: 'Name', accepts: 'Accepts', required: 'Required', ports: 'Ports it may arrive at', minRateHz: ['Slowest rate it needs', 'Hz'], timeoutMs: ['Times out after', 'ms'], resolution: { label: 'Steps that are enough for it', one: 'Step', parts: { signalId: 'Signal', value: 'Step' } }, configurable: { label: 'ID set on each unit', choices: { address: 'Yes' } } } },
       },
     },
   },
   messages: {
     id: 'ID', name: 'Name', subsystemId: 'Subsystem', description: 'Description', signalIds: 'Signals', requirements,
-    definition: 'Definition', publisher: 'Publisher', output: 'Output of the interface', code: 'Ending of names in code', publishersToSettle: 'Publishers to settle',
+    definition: 'Definition', publisher: 'Publisher', output: 'Output of the description', code: 'Ending of names in code', publishersToSettle: 'Publishers to settle',
   },
-  subscriptions: { id: 'ID', messageId: 'Message', device: 'LRU', input: 'Input', bindings: { label: 'Paths', one: 'Path', parts: { realizationId: 'Message on a bus', port: 'Port' } } },
+  subscriptions: { id: 'ID', messageId: 'Message', device: 'LRU', input: 'Need', bindings: { label: 'Paths', one: 'Path', parts: { realizationId: 'Message on a bus', port: 'Port' } } },
   realizations: {
     id: 'ID', messageId: 'Message', bus: 'Bus', example: 'Example', title: 'Title', rateNote: 'Rate note', note: 'Note', unassignedLayout: { ...layout, label: 'Layout set aside' }, port: 'Port', encodingId: 'Encoding', aside: KEPT,
     frames: { label: 'Frames', one: 'Frame', parts: { ...frame, of: 'Shared frame' } },
@@ -151,8 +151,8 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     },
   },
   devices: {
-    id: 'ID', uid: 'Permanent ID', name: 'Name', code: 'Name in requirement IDs', kept: KEPT, title: 'Title', subsystemId: 'Subsystem', typeId: 'LRU type', ports: { label: 'Ports', one: 'Port', parts: port }, interfaceRevision: 'Interface',
-    redundancy: { label: 'Redundancy group', parts: { group: 'Group', channel: 'Channel' } }, strapped: { label: 'Strapped IDs', one: 'Strapped ID', parts: { input: 'Input', address: 'ID this unit is strapped to' } }, supplier: 'Supplier', hardwarePart: 'Hardware part', softwarePart: 'Software part', assuranceLevel: 'Assurance level',
+    id: 'ID', uid: 'Permanent ID', name: 'Name', code: 'Name in requirement IDs', kept: KEPT, title: 'Title', subsystemId: 'Subsystem', typeId: 'LRU type', ports: { label: 'Ports', one: 'Port', parts: port }, interfaceRevision: 'Description',
+    redundancy: { label: 'Redundancy group', parts: { group: 'Group', channel: 'Channel' } }, strapped: { label: 'Strapped IDs', one: 'Strapped ID', parts: { input: 'Need', address: 'ID this unit is strapped to' } }, supplier: 'Supplier', hardwarePart: 'Hardware part', softwarePart: 'Software part', assuranceLevel: 'Assurance level',
     power: { label: 'Power', parts: { supply: 'Supply', typical: 'Power, typical', maximum: 'Power, maximum', holdUp: 'Hold-up time', powerUp: 'Power-up to first message' } },
     sampling: { label: 'Sampling', plain: true, parts: { method: 'Sampling method', rateHz: ['Sample rate', 'Hz'] } }, diagram: { label: 'Place on the diagram', parts: place }, aside: KEPT,
   },

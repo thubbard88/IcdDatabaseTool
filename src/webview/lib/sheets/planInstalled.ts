@@ -153,7 +153,7 @@ export class Inputs {
         // One by ID can be of another revision, as after an upgrade that was not finished. Checks says so.
         if ('is' in known) return known;
         const hits = inputs.filter((i) => i.name.toLowerCase() === text.toLowerCase());
-        return hits.length === 1 ? { is: hits[0].id } : { problem: inputs.length ? `the interface of ${name} has ${hits.length ? 'several inputs' : 'no input'} of this name` : `${name} has no interface, so it has no inputs` };
+        return hits.length === 1 ? { is: hits[0].id } : { problem: inputs.length ? `the description of ${name} has ${hits.length ? 'several needs' : 'no need'} of this name` : `${name} has no description, so it has no needs` };
       }, inputs.find((i) => i.id === was)?.name);
       return got ? [{ messageId, device, input: got.to }] : [];
     });

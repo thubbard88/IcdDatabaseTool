@@ -26,6 +26,8 @@ export interface WireRow {
   unassessed?: string;
   /** What is expected is the least that will do. */
   atLeast?: true;
+  /** The IDs of the two frames that were held against each other, so that a screen can lead to them. */
+  frames?: { sent: string; expected: string };
 }
 /** Known to differ, and not only unknown. */
 export const isMismatch = (x: WireRow): boolean => !x.same && x.unassessed === undefined;
@@ -162,12 +164,12 @@ export function compareOnWire(sent: readonly Frame[], expected: readonly Frame[]
   for (const { x, y } of expected.flatMap((e) => sent.map((f) => ({ x: f, y: e, n: likeness(f, e, at.bus) }))).filter((c) => c.n > 0).sort((a, b) => b.n - a.n)) {
     if (!pairs.has(y) && !taken.has(x)) { pairs.set(y, x); taken.add(x); }
   }
-  const rows = expected.flatMap((y) => {
+  const rows = expected.flatMap((y): WireRow[] => {
     const name = frameName(at.bus, y) || frameAddress(at.bus, y) || y.id;
     const about = expected.length > 1 ? name : '';
     const x = pairs.get(y);
     if (!x) return [{ field: 'frame' as const, about: name, label: packingStyle(at.bus) === 'words' ? 'Word' : 'Frame', sent: 'not sent', expected: 'expected', same: false }];
-    return frameRows(x, y, about, at);
+    return frameRows(x, y, about, at).map((r) => ({ ...r, frames: { sent: x.id, expected: y.id } }));
   });
   return { equal: rows.length > 0 && rows.every((x) => x.same), rows };
 }

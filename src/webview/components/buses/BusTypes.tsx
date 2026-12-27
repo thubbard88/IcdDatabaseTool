@@ -172,7 +172,7 @@ function Editor({ form, onClose, onSaved }: { form: TypeForm; onClose: () => voi
       {buses.length > 0 && <p className="secondary">{list(buses)} {buses.length === 1 ? 'has' : 'have'} this type. New rules count there at once. New settings are added there, and values that are filled in stay.</p>}
       {tried && problems.length > 0 && <div className="error" role="alert">{problems.map((x) => <p key={x}>{x}</p>)}</div>}
       <div className="row">
-        <Editing><button type="submit" className="btn primary">{was ? 'Save bus type' : 'Create bus type'}</button></Editing>
+        <Editing><button type="submit" className="btn primary">{was ? 'Apply' : 'Create bus type'}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
     </form>

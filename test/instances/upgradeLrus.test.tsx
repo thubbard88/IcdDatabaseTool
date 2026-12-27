@@ -15,7 +15,7 @@ import { ProjectProvider, useProject } from '../../src/webview/model/store';
 import type { Project } from '../../src/webview/model/types';
 import { done, giver } from './fixtures';
 
-/* Upgrade step by step: a new revision of a message, its interfaces and its LRUs, as one edit. */
+/* Change message step by step: a new revision of a message, its interfaces and its LRUs, as one edit. */
 
 const p = redundantExample();
 const start = keptDesign(p);
@@ -54,12 +54,12 @@ afterEach(() => { cleanup(); upgradeGuide.end(); vi.restoreAllMocks(); });
 describe('the redundant example from 50 to 100 Hz', () => {
   it('gives the design of the way by hand, with no error on the way, and one Undo takes it back', () => {
     open(p, 'messages', undefined, { definition: owner.id });
-    press('Upgrade step by step');
+    press('Change message step by step');
     heading('Say what changes');
     expect((screen.getByLabelText('Label of the new revision') as HTMLInputElement).value).toBe('1.3');
     type('Rate (Hz)', '100');
     press('Continue');
-    heading('Let the interfaces send and accept it');
+    heading('Let the descriptions send and accept it');
     expect(screen.getByText('It sends AirData_Status 1.3.')).toBeTruthy();
     expect(screen.getByText('Air data 1 and Air data 2 accept 1.3 besides what they accept now.')).toBeTruthy();
     press('Continue');
@@ -105,23 +105,23 @@ describe('the redundant example from 50 to 100 Hz', () => {
   });
   it('begins from an interface and from the next steps as well', () => {
     open(p, 'devices', undefined, { interface: fcc });
-    press('Upgrade step by step');
+    press('Change message step by step');
     expect(upgradeGuide.current()!.draft.definition).toBe(owner.id);
     cleanup(); upgradeGuide.end();
     open(project(made), 'messages', undefined, { definition: owner.id, revision: last(made, owner.id) });
-    fireEvent.click(within(screen.getByRole('region', { name: 'Next steps' })).getByRole('button', { name: 'Upgrade step by step' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Next steps' })).getByRole('button', { name: 'Change message step by step' }));
     expect(upgradeGuide.current()!.draft.to).toBe(last(made, owner.id));
   });
   it('is not offered where no LRU sends a message by an interface', () => {
     open(sampleProject(), 'messages');
-    expect(screen.queryByRole('button', { name: 'Upgrade step by step' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change message step by step' })).toBeNull();
   });
 });
 
 describe('signals and layout', () => {
   it('are changed on Messages, and the draft goes on with the revision that was made there', () => {
     open(p, 'messages', undefined, { definition: owner.id });
-    press('Upgrade step by step');
+    press('Change message step by step');
     press('Change signals or layout on Messages');
     expect(currentRoute().param).toBe(p.messages[0].id);
     act(() => { now.update((x) => withDesign(x, made)); });
@@ -131,7 +131,7 @@ describe('signals and layout', () => {
     expect(screen.getByText('AirData_Status 1.3 was made in the meantime. This upgrade now goes to it.')).toBeTruthy();
     expect(upgradeGuide.current()!.draft.to).toBe(last(made, owner.id));
     press('Continue');
-    heading('Let the interfaces send and accept it');
+    heading('Let the descriptions send and accept it');
   });
 });
 
@@ -139,7 +139,7 @@ describe('a draft that already goes to a new revision', () => {
   const two = run(made, (d, n) => reviseFrom(d, d.definitions[0].revisions[0].id, '1.4', n));
   it('goes on with the one made on Messages only if it was left for that, and says what that one lacks', () => {
     open(project(made), 'messages', undefined, { definition: owner.id });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade step by step' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Change message step by step' })[0]);
     expect(screen.getByText(/1\.2 is released, so press Change 1\.3 there when it is offered\. This upgrade goes to 1\.3, with your change\.$/)).toBeTruthy();
     expect(screen.queryByText(/It does not have what is new/)).toBeNull();
     const { rebase } = upgradeGuide.rules;
@@ -150,7 +150,7 @@ describe('a draft that already goes to a new revision', () => {
   });
   it('stays with the revision in work that is changed on Messages', () => {
     open(project(made), 'messages', undefined, { definition: owner.id });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade step by step' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Change message step by step' })[0]);
     press('Change signals or layout on Messages');
     const box = screen.getByLabelText(/^Frame ID of/) as HTMLInputElement;
     fireEvent.change(box, { target: { value: '0x199' } });
@@ -164,7 +164,7 @@ describe('a draft that already goes to a new revision', () => {
   });
   it('says what a released one has that a revision made on Messages would lack', () => {
     open(project(run(made, (d) => release(d, last(made, owner.id), 'A', '2026-01-01'))), 'messages', undefined, { definition: owner.id });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade step by step' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Change message step by step' })[0]);
     expect(screen.getByText('That revision is made from 1.2. It does not have what is new in 1.3.')).toBeTruthy();
   });
   it('is kept when the workbench is closed', () => {
@@ -212,7 +212,7 @@ describe('a revision of an interface that is there already', () => {
     expect(errors(r.candidate)).toEqual(errors(p));
     expect(keptDesign(r.candidate).interfaces.map((x) => x.revisions.length)).toEqual([2, 2]);
     open(project(half), 'messages', undefined, { definition: owner.id });
-    press('Upgrade step by step');
+    press('Change message step by step');
     press('Continue');
     expect(screen.getByText('FCC-1 has this revision already, and changes too.')).toBeTruthy();
   });
@@ -233,7 +233,7 @@ describe('what is missing or wrong', () => {
     expect(texts(p, draft(p, { typed: { [rate]: '100' }, label: '1.2' }))[0]).toEqual(['There is a revision 1.2 already. Choose another label.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' }, ways: { [adc]: { label: '1.2' } } }))[1]).toEqual(['ADC-500 air data: There is a revision 1.2 already. Choose another label.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' }, on: [] }))).toEqual([[], [], ['Tick at least one LRU.']]);
-    expect(texts(project(byHand), draft(project(byHand)))[0]).toEqual(['Every LRU with an interface is on 1.3 already. Choose another revision, or change a value.']);
+    expect(texts(project(byHand), draft(project(byHand)))[0]).toEqual(['Every LRU with a description is on 1.3 already. Choose another revision, or change a value.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' } }))).toEqual([[], [], []]);
   });
   it('names receivers that are not ticked, and holds the errors back until they are accepted', () => {

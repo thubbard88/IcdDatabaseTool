@@ -46,8 +46,8 @@ export function DeviceStep({ base, draft, edit, problems }: StepProps) {
       <div className="as-main">
         {!lruGuide.current()?.caller && canInstall(base) && (
           <div className="callout" role="note">
-            <p>This project has interfaces. From one of them you can install several LRUs at once, with what each sends and reads.</p>
-            <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => install()}>Install from an interface</button>
+            <p>This project has descriptions. From one of them you can install several LRUs at once, with what each sends and reads.</p>
+            <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => install()}>Install from a description</button>
           </div>
         )}
         <Panel title="This LRU">

@@ -95,9 +95,9 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pl
                       {r.inputs?.length === 1 && !r.why && `, for ${r.inputs[0].name}`}
                       {r.inputs && r.inputs.length > 1 && (
                         <label className="row">
-                          Input
-                          <select aria-label={`Input of ${r.device} for ${nameOf(r)}`} value={r.input ?? ''} onChange={(e) => setInputs({ ...inputs, [cellKey(r)]: e.target.value })}>
-                            <option value="" disabled>Choose an input</option>
+                          Need
+                          <select aria-label={`Need of ${r.device} for ${nameOf(r)}`} value={r.input ?? ''} onChange={(e) => setInputs({ ...inputs, [cellKey(r)]: e.target.value })}>
+                            <option value="" disabled>Choose a need</option>
                             {r.inputs.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
                           </select>
                         </label>

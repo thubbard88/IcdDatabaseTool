@@ -44,7 +44,7 @@ export function ReviewStep({ at, draft, review: r, accepted, onAccept, onStep }:
             <h3 className="as-gap">Reads</h3>
             <div className="scroll-x">
               <table className="t" aria-label="What each reads" style={{ minWidth: 480 }}>
-                <thead><tr><th scope="col">LRU</th><th scope="col">Input</th><th scope="col">Source</th></tr></thead>
+                <thead><tr><th scope="col">LRU</th><th scope="col">Need</th><th scope="col">Source</th></tr></thead>
                 <tbody>
                   {draft.lrus.flatMap((l, i) => own.inputs.map((input) => {
                     const source = sourcesFor(at, draft, r.sent, l, input).find((c) => c.key === l.sources[input.id]);

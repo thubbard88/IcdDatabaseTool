@@ -55,7 +55,7 @@ export function FilesStep({ draft, edit, problems }: StepProps) {
         </Panel>
         <LabelSheets key={draft.files.map((f) => f.sum).join()} draft={draft} />
         <Panel title="To start from an empty workbook">
-          <p>The template explains every sheet and column in it. It has none for interfaces and for messages that several LRUs share. For those, export a project that has them, such as the example with redundant LRUs, and change the file.</p>
+          <p>The template explains every sheet and column in it. It has none for descriptions and for messages that several LRUs share. For those, export a project that has them, such as the example with redundant LRUs, and change the file.</p>
           <div className="as-gap"><SaveTemplate /></div>
         </Panel>
       </div>

@@ -37,7 +37,7 @@ export function MessagesStep({ d, draft, edit, problems }: StepProps) {
               })}
             </div>
             {!slots.length && <p className="muted">{model} sends nothing.</p>}
-            {extra.length > 0 && <p className="as-gap" style={{ fontSize: 13 }}>{name} also sends {list(extra.map((m) => `${nameOf(m)} (${m.id})`))}. If that belongs to none of {model}, it becomes an optional output of the interface and keeps a definition of its own.</p>}
+            {extra.length > 0 && <p className="as-gap" style={{ fontSize: 13 }}>{name} also sends {list(extra.map((m) => `${nameOf(m)} (${m.id})`))}. If that belongs to none of {model}, it becomes an optional output of the description and keeps a definition of its own.</p>}
             {reads.length > 0 && (
               <>
                 <h3 className="as-gap">What it reads</h3>
@@ -45,10 +45,10 @@ export function MessagesStep({ d, draft, edit, problems }: StepProps) {
                   {reads.map((s) => {
                     const input = inputs.find((i) => i.key === draft.reads[s.id]);
                     return (
-                    <Pick key={s.id} field={readField(s.id)} label={`${name} reads ${messageLabel(d, messageOf(d, s.messageId)!)} as`} value={draft.reads[s.id] ?? ''} onChange={(to) => edit((x) => ({ ...x, reads: { ...x.reads, [s.id]: to } }))} problems={problems} hint={input && `The same input as ${input.name} of ${model}.`}>
+                    <Pick key={s.id} field={readField(s.id)} label={`${name} reads ${messageLabel(d, messageOf(d, s.messageId)!)} as`} value={draft.reads[s.id] ?? ''} onChange={(to) => edit((x) => ({ ...x, reads: { ...x.reads, [s.id]: to } }))} problems={problems} hint={input && `The same need as ${input.name} of ${model}.`}>
                       <option value="">Not decided</option>
-                      {inputs.map((i) => <option key={i.key} value={i.key}>The same input as {i.name} of {model}</option>)}
-                      <option value={OWN}>An optional input that {model} does not use</option>
+                      {inputs.map((i) => <option key={i.key} value={i.key}>The same need as {i.name} of {model}</option>)}
+                      <option value={OWN}>An optional need that {model} does not use</option>
                     </Pick>
                     );
                   })}
@@ -61,8 +61,8 @@ export function MessagesStep({ d, draft, edit, problems }: StepProps) {
       {(lacking.length > 0 || inputs.some((i) => notReading(d, draft, i).length)) && (
         <Panel title="Not needed by every LRU">
           <ul className="as-list">
-            {lacking.map((x) => <li key={x}>{x}, so that is optional in the interface.</li>)}
-            {inputs.flatMap((i) => { const ids = notReading(d, draft, i); return ids.length ? [<li key={i.key}>{names(ids)} {ids.length === 1 ? 'does' : 'do'} not read {i.name}, so that input is optional.</li>] : []; })}
+            {lacking.map((x) => <li key={x}>{x}, so that is optional in the description.</li>)}
+            {inputs.flatMap((i) => { const ids = notReading(d, draft, i); return ids.length ? [<li key={i.key}>{names(ids)} {ids.length === 1 ? 'does' : 'do'} not read {i.name}, so that need is optional.</li>] : []; })}
           </ul>
         </Panel>
       )}

@@ -92,8 +92,8 @@ describe('what a merge can put together', () => {
       d.definitions[0].revisions.push({ ...copy(d.definitions[0].revisions[0]), id: 'ICD-DEF-R9', label: '1.3', state: 'working', released: undefined });
       d.messages[1].definition = 'ICD-DEF-R9';
     });
-    expect(texts).toContain('FCC-2 reads different revisions of one message: ADC-L.AirData_Status 1.2, ADC-C.AirData_Status 1.3. It has no interface that says which it can read.');
-    expect(texts).toContain('ADC-C.AirData_Status uses another definition revision than the interface of its LRU.');
+    expect(texts).toContain('FCC-2 reads different revisions of one message: ADC-L.AirData_Status 1.2, ADC-C.AirData_Status 1.3. It has no description that says which it can read.');
+    expect(texts).toContain('ADC-C.AirData_Status uses another definition revision than the description of its LRU.');
   });
 });
 

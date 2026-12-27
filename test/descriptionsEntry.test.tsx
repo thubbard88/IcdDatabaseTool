@@ -25,7 +25,7 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 const form = () => screen.getByRole('form', { name: /^Add a (word|frame) on/ });
 const set = (label: string | RegExp, value: string) => fireEvent.change(within(form()).getByLabelText(label), { target: { value } });
 const preview = () => [...within(form()).getByRole('region', { name: 'What will be created' }).querySelectorAll('li')].map((x) => x.textContent!);
-const save = () => fireEvent.click(within(form()).getByRole('button', { name: /^Save (word|frame)$/ }));
+const save = () => fireEvent.click(within(form()).getByRole('button', { name: 'Apply' }));
 const alerts = () => within(form()).queryAllByRole('alert').map((x) => x.textContent);
 
 beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); window.location.hash = ''; });
@@ -103,7 +103,7 @@ describe('words of a specification', () => {
       expect(said.length, w.name).toBeGreaterThan(0);
       expect(alerts()).toEqual([]);
       const before = design();
-      if (i === TEN.length - 1) save(); else press('Save and add another');
+      if (i === TEN.length - 1) save(); else press('Apply and add another');
       const after = design();
       expect(after.signals.length, w.name).toBe(before.signals.length + 1);
       for (const s of after.signals.slice(before.signals.length)) expect(said).toContain(`the signal ${s.name}`);
@@ -132,7 +132,7 @@ describe('words of a specification', () => {
     press('Add word on A429-TX3');
     const empty = store.project;
     fill(TEN[0]);
-    press('Save and add another');
+    press('Apply and add another');
     const one = design();
     expect([one.signals.length, one.definitions.length, one.interfaces.length, one.subsystems.length]).toEqual([1, 1, 1, 1]);
     fill(TEN[1]);
@@ -147,7 +147,7 @@ describe('words of a specification', () => {
     begin();
     press('Add word on A429-TX3');
     fill({ ...TEN[2], message: 'AirData_Status' });
-    press('Save and add another');
+    press('Apply and add another');
     const before = store.project;
     const refused = (w: Word, text: RegExp) => { fill(w); save(); expect(alerts().join(' ')).toMatch(text); expect(preview()).toEqual([]); expect(store.project).toBe(before); };
     refused(num('206', 'Second number'), /A number needs an ARINC 429 word of its own/);
@@ -164,7 +164,7 @@ describe('words of a specification', () => {
     begin();
     press('Add word on A429-TX3');
     fill({ ...TEN[6], message: 'AirData_Status' });
-    press('Save and add another');
+    press('Apply and add another');
     fill(flag('270', 'Heater On', '11'));
     save();
     expect(alerts().join(' ')).toMatch(/overlaps/);
@@ -275,7 +275,7 @@ describe('frames of a specification', () => {
     expect(alerts()).toEqual([]);
     const said = preview();
     expect(within(form()).getByRole('img', { name: /^Payload of the frame: / })).toBeTruthy();
-    press('Save and add another');
+    press('Apply and add another');
     for (const s of design().signals) expect(said).toContain(`the signal ${s.name}`);
     expect(said).toContain('the frame 0x18F of AirData_Status, at 50 Hz');
     expect(document.activeElement).toBe(within(form()).getByLabelText('Frame ID'));
@@ -300,7 +300,7 @@ describe('frames of a specification', () => {
     press('Add frame on CAN1');
     const empty = design();
     frameOf('0x18F', 'AirData_Status', [speed]);
-    press('Save and add another');
+    press('Apply and add another');
     const one = store.project;
     const cancel = () => fireEvent.click(within(form()).getByRole('button', { name: 'Cancel' }));
     cancel();

@@ -53,7 +53,7 @@ describe('a copy for the sender', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit frame 0x18F' }));
     const form = within(screen.getByRole('form', { name: 'Edit frame 0x18F' }));
     fireEvent.change(form.getByLabelText('Frame ID'), { target: { value: '0x191' } });
-    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    fireEvent.click(form.getByRole('button', { name: 'Apply' }));
     const ask = within(screen.getByRole('region', { name: 'Preview of the change' }));
     expect(within(ask.getByRole('table', { name: 'Before and after' })).getAllByRole('row').slice(1).map((r) => [...r.children].map((c) => c.textContent))).toEqual([['AirData · ID', '0x18F', '0x191']]);
     expect(ask.getByText('With its own copy: FCC-A will not accept it: ID 0x191, expected 0x18F.')).toBeTruthy();

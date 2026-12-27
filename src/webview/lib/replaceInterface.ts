@@ -36,7 +36,7 @@ export function interfaceFit(p: Project, device: string, type: DeviceType | unde
     label, own, runs, needs,
     problems: [
       ...(runs ? [] : [`${label} is not made for ${type.name || 'the new type'}.`]),
-      ...needs.flatMap((x) => (x.ports.length && !x.there.length ? [`${type.name || 'The new type'} has no port ${x.ports.join(' or ')}, where the interface ${x.sent ? 'sends' : 'reads'} ${x.name}.`] : [])),
+      ...needs.flatMap((x) => (x.ports.length && !x.there.length ? [`${type.name || 'The new type'} has no port ${x.ports.join(' or ')}, where the description ${x.sent ? 'sends' : 'reads'} ${x.name}.`] : [])),
     ],
   };
 }

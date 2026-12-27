@@ -16,7 +16,7 @@ import { contentsOf, libraryIdsOf, signalsIn, withIds, type LibraryPackage, type
 
 export type RowState = 'new' | 'same' | 'used' | 'conflict' | 'missing' | 'incompatible';
 export interface Row {
-  kind: 'Interface' | 'Message definition' | 'Signal' | 'LRU type' | 'Bus type' | 'Package';
+  kind: 'Description' | 'Message definition' | 'Signal' | 'LRU type' | 'Bus type' | 'Package';
   name: string;
   /** In the package. */
   id: string;
@@ -194,7 +194,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
       ids.set(s.id, had.id);
       const off = differ(FIELDS.signals, s, had, ['name', ...IDENTITY]);
       const words = (Object.keys(s) as (keyof Signal)[]).some((k) => !['id', 'name', 'replaces', 'libraryIds', 'retiredBy', ...SPEC].includes(k) && !same(s[k], had[k]));
-      if (off.length) say('Signal', s, 'conflict', `The project has it with another ${list(off)}. A signal of a released interface does not change: the supplier has to make a new signal, or the project's was changed.`, had.id);
+      if (off.length) say('Signal', s, 'conflict', `The project has it with another ${list(off)}. A signal of a released description does not change: the supplier has to make a new signal, or the project's was changed.`, had.id);
       else say('Signal', s, 'same', [words ? 'Its description and other remarks stay as the project has them.' : '', kept(s, had)].filter(Boolean).join(' ') || undefined, had.id, differing(s, had).length ? 'kept' : undefined);
       return;
     }
@@ -232,7 +232,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     // The record in the package that a revision is of, for the encodings that an output names.
     const owner = new Map(c.definitions.flatMap((x) => x.revisions.map((r) => [r.id, x.id] as const)));
     for (const x of c.interfaces) {
-      revisions(next.interfaces, x, 'interface', 'ICD-IFC-', 'Interface', (r: PackedInterface, part, head): InterfaceRevision => {
+      revisions(next.interfaces, x, 'interface', 'ICD-IFC-', 'Description', (r: PackedInterface, part, head): InterfaceRevision => {
         const { id: _i, label: _l, released: _r, basedOn: _b, ...content } = r;
         const encoding = (definition: string) => (id: string) => {
           const from = owner.get(definition);

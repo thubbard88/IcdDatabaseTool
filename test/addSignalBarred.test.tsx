@@ -51,7 +51,7 @@ describe('step 3 of Add signal', () => {
     toStep3(project(0.125));
     const route = within(screen.getByRole('region', { name: 'Route to READER' }));
     expect(route.getByText('Cannot be a receiver')).toBeTruthy();
-    expect(route.getByText(/READER cannot be a receiver of Sent\. No input of READER accepts/)).toBeTruthy();
+    expect(route.getByText(/READER cannot be a receiver of Sent\. No need of READER accepts/)).toBeTruthy();
     expect(screen.queryByText(/All compatible/)).toBeNull();
   });
   it('says nothing of it where the need takes what is sent', () => {

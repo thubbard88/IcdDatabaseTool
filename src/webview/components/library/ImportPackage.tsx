@@ -60,7 +60,7 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
   return (
     <section ref={box} tabIndex={-1} className="callout stack" aria-label="Import a library package" onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
       <h3>Import a library package</h3>
-      <p>An interface from another project or a supplier, with its messages, signals and LRU types. It needs no bus and no installed LRU, and makes neither. Nothing changes until you press Import.</p>
+      <p>A description from another project or a supplier, with its messages, signals and LRU types. It needs no bus and no installed LRU, and makes neither. Nothing changes until you press Import.</p>
       <div className="row">
         <button type="button" className="btn" onClick={() => input.current?.click()}>{file ? 'Choose another file' : 'Choose a file'}</button>
         <span style={{ overflowWrap: 'anywhere' }}>{file ? file.name : `A file that ends in ${EXTENSION}`}</span>
@@ -84,7 +84,7 @@ export function ImportPackage({ view, onDone, onCancel }: { view: InstanceView; 
             <>
               <Findings of={outcome} />
               {trial.move?.design ? <AffectedBy before={trial.design} after={trial.move.design} title={`If the ${plural(trial.move.devices.length, 'LRU')} on another revision moved to ${pack.package.version}`} />
-                : <p className="muted">{trial.move?.problems.length ? `The LRUs on another revision could not move as they are: ${trial.move.problems.join(' ')}` : 'No LRU is on another revision of this interface.'}</p>}
+                : <p className="muted">{trial.move?.problems.length ? `The LRUs on another revision could not move as they are: ${trial.move.problems.join(' ')}` : 'No LRU is on another revision of this description.'}</p>}
               <p className="muted">LRUs, wiring, released revisions and baselines stay as they are. Move LRUs to the new revision afterwards, one by one or together.</p>
             </>
           )}

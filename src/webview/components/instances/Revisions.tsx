@@ -117,7 +117,7 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
                   <td>
                     <RevisionState revision={r} />
                     {/* Final, so it stands with the state it ends and not among the edits. */}
-                    <Editing>{r.state === 'working' && <div>{button('release', 'Release', 'Release', 'sig-link')}</div>}</Editing>
+                    <Editing>{r.state === 'working' && <div>{button('release', `Release revision ${r.label}`, 'Release revision', 'sig-link')}</div>}</Editing>
                   </td>
                   <td>{uses ? uses(r) : count ? plural(count, 'record') : <span className="muted">Not used</span>}</td>
                   <td>
@@ -206,7 +206,7 @@ function ReleaseForm({ revision: r, problems, note, failed, onRelease, onCancel 
         </>
       )}
       <div className="row">
-        {!problems.length && <UntilChecked><button type="submit" className="btn primary" disabled={saving || !!held} title={held}>Release {r.label}</button></UntilChecked>}
+        {!problems.length && <UntilChecked><button type="submit" className="btn primary" disabled={saving || !!held} title={held}>Confirm release</button></UntilChecked>}
         <button type="button" className="btn" onClick={onCancel}>{problems.length ? 'Close' : 'Cancel'}</button>
       </div>
     </form>

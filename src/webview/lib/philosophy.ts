@@ -59,7 +59,7 @@ export const SHARED: { name: string; is: string; when: string }[] = [
   { name: 'Message definition', is: 'What a message is: its name, its signals, and how they are laid out in a frame. It is written once, however many LRUs send it.', when: 'Always. Every message has one. Change it to change the message for everyone who sends it.' },
   { name: 'LRU description', is: 'What the specification of an LRU says: its part and ports, what it sends and needs, and what each LRU may set for itself, such as its CAN ID.', when: 'For each kind of LRU, as step 1. LRUs installed from one description share it.' },
   { name: 'Installed LRU', is: 'One LRU in the aircraft, such as ADC-L. It has its own wiring, and sends its own copy of each message. It uses one revision of a description.', when: 'For each unit that is fitted. Its wiring, its CAN ID and who listens to it are set here.' },
-  { name: 'Source', is: 'The LRU that a receiver takes one input from. FCC-2 takes Air data 1 from ADC-L and Air data 2 from ADC-C.', when: 'For each input. If one source is lost, that input is lost. The workbench never counts another source in its place.' },
+  { name: 'Source', is: 'The LRU that a receiver takes the data for one need from. FCC-2 takes Air data 1 from ADC-L and Air data 2 from ADC-C.', when: 'For each need. If one source is lost, that need has no data. The workbench never counts another source in its place.' },
   { name: 'Subscription', is: 'One LRU reading one message from one source. The LRU that reads is a receiver of the message.', when: 'It is made on Receives, on the receiving LRU, and Routing shows it. An LRU that reads a message from two sources has two.' },
 ];
 

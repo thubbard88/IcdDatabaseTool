@@ -19,7 +19,7 @@ import { projectOf } from './project';
 let now: ReturnType<typeof useProject>;
 const Grab = () => { now = useProject(); return null; };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const open = (p: Project) => { act(() => navigate('baselines')); render(<ProjectProvider initial={p}><Grab /><Shell /></ProjectProvider>); press('Prepare a release'); };
+const open = (p: Project) => { act(() => navigate('baselines')); render(<ProjectProvider initial={p}><Grab /><Shell /></ProjectProvider>); press('Prepare a baseline release'); };
 
 beforeEach(() => { releaseGuide.end(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); releaseGuide.end(); vi.restoreAllMocks(); });
@@ -28,11 +28,11 @@ describe('working revisions in use', () => {
   it('are named, and can be released from there, an interface with the definitions it names', () => {
     const s = threeAdcs({ released: false });
     const p = projectOf(s.d);
-    expect(workingRevisions(p).map((x) => [x.name, x.kind, x.installations])).toEqual([['ADC-500 air data 1.2', 'Interface', 3], ['AirData_Status 1.2', 'Message definition', 3]]);
+    expect(workingRevisions(p).map((x) => [x.name, x.kind, x.installations])).toEqual([['ADC-500 air data 1.2', 'Description', 3], ['AirData_Status 1.2', 'Message definition', 3]]);
     open(p);
     expect(screen.getByRole('heading', { name: /^Working revisions in use/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: /^ADC-500 air data 1\.2/ }));
-    expect(screen.getByText('1 message definition that a selected interface names goes with it.')).toBeTruthy();
+    expect(screen.getByText('1 message definition that a selected description names goes with it.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Released by'), { target: { value: 'A. Reviewer' } });
     press('Release 2 revisions');
     expect([now.edits, now.dirty]).toEqual([0, false]);

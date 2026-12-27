@@ -60,7 +60,7 @@ export function WorkingRevisions({ base, you }: { base: Project; you: ReturnType
           <UntilChecked><button type="button" className="btn" disabled={saving || !going.length || project !== base || !!held} title={held} onClick={release}>Release {going.length ? plural(going.length, 'revision') : 'the selected'}</button></UntilChecked>
         </div>
         {held && <p className="as-hint">{held}</p>}
-        {extra > 0 && <p className="as-hint">{plural(extra, 'message definition')} that a selected interface names {extra === 1 ? 'goes' : 'go'} with it.</p>}
+        {extra > 0 && <p className="as-hint">{plural(extra, 'message definition')} that a selected description names {extra === 1 ? 'goes' : 'go'} with it.</p>}
       </>}
       {problems.length > 0 && <div className="callout error as-gap" role="alert">{problems.slice(0, FIRST).map((x) => <p key={x}>{x}</p>)}</div>}
     </Panel>

@@ -59,7 +59,7 @@ function interfaceProblems(d: InstanceDesign, content: InterfaceContent): string
       if (!r) return [`Output ${o.id} names the definition revision ${o.definition}, which does not exist.`];
       return o.encodings.filter((e) => !r.encodings.some((x) => x.id === e)).map((e) => `Output ${o.id} names the encoding ${e}, which ${r.name} ${r.label} does not have.`);
     }),
-    ...content.inputs.flatMap((i) => i.accepts.filter((x) => !definitionRevision(d, x)).map((x) => `Input ${i.name} accepts ${x}, which does not exist.`)),
+    ...content.inputs.flatMap((i) => i.accepts.filter((x) => !definitionRevision(d, x)).map((x) => `Need ${i.name} accepts ${x}, which does not exist.`)),
   ];
 }
 

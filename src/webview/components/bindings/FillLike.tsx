@@ -36,7 +36,7 @@ export function CopyFrom({ column, device, onDone }: FillOf) {
             <label className="field">In the names, replace<input type="text" className="bd-in" value={find} placeholder="_L_" onChange={(e) => setFind(e.target.value)} /></label>
             <label className="field">with<input type="text" className="bd-in" value={replace} placeholder="_R_" onChange={(e) => setReplace(e.target.value)} /></label>
           </div>
-          <label className="row"><input type="checkbox" checked={otherSource} onChange={(e) => setOtherSource(e.target.checked)} /> Also copy where the same input has another source</label>
+          <label className="row"><input type="checkbox" checked={otherSource} onChange={(e) => setOtherSource(e.target.checked)} /> Also copy where the same need has another source</label>
           <p role="status" style={{ margin: 0 }}>
             {plan.made.length ? `${plural(plan.made.length, 'variable')} to make` : 'Nothing to copy'}{plan.left.length > 0 && `, ${plan.left.length} left out`}.
             {plan.without > 0 && ` ${plural(plan.without, 'other value')} of ${device} without a name: ${like} has nothing to give there.`} Nothing is changed yet.

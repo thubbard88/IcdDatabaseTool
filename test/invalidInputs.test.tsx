@@ -236,7 +236,7 @@ describe('forms', () => {
     fireEvent.click(panel.getByRole('button', { name: 'Change test' }));
     expect(panel.getByRole('alert').textContent).toMatch(/must be zero or more/);
     fireEvent.change(panel.getByLabelText('Delay, worst (samples)'), { target: { value: '0' } });
-    fireEvent.click(panel.getByRole('button', { name: 'Save' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Apply' }));
     expect(panel.queryByText(/must be zero or more/)).toBeNull();
     expect(panel.getByRole('button', { name: 'Remove test' }).closest('td')!.textContent).toContain('RX-1');
     const p = updateSamplingMethod(sampled(method({ nominal: 0, worst: -1 })), 'test', { ...method({ nominal: 0, worst: 1 }), label: 'Other name' });

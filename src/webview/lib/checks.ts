@@ -633,7 +633,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     const found = shown.filter((x) => !x.unassessed).map(({ rule: name, about, ...x }) => finding(name, about, x));
     findings.push(...found);
     unassessed.push(...shown.filter((x) => x.unassessed).map((x) => ({ item: x.item, about: x.about, text: x.text, where: x.where, param: x.targets[0]?.param })));
-    if (found.every((f) => f.level === 'Info')) passing.push('Definitions, interfaces and installed LRUs agree');
+    if (found.every((f) => f.level === 'Info')) passing.push('Definitions, descriptions and installed LRUs agree');
   }
 
   // An ID that is not what a receiver expects is one finding, and not another one for the name in code that follows from it.

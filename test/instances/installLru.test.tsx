@@ -57,8 +57,8 @@ describe('three air data computers, installed by hand', () => {
     const p = projectOf(without(s.d, s.adcs));
     open(p);
     press('Add LRU');
-    press('Install from an interface');
-    expect(title()).toBe('Choose the interface and name the LRUs');
+    press('Install from a description');
+    expect(title()).toBe('Choose the description and name the LRUs');
     nameThree();
     wireAll(['CAN-A', 'CAN-B', 'CAN-C']);
     expect(screen.queryByText(/used twice/)).toBeNull();
@@ -204,7 +204,7 @@ describe('the draft', () => {
     const cards = document.querySelectorAll<HTMLElement>('[data-lru]');
     type('Name', 'ADC-L', cards[0]); type('Name', 'adc-l', cards[1]);
     press('Continue');
-    expect(title()).toBe('Choose the interface and name the LRUs');
+    expect(title()).toBe('Choose the description and name the LRUs');
     expect(screen.getAllByText('An LRU named ADC-L already exists.').length).toBeGreaterThan(0);
     type('Name', 'ADC-X', cards[0]); type('Name', 'adc-x', cards[1]); press('Continue');
     expect(screen.getAllByText('LRU 1 is called adc-x too.').length).toBeGreaterThan(0);
@@ -227,5 +227,5 @@ it('a project without interfaces is offered nothing new', () => {
   open(hardware());
   press('Add LRU');
   expect(title()).toBe('Name the LRU and its hardware');
-  expect(screen.queryByRole('button', { name: 'Install from an interface' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Install from a description' })).toBeNull();
 });

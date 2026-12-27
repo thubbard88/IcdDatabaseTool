@@ -70,7 +70,7 @@ export interface ChangedRow {
 const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'LRU', buses: 'Bus', realizations: 'Message on a bus', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type', requirementIds: 'Requirement IDs',
-  definitions: 'Message definition', interfaces: 'LRU interface', subscriptions: 'Receiver', unplaced: 'Roles without a message',
+  definitions: 'Message definition', interfaces: 'LRU description', subscriptions: 'Receiver', unplaced: 'Roles without a message',
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
@@ -229,7 +229,7 @@ export function shownConflict(p: Project, c: Conflict): Conflict {
     const [local, disk] = [said(c.local), said(c.disk)];
     const one = local ?? disk;
     // One LRU reads a source once: two people chose it for different inputs.
-    if (local && disk && kind === 'subscriptions' && local.item.name !== disk.item.name) return { path: [kindLabel(kind), showValue(local.row.after ?? disk.row.after), 'input'], base: undefined, local: local.item.name, disk: disk.item.name };
+    if (local && disk && kind === 'subscriptions' && local.item.name !== disk.item.name) return { path: [kindLabel(kind), showValue(local.row.after ?? disk.row.after), 'need'], base: undefined, local: local.item.name, disk: disk.item.name };
     if (local && disk && one?.row.shared && local.row.after !== disk.row.after) return { path: [kindLabel(one.item.collection), one.item.name, one.row.field], base: one.row.before, local: local.row.after, disk: disk.row.after };
     if (one && one.item.collection !== kind) return { path: one.row.path, base: one.row.before, local: local ? local.row.after : one.row.before, disk: disk ? disk.row.after : one.row.before };
   }
