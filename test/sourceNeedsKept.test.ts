@@ -51,7 +51,7 @@ describe('the change', () => {
     expect(item.changes).toHaveLength(1);
     expect(item.changes[0].path).toEqual(['sourceNeeds', ID]);
     const said = linesOf(item.rows[0], namesFrom(base, held)).map((l) => `${l.label}: ${l.after}`);
-    expect(said).toEqual(expect.arrayContaining([`Signal: ${nameOf(base, A)} (${A})`, `LRU: ${one.id}`, 'Independent sources: 3', 'Left after any one loss: 2']));
+    expect(said).toEqual(expect.arrayContaining([`Signal: ${nameOf(base, A)} (${A})`, `LRU: ${one.id}`, 'Sources while nothing is lost: 3', 'Sources left after any one loss: 2']));
     expect(said.join()).toMatch(/Has its own probe\./);
     expect(said.join()).not.toMatch(/ICD-DEV-/);
     const gone = commit(held);

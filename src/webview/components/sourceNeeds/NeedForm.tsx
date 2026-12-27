@@ -79,7 +79,7 @@ export function NeedForm({ asked, onDone, onCancel }: { asked: Asked; onDone: (e
           {number_('nominal', 'Sources while nothing is lost', nominal, setNominal, !choice)}
           {number_('minimum', 'Sources left after any one loss', minimum, setMinimum)}
         </div>
-        <label><input type="checkbox" checked={apart} onChange={(e) => setApart(e.target.checked)} /> While nothing is lost, each source needs a bus of its own</label>
+        <label><input type="checkbox" checked={apart} onChange={(e) => setApart(e.target.checked)} /> <span>While nothing is lost, each source needs a bus of its own</span></label>
         <fieldset className="row">
           <legend>Losses to look at</legend>
           {LOSS_KINDS.map((k) => (

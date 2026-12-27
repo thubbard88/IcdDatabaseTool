@@ -62,7 +62,7 @@ describe('by keyboard, one act and one Undo', () => {
     expect(store.project.sourceNeeds).toHaveLength(1);
     expect(document.activeElement!.textContent).toBe('The need was added. Undo takes it back.');
     expect(region().textContent).toContain('Needs 2 sources and 1 after any one loss.');
-    expect(region().textContent).toContain('With nothing lost: 2 sources, from ADC-L and ADC-C.');
+    expect(region().textContent).toContain('With nothing lost: 2 sources, as modelled: ADC-L and ADC-C.');
     expect(region().textContent).toContain('1 of 2 sources left after the loss of');
     expect(region().textContent).toContain('This is no safety analysis.');
     // The other receivers have a line each.

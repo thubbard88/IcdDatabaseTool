@@ -76,7 +76,7 @@ export function nominalText(r: NeedResult): string {
 const RANK: Record<SourceState, number> = { 'not met': 0, unknown: 1, met: 2 };
 /** What is left after the loss that leaves the least. Empty where no loss is looked at, which needText says. */
 export function worstText(r: NeedResult): string {
-  const [worst] = [...r.losses].sort((a, b) => RANK[a.state] - RANK[b.state] || a.sure - b.sure || a.possible - b.possible);
+  const [worst] = [...r.losses].sort((a, b) => RANK[a.state] - RANK[b.state] || byFewest(a, b));
   if (worst) return `Worst loss: ${leftText(r, worst)}.`;
   return r.need.losses?.length === 0 ? '' : 'No single loss takes a source away, as modelled.';
 }
