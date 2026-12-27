@@ -198,8 +198,8 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
   },
   mappings: { device: 'LRU', signalId: 'Signal', discreteId: 'Discrete', variable: 'Software variable', type: 'Software type', unit: 'Software unit', requirement: 'Software requirement', simulation: 'Simulation signal', subscriptionId: 'Source', frameId: 'Path', port: 'Port', unassigned: 'Not assigned to a path', aside: KEPT },
   sourceNeeds: {
-    id: 'ID', signalId: 'Signal', receiver: 'LRU', nominal: 'Independent sources', minimum: 'Left after any one loss', separateBuses: 'Each by a bus of its own',
-    losses: { label: 'Losses looked at', choices: { lru: 'LRU', bus: 'Bus', connection: 'Connection' } }, own: { label: 'LRUs that make the value themselves', one: 'LRU', parts: { device: 'LRU', reason: 'Reason' } },
+    id: 'ID', signalId: 'Signal', receiver: 'LRU', nominal: 'Sources while nothing is lost', minimum: 'Sources left after any one loss', separateBuses: 'While nothing is lost, each source needs a bus of its own',
+    losses: { label: 'Losses to look at', choices: { lru: 'LRU', bus: 'Bus', connection: 'Connection' } }, own: { label: 'LRUs that make the value themselves', one: 'LRU', parts: { device: 'LRU', reason: 'Reason' } },
   },
   unplaced: { messageId: 'Message', device: 'LRU', role: 'Role' },
   discreteLinks: {

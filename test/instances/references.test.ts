@@ -10,6 +10,7 @@ import { upgrade } from '../../src/core/instances/installations';
 import { kindsOfReference, newlyDangling, referencesOf } from '../../src/core/instances/references';
 import { editInterface, reviseFrom } from '../../src/core/instances/revisions';
 import type { InstanceDesign } from '../../src/core/instances/types';
+import { sourceNeedId } from '../../src/core/sourceNeeds';
 import { emptyProject } from '../../src/core/model/empty';
 import { sampleProject } from '../../src/webview/model/sample';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
@@ -81,6 +82,7 @@ function everything(): InstanceDesign {
   const [subscription] = d.subscriptions;
   subscription.bindings = [{ realizationId: d.realizations.find((r) => r.messageId === subscription.messageId)!.id, port: d.devices.find((x) => x.id === subscription.device)!.ports[0].id }];
   d.mappings.push({ device: subscription.device, signalId: d.signals[0].id, variable: 'air.speed', type: 'real', requirement: '', subscriptionId: subscription.id });
+  d.sourceNeeds = [{ id: sourceNeedId(d.signals[0].id, subscription.device), signalId: d.signals[0].id, receiver: subscription.device, nominal: 2, minimum: 1, own: [{ device: d.devices.find((x) => x.id !== subscription.device)!.id, reason: 'Its own sensor' }] }];
   d.messages.push({ id: 'ICD-MSG-0900', definition: d.definitions[0].revisions[0].id, publishersToSettle: [s.fccs[0], s.fccs[1]] });
   d.subsystems.push({ id: 'cockpit', name: 'Cockpit' });
   d.devices[0].subsystemId = 'cockpit';

@@ -10,6 +10,6 @@ export default defineConfig({
   resolve: { alias: { vscode: fileURLToPath(new URL('./test/vscodeStub.ts', import.meta.url)) } },
   // Dates are shown in the time zone of the computer, and tests name them: so every computer runs them in the same one.
   test: { env: { TZ: 'UTC' }, environment: 'jsdom', include: ['test/**/*.test.{ts,tsx}'], css: false, setupFiles: ['test/setup.ts'],
-    // The Windows computers of CI take several times as long as a desk computer.
-    testTimeout: process.env.CI ? 30_000 : 5_000 },
+    // The Windows computers of CI take several times as long as a desk computer, also for what is set up before a test.
+    testTimeout: process.env.CI ? 30_000 : 5_000, hookTimeout: process.env.CI ? 30_000 : 10_000 },
 });

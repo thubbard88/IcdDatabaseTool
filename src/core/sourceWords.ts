@@ -12,6 +12,9 @@ import { LOSS_KINDS, type AskedNeed, type Loss, type LossResult, type NeedProble
 /** Stands beside every result: it is no more than what the project models. */
 export const AS_MODELLED = 'Goes by the modelled connections only. This is no safety analysis.';
 
+/** What the two numbers of a need are about. Said beside AS_MODELLED where no other text says it. */
+export const COUNTS_SOURCES = 'Counts independent sources. One source is one LRU.';
+
 export const STATE_WORDS: Record<SourceState, string> = { met: 'met', 'not met': 'not met', unknown: 'unknown' };
 
 const sourcesWord = (n: number) => (n === 1 ? 'source' : 'sources');
@@ -69,6 +72,21 @@ export function nominalText(r: NeedResult): string {
   const [from, { doubtful }] = [bringing(r.nominal), r.nominal];
   return `${nothingLostText(r)}${from.length ? `: ${list(from)}` : ''}.${doubtful.length ? ` Not sure of ${list(doubtful)}.` : ''}`;
 }
+
+const RANK: Record<SourceState, number> = { 'not met': 0, unknown: 1, met: 2 };
+/** What is left after the loss that leaves the least. Empty where no loss is looked at, which needText says. */
+export function worstText(r: NeedResult): string {
+  const [worst] = [...r.losses].sort((a, b) => RANK[a.state] - RANK[b.state] || byFewest(a, b));
+  if (worst) return `Worst loss: ${leftText(r, worst)}.`;
+  return r.need.losses?.length === 0 ? '' : 'No single loss takes a source away, as modelled.';
+}
+
+/** A statement of a person, shown as one. */
+export const ownText = (lru: string, reason: string): string => `${lru} makes the value itself, as a person states: ${reason}`;
+
+/** A loss that two or more sources depend on. */
+export const sharedText = (r: NeedResult, x: LossResult): string =>
+  `Shared: ${lossText(x.loss)} hits ${[...x.lost, ...x.doubtful.filter((s) => !r.nominal.doubtful.includes(s))].join(', ')}.`;
 
 /** Why it is not known, for the signal that goes by `name`. The project gives the names of frames and messages. */
 export function unknownText(p: Project, name: string, u: Unknown): string {

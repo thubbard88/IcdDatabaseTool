@@ -1,8 +1,8 @@
 import type { AuditSaid } from '../../core/model/governed';
 import type { Baseline, Project } from '../../core/model/types';
 import { createGuide, type Origin, type Place } from './guided/session';
-import { confirmRelease, newRelease, problemsByStep, rebaseRelease, releaseIn, releaseStates, STEPS, type ReleaseDraft, type StepId } from './prepareRelease';
-import { packageFolder, releaseFiles, writeRelease, type Results } from '../../core/releaseFiles';
+import { confirmRelease, filesOf, newRelease, problemsByStep, rebaseRelease, releaseIn, releaseStates, STEPS, type ReleaseDraft, type StepId } from './prepareRelease';
+import { packageFolder, writeRelease, type Results } from '../../core/releaseFiles';
 import { saveBytes, type ExportFolder } from './saveFile';
 
 /** The release being prepared. */
@@ -45,7 +45,8 @@ export async function writeFiles(b: Baseline, ask?: () => Promise<AuditSaid>): P
   });
   releaseGuide.patch({ writing: true });
   try {
-    await writeRelease(b, releaseFiles(b, draft.mode, draft), draft.off, s.results ?? {}, (path, content, type) => saveBytes(`${packageFolder(b)}/${path}`, content, type, filesTo), (results) => { if (mine()) releaseGuide.patch({ results }); }, draft, audit);
+    const { files, off, options } = filesOf(b, draft);
+    await writeRelease(b, files, off, s.results ?? {}, (path, content, type) => saveBytes(`${packageFolder(b)}/${path}`, content, type, filesTo), (results) => { if (mine()) releaseGuide.patch({ results }); }, options, audit);
   } finally {
     if (mine()) releaseGuide.patch({ writing: false });
   }

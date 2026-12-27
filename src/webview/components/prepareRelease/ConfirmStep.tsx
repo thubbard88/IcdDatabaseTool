@@ -1,9 +1,11 @@
 import { useMemo, type ReactNode } from 'react';
-import { unsavedEdits, workingRevisions, type ReleaseDraft, type ReleaseReview } from '../../lib/prepareRelease';
+import { filesOf, unsavedEdits, workingRevisions, type ReleaseDraft, type ReleaseReview } from '../../lib/prepareRelease';
 import { MANIFEST, packageFolder, type ReleaseFile } from '../../../core/releaseFiles';
 import { list, plural } from '../../../core/routing';
 import { chooseExportFolder, type ExportFolder } from '../../lib/saveFile';
 import type { Project } from '../../../core/model/types';
+import type { FileKind } from '../../../core/releasePolicy';
+import { policyName } from '../../lib/releasePolicy';
 import { DEFAULT_CODEC } from '../../../core/codec/cCodec';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { CodecChoices } from '../WireCodecs';
@@ -36,7 +38,10 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
   const others = unsaved.items.length + unsaved.other.length;
   if (!b || !files) return <div className="as-body"><Panel title="Nothing can be released yet"><p>What stands in the way is listed above. The files are shown here once it is settled.</p></Panel></div>;
   const v = b.validation!;
-  const wanted = files.filter((f) => !draft.off.includes(f.key));
+  const { off, required, options } = filesOf(b, draft);
+  const wanted = files.filter((f) => !off.includes(f.key));
+  const needs = (...kinds: FileKind[]) => kinds.some((k) => required.includes(k));
+  const asks = <span className="as-hint"> The release policy asks for it.</span>;
   const toggle = (key: string, on: boolean) => edit((d) => ({ ...d, off: on ? d.off.filter((k) => k !== key) : [...d.off, key] }));
   const below = packageFolder(b);
   return (
@@ -47,6 +52,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
             ['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>],
             ['Released by', by], ['Checks', `${v.errors} errors, ${plural(v.warnings, 'open warning')}, ${v.accepted ?? 0} accepted, ${v.unassessed ?? 0} not assessed`],
             ['Approvals', governed ? (missing.length ? <span className="error">Missing, blocks the release: {list(missing)}</span> : `Given: ${list(governed.rules.required)}`) : b.approvals?.missing.length ? <span className="warn">Will be released without {list(b.approvals.missing)}</span> : b.approvals?.given.length ? `Given: ${list(b.approvals.given.map((a) => a.role))}` : 'None asked for'],
+            ...(b.policy ? [['Release policy', policyName({ preset: b.policy.effective.preset, number: b.policy.number })] as [string, ReactNode]] : []),
             ...(working.length ? [['Working revisions', <span className="warn">{plural(working.length, 'revision')} in use {working.length === 1 ? 'is' : 'are'} not released. The baseline keeps an exact copy</span>] as [string, ReactNode]] : []),
             ['Earlier baselines', base.baselines.length ? `${list(base.baselines.map((x) => x.label))} ${base.baselines.length === 1 ? 'stays' : 'stay'} as released` : undefined],
           ]} />
@@ -56,23 +62,23 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
         <Panel title="Files" note={`${wanted.length} of ${files.length} selected`}>
           <div style={{ marginBottom: 12 }}><div className="as-hint" style={{ marginBottom: 6 }}>Values in the headers</div><ChipGroup label="Values in the headers" options={[{ value: 'values' as const, label: 'Engineering values' }, { value: 'raw' as const, label: 'Raw counts' }]} value={draft.mode} onChange={(mode) => edit((d) => ({ ...d, mode }))} /></div>
           <div className="row" style={{ marginBottom: 12, gap: '12px 28px', alignItems: 'flex-end' }}>
-            <label className="as-check"><input type="checkbox" checked={!!draft.codecs} onChange={(e) => { const codecs = e.target.checked ? DEFAULT_CODEC : undefined; edit((d) => ({ ...d, codecs })); }} /><span>Wire codecs in C, for CAN, CAN FD and ARINC 429</span></label>
-            {draft.codecs && <CodecChoices value={draft.codecs} words onChange={(codecs) => edit((d) => ({ ...d, codecs: { ...d.codecs, ...codecs } }))} />}
-            {draft.codecs && ([['python', 'Also in Python'], ['wireshark', 'Also Wireshark dissectors, for CAN and CAN FD']] as const).map(([key, says]) => (
-              <label key={key} className="as-check"><input type="checkbox" checked={!!draft.codecs?.[key]} onChange={(e) => { const on = e.target.checked; edit((d) => (d.codecs ? { ...d, codecs: { ...d.codecs, [key]: on } } : d)); }} /><span>{says}</span></label>
+            <label className="as-check"><input type="checkbox" checked={!!options.codecs} disabled={needs('c-codecs', 'python-codecs', 'wireshark')} onChange={(e) => { const codecs = e.target.checked ? DEFAULT_CODEC : undefined; edit((d) => ({ ...d, codecs })); }} /><span>Wire codecs in C, for CAN, CAN FD and ARINC 429{needs('c-codecs', 'python-codecs', 'wireshark') && asks}</span></label>
+            {options.codecs && <CodecChoices value={options.codecs} words onChange={(codecs) => edit((d) => ({ ...d, codecs: { ...options.codecs!, ...d.codecs, ...codecs } }))} />}
+            {options.codecs && ([['python', 'Also in Python', 'python-codecs'], ['wireshark', 'Also Wireshark dissectors, for CAN and CAN FD', 'wireshark']] as const).map(([key, says, kind]) => (
+              <label key={key} className="as-check"><input type="checkbox" checked={!!options.codecs?.[key]} disabled={needs(kind)} onChange={(e) => { const on = e.target.checked; edit((d) => ({ ...d, codecs: { ...options.codecs!, ...d.codecs, [key]: on } })); }} /><span>{says}{needs(kind) && asks}</span></label>
             ))}
-            <label className="as-check"><input type="checkbox" checked={!!draft.simulink} onChange={(e) => { const simulink = e.target.checked || undefined; edit((d) => ({ ...d, simulink })); }} /><span>MATLAB files for Simulink, one for each bus and each LRU</span></label>
-            <label className="as-check"><input type="checkbox" checked={!!draft.simulation} onChange={(e) => { const simulation = e.target.checked || undefined; edit((d) => ({ ...d, simulation })); }} /><span>Files for simulation, SIL and HIL: the whole system and each LRU</span></label>
+            <label className="as-check"><input type="checkbox" checked={!!options.simulink} disabled={needs('simulink')} onChange={(e) => { const simulink = e.target.checked || undefined; edit((d) => ({ ...d, simulink })); }} /><span>MATLAB files for Simulink, one for each bus and each LRU{needs('simulink') && asks}</span></label>
+            <label className="as-check"><input type="checkbox" checked={!!options.simulation} disabled={needs('simulation')} onChange={(e) => { const simulation = e.target.checked || undefined; edit((d) => ({ ...d, simulation })); }} /><span>Files for simulation, SIL and HIL: the whole system and each LRU{needs('simulation') && asks}</span></label>
           </div>
           <div className="scroll-x">
             <table className="t" aria-label="Files to make" style={{ minWidth: 620 }}>
               <thead><tr><th scope="col" style={{ width: '34%' }}>File</th><th scope="col">Name</th><th scope="col" style={{ width: '32%' }}>What happens</th></tr></thead>
               <tbody>
                 {files.map((f) => {
-                  const on = !draft.off.includes(f.key);
+                  const on = !off.includes(f.key);
                   return (
                     <tr key={f.key}>
-                      <th scope="row"><label className="as-check"><input type="checkbox" checked={on} onChange={(e) => toggle(f.key, e.target.checked)} /><span>{f.title}</span></label></th>
+                      <th scope="row"><label className="as-check"><input type="checkbox" checked={on} disabled={needs(f.kind)} onChange={(e) => toggle(f.key, e.target.checked)} /><span>{f.title}</span></label>{needs(f.kind) && <div className="as-hint">On, because the release policy asks for it.</div>}</th>
                       <td className="mono" style={{ overflowWrap: 'anywhere' }}>{f.path}</td>
                       <td>{!on ? <span className="muted">Left out</span> : f.skip ? <span className="warn">Will be skipped. {f.skip}</span> : 'Will be written'}</td>
                     </tr>

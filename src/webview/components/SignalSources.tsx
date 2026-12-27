@@ -1,11 +1,12 @@
 import { Go } from '../lib/router';
 import { list, plural } from '../../core/routing';
+import type { ReactNode } from 'react';
 import type { Carried } from '../../core/signalPlaces';
 import type { Signal } from '../../core/model/types';
 import { Id, Panel } from './ui';
 
 /** Who sends the signal, and who gets it from each of them. A receiver that a source does not reach stays in its row: another source does not stand in for it. */
-export function SignalSources({ signal, sources }: { signal: Signal; sources: Carried[] }) {
+export function SignalSources({ signal, sources, children }: { signal: Signal; sources: Carried[]; children?: ReactNode }) {
   return (
     <Panel title="Sources" note={`${plural(sources.length, 'source')}, one definition`}>
       <div className="scroll-x">
@@ -28,6 +29,7 @@ export function SignalSources({ signal, sources }: { signal: Signal; sources: Ca
           </tbody>
         </table>
       </div>
+      {children}
     </Panel>
   );
 }

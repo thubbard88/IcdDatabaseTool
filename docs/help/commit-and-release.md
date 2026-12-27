@@ -1,6 +1,6 @@
 # Commit and release
 
-At the end your changes are in the history, and version 1.1 of the ICD is frozen for the people who work from it.
+At the end your changes are in the history, and version 1.1 of the ICD is frozen.
 
 Three things, one after the other:
 
@@ -20,18 +20,18 @@ The checks show no error. See [Check](check.md).
 4. Look at the author. If it is not your name, press **Change name**.
 5. Press the blue button **Commit** with the number of changes.
 
-You should see that the changes are committed as r3, and saved. The sample had r1 and r2 already.
+You should see them committed as r3, and saved.
 
 ![The change message, the author and the button Commit](pictures/commit-message.png)
 
-A commit cannot be undone. It also saves everything that you have not saved yet. To take something back later, make a new change and commit it.
+A commit saves everything and cannot be undone. To take something back, commit a new change.
 
 ### If something is listed under Lost coverage
 
-The page says what is no longer covered since the last commit, such as a limit that was removed.
+It names what is no longer covered, such as a removed limit.
 
 - If it was a mistake, press **Open** and put it back.
-- If it is right, press **Accept with a reason**. The decision is kept with the project. It opens again when one of the values changes.
+- If it is right, press **Accept with a reason**. It opens again when a value changes.
 
 **Baselines** has the same list since the last baseline.
 
@@ -44,6 +44,10 @@ On **Baselines**, under **Approvals**:
 
 [Who may approve and release](../approvals.md) tells the rest.
 
+## Choose what blocks a release
+
+This is optional. On **Baselines**, under **Approvals**, press **Choose a release policy**, pick one and press **Use this policy**, then **Save**. It cancels the approvals. **Prepare a baseline release** then lists what blocks. In a governed project the project manager does it. **Second check** says who goes on.
+
 ## Release a baseline
 
 1. Press **Release**, then **Baselines**.
@@ -55,7 +59,7 @@ You should see "Released 1.1 from r3, and saved."
 
 ![The last look before the release of 1.1](pictures/release-confirm.png)
 
-A label is used only once. For an important release, press **Prepare a baseline release**, which leads through the changes, checks and review.
+A label is used only once. **Prepare a baseline release** leads through an important release step by step.
 
 In a governed project, [keep these files outside the database](../approvals.md#what-is-recorded-and-where-that-ends): a later change of its records shows against them.
 
@@ -69,7 +73,7 @@ See [Spreadsheets](../spreadsheet.md), [DBC files](../dbc.md) and, for a project
 
 ## If it does not work
 
-- **Nothing is committed.** Read the line at the button: the change message or the author is empty. If the button is grey, no item is ticked.
+- **Nothing is committed.** The change message or the author is empty, or no item is ticked.
 - **The button for the release is grey.** Changes wait for a commit, an error is open, or an approval that the project needs is missing. The table on the page says which, with a link to it.
 - **"Saved. Ben stored changes meanwhile."** Your edits and Ben's are both stored.
 - **"Someone else changed the same values."** For each value, choose **Mine** or **Stored**, and save again. All other changes are kept.

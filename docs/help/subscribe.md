@@ -60,6 +60,8 @@ PFD-2 has the same description, so it has the same need.
 
 You should see no error in the bar.
 
+To ask for more than one source of a signal, press **Add a need for sources** under **Receives**. See [Redundant LRUs](../redundant-lrus.md#how-many-sources-a-receiver-needs).
+
 ## If it does not work
 
 - **The sender is "not on a bus" of the LRU.** The port is not wired. Choose the bus under **Wired to** on the page of the LRU.

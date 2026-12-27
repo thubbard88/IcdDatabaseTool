@@ -12,6 +12,9 @@ import type { ScreenId, Target } from '../src/core/places';
 import { combineGuide } from '../src/webview/lib/combineSession';
 import { MIN_WIDTH, setPanel } from '../src/webview/lib/panel';
 import { currentRoute, href, navigate } from '../src/webview/lib/router';
+import { setSourceNeed } from '../src/core/sourceNeeds';
+import { redundantExample } from '../src/webview/model/sampleRedundant';
+import { fromFiles, toFiles } from './present';
 import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -51,7 +54,18 @@ const slow = () => { const p = sample(); const signals = p.signals.map((s) => { 
 /** The first message is on no bus yet. */
 const unsent = () => { const p = sample(); return { ...p, realizations: p.realizations.filter((x) => x.messageId !== p.messages[0].id) }; };
 
+/** The redundant example with a need of FCC-2. */
+const needed = (p = named(fromFiles(toFiles(redundantExample())))) => setSourceNeed(p, { signalId: 'ICD-SIG-0611', receiver: 'FCC-2', nominal: 2, minimum: 2 }).project!;
+/** The same, where ADC-C also receives what ADC-L sends, so that it may only pass it on. */
+const passedOn = () => {
+  const p = named(fromFiles(toFiles(redundantExample())));
+  const devices = p.devices.map((d) => (d.id === 'ADC-C' ? { ...d, ports: [...d.ports, { id: 'P9', name: 'CAN2', bus: 'CAN-A' }] } : d));
+  return needed({ ...p, devices, roles: { ...p.roles, 'ICD-MSG-0201': { ...p.roles['ICD-MSG-0201'], 'ADC-C': 'S' } } });
+};
+
 const FORMS: Form[] = [
+  { name: 'Need for sources', at: ['signals', 'ICD-SIG-0611'], of: () => needed(), open: () => press('Change the need for FCC-2'), box: 'Sources left after any one loss', value: '7' },
+  { name: 'Why a source makes the value', at: ['signals', 'ICD-SIG-0611'], of: passedOn, open: () => { press('Every loss for FCC-2'); press('ADC-C makes the value itself'); }, box: 'Why ADC-C makes the value itself' },
   { name: 'Define a signal', at: ['signals'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'Edit or replace a signal', at: ['signals', 'ICD-SIG-0611'], open: () => press(/^(Edit definition|Replace signal)$/), box: /^Unit/ },
   { name: 'Description', at: ['signals', 'ICD-SIG-0611'], open: () => press(/^(Edit|Add a description)$/), box: /^Description of/ },
@@ -105,7 +119,7 @@ const STAYS = 'it is always there';
 const NOT_CLOSED: Record<string, string> = {
   'Description': GOES, 'Software names': GOES, 'Validity, loss and owner': GOES, 'Fastest change': GOES, 'Edit a definition': 'its button only opens it',
   'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS,
-  'Rename a port': 'its button only opens it', 'Edit an interface': 'its button only opens it', 'Accept a finding': GOES, 'Release': 'its button is off while it is open',
+  'Why a source makes the value': GOES, 'Rename a port': 'its button only opens it', 'Edit an interface': 'its button only opens it', 'Accept a finding': GOES, 'Release': 'its button is off while it is open',
 };
 const closer = (f: Form) => (f.around ? main().getAllByRole('button', { name: f.around })[0] : opener);
 
@@ -205,6 +219,31 @@ describe('the rule', () => {
     const forms = files.filter((f) => /<form|onSubmit=\{/.test(readFileSync(join(src, f), 'utf8')));
     expect(forms.length).toBeGreaterThan(25);
     expect(forms.filter((f) => !/useUnapplied\('/.test(readFileSync(join(src, f), 'utf8')) && !/useUnapplied\(key/.test(readFileSync(join(src, f), 'utf8')))).toEqual([]);
+  });
+  it('asks before the list of losses is closed over a reason that is typed', () => {
+    show(passedOn(), 'signals', 'ICD-SIG-0611');
+    press('Every loss for FCC-2');
+    press('ADC-C makes the value itself');
+    type('Why ADC-C makes the value itself', 'Its own probe');
+    press('Every loss for FCC-2');
+    answer('Keep editing');
+    expect(main().getByLabelText<HTMLInputElement>('Why ADC-C makes the value itself').value).toBe('Its own probe');
+    press('Enter the reason');
+    expect(store.project.sourceNeeds![0].own).toHaveLength(1);
+    menu('Code');
+    expect(question()).toBeNull();
+  });
+  it('asks before another new need takes the place of one that is filled in', () => {
+    show(needed(), 'signals', 'ICD-SIG-0611');
+    press('Add a need for FCC-3');
+    type('Sources while nothing is lost', '2');
+    press('Add a need for FCC-1');
+    answer('Keep editing');
+    expect(main().getByLabelText<HTMLInputElement>('Sources while nothing is lost').value).toBe('2');
+    press('Add a need for FCC-1');
+    answer('Discard the edits');
+    expect(main().getByRole('form', { name: 'Need for sources: FCC-1' })).toBeTruthy();
+    expect(main().getByLabelText<HTMLInputElement>('Sources while nothing is lost').value).toBe('');
   });
   it('asks no more once the values are applied, also where that opens another page', () => {
     show(sampleProject(), 'devices');

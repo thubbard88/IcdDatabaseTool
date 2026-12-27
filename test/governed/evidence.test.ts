@@ -463,15 +463,17 @@ describe.each(ENGINES)('a second check on %s', (_, inside) => {
 
     it('as an administrator who names it, a checker with an open transaction holds up no project', async () => {
       const { id: p } = await c.ready();
+      // A connection of its own: the usual one could not ask who waits while it waits itself.
+      const second = await s.server.connect();
       await s.at.checker.query('begin');
       try {
         await s.at.checker.query('select icd_governed.to_check()');
-        const named = c.name('checker', true, 'once more');
+        const named = second.query('select icd_governed.name_checker($1, true, $2)', [s.as('checker'), 'once more']);
         await waiting();
         expect(await s.commit(p, 'ann', 'r3')).toMatchObject({ ok: true });
         await s.at.checker.query('commit');
         await named;
-      } finally { await s.at.checker.query('rollback').catch(() => {}); }
+      } finally { await s.at.checker.query('rollback').catch(() => {}); second.close(); }
       expect(await c.lines('verify', p)).toEqual([]);
     });
   });

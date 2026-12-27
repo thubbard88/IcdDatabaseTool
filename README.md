@@ -177,6 +177,7 @@ Not tested yet: Positron, Windows and Linux on ARM, a data folder on a network d
 - In a folder and in an ordinary database project, names are typed and not checked, and an approval is a note that others can change, not a signature. A missing one does not block a release unless the project is set to do so, and the release says which were missing.
 - In a governed project the server checks the accounts, rights and approvals. It does not run the checks of the design. The project is protected against changes by users: the administrator of the database is trusted. Nobody outside has reviewed it yet.
 - [Who may approve and release](docs/approvals.md) says what holds where, and what is planned.
+- [A second check before a governed release](docs/checker.md) sets up the program that checks a governed project again with an account of its own.
 
 ## Save, Commit and Git
 

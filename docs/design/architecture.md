@@ -9,6 +9,7 @@ Issue #387. The rules for the model, the checks and the generated code are used 
 | `core` | The model types, protocols, analysis, checks, edits of a project, imports, reports and generation. The stored form of a project | Nothing outside itself |
 | `storage` | Files, folders, locks, databases, and the interface that all of them keep. The messages between the page and its host | `core`, Node, the database driver |
 | `cli` | The commands and their output | `core`, `storage`, Node |
+| `checker` | `icd-checker`, the second check of governed projects ([issue 405](release-policy.md#4-the-second-check-405)). Nothing imports it, and nothing that saves is in it | `core`, `storage`, Node |
 | `extension` | The host in VS Code: sessions, sidebar, files that are written | `core`, `storage`, Node, `vscode` |
 | `webview` | The page: screens, the store, addresses, focus, drafts and guided workflows | `core`, React and the packages of the page, only types from `storage` |
 
