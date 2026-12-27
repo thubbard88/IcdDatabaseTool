@@ -16,7 +16,7 @@ import { build } from 'esbuild';
 const root = path.resolve(import.meta.dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 // The names of the screens and their groups are read from the program, so that the two cannot drift apart.
-const bundled = await build({ entryPoints: [path.join(root, 'src/webview/lib/screens.ts')], bundle: true, format: 'esm', write: false, logLevel: 'error' });
+const bundled = await build({ stdin: { contents: "export { ABOUT, GROUPS } from './src/webview/lib/screens'; export { screenLabel } from './src/core/places';", resolveDir: root }, bundle: true, format: 'esm', write: false, logLevel: 'error' });
 const { ABOUT, GROUPS, screenLabel } = await import(`data:text/javascript,${encodeURIComponent(bundled.outputFiles[0].text)}`);
 const [editor = 'stable', vsix = path.join(root, `${manifest.name}-${manifest.version}.vsix`), given] = process.argv.slice(2);
 if (!fs.existsSync(vsix)) { console.error(`${vsix} is not there. Run "npm run package" first.`); process.exit(1); }

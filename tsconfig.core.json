@@ -1,0 +1,6 @@
+{
+  // The core by itself: without the DOM, React, VS Code and Node. types/core names what it may use beside the language.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2022"], "types": [] },
+  "include": ["src/core", "types/core"]
+}

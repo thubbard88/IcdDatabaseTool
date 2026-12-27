@@ -484,7 +484,7 @@
     "build:extension": "esbuild src/extension/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node18 --sourcemap",
     "build:cli": "node scripts/buildCli.mjs",
     "package:cli": "npm run build:cli && node -e \"fs.mkdirSync('build',{recursive:true})\" && npm pack ./dist/cli --pack-destination build",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.host.json && tsc -p tsconfig.door.json",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.host.json && tsc -p tsconfig.door.json && tsc -p tsconfig.core.json",
     "test": "vitest run",
     "package": "npm run build && npm run notices -- --check && vsce package --no-dependencies --pre-release && npm run check:package",
     "notices": "node scripts/notices.mjs",
