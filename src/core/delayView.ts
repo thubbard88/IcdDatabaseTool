@@ -25,7 +25,7 @@ export interface DelayRow {
   /** Who sends it, where the signal has several sources of one kind. */
   source?: string;
   /** Every publisher that can send on this bus. */
-  publishers: string[];
+  publishers: readonly string[];
   receiver: string;
   bus: string;
   /** Label and address, or the frame ID when it has neither. */

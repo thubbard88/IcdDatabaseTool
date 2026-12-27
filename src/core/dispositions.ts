@@ -1,5 +1,5 @@
 import type { Disposition, Project } from './model/types';
-import type { CheckReport, Finding } from './checks';
+import type { CheckReport, Finding } from './checks/types';
 import { toCsv } from './csv';
 import { screenLabel } from './places';
 import { localDay } from './day';

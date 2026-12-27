@@ -12,7 +12,7 @@ import { once } from './once';
 import { overlaps } from './layout';
 import { parseAddress } from './protocols/read';
 import { addressCode, addressesClash, addressNormal, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
-import { busByName } from './routing';
+import { busByName, messageById } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 import { fromSource } from './sources';
 
@@ -94,6 +94,20 @@ export function busNameProblem(buses: Bus[], name: string, cpp: boolean): string
 /** What a frame is called in code: by its own name, or by that of its message, told apart when there are several. */
 export const frameCodeName = (r: { frames: unknown[] }, f: Frame, message: string) => f.code?.name ?? (r.frames.length > 1 ? `${message}_${busIdent(f.label ?? f.id)}` : message);
 
+/** What the names of all frames rest on, worked out once for each version of the project: every bus asks. */
+const namedBy = once((p: Project) => {
+  const records = recordsOf(p);
+  const revisions = new Map(records?.definitions.flatMap((x) => x.revisions.map((r, order) => [r.id, { definition: x.id, order }] as const)));
+  const onBus = new Map<string, Realization[]>();
+  for (const r of p.realizations) { const same = onBus.get(r.bus); if (same) same.push(r); else onBus.set(r.bus, [r]); }
+  return {
+    onBus,
+    published: new Map(records?.messages.map((m) => [m.id, revisions.get(m.definition)])),
+    ownAddress: new Set(records?.realizations.flatMap((r) => r.frames.filter((f) => f.of !== undefined && f.address !== undefined).map((f) => f.id))),
+    messageNames: new Map(p.messages.map((m) => [m.id, m.name])),
+  };
+});
+
 /**
  * What each frame on a bus is called in code, by frame ID. One LRU can send two messages of one definition, as with two
  * IDs: one of them keeps the name, and each other one ends in its ID or label. Which one keeps it follows from the
@@ -103,13 +117,10 @@ export const frameCodeName = (r: { frames: unknown[] }, f: Frame, message: strin
 export function frameNames(p: Project, busName: string, examples = false): Map<string, { name: string; beside?: string }> {
   const out = new Map<string, { name: string; beside?: string }>();
   const bus = busByName(p, busName);
-  const records = recordsOf(p);
-  const revisions = new Map(records?.definitions.flatMap((x) => x.revisions.map((r, order) => [r.id, { definition: x.id, order }] as const)));
-  const published = new Map(records?.messages.map((m) => [m.id, revisions.get(m.definition)]));
-  const ownAddress = new Set(records?.realizations.flatMap((r) => r.frames.filter((f) => f.of !== undefined && f.address !== undefined).map((f) => f.id)));
-  const messageNames = new Map(p.messages.map((m) => [m.id, m.name]));
+  const { onBus, published, ownAddress, messageNames } = namedBy(p);
+  const here = onBus.get(busName) ?? [];
   const groups = new Map<string, { r: Realization; f: Frame; order: number }[]>();
-  for (const r of p.realizations.filter((x) => x.bus === busName && (examples || !x.example))) {
+  for (const r of here.filter((x) => examples || !x.example)) {
     const from = published.get(r.messageId);
     for (const f of r.frames) {
       if (!f.layout || !f.code) continue;
@@ -134,7 +145,7 @@ export function frameNames(p: Project, busName: string, examples = false): Map<s
     }
   }
   // One label can be two words, told apart by their SDI. The one without an SDI or with the lowest keeps the name.
-  const words = (bus ? p.realizations.filter((x) => x.bus === busName).flatMap((x) => x.frames) : []).flatMap((f) => { const now = out.get(f.id); return now ? [{ f, now, sdi: wordOn(bus!, f)?.source ?? '' }] : []; });
+  const words = (bus ? here.flatMap((x) => x.frames) : []).flatMap((f) => { const now = out.get(f.id); return now ? [{ f, now, sdi: wordOn(bus!, f)?.source ?? '' }] : []; });
   const lowest = new Map<string, string>();
   for (const { now, sdi } of words) lowest.set(now.name, [lowest.get(now.name) ?? sdi, sdi].sort()[0]);
   for (const { f, now, sdi } of words) {
@@ -238,7 +249,7 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   if (unusable) problems.push(unusable);
 
   const designed = project.realizations.filter((r) => r.bus === busName && !r.example).flatMap((r) => r.frames.map((f) => ({ r, f })));
-  const messageName = (r: Realization) => project.messages.find((m) => m.id === r.messageId)?.name ?? r.messageId;
+  const messageName = (r: Realization) => messageById(project, r.messageId)?.name ?? r.messageId;
 
   const names = frameNames(project, busName, options.examples);
 

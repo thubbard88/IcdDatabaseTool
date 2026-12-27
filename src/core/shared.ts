@@ -1,6 +1,7 @@
 import type { AnyDesign } from './stored/records';
 import type { Project } from './model/types';
 import { analogPaths, type AnalogPath } from './analogDelay';
+import { boundsFor } from './busBound';
 import { eachNamed } from './changeLines';
 import { compareDesigns, countRows, pendingChanges, pendingItems, type ChangedItem } from './changes';
 import { runChecks, type CheckReport } from './checks';
@@ -14,8 +15,9 @@ import { timingPaths, untimed, type TimingPath } from './timing';
 
 /** Results about the whole project that several screens and functions need, worked out once for each version of it. */
 
-export const pathsOf = once((p: Project): TimingPath[] => timingPaths(p));
-export const untimedOf = once((p: Project) => untimed(p));
+const boundsOf = once(boundsFor);
+export const pathsOf = once((p: Project): TimingPath[] => timingPaths(p, boundsOf(p)));
+export const untimedOf = once((p: Project) => untimed(p, boundsOf(p)));
 export const analogOf = once((p: Project): AnalogPath[] => analogPaths(p));
 export const deliveriesOf = once((p: Project): Deliveries => requiredDeliveries(p, { paths: pathsOf(p), untimed: untimedOf(p), analog: analogOf(p) }));
 export const checksOf = once((p: Project): CheckReport => runChecks(p, deliveriesOf(p)));

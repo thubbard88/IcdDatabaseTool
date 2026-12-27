@@ -79,10 +79,17 @@ export const roleOf = (p: Project, messageId: string, device: string): Role => {
   return row && Object.hasOwn(row, device) ? row[device] : '';
 };
 
-/** Devices with this role in a message, in the order of the project. */
-export function devicesWith(p: Project, messageId: string, role: Exclude<Role, ''>): Device[] {
+/** By the row of a message in Routing. An edit of something else leaves the row and the devices as they are, and so this. */
+const playing = once((_devices: Device[]) => new WeakMap<object, Partial<Record<Role, readonly Device[]>>>());
+/** Devices with this role in a message, in the order of the project. Callers share the result and must not change it. */
+export function devicesWith(p: Project, messageId: string, role: Exclude<Role, ''>): readonly Device[] {
+  const row = p.roles[messageId];
+  if (typeof row !== 'object' || !row) return [];
+  const rows = playing(p.devices);
+  let known = rows.get(row);
+  if (!known) rows.set(row, (known = {}));
   const place = places(p.devices);
-  return rolesOf(p, messageId)
+  return known[role] ??= rolesOf(p, messageId)
     .flatMap(([id, has]) => (has === role ? place.get(id) ?? [] : []))
     .sort((a, b) => a.place - b.place).map((d) => p.devices[d.place]);
 }

@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Checks take less than half the time in a large project.** What they say is the same (#390).
 - **What the protection of governed projects puts into a database can be reviewed more easily.** The SQL is the same, now in parts with a list of every object and a test for each rule (#391).
 - **Paste rows reads a column “Bits” right.** A number of bits, such as 15, is no longer taken for a position. Where the program is not sure, it asks. The preview shows the bits of every row (#385).
 - **A supplier’s table of ARINC 429 labels comes in whole.** **Import spreadsheet** says at the first step where each column goes and what is left out, and **Open in Paste rows** is the main button. **Continue without the words** says what it leaves out (#385).

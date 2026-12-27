@@ -1,5 +1,6 @@
 import type { AnalogChannel, Bus, Discrete, Frame, Message, Project, Realization, Signal } from './model/types';
 import { analogPaths, type AnalogDelay, type AnalogPath } from './analogDelay';
+import { boundsFor } from './busBound';
 import { connectionsOf } from './connections';
 import type { Outcome, ReceiverDelay } from './endToEndDelay';
 import { frameSignals } from './frames';
@@ -70,7 +71,10 @@ export interface Deliveries extends Delays {
   placed: { message: Message; signal: Signal; carriers: Carrier[] }[];
 }
 
-export const delaysOf = (p: Project): Delays => ({ paths: timingPaths(p), untimed: untimed(p), analog: analogPaths(p) });
+export function delaysOf(p: Project): Delays {
+  const boundsOf = boundsFor(p);
+  return { paths: timingPaths(p, boundsOf), untimed: untimed(p, boundsOf), analog: analogPaths(p) };
+}
 
 export function requiredDeliveries(p: Project, delays = delaysOf(p)): Deliveries {
   return withBusTypes(p.busTypes, () => ({ ...delays, ...signalDeliveries(p, delays), discretes: discreteDeliveries(p) }));
