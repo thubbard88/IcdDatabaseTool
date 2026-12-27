@@ -189,21 +189,33 @@ function roleRow(t: Turn, message: string, row: Design['roles'][string]): Design
   return same ? row : Object.fromEntries(out);
 }
 
-type Done = { by: object; out: object };
+/** `from`: the record was made from `out`, and not the other way round. `first`: the same from before names came in which that does not fit. */
+type Done = { by: object; out: object; from: boolean; first: Done | undefined };
 
-interface Cache { done: WeakMap<object, Done>; undone: WeakMap<object, Done>; back: Turn }
+interface Cache { done: WeakMap<object, Done>; undone: WeakMap<object, Done>; back: Turn; /** Turns a name that has found its record since into the ID. */ found?: Turn; /** Takes each record that is remembered anew. */ made?: object[] }
 
 /** Turns one record. With a cache, one that did not change gives back exactly what it was made from. */
 const turner = (names: Names, make: Turn, cache?: Cache) => <T extends object>(x: T, f: (t: Turn, x: T) => T): T => {
   if (!cache) return f(make, x);
-  const { done, undone, back } = cache;
+  const { done, undone, back, found, made } = cache;
   const had = done.get(x);
   if (had?.by === names) return had.out as T;
-  // The names changed, but not for this record.
-  if (had && alike(f(back, had.out as T), x)) { done.set(x, { by: names, out: had.out }); return had.out as T; }
+  if (had) {
+    // The names changed, but not for this record. What it was first counts before what came of it in between: with names that
+    // do not fit, as in a damaged project, a reference stays a plain name, and that reads the same as the ID it had. A plain
+    // name that was read stays one.
+    for (let y = had.first ?? had; ; y = had) {
+      if (y.by === names || (alike(f(back, y.out as T), x) && (y.from || !found || f(found, y.out as T) === y.out))) {
+        done.set(x, { by: names, out: y.out, from: y.from, first: y.first });
+        return y.out as T;
+      }
+      if (y === had) break;
+    }
+  }
   const out = f(make, x);
-  done.set(x, { by: names, out });
-  undone.set(out, { by: names, out: x });
+  done.set(x, { by: names, out, from: false, first: had && (had.first ?? had) });
+  made?.push(x);
+  undone.set(out, { by: names, out: x, from: true, first: undefined });
   return out;
 };
 
@@ -274,6 +286,12 @@ function toIds(n: Names, ids: boolean, strip = withoutSuffix, d?: Design): Turn 
     },
   };
 }
+
+/** Only references, in stored form: a plain name that a record has now becomes its ID. */
+const toFound = (n: Names): Turn => {
+  const same = <T,>(x: T) => x;
+  return { device: same, bus: same, deviceRef: (x) => nameRef(n.devices, x, true), busRef: (x) => nameRef(n.buses, x, true), text: same, setting: same, title: (r) => r.title };
+};
 
 const viewed = new WeakMap<object, Done>();
 const kept = new WeakMap<object, Done>();
@@ -362,8 +380,27 @@ export function namedDesign<D extends Design>(d: D, names?: Names, p?: Pick<Proj
 }
 
 /** A design with names in stored form. What has no ID yet, and no name in `names`, stays as it is. */
-export function idDesign<D extends Design>(d: D, names: Names, ids = d.devices.some(isStoredDevice) || !d.devices.length, fresh = true): D {
-  return turnDesign(d, names, toIds(names, ids, withoutSuffix, d), fresh ? undefined : { done: kept, undone: viewed, back: toNames(names, new Map()) });
+export function idDesign<D extends Design>(d: D, names: Names, ids = d.devices.some(isStoredDevice) || !d.devices.length, fresh = true, made?: object[]): D {
+  return turnDesign(d, names, toIds(names, ids, withoutSuffix, d), fresh ? undefined : { done: kept, undone: viewed, back: toNames(names, new Map()), found: toFound(names), made });
+}
+
+/** What came to be remembered of single records when a project was brought to the stored form, by that form. */
+const madeWith = new WeakMap<Project, { by: Names; made: object[] }>();
+const forget = ({ by, made }: { by: Names; made: object[] }) => {
+  for (const x of made) {
+    const at = kept.get(x);
+    if (at?.by !== by) continue;
+    if (at.first) kept.set(x, at.first); else kept.delete(x);
+  }
+};
+/**
+ * Whether a project in stored form can be kept. Where it cannot, its names do not fit its references, so what was
+ * remembered with them must not count for the versions before it, which have the same records.
+ */
+export function judged(p: Project, good: boolean): void {
+  const had = madeWith.get(p);
+  if (had && !good) forget(had);
+  madeWith.delete(p);
 }
 
 export interface OneByOne {
@@ -376,7 +413,7 @@ export function oneByOne(names: Names): { named: OneByOne; stored: OneByOne } {
   const both = (record: ReturnType<typeof turner>): OneByOne => ({ realization: (r) => record(r, RECORDS.realizations), row: (m, row) => record(row, (t, x) => roleRow(t, m, x)) });
   return {
     named: both(turner(names, reading, { done: viewed, undone: kept, back: toIds(names, false, (name) => name) })),
-    stored: both(turner(names, keeping, { done: kept, undone: viewed, back: reading })),
+    stored: both(turner(names, keeping, { done: kept, undone: viewed, back: reading, found: toFound(names) })),
   };
 }
 /** Any text or reference in a record, brought to the stored form again: a name that led nowhere can have found its record since. */
@@ -428,9 +465,12 @@ export function stored(p: Project): Project {
   else {
     const whole = settled(p);
     const n = namesOf(whole, whole);
-    const design = idDesign(whole, n, false, false);
+    const made: object[] = [];
+    let design: Project;
+    try { design = idDesign(whole, n, false, false, made); } catch (e) { forget({ by: n, made }); throw e; }
     next = patch(design, texts(design, (x) => marked(n, x)));
     if (whole === p && !views.has(next)) views.set(next, p);
+    if (made.length) madeWith.set(next, { by: n, made });
   }
   stores.set(p, next);
   stores.set(next, next);

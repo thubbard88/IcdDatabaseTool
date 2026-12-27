@@ -3,8 +3,11 @@ import { editConnectors, editDiscreteLinks, editHardwareUse, editTransmission, p
 import type { Say } from '../../src/core/instances/hardwareWrite';
 import { EditRefused } from '../../src/core/instances/refused';
 import type { AnalogChannel, Project } from '../../src/core/model/types';
-import { designOfStored, kept } from '../../src/core/stored/records';
-import { J1, NARROW, OUT, sharedProject, VALID, VALID_MODE, WIDE } from './hardwareFixture';
+import { named } from '../../src/core/stored/names';
+import { designOfStored, kept, opened } from '../../src/core/stored/records';
+import type { HardwareContent, InstanceDesign } from '../../src/core/instances/types';
+import { J1, NARROW, OUT, sharedHardware, sharedProject, VALID, VALID_MODE, WIDE } from './hardwareFixture';
+import { projectOf } from './project';
 
 /* Issue 408: a value that the description says is changed for all LRUs or only here, and never without a word. */
 
@@ -149,5 +152,51 @@ describe('what an LRU says itself', () => {
     expect(q.realizations.every((r, i) => r === p.realizations[i])).toBe(true);
     expect(q.records).toBe(p.records);
     expect(VALID).toBe(p.discreteLinks[0].sourceUse!.of);
+  });
+});
+
+/* A Git merge or an edit by hand can take a part, a mode or a wire from the description and leave what uses it. */
+describe('an edit of what the description does not have any more', () => {
+  const lost = (without: (h: HardwareContent) => void, before: (d: InstanceDesign) => void = () => undefined) => {
+    const { d } = sharedHardware();
+    before(d);
+    without(d.interfaces[0].revisions[0].hardware!);
+    return { d, p: projectOf(d) };
+  };
+  const label = (p: Project) => editDiscreteLinks(p, (l) => ({ ...l, discretes: l.discretes.map((x) => ({ ...x, trueLabel: 'Fine' })) }));
+  /** The wire states nothing, so the first discrete says both states itself. The second has none. */
+  const states = (d: InstanceDesign) => {
+    const [wire] = d.interfaces[0].revisions[0].hardware!.discretes![0].wires;
+    delete wire.activeState;
+    delete wire.unpowered;
+    Object.assign(d.discreteLinks[0].discretes[0], { activeState: 'Ground', unpoweredSource: 'Ground' });
+    Object.assign(d.discreteLinks[2].discretes[0], { activeState: 'Open', unpoweredSource: 'Ground' });
+  };
+
+  it.each<[string, (h: HardwareContent) => void]>([
+    ['part', (h) => { h.discretes = []; }], ['mode', (h) => { h.discretes![0].modes[0].id = `${VALID}-M9`; }], ['wire', (h) => { h.discretes![0].wires = []; }],
+  ])('keeps the states that a discrete says itself, and makes none up, without the %s', (_what, without) => {
+    const { d, p } = lost(without, states);
+    // Each edit builds on the one before, and a copy goes to the host in between.
+    const q = label(named(opened(structuredClone(kept(label(p))))));
+    expect(designOfStored(kept(q)).discreteLinks).toEqual(d.discreteLinks.map((l) => ({ ...l, discretes: l.discretes.map((x) => ({ ...x, trueLabel: 'Fine' })) })));
+    expect(q.discreteLinks[2].discretes[0]).toMatchObject({ activeState: 'Open', unpoweredSource: 'Ground' });
+  });
+
+  it.each<[string, (h: HardwareContent) => void]>([
+    ['part', (h) => { h.analog = []; }], ['mode', (h) => { h.analog![0].modes = [h.analog![0].modes[1]]; }],
+  ])('keeps all that a channel says itself without the %s', (_what, without) => {
+    const { d, p } = lost(without, (x) => { x.realizations.at(-1)!.channels![0].scaling = { engLow: 0, engHigh: 1, elecLow: 0, elecHigh: 2 }; });
+    const q = editTransmission(p, (r) => !!r.channels, (r) => ({ ...r, channels: r.channels!.map((c) => ({ ...c, description: 'Changed' })) }));
+    const stored = (x: InstanceDesign) => x.realizations.flatMap((r) => r.channels ?? []);
+    expect(stored(designOfStored(kept(q)))).toEqual(stored(d).map((c) => ({ ...c, description: 'Changed' })));
+  });
+
+  it.each<[string, (h: HardwareContent) => void]>([
+    ['part', (h) => { h.connectors = []; }], ['contact', (h) => { delete h.connectors![0].pins[1]; }],
+  ])('keeps all that a connector says itself without the %s', (_what, without) => {
+    const { d, p } = lost(without);
+    const q = editConnectors(p, (c) => ({ ...c, pins: { ...c.pins, 9: ['TEST', '', '', '', ''] } }));
+    expect(designOfStored(kept(q)).connectors).toEqual(d.connectors.map((c) => ({ ...c, pins: { ...c.pins, 9: ['TEST', '', '', '', ''] } })));
   });
 });

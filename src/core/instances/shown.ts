@@ -34,6 +34,11 @@ export function shownFindings(p: Project, d: InstanceDesign): ShownFinding[] {
   const names = new Map(p.devices.map((x) => [x.uid ?? x.id, x.id]));
   const own = instanceFindings(d).filter((f) => !f.known).map((f): ShownFinding => {
     const devices = (f.devices ?? []).flatMap((id) => names.get(id) ?? []);
+    const described = f.description === undefined ? undefined : d.interfaces.flatMap((x) => x.revisions.flatMap((r) => (r.id === f.description ? [{ x, r }] : [])))[0];
+    if (described) {
+      const item = `${described.r.name} ${described.r.label}`;
+      return { rule: kindOf(f.rule), about: f.about, evidence: f.evidence ?? f.about, level: f.level === 'Information' ? 'Info' : f.level, text: f.text, where: 'descriptions', devices, item, targets: [{ label: item, action: 'Open', screen: 'descriptions', target: { interface: described.x.id, revision: described.r.id, tab: 'ports' } }] };
+    }
     const message = messageById(p, f.message ?? '');
     // An LRU that lacks something is what to look at, and not one of the messages.
     const where = f.rule === 'released' || f.rule === 'reference' ? (message ? 'messages' : devices.length ? (d.mappings.some((m) => m.subscriptionId === f.item) ? 'software' : 'devices') : 'messages') : WHERE[f.rule];
