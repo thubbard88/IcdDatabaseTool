@@ -95,5 +95,5 @@ export async function setting({ before = async (_c: Connection, _as: (name: stri
     await server.sql(`select icd_governed.govern($1, $2, array['Systems', 'Safety'], false, 'test')`, [made.id, as('manager')]);
     return made;
   };
-  return { server, at, as, own, rows, call, attempt, state, events, commit, approve, release, right, usualRights, project, governed, stop };
+  return { server, password, at, as, own, rows, call, attempt, state, events, commit, approve, release, right, usualRights, project, governed, stop };
 }

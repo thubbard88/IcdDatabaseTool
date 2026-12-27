@@ -8,6 +8,7 @@ import { FINDING_RULES } from '../core/checks';
 import { readOptions } from '../core/provenance';
 import { connections, CONNECTIONS_CLASSES, EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
 import { govern, governUpdate } from './govern';
+import { HISTORY_COMMANDS } from './history';
 import { namesExport, namesResolve, NAMES_CLASSES } from './names';
 import { Output } from './output';
 import { open, versionOf, type Opened } from './project';
@@ -28,6 +29,8 @@ interface Command {
   failOn: string[];
   /** The command reads files that it is given, and takes no data folder. */
   noFolder?: boolean;
+  /** With noFolder: the one thing that is named without an option. */
+  one?: string;
   run: (folder: string, v: Values) => Promise<{ result: Result; opened?: Opened; version?: string }>;
 }
 
@@ -169,6 +172,7 @@ export const COMMANDS: Record<string, Command> = {
       return { result: await governUpdate(v.check === true, output, file) };
     },
   },
+  ...HISTORY_COMMANDS,
   'release verify': {
     usage: 'release verify <release folder> --project <folder> [--baseline <label>]', what: 'Holds exported release files against their manifest and the baseline', options: { project: text, baseline: text }, classes: VERIFY_CLASSES, failOn: ['error'],
     run: async (folder, v) => {
@@ -242,7 +246,7 @@ export async function run(argv: string[]): Promise<Ran> {
   try {
     if (argv.includes('--version')) return { code: EXIT.ok, stdout: `${version}\n`, stderr: '' };
     if (!argv.length || argv.includes('--help')) return { code: argv.length ? EXIT.ok : EXIT.usage, stdout: HELP, stderr: '' };
-    const words = argv[0] === 'release' || argv[0] === 'names' || (argv[0] === 'govern' && argv[1] === 'update') ? 2 : 1;
+    const words = argv[0] === 'release' || argv[0] === 'names' || (argv[0] === 'govern' && ['update', 'history', 'verify'].includes(argv[1])) ? 2 : 1;
     const asked = argv.slice(0, words).join(' ');
     const command = Object.hasOwn(COMMANDS, asked) ? COMMANDS[asked] : undefined;
     if (!command) return stop(EXIT.usage, `There is no command "${asked}". There is ${Object.keys(COMMANDS).join(', ')}. See --help.`);
@@ -254,7 +258,7 @@ export async function run(argv: string[]): Promise<Ran> {
     } catch (e) {
       return stop(EXIT.usage, `${(e as Error).message}\nicd-workbench ${command.usage}`);
     }
-    if (positionals.length !== (command.noFolder ? 0 : 1)) return stop(EXIT.usage, `${command.noFolder ? 'Name the files with their options' : 'Name one folder'}.\nicd-workbench ${command.usage}`);
+    if (positionals.length !== (command.noFolder && !command.one ? 0 : 1)) return stop(EXIT.usage, `${command.one ? `Name ${command.one}` : command.noFolder ? 'Name the files with their options' : 'Name one folder'}.\nicd-workbench ${command.usage}`);
     const failOn = failOnOf(command, values);
     const [folder] = positionals;
     const { result, opened, version: of } = await command.run(folder, values);

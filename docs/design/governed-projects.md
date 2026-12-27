@@ -216,7 +216,7 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 **Moving over** is one transaction, by an administrator:
 
 1. Back up. Ask everyone to save.
-2. `icd-workbench govern --project … --manager … --approval … --reason … --out govern.sql` writes the script ([cli.md](../cli.md)). The tool has no driver for PostgreSQL, as it runs with Node alone, and so it connects to nothing and never sees a password. With `--check` the script takes everything back at the end.
+2. `icd-workbench govern --project … --manager … --approval … --reason … --out govern.sql` writes the script ([cli.md](../cli.md)). This command connects to nothing and never sees a password. With `--check` the script takes everything back at the end.
 3. Read the script and run it with `psql`. It looks at the tables and the manager, adds the protection where the database has none, looks through every record, and governs the project. When something is not as it has to be, it stops with the reason and nothing is changed. The protection changes no record. Accounts that owned the tables lose them and become members of `icd_members`.
 4. The project manager gives the rights.
 
@@ -240,7 +240,7 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 - On the same server: `verify` with the last exported sum tells whether events are missing since the backup. The administrator records the restore as an event.
 - On another server the accounts have new numbers, so no right counts and nobody can open the project until the administrator has confirmed each account. That is meant so.
 
-**Export.** JSON, one event on each line, with its sum, and CSV for reading. By any reader, also from the command line tool, which can check such a file by itself.
+**Export.** JSON, one event on each line, with its sum, and CSV for reading. By any reader, from the command line tool (`govern history`), which can check such a file by itself and against the database (`govern verify`, see [cli.md](../cli.md#export-the-audit-history-of-a-governed-project)). The file also lists the earlier records, marked as not verified, and the refusals.
 
 **New forms of the tables** are put in by an administrator. The protection runs again in the same transaction, and the change is an event.
 

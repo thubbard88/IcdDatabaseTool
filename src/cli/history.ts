@@ -1,0 +1,144 @@
+import { readFile } from 'node:fs/promises';
+import { basename, dirname } from 'node:path';
+import { auditCsv, auditJson, auditOf, compareExport, entriesOf, NotAnExport, readExport, type Range } from '../core/auditExport';
+import { plural } from '../core/routing';
+import { sha256 } from '../core/sha256';
+import { NoHistory, readHistory } from '../storage/governedHistory';
+import type { DatabaseLocation } from '../storage/location';
+import { connect } from '../storage/postgresDriver';
+import { RefusedError, type Connection } from '../storage/postgresRepository';
+import { UnreachableError } from '../storage/repository';
+import { Output } from './output';
+import { EXIT, Refusal, section, type Classes, type Result } from './result';
+
+/** `govern history` writes the audit history of a governed project to a file, and `govern verify` looks at such a file. Both only read the database. */
+
+const PASSWORD = 'ICD_WORKBENCH_PASSWORD';
+/** A test takes the place of the server here. */
+export const database = { connect: (at: DatabaseLocation, password: string, ca?: string): Promise<Connection> => connect(at, password, { encryption: 'auto', ...(ca ? { ca } : {}) }) };
+
+export const HISTORY_CLASSES: Classes = { changed: 'failing', altered: 'failing', missing: 'failing', different: 'failing' };
+
+/** postgresql://account@server:port/database. The password is never part of it. */
+function placeOf(url: string): DatabaseLocation {
+  const wrong = () => new Refusal(EXIT.usage, `Name the database as postgresql://account@server:port/database, without a password. The password comes from the environment variable ${PASSWORD}.`);
+  let u: URL;
+  try { u = new URL(url); } catch { throw wrong(); }
+  const name = decodeURIComponent(u.pathname.slice(1));
+  if (!/^postgres(ql)?:$/.test(u.protocol) || !u.hostname || !u.username || u.password || !name || u.search || u.hash) throw wrong();
+  return { kind: 'postgres', host: u.hostname.replace(/^\[|\]$/g, ''), port: Number(u.port || 5432), database: name, user: decodeURIComponent(u.username), project: '' };
+}
+
+async function withDatabase<T>(url: string, ca: string | undefined, work: (c: Connection) => Promise<T>): Promise<T> {
+  const at = placeOf(url);
+  const password = process.env[PASSWORD];
+  if (password === undefined) throw new Refusal(EXIT.usage, `Give the password of the account "${at.user}" in the environment variable ${PASSWORD}.`);
+  const trusted = ca === undefined ? undefined : await readFile(ca, 'utf8').catch(() => { throw new Refusal(EXIT.usage, `The file ${ca} cannot be read.`); });
+  let c: Connection | undefined;
+  try {
+    c = await database.connect(at, password, trusted);
+    return await work(c);
+  } catch (e) {
+    if (e instanceof NoHistory || e instanceof UnreachableError) throw new Refusal(EXIT.invalid, e.message);
+    if (e instanceof RefusedError) throw new Refusal(EXIT.invalid, e.message.replace(/ Run "ICD Workbench: Connect to Database" to enter it again\./, ` Look at ${PASSWORD}.`));
+    if ((e as { code?: string }).code === '42501') throw new Refusal(EXIT.invalid, `The database does not let "${at.user}" read the records. Its administrator gives the account the role icd_readers or icd_members.`);
+    throw e;
+  } finally {
+    c?.close();
+  }
+}
+
+export interface Asked { project: string; database: string; ca?: string; format: 'json' | 'csv'; range: Range | null }
+
+export async function history(asked: Asked, out: Output, file: string): Promise<Result> {
+  const audit = await withDatabase(asked.database, asked.ca, async (c) => auditOf(asked.project, await readHistory(c, asked.project), asked.range));
+  const text = (asked.format === 'csv' ? auditCsv : auditJson)(audit);
+  const bytes = new TextEncoder().encode(text);
+  const state = await out.put(basename(file), bytes);
+  const made = { key: 'history', path: basename(file), state, sha256: sha256(bytes), bytes: bytes.length, reason: null };
+  const control = readExport(text).control;
+  const counts = { events: audit.events.length, earlier: audit.earlier.length, refused: audit.refused.length };
+  return {
+    data: { project: asked.project, format: asked.format, range: asked.range, control, last: audit.last, entries: counts, files: [made] },
+    text: [
+      ...section('Files', [`${made.path}: ${state}, sha256 ${made.sha256}`]),
+      ...section('History', [
+        `${plural(counts.events, 'event')}, ${plural(counts.earlier, 'record')} from before the project was governed, ${plural(counts.refused, 'refused attempt')}.`,
+        `Control number: ${control}`,
+        audit.last ? `Last event: ${audit.last.number}, sum ${audit.last.sum}` : 'It holds no event.',
+      ]),
+      '', 'Keep the control number somewhere the administrator of the database cannot change it. With it, "govern verify" shows a later change to the file.',
+    ],
+    counts: {}, fault: false,
+  };
+}
+
+export async function verifyHistory(file: string, asked: { database?: string; ca?: string; control?: string }): Promise<Result> {
+  const read = await readFile(file, 'utf8').catch(() => { throw new Refusal(EXIT.invalid, `The file ${file} cannot be read.`); });
+  let exported;
+  try { exported = readExport(read); } catch (e) { throw e instanceof NotAnExport ? new Refusal(EXIT.invalid, e.message) : e; }
+  const { form, project, range, last, control } = exported;
+  const changed = [
+    ...(exported.unchanged ? [] : ['The control number does not fit what the file holds. The file was changed after it was written.']),
+    ...(asked.control !== undefined && asked.control.trim().toLowerCase() !== control ? ['The control number of the file is not the one you gave.'] : []),
+  ];
+  const altered = [...exported.altered];
+  let against;
+  if (asked.database !== undefined) {
+    against = await withDatabase(asked.database, asked.ca, async (c) => {
+      const now = await readHistory(c, project, last);
+      altered.push(...now.altered.map((x) => `In the database: ${x}`));
+      return compareExport(exported, entriesOf(auditOf(project, now, range), form));
+    });
+  }
+  const missing = against ? [...against.inDatabase.map((k) => `The database does not hold "${k}".`), ...against.inFile.map((k) => `The file does not hold "${k}".`)] : [];
+  const different = against?.different.map((k) => `"${k}" is not the same in the file and in the database.`) ?? [];
+  const counts = { changed: changed.length, altered: altered.length, missing: missing.length, different: different.length };
+  const fine = !Object.values(counts).some(Boolean);
+  return {
+    data: { project, range, control, last, unchanged: !changed.length, database: against ? { missingFromDatabase: against.inDatabase, missingFromFile: against.inFile, different: against.different, newer: against.newer } : null, findings: [...changed, ...altered, ...missing, ...different] },
+    text: [
+      ...section('Findings', [...changed, ...altered, ...missing, ...different]),
+      ...section('What it shows', [
+        ...(changed.length ? [] : [asked.control === undefined ? 'The file fits its control number. Whoever changes a file can work the number out again: give the one you kept with --control.' : 'The file is the one with the control number you gave.']),
+        ...(form === 'json' && !altered.length ? ['The events in the file fit their sums.'] : []),
+        ...(form === 'csv' ? ['A CSV file has no sums of single events to check by itself. The JSON export has.'] : []),
+        ...(against ? [`${fine ? 'The database agrees with the file. ' : ''}The database holds ${plural(against.newer, 'newer entry', 'newer entries')}.`] : ['It was not compared with the database. Name it with --database.']),
+      ]),
+      '', 'A governed project is protected against changes by users. The administrator of the database is trusted, and can change its records and all sums. Only a copy kept out of their reach shows that.',
+    ],
+    counts, fault: false,
+  };
+}
+
+type Values = Record<string, string | string[] | boolean | undefined>;
+const str = (v: Values, name: string) => v[name] as string | undefined;
+const needed = (v: Values, name: string, what: string) => { const got = str(v, name); if (!got) throw new Refusal(EXIT.usage, `Name ${what} with --${name}.`); return got; };
+const number = (v: Values, name: string): number | null => {
+  const got = str(v, name);
+  if (got === undefined) return null;
+  if (!/^[1-9]\d{0,14}$/.test(got)) throw new Refusal(EXIT.usage, `--${name} is the number of an event, such as 12.`);
+  return Number(got);
+};
+const text = { type: 'string' } as const;
+
+export const HISTORY_COMMANDS = {
+  'govern history': {
+    usage: 'govern history <project> --database <url> --out <file> [--format json|csv] [--from <event>] [--to <event>] [--ca <file>] [--replace]', what: 'The audit history of a governed project, read from its database',
+    one: 'the project, as it is called in the database', options: { database: text, out: text, format: text, from: text, to: text, ca: text, replace: { type: 'boolean' } as const }, classes: {}, failOn: [] as string[], noFolder: true,
+    run: async (project: string, v: Values) => {
+      const [url, file, format] = [needed(v, 'database', 'the database'), needed(v, 'out', 'the file to write'), str(v, 'format') ?? 'json'];
+      if (format !== 'json' && format !== 'csv') throw new Refusal(EXIT.usage, '--format is json or csv.');
+      const [from, to] = [number(v, 'from'), number(v, 'to')];
+      if (from !== null && to !== null && from > to) throw new Refusal(EXIT.usage, '--from comes after --to.');
+      const output = new Output(dirname(file), [], v.replace === true);
+      await output.check(basename(file));
+      return { result: await history({ project, database: url, ca: str(v, 'ca'), format, range: from === null && to === null ? null : { from, to } }, output, file) };
+    },
+  },
+  'govern verify': {
+    usage: 'govern verify <file> [--database <url>] [--control <number>] [--ca <file>]', what: 'Whether an exported audit history is unchanged, and whether it still agrees with the database',
+    one: 'the exported file', options: { database: text, control: text, ca: text }, classes: HISTORY_CLASSES, failOn: Object.keys(HISTORY_CLASSES), noFolder: true,
+    run: async (file: string, v: Values) => ({ result: await verifyHistory(file, { database: str(v, 'database'), control: str(v, 'control'), ca: str(v, 'ca') }) }),
+  },
+};
