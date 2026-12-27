@@ -8,10 +8,11 @@ import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, ke
 import type { StoredProject } from './stored/storedProject';
 import { fromOldForm, toOldForm, type OldForm } from './stored/oldNames';
 import type { Design, Project, Revision } from './model/types';
-import { applyChanges, conflictId, diff, inOrderOf, merge, overlapping, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
+import { applyChanges, conflictId, diff, inOrderOf, overlapping, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
 import { mended } from './instances/mend';
 import { inWords } from './changeWords';
 import { beside, leftBehind, releasedBeside, wrongTogether } from './instances/beside';
+import { mergeWhole } from './instances/removedTogether';
 import { sourceUnits } from './instances/oneSource';
 import { newIdFor } from './instances/present';
 import type { InstanceDesign, NewId, Note } from './instances/types';
@@ -403,8 +404,7 @@ function rebase(from: InstanceDesign, to: InstanceDesign, at: InstanceDesign): I
   if (same(from, at)) return to;
   const whole = releasedBeside(from, to, at);
   const units = sourceUnits(from, to, at);
-  const { conflicts } = merge(from, to, at, {}, whole, units);
-  return merge(from, to, at, Object.fromEntries(conflicts.map((c) => [conflictId(c), 'local' as const])), whole, units).merged;
+  return mergeWhole(from, to, at, 'local', whole, units).merged;
 }
 
 /** Labels for records about to go on top of a stored history. Stored labels stay as they are, and so does one that a baseline names. */
@@ -441,7 +441,7 @@ export function mergeProjects(before: Project, ours: Project, theirs: Project, c
   const missed = leftBehind(base, own, disk, whole).map((x) => `${x.by ?? x.message} ${x.by ? 'sends' : 'uses'} ${x.to} now, which does not have what was changed in ${x.from} at the same time.`);
   const merged = opened(whole === designOfStored(codes.project) ? codes.project : { ...codes.project, ...whole });
   const wrong = wrongTogether(own, disk, whole);
-  const told = [...lost.map((n) => n.text), ...missed, ...(wrong.length ? [`Together the two versions do not fit yet, see Checks: ${wrong.slice(0, FIRST).join(' ')}${wrong.length > FIRST ? ` And ${wrong.length - FIRST} more.` : ''}`] : [])];
+  const told = [...made.told, ...lost.map((n) => n.text), ...missed, ...(wrong.length ? [`Together the two versions do not fit yet, see Checks: ${wrong.slice(0, FIRST).join(' ')}${wrong.length > FIRST ? ` And ${wrong.length - FIRST} more.` : ''}`] : [])];
   return { merged, conflicts, notes: [...notes, ...codes.notes, ...told.map(say)] };
 }
 
@@ -464,7 +464,7 @@ function integrationBeside(merged: StoredProject, before: Project, ours: Project
   return next;
 }
 
-function combined(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'>): Omit<ProjectMerge, 'merged'> & { merged: StoredProject } {
+function combined(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'>): Omit<ProjectMerge, 'merged'> & { merged: StoredProject; told: string[] } {
   const [base, given, disk] = [before, ours, theirs].map(kept);
   const free = withFreeIds(base, given, disk);
   const parts = withFreeParts(base, free.project, disk);
@@ -472,7 +472,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
   const { turn, notes: turned } = beside(base, parts.project, disk, partIds(base, parts.project, disk));
   const [working, committedNow] = [turn(parts.project, base), turn(parts.project.committed, base.committed)];
   const local = working === parts.project && committedNow === parts.project.committed ? parts.project : { ...working, committed: committedNow };
-  const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk)], sourceUnits(base, local, disk));
+  const work = mergeWhole(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk)], sourceUnits(base, local, disk));
   const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
   const notes = [...free.notes, ...parts.notes, ...turned];
   const stored = new Set(disk.history.map(identityOf));
@@ -482,7 +482,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
 
   const mine = local.history.filter((r) => !stored.has(identityOf(r)) && !known.has(identityOf(r)));
   if (!mine.length && same(base.committed, local.committed)) {
-    return { merged: { ...work.merged, ...marks, history: disk.history, committed: disk.committed }, conflicts: work.conflicts, notes };
+    return { merged: { ...work.merged, ...marks, history: disk.history, committed: disk.committed }, conflicts: work.conflicts, notes, told: work.told };
   }
 
   const released = local.baselines.filter((b) => !disk.baselines.some((x) => x.id === b.id && x.label === b.label));
@@ -495,9 +495,12 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
   const states = mine.length ? statesOf(parts.project, mine)?.map((d) => turn(d, base.committed)) : undefined;
   if (!states) {
     // The unsaved records do not explain the unsaved design, so there is nothing to work it out from: ask.
-    const { merged, conflicts } = merge({ committed: base.committed }, { committed: local.committed }, { committed: disk.committed }, choose, [], sourceUnits(base.committed, local.committed, disk.committed).map((u) => u.map((path) => ['committed', ...path])));
+    const own = Object.fromEntries(Object.entries(choose).flatMap(([id, side]) => (id.startsWith('committed/') ? [[id.slice('committed/'.length), side]] : [])));
+    const { merged, conflicts: asked } = mergeWhole(base.committed, local.committed, disk.committed, own, [], sourceUnits(base.committed, local.committed, disk.committed));
+    const early = <C extends { path: string[] }>(c: C): C => ({ ...c, path: ['committed', ...c.path] });
+    const conflicts = asked.map((c) => ({ ...early(c), ...(c.also ? { also: c.also.map(early) } : {}) }));
     const history = [...mine.map((r, i) => ({ ...r, rev: labels[i] })), ...disk.history];
-    return { merged: { ...work.merged, ...marks, committed: merged.committed, history }, conflicts: [...work.conflicts, ...conflicts], notes };
+    return { merged: { ...work.merged, ...marks, committed: merged, history }, conflicts: [...work.conflicts, ...conflicts], notes, told: work.told };
   }
 
   let committed = disk.committed;
@@ -515,7 +518,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
   const merged: StoredProject = { ...ordered, ...marks, history, committed };
   const overruled = work.conflicts.filter((c) => choose[conflictId(c)] === 'disk' && !same(valueAt(committed, c.path), valueAt(disk.committed, c.path)));
   if (overruled.length) notes.push('You kept a stored value over one you had committed. It is now a pending change, to commit with a message.');
-  return { merged, conflicts: work.conflicts, notes };
+  return { merged, conflicts: work.conflicts, notes, told: work.told };
 }
 
 /** Records that were in one version of the history and are not in the next, by label. */

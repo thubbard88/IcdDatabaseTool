@@ -88,13 +88,14 @@ describe('random edits of two people, put together', () => {
         expect(historyProblems(merged), at).toEqual([]);
         expect(same(design(named(opened(kept(merged)))), d), at).toBe(true);
         // What the other person stored is there, or was asked about, or is said.
-        const asked = conflicts.map((c) => c.path);
+        const asked = conflicts.flatMap((c) => [c, ...(c.also ?? [])]).map((c) => c.path);
         for (const c of diff(was, theirs)) {
           if (asked.some((a) => a.every((x, i) => i >= c.path.length || x === c.path[i]))) continue;
           const held = valueAt(d, c.path);
           if (!same(held, c.after) && !(c.path[0] === 'realizations' && c.path[2] === 'frames')) {
-            // Something of ours can be in it as well: then it holds at least what they put there.
-            expect(diff(c.after, held).filter((x) => x.before !== undefined && x.after === undefined && !followed(x.before)), `${at}: ${changeId(c)} ${notes.join(' ')}`).toEqual([]);
+            // Something of ours can be in it as well: then it holds at least what they put there. The name of something that an answer removed goes with that.
+            const removed = (x: unknown) => typeof x === 'string' && x.startsWith('ICD-') && conflicts.some((y) => y.whole) && !JSON.stringify(d).includes(`"id":"${x}"`);
+            expect(diff(c.after, held).filter((x) => x.before !== undefined && x.after === undefined && !followed(x.before) && !removed(x.before)), `${at}: ${changeId(c)} ${notes.join(' ')}`).toEqual([]);
           }
         }
       }

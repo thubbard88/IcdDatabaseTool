@@ -284,7 +284,8 @@ export function withWords(base: Project, c: Conflict, others: Project[]): ShownC
   };
   const [local, disk] = [rows('local'), rows('disk')];
   // Where one side took it out, what the other changed in it says more than the record as a whole.
-  const [gone, kept] = !c.also && c.local === undefined ? [local, disk] : !c.also && c.disk === undefined ? [disk, local] : [undefined, undefined];
+  const alone = !c.also || c.whole;
+  const [gone, kept] = alone && c.local === undefined ? [local, disk] : alone && c.disk === undefined ? [disk, local] : [undefined, undefined];
   const keys = [...new Set(kept?.size ? kept.keys() : [...local.keys(), ...disk.keys()])];
   if (keys.length < 2 && !gone && whole.path[0] !== kind) return plain;
   // A variable that comes or goes with its source is told by its name.

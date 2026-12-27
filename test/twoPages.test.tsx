@@ -7,6 +7,8 @@ import { SessionHost } from '../src/extension/session';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { runChecks } from '../src/core/checks';
 import { addDevice } from '../src/core/deviceEdit';
+import { stopTransmitting } from '../src/core/designEdits';
+import { deleteMessage } from '../src/core/editMessage';
 import { editRecords } from '../src/core/editRecords';
 import { removeDevice } from '../src/core/instances/installations';
 import { subscribe } from '../src/core/instances/subscriptions';
@@ -90,5 +92,34 @@ describe('one removes an LRU, and the other makes it a receiver', () => {
     answer = 'Save anyway';
     await save();
     expect(errors(await onDisk()).filter((x) => !errors(base).includes(x)).join()).toMatch(/^reference:/);
+  });
+});
+
+describe('one removes a message, and the other edits it', () => {
+  const MESSAGE = 'ICD-MSG-0142';
+  const without = (p: Project): Project => { const off = stopTransmitting(p, (r) => r.messageId === MESSAGE); return deleteMessage({ ...off, roles: { ...off.roles, [MESSAGE]: {} } }, MESSAGE); };
+  const words = (p: Project): Project => editRecords(p, (d) => ({ design: { ...d, definitions: d.definitions.map((x) => (x.id === 'ICD-DEF-0142' ? { ...x, revisions: x.revisions.map((r) => ({ ...r, description: 'Edited meanwhile' })) } : x)) }, problems: [], notes: [] })).project;
+  const parts = (p: Project) => ({
+    message: p.messages.find((m) => m.id === MESSAGE)?.description, roles: Object.keys(p.roles[MESSAGE] ?? {}).sort(),
+    sent: p.realizations.filter((r) => r.messageId === MESSAGE).map((r) => [r.id, r.frames.length]),
+  });
+  const cases = [['here', without, words], ['there', words, without]] as const;
+  it.each(cases.flatMap(([where, mine, theirs]) => (['the edit', 'the removal'] as const).map((keep) => [where, keep, mine, theirs] as const)))('removed %s, and %s is kept: the save asks once, and all of it is there or none', async (where, keep, mine, theirs) => {
+    const base = clean();
+    await mount(base);
+    act(() => void now.update(mine));
+    await other(theirs);
+    await save();
+    const pick = (where === 'here') === (keep === 'the removal') ? 'Mine' : 'Stored';
+    expect(within(screen.getByRole('alertdialog')).getAllByRole('radio', { name: pick })).toHaveLength(1);
+    answered(pick);
+    if (keep === 'the edit') expect(document.body.textContent).toMatch(/AirData_Status is kept, with what was removed with it: 1 message, 4 messages on a bus and 3 receivers\./);
+    expect(asked).toEqual([]);
+    await save();
+    expect(asked).toEqual([]);
+    const [after, want] = [await onDisk(), keep === 'the edit' ? words(base) : without(base)];
+    expect(parts(after)).toEqual(parts(want));
+    expect(parts(after).message).toBe(keep === 'the edit' ? 'Edited meanwhile' : undefined);
+    expect(errors(after)).toEqual(errors(want));
   });
 });
