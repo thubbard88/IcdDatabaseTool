@@ -109,7 +109,7 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['input', 'src/core/analogCode.ts', 'A/D input', ELECTRIC],
   ['input', 'src/core/analogEdit.ts', /^Input /, ELECTRIC],
   ['input', 'src/core/fieldWords.ts', /^(Input (impedance|filter)|Receiver input)$/, ELECTRIC],
-  ['input', 'src/core/discreteEdit.ts', 'Input', ELECTRIC],
+  ['input', 'src/core/discreteLevels.ts', 'Input', ELECTRIC],
   ['input', 'src/webview/model/sample.ts', 'Input', ELECTRIC],
   ['input', 'src/core/protocols/help.ts', 'samples its inputs', ELECTRIC],
   ['input', 'src/core/rename.ts', 'analog inputs', ELECTRIC],

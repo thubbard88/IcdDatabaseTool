@@ -15,8 +15,7 @@ const withLevels = (closed: string, ground: string, open: string): Project => ({
   ...base, discreteLinks: [{ ...link, source: [['Voltage when closed', closed]], receiver: [['Reads ground below', ground], ['Reads open above', open]] }],
 });
 const report = (p: Project) => judge(analyse(p), [discreteLevels]);
-const uid = (name: string) => base.devices.find((d) => d.id === name)!.uid ?? name;
-const about = `${base.buses.find((b) => b.name === link.bus)!.id}/${uid(link.from)}/${uid(link.to)}`;
+const about = base.buses.find((b) => b.name === link.bus)!.id;
 
 describe('the levels of a discrete in Checks', () => {
   it('says nothing and passes where they fit, also with other units', () => {
@@ -39,7 +38,7 @@ describe('the levels of a discrete in Checks', () => {
   it('warns when ground and open overlap', () => {
     expect(report(withLevels('0.5 V', '4 V', '3.5 V')).findings).toMatchObject([{
       id: `discrete-overlap:${about}`, level: 'Warning', devices: [link.from, link.to], evidence: '4 V | 3.5 V',
-      text: `${link.to} reads ground below 4 V, which overlaps open above 3.5 V. ${link.from} drives this input.`,
+      text: `${link.to} reads ground below 4 V, which overlaps open above 3.5 V, on the link from ${link.from}.`,
     }]);
   });
 
@@ -48,8 +47,8 @@ describe('the levels of a discrete in Checks', () => {
     expect(r.findings).toEqual([]);
     expect(r.passing).toEqual([]);
     expect(r.unassessed).toEqual([
-      { item: link.bus, about: `${about}/ground`, where: 'discretes', param: link.discretes[0].id, text: `The voltage when closed of ${link.from}, "about half", cannot be read, so it is not checked against what ${link.to} reads as ground.` },
-      { item: link.bus, about: `${about}/overlap`, where: 'discretes', param: link.discretes[0].id, text: `"Reads open above" of ${link.to} is not stated, so it is not checked for an overlap with what it reads as ground.` },
+      { item: link.bus, where: 'discretes', param: link.discretes[0].id, text: `The voltage when closed of ${link.from}, "about half", cannot be read, so it is not checked against what ${link.to} reads as ground.` },
+      { item: link.bus, where: 'discretes', param: link.discretes[0].id, text: `"Reads open above" of ${link.to} is not stated, so it is not checked for an overlap with what it reads as ground.` },
     ]);
   });
 
@@ -58,6 +57,12 @@ describe('the levels of a discrete in Checks', () => {
       `The voltage when closed of ${link.from} is not stated, and "Reads ground below" of ${link.to} is not stated, so it is not checked against what ${link.to} reads as ground.`,
       `"Reads ground below" of ${link.to} is not stated, so it is not checked for an overlap with what it reads as ground.`,
     ]);
+  });
+
+  it('tells two links of one bus apart', () => {
+    const one = withLevels('2 V', '1.5 V', '3.5 V');
+    const back = { ...one.discreteLinks[0], from: link.to, to: link.from, discretes: [{ ...link.discretes[0], id: 'ICD-DSC-0009' }] };
+    expect(report({ ...one, discreteLinks: [...one.discreteLinks, back] }).findings.map((f) => f.id)).toEqual([`discrete-ground:${about}/${link.discretes[0].id}`, `discrete-ground:${about}/ICD-DSC-0009`]);
   });
 
   it('says nothing of a link without a discrete, or of a project without one', () => {

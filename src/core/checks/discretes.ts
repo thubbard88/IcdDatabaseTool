@@ -1,6 +1,6 @@
 import { compareLimits, readLimit, type Compared } from '../discreteLevels';
 import type { DiscreteLink, Project } from '../model/types';
-import { busByName, deviceById } from '../routing';
+import { busByName } from '../routing';
 import { finding, rule } from './rule';
 import type { Finding, Unassessed } from './types';
 
@@ -9,8 +9,14 @@ import type { Finding, Unassessed } from './types';
 /** The levels. A debounce is no level, so only the form holds it against the latency. */
 const KINDS = ['discrete-ground', 'discrete-overlap'] as const;
 
-/** The characteristics belong to the link, so there is one case for each link and pair, by the IDs of its bus and LRUs. */
-const aboutLink = (p: Project, l: DiscreteLink) => [busByName(p, l.bus)?.id ?? l.bus, ...[l.from, l.to].map((d) => deviceById(p, d)?.uid ?? d)].join('/');
+/**
+ * The characteristics belong to the link, so there is one case for each link and pair. A link has no ID of its own: that of
+ * its bus stands for it, with that of its first discrete where the bus has more than one link.
+ */
+const aboutLink = (p: Project, l: DiscreteLink) => {
+  const bus = busByName(p, l.bus)?.id ?? l.bus;
+  return p.discreteLinks.filter((x) => x.bus === l.bus).length > 1 ? `${bus}/${l.discretes[0].id}` : bus;
+};
 
 export const discreteLevels = rule({
   id: 'discrete-levels', gives: KINDS, says: 'Every discrete level fits its receiver',
@@ -26,16 +32,16 @@ export const discreteLevels = rule({
       const param = l.discretes[0].id;
       for (const c of compareLimits((label) => rows.get(label) ?? '')) {
         if (c.kind === 'debounce' || c.fits) continue;
-        const about = aboutLink(p, l);
-        if (c.fits === undefined) unassessed.push({ item: l.bus, about: `${about}/${c.kind}`, where: 'discretes', param, text: open(l, c) });
+        if (c.fits === undefined) unassessed.push({ item: l.bus, where: 'discretes', param, text: open(l, c) });
         else {
+          const about = aboutLink(p, l);
           const found = {
             item: l.bus, level: 'Warning' as const, where: 'discretes' as const, devices: [l.from, l.to], evidence: `${c.a} | ${c.b}`,
             targets: [{ label: l.bus, action: 'Open' as const, screen: 'discretes' as const, param }],
           };
           findings.push(c.kind === 'ground'
             ? finding('discrete-ground', about, { ...found, text: `${l.from} gives ${c.a} when closed, but ${l.to} reads ground only below ${c.b}.`, actual: c.a, expected: `below ${c.b}` })
-            : finding('discrete-overlap', about, { ...found, text: `${l.to} reads ground below ${c.a}, which overlaps open above ${c.b}. ${l.from} drives this input.` }));
+            : finding('discrete-overlap', about, { ...found, text: `${l.to} reads ground below ${c.a}, which overlaps open above ${c.b}, on the link from ${l.from}.` }));
         }
       }
     }
