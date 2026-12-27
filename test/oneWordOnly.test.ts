@@ -100,6 +100,7 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['input', 'src/webview/components/logical/MessageTools.tsx', 'form input', ELEMENT],
   ['input', 'src/webview/components/logical/SignalEditor.tsx', 'input, select', ELEMENT],
   ['input', 'src/webview/model/press.ts', 'button, a, input', ELEMENT],
+  ['input', 'src/webview/lib/returnSpot.ts', 'input, select, button', ELEMENT],
   ['input', 'src/webview/screens/Descriptions.tsx', 'input, select, textarea', ELEMENT],
   ['input', 'src/webview/components/DiscreteEditor.tsx', 'Receiver input', ELECTRIC],
   ['input', 'src/webview/components/analog/AnalogPanels.tsx', 'At the input', ELECTRIC],

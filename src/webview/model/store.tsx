@@ -12,12 +12,14 @@ import { ask } from '../lib/askedActions';
 import { presentIds } from '../../core/usedIds';
 import { exportsWait } from '../lib/saveFile';
 import { beginAt, currentRoute, forgetRecord, href, navigate, parseHash, type Route } from '../lib/router';
+import { sumsAhead } from '../../core/contentSum';
 import { named } from '../../core/stored/names';
 import { received, toSend } from '../../core/stored/records';
 import type { Answers, GovernedAct, Question } from '../../core/model/governed';
 import type { PageAddress, ToWebview } from '../../storage/messages';
 import { CutOff } from '../components/CutOff';
 import { handoverLink, pageRun, watchHost } from './cutOff';
+import { HandOver } from './handOver';
 import { host, onHostMessage } from './host';
 import { afterPress } from './press';
 import { emptyProject, isEmptyProject } from '../../core/model/empty';
@@ -114,6 +116,10 @@ const CUT_OFF = 'This tab is cut off, so nothing more can be changed in it. See 
 /** An address from the host, with only what this version knows. */
 const routeOf = ({ screen, param, target }: PageAddress): Route => ({ ...parseHash(href(screen as ScreenId, param, target)), param });
 
+/** After a project was opened, until the sums of its records are worked out: the first edit would wait for them. */
+const QUIET_MS = 1000;
+const inQuiet = (goOn: () => void) => { if (typeof requestIdleCallback === 'function') requestIdleCallback(goOn); else setTimeout(goOn); };
+
 const addressOf = (r: Route) => href(r.screen, r.param, r.target);
 
 /** The text box being typed in, so a run of keystrokes in one box is a single undo step. */
@@ -129,6 +135,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   // The ref is the truth; the state only makes React draw it. Work with side effects, such as posting a save, reads and
   // writes the ref, so nothing is ever sent from inside a state updater.
   const now = useRef<State | undefined>(undefined);
+  const [over] = useState(() => (link ? new HandOver((m) => link.postMessage(m)) : undefined));
   // Without the extension there is nothing to load, so the preview starts from the sample.
   if (now.current === undefined && (initial || !link)) now.current = copy.fresh(initial ?? exampleProject(), { session: 0, base: '' });
   const [state, draw] = useState<State | undefined>(now.current);
@@ -187,7 +194,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const s = now.current;
     copy.abandoned(s).forEach(carryOut);
     // An edit is told of once it is drawn, and this one may never be. The host knows whether it was asked about.
-    if (link && s && copy.isUnsaved(s)) link.postMessage({ type: 'draft', session: s.session, version: s.version, base: s.base, project: toSend(s.working) });
+    // Whole: it cannot be asked for once this project is left.
+    if (s && copy.isUnsaved(s)) over?.send({ type: 'draft', session: s.session, version: s.version, base: s.base }, s.working);
     questions.giveUp('The project was opened again before the answer came.');
     setReview({ unchecked: [] });
     // Here and not once it is drawn, so that a link that comes right after is not lost with it.
@@ -203,7 +211,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     place.current = { opening: {}, folder: m.folder };
     setOpening(place.current.opening);
     go(copy.open(loaded, { session: m.session, base: m.revision }, m.unchecked));
-  }, [link, go, carryOut, questions]);
+    if (link) setTimeout(() => sumsAhead(toSend(loaded), inQuiet), QUIET_MS);
+  }, [link, over, go, carryOut, questions]);
 
   /** What the host says, of anything but a project that is open. Gives false for what is about one. */
   const heardAnyway = useCallback((m: ToWebview): boolean => {
@@ -264,7 +273,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     } else if (m.type === 'saved' && m.alone) {
       const next = copy.confirmedAlone(s, m.version, { ...m.alone, project: named(received(m.alone.project)) }, { ...m, stored: m.stored && named(received(m.stored)) });
       if (next) go(next);
-    } else if (!copy.isAwaited(s, m.version)) return;
+    } else if (m.type === 'wanted' || !copy.isAwaited(s, m.version)) return;
     else if (m.type === 'saved') {
       setSource({ ...about.current, stored: true });
       go(copy.confirmed(s, { ...m, stored: m.stored && named(received(m.stored)) }));
@@ -294,10 +303,15 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   useEffect(() => {
     if (!link) return;
     const { give, stop: letGo } = afterPress<ToWebview>(hear);
-    const stop = onHostMessage(give);
+    const stop = onHostMessage((m) => {
+      if (m.type !== 'wanted') return give(m);
+      // At once, also while a button is pressed: nothing on screen changes with it.
+      const s = now.current;
+      if (s) over?.wanted(m.of, m.session, m.version, { ...s, working: copy.isUnsaved(s) ? s.working : undefined }, copy.isAwaited(s, m.version));
+    });
     link.postMessage({ type: 'ready' });
     return () => { stop(); letGo(); };
-  }, [link, hear]);
+  }, [link, over, hear]);
 
   useEffect(() => run && watchHost(run, () => {
     isCut.current = true;
@@ -307,7 +321,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (s) go(copy.cutOff(s));
   }), [run, go, questions]);
 
-  useTellHost(link, state);
+  useTellHost(link, over, state, source.stored);
 
   const take = useCallback((change: (p: Project) => Project, refused?: (why: string) => void): boolean => {
     const typed = typingIn();
@@ -331,8 +345,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const how = s && !isCut.current ? copy.undo(s, about.current) : undefined;
     if (!how) return;
     if ('refused' in how) setNotice(how.refused);
-    else put(how.state);
-  }, [put, setNotice]);
+    else go(how);
+  }, [go, setNotice]);
 
   const discard = useCallback(() => {
     lastTyped.current = null;
@@ -360,8 +374,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       return put(stored);
     }
     put(next);
-    if (next.saving) link!.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: toSend(s.working) });
-  }, [link, put, setNotice]);
+    if (next.saving) over!.send({ type: 'save', session: s.session, version: s.version, base: s.base }, s.working, about.current.stored ? s.saved : undefined);
+  }, [link, over, put, setNotice]);
 
   const settle = useCallback((asked: Settling) => {
     lastTyped.current = null;
@@ -379,8 +393,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       return done({ ok: true, project: stored.saved });
     }
     put(how.state);
-    link.postMessage({ type: 'save', session: s.session, version: s.version, base: s.base, project: toSend(how.made), act });
-  }, [link, put, setNotice]);
+    over!.send({ type: 'save', session: s.session, version: s.version, base: s.base, act }, how.made, about.current.stored ? s.saved : undefined);
+  }, [link, over, put, setNotice]);
 
   const govern = useCallback<Store['govern']>((act, done) => {
     const s = now.current;

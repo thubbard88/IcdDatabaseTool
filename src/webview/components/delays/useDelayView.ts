@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useState, type MouseEvent, type RefObject } from 'react';
 import { DEFAULT_VIEW, type DelayView } from '../../../core/delayView';
 import type { DelayPart } from '../../../core/delayModel';
-import { useRoute } from '../../lib/router';
+import { keepView, useRoute, viewOf } from '../../lib/router';
+import { useView } from '../../lib/useView';
 import type { PathRef } from '../../../core/timingSelection';
 import { useProject } from '../../model/store';
 
@@ -43,33 +44,23 @@ export type TimingTab = (typeof TIMING_TABS)[number]['id'];
 interface Kept {
   /** useProject().opening */
   owner: object;
-  view: DelayView;
   place?: Place;
   shown: Shown;
 }
 
 let kept: Kept | undefined;
-/** Everything on screen that shows the view, so the list and the latency report never disagree about it. */
-const drawn = new Set<(v: DelayView) => void>();
 
 function keptFor(owner: object): Kept {
-  if (kept?.owner !== owner) kept = { owner, view: DEFAULT_VIEW, shown: { tab: 'latency', terms: new Set() } };
+  if (kept?.owner !== owner) kept = { owner, shown: { tab: 'latency', terms: new Set() } };
   return kept;
 }
 
+/** The view of the list, which the history keeps for each place in it. The list and the latency report share it. */
+const VIEW = 'timing/view';
 export function useDelayView(): [DelayView, (change: (v: DelayView) => DelayView) => void] {
-  const { opening } = useProject();
-  const [, draw] = useState<DelayView>();
-  useLayoutEffect(() => {
-    drawn.add(draw);
-    return () => { drawn.delete(draw); };
-  }, []);
-  const change = useCallback((next: (v: DelayView) => DelayView) => {
-    const k = keptFor(opening);
-    k.view = next(k.view);
-    drawn.forEach((d) => d(k.view));
-  }, [opening]);
-  return [keptFor(opening).view, change];
+  const [view] = useView<DelayView>(VIEW, DEFAULT_VIEW);
+  const change = useCallback((next: (v: DelayView) => DelayView) => keepView(VIEW, next(viewOf<DelayView>(VIEW) ?? DEFAULT_VIEW)), []);
+  return [view, change];
 }
 
 /**

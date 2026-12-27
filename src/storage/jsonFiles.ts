@@ -77,8 +77,9 @@ function heldBy(p: RecordsPlace & Place, files: FileSet): FileSet {
   for (const name of Object.keys(files)) { const own = within(p, name); if (own !== undefined) out[own] = files[name]; }
   return out;
 }
+interface Sorted { of: ReadonlyMap<Place, FileSet>; rest: string[] }
 /** The same for all of these places, which takes one look at each file. `rest` are the files of none of them. */
-function sorted(places: readonly Place[], files: FileSet): { of: Map<Place, FileSet>; rest: string[] } {
+function sorted(places: readonly Place[], files: FileSet): Sorted {
   const rest: string[] = [];
   const out = new Map<Place, FileSet>(places.filter(isRecords).map((p) => [p, {}]));
   const [own, committed] = [false, true].map((x) => [...out].filter(([p]) => !!p.committed === x) as [RecordsPlace & Place, FileSet][]);
@@ -196,14 +197,14 @@ function layoutFor(files: FileSet, newest: Layout): Layout {
 /** What the files hold beside the values known here, by file name. */
 export type Extras = Record<string, Obj>;
 
-/** `values` are those of the files, where they have been read already. `had` are other files, of which this is known: one with the same text holds the same. */
-export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: ReadonlyMap<string, unknown> = new Map(), had?: { files: FileSet; extras: Extras }): Extras {
+/** `values` are those of the files, where they have been read already. `had` are other files, of which this is known: one with the same text holds the same. `inPlaces` is what `readFiles` found out about these files. */
+export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: ReadonlyMap<string, unknown> = new Map(), had?: { files: FileSet; extras: Extras }, inPlaces?: Sorted): Extras {
   if (had?.files === files) return had.extras;
   const out: Extras = {};
   const { places, format } = layoutFor(files, newest);
   // Which values are known in a file depends on the form.
   const same = had && layoutFor(had.files, newest).format === format ? had : undefined;
-  const { of } = sorted(places, files);
+  const { of } = inPlaces ?? sorted(places, files);
   for (const p of places) {
     if (!isRecords(p)) continue;
     const held = of.get(p)!;
@@ -214,7 +215,9 @@ export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: Readon
         if (same.extras[whole]) out[whole] = same.extras[whole];
         continue;
       }
-      const more = beside(p, name, values.get(whole) ?? parse(whole, files[whole]));
+      const value = values.get(whole);
+      // The committed copy of a file that did not change since is the same object.
+      const more = p.committed && value !== undefined && value === values.get(name) ? out[name] ?? {} : beside(p, name, value ?? parse(whole, files[whole]));
       if (Object.keys(more).length) out[whole] = more;
     }
   }
@@ -232,7 +235,9 @@ export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: Readon
 function beside(p: RecordsPlace, name: string, value: unknown): Obj {
   if (!isObj(value)) return {};
   const known = p.known(name);
-  return Object.fromEntries(Object.keys(value).filter((k) => !known.includes(k)).map((k) => [k, value[k]]));
+  const more: Obj = {};
+  for (const k of Object.keys(value)) if (!known.includes(k)) more[k] = value[k];
+  return more;
 }
 
 const isJson = (text: string) => {
@@ -339,7 +344,7 @@ function assertOneForm(rest: string[], layout: Layout, newest: Layout): void {
 }
 
 /** What the files hold, and what the user should know about how it was read. */
-export interface ReadFiles { project: StoredProject; warnings: string[]; values: ReadonlyMap<string, unknown> }
+export interface ReadFiles { project: StoredProject; warnings: string[]; values: ReadonlyMap<string, unknown>; inPlaces: Sorted }
 
 /** A file that was parsed before all of them were there. `laid`: its text is as the workbench lays it out. */
 export interface Early { text: string; value: unknown; laid: boolean }
@@ -371,7 +376,8 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT, parsed: Reado
   }
   // Before the rest: files in a newer form may fail every other check, and that is not what is wrong with them.
   const layout = layoutFor(files, newest);
-  const { of, rest } = sorted(layout.places, files);
+  const inPlaces = sorted(layout.places, files);
+  const { of, rest } = inPlaces;
   assertOneForm(rest, layout, newest);
 
   const values = new Map<string, unknown>();
@@ -411,7 +417,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT, parsed: Reado
     if (isFolder(p)) {
       const missing = p.needs.filter((n) => files[`${p.folder}/${n}`] === undefined);
       if (missing.length) throw new ProjectFileError(`${missing.map((n) => `${p.folder}/${n}`).join(', ')} is missing.`);
-      const held = Object.keys(files).filter((name) => holds(p, name)).sort().map((name): Held => ({ name: name.slice(p.folder.length + 1), text: files[name], value: valueOf(name) }));
+      const held = rest.filter((name) => holds(p, name)).sort().map((name): Held => ({ name: name.slice(p.folder.length + 1), text: files[name], value: valueOf(name) }));
       try {
         const got = p.read(held, p.index ? (valueOf(PROJECT_FILE) as Obj)[p.index] : undefined);
         into[p.key] = got.records;
@@ -471,7 +477,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT, parsed: Reado
     const field = p.keys.length === 1 ? path : path && !path.startsWith('[') ? `${key}.${path}` : key + path;
     return field ? `${p.file} at ${field}` : p.file;
   };
-  return { project: readProject(raw, where), warnings, values };
+  return { project: readProject(raw, where), warnings, values, inPlaces };
 }
 
 export const fromFiles = (files: FileSet, newest: Layout = LAYOUT): StoredProject => readFiles(files, newest).project;

@@ -1,7 +1,6 @@
 import { NOT_DONE, UNSURE, type Act } from '../core/lasting';
 import type { Project } from '../core/model/types';
 import { changedText } from '../core/storedWords';
-import { received } from '../core/stored/records';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { UnreachableError, type Stored } from '../storage/repository';
 import type { Desk } from './desk';
@@ -85,10 +84,9 @@ export class Saving {
   }
 
   /** What the page of the open project asks to be stored. */
-  async receive(s: Session, m: Message<'save'>): Promise<void> {
+  async receive(s: Session, m: Omit<Message<'save'>, 'project' | 'set'>, given: Project): Promise<void> {
     const { desk } = this;
     const to: Asked = { session: m.session, version: m.version };
-    const given = received(m.project);
     this.rests(s, m.base);
     if (m.act) return this.settle(this.act(s, m.act, to, m.base, given));
     this.edits.become((h) => offered(h, { session: s, version: m.version, base: m.base, project: given }));

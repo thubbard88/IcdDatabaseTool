@@ -8,8 +8,10 @@ const [from, to] = (process.env.ICD_COURSES ?? '1-60').split('-').map(Number);
 describe('any course of edits, saves, commits, moves, closings, crashes and changes by others', () => {
   it('loses no edit, says nothing is saved that is not, and mixes no projects', async () => {
     const found: Record<string, { seeds: number[]; log: string }> = {};
+    const sent = { sets: 0, wholes: 0, wanted: 0 };
     for (let seed = from; seed <= to; seed++) {
-      const { problems, log } = await played(seed);
+      const { problems, log, ...how } = await played(seed);
+      for (const k of ['sets', 'wholes', 'wanted'] as const) sent[k] += how[k];
       for (const p of new Set(problems.map((x) => x.replace(/:.*/, '')))) {
         const of = (found[p] ??= { seeds: [], log: '' });
         of.seeds.push(seed);
@@ -19,5 +21,8 @@ describe('any course of edits, saves, commits, moves, closings, crashes and chan
     }
     // The shortest course for each thing that did not hold.
     expect(Object.entries(found).map(([p, { seeds, log }]) => `${p}: ${seeds.length} courses, such as ${seeds.slice(0, 5).join(', ')}\n${log}`).join('\n\n')).toBe('');
+    // Both ways are gone, and the host has asked for the whole. Only one in some drafts is damaged.
+    expect(sent.sets).toBeGreaterThan(sent.wholes);
+    expect(sent.wanted).toBeGreaterThan(0);
   }, 3_600_000);
 });
