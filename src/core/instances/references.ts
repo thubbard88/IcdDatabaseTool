@@ -200,6 +200,17 @@ export interface Found {
   typed: boolean;
 }
 
+/** The parts of a table that are more than words, worked out once for each. */
+const led = new WeakMap<object, [string, object][]>();
+function leading(table: object): [string, object][] {
+  const had = led.get(table);
+  if (had) return had;
+  const next = Object.entries(table).filter((x): x is [string, object] => typeof x[1] === 'object' && !holdsNone(x[1]));
+  led.set(table, next);
+  return next;
+}
+const holdsNone = (table: object): boolean => !isReference(table) && leading(table).length === 0;
+
 /** Every reference in a design, or only those that lead nowhere. An empty one is a value that is missing, not a reference. */
 export function referencesOf(d: InstanceDesign, which: 'all' | 'dangling' = 'all'): Found[] {
   const index = indexOf(d);
@@ -219,7 +230,7 @@ export function referencesOf(d: InstanceDesign, which: 'all' | 'dangling' = 'all
       return;
     }
     if (typeof value !== 'object') return;
-    for (const [k, inner] of Object.entries(table)) if (typeof inner === 'object') visit(inner, (value as Record<string, unknown>)[k], kind ? `${kind}.${k}` : k, [...at, value], record);
+    for (const [k, inner] of leading(table)) if ((value as Record<string, unknown>)[k] !== undefined) visit(inner, (value as Record<string, unknown>)[k], kind ? `${kind}.${k}` : k, [...at, value], record);
   };
   for (const [collection, table] of Object.entries(REFERENCES)) {
     const records = d[collection as keyof InstanceDesign];
