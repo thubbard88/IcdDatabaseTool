@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSync } from 'esbuild';
@@ -32,11 +32,13 @@ afterAll(() => {
   rmSync(room, { recursive: true, force: true, maxRetries: 20 });
 });
 
-describe('four programs that save into one folder at once', () => {
+/** With a whole save, as every version up to now does it, or with a change. */
+const HOW = { 'that save all': () => 'save', 'that save what changed': () => 'change', 'of both kinds': (k: number) => (k % 2 ? 'save' : 'change') };
+
+describe.each(Object.entries(HOW))('four programs %s into one folder at once', (_name, how) => {
   it('lose no save that was called stored, leave nothing half written, and the folder opens without a fault', async () => {
-    const dir = join(room, 'data');
+    const dir = mkdtempSync(join(room, 'data-'));
     const start = stored(sampleProject());
-    mkdirSync(dir);
     writeFolder(dir, toFiles(start));
     const until = Date.now() + SECONDS * 1000;
     const faults: string[] = [];
@@ -46,7 +48,7 @@ describe('four programs that save into one folder at once', () => {
     /** One life of writer k. Resolves with whether it was killed. */
     const life = (k: number, round: number) => new Promise<boolean>((done) => {
       // Writer 2 stops itself at its first or second file write. Writer 3 is stopped from outside, on the way that writes files together.
-      const child = spawn(process.execPath, [program, dir, String(k), String(WRITERS), String(until), ...(k === 2 ? [String(1 + (round % 2))] : [])], { stdio: ['ignore', 'pipe', 'pipe'] });
+      const child = spawn(process.execPath, [program, dir, String(k), String(WRITERS), String(until), ...(k === 2 ? [String(1 + (round % 2))] : [])], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ICD_SAVER: how(k) } });
       running.add(child);
       let rest = '';
       let errors = '';

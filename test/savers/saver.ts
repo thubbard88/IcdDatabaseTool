@@ -36,7 +36,7 @@ async function main() {
   let writes = 0;
   const repo = new JsonRepository(dir, {
     lockWaitMs: 1000,
-    ...(dieAt ? { replace: async (file: string, text: string) => { if (saves === 2 && ++writes === Number(dieAt)) { tell('dies'); process.kill(process.pid, 'SIGKILL'); } await replaceFile(file, text); } } : {}),
+    ...(dieAt ? { replace: async (file: string, text: string, last?: () => Promise<void>) => { if (saves === 2 && ++writes === Number(dieAt)) { tell('dies'); process.kill(process.pid, 'SIGKILL'); } await replaceFile(file, text, last); } } : {}),
   });
   // While another is saving, or holds the lock because it was killed, it is tried again.
   const patiently = async <T>(work: () => Promise<T>): Promise<T> => {
@@ -52,6 +52,16 @@ async function main() {
   let { project, revision } = opened;
   look(project);
   tell(`has ${seen[k]}`);
+  // As the workbench does it now: what this one changes is put on whatever is stored by then.
+  if (process.env.ICD_SAVER === 'change') for (let n = seen[k] + 1; Date.now() < Number(until); n++) {
+    tell(`saving ${n}`);
+    saves += 1;
+    const { stored } = await patiently(() => repo.change((now) => { look(now.project); return mine(now.project, n); }, { base: revision, known: project }));
+    ({ project, revision } = stored);
+    look(project);
+    if (seen[k] !== n) tell(`fault save ${n} is not in what came back`);
+    tell(`stored ${n}`);
+  }
   for (let n = seen[k] + 1; Date.now() < Number(until); n++) {
     for (;;) {
       tell(`saving ${n}`);

@@ -724,11 +724,11 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
    *
    * A file that says something else by now than either side of the journal was changed by somebody without the lock. That is
    * not written over: on the way forward it ends with a MovedError, and on the way back that file is left as it is. A
-   * moment remains between this look and the new file, in which nobody can be kept out.
+   * moment remains between this look and the new file, in which nobody can be kept out. `since`: when the lock was last seen.
    */
-  private async putAll({ files }: Journal, direction: Journal['direction'], held: Holding, on: (name: string) => void = () => {}, progress?: Progress): Promise<void> {
+  private async putAll({ files }: Journal, direction: Journal['direction'], held: Holding, on: (name: string) => void = () => {}, progress?: Progress, since = Date.now()): Promise<void> {
     let done = 0;
-    let sure = Date.now();
+    let sure = since;
     const last = async (name: string) => {
       if (Date.now() - sure > HELD_MS || Date.now() < sure) { if (!(await held())) throw new BusyError(TAKEN_OVER); sure = Date.now(); }
       const now = (await this.text(name)) ?? null;
@@ -922,7 +922,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     const format = names.some(isIntegrationFile) ? Math.max(own, names.some(isSymbolsFile) ? JOURNAL_OF_SYMBOLS : JOURNAL_OF_INTEGRATION) : own;
     const journal: Journal = { format, direction: 'forward', files: Object.fromEntries([...changes].map(([name, after]) => [name, { before: disk[name] ?? null, after }])) };
     // Somebody else may have saved since these files were read, and would be written over.
-    const still = async () => { if (!(await held())) throw new BusyError(TAKEN_OVER); };
+    let since = 0;
+    const still = async () => { const now = Date.now(); if (!(await held())) throw new BusyError(TAKEN_OVER); since = now; };
     await still();
     let moved = false;
     await each(names, async (name) => { moved ||= ((await this.text(name)) ?? null) !== (disk[name] ?? null); });
@@ -932,7 +933,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     // Whoever has the folder now has finished this save by its journal, and may have saved on top of it. Nothing of that is taken back.
     const takenOver = () => { const text = 'The folder was taken over by another program in the middle of this save, which may have finished it. Look at what is stored now, and save again if your edits are not in it.'; return unsure(new Error(text), text); };
     try {
-      await this.putAll(journal, 'forward', held, (name) => { writing = name; }, progress);
+      await this.putAll(journal, 'forward', held, (name) => { writing = name; }, progress, since);
     } catch (e) {
       const why = `${writing} could not be written: ${(e as Error).message}.`;
       if (!(await held())) throw takenOver();
@@ -940,7 +941,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       try {
         await replaceFile(this.at(JOURNAL), JSON.stringify({ ...journal, direction: 'back' }), still);
         back = true;
-        await this.putAll(journal, 'back', held);
+        await this.putAll(journal, 'back', held, undefined, undefined, since);
         await still();
         await patiently(() => fs.rm(this.at(JOURNAL), { force: true }));
       } catch {
