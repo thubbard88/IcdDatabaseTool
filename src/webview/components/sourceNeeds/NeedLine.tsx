@@ -47,7 +47,7 @@ export function NeedLine({ need, what, head, signal, onSaid }: { need: SourceNee
           <button type="button" className="btn danger" aria-label={`Remove the need for ${what}`} onClick={remove}>Remove</button>
         </Editing>
       </div>
-      {editing && <Editing><NeedForm asked={{ need, signalId: need.signalId, receiver: need.receiver, what }} onCancel={close} onDone={(entered) => { if (entered) onSaid('The need was changed. Undo takes it back.'); close(); }} /></Editing>}
+      {editing && <NeedForm asked={{ need, signalId: need.signalId, receiver: need.receiver, what }} onCancel={close} onDone={(entered) => { if (entered) onSaid('The need was changed. Undo takes it back.'); close(); }} />}
       {open && !broken && <Losses result={result} need={need} signal={signal} onSettled={onSaid} />}
     </li>
   );

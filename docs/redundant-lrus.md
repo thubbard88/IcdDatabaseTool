@@ -148,6 +148,19 @@ Whether an FCC can go on with one source is not for the workbench to say. It rep
 
 Another source for a need is chosen on the page of the FCC, under **Receives**, in **Needs**, with **Change source**. The software variables of that need go along. The port of the need has to be wired to the bus of the new source, so change its wiring too where it is not. Until then **Needs** says "Not delivered".
 
+## How many sources a receiver needs
+
+A receiver can say how many independent sources of a signal it needs, for example 2 while nothing is lost and 1 after any one loss. One source is one LRU. Two buses from one LRU are one source.
+
+1. Open the page of the signal, under **Sources**, or the page of the LRU, under **Receives**.
+2. Press **Add a need for sources**. Choose the LRU or the signal.
+3. Enter **Sources while nothing is lost** and **Sources left after any one loss**. You can ask for a bus of its own for each source, and choose which losses to look at.
+4. Press **Add the need**. One Undo takes it back.
+
+The line of the need says **Met**, **Not met** or **Unknown**, and what is left after the worst loss. Press the number of losses to see each one, and what two or more sources depend on. **Unknown** is no pass. The list says why. A source that also receives the signal may only pass it on. If it makes the value itself, press the button that says so and enter the reason. The reason stays with the need.
+
+This counts independent sources, as modelled. It does not know of power, cooling, place, common software or a wrong value. It is no safety analysis. The design is in [source-loss.md](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/source-loss.md).
+
 ## Where to find it
 
 - **Side bar.** **Message definitions** and **Descriptions** open to their revisions, and each revision to the LRUs and messages that use it. Messages of the same name show who sends them: `AirData_Status  ADC-L · ICD-MSG-0201`. A project with no description, and with no definition that two LRUs send, has the side bar it always had.

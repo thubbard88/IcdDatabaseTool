@@ -4,6 +4,7 @@ import { LOSS_KINDS } from '../../../core/sourceLoss';
 import type { LossKind, SourceNeed } from '../../../core/model/types';
 import { KIND_WORDS } from '../../lib/sourceNeeds';
 import { useProject } from '../../model/store';
+import { Editing } from '../readOnly/Editing';
 
 /** What the form is for: a need that is there, or a new one, where one of the two ends is still to be chosen. */
 export interface Asked {
@@ -63,30 +64,32 @@ export function NeedForm({ asked, onDone, onCancel }: { asked: Asked; onDone: (e
 
   return (
     <form ref={form} className="stack" aria-label={`Need for sources: ${asked.what}`} noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } }}>
-      <div className="row">
-        {choice && (
-          <div className="field">
-            <label htmlFor={`${id}-i-choice`}>{choice.label}</label>
-            <select id={`${id}-i-choice`} autoFocus value={chosen} onChange={(e) => setChosen(e.target.value)} {...wrong(choice.field)}>
-              <option value="">Choose…</option>
-              {choice.options.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
-            </select>
-            {why(choice.field)}
-          </div>
-        )}
-        {number_('nominal', 'Sources while nothing is lost', nominal, setNominal, !choice)}
-        {number_('minimum', 'Sources left after any one loss', minimum, setMinimum)}
-      </div>
-      <label><input type="checkbox" checked={apart} onChange={(e) => setApart(e.target.checked)} /> While nothing is lost, each source needs a bus of its own</label>
-      <fieldset className="row">
-        <legend>Losses to look at</legend>
-        {LOSS_KINDS.map((k) => (
-          <label key={k}><input type="checkbox" checked={losses.includes(k)} onChange={(e) => setLosses(LOSS_KINDS.filter((x) => (x === k ? e.target.checked : losses.includes(x))))} /> Loss of {KIND_WORDS[k]}</label>
-        ))}
-      </fieldset>
+      <Editing>
+        <div className="row">
+          {choice && (
+            <div className="field">
+              <label htmlFor={`${id}-i-choice`}>{choice.label}</label>
+              <select id={`${id}-i-choice`} autoFocus value={chosen} onChange={(e) => setChosen(e.target.value)} {...wrong(choice.field)}>
+                <option value="">Choose…</option>
+                {choice.options.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+              </select>
+              {why(choice.field)}
+            </div>
+          )}
+          {number_('nominal', 'Sources while nothing is lost', nominal, setNominal, !choice)}
+          {number_('minimum', 'Sources left after any one loss', minimum, setMinimum)}
+        </div>
+        <label><input type="checkbox" checked={apart} onChange={(e) => setApart(e.target.checked)} /> While nothing is lost, each source needs a bus of its own</label>
+        <fieldset className="row">
+          <legend>Losses to look at</legend>
+          {LOSS_KINDS.map((k) => (
+            <label key={k}><input type="checkbox" checked={losses.includes(k)} onChange={(e) => setLosses(LOSS_KINDS.filter((x) => (x === k ? e.target.checked : losses.includes(x))))} /> Loss of {KIND_WORDS[k]}</label>
+          ))}
+        </fieldset>
+      </Editing>
       {above.map((x) => <p key={x} className="error" role="alert">{x}</p>)}
       <div className="row">
-        <button type="submit" className="btn primary">{need ? 'Change the need' : 'Add the need'}</button>
+        <Editing><button type="submit" className="btn primary">{need ? 'Change the need' : 'Add the need'}</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
     </form>

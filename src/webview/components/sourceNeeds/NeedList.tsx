@@ -48,7 +48,7 @@ export function NeedList({ label, lines, add, frame, title }: { label: string; l
         </ul>
       )}
       {add && !asked && <Editing><div><button type="button" className={has ? 'btn' : 'btn quiet'} onClick={() => ask(add)}>Add a need for sources</button></div></Editing>}
-      {asked && <Editing><NeedForm key={`${asked.signalId} ${asked.receiver}`} asked={asked} onCancel={close} onDone={(entered) => { setAsked(undefined); if (entered) say('The need was added. Undo takes it back.'); else close(); }} /></Editing>}
+      {asked && <NeedForm key={`${asked.signalId} ${asked.receiver}`} asked={asked} onCancel={close} onDone={(entered) => { setAsked(undefined); if (entered) say('The need was added. Undo takes it back.'); else close(); }} />}
       <p ref={status} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
     </div>
   );
