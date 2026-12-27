@@ -47,6 +47,8 @@ it('goes to the ID of a port that was added, and to the title once the descripti
   const need = screen.getByRole('form', { name: 'New need' });
   await waitFor(() => expect(need.contains(focused())).toBe(true));
   expect(focused()).toBe(need.querySelector('input'));
+  // The port that the form before was for stays ticked (review point 17).
+  expect(within(need).getByRole<HTMLInputElement>('checkbox', { name: /^RX1/ }).checked).toBe(true);
   // And the line that says what was done, once the form is gone.
   fireEvent.change(within(need).getByLabelText(/^Name of need/), { target: { value: 'Height' } });
   press('Add the need', need);

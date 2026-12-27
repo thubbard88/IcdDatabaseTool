@@ -26,7 +26,7 @@ export const NEED_EDIT = 'description/need';
 
 type Edit = Parameters<InstanceView['run']>[0];
 /** What is being done: what the unit expects is entered, or the form of one need (`at` absent: a new one), or an edit that waits for its preview. */
-type Doing = { what: 'form'; at?: string } | { what: 'expect'; port: string; message?: string; n: number } | { what: 'preview'; edit: Edit; said: string };
+type Doing = { what: 'form'; at?: string; port?: string } | { what: 'expect'; port: string; message?: string; n: number } | { what: 'preview'; edit: Edit; said: string };
 
 /** What the unit must receive. A need stands before anything sends it: nothing here asks for a source. */
 export function Needs({ view, revision: r, type, asked }: { view: InstanceView; /** Absent while only the part and its ports are described. */ revision?: InterfaceRevision; type?: DeviceType; /** A link asks for the form of a new need. */ asked?: boolean }) {
@@ -115,13 +115,13 @@ export function Needs({ view, revision: r, type, asked }: { view: InstanceView; 
         {doing?.what === 'expect' && type && (
           <ExpectForm
             key={doing.n} view={view} type={type} revisionId={r?.id} ports={enterable} start={doing.port} message={doing.message}
-            onPort={(port) => setDoing({ ...doing, port })} onDescribed={() => open({ what: 'form' })} onClose={() => setDoing(undefined)}
+            onPort={(port) => setDoing({ ...doing, port })} onDescribed={() => open({ what: 'form', port: doing.port })} onClose={() => setDoing(undefined)}
             onAdded={({ output, another, said: text }) => { tell.current = !another; setSaid(text); setDoing(another ? { ...doing, message: output, n: doing.n + 1 } : undefined); }}
           />
         )}
         {doing?.what === 'form' && (
           <NeedForm
-            key={doing.at ?? 'new'} view={view} inputs={inputs} typeIds={typeIds} at={doing.at} onCancel={() => setDoing(undefined)}
+            key={doing.at ?? 'new'} view={view} inputs={inputs} typeIds={typeIds} at={doing.at} port={doing.port} onCancel={() => setDoing(undefined)}
             onSubmit={(value) => apply((all) => (doing.at ? all.map((y) => (y.id === doing.at ? value : y)) : [...all, value]), `${doing.at ? 'Changed' : 'Added'} ${value.name}.`)}
           />
         )}
@@ -132,9 +132,9 @@ export function Needs({ view, revision: r, type, asked }: { view: InstanceView; 
   );
 }
 
-function NeedForm({ view, inputs, typeIds, at, onSubmit, onCancel }: { view: InstanceView; inputs: InterfaceInput[]; typeIds: string[]; at?: string; onSubmit: (x: InterfaceInput) => void; onCancel: () => void }) {
+function NeedForm({ view, inputs, typeIds, at, port, onSubmit, onCancel }: { view: InstanceView; inputs: InterfaceInput[]; typeIds: string[]; at?: string; /** Chosen in the form that led here, so it stays ticked. */ port?: string; onSubmit: (x: InterfaceInput) => void; onCancel: () => void }) {
   const { design: d } = view;
-  const [x, setX] = useState<InterfaceInput>(() => structuredClone(inputs.find((y) => y.id === at) ?? newInput()));
+  const [x, setX] = useState<InterfaceInput>(() => structuredClone(inputs.find((y) => y.id === at) ?? { ...newInput(), ports: port ? [port] : [] }));
   const [tried, setTried] = useState(false);
   const title = at ? 'Edit a need' : 'New need';
   useUnapplied('description/need', title, useChanged(x));
