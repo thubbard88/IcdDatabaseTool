@@ -1,7 +1,7 @@
 import { Fragment, memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useState } from 'react';
 import {
   arrange, basis, clearFilters, delayRows, filterCounts, groupOrder, isFiltered, isOpen, setGroups, setSearch, signedFigure, sortBy, summarize, summaryParts, toggleGroup, toggleRow, verdict,
-  isAnalogDelay, type DelayGroup, type DelayRow, type GroupKey, type SortKey, type StatusFilter,
+  isAnalogDelay, DEFAULT_VIEW, type DelayGroup, type DelayRow, type GroupKey, type SortKey, type StatusFilter,
 } from '../../../core/delayView';
 import type { AnalogDelay } from '../../../core/analogDelay';
 import type { ReceiverDelay } from '../../../core/endToEndDelay';
@@ -17,6 +17,7 @@ import { useReviewTarget } from '../timing/useReviewTarget';
 import { pagesOf, pageWith } from '../../lib/pages';
 import { useView } from '../../lib/useView';
 import { Paged } from '../Paged';
+import { NamedViews } from '../NamedViews';
 import { Chip, ChipGroup, Panel } from '../ui';
 import { DelayDetail } from './DelayDetail';
 import { useDelayView } from './useDelayView';
@@ -37,6 +38,8 @@ const GROUPS: { value: GroupKey; label: string }[] = [
 const STATUSES: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' }, { value: 'late', label: 'Late' }, { value: 'overloaded', label: 'Overloaded' }, { value: 'incomplete', label: 'Incomplete' }, { value: 'within', label: 'Within limit' }, { value: 'nolimit', label: 'No limit' },
 ];
+
+const { expanded: _e, collapsed: _c, closedInSearch: _s, ...STANDARD_VIEW } = DEFAULT_VIEW;
 
 interface Column {
   key: SortKey;
@@ -104,6 +107,8 @@ export function ReceiverDelays({ delays, analog, selected, onSelect }: { delays:
           >
             <ChipGroup label="Show" options={STATUSES.filter((s) => s.value !== 'nolimit' || counts.nolimit > 0 || status === 'nolimit').map((s) => ({ value: s.value, label: `${s.label} ${counts[s.value]}` }))} value={status} onChange={(x) => change((v) => ({ ...v, status: x }))} />
             <Chip pressed={estimated} title="Only paths whose time on the bus is an estimate" onClick={() => change((v) => ({ ...v, estimated: !v.estimated }))}>Estimated {counts.estimated}</Chip>
+            {/* Which rows are open is not part of a view. */}
+            <NamedViews table="timing" now={{ search: view.search, status, estimated, group, sort, descending }} standard={STANDARD_VIEW} apply={(x) => change(() => ({ ...DEFAULT_VIEW, ...x }))} />
           </CatalogueToolbar>
           <div className="row dl-actions">
             <button type="button" className="btn" disabled={group === 'none' || allOpen} aria-label="Expand all groups" onClick={() => change((v) => setGroups(v, keys, true))}>Expand all</button>

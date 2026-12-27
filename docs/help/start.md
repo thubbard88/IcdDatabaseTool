@@ -42,6 +42,12 @@ The names in the software belong to step 3. Here they have a page of their own. 
 
 A change is not stored until you press **Save** at the top. **Undo** takes the last change back.
 
+## Come back to where you were
+
+The arrows ← and → at the top go back and forward, to the row you were on, with your filters. If that row is gone, the nearest one is chosen.
+
+To keep the filters and sorting of a table, press **Keep view**. Choose it later in the list **View**, or **Standard** there. Views are your own, not part of the project.
+
 ## I want to…
 
 The pages follow one example: a second attitude unit, AHRS-2, goes into the Puffin. Do the first six pages in order: each uses the result of the one before. Upgrade an LRU stands alone.

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
+import { FLIGHT_SOFTWARE } from '../src/core/bindings/columns';
 import { ROW_GONE } from '../src/webview/lib/returnSpot';
 import type { Project } from '../src/core/model/types';
 
@@ -111,5 +112,89 @@ describe('a row that was removed since', () => {
     expect(window.location.hash).toBe('#/signals');
     expect(focused().closest('tr')!.dataset.record).toBe(third.dataset.record);
     expect(screen.getByText(`${gone} is not in the project any more. This is the list you came from.`)).toBeTruthy();
+  });
+});
+
+describe('named views', () => {
+  const views = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'View' });
+  const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+  const choose = (value: string) => { act(() => views().focus()); fireEvent.change(views(), { target: { value } }); };
+  const sortByType = () => press(screen.getByRole('button', { name: 'Type', pressed: false }));
+  const sortedBy = () => document.querySelector('th[aria-sort]')!.textContent;
+  const keepAs = (name: string) => {
+    press(button('Keep view'));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name of the view' }));
+    fireEvent.change(focused(), { target: { value: name } });
+    fireEvent.submit(focused().closest('form')!);
+  };
+
+  /** The page as the editor hosts it, on the project of one folder. A second call draws it again, as a restart does. */
+  async function hosted() {
+    vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: () => {} }));
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    vi.resetModules();
+    const { ProjectProvider: Provider } = await import('../src/webview/model/store');
+    const { Shell: Page } = await import('../src/webview/App');
+    const { toSend } = await import('../src/core/stored/records');
+    render(<Provider><Page /></Provider>);
+    let session = 0;
+    return async (folder: string) => {
+      session += 1;
+      await act(async () => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'project', reason: 'load', session, revision: 'r', folder, project: toSend(sampleProject()), place: { screen: 'signals' } } })); });
+    };
+  }
+
+  afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
+
+  it('are kept, opened again after a restart of the page, renamed and deleted, and stay with their project', async () => {
+    let load = await hosted();
+    await load('/one');
+    expect(screen.queryByRole('button', { name: 'Keep view' })).toBeNull();
+    fireEvent.change(search(), { target: { value: 'air' } });
+    sortByType();
+    keepAs('Air data');
+    expect(views().value).toBe('=Air data');
+    expect(document.activeElement).toBe(views());
+    // It is no edit of the project.
+    expect(button('Discard changes').title).toBe('There are no unsaved edits.');
+
+    cleanup();
+    load = await hosted();
+    await load('/one');
+    choose('');
+    expect(search().value).toBe('');
+    expect(sortedBy()).toContain('Signal');
+    choose('=Air data');
+    expect(search().value).toBe('air');
+    expect(sortedBy()).toContain('Type');
+
+    await load('/two');
+    expect(within(views()).queryByRole('option', { name: 'Air data' })).toBeNull();
+    expect(search().value).toBe('');
+    await load('/one');
+    choose('=Air data');
+
+    press(button('Rename view'));
+    fireEvent.change(focused(), { target: { value: 'Air' } });
+    fireEvent.submit(focused().closest('form')!);
+    expect(within(views()).getByRole('option', { name: 'Air' })).toBeTruthy();
+    press(button('Delete view'));
+    expect(within(views()).queryByRole('option', { name: 'Air' })).toBeNull();
+    // What it showed is still shown.
+    expect(search().value).toBe('air');
+  });
+
+  it('leave a name field with Escape', () => {
+    open('#/signals');
+    sortByType();
+    press(button('Keep view'));
+    fireEvent.keyDown(focused(), { key: 'Escape' });
+    expect(screen.queryByRole('textbox', { name: 'Name of the view' })).toBeNull();
+    expect(document.activeElement).toBe(views());
+  });
+
+  it.each(['#/devices', '#/routing', '#/timing', '#/requirements', '#/software', `#/endpoints/${FLIGHT_SOFTWARE.target}`])('are offered at %s', (hash) => {
+    open(hash);
+    expect(views().value).toBe('');
   });
 });

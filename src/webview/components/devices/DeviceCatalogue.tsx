@@ -8,6 +8,7 @@ import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
 import type { Message } from '../../../core/model/types';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../CatalogueControls';
+import { NamedViews } from '../NamedViews';
 import { Unlisted } from '../inspector/parts';
 import { rowProps, useRows } from '../inspector/rows';
 import { ChipGroup, Panel } from '../ui';
@@ -62,6 +63,7 @@ export function DeviceCatalogue({ view, onView, selected: name }: {
           groups={groupable ? GROUPS : GROUPS.slice(1)} group={group} onGroup={(x) => onView({ ...view, group: x })}
         >
           <ChipGroup label="Show" options={filters} value={filter} onChange={(x) => onView({ ...view, filter: x })} />
+          <NamedViews table="devices" now={view} standard={DEFAULT_DEVICE_VIEW} apply={onView} />
         </CatalogueToolbar>
         {selected !== undefined && <Unlisted what="device" selected={selected} places={places} known={rows.some((r) => idOf(r.device.uid, r.device.id) === selected)} onShow={clear} />}
         <div className="scroll-x" data-scroll="devices">
