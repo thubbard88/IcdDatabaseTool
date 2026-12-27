@@ -9,8 +9,8 @@ describe('any course of edits, saves, commits, moves, closings, crashes and chan
   it('loses no edit, says nothing is saved that is not, and mixes no projects', async () => {
     const found: Record<string, { seeds: number[]; log: string }> = {};
     const sent = { sets: 0, wholes: 0, wanted: 0, told: 0, unfit: 0 };
-    // One in which others went back to an earlier version while the answer to a commit was on its way.
-    for (const seed of [...Array.from({ length: to - from + 1 }, (_, i) => from + i), ...(process.env.ICD_COURSES ? [] : [30754])]) {
+    // One in which others went back to an earlier version while the answer to a commit was on its way, and one in which the page cannot use a set of the host.
+    for (const seed of [...Array.from({ length: to - from + 1 }, (_, i) => from + i), ...(process.env.ICD_COURSES ? [] : [30754, 103])]) {
       const { problems, log, ...how } = await played(seed);
       for (const k of ['sets', 'wholes', 'wanted', 'told', 'unfit'] as const) sent[k] += how[k];
       for (const p of new Set(problems.map((x) => x.replace(/:.*/, '')))) {
