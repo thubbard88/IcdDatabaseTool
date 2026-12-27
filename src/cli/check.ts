@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { evaluateRelease, type Reason } from '../core/releaseEvaluation';
-import { effectivePolicy, policyIn, presetPolicy, PRESETS, readReleasePolicy, type PresetName, type ReleasePolicy } from '../core/releasePolicy';
+import { policyIn, presetPolicy, PRESETS, readReleasePolicy, rulingOf, type Numbered, type PresetName, type ReleasePolicy } from '../core/releasePolicy';
 import { plural } from '../core/routing';
 import type { Opened } from './project';
 import { EXIT, Refusal, section, type Classes, type Result } from './result';
@@ -35,9 +35,10 @@ export async function releaseCheck(o: Opened, asked: string | undefined): Promis
   const own = policyIn(o.project);
   if (own?.error !== undefined) throw new Refusal(EXIT.invalid, `${o.folder}: ${own.error}`);
   const given = asked === undefined ? undefined : await givenPolicy(asked);
-  const effective = effectivePolicy(own?.policy, { approvals: o.project.approvals, missingApprovals: o.project.missingApprovals }, given?.policy);
-  // The number is that of the project's own policy. A preset on its own has none.
-  const e = evaluateRelease(o.project, o.project, effective && { number: own?.policy.number ?? given!.number ?? 0, effective });
+  // The one of the project has been read, so this cannot be the answer that it cannot be.
+  const ruling = rulingOf(o.project, given?.policy) as Numbered | undefined;
+  // A preset on its own is no record of anybody, so it has no number.
+  const e = evaluateRelease(o.project, o.project, ruling && (!own && given?.number === null ? { ...ruling, number: 0 } : ruling));
   const of = (effect: Reason['effect']) => e.reasons.filter((r) => r.effect === effect);
   const blocking = of('blocks');
   const sources = {

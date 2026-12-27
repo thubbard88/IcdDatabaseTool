@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli/run';
 import { EXIT } from '../src/cli/result';
+import { approve } from '../src/core/approvals';
 import { candidateOf, release } from '../src/core/baselines';
 import type { Project } from '../src/core/model/types';
 import { evaluateRelease } from '../src/core/releaseEvaluation';
@@ -91,6 +92,15 @@ describe('the answer', () => {
 });
 
 describe('a given policy', () => {
+  it('leaves an approval that was given under the policy of the project', async () => {
+    const asked = under(presetPolicy('integration', 2), { ...releasable(), approvals: ['Systems approval'] });
+    const lacking = (out: { reasons: { key: string }[] }) => out.reasons.some((x) => x.key === 'approvals:Systems approval');
+    expect(lacking((await check(folderOf(asked))).out)).toBe(true);
+    const given = approve(asked, candidateOf(asked), 'Systems approval', 'someone', '2026-05-06T07:08:09Z');
+    expect(given.error).toBeUndefined();
+    const folder = folderOf(given.project);
+    for (const more of [[], ['--policy', 'controlled']]) expect(lacking((await check(folder, ...more)).out)).toBe(false);
+  });
   const sets = async (folder: string, given: string) => {
     const { out } = await check(folder, '--policy', given);
     return { out, blocking: out.reasons.filter((x: { effect: string }) => x.effect === 'blocks').map((x: { key: string }) => x.key).sort() as string[] };

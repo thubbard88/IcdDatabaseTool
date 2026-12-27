@@ -152,6 +152,8 @@ Without a baseline it makes the checks report, the requirements and the latency 
 
 `simulation` makes the [file for simulation, SIL and HIL](simulation.md) of the whole system, or one for each LRU that `--lru` names. With `--baseline` they are the files that the release has.
 
+**A release made under a [release policy](design/release-policy.md)** holds the policy, and `export` judges it again with the options you give. A kind of file that the policy asks for and that has to be asked for, such as `simulink`, is switched on, and the manifest names the option. When a file that the policy asks for is skipped or left out, the package is incomplete: the command lists what is missing and ends with exit code 20, also with `--fail-on none`. A release without a policy, and the working copy without `--baseline`, are exported as ever.
+
 Without `--out` these commands only say what they would write, with checksums. A file that is there with other content stays, and the command ends with exit code 1, unless you add `--replace`.
 
 ### Connect what a configuration runs
@@ -213,6 +215,12 @@ Holds the files of an exported release against `release-manifest.csv`, and the m
 | `release-omission` | Error or warning | The manifest says a file was skipped, but this program can make it |
 | `release-generator` | Warning | Another program made the files: another version, commit or template |
 | `release-incomplete` | Warning | Files were skipped because they were not ready |
+| `release-policy-altered` | Error | The release policy in the baseline no longer matches its checksum, or what was found is of another policy or content |
+| `release-required` | Error | The release does not hold a file that its release policy asks for |
+| `release-not-evaluated` | Error | The release has a policy, and does not hold what was found by it |
+| `release-not-checked` | Error | Its policy asks for a second check, and the release holds none |
+
+The last four are only for a release made under a [release policy](design/release-policy.md). The command also prints the policy, and who says that the checks passed. It works out the checksum of the policy again. It cannot see that a second check was made: it says what the release says.
 
 The files are made again from the baseline, with the options in the manifest, and compared. When the manifest names the very program that verifies, a difference is an error. When it names another one, the difference can come from that and is a warning. So verify with the version that exported the release, or add `--fail-on error,warning`.
 
@@ -451,6 +459,7 @@ With `--since`, `validate` has `coverage` too:
 | `folder` | Folder of the release, or null |
 | `files` | Each with `key`, `path`, `state`, `sha256`, `bytes`, `reason` |
 | `state` | `written`, `unchanged` (it was there already), `made` (nothing was to be written), `skipped`, `left out`, `failed` |
+| `complete`, `missing` | Of `export` of a release with a release policy: whether the package has all that the policy asks for, and what it lacks, each with `key`, `item` and `text` |
 | `audit` | Of `export` with `--database`: `project`, `number`, `sum` and `read`, or `missing` and `detail` why. Null when no manifest was made |
 | `summary` | `ready`, `notReady`; `made`, `skipped`, `leftOut`, `failed` |
 
@@ -476,7 +485,7 @@ With `--since`, `validate` has `coverage` too:
 
 | Field | What it is |
 |---|---|
-| `release` | What the manifest says it is: `baseline`, `revision`, `checksum`, and the `label` in the project, or null. Also `manifestVersion`, `generator`, `commit`, `templates` by name, `options` and `complete`. For an old manifest `manifestVersion` is 1, and `generator`, `commit`, `templates` and `options` are null |
+| `release` | What the manifest says it is: `baseline`, `revision`, `checksum`, and the `label` in the project, or null. Also `manifestVersion`, `generator`, `commit`, `templates` by name, `options` and `complete`. For an old manifest `manifestVersion` is 1, and `generator`, `commit`, `templates` and `options` are null. Of a release with a policy also `policy` (`number`, `preset`, `checksum`), `evaluation` (its `result`, or null) and `checked` (as the release holds it, or null) |
 | `findings` | Each with `key`, `level`, `path`, `text` |
 | `files` | Each line of the manifest: `path`, `listed` (what the manifest says), `state` (`ok`, `changed`, `missing`, `link`, or as listed), `sha256`, `reason` |
 | `summary` | `errors`, `warnings`, `files`, `omitted` |
