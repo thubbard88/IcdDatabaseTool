@@ -1,6 +1,6 @@
 # Hardware described once: discretes, analog channels and connectors
 
-Issue #408. A design, not built yet. It builds on [redundancy.md](redundancy.md) and needs format 7 of [release-policy.md](release-policy.md).
+Issue #408. The record, its reading and its form are built (package 3), and can be used by code only: sharing, the upgrade and the screens are still to come. It builds on [redundancy.md](redundancy.md) and needs format 7 of [release-policy.md](release-policy.md).
 
 **In short.** A revision of a description gets a part `hardware`. An installed LRU says which part it uses, in which mode, and what is different here and why. The whole values are worked out on reading, as frames are today, so most code does not notice. Nothing is shared until a person says so.
 

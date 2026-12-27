@@ -107,7 +107,7 @@ const head = {
 } as const;
 const level = { Ground: 'Ground', Open: 'Open' } as const;
 const hardwarePart = { id: 'ID', name: 'Name', configurable: 'Each LRU may set its own' } as const;
-const side = { label: 'It is', choices: { source: 'An output', receiver: 'An input' } } as const;
+const side = { label: 'It is', choices: { source: 'An output', receiver: 'A receiver' } } as const;
 const { device: _device, port: _port, description: _description, ...sharedEnd } = { ...sourceEnd, ...receiverEnd, impedanceOhm: stated('Impedance', 'ohms'), filter: { ...sourceEnd.filter, label: 'Filter' }, transferMs: span('Transfer') } as const;
 const hardware = {
   label: 'Hardware', plain: true,
@@ -117,7 +117,7 @@ const hardware = {
       parts: { ...hardwarePart, ref: 'Connector', type: 'Type', gender: contacts, pins: { label: 'Pins', one: 'Pin', parts: { name: 'Signal name', port: 'Port', use: 'Use', direction: 'Direction' } } },
     },
     discretes: {
-      label: 'Discrete inputs and outputs', one: 'Discrete',
+      label: 'Discrete ends', one: 'Discrete',
       parts: {
         ...hardwarePart, port: 'Port', side, modes: { label: 'Modes', one: 'Mode', parts: { id: 'ID', name: 'Name', rows: 'Electrical properties' } },
         wires: {
@@ -127,7 +127,7 @@ const hardware = {
       },
     },
     analog: {
-      label: 'Analog inputs and outputs', one: 'Analog',
+      label: 'Analog ends', one: 'Analog',
       parts: { ...hardwarePart, port: 'Port', side, modes: { label: 'Modes', one: 'Mode', parts: { id: 'ID', name: 'Name', quantity, end: { label: 'Properties', plain: true, parts: sharedEnd }, scaling: { label: 'Scaling', parts: { signalId: 'Signal', ...scaling } } } } },
     },
   },
@@ -193,7 +193,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
   discreteLinks: {
     bus: 'Link', from: 'From', to: 'To', source: 'Source output', receiver: 'Receiver input',
     discretes: { label: 'Discretes', one: 'Discrete', parts: { id: 'ID', name: 'Name', type: 'Type', activeState: { label: 'Active when the wire is', choices: level }, unpoweredSource: { label: 'With the source unpowered it is', choices: level }, pins: 'Pins', trueLabel: 'Active means', falseLabel: 'Otherwise it means', fromWire: 'Wire of the source', toWire: 'Wire of the receiver' } },
-    sourceUse: use('Source output in the description'), receiverUse: use('Receiver input in the description'),
+    sourceUse: use('Source output in the description'), receiverUse: use('Receiver in the description'),
   },
   connectors: { dev: 'LRU', ref: 'Connector', type: 'Type', gender: contacts, use: use('In the description'), pins: { label: 'Pins', one: 'Pin', columns: ['Signal name', 'Interface', 'Direction', 'Wire', 'Goes to'] } },
   connectorTypes: {

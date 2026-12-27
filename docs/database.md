@@ -352,13 +352,15 @@ A flight software variable can have a [`unit`](data-format.md#software-mapping).
 
 A flight software variable can be one of a [discrete](data-format.md#software-mapping). The tables do not change for it: in `software_mappings` its `signal_id`, `type` and `requirement` are null, and the discrete is `data ->> 'discreteId'`. Queries of your own that join on `signal_id` leave it out.
 
-- The first save of a project with one asks first. On **Convert and save** the number of this one project goes to 6, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
+- The first save of a project with one of them asks first. On **Convert and save** the number of this one project goes to 6, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
 - The number does not go back.
 - In a governed project the server has to take such a variable too. A database that was set up for governed projects by version 0.0.30 refuses it: nothing is written, and the message asks for the administrator, who [brings the protection up to date](#bring-the-protection-up-to-date).
 
 ### What a project needs
 
-From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there is one: `release-policy`, for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`. The tables do not change for it.
+From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there are two: `release-policy`, for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`, and `shared-hardware`, for one whose descriptions say what the [hardware](data-format.md#hardware) of several LRUs is. The tables do not change for either.
+
+Where a connector is one of a description, the columns `type` and `gender` of `connectors` are empty, and the record has a `use`. A query for them has to read the description in `interfaces` as well.
 
 - The first save of a project with one asks first. On **Convert and save** the number of this one project goes to 7, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
 - A version that does not know one of the names says so and leaves the project alone. It does not lock the project for that either.

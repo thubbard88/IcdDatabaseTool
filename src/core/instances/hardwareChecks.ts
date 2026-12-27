@@ -51,7 +51,7 @@ export function hardwareProblems(d: Known, content: Pick<InterfaceContent, 'hard
       for (const w of x.wires) if (w.contact) onContact(w.contact.connector, w.contact.pin, `${w.name || x.name}`);
     } else for (const m of x.modes) {
       if (m.end.pins) for (const pin of [m.end.pins.high, m.end.pins.low, m.end.pins.shield]) if (pin) onContact(m.end.pins.connector, pin, x.name);
-      if (m.scaling && x.side === 'receiver') out.push(`${x.name} is an input. The scaling belongs to the output that drives it.`);
+      if (m.scaling && x.side === 'receiver') out.push(`${x.name} is a receiver. The scaling belongs to the source that drives it.`);
       if (m.scaling && !d.signals.some((s) => s.id === m.scaling!.signalId)) out.push(`The scaling of ${x.name} is for the signal ${m.scaling.signalId}, which does not exist.`);
     }
   }
@@ -89,7 +89,7 @@ export function hardwareFindings(d: InstanceDesign): HardwareFinding[] {
       const part = e.use && h.unit(e.device)?.part(e.use.of, 'analog');
       const takes = part && fieldsOfPart(part, e.use!.mode)?.get('quantity');
       const { quantity } = channelRead(h, c);
-      if (takes !== undefined && takes !== quantity) say('hardware', 'Error', c.id, `${c.id}/${idOf(e.device)}/quantity`, `${c.id} carries a ${quantity}${source ? '' : ' as it is entered'}, and the input of ${nameOf(e.device)} takes a ${String(takes)}.`, e.device, stored.id);
+      if (takes !== undefined && takes !== quantity) say('hardware', 'Error', c.id, `${c.id}/${idOf(e.device)}/quantity`, `${c.id} carries a ${quantity}${source ? '' : ' as it is entered'}, and ${nameOf(e.device)} takes a ${String(takes)}.`, e.device, stored.id);
     }
   }
   const connectors = new Map(d.connectors.map((c) => [`${c.dev}|${c.ref}`, c]));
@@ -98,7 +98,7 @@ export function hardwareFindings(d: InstanceDesign): HardwareFinding[] {
     const read = linkRead(h, l);
     for (const x of read.discretes) {
       const to = l.receiverUse && h.unit(l.to)?.part(l.receiverUse.of, 'discrete')?.wires.find((w) => w.id === x.toWire);
-      if (to?.activeState && to.activeState !== x.activeState) say('hardware', 'Error', x.id, `${x.id}/active`, `${x.name} is active when the wire is ${x.activeState === 'Ground' ? 'at ground' : 'open'}, as its source says, and the input of ${nameOf(l.to)} takes it the other way round.`, l.to);
+      if (to?.activeState && to.activeState !== x.activeState) say('hardware', 'Error', x.id, `${x.id}/active`, `${x.name} is active when the wire is ${x.activeState === 'Ground' ? 'at ground' : 'open'}, as its source says, and ${nameOf(l.to)} takes it the other way round.`, l.to);
       // The pins of a discrete are a text that a person wrote. Where the description says the contact, that has to have the link.
       for (const [device, use, wire] of [[l.from, l.sourceUse, x.fromWire], [l.to, l.receiverUse, x.toWire]] as const) {
         const unit = use && h.unit(device);
