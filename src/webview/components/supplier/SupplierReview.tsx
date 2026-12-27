@@ -142,7 +142,7 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
           {again ? <p role="status" className="ok">Nothing differs, and {r.label} names this sheet already. There is nothing to apply.</p> : ready && !comparison.differs ? <p role="status">Nothing differs. A draft would only name this document.</p> : null}
           {also.length > 0 && <p className="warn">{list(also)} {also.length === 1 ? 'sends' : 'send'} the same messages. What you take from the sheet changes there too.</p>}
           {apart.length > 0 && <p className="warn">{list(apart.length > NAMED ? [...apart.slice(0, NAMED), `${apart.length - NAMED} more`] : apart)}: only {apart.length === 1 ? 'this signal gets' : 'these signals get'} another {port!.protocol === 'ARINC 429' ? 'label' : 'ID'}. The others of the same {port!.protocol === 'ARINC 429' ? 'word' : 'frame'} are not in the sheet and stay where they are.</p>}
-          <DifferenceList comparison={comparison} wrong={trial?.wrong ?? []} short={trial?.short ?? []} taken={decided.short} decide={setDecided} />
+          <DifferenceList comparison={comparison} wrong={trial?.wrong ?? []} short={trial?.short ?? []} decided={decided} decide={setDecided} />
           <p className="muted">What the aircraft requires of a signal stays as it is: its range, rate, resolution, accuracy and unit. The draft keeps the row of each value, the ID of the supplier, and why you left a row out. You can save the whole comparison beside the workbook too. <UntilChecked><button type="button" className="btn" onClick={() => saveFile(`${file.name.replace(/\.[^.]*$/, '')}-comparison.csv`, comparisonCsv(comparison, { ...source!, port: port!.id }))}>Save the comparison…</button></UntilChecked></p>
         </>
       )}
