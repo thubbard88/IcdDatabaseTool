@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { exportProblem, pinCsv, pinFileName } from '../../../core/baselines';
 import { isDbcBus } from '../../../core/dbc/export';
 import { beginImport } from '../../lib/dbc/session';
+import { PROTECTION } from '../../../core/governed';
 import { FILES } from '../../lib/files';
 import { beginRelease } from '../../lib/prepareReleaseSession';
 import { Go } from '../../lib/router';
@@ -78,6 +79,11 @@ export function Files() {
           <Way title="Catalogue of names" detail="JSON file for one recorder: the primary and alternate names of each value in flight-test files. Open the recorder, then Names of channels.">
             <Go to="endpoints" className="btn">Open Endpoints</Go>
           </Way>
+          {source.governed && (
+            <Way title="Audit history" detail="JSON file with every event and refusal of this governed project. Keep it outside the database.">
+              <Go to="baselines" param={PROTECTION} className="btn">Open Protection</Go>
+            </Way>
+          )}
           <Way title="All files of a release" detail="A new baseline, with pin lists, requirements, the latency report, and the C and C++ headers that are ready, in one folder. It adds the baseline to the project.">
             <button type="button" className="btn" disabled={!!source.readOnly && !source.governed} title={source.governed ? undefined : source.readOnly} onClick={() => beginRelease(project, at, here)}>Prepare a baseline release</button>
           </Way>

@@ -14,6 +14,8 @@ import { acceptWarning } from '../src/core/dispositions';
 import { runChecks } from '../src/core/checks';
 import { ACCOUNT, BEFORE, PROTECTED, PROTECTION, RECORDED, standingSaid, UPDATE_DUE } from '../src/core/governed';
 import type { Project } from '../src/core/model/types';
+import { FILES } from '../src/webview/lib/files';
+import { href } from '../src/webview/lib/router';
 import { releasable } from './releaseFixture';
 
 /** The screens of a governed project against a made-up server. See governedPage.test.tsx for the store and the host. */
@@ -688,6 +690,12 @@ describe('the page Protection', () => {
     for (const name of ['Give a right', 'Take away Approve: Systems from rita', 'Change the rules']) expect([off(name), why(name)]).toEqual([true, 'Only a project manager can change this.']);
     await press('Give a right');
     expect(screen.queryByRole('form')).toBeNull();
+  });
+
+  it('is linked from the page of all files, for its audit history', async () => {
+    await open(baselines, { param: FILES });
+    await settled();
+    expect(within(screen.getByRole('listitem', { name: 'Audit history' })).getByRole('link', { name: 'Open Protection' }).getAttribute('href')).toBe(href('baselines', PROTECTION));
   });
 
   it('exports the audit history, and says why when it cannot', async () => {
