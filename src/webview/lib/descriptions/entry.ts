@@ -39,6 +39,8 @@ export interface WordDraft {
   message: MessagePick;
   /** The other flags of a word that is changed, with their bits. */
   others?: { id: string; first: string; last: string }[];
+  /** The scale may fall short of the range: see Draft.short. */
+  short?: true;
 }
 
 /** Whether what goes through a port is sent in words, as ARINC 429 is. */
@@ -254,7 +256,7 @@ export function enterWord(p: Project, d: InstanceDesign, place: Place, x: WordDr
     bus: bus.name, realizationId: word ? `${output!.id} ${encoding!.id}` : NEW, frameId: word?.id ?? `${NEW}-F1`, newFrame: !word, label: x.label.trim(), address: '', rateHz: rate, payloadBytes: '4',
     raw: width <= 8 ? 'u8' : width <= 16 ? 'u16' : 'u32', start: String(first! - 1), width: String(width), scale, offset: '0', invalid: '', reserved: '', byteOrder: '', basis: encodingBasis(signal),
   };
-  const draft = asMessage(message ? output!.id : NEW, signal.id);
+  const draft = { ...asMessage(message ? output!.id : NEW, signal.id), ...(x.short ? { short: true as const } : {}) };
   for (const { field, text } of assignmentProblems(project, draft, a)) {
     const key = field?.slice(bus.name.length + 1) ?? '';
     problems[key === 'width' && bnr ? 'first' : FIELD[key] ?? 'word'] ??= text;

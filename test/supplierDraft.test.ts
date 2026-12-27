@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { releaseBlockers } from '../src/core/baselines';
+import { projectWith } from '../src/core/editRecords';
+import { emptyProject } from '../src/core/model/empty';
+import { runChecks } from '../src/core/checks';
+import { releaseAll } from '../src/core/instances/revisions';
 import { upgradeWith } from '../src/core/instances/upgrade';
 import { trialIds } from '../src/core/instances/sharedEdit';
 import type { InstanceDesign } from '../src/core/instances/types';
@@ -32,7 +37,7 @@ async function look(d: InstanceDesign, lines: Line[], x: Partial<Decisions> = {}
   const held = heldOn(project, d, r, port);
   const decided = { ...noDecisions(), scope: 'full' as const, ...x };
   const comparison = compare(project, port, held, read.rows, decided);
-  const draft = () => makeDraft(d, { project, revisionId: r.id, type, port, held, comparison, output: held[0].output, bytes: '8', source }, giver(9000));
+  const draft = () => makeDraft(d, { project, revisionId: r.id, type, port, held, comparison, output: held[0].output, bytes: '8', source, accepted: decided.short }, giver(9000));
   return { read, held, comparison, draft };
 }
 const lines = () => structuredClone(f.lines);
@@ -133,7 +138,85 @@ describe('The draft', () => {
   });
 });
 
+describe('A scale that does not hold the required range', () => {
+  const short = (d: InstanceDesign) => runChecks(projectWith(emptyProject(), d)).findings.filter((y) => y.rule === 'encoding');
+  const text = 'it needs 20000 kg but the highest it can hold is 6553.5 kg';
+
+  it('is taken into a draft only when the row is chosen, and Checks shows it there and on the bus', async () => {
+    const x = lines();
+    x[5].scale = '0.1';
+    x.push({ ...x[20], id: 'FQ-90001', name: 'Water content', can: '0x2001', scale: '0.01', max: '1000' });
+    const first = await look(base, x);
+    const [row, fresh] = [first.comparison.rows[5].row.key, first.comparison.rows.at(-1)!.row.key];
+    const held = first.draft();
+    expect(held.design).toBe(base);
+    expect(held.short).toEqual(expect.arrayContaining([
+      { key: row, reaches: '0 to 6553.5 kg', required: '0 to 20000 kg' },
+      { key: fresh, reaches: '0 to 655.35 kg', required: '0 to 1000 kg' },
+    ]));
+    expect(held.wrong.map((w) => w.key).sort()).toEqual([row, fresh].sort());
+    // One tick takes one row, and the other is still held back.
+    expect((await look(base, x, { short: { [row]: true } })).draft().wrong.map((w) => w.key)).toEqual([fresh]);
+
+    const made = (await look(base, x, { short: { [row]: true, [fresh]: true } })).draft();
+    expect(made.problems).toEqual([]);
+    const d = made.design;
+    expect(d.signals.slice(0, base.signals.length)).toEqual(base.signals);
+    expect(short(base)).toEqual([]);
+    // No LRU uses the draft, so no bus carries it.
+    expect(short(d).map((y) => [y.level, y.where, y.text.includes('No bus carries this message yet.')])).toEqual([['Error', 'descriptions', true], ['Error', 'descriptions', true]]);
+    expect(short(d).map((y) => y.text).join(' ')).toContain(text);
+    expect((await look(d, x)).comparison).toMatchObject({ open: 0, differs: false });
+
+    // Releasing the revision is not held back by it, and the finding stays.
+    const revision = d.interfaces[0].revisions[1].id;
+    const released = releaseAll(d, [...d.definitions.map((y) => y.revisions.at(-1)!).filter((y) => y.state === 'working').map((y) => y.id), revision], 'A. Reviewer', '2026-12-27');
+    expect(released.problems).toEqual([]);
+    expect(short(released.design)).toHaveLength(2);
+    expect(releaseBlockers(projectWith(emptyProject(), released.design)).join(' ')).toContain('error');
+
+    for (const from of [d, released.design]) {
+      const up = upgradeWith(from, [base.devices.find((y) => y.interfaceRevision)!.id], made.revision!, {}, trialIds());
+      expect(up.problems).toEqual([]);
+      const found = short(up.design);
+      expect(found.some((y) => y.where === 'messages' && y.text.includes(text))).toBe(true);
+      // Told once, by the bus that carries it.
+      expect(found.filter((y) => y.where === 'descriptions')).toEqual([]);
+    }
+  });
+
+  it('is asked about only where the sheet changes what the field reaches', async () => {
+    const x = lines();
+    x[5].scale = '0.1';
+    const first = await look(base, x);
+    const d = (await look(base, x, { short: { [first.comparison.rows[5].row.key]: true } })).draft().design;
+    x[5].rate = x[4].rate = x[6].rate = x[7].rate = '20';
+    const again = (await look(d, x)).draft();
+    expect(again).toMatchObject({ problems: [], short: [] });
+  });
+});
+
 describe('Words of ARINC 429', () => {
+  it('take a short BNR scale only when the row is chosen, and Checks shows it in the draft', async () => {
+    const d = designOfStored(keptToShow(large(2)));
+    const q = asProject(d);
+    const type = d.deviceTypes![0];
+    const port = type.ports[0];
+    const r = d.interfaces[0].revisions[0];
+    const held = heldOn(q, d, r, port);
+    const file = await readFile('w.csv', new TextEncoder().encode('Label,Parameter,Bits,Scale,Units\n001,Sensor 0 of group 0,11-28,0.001,kt'));
+    const comparison = compare(q, port, held, readSheet(file.grids[0], port)!.rows, { ...noDecisions(), scope: 'partial' });
+    const order = { project: q, revisionId: r.id, type, port, held, comparison, output: held[0].output, bytes: '8', source };
+    const first = makeDraft(d, order, giver(9000));
+    expect(first.short).toEqual([{ key: comparison.rows[0].row.key, reaches: '−262.144 to 262.143 kt', required: '0 to 500 kt' }]);
+    expect(first.design).toBe(d);
+    const made = makeDraft(d, { ...order, accepted: { [comparison.rows[0].row.key]: true } }, giver(9000));
+    expect(made.problems).toEqual([]);
+    const found = runChecks(projectWith(emptyProject(), made.design)).findings.filter((y) => y.rule === 'encoding');
+    expect(found.map((y) => y.text)).toEqual([expect.stringContaining('it needs 500 kt but the highest it can hold is 262.143 kt')]);
+  });
+
+
   it('get a new scale, a new label, an SDI and flags that join, and equal the sheet afterwards', async () => {
     const p = large(2);
     const d = designOfStored(keptToShow(p));

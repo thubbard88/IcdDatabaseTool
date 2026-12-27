@@ -5,7 +5,7 @@ import { codeUnit, makeTag, pascal, proposeAssignment, SIGNAL_COLORS, snake } fr
 import { BNR_DATA_BITS, bnrFields } from '../../core/bnr';
 import { byteOrderOf } from '../../core/byteOrder';
 import { forReading, replaceTransmission, transmit } from '../../core/designEdits';
-import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, validCounts } from '../../core/encoding';
+import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, rangeShort, validCounts } from '../../core/encoding';
 import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, realizationTitle } from '../../core/frames';
 import { overlaps, position, usage } from '../../core/layout';
 import { addressChange, addressesClash, addressWords, emptyLayout, orderOpen, packingStyle, payloadRule, valueOf, wholeWords } from '../../core/protocols';
@@ -54,6 +54,8 @@ export interface Draft extends Routed {
   assignments: Record<string, Assignment>;
   /** Only the definition is wanted: the draft that asked for it is about the message. */
   alone?: true;
+  /** A scale that does not hold the range of its signal is taken all the same, as a person chose in the review of a supplier's workbook. Checks says it. */
+  short?: true;
 }
 
 /** A place in the layout and an encoding, as typed. */
@@ -403,8 +405,12 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
   const { layout } = made.frame;
   const l = layout!;
   const bits = len * bitsPerUnit(l);
+  // Where falling short of the range is taken, the rest is judged over the part of the range that the field reaches.
+  const reach = d.short ? rangeShort(s, l, made.field, codeEntries(made.field)[0]) : undefined;
+  const within = (x: number) => Math.min(Math.max(x, reach!.min), reach!.max);
+  const judged = reach ? { ...s, min: within(s.min!), max: within(s.max!) } : s;
   if (bnr) {
-    const verdict = assess(s, l, made.field, codeEntries(made.field)[0]);
+    const verdict = assess(judged, l, made.field, codeEntries(made.field)[0]);
     if (verdict.status === 'fails') for (const why of verdict.reasons) add(/steps/.test(why) ? 'scale' : 'width', `The encoding does not work: ${why}.`);
     return out;
   }
@@ -419,7 +425,7 @@ export function assignmentProblems(p: Project, d: Draft, a: Assignment): Problem
   const size = a.raw === 'float' ? 32 : a.raw === 'double' ? 64 : Number(a.raw.slice(1));
   if (isFloat(a.raw) ? bits !== size : bits > size) add('width', isFloat(a.raw) ? `${RAW_LABEL[a.raw]} needs exactly ${size} bits; the field has ${bits}.` : `${bits} bits do not fit the raw type ${RAW_LABEL[a.raw].toLowerCase()}. Choose a wider raw type.`);
   else if (len > 0) {
-    const verdict = assess(s, l, made.field, codeEntries(made.field)[0]);
+    const verdict = assess(judged, l, made.field, codeEntries(made.field)[0]);
     if (verdict.status === 'fails') for (const why of verdict.reasons) add(/^count/.test(why) ? 'invalid' : /steps/.test(why) ? 'scale' : 'width', `The encoding does not work: ${why}.`);
     if (!isFloat(a.raw) && bits <= 53) {
       const lo = a.raw.startsWith('i') ? -(2 ** (bits - 1)) : 0;

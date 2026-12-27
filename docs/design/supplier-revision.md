@@ -35,7 +35,10 @@ A project cannot keep the ID that a supplier gives a parameter (section 4). So r
 
 - **Partial sheet or full replacement** is asked, and nothing is chosen at first. A partial sheet says nothing about what it does not list. In a full replacement each signal that is not listed is a *possible removal*, and a person says for each, or for all, whether it goes or stays.
 - **Rename.** The signal belongs to the aircraft and keeps its name. The field in the word gets the supplier's name. The next workbook finds it by that name.
-- **Encoding and rate**: label or ID, SDI, SSM, bits, scale, offset, rate. Taken into the draft by the rules of the forms for one word or frame, unless a person keeps the value of the project. So a scale that cannot hold the required range is refused here as it is there.
+- **Encoding and rate**: label or ID, SDI, SSM, bits, scale, offset, rate. Taken into the draft by the rules of the forms for one word or frame, unless a person keeps the value of the project.
+- **A scale that falls short of the required range**, by its bits and resolution, may go into the draft (decided by the owner, issue 407). The forms still refuse it, and so does everything else here: a value that cannot be read, another unit. The row says what the scale reaches, what is required, and that Checks shows an error and a release of the project is blocked until it is settled. A person ticks it at that row. It is never ticked beforehand and has no button for many rows. The required range of the signal never changes. A row is only asked where the sheet changes what its field reaches, or the field is new.
+  - Checks, rule `encoding`, says it on every bus that carries the frame. For a message that is on no bus, such as in a draft that no LRU uses, it says it of the newest revision of each description, for the range only.
+  - Releasing the revision is not held back by it. A release of the project is, as by every error.
 - **An empty cell** says nothing, and the project keeps its value. A label or ID that is empty while the rest of the word or frame moves has to be filled in the file, as merged cells come with their text in the first row only.
 - **Bits** count from 0 or 1 as most rows that name a signal of the port say. A length that may count the sign is a question.
 - **Documentation**: the text of the supplier goes to the note of the field.
