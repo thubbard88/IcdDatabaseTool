@@ -422,9 +422,9 @@ export function ownEverything<D extends Pick<Design, 'realizations' | 'discreteL
   return realizations === d.realizations && discreteLinks === d.discreteLinks && connectors === d.connectors ? d : { ...d, realizations, discreteLinks, connectors };
 }
 
-/** Whether anything of a design names a part of a description. */
-export const usesHardware = (d: { realizations: readonly WithChannels<StoredChannel>[]; discreteLinks: readonly StoredLink[]; connectors: readonly StoredConnector[] }): boolean =>
-  d.realizations.some((r) => r.channels?.some(usedIn)) || d.discreteLinks.some((l) => l.sourceUse || l.receiverUse) || d.connectors.some((c) => c.use);
+/** Whether anything of a design names a part of a description. Some designs that are put together for a trial have only a few lists. */
+export const usesHardware = (d: { realizations?: readonly WithChannels<StoredChannel>[]; discreteLinks?: readonly StoredLink[]; connectors?: readonly StoredConnector[] }): boolean =>
+  !!(d.realizations?.some((r) => r.channels?.some(usedIn)) || d.discreteLinks?.some((l) => l.sourceUse || l.receiverUse) || d.connectors?.some((c) => c.use));
 
 /** One use, with where it stands. */
 export interface UseAt {
