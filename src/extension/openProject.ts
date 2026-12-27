@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { diff } from '../core/diff';
+import type { Act } from '../core/lasting';
 import type { Governed } from '../core/model/governed';
 import type { Project } from '../core/model/types';
 import { setFromText, withChangeSet } from '../core/changeSet';
@@ -60,6 +61,8 @@ export interface Session {
   heard?: number;
   /** What the page told of this version of its edits could not be used, and the whole project was asked for. Until it comes, these edits are not among those that are held. */
   wanted?: number;
+  /** The same of a commit or a release, which is held nowhere. */
+  wantedAct?: Act;
   /** Edits that came after it was left are kept there. */
   aside?: Promise<string>;
 }

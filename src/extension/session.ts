@@ -3,6 +3,7 @@ import type { Handover, PageAddress, ToHost } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { withDelta, type Delta } from '../core/delta';
 import { sumsAhead } from '../core/contentSum';
+import { NOT_DONE } from '../core/lasting';
 import { received, toSend, type Sent } from '../core/stored/records';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
 import { emptyProject } from '../core/model/empty';
@@ -44,7 +45,8 @@ const LEFT_KEPT = 5;
 /** The page has told of its edits up to this version. Not all of them are held then when it told of them only with a commit, which is held nowhere. */
 const heard = (s: Session, version: number, commits = false) => {
   s.heard = Math.max(s.heard ?? 0, version);
-  if (!commits && version >= (s.wanted ?? 0)) s.wanted = undefined;
+  if (commits) s.wantedAct = undefined;
+  else if (version >= (s.wanted ?? 0)) s.wanted = undefined;
 };
 
 export class SessionHost {
@@ -525,13 +527,20 @@ export class SessionHost {
     // Never the fault of the person, so it is only written down.
     console.warn(`ICD Workbench: the changes of version ${m.version} were not used, as ${got.misfit}. The whole project is asked for.`);
     // Of a commit it is said nowhere that it is held.
-    if (!(m.type === 'save' && m.act)) s.wanted = m.version;
+    if (m.type === 'save' && m.act) s.wantedAct = m.act;
+    else s.wanted = m.version;
     this.ui.post({ type: 'wanted', session: s.id, version: m.version, of: m.type });
     return 'wanted';
   }
 
   /** The page has gone, or starts again, and still owed the whole of its last edits. */
   private missed() {
+    // Of one that was left the page has been told.
+    const { active } = this;
+    if (active?.wantedAct) {
+      this.ui.error(`${NOT_DONE[active.wantedAct]}${active.label ? ` It was for ${active.label}.` : ''} The workbench was closed before all of it had arrived.`);
+      active.wantedAct = undefined;
+    }
     for (const s of [this.active, ...this.past]) {
       if (s?.wanted === undefined) continue;
       s.wanted = undefined;
@@ -547,7 +556,10 @@ export class SessionHost {
   private async late(m: Extract<ToHost, { type: 'draft' | 'save' }>): Promise<void> {
     const { session, version, base } = m;
     const s = this.past.find((x) => x.id === session);
-    if (!s || (!m.project && m.set === undefined) || version <= (s.heard ?? 0)) return;
+    if (!s || (!m.project && m.set === undefined)) return;
+    // A commit can have told of this version, while the edits themselves are still owed.
+    const heardOf = s.heard ?? 0;
+    if (version < heardOf || (version === heardOf && s.wanted === undefined)) return;
     // The page sends its last edits whole when it hears that their project was left.
     const got = handedOver(s.known, m);
     if ('misfit' in got) { s.wanted = version; return; }
