@@ -42,12 +42,18 @@ export interface Handover {
   adding?: string;
 }
 
+/**
+ * A project from the page: whole, or as `set`, the text of what differs from the project stored as `base`. See
+ * core/changeSet.ts. A set that does not fit is not used at all, and answered by `wanted`.
+ */
+export type HandedOver = { project: Sent; set?: undefined } | { set: string; project?: undefined };
+
 export type ToHost =
   | { type: 'ready' }
   /** With `act` it holds a commit or a release (of the project, or of revisions) on top of the edits. Until it is stored there is none, so only the edits are kept meanwhile. */
-  | { type: 'save'; session: number; version: number; base: string; project: Sent; act?: Act }
-  /** The working copy while it has unsaved edits, or no project once it is clean. Lets the host ask before they are lost. */
-  | { type: 'draft'; session: number; version: number; base: string; project?: Sent }
+  | ({ type: 'save'; session: number; version: number; base: string; act?: Act } & HandedOver)
+  /** The working copy while it has unsaved edits, or neither project nor set once it is clean. Lets the host ask before they are lost. */
+  | ({ type: 'draft'; session: number; version: number; base: string } & (HandedOver | { project?: Sent; set?: undefined }))
   /** The page that is open, with permanent IDs, to open the project there the next time. */
   | { type: 'place'; session: number; page: PageAddress }
   /** The name to record from now on, or without one: ask for it. Answered by `user`. */
@@ -93,6 +99,8 @@ export type ToWebview =
   | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress; restoring?: true; readOnly?: string; governed?: Governed } & Kept)
   /** Whether the open project can be edited, or how it is governed, has changed. Both as in `project`. */
   | { type: 'access'; session: number; readOnly?: string; governed?: Governed }
+  /** The set for this version, of a draft or a save, could not be used, and nothing was done with it. The page sends the same again with the whole project. */
+  | { type: 'wanted'; session: number; version: number; of: 'draft' | 'save' }
   /** What was shown `unchecked` is what is stored. */
   | { type: 'checked'; session: number }
   /** Put back unsaved edits, made on the project just loaded. */

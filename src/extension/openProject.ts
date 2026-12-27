@@ -1,8 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
 import { diff } from '../core/diff';
+import type { Act } from '../core/lasting';
 import type { Governed } from '../core/model/governed';
 import type { Project } from '../core/model/types';
-import type { PageAddress } from '../storage/messages';
+import { setFromText, withChangeSet } from '../core/changeSet';
+import { received, toSend } from '../core/stored/records';
+import type { HandedOver, PageAddress } from '../storage/messages';
 import type { Location } from '../storage/location';
 import { EMPTY, UnreachableError, type Access, type ProjectRepository, type Stored } from '../storage/repository';
 
@@ -56,8 +59,22 @@ export interface Session {
   storingAlone?: Promise<void>;
   /** The latest version of its edits that the page has told of. What it told before the project was left was asked about. */
   heard?: number;
+  /** What the page told of this version of its edits could not be used, and the whole project was asked for. Until it comes, these edits are not among those that are held. */
+  wanted?: number;
+  /** The same of a commit or a release, which is held nowhere. */
+  wantedAct?: Act;
   /** Edits that came after it was left are kept there. */
   aside?: Promise<string>;
+}
+
+/** The project that a page hands over, or why what it sent cannot be used. */
+export function handedOver(k: Known, { base, project, set: text }: { base: string } & Partial<HandedOver>): { project: Project } | { misfit: string } {
+  if (project) return { project: received(project) };
+  const [set, was] = [setFromText(text ?? ''), k.versions.get(base)];
+  if (!set) return { misfit: 'it is no set' };
+  if (!was) return { misfit: `the revision ${base} is not known here` };
+  const put = withChangeSet(toSend(was), base, set);
+  return 'misfit' in put ? put : { project: received(put.made) };
 }
 
 export const NOTHING_KNOWN: Known = { revision: EMPTY, versions: new Map() };

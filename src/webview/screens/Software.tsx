@@ -39,6 +39,7 @@ import { bindingsToCsv } from '../../core/bindings/csv';
 import { leaving } from '../lib/openEdits';
 import { openVariables } from '../../core/sources';
 import { useView } from '../lib/useView';
+import { NamedViews } from '../components/NamedViews';
 import { useProject } from '../model/store';
 import { Editing } from '../components/readOnly/Editing';
 
@@ -54,6 +55,8 @@ interface Filter {
   open: boolean;
 }
 const ALL: Filter = { role: 'All', unbound: false, bus: '', open: false };
+/** The filters, the grouping, the search and the columns that are hidden. */
+const STANDARD_VIEW = { ...ALL, grouped: true, search: '', hidden: [] as string[] };
 
 /** "6 paths of 4 signals", and how many have none. */
 function countOf(all: GridRow[]): string {
@@ -356,6 +359,10 @@ export function Software({ param, target }: ScreenProps) {
         <label className="row"><input type="checkbox" checked={filter.unbound} onChange={(e) => { setKept(undefined); setFilter({ ...filter, unbound: e.target.checked }); }} /> Unbound only</label>
         <label className="row"><input type="checkbox" checked={filter.open} onChange={(e) => { setKept(undefined); setFilter({ ...filter, open: e.target.checked }); }} /> Not assigned only</label>
         <label className="row"><input type="checkbox" checked={grouped} onChange={(e) => setGrouped(e.target.checked)} /> Group by signal</label>
+        <NamedViews
+          table="bindings" now={{ ...filter, grouped, search, hidden }} standard={STANDARD_VIEW}
+          apply={({ grouped: g, search: s, hidden: h, ...f }) => { setKept(undefined); setFilter(f); setGrouped(g); setSearch(s); setHidden(h); }}
+        />
         {narrow && <button type="button" className="btn" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>Properties</button>}
         {status && <span ref={statusAt} tabIndex={-1} role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
         <TargetBar columns={all} hidden={hidden} onHidden={setHidden} />

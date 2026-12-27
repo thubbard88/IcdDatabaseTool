@@ -1,6 +1,7 @@
 import { currentRoute } from '../../core/currentName';
 import { travel, type Route } from '../lib/router';
 import { missingParts } from '../../core/targets';
+import { useGoneLine } from '../lib/returnSpot';
 import { useProject } from '../model/store';
 import './review/review.css';
 
@@ -17,6 +18,12 @@ export function ReturnBar({ label, to, route }: { label: string; to: number; rou
       <button type="button" className="btn primary" onClick={() => travel(to)}>Back to {label}</button>
     </section>
   );
+}
+
+/** After Back or Forward: that the row or record is gone since. */
+export function GoneLine() {
+  const text = useGoneLine();
+  return <div role="status" className={text ? 'row callout gone-line' : 'sr-only'}>{text}</div>;
 }
 
 /** Where the row a repair was started from is no longer listed: why, and a way to it. Only the reader takes it. */

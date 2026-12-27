@@ -28,6 +28,7 @@ const EXCEPTIONS: [from: string, to: string, why: string][] = [
   ['extension/sidebarTree.ts', 'webview/lib/screens.ts', 'The screens and their groups, for the sidebar.'],
   ['webview/App.tsx', 'storage/messages.ts', 'What the page and its host say to each other: types only.'],
   ['webview/model/cutOff.ts', 'storage/messages.ts', 'What the page and its host say to each other: types only.'],
+  ['webview/model/handOver.ts', 'storage/messages.ts', 'What the page and its host say to each other: types only.'],
   ['webview/model/host.ts', 'storage/messages.ts', 'What the page and its host say to each other: types only.'],
   ['webview/model/store.tsx', 'storage/messages.ts', 'What the page and its host say to each other: types only.'],
 ];
