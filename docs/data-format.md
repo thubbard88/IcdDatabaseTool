@@ -464,7 +464,7 @@ A kind of bus the workbench has no rules for, defined by the project. A bus or p
 
 ### Approval record
 
-Who approved what. A note in a file that others can edit, not a signature. It counts only while nothing is uncommitted and `checksum` is that of the committed design. One record for each role and checksum.
+Who approved what. A note in a file that others can edit, not a signature. It counts only while nothing is uncommitted and `checksum` is that of the committed design. In a project with a [release policy](#release-policyjson) it also has to name that policy, so any change of the policy ends it. One record for each role and checksum.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -473,6 +473,7 @@ Who approved what. A note in a file that others can edit, not a signature. It co
 | `date` | text | yes | ISO 8601 date and time it was recorded |
 | `revision` | text | yes | `rev` of the latest commit at that time. That commit can get another label later, so go by `checksum` |
 | `checksum` | text | yes | SHA-256 of the committed design that was approved |
+| `policy` | text | no | SHA-256 of the effective release policy it was given under: the policy without its `number`, and with the approvals asked for. Absent in a project without a policy |
 
 ### Disposition
 
@@ -514,7 +515,7 @@ What blocks a release of this project. The file is absent in a project without a
 | `files` | list of text | yes | The kinds of file that a release has to give |
 | `recheck` | an object or `null` | yes | The checker that a governed release asks for: `version` and `sha256`. `null` for none |
 
-- **No version uses the policy for a release yet.** This one stores it, and keeps it when it saves.
+- **A release goes by the policy as it is saved.** A release and a change of the policy, or of the approvals asked for, cannot be stored in one save. A policy that cannot be read blocks a release and nothing else.
 - A policy with a key or a value that this version does not know, or in a higher `form`, does not stop the project from opening. It counts as a policy that cannot be read, never as none. A save keeps the file to the letter.
 - While there is a policy, `missingApprovals` in `project.json` follows it: `warn` for `report`, and `block` for `block`. A folder in which the two differ is read as the policy says, and the next save writes it.
 - When two people change the policy at the same time, one of the two is chosen as a whole. The workbench asks which. Do the same when Git stops in this file: rules of one and of the other make a policy that nobody chose. The workbench does not open a folder with a merge left unfinished in it.
@@ -1556,6 +1557,12 @@ One file for each release, written once and never changed. The name is made from
 | `approvals` | object | no | Who had approved the released design. Absent on releases from before this was kept |
 | `approvals.given` | list of [approval records](#approval-record) | yes | Approvals that counted, copied. Required inside `approvals` |
 | `approvals.missing` | list of text | yes | Roles asked for that had not approved. Required inside `approvals` |
+| `policy` | object | no | The [release policy](#release-policyjson) it was released by. Absent on a release without one, as are `evaluation` and `checked` |
+| `policy.number` | number | yes | The `number` of the policy at that time. Required inside `policy` |
+| `policy.checksum` | text | yes | SHA-256 of `policy.effective`. Required inside `policy` |
+| `policy.effective` | object | yes | What it was judged by: the fields of the policy without `number`, with `approvals`, the names asked for, and `selfApproval`, `null` in a project that is not governed. Required inside `policy` |
+| `evaluation` | object | no | What was found by that policy: `policy`, `candidate`, `base` (the release before), `result` and `reasons`, each with a `key` that stays the same when something is renamed |
+| `checked` | object or `null` | no | The second check of a governed release: `name` of the account, `date`, `version` and `sha256` of the checker, and `event`, its number in the audit history. `null` where none was asked for |
 | `snapshot` | object | no | The released design, by collection. With `format` 4 it holds `definitions`, `interfaces`, `devices`, `messages`, `subscriptions`, `realizations` and `unplaced`, each a list of the records alone, and the lists of the other files. An older one is a [design](#design). Without it, nothing can be exported |
 
 ## `committed/`

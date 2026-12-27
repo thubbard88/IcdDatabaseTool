@@ -664,23 +664,23 @@ export interface Baseline {
   policy?: { number: number; /** Of `effective`. */ checksum: string; effective: EffectivePolicy };
   /** What was found by that policy, as the workbench that released it reported it, or as the checker did where `checked` is there. */
   evaluation?: Evaluation;
-  /** The second check by an account of its own (issue 405). Only on a release of a governed project. */
-  checked?: Checked;
+  /** The second check by an account of its own (issue 405). Only on a release of a governed project, and `null` on one that asked for none. */
+  checked?: Checked | null;
   /** Absent on baselines recorded before snapshots were kept; those cannot be exported. */
   snapshot?: Design | InstanceDesign;
 }
 
-/** The evidence that a governed release rests on: section 4 of docs/design/release-policy.md. */
+/** The evidence that a governed release rests on, as the server writes it: section 4 of docs/design/release-policy.md. */
 export interface Checked {
   /** The account that checked it. */
-  by: string;
+  name: string;
   /** When, in UTC. */
   date: string;
   /** The checker, as it said of itself: its version and the checksum of its file. */
   version: string;
   sha256: string;
-  /** The number of the evidence on the server. */
-  evidence: number;
+  /** The number of the event that holds the evidence. */
+  event: number;
 }
 
 /** A warning someone decided to live with. Applies only while the evidence is what they saw. */

@@ -211,7 +211,7 @@ export const VALIDATION = validation.shape;
 const releaseOf = (snapshot: Check) => obj({ label: key, state: oneOf('Released', 'Superseded') }, {
   format: num, date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation, approvals: obj({ given: list(approval), missing: list(str) }), snapshot,
   // What a policy or an evaluation holds is asked by whoever reads it, so that an odd one does not keep the project closed.
-  policy: obj({ number: num, checksum: str, effective: any }), evaluation: obj({ result: oneOf('passes', 'blocked'), reasons: list(any) }), checked: obj({ by: str, date: str, version: str, sha256: str, evidence: num }),
+  policy: obj({ number: num, checksum: str, effective: any }), evaluation: obj({ result: oneOf('passes', 'blocked'), reasons: list(any) }), checked: either({ has: 'name' }, obj({ name: str, date: str, version: str, sha256: str, event: num }), any),
 });
 /** A release keeps the form it was made in. */
 const [inInstances, before] = [releaseOf(check('any', (v, path, out) => instanceDesign(v, path, out))), releaseOf(design)];

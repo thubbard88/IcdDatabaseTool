@@ -1,6 +1,6 @@
 # One release policy, and a second check before a governed release
 
-Issues #403 and #405. **A design. A user of the program has none of it yet:** the record of a policy and the evaluator (packages 1 and 2 of section 5) are in `src/core`, with tests, and a folder and an ordinary project in a database can hold a policy (package 3). No screen, command, release or server uses it. The independent check is not built. So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
+Issues #403 and #405. **A design, built in part.** The record of a policy, the evaluator, the stored form and the release of an ordinary project (packages 1, 2, 3 and 5 of section 5) are in the program, with tests. No screen offers a policy yet. The independent check is not built. So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
 
 **In short.** A project can have one *release policy*: a small record that says what blocks a release. One function in the core judges a candidate by it. The screen, the command line tool, the save and the checker of #405 all call that function. A project without a policy does exactly what it does today. In a governed project the policy belongs to the rules on the server. It can also ask that an account of its own, which can do nothing else, has checked the committed design before anybody releases it.
 
@@ -131,7 +131,7 @@ interface Subject {
 judgeContent(s: Subject): Reason[]                      // the same on every computer
 judgeStanding(s: Standing, policy): Reason[]           // approvals, uncommitted changes, label, evidence, an altered checksum
 evaluation(subject, reasons, revision, { number, effective }): Evaluation
-evaluateRelease(project, saved, { number, effective } | undefined): Evaluation   // all of it for a project in memory
+evaluateRelease(project, saved, ruling?): Evaluation   // all of it for a project in memory. Without `ruling`, by the policy of the project
 ```
 
 **`judgeContent` sees only the subject.** It makes a project from the design, as `baselineVersion` in `cli/project.ts` does (that part moves to the core as `candidateProject`), and runs `runChecks`, `healthOf` and `releaseFiles` on it. No signal bindings, no history. So the workbench, the tool and the checker get the same reasons to the letter. A warning that rests only on data outside the ICD, or on the history, stays on the Checks screen. The evaluation cannot name it, as it does not see it.
@@ -176,6 +176,10 @@ interface Evaluation {
 | Save in the host | `prepareSave` judges a new release again, by the policy that is stored. A save that brings a new policy and a release is refused |
 | Command line | `icd-workbench release check <folder> [--policy <file or preset>] [--json]`. Exit code 20 when a `failing` reason blocks, 21 when only `unassessed` ones do, 30 for a policy that cannot be read, 0 otherwise. `validate` and `--fail-on` stay |
 | Governed release | The checker of section 4, or the workbench of who releases |
+
+**What is not saved does not count.** While the policy on screen, or the list of approvals asked for, is not the stored one, `policy:unsaved` blocks. So nobody eases a rule and releases in one step.
+
+**What the save looks at again.** The host judges the content that a new release holds, the approvals, the label and the checksums, and compares its reasons with those in the release. It does not judge a project that was never stored, as a copy brings releases that went by earlier policies.
 
 **A release holds** `policy` (number, checksum and the effective policy in full), `evaluation`, and `checked` (section 4). The manifest gets `# Policy` and `# Checked by`. An older program ignores such rows, so its version stays 2. `release verify` works out the checksum again and says what a release has not.
 

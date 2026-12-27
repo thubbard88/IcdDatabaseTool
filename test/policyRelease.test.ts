@@ -190,10 +190,13 @@ describe('a release by a policy', () => {
     } finally { rmSync(folder, { recursive: true, force: true }); }
   });
   it('says who checked it', () => {
-    const checked = { by: 'checker', date: NOW, version: '0.0.40', sha256: 'a'.repeat(64), evidence: 7 };
+    const checked = { name: 'checker', date: NOW, version: '0.0.40', sha256: 'a'.repeat(64), event: 7 };
     expect(checkedText({ ...b, checked })).toBe(`Checked again by the account checker with checker 0.0.40, ${NOW}`);
     expect(policyRows({ ...b, checked })[1]).toEqual(['# Checked by', `checker, checker 0.0.40, ${NOW}`]);
     expect(checkedText({ ...b, policy: { ...b.policy!, effective: { ...b.policy!.effective, selfApproval: false } } })).toBe('Checks as reported by the releasing account. Not checked again');
+    // As the server writes a release of a governed project that asked for no second check.
+    expect(named(fromFiles(toFiles(withRelease({ checked: null })))).baselines[0].checked).toBeNull();
+    expect(checkedText({ ...b, checked: null })).toBe('Checks as reported by the workbench that released it');
     expect(checkedText(earlier[0], true)).toBe('Checks as reported by the releasing account. Not checked again');
     expect(policyRows(earlier[0])).toEqual([]);
   });
