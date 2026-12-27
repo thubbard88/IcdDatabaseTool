@@ -75,7 +75,7 @@ export interface Difference {
 export const differenceKey = (held: string, field: Field): string => `${held} ${field}`;
 
 export interface Option { value: string; label: string }
-export interface Question { text: string; options: Option[] }
+export interface Question { text: string; options: Option[]; /** The option that says that it is a rename, where that is the question. */ rename?: string }
 
 export type RowState = 'open' | 'new' | 'changed' | 'kept' | 'same' | 'repeat' | 'out';
 export interface RowResult {
@@ -207,7 +207,7 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
     const there = (places.get(address) ?? []).filter((h) => placed(h, address, cells));
     const mine = there.filter((h) => h.source === undefined || h.source === bitsOf(cells.sdi ?? ''));
     const here = mine.length ? mine : there;
-    if (here.length) return { ...at, question: { text: `${here[0].signal.name} is at the same ${noun} and bits. Is it renamed?`, options: [...here.map((h) => ({ value: h.key, label: `Yes, ${h.called} is now ${row.name}` })), { value: NEW, label: 'No, it is a new signal' }, out] } };
+    if (here.length) return { ...at, question: { text: `${here[0].signal.name} is at the same ${noun} and bits. Is it renamed?`, options: [...here.map((h) => ({ value: h.key, label: `Yes, ${h.called} is now ${row.name}` })), { value: NEW, label: 'No, it is a new signal' }, out], ...(here.length === 1 ? { rename: here[0].key } : {}) } };
     return at;
   });
 

@@ -90,13 +90,13 @@ export function columnGoes({ heading, kind }: Pick<LabelSheet['columns'][number]
   return { to: to[kind] ?? 'Read' };
 }
 
-export interface PortChoice { key: string; label: string; type: DeviceType; port: PortType; target: Target; /** Its newest revision is released, so nothing is added to it. */ released: boolean }
+export interface PortChoice { key: string; label: string; type: DeviceType; port: PortType; target: Target; /** Its newest revision is released, so nothing is added to it. */ released: boolean; /** It sends something through the port already, with which a sheet can be compared. */ compares: boolean }
 /** The ports of the descriptions that can send words. */
 export function sendingPorts(d: InstanceDesign): PortChoice[] {
   return descriptionsOf(d).flatMap((x) => {
     const r = x.owner && newest(x.owner);
     return (x.type?.ports ?? []).filter((port) => takesWords(port)).map((port) => ({
-      key: `${x.key} ${port.id}`, label: `${titleOf(x)}, ${port.id}`, type: x.type!, port, target: { ...targetOf(x, r?.id), tab: 'sends' }, released: r?.state === 'released',
+      key: `${x.key} ${port.id}`, label: `${titleOf(x)}, ${port.id}`, type: x.type!, port, target: { ...targetOf(x, r?.id), tab: 'sends' }, released: r?.state === 'released', compares: !!r?.outputs.some((o) => o.ports.includes(port.id)),
     }));
   });
 }
