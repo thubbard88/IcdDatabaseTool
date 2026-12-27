@@ -90,10 +90,10 @@ export class Desk {
   }
 
   /** Asks storage what may be done. Rejects when it cannot be reached. */
-  async askAccess(s: Session): Promise<Access> {
+  async askAccess(s: Session, how?: 'save'): Promise<Access> {
     let access: Access = { edit: true };
     try {
-      access = (await s.repository?.access?.()) ?? access;
+      access = (await s.repository?.access?.(how)) ?? access;
     } catch (e) {
       if (e instanceof UnreachableError) throw e;
       access = { ...unknownAccess(e), governed: s.rights.governed };

@@ -30,7 +30,7 @@ export function inMemory(repository: ProjectRepository<StoredProject>, open: (s:
     ...(repository.ask && { ask: (question) => repository.ask!(question) }),
     ...(repository.conversion && { conversion: (project) => repository.conversion!(project && close(project)) }),
     ...(repository.others && { others: () => repository.others!() }),
-    ...(repository.access && { access: () => repository.access!() }),
+    ...(repository.access && { access: (how?: 'save') => repository.access!(how) }),
     ...(repository.watch && { watch: (onChange, onError, onFine, onAccess) => repository.watch!((s) => { try { onChange(shown(s)); } catch (e) { onError(e as Error); } }, onError, onFine, onAccess) }),
   };
 }

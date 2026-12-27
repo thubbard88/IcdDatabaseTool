@@ -230,7 +230,7 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 | 3 | **No second Save.** `together`, `change` with `byWhole` for all storage, `saved` with `onTop`, the notices. **Built** | `core/together.ts`, `core/commits.ts` (kinds of notes), `repository.ts`, `storing.ts`, `heldEdits.ts`, `workingCopy.ts` | One test for each row of the table, both ways. The short way against `mergeProjects`. Two pages with one folder | Opus |
 | 4 | **The folder writes only what changed. Built** | `jsonRepository.ts`, `jsonFiles.ts`, `manyFiles.ts` | The contract for `change`. A change by hand, by Git and by a whole save at each step. A break after each file | Opus |
 | 5 | **PostgreSQL writes only what changed** | `postgresRepository.ts`, `postgresGoverned.ts` | The contract. Two and four connections on the real server. SQL by hand between the steps. All governed tests as they are. **Built** | Opus |
-| 6 | **Checks before a save look at what was touched** | `prepareSave.ts`, `storing.ts`, `storable.ts`, `checkWritable` in `jsonRepository.ts` | Against the check of everything, on random edits | Sonnet |
+| 6 | **Checks before a save look at what was touched** | `prepareSave.ts`, `storing.ts`, `storable.ts`, `checkWritable` in `jsonRepository.ts`. **Built** | Against the check of everything, on random edits | Sonnet |
 | 7 | **From host to page by change sets**: `project` and `conflict`. **Built** | `desk.ts`, `openProject.ts`, `source.ts`, `store.tsx` | The page has the base, has it no more, has another one | Sonnet |
 
 **Order.** 1 at any time, best first. 2, then 3, as both change `saving.ts` and `store.tsx`. After 3, side by side: 4, 5 and 7. 6 after 4, as both change `jsonRepository.ts`. 4 waits for speed/open. After 3 the owner's decision is in the program, although it is not fast yet. Each of 4, 5 and 6 lowers its limits in the benchmark.
@@ -298,6 +298,15 @@ Measured on the embedded engine, large project, storage alone: one edit 0.22 s i
 - **What a server of a governed project made (`governed`) still goes whole.**
 
 Measured with 10,000 signals on one computer: the message for what somebody else stored went from 19 MB to 450 bytes, the time until the page shows it from 2.2 to 1.7 s (the rest is reading the folder), what the page needs of that from 0.35 to 0.11 s. The memory of the host did not change.
+
+### What was built otherwise in package 6
+
+- **Rights.** Before a save, a folder project is asked only about its own folder (`access('save')`). The save then asks about the folders that the files to be written are in, and those above them, before it writes anything, with the same words. So a folder that takes no new file and that the save does not write in no longer refuses it. The watch still asks about all, and shows the project as read only. A project that is read only is asked about all folders before each save, so that it does not count as writable again too soon.
+- **Shape and numbers.** A record, and a list, that was found good is not looked at again (`isSound` in `storable.ts`), at a save and at a read. This rests on records never being changed in place, as their checksums do. What is new is looked at: what is read at opening or after a change by hand, by Git or by an older version, and what an edit made. A new version of the program is a new process, which knows of none. Where anything is not good, everything is looked at again to say what and where.
+- **References** are still looked for in the whole design. Only what that made for each record on the way is gone, which was the most garbage of a save.
+- **Left alone:** the check whether a folder is settled, once after opening; IDs and sums, which were not made smaller.
+
+Measured on one computer with other work on it, large project: one save page to page from 0.50 to 0.26 s. Four writers on a folder, 95 % within 3.1 to 5.4 s before and 2.6 to 3.0 s after (budget 3 s). In the embedded PostgreSQL one save from 0.29 to 0.17 s, on top of another one from 0.46 to 0.31 s, and the lock is held for 0.15 s in place of 0.24 s. Four writers on a real server are not measured; CI does that. The memory of one host did not change, 1.1 to 1.2 GB: what fills it is the reading of a whole project from one form into another at each save, and the hash of all texts.
 
 ### Proving that no edit is lost
 

@@ -5,7 +5,7 @@ import { TwoFormsError } from '../core/stored/names';
 import { inOrder } from '../core/stored/order';
 import { converted } from '../core/stored/records';
 import { ConflictError, type Access, type ChangeOptions, type ProjectRepository, type Stored, type Work } from './repository';
-import { refusal, storeProblems } from '../core/stored/storable';
+import { isSound, refusal, storeProblems } from '../core/stored/storable';
 import type { StoredProject } from '../core/stored/storedProject';
 import { describe, INSTANCE_KEYS, instanceShapeProblems, shapeProblems } from '../core/stored/validate';
 
@@ -65,7 +65,8 @@ function projectOf(raw: unknown, where: (key: string, path: string) => string): 
   const shapes = isShared(values) ? instanceShapeProblems : shapeProblems;
   const missing = keysOf(values).filter((k) => values[k] === undefined && !isOptional(k));
   if (missing.length) throw new ProjectFileError(`The stored project has no ${missing.map((k) => `"${k}"`).join(', ')}.`);
-  const problems = present.flatMap((k) => shapes(k, values[k]).map((x) => `${where(k, x.path)}: expected ${x.expected}, found ${x.actual}.`));
+  // Only the records that were not looked at before. Where one of them is not good, all are, to say what and where.
+  const problems = present.every((k) => isSound(k, values[k], shapes)) ? [] : present.flatMap((k) => shapes(k, values[k]).map((x) => `${where(k, x.path)}: expected ${x.expected}, found ${x.actual}.`));
   if (problems.length) {
     const more = problems.length - MAX_SHOWN;
     throw new ProjectFileError(problems.slice(0, MAX_SHOWN).join(' ') + (more > 0 ? ` And ${more} more.` : ''));
@@ -122,7 +123,7 @@ export function checked(repository: ProjectRepository<StoredProject>): ProjectRe
     ...(repository.ask && { ask: (question: Question) => repository.ask!(question) }),
     ...(repository.conversion && { conversion: (project?: StoredProject) => repository.conversion!(project) }),
     ...(repository.others && { others: () => repository.others!() }),
-    ...(repository.access && { access: () => repository.access!() }),
+    ...(repository.access && { access: (how?: 'save') => repository.access!(how) }),
     ...(repository.watch && {
       watch: (onChange: (stored: Stored<StoredProject>) => void, onError: (error: Error) => void, onFine?: (read: boolean) => void, onAccess?: (access: Access) => void) => repository.watch!((stored) => {
         let good: Stored<StoredProject>;

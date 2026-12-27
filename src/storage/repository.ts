@@ -48,6 +48,9 @@ export class UnreachableError extends Error {}
 export const unsure = <E extends Error>(e: E, why: string): E => Object.assign(e, { unsure: why });
 export const whyUnsure = (e: unknown): string | undefined => (e as { unsure?: string }).unsure;
 
+/** A save would have to write where the account may not, which `access('save')` does not ask about. Nothing was written. */
+export class NoRightError extends Error {}
+
 /** Something would have to be written, and storage was opened to read only. Nothing was written. */
 export class ReadOnlyError extends Error {}
 
@@ -103,9 +106,10 @@ export interface ProjectRepository<P = Project> {
   conversion?(project?: P): Promise<string | undefined>;
   /**
    * What may be done now. Rejects with UnreachableError when there is no way to ask. Absent where everything that can be
-   * read can be edited.
+   * read can be edited. 'save': only what costs little, before a save. That save throws, with the `why` that the whole question
+   * would give, where it would have to write and may not, and writes nothing.
    */
-  access?(): Promise<Access>;
+  access?(how?: 'save'): Promise<Access>;
   /**
    * Has the server of a governed project carry out one act, at once. `base` is the revision that was on screen: with
    * another one stored, an approval, a release or a withdrawal rejects with ConflictError. Gives what is stored now, or
