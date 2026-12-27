@@ -11,6 +11,9 @@ import { list } from './routing';
  * the two. So the one that is not stored yet gets another ID, everywhere it is written, also in commits that are not
  * stored yet, and both stay. What is in a release keeps its ID for good, because the checksum covers it: there the merge
  * asks which one holds. Projects are in stored form here.
+ *
+ * What was added can be stored already, under the other ID that it got then: the save went through, and its answer never
+ * came. So one that is there by the same name is taken for that very one, and what differs since is asked about.
  */
 
 type Kind = 'signals' | 'definitions' | 'deviceTypes' | 'interfaces' | 'messages' | 'realizations';
@@ -63,13 +66,16 @@ export function withFreeSignalIds(base: StoredProject, local: StoredProject, dis
     // Quick to rule out, as nearly every merge can be: nothing new on one of the two sides.
     if ([project, project.committed].every((d) => (d[kind] ?? []).every((x) => old.has(x.id))) || (disk[kind] ?? []).every((x) => old.has(x.id))) continue;
     const [ours, theirs] = [identities(project, kind), identities(disk, kind)];
+    const met = new Set<string>();
     for (const [id, what] of ours) {
       if (old.has(id) || !id.startsWith(PREFIX[kind]) || !theirs.has(id) || theirs.get(id) === what) continue;
       settled ??= JSON.stringify([local.baselines, [local, local.committed].flatMap((d) => [...d.definitions, ...d.interfaces]).filter((x) => x.revisions.some((r) => r.state === 'released'))]);
       if (new RegExp(`(?<![\\w-])${escaped(id)}(?!\\w)`).test(settled)) continue;
+      const already = [...theirs].find(([x, called]) => called === what && !old.has(x) && !ours.has(x) && !met.has(x))?.[0];
+      if (already) met.add(already);
       // Parts are written behind the number, so each ID counts by its number alone.
       all ??= new Set([base, local, disk].flatMap((p) => [...JSON.stringify(p).matchAll(/(?<![\w-])ICD-(?:SIG|DEF|LRU|IFC|MSG|PHY)-\w+/g)].map((m) => m[0])));
-      const next = from.source(PREFIX[kind], all)();
+      const next = already ?? from.source(PREFIX[kind], all)();
       all.add(next);
       let text = JSON.stringify(project).replace(new RegExp(`(?<!name:|[\\w-])${escaped(id)}(?!\\w)`, 'g'), next);
       // A receiver is numbered by its message and its LRU.
@@ -77,7 +83,7 @@ export function withFreeSignalIds(base: StoredProject, local: StoredProject, dis
       // A release does not name it, and is left as the same record.
       project = { ...withNamesOf(JSON.parse(text) as StoredProject, project), baselines: local.baselines };
       const word = WORD[kind];
-      if (word) notes.push(`Your new ${word} ${called(project, kind, next)} now has the ID ${next}, because someone else stored another ${word} with ${id}. All that uses it follows.`);
+      if (word && !already) notes.push(`Your new ${word} ${called(project, kind, next)} now has the ID ${next}, because someone else stored another ${word} with ${id}. All that uses it follows.`);
     }
   }
   return { project, notes };

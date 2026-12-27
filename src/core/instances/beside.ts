@@ -54,9 +54,11 @@ export function beside(base: Shared, local: Shared & { committed: Shared }, disk
           notes.push({ kind: 'removal undone', text: `${called(r)} was released${by} meanwhile, so it stays, though you removed it.` });
         }
         const changed = [mine, early].flatMap((x) => x?.revisions.filter((y) => y.id === r.id && !known.has(content(y))) ?? []);
-        const fresh = changed.length ? { id: newId('revision', theirs.id), label: label(r.label) } : undefined;
+        // They can be stored already, when the answer to that save never came.
+        const there = changed.length ? theirs.revisions.find((x) => x.basedOn === r.id && x.state !== 'released' && !before!.revisions.some((y) => y.id === x.id) && content(x) === content(changed[0])) : undefined;
+        const fresh = there ? { id: there.id, label: there.label } : changed.length ? { id: newId('revision', theirs.id), label: label(r.label) } : undefined;
         const own = mine?.revisions.find((x) => x.id === r.id);
-        if (fresh) notes.push({ kind: own?.state === 'released' ? 'released twice' : 'edits moved', text: `${called(r)} was released${by} meanwhile, so it stays as it was released. Your edits of it are in ${changed[0].name} ${fresh.label}, which no LRU uses yet.` });
+        if (fresh && !there) notes.push({ kind: own?.state === 'released' ? 'released twice' : 'edits moved', text: `${called(r)} was released${by} meanwhile, so it stays as it was released. Your edits of it are in ${changed[0].name} ${fresh.label}, which no LRU uses yet.` });
         if (!fresh && own?.state === 'released' && content(own) !== content(r)) notes.push({ kind: 'released twice', text: `You and someone else both released ${called(r)}. The other one${by} was stored first and is not the same, so that one stays. Look at whether it is what you want.` });
         turns.push({ kind, owner: theirs.id, work: (x, was) => {
           const at = x.revisions.findIndex((y) => y.id === r.id);
@@ -75,8 +77,10 @@ export function beside(base: Shared, local: Shared & { committed: Shared }, disk
       const isNew = (x: AnyRevision) => !before.revisions.some((y) => y.id === x.id);
       for (const r of [...(mine?.revisions ?? []), ...(early?.revisions.filter((x) => !mine?.revisions.some((y) => y.id === x.id)) ?? [])].filter(isNew)) {
         if (!theirs.revisions.some((x) => x.id !== r.id && isNew(x) && x.label === r.label)) continue;
-        const to = label(r.label);
-        notes.push({ kind: 'new label', text: `Your ${called(r)} is ${to} now, because someone else stored a ${r.label} first.` });
+        // It is stored already, and got its label then.
+        const there = theirs.revisions.find((x) => x.id === r.id && x.label !== r.label && content(x) === content(r));
+        const to = there?.label ?? label(r.label);
+        if (!there) notes.push({ kind: 'new label', text: `Your ${called(r)} is ${to} now, because someone else stored a ${r.label} first.` });
         turns.push({ kind, owner: theirs.id, work: (x) => ({ ...x, revisions: x.revisions.map((y) => {
           if (y.id !== r.id || y.label !== r.label) return y;
           const next = { ...y, label: to };
