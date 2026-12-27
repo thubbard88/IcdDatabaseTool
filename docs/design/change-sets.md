@@ -1,6 +1,6 @@
 # A save hands over what changed
 
-Issue #388. A design, not built yet. Today a save hands over the whole project, and is refused when anything else was stored since. In a large project one save takes 1.7 s, and four people who save at once wait up to 8 s, although they edit different things.
+Issue #388. A design. Package 2 is built, see [Building it](#building-it); the rest is not. Before, a save handed over the whole project, and was refused when anything else had been stored since. In a large project one save took 1.7 s, and four people who saved at once waited up to 8 s, although they edited different things.
 
 Decided by the owner: two people who edit different things both get their save through, without a second Save. The same thing asks, as today. The budgets are in [Budgets](#budgets).
 
@@ -17,14 +17,14 @@ interface ChangeSet {
   v: 1;
   base: string;                       // revision that it starts from
   records: RecordChange[];
-  order?: Record<string, Delta>;      // lists whose order or members differ: the delta of the list of IDs
-  whole: number;                      // checksum of the project after it
+  order?: Record<string, Delta>;      // lists whose order or members differ: the delta of the list of IDs. 'signals' or 'committed/signals'
+  whole: number;                      // checksum of the project after it, without the marks
 }
 type RecordChange =
   | { at: At; was: number; d: Delta }  // changed: checksum of the record before, and what differs in it
   | { at: At; v: unknown }             // new
   | { at: At; was: number; gone: true };
-type At = [collection: string, id: string] | ['committed', collection: string, id: string] | [key: string];
+type At = [collection: string, id: string] | ['committed', collection: string, id: string] | [key: string] | ['committed', key: string];
 ```
 
 | Question | Answer |
@@ -33,11 +33,12 @@ type At = [collection: string, id: string] | ['committed', collection: string, i
 | How deep? | Down to the field, with the `Delta` of `core/delta.ts`. It gives the second version back exactly, also the order in lists inside a record. The set says *what the edit is*. What two edits mean together is only decided by the merge, on whole projects |
 | Order of records | `order` has pieces of the list before, and new IDs between them. It is left out when no record was added, removed or moved |
 | What it relies on | It is not written in the set. It follows from it: `needs(set, project)` gives the IDs that the new values refer to, and the names and IDs that they take. A sender can forget such a list. The receiver cannot |
-| Marks of who changed what | Not in the set. The host makes them (`prepareSave`), as today. A page cannot say who it is |
+| A list with a record without an ID, or two with one ID | One value, with its `Delta` |
+| Marks of who changed what | Not in the set, nor in `whole`. The host makes them (`prepareSave`), as today. A page cannot say who it is |
 | Unknown fields in storage | The page never gets them, so the set does not have them. Storage puts the change on the *stored* record, so they stay, and the order of keys too (`ontoStored`) |
 | Another version of the set | Host and page come from one package, so `v` differs only after an update with an open page. Then `whole` is asked for, see below. A set is never written to disk or to a database |
 
-**Checksums.** `was` and `whole` find a mistake in our own program. They keep nobody out. A sum of 53 bits over the canonical text of a record is enough. Each record object keeps its sum in a `WeakMap`, and `whole` is the sum over the sums, in list order. After an edit that takes 12 ms in the large project. With SHA-256 it takes 35 ms.
+**Checksums.** `was` and `whole` find a mistake in our own program. They keep nobody out. A sum of 53 bits over the canonical text of a record is enough. Each record object keeps its sum in a `WeakMap`, and so does each list: `whole` is the sum over the sums of the lists, each in its order, so a list that nobody touched is not gone through. The order of keys does not count, as a set does not keep it. After an edit that takes 12 ms in the large project. With SHA-256 it takes 35 ms.
 
 *Choice:* operations ("rename this LRU") were the other way. They are smaller to read, but every editor would need one, and each would need its own rule for merging. There are many editors and one merge.
 
@@ -168,9 +169,10 @@ It is no second rule, as it must give what `mergeProjects` gives. In a trial wit
 | `wanted` (new, both ways) | | "I cannot use your set for `version`. Send the whole project" |
 
 - A set is always against `base`, **never against the draft before**. A lost or late message then does no harm.
-- The receiver checks `v`, that it has `base`, each `was`, and `whole`. If one does not fit, it uses nothing of the set and sends `wanted`. For a `save` nothing is stored. The page answers with the whole project of the same `version`, by itself. The user sees nothing of it, and it goes to the log.
-- The whole project is also sent for the first save, for an import, and when the set would have more than a quarter of the records.
-- The host keeps the project of `base` and the last eight versions, as today. They share their records, so eight versions need little more than one.
+- It travels as text (`toText`), and not as an object. An edit can hold a number that JSON does not know, and only a save refuses that. As an object it would arrive as nothing, the sum would be another one, and each edit after it would go whole.
+- The receiver checks `v`, that it has `base`, each `was`, and `whole`. If one does not fit, it uses nothing of the set and sends `wanted`, with `of`: a draft or a save, as both can have the same `version`. For a `save` nothing is stored. The page answers with the whole project of the same `version`, by itself. Until `base` is another one it sends only whole projects then, so that a fault costs one more message and not one for each edit. The user sees nothing of it, and it goes to the log. What it means for each case of a session is in [session.md](session.md).
+- The whole project is also sent for the first save, for an import, and when the set would have more than a quarter of the records and more than a hundred: in a small project a quarter is soon reached, and the set is small all the same.
+- The host keeps the project of `base` and the last eight versions, as today. They share their records, so eight versions need little more than one. What is read again gets the objects of before too, wherever it says the same (`storage/sameObjects.ts`).
 
 **Edits made while a save is under way.** The page takes `saved` in two steps that both exist. First `confirmed`: what was sent is stored. Then, with `more`, `arrived`: somebody else stored something. So the edits made meanwhile are merged by the same code as today. Until then, new drafts still rest on the version that was sent. The host keeps that version under a key of its own, so that they can be put back after a crash.
 
@@ -218,7 +220,7 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 | | Package | Files | Tests to write first | Agent |
 |---|---|---|---|---|
 | 1 | **Measure what people wait for.** See below | `scripts/benchmark.ts`, `benchmark.limits.json`, `ci.yml` | That a lost edit and a second Save make the benchmark fail | Sonnet |
-| 2 | **Page and host send change sets.** The host makes the whole project and saves as today | `core/changeSet.ts`, `storage/messages.ts`, `tellHost.ts`, `store.tsx`, `session.ts`, `saving.ts` | Random projects: set and base give the project back exactly, order too. Each wrong set is noticed. `wanted` for draft and save | Opus |
+| 2 | **Page and host send change sets.** The host makes the whole project and saves as today. **Built** | `core/changeSet.ts`, `core/contentSum.ts`, `handOver.ts`, `storage/messages.ts`, `tellHost.ts`, `store.tsx`, `session.ts`, `saving.ts` | Random projects: set and base give the project back exactly, order too. Each wrong set is noticed. `wanted` for draft and save | Opus |
 | 3 | **No second Save.** `together`, `change` with `byWhole` for all storage, `saved` with `more`, the notices | `core/together.ts`, `core/commits.ts` (kinds of notes), `repository.ts`, `storing.ts`, `heldEdits.ts`, `workingCopy.ts` | One test for each row of the table, both ways. The short way against `mergeProjects`. Two pages with one folder | Opus |
 | 4 | **The folder writes only what changed** | `jsonRepository.ts`, `jsonFiles.ts`, `manyFiles.ts` | The contract for `change`. A change by hand, by Git and by a whole save at each step. A break after each file | Opus |
 | 5 | **PostgreSQL writes only what changed** | `postgresRepository.ts`, `postgresGoverned.ts` | The contract. Two and four connections on the real server. SQL by hand between the steps. All governed tests as they are | Opus |

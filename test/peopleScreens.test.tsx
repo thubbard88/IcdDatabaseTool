@@ -8,6 +8,7 @@ import { markChanges } from '../src/core/people';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { stored } from '../src/core/stored/names';
+import { wholeOf } from './handedOver';
 
 const NOW = '2026-05-06T07:08:09.000Z';
 const posted: ToHost[] = [];
@@ -106,7 +107,7 @@ describe('who last saved a pending change', () => {
     act(() => now.save());
     act(() => now.update((x) => edited(x, 'two')));
     act(() => now.update((x) => ({ ...x, nextRelease: '9' })));
-    const { lastChanged } = markChanges(p, saves()[0].project, 'Ann', NOW);
+    const { lastChanged } = markChanges(p, wholeOf(saves()[0], p), 'Ann', NOW);
     post({ type: 'saved', session: 1, version: saves()[0].version, revision: 'r2', lastChanged });
     expect(now.project.signals[0].description).toBe('two');
     expect([now.dirty, now.edits]).toEqual([true, 2]);
@@ -161,7 +162,7 @@ describe('blocking a release while an approval is missing', () => {
     click('Record approval');
     act(() => now.save());
     const sent = saves()[0];
-    post({ type: 'saved', session: 1, version: sent.version, revision: 'r2', lastChanged: markChanges(p, sent.project, 'Bob', NOW).lastChanged });
+    post({ type: 'saved', session: 1, version: sent.version, revision: 'r2', lastChanged: markChanges(p, wholeOf(sent, p), 'Bob', NOW).lastChanged });
     expect(screen.getByText(/R\. Viewer \(recorded by Bob\)/)).toBeTruthy();
   });
 });

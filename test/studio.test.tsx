@@ -10,6 +10,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { fixture, REF, withSignal } from './timingFixture';
+import { wholeOf } from './handedOver';
 
 /* The workflow of issue #20 through the whole app: finding, comparison, frame, one edit, and back to the list. */
 
@@ -101,7 +102,7 @@ describe('from a late signal to one edit and back', () => {
     expect(sent.some((m) => m.type === 'save')).toBe(false);
     press('Save');
     const saved = sent.find((m) => m.type === 'save') as Extract<ToHost, { type: 'save' }>;
-    expect(saved.project.realizations[0].frames[0].rateHz).toBe(100);
+    expect((wholeOf(saved, fixture()) as Project).realizations[0].frames[0].rateHz).toBe(100);
   });
 });
 

@@ -18,6 +18,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { largeProject, manyDevices } from './largeProject';
+import { wholeOf } from './handedOver';
 
 /* Issue #122: what an edit sets off is quick in a large project, and what leaves the screen never comes from older results. */
 
@@ -144,7 +145,7 @@ describe('while results are being worked out', () => {
     const load: ToWebview = { type: 'project', project: stored(ready()), folder: '/data', session: 1, revision: 'a', reason: 'load' };
     act(() => { window.dispatchEvent(new MessageEvent('message', { data: load })); });
     breakIt();
-    const holds = (m: ToHost | undefined) => !!m && 'project' in m && !!m.project?.signals.some((s) => s.id === bad);
+    const holds = (m: ToHost | undefined) => !!m && (m.type === 'draft' || m.type === 'save') && wholeOf(m, stored(ready())).signals.some((s) => s.id === bad);
     expect(holds(posted.filter((m) => m.type === 'draft').at(-1))).toBe(true);
     act(() => store.save());
     expect(holds(posted.find((m) => m.type === 'save'))).toBe(true);
