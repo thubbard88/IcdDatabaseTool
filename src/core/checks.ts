@@ -14,7 +14,7 @@ import type { Deliveries } from './deliveries';
 import { delayRule, valueOf, withBusTypes } from './protocols';
 import { list } from './routing';
 
-export { checkedHistory, historyWaits, stepHistory } from './checks/history';
+export { checkedHistory, historySum, historyWaits, stepHistory } from './checks/history';
 export type { CheckReport, Finding, FindingTarget, Unassessed } from './checks/types';
 
 /** The checks of a whole project: the page, the command line tool and the release all ask here. docs/design/checks.md */

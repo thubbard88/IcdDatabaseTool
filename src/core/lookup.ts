@@ -24,6 +24,8 @@ const buses = once((items: Bus[]) => by(items, (b) => b.name));
 const devices = once((items: Device[]) => by(items, (d) => d.id));
 const places = once((items: Device[]) => by(items.map((d, place) => ({ id: d.id, place })), (d) => d.id));
 const realizations = once((items: Realization[]) => by(items, (r) => r.messageId));
+const realized = once((items: Realization[]) => by(items, (r) => r.id));
+const sentOnBus = once((items: Realization[]) => by(items.filter((r) => !r.example), (r) => r.bus));
 
 const holding = once((items: Message[]) => {
   const out = new Map<string, Message[]>();
@@ -68,6 +70,10 @@ export const busOf = (p: Project, ref: string) => p.buses.find((b) => b.id === r
 /** Realizations that count: examples are left out of routing, loading and timing. */
 export const realizationsOf = (p: Project, messageId: string, withExamples = false): Realization[] =>
   (realizations(p.realizations).get(messageId) ?? []).filter((r) => withExamples || !r.example);
+
+export const realizationById = (p: Project, id: string) => realized(p.realizations).get(id)?.[0];
+/** What is sent on a bus, in the order of the project. */
+export const realizationsOn = (p: Project, bus: string): Realization[] => [...sentOnBus(p.realizations).get(bus) ?? []];
 
 /** What Routing says about a message: each device that has a role in it, by name, whether or not that device exists. */
 export const rolesOf = (p: Project, messageId: string): [device: string, role: Exclude<Role, ''>][] =>

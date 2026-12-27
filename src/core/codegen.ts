@@ -12,7 +12,7 @@ import { once } from './once';
 import { overlaps } from './layout';
 import { parseAddress } from './protocols/read';
 import { addressCode, addressesClash, addressNormal, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
-import { busByName, messageById } from './routing';
+import { busByName, messageById, realizationsOn } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 import { fromSource } from './sources';
 
@@ -248,7 +248,7 @@ function headerFor(project: Project, busName: string, lang: CodeLanguage, mode: 
   const unusable = busNameProblem(project.buses, busName, cpp);
   if (unusable) problems.push(unusable);
 
-  const designed = project.realizations.filter((r) => r.bus === busName && !r.example).flatMap((r) => r.frames.map((f) => ({ r, f })));
+  const designed = realizationsOn(project, busName).flatMap((r) => r.frames.map((f) => ({ r, f })));
   const messageName = (r: Realization) => messageById(project, r.messageId)?.name ?? r.messageId;
 
   const names = frameNames(project, busName, options.examples);

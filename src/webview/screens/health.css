@@ -8,6 +8,8 @@
 .health-counts.old td { opacity: 0.75; }
 .health-words { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px; line-height: 1.5; }
 .health-words dd { margin: 0; }
+.health-compare tbody > tr > * { vertical-align: top; }
+.health-compare .health-unit, .health-compare .health-of { font-size: 12px; font-weight: 400; }
 .health-list ul { margin: 0; padding-left: 16px; }
 /* Under each other, with the word at every count, so that none of them is out of sight. */
 @media (max-width: 760px) {

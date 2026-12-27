@@ -114,8 +114,7 @@ export function waitWarning(typed: string, frames: { rateHz: number; bus?: strin
 /** The two numbers behind tooSlow(), in words. */
 export const slowText = (specifiedMs: number, rateHz: number) => `A value can wait ${Number((1000 / rateHz).toPrecision(5))} ms, one period at ${rateHz} Hz, before it is sent. That is longer than the specified delay of ${specifiedMs} ms, which needs ${rateForDelay(specifiedMs)} or faster.`;
 
-export function receiverDelay(p: Project, path: TimingPath, receiver: string): ReceiverDelay {
-  const sampling = receiverSampling(p, deviceById(p, receiver), path.periodMs);
+export function receiverDelay(p: Project, path: TimingPath, receiver: string, sampling = samplingAt(p, receiver, path.periodMs)): ReceiverDelay {
   const { specifiedMs } = path;
   const busMs = path.busMs === undefined ? undefined : { nominal: path.frameMs, worst: path.busMs };
   const part = (of: keyof Span) => (busMs ? (specifiedMs ?? 0) + busMs[of] + (sampling.sampleMs?.[of] ?? 0) + (sampling.methodMs?.[of] ?? 0) : 0);
@@ -135,6 +134,9 @@ export function receiverDelay(p: Project, path: TimingPath, receiver: string): R
     error, errorGap: errorGap(sampling.choice.method, path.signal), errorProvisional: !!error && !sampling.rateHz,
   };
 }
+
+/** What a receiver does with a frame that is sent this often: the same for every signal in it. */
+export const samplingAt = (p: Project, receiver: string, periodMs: number): ReceiverSampling => receiverSampling(p, deviceById(p, receiver), periodMs);
 
 /** Every path-and-receiver result, in path order. */
 export const receiverDelays = (paths: TimingPath[]): ReceiverDelay[] => paths.flatMap((path) => path.results);
