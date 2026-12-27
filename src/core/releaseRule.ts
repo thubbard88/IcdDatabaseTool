@@ -1,5 +1,6 @@
 import { keptDesign, sumsBefore } from './stored/records';
 import type { ApprovalRecord, Baseline, Project } from './model/types';
+import { rulingSum } from './releasePolicy';
 
 /**
  * Whether a missing approval stops a release. The rule and the list of
@@ -14,6 +15,15 @@ export const blocksRelease = (...of: Rule[]): boolean => of.some((p) => p.missin
 export const rolesAsked = (...of: Rule[]): string[] => [...new Set(of.flatMap((p) => p.approvals))];
 export const rolesWithout = (roles: string[], given: ApprovalRecord[], ...checksums: (string | undefined)[]): string[] =>
   roles.filter((role) => !given.some((a) => a.role === role && checksums.includes(a.checksum) && a.name.trim()));
+
+/**
+ * The approvals that still stand for the rules of the project: with a release policy those given under exactly this one. What
+ * content each is for is another question. Without a policy all of them, as before there were any.
+ */
+export function approvalsUnderPolicy(p: Rule & Pick<Project, 'approvalRecords' | 'releasePolicy'>): ApprovalRecord[] {
+  const [records, sum] = [p.approvalRecords ?? [], rulingSum(p)];
+  return sum === undefined ? records : records.filter((r) => r.policy === sum);
+}
 
 /** Two copies of the same release. One from before releases had an ID goes by its label. */
 export const sameRelease = (a: Baseline, b: Baseline) => a.label === b.label && a.id === b.id;

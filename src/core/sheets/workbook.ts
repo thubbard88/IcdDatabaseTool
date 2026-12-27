@@ -1,5 +1,5 @@
 import type { Baseline, Project } from '../model/types';
-import { baselineProject, exportProblem, GENERATOR, inFileName } from '../baselines';
+import { baselineProject, exportProblem, GENERATOR, inFileName } from '../released';
 import { pendingChanges } from '../changes';
 import { toCsv } from '../csv';
 import { unitsOf, writeCell } from './cells';

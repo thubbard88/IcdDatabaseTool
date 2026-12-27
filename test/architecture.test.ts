@@ -20,7 +20,7 @@ const MAY: Record<string, string[]> = {
 
 /** Imports of today that go past the rule. The list may only get shorter. */
 const EXCEPTIONS: [from: string, to: string, why: string][] = [
-  ['core/baselines.ts', 'package.json', 'The version of the program, which a baseline keeps.'],
+  ['core/released.ts', 'package.json', 'The version of the program, which a baseline keeps.'],
   ['cli/run.ts', 'package.json', 'The version of the program, for --version.'],
   ['cli/assess.ts', 'extension/explorerFindings.ts', 'The records that a finding is about. It needs nothing of VS Code, and can go to the core.'],
   ['extension/extension.ts', 'webview/lib/help.ts', 'The names of the help pages.'],

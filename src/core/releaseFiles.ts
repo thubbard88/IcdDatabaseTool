@@ -1,7 +1,7 @@
 import { keptDesign } from './stored/records';
 import { emptyProject } from './model/empty';
 import type { Baseline, Project } from './model/types';
-import { baselineProject, exportProblem, identityRows, inFileName, pinCsv, pinFileName } from './baselines';
+import { baselineProject, exportProblem, identityRows, inFileName, pinCsv, pinFileName } from './released';
 import { busNamespace, codegenBuses, generateHeader, headerFileName, type StructMode } from './codegen';
 import { defaultTemplate, type CodeLanguage } from './codeTemplates';
 import { filesFor, type CodecChoice, type CodecLanguage } from './codec/codecFiles';
