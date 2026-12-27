@@ -1,11 +1,11 @@
 import { Fragment, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { ICONS, type Cell } from '../../lib/bindings/cells';
-import { standingAt } from '../../lib/bindings/configurations';
-import { usableHere } from '../../lib/bindings/entry';
-import { isObserver } from '../../lib/bindings/edit';
-import { isDiscrete, isNoPath, rowText } from '../../lib/bindings/rows';
-import type { TableCell } from '../../lib/bindings/table';
-import { nameText, type Waiting } from '../../lib/bindings/waiting';
+import { ICONS, type Cell } from '../../../core/bindings/cells';
+import { standingAt } from '../../../core/bindings/configurations';
+import { usableHere } from '../../../core/bindings/entry';
+import { isObserver } from '../../../core/bindings/edit';
+import { isDiscrete, isNoPath, rowText } from '../../../core/bindings/rows';
+import type { TableCell } from '../../../core/bindings/table';
+import { nameText, type Waiting } from '../../../core/bindings/waiting';
 import type { Project } from '../../../core/model/types';
 import { DraftInput } from '../bindings/DraftInput';
 import { boxAt } from '../bindings/useDrafts';

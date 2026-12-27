@@ -4,18 +4,18 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
-import { bindingEffect, changedNames, variablesAside } from '../src/webview/lib/bindings/follow';
-import { pathsOfLru } from '../src/webview/lib/bindings/paths';
-import { pendingItems } from '../src/webview/lib/changes';
-import { subscribe } from '../src/webview/lib/designEdits';
-import { impactOf } from '../src/webview/lib/impact';
+import { bindingEffect, changedNames, variablesAside } from '../src/core/bindings/follow';
+import { pathsOfLru } from '../src/core/bindings/paths';
+import { pendingItems } from '../src/core/changes';
+import { subscribe } from '../src/core/designEdits';
+import { impactOf } from '../src/core/impact';
 import { CsvPreview } from '../src/webview/components/bindings/CsvPreview';
 import { SetAside } from '../src/webview/components/bindings/SetAside';
 import { InventoryPanel } from '../src/webview/components/replaceLru/ReplacementStep';
-import { pathText } from '../src/webview/lib/bindings/pathText';
-import { bindingsToCsv } from '../src/webview/lib/bindings/csv';
+import { pathText } from '../src/core/bindings/pathText';
+import { bindingsToCsv } from '../src/core/bindings/csv';
 import { FILES } from '../src/webview/lib/files';
-import { saveType } from '../src/webview/lib/interfaces';
+import { saveType } from '../src/core/interfaces';
 import {
   checkedText, connectionsOf, leftOpen, LEAVE, newReplacement, replaced, reviewReplacement, TAKE_OFF, withSuggestions, withType, type ReplaceDraft,
 } from '../src/webview/lib/replaceLru';

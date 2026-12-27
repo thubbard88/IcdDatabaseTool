@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { FIELDS, labelled, labelWithUnit, textOf } from '../src/webview/lib/fieldWords';
+import { FIELDS, labelled, labelWithUnit, textOf } from '../src/core/fieldWords';
 
 const read = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? read(join(dir, x.name)) : /\.tsx?$/.test(x.name) ? [readFileSync(join(dir, x.name), 'utf8')] : []));
 const forms = [...read('src/webview/components'), ...read('src/webview/screens'), ...read('src/webview/lib/bindings'), ...['deviceEdit', 'analogEdit'].map((x) => readFileSync(`src/webview/lib/${x}.ts`, 'utf8')), ...read('src/webview/lib/protocols')].join('\n');

@@ -1,4 +1,4 @@
-import { runsText } from '../../lib/bindings/configurations';
+import { runsText } from '../../../core/bindings/configurations';
 import { useProject } from '../../model/store';
 import { ConfigurationEditor } from './ConfigurationEditor';
 import { useConfiguration } from './useConfiguration';

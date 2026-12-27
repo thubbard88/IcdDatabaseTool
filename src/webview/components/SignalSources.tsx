@@ -1,6 +1,6 @@
 import { Go } from '../lib/router';
-import { list, plural } from '../lib/routing';
-import type { Carried } from '../lib/signalPlaces';
+import { list, plural } from '../../core/routing';
+import type { Carried } from '../../core/signalPlaces';
 import type { Signal } from '../../core/model/types';
 import { Id, Panel } from './ui';
 

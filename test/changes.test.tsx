@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { named, stored } from '../src/storage/names';
-import { commitChanges, coupled, designAt, discardChanges, historyOf, natureOf, pendingChanges, pendingItems } from '../src/webview/lib/changes';
-import { applyChanges, changeId, diff, merge, revertChanges } from '../src/webview/lib/diff';
-import { impactOf, impactSummary } from '../src/webview/lib/impact';
+import { commitChanges, coupled, designAt, discardChanges, historyOf, natureOf, pendingChanges, pendingItems } from '../src/core/changes';
+import { applyChanges, changeId, diff, merge, revertChanges } from '../src/core/diff';
+import { impactOf, impactSummary } from '../src/core/impact';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';

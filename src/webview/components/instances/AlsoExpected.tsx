@@ -1,5 +1,5 @@
-import type { AlsoExpected as Case } from '../../lib/expected/ownCopy';
-import { list } from '../../lib/routing';
+import type { AlsoExpected as Case } from '../../../core/expected/ownCopy';
+import { list } from '../../../core/routing';
 
 /** First in a preview: the edit of a sender changes what somebody else expects. */
 export function AlsoExpected({ cases, refuse }: { cases: Case[]; /** What receivers say to the copy that the sender can have. */ refuse: string[] }) {

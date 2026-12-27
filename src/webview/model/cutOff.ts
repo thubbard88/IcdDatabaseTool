@@ -1,4 +1,4 @@
-import { deltaOf, toText } from '../lib/delta';
+import { deltaOf, toText } from '../../core/delta';
 import type { Handover } from '../../storage/messages';
 import { toSend } from '../../storage/records';
 import { keptText } from '../lib/guided';

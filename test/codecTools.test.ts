@@ -1,10 +1,10 @@
 import { rmSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { busNamespace } from '../src/webview/lib/codegen';
-import { DEFAULT_CODEC, type CodecOptions } from '../src/webview/lib/codec/cCodec';
-import { codecFor, filesFor, type Codec } from '../src/webview/lib/codec/codecFiles';
-import { decodeModel, vectorsOf } from '../src/webview/lib/codec/vectors';
-import type { WireFrame } from '../src/webview/lib/codec/wireFrames';
+import { busNamespace } from '../src/core/codegen';
+import { DEFAULT_CODEC, type CodecOptions } from '../src/core/codec/cCodec';
+import { codecFor, filesFor, type Codec } from '../src/core/codec/codecFiles';
+import { decodeModel, vectorsOf } from '../src/core/codec/vectors';
+import type { WireFrame } from '../src/core/codec/wireFrames';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Project } from '../src/core/model/types';
 import { buildOnce, cleanup, compilers, runner } from './codec/compile';

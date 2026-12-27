@@ -7,10 +7,10 @@ import { PostgresRepository, setUpTables } from '../src/storage/postgresReposito
 import { ConflictError } from '../src/storage/repository';
 import { converted } from '../src/storage/records';
 import type { StoredProject } from '../src/storage/storedProject';
-import { instanceFindings } from '../src/webview/lib/instances/findings';
-import { mergeProjects } from '../src/webview/lib/commits';
+import { instanceFindings } from '../src/core/instances/findings';
+import { mergeProjects } from '../src/core/commits';
 import { designOfStored, kept } from '../src/storage/records';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import type { InstanceDesign } from '../src/core/instances/types';
 import { copy, storedSample, threeAdcs } from './instances/fixtures';
 import { servers, type Server } from './postgresServer';
 

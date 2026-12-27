@@ -1,10 +1,10 @@
 import { designOf } from '../../src/storage/migrate';
 import { named, stored } from '../../src/storage/names';
-import { toInstances, toMessages } from '../../src/webview/lib/instances/form';
-import { addDefinition, addInterface, release } from '../../src/webview/lib/instances/revisions';
-import { install, transmit, wire } from '../../src/webview/lib/instances/installations';
-import { subscribe } from '../../src/webview/lib/instances/subscriptions';
-import type { DefinitionContent, Edited, InstanceDesign, NewId, Setting } from '../../src/webview/lib/instances/types';
+import { toInstances, toMessages } from '../../src/core/instances/form';
+import { addDefinition, addInterface, release } from '../../src/core/instances/revisions';
+import { install, transmit, wire } from '../../src/core/instances/installations';
+import { subscribe } from '../../src/core/instances/subscriptions';
+import type { DefinitionContent, Edited, InstanceDesign, NewId, Setting } from '../../src/core/instances/types';
 import { sampleProject } from '../../src/webview/model/sample';
 import type { Design, Project } from '../../src/core/model/types';
 

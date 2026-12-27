@@ -1,11 +1,11 @@
-import { busLoad } from '../../lib/busLoad';
-import { TERMS } from '../../lib/delayModel';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
+import { busLoad } from '../../../core/busLoad';
+import { TERMS } from '../../../core/delayModel';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { LoadFigure } from '../LoadFigure';
 import { Panel } from '../ui';
-import { calledWithSource } from '../../lib/sources';
+import { calledWithSource } from '../../../core/sources';
 import { part } from './CompareTable';
 import { useReviewTarget } from './useReviewTarget';
 

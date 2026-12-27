@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { AnyRevision } from '../../lib/instances/edit';
-import { nextLabel } from '../../lib/instances/labels';
-import { release, releaseProblems, removeRevision, reviseFrom, revisionUses } from '../../lib/instances/revisions';
-import type { Edited, InstanceDesign, InterfaceDefinition, MessageDefinition } from '../../lib/instances/types';
+import type { AnyRevision } from '../../../core/instances/edit';
+import { nextLabel } from '../../../core/instances/labels';
+import { release, releaseProblems, removeRevision, reviseFrom, revisionUses } from '../../../core/instances/revisions';
+import type { Edited, InstanceDesign, InterfaceDefinition, MessageDefinition } from '../../../core/instances/types';
 import type { InstanceView } from '../../lib/instances/view';
-import { cleanName } from '../../lib/people';
-import { list, plural } from '../../lib/routing';
+import { cleanName } from '../../../core/people';
+import { list, plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { UntilChecked } from '../UntilChecked';
 import { leaving } from '../../lib/openEdits';
@@ -13,7 +13,7 @@ import { Ask } from '../logical/Ask';
 import { NameField, useYourName } from '../YourName';
 import './instances.css';
 import { useUnapplied } from '../Unapplied';
-import { localDay } from '../../lib/day';
+import { localDay } from '../../../core/day';
 import { Editing, useNoRelease } from '../readOnly/Editing';
 import { useDone } from '../useDone';
 

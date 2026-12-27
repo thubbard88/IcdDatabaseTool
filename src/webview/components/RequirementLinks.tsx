@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { addLink, linkProblems, oneLine, removeLink, webAddress, type LinkForm } from '../lib/requirementLinks';
-import { calledWithSource } from '../lib/sources';
+import { addLink, linkProblems, oneLine, removeLink, webAddress, type LinkForm } from '../../core/requirementLinks';
+import { calledWithSource } from '../../core/sources';
 import { useProject } from '../model/store';
 import { leaving } from '../lib/openEdits';
 import { useEdit } from './instances/SharedGate';

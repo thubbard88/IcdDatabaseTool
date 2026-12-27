@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { quickTitle } from '../../lib/addWords';
-import { busNameProblem, suggestBusName } from '../../lib/busEdit';
+import { busNameProblem, suggestBusName } from '../../../core/busEdit';
 import { busProtocols } from '../../../core/protocols';
 import type { Project } from '../../../core/model/types';
 import { Editing } from '../readOnly/Editing';

@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { objectIndex } from '../src/webview/lib/objectIndex';
+import { objectIndex } from '../src/core/objectIndex';
 import { stored } from '../src/storage/names';
 import { withDesign } from '../src/storage/records';
-import { arrange, catalogueRows, DEFAULT_VIEW, whyFound } from '../src/webview/lib/signalCatalogue';
-import { nameText, placeOfName, searchNames, softwareNames } from '../src/webview/lib/softwareNames';
-import { subscriptionOf } from '../src/webview/lib/sources';
+import { arrange, catalogueRows, DEFAULT_VIEW, whyFound } from '../src/core/signalCatalogue';
+import { nameText, placeOfName, searchNames, softwareNames } from '../src/core/softwareNames';
+import { subscriptionOf } from '../src/core/sources';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project, SoftwareMapping } from '../src/core/model/types';

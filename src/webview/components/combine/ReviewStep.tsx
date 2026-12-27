@@ -1,8 +1,8 @@
 import { namesOfAll, type CombineDraft, type StepId } from '../../lib/combine';
 import type { CombineReview } from '../../lib/combineReview';
-import type { InstanceDesign } from '../../lib/instances/types';
-import { deviceOf, interfaceRevision } from '../../lib/instances/values';
-import { list, plural } from '../../lib/routing';
+import type { InstanceDesign } from '../../../core/instances/types';
+import { deviceOf, interfaceRevision } from '../../../core/instances/values';
+import { list, plural } from '../../../core/routing';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { RouteChanges } from '../interfaces/RouteChanges';
 import { Requirements } from '../replaceLru/ReviewStep';

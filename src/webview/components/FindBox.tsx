@@ -1,8 +1,8 @@
 import { useDeferredValue, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { ScreenId } from '../lib/checks';
+import type { ScreenId } from '../../core/checks';
 import { toContent } from '../lib/content';
-import { objectIndex, type Entry } from '../lib/objectIndex';
-import { once } from '../lib/once';
+import { objectIndex, type Entry } from '../../core/objectIndex';
+import { once } from '../../core/once';
 import { navigate } from '../lib/router';
 import { useProject } from '../model/store';
 

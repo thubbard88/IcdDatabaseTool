@@ -1,6 +1,6 @@
 import type { Project, Signal } from '../../../core/model/types';
-import type { InstanceDesign } from '../instances/types';
-import { definitionRevision, interfaceRevision } from '../instances/values';
+import type { InstanceDesign } from '../../../core/instances/types';
+import { definitionRevision, interfaceRevision } from '../../../core/instances/values';
 import type { MessagePick, Place } from './entry';
 
 export interface SignalGroup { /** Empty when there is only one group, which needs no heading. */ label: string; signals: Signal[] }

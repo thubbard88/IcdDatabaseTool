@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
 import { shapeProblems } from '../src/storage/validate';
-import { openBuses, proposeAssignment } from '../src/webview/lib/autoAssign';
-import { runChecks } from '../src/webview/lib/checks';
-import { errorBudget } from '../src/webview/lib/analogBudget';
-import { accuracyFixed, addAnalogLink, addChannel, addReceiver, channelFields, endAt, endFields, fromText, linkable, linkProblem, openReceivers, openSignals, receiverSide, removeAnalogLink, removeChannel, removeReceiver, setAccuracy, setAnalogField, toText, valueOf, type AnalogField, type NewLink } from '../src/webview/lib/analogEdit';
+import { openBuses, proposeAssignment } from '../src/core/autoAssign';
+import { runChecks } from '../src/core/checks';
+import { errorBudget } from '../src/core/analogBudget';
+import { accuracyFixed, addAnalogLink, addChannel, addReceiver, channelFields, endAt, endFields, fromText, linkable, linkProblem, openReceivers, openSignals, receiverSide, removeAnalogLink, removeChannel, removeReceiver, setAccuracy, setAnalogField, toText, valueOf, type AnalogField, type NewLink } from '../src/core/analogEdit';
 import { A, analogProject, B, channelOf, surfaceSignal } from './analogFixture';
 import { fromFiles, toFiles } from './present';
 

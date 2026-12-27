@@ -1,4 +1,4 @@
-import { missingWords, shortNames, type Group, type Missing, type Overview, type Pair } from './overview';
+import { missingWords, shortNames, type Group, type Missing, type Overview, type Pair } from '../../core/overview';
 
 /**
  * Places the overview: a box for each group in columns, those that mostly send on the left, and one line for each pair of

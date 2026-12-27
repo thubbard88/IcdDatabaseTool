@@ -2,11 +2,11 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
 import { SaveBar } from '../src/webview/components/SaveBar';
-import { designSum as unsavedDesign } from '../src/webview/lib/commits';
-import { columnOfTarget } from '../src/webview/lib/bindings/columns';
-import { addBinding, addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
-import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
-import { pathRows } from '../src/webview/lib/bindings/rows';
+import { designSum as unsavedDesign } from '../src/core/commits';
+import { columnOfTarget } from '../src/core/bindings/columns';
+import { addBinding, addConfiguration, addTarget } from '../src/core/bindings/edit';
+import { connectionPlan } from '../src/core/bindings/plan/build';
+import { pathRows } from '../src/core/bindings/rows';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { isLarge, QUIET_MS } from '../lib/analyst';
 import { withBusTypes } from '../../core/protocols';
 import { Go } from '../lib/router';
-import { plural } from '../lib/routing';
-import { pendingOf } from '../lib/shared';
+import { plural } from '../../core/routing';
+import { pendingOf } from '../../core/shared';
 import { useProject } from '../model/store';
 import type { Project } from '../../core/model/types';
 

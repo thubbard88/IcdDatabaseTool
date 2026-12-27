@@ -1,7 +1,7 @@
-import { isPacked, lackingOn, type Sent } from '../../lib/descriptions/packings';
-import type { Missing } from '../../lib/eligibility';
+import { isPacked, lackingOn, type Sent } from '../../../core/descriptions/packings';
+import type { Missing } from '../../../core/eligibility';
 import { Go } from '../../lib/router';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 

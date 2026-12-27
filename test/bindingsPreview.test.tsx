@@ -3,8 +3,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { recordsBehind } from '../src/storage/records';
 import { ConnectionPreview } from '../src/webview/components/bindings/ConnectionPreview';
-import { resolve } from '../src/webview/lib/bindings/resolve';
-import { pathRows } from '../src/webview/lib/bindings/rows';
+import { resolve } from '../src/core/bindings/resolve';
+import { pathRows } from '../src/core/bindings/rows';
 import type { Project } from '../src/core/model/types';
 import { ADL, airData, CAS, DESKTOP, FCCA, FCCB, reference } from './bindingsResolverFixture';
 

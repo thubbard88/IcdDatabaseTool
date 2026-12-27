@@ -1,5 +1,5 @@
-import { list, plural } from '../../lib/routing';
-import { STATUS_WORD, type RouteChange, type RouteStatus } from '../../lib/interfaces';
+import { list, plural } from '../../../core/routing';
+import { STATUS_WORD, type RouteChange, type RouteStatus } from '../../../core/interfaces';
 
 const TONE: Record<RouteStatus, string> = { Realized: 'ok', Unrealized: 'warn', Incompatible: 'error', Unknown: 'muted' };
 

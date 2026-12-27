@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { exportDbc } from '../src/webview/lib/dbc/export';
+import { exportDbc } from '../src/core/dbc/export';
 import { planImport, type Choices } from '../src/webview/lib/dbc/import';
-import { parseDbc } from '../src/webview/lib/dbc/parse';
-import { cryptoRandom, NUMBERS, numbers } from '../src/webview/lib/newNumbers';
-import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
-import { publishersOf, subscribersOf } from '../src/webview/lib/routing';
-import { runChecks } from '../src/webview/lib/checks';
+import { parseDbc } from '../src/core/dbc/parse';
+import { cryptoRandom, NUMBERS, numbers } from '../src/core/newNumbers';
+import { NOT_SUBSCRIBED } from '../src/core/subscribeGuard';
+import { publishersOf, subscribersOf } from '../src/core/routing';
+import { runChecks } from '../src/core/checks';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Layout, Project } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';

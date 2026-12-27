@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import { busSummary, linkEnds, pathD, topology } from '../src/webview/lib/topology';
+import { busSummary, linkEnds, pathD, topology } from '../src/core/topology';
 import { Topology } from '../src/webview/screens/Topology';
 
 afterEach(cleanup);

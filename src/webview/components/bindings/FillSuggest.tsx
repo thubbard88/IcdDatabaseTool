@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { written } from '../../lib/bindings/fill';
-import { rowText } from '../../lib/bindings/rows';
-import { refusedNames, suggestions, type Suggestions } from '../../lib/bindings/suggest';
-import { plural } from '../../lib/routing';
+import { written } from '../../../core/bindings/fill';
+import { rowText } from '../../../core/bindings/rows';
+import { refusedNames, suggestions, type Suggestions } from '../../../core/bindings/suggest';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { useShown, what, type FillOf } from './fillParts';
 

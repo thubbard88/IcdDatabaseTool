@@ -1,5 +1,5 @@
-import type { ConnectionPlan } from '../../src/webview/lib/bindings/plan/file';
-import type { SimulationFile } from '../../src/webview/lib/simulation/file';
+import type { ConnectionPlan } from '../../src/core/bindings/plan/file';
+import type { SimulationFile } from '../../src/core/simulation/file';
 import type { Options, Outcome, Read } from './harness.mjs';
 
 /** For the tests of the workbench. The reader itself needs none of this. */

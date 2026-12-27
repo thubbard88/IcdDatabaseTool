@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
-import { currentRoute } from '../../lib/currentName';
+import { currentRoute } from '../../../core/currentName';
 import { Go, travel, useHistory, type Route } from '../../lib/router';
 import { crumbsOf, placeText } from '../../lib/selection';
 import { useProject } from '../../model/store';

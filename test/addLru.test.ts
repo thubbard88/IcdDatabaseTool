@@ -5,12 +5,12 @@ import {
   applyLru, blankPort, confirmLru, deviceProblems, editsOf, lruStates, newLru, NEW_TYPE, portChoices, portLike, portProblems, problemsByStep, rebaseLru, reviewLru, timingInputs, typeOfDraft, wiringProblems, withCopy,
   type LruDraft, type PortForm,
 } from '../src/webview/lib/addLru';
-import { addBus } from '../src/webview/lib/busEdit';
+import { addBus } from '../src/core/busEdit';
 import { deviceRows } from '../src/webview/lib/deviceCatalogue';
-import { addDevice } from '../src/webview/lib/deviceEdit';
-import { deleteSubsystem, subsystemUses } from '../src/webview/lib/editMessage';
-import { unstage, withStaged } from '../src/webview/lib/guided/hardware';
-import { saveType } from '../src/webview/lib/interfaces';
+import { addDevice } from '../src/core/deviceEdit';
+import { deleteSubsystem, subsystemUses } from '../src/core/editMessage';
+import { unstage, withStaged } from '../src/core/hardware';
+import { saveType } from '../src/core/interfaces';
 import { ADC, FCC, hardware } from './addSignalFixture';
 import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';

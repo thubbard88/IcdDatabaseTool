@@ -1,6 +1,6 @@
-import type { InstanceDesign, InterfaceInput } from '../../lib/instances/types';
-import { definitionRevision } from '../../lib/instances/values';
-import { isNumeric } from '../../lib/newSignal';
+import type { InstanceDesign, InterfaceInput } from '../../../core/instances/types';
+import { definitionRevision } from '../../../core/instances/values';
+import { isNumeric } from '../../../core/newSignal';
 import { takesWords } from '../../lib/descriptions/entry';
 import type { PortType } from '../../../core/model/types';
 

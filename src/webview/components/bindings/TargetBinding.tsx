@@ -1,11 +1,11 @@
 import { useId, useState } from 'react';
-import { worked } from '../../lib/bindings/bound';
-import { bindingsHere, type Column } from '../../lib/bindings/columns';
-import { isObserver, removeBinding } from '../../lib/bindings/edit';
-import { convert, wrongUnit } from '../../lib/bindings/resolve/convert';
-import { pathRowText, type GridRow } from '../../lib/bindings/rows';
-import { standingOf } from '../../lib/people';
-import { standingSaid } from '../../lib/governed';
+import { worked } from '../../../core/bindings/bound';
+import { bindingsHere, type Column } from '../../../core/bindings/columns';
+import { isObserver, removeBinding } from '../../../core/bindings/edit';
+import { convert, wrongUnit } from '../../../core/bindings/resolve/convert';
+import { pathRowText, type GridRow } from '../../../core/bindings/rows';
+import { standingOf } from '../../../core/people';
+import { standingSaid } from '../../../core/governed';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';
 import { DraftInput } from './DraftInput';

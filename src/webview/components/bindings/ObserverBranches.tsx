@@ -1,8 +1,8 @@
-import { valueOf } from '../../lib/bindings/bound';
-import { isOf } from '../../lib/bindings/cells';
-import { choiceName } from '../../lib/bindings/configurations';
-import type { Observation, Resolved } from '../../lib/bindings/resolve';
-import { rowText, type ValueRow } from '../../lib/bindings/rows';
+import { valueOf } from '../../../core/bindings/bound';
+import { isOf } from '../../../core/bindings/cells';
+import { choiceName } from '../../../core/bindings/configurations';
+import type { Observation, Resolved } from '../../../core/bindings/resolve';
+import { rowText, type ValueRow } from '../../../core/bindings/rows';
 import type { Project } from '../../../core/model/types';
 
 /** Beside the chain of the preview, a branch for each observer of the value: from where, how converted, how often, to what. */

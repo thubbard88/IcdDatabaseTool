@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { affectedBy, type Movable } from '../../lib/instances/upgradeAffected';
+import { affectedBy, type Movable } from '../../../core/instances/upgradeAffected';
 import type { InstanceView } from '../../lib/instances/view';
-import type { InstanceDesign } from '../../lib/instances/types';
-import { list, plural } from '../../lib/routing';
+import type { InstanceDesign } from '../../../core/instances/types';
+import { list, plural } from '../../../core/routing';
 import './installation.css';
 
 export interface Choosable extends Movable { name: string; /** Label of the revision it has. */ from?: string }

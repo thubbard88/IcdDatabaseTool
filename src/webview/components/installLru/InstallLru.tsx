@@ -3,7 +3,7 @@ import { afterInstall, applyInstall, installProblems, installStates, lookUp, rev
 import { installGuide } from '../../lib/installLruSession';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';

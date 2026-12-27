@@ -15,15 +15,15 @@ import { focusHere } from '../components/useArrival';
 import { Editing } from '../components/readOnly/Editing';
 import { StepOf } from '../components/workflow/StepOf';
 import { ADD_BUS, beginBus } from '../lib/addBusSession';
-import { addBus } from '../lib/busEdit';
-import { currentName } from '../lib/currentName';
+import { addBus } from '../../core/busEdit';
+import { currentName } from '../../core/currentName';
 import { dbcBuses } from '../lib/dbc/draft';
 import { beginImport, IMPORT_DBC } from '../lib/dbc/session';
 import { FILES } from '../lib/files';
 import { leaving } from '../lib/openEdits';
 import { carriesChannels, carriesFrames } from '../../core/protocols';
 import { byLink, Go, showRecord } from '../lib/router';
-import { busScreen } from '../lib/routing';
+import { busScreen } from '../../core/routing';
 import { useProject } from '../model/store';
 
 const LEDE = {

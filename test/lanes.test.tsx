@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { flowsOf } from '../src/webview/lib/flows';
+import { flowsOf } from '../src/core/flows';
 import { kindColours } from '../src/webview/lib/busKinds';
 import { isLarge, laneDrawing, LEAST_APART, litBy, onTopology, pairsOf, partOf, partOfMessage, type LaneGeometry, type Scope } from '../src/webview/lib/lanes';
 import { navigate } from '../src/webview/lib/router';
-import { isAttached } from '../src/webview/lib/routing';
+import { isAttached } from '../src/core/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../src/webview/model/store';

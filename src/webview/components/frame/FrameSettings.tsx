@@ -1,10 +1,10 @@
 import { useId, useMemo, useState } from 'react';
-import { limitUnread, payloadLimit } from '../../lib/framing';
-import { byPriority, draftOf, editFrame, effectOf, priorityMeaning, type FrameDraft, type FrameEffect } from '../../lib/frameSettings';
-import { setFrame } from '../../lib/designEdits';
-import { frameAddress } from '../../lib/frames';
+import { limitUnread, payloadLimit } from '../../../core/framing';
+import { byPriority, draftOf, editFrame, effectOf, priorityMeaning, type FrameDraft, type FrameEffect } from '../../../core/frameSettings';
+import { setFrame } from '../../../core/designEdits';
+import { frameAddress } from '../../../core/frames';
 import { addressWords, payloadRule, valueOf } from '../../../core/protocols';
-import { busByName, list } from '../../lib/routing';
+import { busByName, list } from '../../../core/routing';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';

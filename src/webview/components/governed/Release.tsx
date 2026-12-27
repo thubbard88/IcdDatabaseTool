@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Governed } from '../../../core/model/governed';
-import { labelProblem, type Candidate } from '../../lib/baselines';
-import { releaseAct } from '../../lib/governed';
+import { labelProblem, type Candidate } from '../../../core/baselines';
+import { releaseAct } from '../../../core/governed';
 import { useProject } from '../../model/store';
 import { ActForm } from './Act';
 import { RecordedWith } from './RecordedWith';

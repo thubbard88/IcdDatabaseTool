@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { unsavedAccepted } from '../../lib/governed';
+import { unsavedAccepted } from '../../../core/governed';
 import type { Project } from '../../../core/model/types';
 
 /** Of accepted warnings that a release would not record, as the server only knows what is saved. */

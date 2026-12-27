@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { conventionText } from '../../lib/fieldDetails';
+import { conventionText } from '../../../core/fieldDetails';
 import { fieldKey, fieldSignals, frameItems, isPlaced } from '../../lib/frameSelection';
-import { countedAs, layoutRows, position, rowsAround } from '../../lib/layout';
+import { countedAs, layoutRows, position, rowsAround } from '../../../core/layout';
 import { Go } from '../../lib/router';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { shade } from '../../lib/shade';
 import type { Bus, Frame, Layout, LayoutField, Message, Realization } from '../../../core/model/types';
 import { PayloadMap } from './PayloadMap';

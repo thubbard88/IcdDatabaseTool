@@ -12,21 +12,21 @@ import { Hint } from '../components/Hint';
 import { Rename } from '../components/Rename';
 import { ChipGroup, Level, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
-import { endKind } from '../lib/analog';
-import { analogChains, analogChecks } from '../lib/analogChecks';
-import { analogDelay } from '../lib/analogDelay';
+import { endKind } from '../../core/analog';
+import { analogChains, analogChecks } from '../../core/analogChecks';
+import { analogDelay } from '../../core/analogDelay';
 import {
   accuracyFixed, addAnalogLink, addChannel, addReceiver, channelFields, channelProblem, deleteAnalogLink, endFields, openReceivers, openSignals, receiverSide, removeChannel, removeReceiver, setAccuracy, setAnalogField, type AnalogField,
-} from '../lib/analogEdit';
-import { setBusDraft } from '../lib/busEdit';
-import { channelsOf } from '../lib/analogPolicy';
+} from '../../core/analogEdit';
+import { setBusDraft } from '../../core/busEdit';
+import { channelsOf } from '../../core/analogPolicy';
 import { carriesChannels } from '../../core/protocols';
-import { rename } from '../lib/rename';
+import { rename } from '../../core/rename';
 import { Go, navigate } from '../lib/router';
-import { deviceById, messageById, plural, signalById } from '../lib/routing';
+import { deviceById, messageById, plural, signalById } from '../../core/routing';
 import { useProject } from '../model/store';
 import type { AnalogChannel, Bus, Project, Realization } from '../../core/model/types';
-import { calledWithSource } from '../lib/sources';
+import { calledWithSource } from '../../core/sources';
 import { leaving } from '../lib/openEdits';
 import { Editing as MayEdit } from '../components/readOnly/Editing';
 

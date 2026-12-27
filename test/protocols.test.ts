@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { proposeAssignment } from '../src/webview/lib/autoAssign';
-import { setBusSetting } from '../src/webview/lib/busEdit';
+import { proposeAssignment } from '../src/core/autoAssign';
+import { setBusSetting } from '../src/core/busEdit';
 import * as registry from '../src/core/protocols';
 import type { Answer, BusView } from '../src/core/protocols';
 import { migrateCanFd } from '../src/core/protocols/migrateCanFd';

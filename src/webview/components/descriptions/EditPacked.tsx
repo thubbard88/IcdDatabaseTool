@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { takesWords, type WordDraft } from '../../lib/descriptions/entry';
 import { draftOf, repack, type Packed } from '../../lib/descriptions/repack';
-import { definitionRevision } from '../../lib/instances/values';
+import { definitionRevision } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import type { Added } from './EntryForm';
 import { FrameForm, type TypedFrame } from './FrameForm';

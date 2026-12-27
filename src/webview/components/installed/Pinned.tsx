@@ -1,7 +1,7 @@
-import { deviceName, interfaceRevision } from '../../lib/instances/values';
-import type { InstanceDesign } from '../../lib/instances/types';
+import { deviceName, interfaceRevision } from '../../../core/instances/values';
+import type { InstanceDesign } from '../../../core/instances/types';
 import { Go } from '../../lib/router';
-import { list } from '../../lib/routing';
+import { list } from '../../../core/routing';
 
 /** Under the title of an installed LRU: the revision of its description that it is pinned to, and who shares it. */
 export function Pinned({ design, device }: { design: InstanceDesign; /** InstalledDevice.id */ device: string }) {

@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addBus, attachDevice, busInUse, busNameProblem, parseBitRate, parsePercent, removeBus, setBusSetting, suggestBusName } from '../src/webview/lib/busEdit';
-import { busLoad } from '../src/webview/lib/busLoad';
+import { addBus, attachDevice, busInUse, busNameProblem, parseBitRate, parsePercent, removeBus, setBusSetting, suggestBusName } from '../src/core/busEdit';
+import { busLoad } from '../src/core/busLoad';
 import { named } from '../src/storage/names';
-import { topology } from '../src/webview/lib/topology';
+import { topology } from '../src/core/topology';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';

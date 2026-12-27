@@ -1,9 +1,9 @@
 import { NEW_TYPE, typeOfDraft, type LruDraft } from '../../lib/addLru';
 import { lruGuide } from '../../lib/addLruSession';
-import { NEW_SUBSYSTEM } from '../../lib/editMessage';
+import { NEW_SUBSYSTEM } from '../../../core/editMessage';
 import { canInstall, interfacesOf } from '../../lib/installLru';
 import { beginInstall } from '../../lib/installLruSession';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { Pick, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';

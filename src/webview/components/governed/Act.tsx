@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { GovernedAct } from '../../../core/model/governed';
-import { reasonProblem } from '../../lib/governed';
+import { reasonProblem } from '../../../core/governed';
 import { noRelease } from '../../lib/noRelease';
 import { WAITS } from '../../lib/saveFile';
 import { useProject } from '../../model/store';

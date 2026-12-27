@@ -4,9 +4,9 @@ import { flexrayBits, leastSlotMs, parseSlotAddress } from '../src/core/protocol
 import {
   addressCode, addressesClash, addressProblem, emptyLayout, loadOf, loadText, notAssessed, packing, payloadLimit, payloadProblem, sendMs, settingProblem, wireBits, wireParts, type Answer,
 } from '../src/core/protocols';
-import { busBounds } from '../src/webview/lib/busBound';
-import { busLoad } from '../src/webview/lib/busLoad';
-import { addBus, setBusSetting } from '../src/webview/lib/busEdit';
+import { busBounds } from '../src/core/busBound';
+import { busLoad } from '../src/core/busLoad';
+import { addBus, setBusSetting } from '../src/core/busEdit';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Bus, Frame } from '../src/core/model/types';
 

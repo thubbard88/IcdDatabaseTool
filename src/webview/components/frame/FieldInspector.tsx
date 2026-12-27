@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import { codeSpan } from '../../lib/encoding';
-import { encodingOf, entryOf, rangeText, rateText, unlistedValues } from '../../lib/fieldDetails';
-import { neededOn } from '../../lib/expected/limits';
+import { codeSpan } from '../../../core/encoding';
+import { encodingOf, entryOf, rangeText, rateText, unlistedValues } from '../../../core/fieldDetails';
+import { neededOn } from '../../../core/expected/limits';
 import { itemName, itemSignals, timingChoice, type FrameItem } from '../../lib/frameSelection';
-import { position } from '../../lib/layout';
+import { position } from '../../../core/layout';
 import { Go, navigate } from '../../lib/router';
-import { receiversOf, sendersOf } from '../../lib/connections';
-import { busByName, list, messageById, plural, signalById, subscribersOf } from '../../lib/routing';
+import { receiversOf, sendersOf } from '../../../core/connections';
+import { busByName, list, messageById, plural, signalById, subscribersOf } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Frame, Layout, Realization, Signal } from '../../../core/model/types';
 import { KeyValue } from '../ui';

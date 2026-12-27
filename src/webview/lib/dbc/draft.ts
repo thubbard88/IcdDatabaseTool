@@ -1,13 +1,13 @@
 import type { Project } from '../../../core/model/types';
-import type { Finding } from '../checks';
-import { NEW_SUBSYSTEM, subsystemProblem } from '../editMessage';
+import type { Finding } from '../../../core/checks';
+import { NEW_SUBSYSTEM, subsystemProblem } from '../../../core/editMessage';
 import { effectOf, type Effect } from '../guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed, type Problem, type Step, type StepState, type Verdict } from '../guided/steps';
-import { plural } from '../routing';
-import { isDbcBus } from './export';
+import { plural } from '../../../core/routing';
+import { isDbcBus } from '../../../core/dbc/export';
 import { planImport, type Choices, type Plan } from './import';
-import { attribute, parseDbc, type Dbc } from './parse';
-import { readBytes } from './text';
+import { attribute, parseDbc, type Dbc } from '../../../core/dbc/parse';
+import { readBytes } from '../../../core/dbc/text';
 
 /** The draft of an import: the file, the bus it is for, and what a person decided about it. */
 

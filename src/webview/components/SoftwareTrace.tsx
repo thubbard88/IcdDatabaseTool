@@ -1,6 +1,6 @@
-import { deviceMessages } from '../lib/coverage';
+import { deviceMessages } from '../../core/coverage';
 import { Go } from '../lib/router';
-import { plural, roleOf } from '../lib/routing';
+import { plural, roleOf } from '../../core/routing';
 import { useProject } from '../model/store';
 import type { Message } from '../../core/model/types';
 

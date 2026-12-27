@@ -1,4 +1,4 @@
-import type { ValueRow } from '../../lib/delivered';
+import type { ValueRow } from '../../../core/delivered';
 
 const TONE = { meets: 'ok', fails: 'error', unknown: 'muted' } as const;
 

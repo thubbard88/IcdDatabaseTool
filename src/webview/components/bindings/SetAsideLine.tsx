@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { changedNames, setAside, variablesAside } from '../../lib/bindings/follow';
+import { changedNames, setAside, variablesAside } from '../../../core/bindings/follow';
 import { Go } from '../../lib/router';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { SoftwareMapping } from '../../../core/model/types';
 import { Stopped } from '../Stopped';

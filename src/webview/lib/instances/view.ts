@@ -1,5 +1,5 @@
 import type { Project } from '../../../core/model/types';
-import type { Edited, InstanceDesign, NewId } from './types';
+import type { Edited, InstanceDesign, NewId } from '../../../core/instances/types';
 
 /** How a release of revisions ended: those that are released and saved, by name, or why none is. */
 export type Released = { ok: true; names: string[]; project: Project } | { ok: false; problems: string[] };

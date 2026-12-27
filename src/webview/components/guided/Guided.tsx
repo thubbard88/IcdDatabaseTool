@@ -6,7 +6,7 @@ import { callerOf, handBack, isElsewhere, useDrafts, waitsFor, type AnyGuide, ty
 import type { Act } from '../../../storage/messages';
 import { lastStep, type Applied, type Problem, type StepState, type Verdict } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
-import { list } from '../../lib/routing';
+import { list } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { Page, Panel } from '../ui';
 import { focusFirst } from './fields';

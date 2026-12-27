@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { formulaFor, projectRequirements, repeatedIds, signalRequirements } from '../src/webview/lib/requirements';
-import { buildReport } from '../src/webview/lib/report/reportModel';
-import { reportPdf } from '../src/webview/lib/report/reportPdf';
-import { fillMappings, heldBack, missingMappings, suggestFor } from '../src/webview/lib/suggestMappings';
+import { formulaFor, projectRequirements, repeatedIds, signalRequirements } from '../src/core/requirements';
+import { buildReport } from '../src/core/report/reportModel';
+import { reportPdf } from '../src/core/report/reportPdf';
+import { fillMappings, heldBack, missingMappings, suggestFor } from '../src/core/suggestMappings';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { readPdf } from './pdfReader';

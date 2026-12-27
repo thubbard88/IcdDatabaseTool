@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import { delaySteps } from '../../lib/delayModel';
-import { signedFigure } from '../../lib/delayView';
-import type { DesignImpact, PathChange } from '../../lib/designImpact';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
-import { outcomeTone } from '../../lib/timing';
-import { governs, sideOf } from '../../lib/timingCandidate';
-import { refKey, type PathRef } from '../../lib/timingSelection';
+import { delaySteps } from '../../../core/delayModel';
+import { signedFigure } from '../../../core/delayView';
+import type { DesignImpact, PathChange } from '../../../core/designImpact';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
+import { outcomeTone } from '../../../core/timing';
+import { governs, sideOf } from '../../../core/timingCandidate';
+import { refKey, type PathRef } from '../../../core/timingSelection';
 import type { Project } from '../../../core/model/types';
 import { ErrorCell } from '../DelayTable';
 import { CompareTable, total } from '../timing/CompareTable';

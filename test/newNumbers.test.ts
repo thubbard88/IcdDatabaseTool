@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { addDevice } from '../src/webview/lib/deviceEdit';
-import { signalRequirements } from '../src/webview/lib/requirements';
-import { draftId, nextId, usedIds } from '../src/webview/lib/usedIds';
+import { addDevice } from '../src/core/deviceEdit';
+import { signalRequirements } from '../src/core/requirements';
+import { draftId, nextId, usedIds } from '../src/core/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 
-const { cryptoRandom, numbers } = await vi.importActual<typeof import('../src/webview/lib/newNumbers')>('../src/webview/lib/newNumbers');
+const { cryptoRandom, numbers } = await vi.importActual<typeof import('../src/core/newNumbers')>('../src/core/newNumbers');
 const none = new Set<string>();
 
 describe('the number of a new record', () => {

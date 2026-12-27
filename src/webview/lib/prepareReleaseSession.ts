@@ -1,7 +1,7 @@
 import type { Baseline, Project } from '../../core/model/types';
 import { createGuide, type Origin, type Place } from './guided/session';
 import { confirmRelease, newRelease, problemsByStep, rebaseRelease, releaseIn, releaseStates, STEPS, type ReleaseDraft, type StepId } from './prepareRelease';
-import { packageFolder, releaseFiles, writeRelease, type Results } from './releaseFiles';
+import { packageFolder, releaseFiles, writeRelease, type Results } from '../../core/releaseFiles';
 import { saveBytes, type ExportFolder } from './saveFile';
 
 /** The release being prepared. */

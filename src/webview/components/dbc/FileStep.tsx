@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { beginBus } from '../../lib/addBusSession';
 import { busOf, dbcBuses, readDbc, withFile } from '../../lib/dbc/draft';
-import { NO_PLACE } from '../../lib/dbc/export';
+import { NO_PLACE } from '../../../core/dbc/export';
 import { IMPORT_DBC } from '../../lib/dbc/session';
-import { isExtended } from '../../lib/frames';
-import { plural } from '../../lib/routing';
+import { isExtended } from '../../../core/frames';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { controlId, Pick, problemOf } from '../guided/fields';
 import { Panel } from '../ui';

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { flowsOf } from '../src/webview/lib/flows';
+import { flowsOf } from '../src/core/flows';
 import { laneDrawing, partOf } from '../src/webview/lib/lanes';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';

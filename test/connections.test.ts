@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { connectionsOf, isSent, pathsBetween, pathsTo, receiversOf, sendersOf, sentBy } from '../src/webview/lib/connections';
-import { portLabel } from '../src/webview/lib/ports';
+import { connectionsOf, isSent, pathsBetween, pathsTo, receiversOf, sendersOf, sentBy } from '../src/core/connections';
+import { portLabel } from '../src/core/ports';
 import { withBusTypes } from '../src/core/protocols';
-import { carrierBuses, publishersOf, receiversOn, sendingBuses, subscribersOf } from '../src/webview/lib/routing';
+import { carrierBuses, publishersOf, receiversOn, sendingBuses, subscribersOf } from '../src/core/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Device, Project, Realization } from '../src/core/model/types';
 

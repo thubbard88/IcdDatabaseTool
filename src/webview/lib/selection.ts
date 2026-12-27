@@ -1,16 +1,16 @@
 import { FILES } from './files';
-import { PROTECTION } from './governed';
-import { allTargets } from './bindings/data';
-import type { ScreenId } from './checks';
+import { PROTECTION } from '../../core/governed';
+import { allTargets } from '../../core/bindings/data';
+import type { ScreenId } from '../../core/checks';
 import { screenLabel } from './screens';
-import { frameName } from './frames';
+import { frameName } from '../../core/frames';
 import { guideAt } from './guided';
 import { navigate, currentRoute, select, type Route, type Target } from './router';
-import { busOf, deviceOf } from './lookup';
-import { NO_SCOPE } from './overview';
-import { busByName, deviceById, messageById, signalById } from './routing';
-import { recordsOf, revisionIn, type Revised } from './sharedRecords';
-import { calledWithSource } from './sources';
+import { busOf, deviceOf } from '../../core/lookup';
+import { NO_SCOPE } from '../../core/overview';
+import { busByName, deviceById, messageById, signalById } from '../../core/routing';
+import { recordsOf, revisionIn, type Revised } from '../../core/sharedRecords';
+import { calledWithSource } from '../../core/sources';
 import type { Project } from '../../core/model/types';
 
 /**

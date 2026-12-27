@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import type { ScreenId } from '../lib/checks';
+import type { ScreenId } from '../../core/checks';
 import { Go, type Target } from '../lib/router';
-import { realizationsOf } from '../lib/routing';
+import { realizationsOf } from '../../core/routing';
 import { screenLabel } from '../lib/screens';
-import { calledWithSource, messageText, realizationText } from '../lib/sources';
+import { calledWithSource, messageText, realizationText } from '../../core/sources';
 import { useProject } from '../model/store';
 import type { Message } from '../../core/model/types';
 import './studioTabs.css';

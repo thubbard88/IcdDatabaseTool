@@ -1,5 +1,5 @@
 import type { Project } from '../../core/model/types';
-import { once } from './once';
+import { once } from '../../core/once';
 
 /** For a kind whose colours all belong to others. test/contrast.test.ts holds them to both themes. */
 export const MORE_COLORS = ['#e8d46a', '#ff9ed2', '#a3a8ff', '#b9e06c', '#5fd6d0'];

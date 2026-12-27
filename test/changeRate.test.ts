@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyRate, candidateOf, delayWords, impactOf, newRate, placesOf, problemsByStep, rateIsIn, rebaseRate, reviewRate, type RateDraft } from '../src/webview/lib/changeRate';
-import { busLoad } from '../src/webview/lib/busLoad';
-import { receiverDelays } from '../src/webview/lib/endToEndDelay';
-import { runChecks } from '../src/webview/lib/checks';
-import { timingPaths } from '../src/webview/lib/timing';
-import { refKey, refOf } from '../src/webview/lib/timingSelection';
+import { busLoad } from '../src/core/busLoad';
+import { receiverDelays } from '../src/core/endToEndDelay';
+import { runChecks } from '../src/core/checks';
+import { timingPaths } from '../src/core/timing';
+import { refKey, refOf } from '../src/core/timingSelection';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { CAS, REF } from './timingFixture';

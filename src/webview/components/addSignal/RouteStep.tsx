@@ -1,8 +1,8 @@
 import { draftPublishers } from '../../lib/addSignal';
 import { RESULT_MEANING, type RouteCheck, type RouteResult, type SetupTarget } from '../../lib/addSignalRoutes';
 import { ADD_SIGNAL } from '../../lib/addSignalSession';
-import { unstage, withStaged } from '../../lib/guided/hardware';
-import { list } from '../../lib/routing';
+import { unstage, withStaged } from '../../../core/hardware';
+import { list } from '../../../core/routing';
 import { Panel } from '../ui';
 import { StagedPanel } from '../guided/StagedPanel';
 import { RoutesPanel } from './RoutesPanel';

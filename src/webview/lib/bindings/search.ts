@@ -1,18 +1,18 @@
 import type { Project, Signal, SignalBinding, Target } from '../../../core/model/types';
-import { hasWords, wordsOf } from '../catalogue';
-import { once } from '../once';
+import { hasWords, wordsOf } from '../../../core/catalogue';
+import { once } from '../../../core/once';
 import type { Target as LinkTarget } from '../router';
-import { lostVariables } from '../sources';
-import { placeOfName, searchNames, whereOf, type SoftwareName } from '../softwareNames';
-import { deviceById } from '../lookup';
-import { bindingsAt, signalBindingsOf } from './bound';
-import { SIMULATION } from './columns';
-import { allTargets, BUILT_IN_TARGETS, isBuiltIn } from './data';
-import { bindingsOfDiscrete, discreteEnds, discreteGone, discreteNames, discreteRows, namesInDesign } from './discretes';
-import { spotsOf, type Spot } from './fill';
-import { lastName } from './follow';
-import { placeOf, placeRecords } from './paths';
-import { valueRows, type ValueRow } from './rows';
+import { lostVariables } from '../../../core/sources';
+import { placeOfName, searchNames, whereOf, type SoftwareName } from '../../../core/softwareNames';
+import { deviceById } from '../../../core/lookup';
+import { bindingsAt, signalBindingsOf } from '../../../core/bindings/bound';
+import { SIMULATION } from '../../../core/bindings/columns';
+import { allTargets, BUILT_IN_TARGETS, isBuiltIn } from '../../../core/bindings/data';
+import { bindingsOfDiscrete, discreteEnds, discreteGone, discreteNames, discreteRows, namesInDesign } from '../../../core/bindings/discretes';
+import { spotsOf, type Spot } from '../../../core/bindings/fill';
+import { lastName } from '../../../core/bindings/follow';
+import { placeOf, placeRecords } from '../../../core/bindings/paths';
+import { valueRows, type ValueRow } from '../../../core/bindings/rows';
 
 /**
  * The search over all LRUs on Signal bindings: signal names and IDs, what every target calls a path, and requirement

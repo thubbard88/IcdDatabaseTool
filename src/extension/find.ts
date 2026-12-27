@@ -1,16 +1,16 @@
 import { sameLocation, type Location } from '../storage/location';
-import { busLoad, limitText } from '../webview/lib/busLoad';
+import { busLoad, limitText } from '../core/busLoad';
 import { carriesFrames, withBusTypes } from '../core/protocols';
-import { messageById, plural, publishersOf } from '../webview/lib/routing';
-import { calledWithSource } from '../webview/lib/sources';
-import { typeOf } from '../webview/lib/ports';
-import { requiredDeliveries } from '../webview/lib/deliveries';
-import { refKey } from '../webview/lib/timingSelection';
-import { unresolvedOf } from '../webview/lib/unresolved';
+import { messageById, plural, publishersOf } from '../core/routing';
+import { calledWithSource } from '../core/sources';
+import { typeOf } from '../core/ports';
+import { requiredDeliveries } from '../core/deliveries';
+import { refKey } from '../core/timingSelection';
+import { unresolvedOf } from '../core/unresolved';
 import type { Project } from '../core/model/types';
 import { named } from '../storage/names';
-import { FIRST, objectIndex, type Entry, type Kind, type ObjectIndex, type Place } from '../webview/lib/objectIndex';
-import { localDay } from '../webview/lib/day';
+import { FIRST, objectIndex, type Entry, type Kind, type ObjectIndex, type Place } from '../core/objectIndex';
+import { localDay } from '../core/day';
 
 /** What the commands in the Command Palette do. Knows nothing of the editor, so it can be tested on its own. */
 

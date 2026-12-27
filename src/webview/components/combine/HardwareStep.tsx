@@ -1,6 +1,6 @@
 import { NEW_TYPE } from '../../lib/addLru';
 import { at, busName, portField, typeOfAll, typePorts, unknownPorts, untyped, withPorts } from '../../lib/combine';
-import { deviceName, deviceOf } from '../../lib/instances/values';
+import { deviceName, deviceOf } from '../../../core/instances/values';
 import { protocolNames } from '../../../core/protocols';
 import { Pick, Text } from '../guided/fields';
 import { Panel } from '../ui';

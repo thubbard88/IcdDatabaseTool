@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SaveBar } from '../src/webview/components/SaveBar';
-import { discreteRows } from '../src/webview/lib/bindings/discretes';
-import { pathRows, valueRows } from '../src/webview/lib/bindings/rows';
-import { deviceMessages } from '../src/webview/lib/coverage';
+import { discreteRows } from '../src/core/bindings/discretes';
+import { pathRows, valueRows } from '../src/core/bindings/rows';
+import { deviceMessages } from '../src/core/coverage';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';

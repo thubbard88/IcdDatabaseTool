@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { applyChanges, diff } from '../src/webview/lib/diff';
-import { commitChanges, compareDesigns, pendingChanges, pendingItems } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
-import { mergeProjects } from '../src/webview/lib/commits';
+import { applyChanges, diff } from '../src/core/diff';
+import { commitChanges, compareDesigns, pendingChanges, pendingItems } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
+import { mergeProjects } from '../src/core/commits';
 import { href } from '../src/webview/lib/router';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../src/webview/model/store';

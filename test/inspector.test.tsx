@@ -3,27 +3,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { designOf } from '../src/storage/migrate';
 import { stored } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
-import { analogPaths } from '../src/webview/lib/analogDelay';
-import { runChecks } from '../src/webview/lib/checks';
+import { analogPaths } from '../src/core/analogDelay';
+import { runChecks } from '../src/core/checks';
 import { currentDraft } from '../src/webview/lib/addSignalSession';
 import { MIN_WIDTH, setPanel } from '../src/webview/lib/panel';
-import { rename } from '../src/webview/lib/rename';
+import { rename } from '../src/core/rename';
 import { navigate, parseHash } from '../src/webview/lib/router';
-import { timingPaths } from '../src/webview/lib/timing';
+import { timingPaths } from '../src/core/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 
-vi.mock('../src/webview/lib/timing', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/timing')>();
+vi.mock('../src/core/timing', async (original) => {
+  const real = await original<typeof import('../src/core/timing')>();
   return { ...real, timingPaths: vi.fn(real.timingPaths) };
 });
-vi.mock('../src/webview/lib/analogDelay', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/analogDelay')>();
+vi.mock('../src/core/analogDelay', async (original) => {
+  const real = await original<typeof import('../src/core/analogDelay')>();
   return { ...real, analogPaths: vi.fn(real.analogPaths) };
 });
-vi.mock('../src/webview/lib/checks', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/checks')>();
+vi.mock('../src/core/checks', async (original) => {
+  const real = await original<typeof import('../src/core/checks')>();
   return { ...real, runChecks: vi.fn(real.runChecks) };
 });
 

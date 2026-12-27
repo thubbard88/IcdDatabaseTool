@@ -4,12 +4,12 @@ import { Shell } from '../src/webview/App';
 import {
   arrange, clearFilters, DEFAULT_VIEW, delayRows, filterCounts, filterRows, isOpen, isWithin, setGroups, setSearch, summarize, summaryParts, toggleGroup, toggleRow, verdict,
   type DelayRow, type DelayView, type GroupKey,
-} from '../src/webview/lib/delayView';
-import { analogDelays, analogPaths } from '../src/webview/lib/analogDelay';
-import { receiverDelays } from '../src/webview/lib/endToEndDelay';
+} from '../src/core/delayView';
+import { analogDelays, analogPaths } from '../src/core/analogDelay';
+import { receiverDelays } from '../src/core/endToEndDelay';
 import { navigate } from '../src/webview/lib/router';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
-import { timingPaths } from '../src/webview/lib/timing';
+import { setDeviceSampling } from '../src/core/sampling';
+import { timingPaths } from '../src/core/timing';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Bus, Device, Frame, Message, Project, Realization, Signal } from '../src/core/model/types';

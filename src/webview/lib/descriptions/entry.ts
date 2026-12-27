@@ -2,22 +2,22 @@ import { emptyProject } from '../../../core/model/empty';
 import type { DeviceType, Frame, Message, PortType, Project, Realization, Signal } from '../../../core/model/types';
 import { asSignalDraft, type MessageDraft } from '../addMessage';
 import { assignmentProblems, buildAssignment, encodingBasis, isBnr, type Assignment } from '../addSignalFrames';
-import { forReading } from '../designEdits';
-import { limitsText } from '../expected/limits';
-import { messageProblems, NEW_SUBSYSTEM, subsystemId } from '../editMessage';
-import { asBus, encodingProtocols } from '../eligibility';
-import { carriersOf, expectsProblems, inputFor, isOnlyExpected, type Expects } from '../expected/carriers';
-import { frameAddress, frameSignals, frameWord, placeOf } from '../frames';
-import { edit } from '../instances/edit';
-import { inTurn } from '../instances/sharedEdit';
-import { nextLabel } from '../instances/labels';
-import { addDefinition, addInterface, editDefinition, editInterface, reviseFrom } from '../instances/revisions';
-import type { DefinitionContent, DefinitionRevision, Edited, Encoding, InstanceDesign, InterfaceOutput, NewId } from '../instances/types';
-import { definitionRevision, interfaceRevision } from '../instances/values';
-import { takeWaiting, waitingOf } from './waiting';
-import { bracketed, formProblems, isNumeric, plainName, readNumber, signalOf, type Problems, type SignalForm } from '../newSignal';
+import { forReading } from '../../../core/designEdits';
+import { limitsText } from '../../../core/expected/limits';
+import { messageProblems, NEW_SUBSYSTEM, subsystemId } from '../../../core/editMessage';
+import { asBus, encodingProtocols } from '../../../core/eligibility';
+import { carriersOf, expectsProblems, inputFor, isOnlyExpected, type Expects } from '../../../core/expected/carriers';
+import { frameAddress, frameSignals, frameWord, placeOf } from '../../../core/frames';
+import { edit } from '../../../core/instances/edit';
+import { inTurn } from '../../../core/instances/sharedEdit';
+import { nextLabel } from '../../../core/instances/labels';
+import { addDefinition, addInterface, editDefinition, editInterface, reviseFrom } from '../../../core/instances/revisions';
+import type { DefinitionContent, DefinitionRevision, Edited, Encoding, InstanceDesign, InterfaceOutput, NewId } from '../../../core/instances/types';
+import { definitionRevision, interfaceRevision } from '../../../core/instances/values';
+import { takeWaiting, waitingOf } from '../../../core/descriptions/waiting';
+import { bracketed, formProblems, isNumeric, plainName, readNumber, signalOf, type Problems, type SignalForm } from '../../../core/newSignal';
 import { addressesClash, addressNormal, packingStyle } from '../../../core/protocols';
-import { signalById } from '../routing';
+import { signalById } from '../../../core/routing';
 
 /**
  * Entering a word of a specification on a port of a description, with no bus (issue 307). One edit makes the signal, its

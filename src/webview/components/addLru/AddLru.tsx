@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { applyLru, editsOf, lruStates, nameOfLru, problemsByStep, reviewLru, type LruDraft, type StepId } from '../../lib/addLru';
 import { lruGuide } from '../../lib/addLruSession';
-import { ratesText } from '../../lib/interfaces';
-import { typeOf } from '../../lib/ports';
+import { ratesText } from '../../../core/interfaces';
+import { typeOf } from '../../../core/ports';
 import { navigate, type Target } from '../../lib/router';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { PortType, Project } from '../../../core/model/types';
 import type { Problem } from '../../lib/guided/steps';

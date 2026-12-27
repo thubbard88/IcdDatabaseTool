@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { addBus } from '../src/webview/lib/busEdit';
-import { decodeRaw } from '../src/webview/lib/encoding';
-import { codeEntries } from '../src/webview/lib/frames';
+import { addBus } from '../src/core/busEdit';
+import { decodeRaw } from '../src/core/encoding';
+import { codeEntries } from '../src/core/frames';
 import type { Choices } from '../src/webview/lib/dbc/import';
-import { readBytes } from '../src/webview/lib/dbc/text';
-import { NEW_SUBSYSTEM } from '../src/webview/lib/editMessage';
+import { readBytes } from '../src/core/dbc/text';
+import { NEW_SUBSYSTEM } from '../src/core/editMessage';
 import { emptyProject } from '../src/core/model/empty';
 import type { CodeField, Frame, Layout, Project, Signal } from '../src/core/model/types';
 

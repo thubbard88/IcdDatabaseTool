@@ -1,10 +1,10 @@
 import type { Frame, Layout, LayoutField, Message, Project, Realization } from '../../core/model/types';
-import { codeEntries, frameName, frameSignals, layoutSignals, placeOf, signalsOf } from './frames';
-import { position, usage } from './layout';
+import { codeEntries, frameName, frameSignals, layoutSignals, placeOf, signalsOf } from '../../core/frames';
+import { position, usage } from '../../core/layout';
 import type { Target } from './router';
-import { busByName, messageById, publishersOf, realizationsOf, signalById } from './routing';
-import { receiversOf } from './connections';
-import { realizationText } from './sources';
+import { busByName, messageById, publishersOf, realizationsOf, signalById } from '../../core/routing';
+import { receiversOf } from '../../core/connections';
+import { realizationText } from '../../core/sources';
 
 /** What can be selected in a frame, and how a link or an earlier choice is matched to the project as it is now. */
 

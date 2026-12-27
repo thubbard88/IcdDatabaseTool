@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import type { Step } from '../../lib/instances/roles';
-import type { InterfaceInput } from '../../lib/instances/types';
+import type { Step } from '../../../core/instances/roles';
+import type { InterfaceInput } from '../../../core/instances/types';
 import { Go } from '../../lib/router';
-import { list } from '../../lib/routing';
+import { list } from '../../../core/routing';
 import { Bar } from './EditBar';
 import { Editing } from '../readOnly/Editing';
 

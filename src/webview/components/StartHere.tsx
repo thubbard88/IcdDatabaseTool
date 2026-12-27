@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { ScreenId } from '../lib/checks';
+import type { ScreenId } from '../../core/checks';
 import { carriesChannels } from '../../core/protocols';
 import { beginDraft } from '../lib/addSignalSession';
 import { guideAt, openGuides, useDrafts } from '../lib/guided';

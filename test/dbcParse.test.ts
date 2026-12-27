@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { attribute, parseDbc } from '../src/webview/lib/dbc/parse';
-import { readBytes, writeBytes } from '../src/webview/lib/dbc/text';
+import { attribute, parseDbc } from '../src/core/dbc/parse';
+import { readBytes, writeBytes } from '../src/core/dbc/text';
 import { dbcText, vectors } from './dbcFixture';
 
 describe('what cantools and canmatrix read', () => {

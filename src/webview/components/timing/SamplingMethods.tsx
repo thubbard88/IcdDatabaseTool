@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { delayFaults, errorFaults, faultSentence } from '../../lib/inputFaults';
-import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods, updateSamplingMethod } from '../../lib/sampling';
+import { delayFaults, errorFaults, faultSentence } from '../../../core/inputFaults';
+import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods, updateSamplingMethod } from '../../../core/sampling';
 import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import type { SamplingMethod } from '../../../core/model/types';

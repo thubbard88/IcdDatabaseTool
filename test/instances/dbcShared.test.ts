@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { keptDesign, withDesign } from '../../src/storage/records';
 import { named } from '../../src/storage/names';
-import { exportDbc } from '../../src/webview/lib/dbc/export';
+import { exportDbc } from '../../src/core/dbc/export';
 import { planImport, type Choices } from '../../src/webview/lib/dbc/import';
-import { parseDbc } from '../../src/webview/lib/dbc/parse';
-import { setFrameFor } from '../../src/webview/lib/frameReach';
-import type { Setting } from '../../src/webview/lib/instances/types';
+import { parseDbc } from '../../src/core/dbc/parse';
+import { setFrameFor } from '../../src/core/frameReach';
+import type { Setting } from '../../src/core/instances/types';
 import { sampleProject } from '../../src/webview/model/sample';
 import type { Project } from '../../src/core/model/types';
 import { CHOICES } from '../dbcFixture';

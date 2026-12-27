@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyPreview, compare, previewOf } from '../src/webview/lib/timingCandidate';
+import { applyPreview, compare, previewOf } from '../src/core/timingCandidate';
 import type { Target } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';

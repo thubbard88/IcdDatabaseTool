@@ -1,9 +1,9 @@
-import { frameName } from '../../lib/frames';
-import { definitionText } from '../../lib/instances/sharedEdit';
-import { fieldsOfEncoding } from '../../lib/instances/definitionFields';
-import type { DefinitionRevision, InstanceDesign } from '../../lib/instances/types';
+import { frameName } from '../../../core/frames';
+import { definitionText } from '../../../core/instances/sharedEdit';
+import { fieldsOfEncoding } from '../../../core/instances/definitionFields';
+import type { DefinitionRevision, InstanceDesign } from '../../../core/instances/types';
 import type { Target } from '../../lib/router';
-import { asBus, encodingProtocols } from '../../lib/eligibility';
+import { asBus, encodingProtocols } from '../../../core/eligibility';
 import type { Project } from '../../../core/model/types';
 
 /** What a link to a definition can be about, in words. The keys are the boxes of lib/eligibility.ts. */

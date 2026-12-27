@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { baselineProject, exportProblem, inFileName } from '../../lib/baselines';
-import { exportDbc, isDbcBus, NO_PLACE } from '../../lib/dbc/export';
-import { writeBytes } from '../../lib/dbc/text';
-import { list, plural } from '../../lib/routing';
+import { baselineProject, exportProblem, inFileName } from '../../../core/baselines';
+import { exportDbc, isDbcBus, NO_PLACE } from '../../../core/dbc/export';
+import { writeBytes } from '../../../core/dbc/text';
+import { list, plural } from '../../../core/routing';
 import { saveBytes } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
 import type { Bus } from '../../../core/model/types';

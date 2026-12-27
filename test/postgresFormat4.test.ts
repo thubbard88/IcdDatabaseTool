@@ -6,8 +6,8 @@ import { PostgresRepository, setUpTables } from '../src/storage/postgresReposito
 import { SCHEMA } from '../src/storage/postgresTables';
 import { converted, designOfStored } from '../src/storage/records';
 import type { StoredProject } from '../src/storage/storedProject';
-import { setValue } from '../src/webview/lib/instances/installations';
-import { reviseFrom } from '../src/webview/lib/instances/revisions';
+import { setValue } from '../src/core/instances/installations';
+import { reviseFrom } from '../src/core/instances/revisions';
 import { copy, dice, done, giver, randomOld, storedSample, threeAdcs, withConfiguration } from './instances/fixtures';
 import { servers, type Server } from './postgresServer';
 

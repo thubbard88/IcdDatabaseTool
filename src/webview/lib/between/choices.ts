@@ -1,13 +1,13 @@
 import type { Bus, Project } from '../../../core/model/types';
-import type { DefinitionRevision, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceRevision } from '../instances/types';
-import { definitionRevision, deviceName, deviceOf, inputIsTaken, interfaceRevision } from '../instances/values';
-import { expectedText } from '../expected/carriers';
-import { acceptsDefinition } from '../expected/source';
+import type { DefinitionRevision, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceRevision } from '../../../core/instances/types';
+import { definitionRevision, deviceName, deviceOf, inputIsTaken, interfaceRevision } from '../../../core/instances/values';
+import { expectedText } from '../../../core/expected/carriers';
+import { acceptsDefinition } from '../../../core/expected/source';
 import { keptDesign } from '../../../storage/records';
-import { sentUnder, strapOf } from '../expected/strapped';
-import { usesInstances } from '../instances/shown';
+import { sentUnder, strapOf } from '../../../core/expected/strapped';
+import { usesInstances } from '../../../core/instances/shown';
 import { carriesFrames, packingStyle } from '../../../core/protocols';
-import { describedBy, packingFor, portFor, type Way } from './plan';
+import { describedBy, packingFor, portFor, type Way } from '../../../core/between/plan';
 
 /** The address of the form on a page of its own, below Messages. No message ID has a colon in it. */
 export const SEND_MESSAGE = 'send:definition';

@@ -1,15 +1,15 @@
-import { runChecks } from '../../src/webview/lib/checks';
+import { runChecks } from '../../src/core/checks';
 import { calledNow, effectOf, outcomeOf } from '../../src/webview/lib/guided/review';
-import { install, publishDefinition, transmit } from '../../src/webview/lib/instances/installations';
-import type { InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
+import { install, publishDefinition, transmit } from '../../src/core/instances/installations';
+import type { InstanceDesign, NewId } from '../../src/core/instances/types';
 import { done } from '../instances/fixtures';
 import { describe, expect, it } from 'vitest';
 import { keptDesign } from '../../src/storage/records';
 import { busesFor, firstBus, firstMessage, lrusFor, messagesFor, NEW_MESSAGE } from '../../src/webview/lib/between/choices';
-import { betweenEdit, planBetween, portFor, type Between } from '../../src/webview/lib/between/plan';
-import { editRecords } from '../../src/webview/lib/editRecords';
-import { interfaceRevision } from '../../src/webview/lib/instances/values';
-import { carrierBuses } from '../../src/webview/lib/routing';
+import { betweenEdit, planBetween, portFor, type Between } from '../../src/core/between/plan';
+import { editRecords } from '../../src/core/editRecords';
+import { interfaceRevision } from '../../src/core/instances/values';
+import { carrierBuses } from '../../src/core/routing';
 import type { Project } from '../../src/core/model/types';
 import { FCC, RA, trial, type Options, type Trial } from './fixture';
 

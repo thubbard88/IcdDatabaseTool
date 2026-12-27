@@ -1,17 +1,17 @@
-import { bindingEffect } from '../../lib/bindings/follow';
+import { bindingEffect } from '../../../core/bindings/follow';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   NEW_SUBSYSTEM, addMessage, addSubsystem, addToMessage, addable, deleteMessage, deleteSubsystem, editMessage, messageForm, messageProblems, messageReferences, soleSender,
   renameSubsystem, subsystemProblem, subsystemUses, takeOut, type MessageForm,
-} from '../../lib/editMessage';
+} from '../../../core/editMessage';
 import { AddButtons } from '../AddButtons';
 import { quickTitle } from '../../lib/addWords';
 import { FILES } from '../../lib/files';
 import { beginMessage } from '../../lib/addMessageSession';
 import { Go, navigate } from '../../lib/router';
-import { list, plural, signalById } from '../../lib/routing';
-import { calledWithSource, publishedBy } from '../../lib/sources';
-import { nextId } from '../../lib/usedIds';
+import { list, plural, signalById } from '../../../core/routing';
+import { calledWithSource, publishedBy } from '../../../core/sources';
+import { nextId } from '../../../core/usedIds';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
 import type { Message } from '../../../core/model/types';

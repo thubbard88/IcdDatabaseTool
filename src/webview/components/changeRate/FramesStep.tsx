@@ -1,7 +1,7 @@
 import { changedWith, frameField, frameRateField, isOnly, nextHz, periodText, placesOf, proposedHz, requiredHz } from '../../lib/changeRate';
-import { reachText, usersOf } from '../../lib/frameReach';
-import { slowText, tooSlow } from '../../lib/endToEndDelay';
-import { list, signalById } from '../../lib/routing';
+import { reachText, usersOf } from '../../../core/frameReach';
+import { slowText, tooSlow } from '../../../core/endToEndDelay';
+import { list, signalById } from '../../../core/routing';
 import { Check, Pick, Text } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './ChangeRate';

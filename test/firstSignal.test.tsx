@@ -1,11 +1,11 @@
-import { rateNote } from '../src/webview/lib/frames';
+import { rateNote } from '../src/core/frames';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { currentDraft, endDraft } from '../src/webview/lib/addSignalSession';
-import { portNeeds, usualFor, type PortUse } from '../src/webview/lib/guided/hardware';
-import { NEW_SUBSYSTEM } from '../src/webview/lib/editMessage';
-import { runChecks } from '../src/webview/lib/checks';
+import { portNeeds, usualFor, type PortUse } from '../src/core/hardware';
+import { NEW_SUBSYSTEM } from '../src/core/editMessage';
+import { runChecks } from '../src/core/checks';
 import { navigate } from '../src/webview/lib/router';
 import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';

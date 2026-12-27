@@ -1,11 +1,11 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { emptyForm, formProblems, isNumeric, nextRow, nextSignalId, type EnumRow, type Problems, type SignalForm } from '../lib/newSignal';
+import { emptyForm, formProblems, isNumeric, nextRow, nextSignalId, type EnumRow, type Problems, type SignalForm } from '../../core/newSignal';
 import { quickTitle } from '../lib/addWords';
 import { DELAY_HELP, MAX_RATE_HELP } from '../lib/hints';
-import { perSecond } from '../lib/sampling';
+import { perSecond } from '../../core/sampling';
 import type { Project, Signal } from '../../core/model/types';
 import { Panel } from './ui';
-import { waitWarning } from '../lib/endToEndDelay';
+import { waitWarning } from '../../core/endToEndDelay';
 import './newSignal.css';
 import { useChanged, useUnapplied } from './Unapplied';
 import { applied } from '../lib/openEdits';

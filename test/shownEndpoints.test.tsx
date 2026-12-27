@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
 import { SaveBar } from '../src/webview/components/SaveBar';
-import { addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
+import { addConfiguration, addTarget } from '../src/core/bindings/edit';
 import { inView, rememberShown, rememberedShown, whereRuns, withShown } from '../src/webview/lib/bindings/shown';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Step } from '../../lib/delayModel';
+import type { Step } from '../../../core/delayModel';
 
 /** A calculation line by line, with the numbers it used. */
 export function Steps({ title, steps, children }: { title: string; steps: Step[]; /** Said first, in words. */ children?: ReactNode }) {

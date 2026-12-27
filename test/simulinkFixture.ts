@@ -1,6 +1,6 @@
 import { designOf } from '../src/storage/migrate';
 import { stored } from '../src/storage/names';
-import { candidateOf, release } from '../src/webview/lib/baselines';
+import { candidateOf, release } from '../src/core/baselines';
 import type { Baseline, Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';
 

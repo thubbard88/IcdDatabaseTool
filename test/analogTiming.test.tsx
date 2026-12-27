@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { analogDelays, analogPaths, columnTotals } from '../src/webview/lib/analogDelay';
-import { basis, delayRows, summarize, verdict } from '../src/webview/lib/delayView';
-import { formulaFor, projectRequirements, REQUIREMENT_FORMULAS, signalRequirements } from '../src/webview/lib/requirements';
+import { analogDelays, analogPaths, columnTotals } from '../src/core/analogDelay';
+import { basis, delayRows, summarize, verdict } from '../src/core/delayView';
+import { formulaFor, projectRequirements, REQUIREMENT_FORMULAS, signalRequirements } from '../src/core/requirements';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { A, analogProject, B, editChannel, editReceiver, editSignal, editSource, surfaceSignal, trimSignal } from './analogFixture';

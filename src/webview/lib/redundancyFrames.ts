@@ -1,6 +1,6 @@
 import type { Device, Project } from '../../core/model/types';
-import type { InstanceDesign } from './instances/types';
-import { BAR_H, CARD_H, CARD_W, type Bounds } from './topology';
+import type { InstanceDesign } from '../../core/instances/types';
+import { BAR_H, CARD_H, CARD_W, type Bounds } from '../../core/topology';
 
 /**
  * Where Topology draws the LRUs of a redundancy group: side by side, in one

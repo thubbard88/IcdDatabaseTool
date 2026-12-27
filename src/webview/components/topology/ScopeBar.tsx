@@ -1,8 +1,8 @@
 import type { Part, Scope } from '../../lib/lanes';
 import { isLarge } from '../../lib/lanes';
-import { groupOf, NO_SCOPE, NO_SUBSYSTEM } from '../../lib/overview';
+import { groupOf, NO_SCOPE, NO_SUBSYSTEM } from '../../../core/overview';
 import { navigate } from '../../lib/router';
-import { devicesOn, list, plural } from '../../lib/routing';
+import { devicesOn, list, plural } from '../../../core/routing';
 import { shade } from '../../lib/shade';
 import type { Bus, Project } from '../../../core/model/types';
 

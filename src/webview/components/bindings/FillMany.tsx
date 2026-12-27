@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { columnsOf, FLIGHT_SOFTWARE, type Column } from '../../lib/bindings/columns';
-import { inDesign } from '../../lib/bindings/fill';
-import { discretesLeft } from '../../lib/bindings/fillMany';
+import { columnsOf, FLIGHT_SOFTWARE, type Column } from '../../../core/bindings/columns';
+import { inDesign } from '../../../core/bindings/fill';
+import { discretesLeft } from '../../../core/bindings/fillMany';
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';
 import { CsvPreview } from './CsvPreview';

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fixProblem, fixRequirementIds, formerIds, idCsv, idRows, isFixed, versionsBefore, type IdRow } from '../../lib/requirementIds';
+import { fixProblem, fixRequirementIds, formerIds, idCsv, idRows, isFixed, versionsBefore, type IdRow } from '../../../core/requirementIds';
 import { Go } from '../../lib/router';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { saveFile } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';

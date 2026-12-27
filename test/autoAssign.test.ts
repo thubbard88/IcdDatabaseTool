@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
-import { applyAssignment, emptyRealization, openBuses, proposeAssignment } from '../src/webview/lib/autoAssign';
-import { overlaps } from '../src/webview/lib/layout';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
+import { applyAssignment, emptyRealization, openBuses, proposeAssignment } from '../src/core/autoAssign';
+import { overlaps } from '../src/core/layout';
+import { setDeviceSampling } from '../src/core/sampling';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Layout, Project, Signal } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';

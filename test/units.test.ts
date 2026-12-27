@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { conversion, fits, inverse, type Line } from '../src/webview/lib/units';
-import { simulinkUnit } from '../src/webview/lib/simulink/matlab';
+import { conversion, fits, inverse, type Line } from '../src/core/units';
+import { simulinkUnit } from '../src/core/simulink/matlab';
 
 const line = (from: string, to: string): Line => {
   const made = conversion(from, to);

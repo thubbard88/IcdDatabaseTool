@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connect, portsAgree, unconnected, type PortChoice } from '../src/webview/lib/connect';
+import { connect, portsAgree, unconnected, type PortChoice } from '../src/core/connect';
 import type { Project } from '../src/core/model/types';
 import { sampleProject } from '../src/webview/model/sample';
 import { portsProject } from './portsProject';

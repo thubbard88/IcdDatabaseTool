@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { withDesign } from '../../src/storage/records';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { mappingOf } from '../../src/webview/lib/lookup';
-import { definitionKey, isShared, mappingFor, messageText, severalSources, sourceOf, subscriptionOf } from '../../src/webview/lib/sources';
+import type { InstanceDesign } from '../../src/core/instances/types';
+import { mappingOf } from '../../src/core/lookup';
+import { definitionKey, isShared, mappingFor, messageText, severalSources, sourceOf, subscriptionOf } from '../../src/core/sources';
 import { sampleProject } from '../../src/webview/model/sample';
 import type { Project, SoftwareMapping } from '../../src/core/model/types';
 import { manyDevices } from '../largeProject';

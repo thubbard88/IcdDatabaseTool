@@ -2,14 +2,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
-import { valueRowsOf, choicesOf } from '../src/webview/lib/endToEndPath';
+import { valueRowsOf, choicesOf } from '../src/core/endToEndPath';
 import { FILES } from '../src/webview/lib/files';
 import { navigate } from '../src/webview/lib/router';
 import { importProblems, newImport, planOf, withFiles, withUses } from '../src/webview/lib/sheets/draft';
-import { openColumns, propose, SKIP, sourcesOf, withColumn, type Use } from '../src/webview/lib/sheets/mapping';
+import { openColumns, propose, SKIP, sourcesOf, withColumn, type Use } from '../src/core/sheets/mapping';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
-import { csvFiles, sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
-import { readFile } from '../src/webview/lib/sheets/files';
+import { csvFiles, sheetsOf, xlsxFile } from '../src/core/sheets/workbook';
+import { readFile } from '../src/core/sheets/files';
 import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';

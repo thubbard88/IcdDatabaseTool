@@ -1,10 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { cellReader, readerOf } from '../../lib/bindings/cells';
-import { columnsOf, type Column } from '../../lib/bindings/columns';
-import { confirmation, copyNameTo, type Confirmed } from '../../lib/bindings/entry';
-import type { GridRow } from '../../lib/bindings/rows';
-import type { TableCell } from '../../lib/bindings/table';
-import { waitingAt, type Waiting, targetOf } from '../../lib/bindings/waiting';
+import { cellReader, readerOf } from '../../../core/bindings/cells';
+import { columnsOf, type Column } from '../../../core/bindings/columns';
+import { confirmation, copyNameTo, type Confirmed } from '../../../core/bindings/entry';
+import type { GridRow } from '../../../core/bindings/rows';
+import type { TableCell } from '../../../core/bindings/table';
+import { waitingAt, type Waiting, targetOf } from '../../../core/bindings/waiting';
 import { useProject } from '../../model/store';
 import type { Configuration, Project } from '../../../core/model/types';
 import type { At } from '../bindings/BindingsGrid';

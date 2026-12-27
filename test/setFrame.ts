@@ -1,4 +1,4 @@
-import * as edits from '../src/webview/lib/designEdits';
+import * as edits from '../src/core/designEdits';
 import type { Frame, Project } from '../src/core/model/types';
 
 /** A project in which one frame has other values. */

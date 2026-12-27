@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { unedited } from '../../lib/savedAs';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
-import { samplingMethods } from '../../lib/sampling';
-import { delayText, marginText, outcomeTone, signalText, type TimingPath } from '../../lib/timing';
-import { applyPreview, compare, previewOf, type Candidate, type Preview } from '../../lib/timingCandidate';
-import { refOf, type PathRef } from '../../lib/timingSelection';
-import { STANDARD_RATES_HZ, whatIfFaster } from '../../lib/timingWhatIf';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
+import { samplingMethods } from '../../../core/sampling';
+import { delayText, marginText, outcomeTone, signalText, type TimingPath } from '../../../core/timing';
+import { applyPreview, compare, previewOf, type Candidate, type Preview } from '../../../core/timingCandidate';
+import { refOf, type PathRef } from '../../../core/timingSelection';
+import { STANDARD_RATES_HZ, whatIfFaster } from '../../../core/timingWhatIf';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
 import type { Project } from '../../../core/model/types';

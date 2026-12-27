@@ -7,7 +7,7 @@ import { named } from '../src/storage/names';
 import { NotSetUpError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
 import { toParts, toRows, type Content } from '../src/storage/postgresRows';
 import { SCHEMA, setUpScript, STEPS } from '../src/storage/postgresTables';
-import { pendingChanges } from '../src/webview/lib/changes';
+import { pendingChanges } from '../src/core/changes';
 import { formatAnswers } from './formatAnswers';
 import { servers, type Server } from './postgresServer';
 import { checked, fromFiles, postgresRepository } from './present';

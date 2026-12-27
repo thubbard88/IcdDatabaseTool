@@ -1,6 +1,6 @@
 import { useContext } from 'react';
-import { neededOf } from '../../lib/instances/installed';
-import { deviceName } from '../../lib/instances/values';
+import { neededOf } from '../../../core/instances/installed';
+import { deviceName } from '../../../core/instances/values';
 import { Go } from '../../lib/router';
 import { useInstances } from '../../model/instances';
 import { Ctx } from '../../model/store';

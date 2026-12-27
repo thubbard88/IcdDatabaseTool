@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { groupOf, kindWords, NO_SUBSYSTEM, overviewOf, pairId, sentWords, shortNames, startsWithOverview } from '../src/webview/lib/overview';
+import { groupOf, kindWords, NO_SUBSYSTEM, overviewOf, pairId, sentWords, shortNames, startsWithOverview } from '../src/core/overview';
 import { BOX_W, namesIn, overviewDrawing } from '../src/webview/lib/overviewDrawing';
 import { currentRoute, navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';

@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { freshId } from '../../lib/addSignal';
-import { NEED_NAMES, portNeeds, sameType, typeEvidence, withStaged, type PortUse, type StagedEdit } from '../../lib/guided/hardware';
-import { fillFromWiring, typeFromDevice, typeImpact } from '../../lib/interfaces';
-import { typeOf } from '../../lib/ports';
-import { deviceById, list } from '../../lib/routing';
-import { samplingMethods } from '../../lib/sampling';
+import { NEED_NAMES, portNeeds, sameType, typeEvidence, withStaged, type PortUse, type StagedEdit } from '../../../core/hardware';
+import { fillFromWiring, typeFromDevice, typeImpact } from '../../../core/interfaces';
+import { typeOf } from '../../../core/ports';
+import { deviceById, list } from '../../../core/routing';
+import { samplingMethods } from '../../../core/sampling';
 import type { DeviceType, Project } from '../../../core/model/types';
 import { PortTable, readType, rowOf, type Row } from '../interfaces/PortTable';
 import { RouteChanges } from '../interfaces/RouteChanges';

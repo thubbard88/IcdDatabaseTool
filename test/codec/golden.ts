@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { DEFAULT_CODEC, type CodecOptions } from '../../src/webview/lib/codec/cCodec';
-import type { Values, Vector } from '../../src/webview/lib/codec/vectors';
+import { DEFAULT_CODEC, type CodecOptions } from '../../src/core/codec/cCodec';
+import type { Values, Vector } from '../../src/core/codec/vectors';
 import { design } from './fixture';
 
 /** Bytes that no code of the workbench made: worked out by hand, or by the Python package cantools. For every language. */

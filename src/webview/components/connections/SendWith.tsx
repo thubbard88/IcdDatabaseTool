@@ -1,4 +1,4 @@
-import type { Offer } from '../../lib/unsent';
+import type { Offer } from '../../../core/unsent';
 import { Check } from '../guided/fields';
 import '../guided/guided.css';
 

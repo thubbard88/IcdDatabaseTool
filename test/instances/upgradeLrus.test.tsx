@@ -2,11 +2,11 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keptDesign, withDesign } from '../../src/storage/records';
 import { Shell } from '../../src/webview/App';
-import { upgrade } from '../../src/webview/lib/instances/installations';
-import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import type { Edited, InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
+import { upgrade } from '../../src/core/instances/installations';
+import { editDefinition, editInterface, release, reviseFrom } from '../../src/core/instances/revisions';
+import type { Edited, InstanceDesign, NewId } from '../../src/core/instances/types';
 import { currentRoute, navigate } from '../../src/webview/lib/router';
-import { checksOf } from '../../src/webview/lib/shared';
+import { checksOf } from '../../src/core/shared';
 import { newUpgrade, planOf, reviewUpgrade, upgradeProblems, type UpgradeDraft } from '../../src/webview/lib/upgradeLrus';
 import { upgradeGuide } from '../../src/webview/lib/upgradeLrusSession';
 import { sampleProject } from '../../src/webview/model/sample';

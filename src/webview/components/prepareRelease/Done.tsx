@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { releaseIn } from '../../lib/prepareRelease';
 import { releaseGuide, writeFiles } from '../../lib/prepareReleaseSession';
-import { MANIFEST, outcomeOf, packageFolder, releaseFiles, type FileResult } from '../../lib/releaseFiles';
+import { MANIFEST, outcomeOf, packageFolder, releaseFiles, type FileResult } from '../../../core/releaseFiles';
 import { chooseExportFolder } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
 import { leave } from '../guided/Guided';

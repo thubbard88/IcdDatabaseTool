@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { InstanceDesign, InterfaceRevision } from '../../lib/instances/types';
-import { exportPackage, newNamespace } from '../../lib/library/package';
-import { list, plural } from '../../lib/routing';
+import type { InstanceDesign, InterfaceRevision } from '../../../core/instances/types';
+import { exportPackage, newNamespace } from '../../../core/library/package';
+import { list, plural } from '../../../core/routing';
 import { saveBytes } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
 import { useReviewBox } from '../instances/ReviewParts';

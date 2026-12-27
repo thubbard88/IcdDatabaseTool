@@ -1,22 +1,22 @@
 import { stored as inStoredForm } from '../../storage/names';
 import { keptDesign } from '../../storage/records';
 import type { Baseline, Project } from '../../core/model/types';
-import { approvalStates } from './approvals';
-import { baselineDesign, blockersOf, candidateOf, labelProblem, release, type Blocker, type Candidate } from './baselines';
-import { compareDesigns, pendingChanges, type ChangedItem } from './changes';
-import type { StructMode } from './codegen';
-import { diff } from './diff';
-import { sortFindings } from './dispositions';
-import type { AlsoMake } from './releaseFiles';
+import { approvalStates } from '../../core/approvals';
+import { baselineDesign, blockersOf, candidateOf, labelProblem, release, type Blocker, type Candidate } from '../../core/baselines';
+import { compareDesigns, pendingChanges, type ChangedItem } from '../../core/changes';
+import type { StructMode } from '../../core/codegen';
+import { diff } from '../../core/diff';
+import { sortFindings } from '../../core/dispositions';
+import type { AlsoMake } from '../../core/releaseFiles';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
-import { workingRevisionsInUse } from './instances/decisions';
-import { reachOf } from './instances/preview';
-import { usesInstances } from './instances/shown';
-import { definitionRevision, interfaceRevision } from './instances/values';
-import { nameProblem } from './people';
-import { plural } from './routing';
-import { checksum } from './sha256';
-import { checksOf } from './shared';
+import { workingRevisionsInUse } from '../../core/instances/decisions';
+import { reachOf } from '../../core/instances/preview';
+import { usesInstances } from '../../core/instances/shown';
+import { definitionRevision, interfaceRevision } from '../../core/instances/values';
+import { nameProblem } from '../../core/people';
+import { plural } from '../../core/routing';
+import { checksum } from '../../core/sha256';
+import { checksOf } from '../../core/shared';
 
 /**
  * The guided release. It decides nothing about releases itself: what blocks one, which approvals count and what is frozen

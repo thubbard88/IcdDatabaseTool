@@ -1,7 +1,7 @@
-import { columnOf } from '../../lib/analogDelay';
-import { delaySteps, partOf, plain, type DelayPart, type PartValue } from '../../lib/delayModel';
-import { isAnalog, onBus, onSampling, onSignal, type Choice, type Link } from '../../lib/endToEndPath';
-import { delayText, marginText } from '../../lib/timing';
+import { columnOf } from '../../../core/analogDelay';
+import { delaySteps, partOf, plain, type DelayPart, type PartValue } from '../../../core/delayModel';
+import { isAnalog, onBus, onSampling, onSignal, type Choice, type Link } from '../../../core/endToEndPath';
+import { delayText, marginText } from '../../../core/timing';
 import type { Project } from '../../../core/model/types';
 import { DelayOutcome, Status } from '../timing/Status';
 import { Mend } from './Mend';

@@ -1,7 +1,7 @@
 import { named } from '../src/storage/names';
 import { recordsBehind } from '../src/storage/records';
-import type { Integration } from '../src/webview/lib/bindings/data';
-import { subscriptionOf } from '../src/webview/lib/sources';
+import type { Integration } from '../src/core/bindings/data';
+import { subscriptionOf } from '../src/core/sources';
 import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Configuration, Layout, Project, SignalBinding, SoftwareMapping, Target } from '../src/core/model/types';

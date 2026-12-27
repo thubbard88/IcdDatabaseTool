@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { approvalBlocker, approvalStates, approve, approvedRevision, askFor, NOT_VERIFIED, removeApproval, roleProblem, stopAsking } from '../lib/approvals';
-import { candidateOf, type Candidate } from '../lib/baselines';
-import { checkedHistory } from '../lib/checks';
+import { approvalBlocker, approvalStates, approve, approvedRevision, askFor, NOT_VERIFIED, removeApproval, roleProblem, stopAsking } from '../../core/approvals';
+import { candidateOf, type Candidate } from '../../core/baselines';
+import { checkedHistory } from '../../core/checks';
 import { Go } from '../lib/router';
-import { cleanName, standingOf } from '../lib/people';
+import { cleanName, standingOf } from '../../core/people';
 import { leaving } from '../lib/openEdits';
 import { useProject } from '../model/store';
 import type { ApprovalRecord, Project } from '../../core/model/types';
@@ -11,7 +11,7 @@ import { ReleaseRule } from './ReleaseRule';
 import { Approvals } from './governed/Approvals';
 import { Panel } from './ui';
 import { useChanged, useUnapplied } from './Unapplied';
-import { localDay } from '../lib/day';
+import { localDay } from '../../core/day';
 import { Releasing, useNoRelease } from './readOnly/Editing';
 
 const small = { minHeight: 28, padding: '2px 10px' } as const;

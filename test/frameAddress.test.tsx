@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { emptyRealization, proposeAssignment } from '../src/webview/lib/autoAssign';
-import { runChecks } from '../src/webview/lib/checks';
-import { generateHeader } from '../src/webview/lib/codegen';
-import { addressProblem, frameAddress, frameLabel, frameName, frameProblem, layoutSignals, realizationTitle } from '../src/webview/lib/frames';
-import { busByName } from '../src/webview/lib/routing';
+import { emptyRealization, proposeAssignment } from '../src/core/autoAssign';
+import { runChecks } from '../src/core/checks';
+import { generateHeader } from '../src/core/codegen';
+import { addressProblem, frameAddress, frameLabel, frameName, frameProblem, layoutSignals, realizationTitle } from '../src/core/frames';
+import { busByName } from '../src/core/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Frame, Project } from '../src/core/model/types';

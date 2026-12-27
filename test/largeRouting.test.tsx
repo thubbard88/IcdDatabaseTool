@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { deviceById, devicesWith, messageById, realizationsOf } from '../src/webview/lib/lookup';
+import { deviceById, devicesWith, messageById, realizationsOf } from '../src/core/lookup';
 import { setPanel } from '../src/webview/lib/panel';
 import { navigate, type Target } from '../src/webview/lib/router';
-import { roleOf } from '../src/webview/lib/routing';
+import { roleOf } from '../src/core/routing';
 import { arrangeMessages, isLarge, matrixRows, pieces, recordAt } from '../src/webview/lib/routingMatrix';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';

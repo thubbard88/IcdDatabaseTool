@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup } from '@testing-library/react';
-import { busLoad } from '../src/webview/lib/busLoad';
-import { busByName } from '../src/webview/lib/routing';
+import { busLoad } from '../src/core/busLoad';
+import { busByName } from '../src/core/routing';
 import { ProjectProvider } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import { Connections } from '../src/webview/screens/Connections';

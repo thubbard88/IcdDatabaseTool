@@ -1,6 +1,6 @@
 import { confirmLru, editsOf, lruStates, nameOfLru, newLru, rebaseLru, reviewLru, STEPS, takeBus, type LruDraft, type LruStart, type StepId } from './addLru';
 import type { Project } from '../../core/model/types';
-import { withStaged } from './guided/hardware';
+import { withStaged } from '../../core/hardware';
 import { createGuide, type Origin, type Place } from './guided/session';
 
 /** The draft of the LRU being added. */

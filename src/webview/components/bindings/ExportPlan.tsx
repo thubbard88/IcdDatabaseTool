@@ -1,6 +1,6 @@
-import { connectionPlan } from '../../lib/bindings/plan/build';
-import { countedWords, unsavedIntegration } from '../../lib/bindings/words';
-import { plural } from '../../lib/routing';
+import { connectionPlan } from '../../../core/bindings/plan/build';
+import { countedWords, unsavedIntegration } from '../../../core/bindings/words';
+import { plural } from '../../../core/routing';
 import { saveBytes } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
 import type { Configuration } from '../../../core/model/types';

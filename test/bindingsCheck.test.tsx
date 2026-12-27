@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
 import { SaveBar } from '../src/webview/components/SaveBar';
-import { LEADS, leadOf } from '../src/webview/lib/bindings/findings';
-import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
-import * as resolver from '../src/webview/lib/bindings/resolve';
-import { pendingChanges } from '../src/webview/lib/changes';
+import { LEADS, leadOf } from '../src/core/bindings/findings';
+import { connectionPlan } from '../src/core/bindings/plan/build';
+import * as resolver from '../src/core/bindings/resolve';
+import { pendingChanges } from '../src/core/changes';
 import { navigate, travel } from '../src/webview/lib/router';
 import * as saveFiles from '../src/webview/lib/saveFile';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -21,8 +21,8 @@ import { fromFiles, toFiles } from './present';
 
 /* Issue #287: the connection check, the preview and the export on the page. */
 
-vi.mock('../src/webview/lib/bindings/resolve', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/bindings/resolve')>();
+vi.mock('../src/core/bindings/resolve', async (original) => {
+  const real = await original<typeof import('../src/core/bindings/resolve')>();
   return { ...real, resolve: vi.fn(real.resolve) };
 });
 

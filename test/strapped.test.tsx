@@ -2,12 +2,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { designOfStored, kept, keptDesign } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
-import { planBetween } from '../src/webview/lib/between/plan';
-import { runChecks } from '../src/webview/lib/checks';
-import { editRecords } from '../src/webview/lib/editRecords';
+import { planBetween } from '../src/core/between/plan';
+import { runChecks } from '../src/core/checks';
+import { editRecords } from '../src/core/editRecords';
 import { installProblems, newInstall, reviewInstall, lookUp } from '../src/webview/lib/installLru';
-import { edit } from '../src/webview/lib/instances/edit';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import { edit } from '../src/core/instances/edit';
+import type { InstanceDesign } from '../src/core/instances/types';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';

@@ -1,4 +1,4 @@
-import { codeSpan } from '../src/webview/lib/encoding';
+import { codeSpan } from '../src/core/encoding';
 import type { CodeField, Frame, LayoutField } from '../src/core/model/types';
 
 /** An ARINC 429 word carrying `value`, written as the layout and its code entry say. Pad and SDI are 0, SSM is 11. */

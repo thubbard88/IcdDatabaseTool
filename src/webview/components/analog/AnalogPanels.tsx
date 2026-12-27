@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Signal } from '../../../core/model/types';
-import { codesOf, compliance, conversionOf, converterProblem, endKind, filterPoints, loading, noiseFreeStep, readings, scalingLine, unitOf, validSpan } from '../../lib/analog';
-import { errorBudget } from '../../lib/analogBudget';
-import { digits } from '../../lib/analogChecks';
-import { budgetField, fieldRef, receiverSide, type Side } from '../../lib/analogEdit';
+import { codesOf, compliance, conversionOf, converterProblem, endKind, filterPoints, loading, noiseFreeStep, readings, scalingLine, unitOf, validSpan } from '../../../core/analog';
+import { errorBudget } from '../../../core/analogBudget';
+import { digits } from '../../../core/analogChecks';
+import { budgetField, fieldRef, receiverSide, type Side } from '../../../core/analogEdit';
 import { Panel, Stat } from '../ui';
 import { NotStated } from './FieldGroups';
 

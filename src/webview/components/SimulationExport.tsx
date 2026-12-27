@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { baselineProject, exportProblem } from '../lib/baselines';
+import { baselineProject, exportProblem } from '../../core/baselines';
 import { saveBytes } from '../lib/saveFile';
-import { simulationFiles } from '../lib/simulation/files';
+import { simulationFiles } from '../../core/simulation/files';
 import { useProject } from '../model/store';
 import { Panel } from './ui';
 import { UntilChecked } from './UntilChecked';

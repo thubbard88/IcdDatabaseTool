@@ -1,6 +1,6 @@
-import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
-import { addBus } from '../src/webview/lib/busEdit';
-import { setFrameAddress } from '../src/webview/lib/frames';
+import { applyAssignment, proposeAssignment } from '../src/core/autoAssign';
+import { addBus } from '../src/core/busEdit';
+import { setFrameAddress } from '../src/core/frames';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Layout, Project, Signal } from '../src/core/model/types';
 import { byHand } from './present';

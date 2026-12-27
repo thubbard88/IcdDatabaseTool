@@ -3,11 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { busNamespace } from '../../src/webview/lib/codegen';
-import type { CodecOptions } from '../../src/webview/lib/codec/cCodec';
-import type { Codec } from '../../src/webview/lib/codec/codecFiles';
-import { mayBeInvalid, type WireField } from '../../src/webview/lib/codec/wireFrames';
-import { vectorsOf, type Values, type Vector } from '../../src/webview/lib/codec/vectors';
+import { busNamespace } from '../../src/core/codegen';
+import type { CodecOptions } from '../../src/core/codec/cCodec';
+import type { Codec } from '../../src/core/codec/codecFiles';
+import { mayBeInvalid, type WireField } from '../../src/core/codec/wireFrames';
+import { vectorsOf, type Values, type Vector } from '../../src/core/codec/vectors';
 
 /** Builds and runs generated codecs with every C and C++ compiler that is there. */
 

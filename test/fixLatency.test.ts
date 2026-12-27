@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { applyFix, contributors, decides, diagnose, impactOf, isChosen, newFix, optionsFor, problemsByStep, rebaseFix, reviewFix, standing, type FixDraft } from '../src/webview/lib/fixLatency';
-import { busLoad } from '../src/webview/lib/busLoad';
-import { receiverDelays } from '../src/webview/lib/endToEndDelay';
-import { deliveriesOf } from '../src/webview/lib/shared';
-import { timingPaths } from '../src/webview/lib/timing';
-import { refKey, refOf } from '../src/webview/lib/timingSelection';
-import { nextUnresolved, unresolvedOf } from '../src/webview/lib/unresolved';
+import { busLoad } from '../src/core/busLoad';
+import { receiverDelays } from '../src/core/endToEndDelay';
+import { deliveriesOf } from '../src/core/shared';
+import { timingPaths } from '../src/core/timing';
+import { refKey, refOf } from '../src/core/timingSelection';
+import { nextUnresolved, unresolvedOf } from '../src/core/unresolved';
 import type { Device, Project } from '../src/core/model/types';
 import { CAS, fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
 import { setFrame } from './setFrame';

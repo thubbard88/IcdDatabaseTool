@@ -1,12 +1,12 @@
 import { memo, type ReactNode } from 'react';
-import { flowsWith, receivedNote, sentNote, type Flow } from '../../lib/flows';
-import { messagesAt } from '../../lib/lookup';
+import { flowsWith, receivedNote, sentNote, type Flow } from '../../../core/flows';
+import { messagesAt } from '../../../core/lookup';
 import { Go } from '../../lib/router';
-import { sendersOf } from '../../lib/connections';
-import { busScreen, list, messageById, publishersOf, realizationsOn, roleOf } from '../../lib/routing';
+import { sendersOf } from '../../../core/connections';
+import { busScreen, list, messageById, publishersOf, realizationsOn, roleOf } from '../../../core/routing';
 import type { Bus, Device, Project, Role } from '../../../core/model/types';
 import { Panel } from '../ui';
-import { calledWithSource } from '../../lib/sources';
+import { calledWithSource } from '../../../core/sources';
 
 const List = ({ items, none }: { items: { key: string; text: ReactNode; note?: string }[]; none: string }) =>
   (items.length ? <ul className="topo-roles">{items.map((x) => <li key={x.key}>{x.text}{x.note && <span className="error"> ({x.note})</span>}</li>)}</ul> : <span className="muted">{none}</span>);

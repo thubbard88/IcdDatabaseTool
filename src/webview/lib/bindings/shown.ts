@@ -1,7 +1,7 @@
 import type { Project } from '../../../core/model/types';
-import { list } from '../routing';
-import { allTargets } from './data';
-import { runsAs, standingAt } from './configurations';
+import { list } from '../../../core/routing';
+import { allTargets } from '../../../core/bindings/data';
+import { runsAs, standingAt } from '../../../core/bindings/configurations';
 
 /**
  * Which software endpoints the pages of LRUs show. It is how the pages are looked at, and no part of the project: the

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { codesOf } from '../src/webview/lib/analog';
-import { errorBudget } from '../src/webview/lib/analogBudget';
-import { analogChecks } from '../src/webview/lib/analogChecks';
-import { deliveriesOf } from '../src/webview/lib/delivered';
+import { codesOf } from '../src/core/analog';
+import { errorBudget } from '../src/core/analogBudget';
+import { analogChecks } from '../src/core/analogChecks';
+import { deliveriesOf } from '../src/core/delivered';
 import type { AnalogChannel, Signal } from '../src/core/model/types';
 import { analogProject, channelA, surfaceSignal } from './analogFixture';
 import { convert, rootSum, worstSum } from './reference/signals';

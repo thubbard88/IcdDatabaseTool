@@ -1,8 +1,8 @@
-import { bindingsOfSignal } from '../../lib/bindings/follow';
+import { bindingsOfSignal } from '../../../core/bindings/follow';
 import { useEffect, useRef, useState } from 'react';
-import { clearLeftovers, deleteSignal, fixedIn, leftoverMappings, signalReferences } from '../../lib/editSignal';
+import { clearLeftovers, deleteSignal, fixedIn, leftoverMappings, signalReferences } from '../../../core/editSignal';
 import { navigate, useRoute } from '../../lib/router';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Signal } from '../../../core/model/types';
 import { Ask } from './Ask';

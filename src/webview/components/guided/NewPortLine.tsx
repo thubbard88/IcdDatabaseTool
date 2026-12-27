@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { alsoOnIt, portFacts } from '../../lib/newPort';
+import { alsoOnIt, portFacts } from '../../../core/newPort';
 import type { PortType, Project } from '../../../core/model/types';
 import { Pick, Text } from './fields';
 

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { bindingEffect } from '../../lib/bindings/follow';
+import { bindingEffect } from '../../../core/bindings/follow';
 import { Go } from '../../lib/router';
 import type { Project } from '../../../core/model/types';
 

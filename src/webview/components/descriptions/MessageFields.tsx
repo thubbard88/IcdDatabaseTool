@@ -1,11 +1,11 @@
 import type { MessagePick, Place } from '../../lib/descriptions/entry';
-import { waitingOf } from '../../lib/descriptions/waiting';
-import { NEW_SUBSYSTEM } from '../../lib/editMessage';
-import { carriersOf } from '../../lib/expected/carriers';
-import { definitionRevision } from '../../lib/instances/values';
-import type { InstanceDesign } from '../../lib/instances/types';
+import { waitingOf } from '../../../core/descriptions/waiting';
+import { NEW_SUBSYSTEM } from '../../../core/editMessage';
+import { carriersOf } from '../../../core/expected/carriers';
+import { definitionRevision } from '../../../core/instances/values';
+import type { InstanceDesign } from '../../../core/instances/types';
 import type { InstanceView } from '../../lib/instances/view';
-import type { Problems } from '../../lib/newSignal';
+import type { Problems } from '../../../core/newSignal';
 import { Editing } from '../readOnly/Editing';
 import { Field } from './Field';
 

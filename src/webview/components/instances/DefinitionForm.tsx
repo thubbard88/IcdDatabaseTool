@@ -1,7 +1,7 @@
 import { Fragment, useId, useMemo, useState, type FormEvent } from 'react';
-import { fieldsOfEncoding } from '../../lib/instances/definitionFields';
-import { at, definitionEdit, definitionText, type DefinitionText } from '../../lib/instances/sharedEdit';
-import type { DefinitionRevision } from '../../lib/instances/types';
+import { fieldsOfEncoding } from '../../../core/instances/definitionFields';
+import { at, definitionEdit, definitionText, type DefinitionText } from '../../../core/instances/sharedEdit';
+import type { DefinitionRevision } from '../../../core/instances/types';
 import type { InstanceView } from '../../lib/instances/view';
 import '../frame/frameSettings.css';
 import { SharedEdit } from './SharedEdit';

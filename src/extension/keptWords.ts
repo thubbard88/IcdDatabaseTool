@@ -1,8 +1,8 @@
-import { compareDesigns, kindLabel } from '../webview/lib/changes';
+import { compareDesigns, kindLabel } from '../core/changes';
 import { keptToShow } from '../storage/records';
-import { diff } from '../webview/lib/diff';
-import { plural } from '../webview/lib/routing';
-import { countedWords, unsavedIntegration } from '../webview/lib/bindings/words';
+import { diff } from '../core/diff';
+import { plural } from '../core/routing';
+import { countedWords, unsavedIntegration } from '../core/bindings/words';
 import { emptyProject } from '../core/model/empty';
 import type { Found, Unsaved } from './keptEdits';
 

@@ -1,5 +1,5 @@
 import { QUICK_ADD } from './addWords';
-import type { ScreenId } from './checks';
+import type { ScreenId } from '../../core/checks';
 import type { Project } from '../../core/model/types';
 import { currentRoute, navigate } from './router';
 import { leaving } from './openEdits';

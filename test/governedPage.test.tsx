@@ -5,12 +5,12 @@ import { SessionHost } from '../src/extension/session';
 import type { Answer, Governed, GovernedAct } from '../src/core/model/governed';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { ConflictError, type Access, type ProjectRepository, type Stored } from '../src/storage/repository';
-import { candidateOf } from '../src/webview/lib/baselines';
-import { changeId } from '../src/webview/lib/diff';
-import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { acceptWarning } from '../src/webview/lib/dispositions';
-import { runChecks } from '../src/webview/lib/checks';
-import { approveBlocker, eventText, madeByAccount, manageBlocker, missingRoles, reasonProblem, releaseAct, releaseBlocker, revokeBlocker, rolesProblem, withdrawBlocker } from '../src/webview/lib/governed';
+import { candidateOf } from '../src/core/baselines';
+import { changeId } from '../src/core/diff';
+import { commitChanges, pendingChanges } from '../src/core/changes';
+import { acceptWarning } from '../src/core/dispositions';
+import { runChecks } from '../src/core/checks';
+import { approveBlocker, eventText, madeByAccount, manageBlocker, missingRoles, reasonProblem, releaseAct, releaseBlocker, revokeBlocker, rolesProblem, withdrawBlocker } from '../src/core/governed';
 import type { Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';
 

@@ -3,11 +3,11 @@ import { combineStates, namesOfAll, type CombineDraft, type Plan, type StepId } 
 import { applyCombination, designIn, planFor, reviewCombination } from '../../lib/combineReview';
 import { beginCombine, combineGuide } from '../../lib/combineSession';
 import type { Problem } from '../../lib/guided/steps';
-import { deviceName, deviceOf, interfaceRevision } from '../../lib/instances/values';
-import type { InstanceDesign } from '../../lib/instances/types';
-import { deviceOf as deviceNamed } from '../../lib/lookup';
+import { deviceName, deviceOf, interfaceRevision } from '../../../core/instances/values';
+import type { InstanceDesign } from '../../../core/instances/types';
+import { deviceOf as deviceNamed } from '../../../core/lookup';
 import { navigate, type Target } from '../../lib/router';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { KeyValue, Panel } from '../ui';

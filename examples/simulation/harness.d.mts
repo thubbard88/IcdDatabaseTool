@@ -1,4 +1,4 @@
-import type { EncodedField, Encoding, FrameEntry, MessageEntry, SignalEntry, SimulationFile } from '../../src/webview/lib/simulation/file';
+import type { EncodedField, Encoding, FrameEntry, MessageEntry, SignalEntry, SimulationFile } from '../../src/core/simulation/file';
 
 /** For the tests of the workbench. The harness itself needs none of this. */
 

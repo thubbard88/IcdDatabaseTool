@@ -1,8 +1,8 @@
 import type { Project } from '../../core/model/types';
 import { confirmFix, fixIsIn, fixStates, newFix, rebaseFix, reviewFix, STEPS, type FixDraft, type FixStart, type StepId } from './fixLatency';
 import { createGuide, type Origin, type Place } from './guided/session';
-import { signalById } from './routing';
-import { fromSource } from './sources';
+import { signalById } from '../../core/routing';
+import { fromSource } from '../../core/sources';
 
 /** The draft of the delivery being corrected. */
 

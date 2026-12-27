@@ -8,15 +8,15 @@ import { blank, LIMITS, tell, tooDeep, tooLong, visible, withStates, workingCopy
 import { plain, type Content } from '../src/storage/postgresRows';
 import { kept, received, toSend } from '../src/storage/records';
 import { shapeOf, type Shape } from '../src/storage/validate';
-import { approve, removeApproval } from '../src/webview/lib/approvals';
-import { candidateOf, release } from '../src/webview/lib/baselines';
-import { addBinding } from '../src/webview/lib/bindings/edit';
-import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
-import { runChecks } from '../src/webview/lib/checks';
-import { historyProblems } from '../src/webview/lib/commits';
-import { acceptWarning, withdrawDecision } from '../src/webview/lib/dispositions';
-import { checksum } from '../src/webview/lib/sha256';
+import { approve, removeApproval } from '../src/core/approvals';
+import { candidateOf, release } from '../src/core/baselines';
+import { addBinding } from '../src/core/bindings/edit';
+import { commitChanges, pendingChanges } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
+import { runChecks } from '../src/core/checks';
+import { historyProblems } from '../src/core/commits';
+import { acceptWarning, withdrawDecision } from '../src/core/dispositions';
+import { checksum } from '../src/core/sha256';
 import { made, seeded, withIntegration } from './integrationFixture';
 import { releasable } from './releaseFixture';
 

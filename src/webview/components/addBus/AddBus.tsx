@@ -3,7 +3,7 @@ import { applyBus, busStates, editsOf, hardwareOf, nameOfBus, problemsByStep, re
 import { busGuide, type BusSession } from '../../lib/addBusSession';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
-import { devicesOn, list, plural } from '../../lib/routing';
+import { devicesOn, list, plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';

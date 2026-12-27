@@ -5,7 +5,7 @@ import { FILES } from '../src/webview/lib/files';
 import { keptText, restoreDrafts } from '../src/webview/lib/guided';
 import { navigate } from '../src/webview/lib/router';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
-import { sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
+import { sheetsOf, xlsxFile } from '../src/core/sheets/workbook';
 import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';

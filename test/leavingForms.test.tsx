@@ -8,7 +8,7 @@ import type { StoredProject } from '../src/storage/storedProject';
 import { Shell } from '../src/webview/App';
 import { ask } from '../src/webview/lib/askedActions';
 import { QUICK_ADD } from '../src/webview/lib/addWords';
-import type { ScreenId } from '../src/webview/lib/checks';
+import type { ScreenId } from '../src/core/checks';
 import { combineGuide } from '../src/webview/lib/combineSession';
 import { MIN_WIDTH, setPanel } from '../src/webview/lib/panel';
 import { currentRoute, href, navigate, type Target } from '../src/webview/lib/router';

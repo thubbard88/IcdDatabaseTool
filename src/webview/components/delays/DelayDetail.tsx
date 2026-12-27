@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { isAnalogDelay, type DelayRow } from '../../lib/delayView';
-import { delaySteps, errorBasis, errorText, rateStep, TERMS, type DelayPart } from '../../lib/delayModel';
+import { isAnalogDelay, type DelayRow } from '../../../core/delayView';
+import { delaySteps, errorBasis, errorText, rateStep, TERMS, type DelayPart } from '../../../core/delayModel';
 import { Go, type Target } from '../../lib/router';
-import { methodLabel } from '../../lib/sampling';
-import { marginText, outcomeTone } from '../../lib/timing';
-import { refOf } from '../../lib/timingSelection';
+import { methodLabel } from '../../../core/sampling';
+import { marginText, outcomeTone } from '../../../core/timing';
+import { refOf } from '../../../core/timingSelection';
 import { AnalogDelayDetail } from '../analog/AnalogDelayDetail';
 import { ErrorCell, NotConfigured, Pair } from '../DelayTable';
 import { Status } from '../timing/Status';

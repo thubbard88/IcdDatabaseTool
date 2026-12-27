@@ -1,9 +1,9 @@
-import { countText, limitedOf, unevenOf, unlimitedText, type Deliveries } from '../../lib/deliveries';
+import { countText, limitedOf, unevenOf, unlimitedText, type Deliveries } from '../../../core/deliveries';
 import { Go } from '../../lib/router';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
-import { messageText } from '../../lib/sources';
+import { messageText } from '../../../core/sources';
 
 /** Signals named one by one. The findings and Timing have the rest. */
 const SHOWN = 8;

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { runChecks } from '../src/webview/lib/checks';
-import { editRecords } from '../src/webview/lib/editRecords';
-import { asBus, availability } from '../src/webview/lib/eligibility';
-import { compareOnWire, differsText } from '../src/webview/lib/expected/compare';
-import { acceptsDefinition, verdictOn } from '../src/webview/lib/expected/source';
+import { runChecks } from '../src/core/checks';
+import { editRecords } from '../src/core/editRecords';
+import { asBus, availability } from '../src/core/eligibility';
+import { compareOnWire, differsText } from '../src/core/expected/compare';
+import { acceptsDefinition, verdictOn } from '../src/core/expected/source';
 import { designOfStored, kept } from '../src/storage/records';
-import { edit } from '../src/webview/lib/instances/edit';
+import { edit } from '../src/core/instances/edit';
 import type { Frame, Project } from '../src/core/model/types';
 import { aircraft, GEAR, HEIGHT, unit, type Made } from './expectedFixture';
 

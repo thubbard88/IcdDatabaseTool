@@ -1,4 +1,4 @@
-import type { ScreenId } from './checks';
+import type { ScreenId } from '../../core/checks';
 import type { Place } from './screens';
 
 /** The how-to pages in docs/help, which ship in the package. The extension opens no other file for a page or a walkthrough. */

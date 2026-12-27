@@ -1,7 +1,7 @@
 import type { Project } from '../../core/model/types';
 import { confirmRate, newRate, rateIsIn, rateStates, rebaseRate, reviewRate, STEPS, type RateDraft, type RateStart, type StepId } from './changeRate';
 import { createGuide, type Origin, type Place } from './guided/session';
-import { signalById } from './routing';
+import { signalById } from '../../core/routing';
 
 /** The draft of the rate being changed. */
 

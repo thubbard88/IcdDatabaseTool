@@ -1,7 +1,7 @@
 import { NEW_TYPE, typeOfDraft } from '../../lib/addLru';
-import { typeOf } from '../../lib/ports';
+import { typeOf } from '../../../core/ports';
 import { deviceOf, withTypeCopy, type StepId } from '../../lib/replaceLru';
-import { interfaceFit } from '../../lib/replaceInterface';
+import { interfaceFit } from '../../../core/replaceInterface';
 import { PortCards, PortList } from '../addLru/PortsStep';
 import { Panel } from '../ui';
 import { InterfacePanel } from './InterfacePanel';

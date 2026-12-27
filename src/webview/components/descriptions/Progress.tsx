@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
-import type { Progress as Counts, Wanting } from '../../lib/descriptions/progress';
+import type { Progress as Counts, Wanting } from '../../../core/descriptions/progress';
 import { Go, type Show, type Target } from '../../lib/router';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { Panel } from '../ui';
 
 type Filter = Extract<Show, 'missing' | 'incomplete' | 'unencoded' | 'open-needs'>;

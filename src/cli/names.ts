@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
-import { allTargets } from '../webview/lib/bindings/data';
-import { catalogueOf, foundText, unassignedText, readCatalogue, readChannels, resolveNames } from '../webview/lib/bindings/names';
-import { plural } from '../webview/lib/routing';
-import { sha256 } from '../webview/lib/sha256';
+import { allTargets } from '../core/bindings/data';
+import { catalogueOf, foundText, unassignedText, readCatalogue, readChannels, resolveNames } from '../core/bindings/names';
+import { plural } from '../core/routing';
+import { sha256 } from '../core/sha256';
 import type { Output } from './output';
 import type { Opened } from './project';
 import { EXIT, Refusal, section, type Classes, type Result } from './result';

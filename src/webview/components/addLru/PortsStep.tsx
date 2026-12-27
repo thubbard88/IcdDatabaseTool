@@ -1,6 +1,6 @@
 import { blankPort, hasRates, NEW_TYPE, portField, portLike, typeOfDraft, withCopy, type PortForm, type StepId } from '../../lib/addLru';
 import { lruGuide } from '../../lib/addLruSession';
-import { ratesProblem } from '../../lib/interfaces';
+import { ratesProblem } from '../../../core/interfaces';
 import { isKnownProtocol, protocolNames } from '../../../core/protocols';
 import { navigate } from '../../lib/router';
 import { useProject } from '../../model/store';

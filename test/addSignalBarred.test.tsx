@@ -5,7 +5,7 @@ import { checkMessage, newMessage } from '../src/webview/lib/addMessage';
 import { newDraft } from '../src/webview/lib/addSignalReview';
 import { checkRoutes } from '../src/webview/lib/addSignalRoutes';
 import { endDraft } from '../src/webview/lib/addSignalSession';
-import { editRecords } from '../src/webview/lib/editRecords';
+import { editRecords } from '../src/core/editRecords';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Frame, Project } from '../src/core/model/types';

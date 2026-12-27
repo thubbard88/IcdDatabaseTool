@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, u
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { deltaOf, fromText, toText, withDelta } from '../src/webview/lib/delta';
+import { deltaOf, fromText, toText, withDelta } from '../src/core/delta';
 import { KeptEdits, type KeptEditsOptions, type Unsaved } from '../src/extension/keptEdits';
 import { changeLines, timeText } from '../src/extension/keptWords';
 import { SessionHost } from '../src/extension/session';
@@ -15,7 +15,7 @@ import { toSend } from '../src/storage/records';
 import type { ProjectRepository } from '../src/storage/repository';
 import { UnreachableError } from '../src/storage/repository';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
-import { withDiscreteName } from '../src/webview/lib/discreteVariables';
+import { withDiscreteName } from '../src/core/discreteVariables';
 import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
 import { checked, readProject } from './present';

@@ -1,6 +1,6 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
-import type { RoleCellId } from '../../lib/roleEdit';
+import type { RoleCellId } from '../../../core/roleEdit';
 import { Go } from '../../lib/router';
 import { pieces, recordAt, type MatrixEntry, type MatrixGroup, type Piece } from '../../lib/routingMatrix';
 import type { Device, Message } from '../../../core/model/types';

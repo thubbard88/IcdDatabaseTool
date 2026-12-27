@@ -1,13 +1,13 @@
 import type { Project } from '../../core/model/types';
 import type { BusStart } from './addBus';
 import { allReceivers, messageIdOf, publisherOf, withLogical, type Logical, type Problem } from './addSignal';
-import { evaluateRoute, type Connection, type Rejection } from './interfaces';
-import { pinFaults, portKey, withStaged, type StagedEdit } from './guided/hardware';
-import { joinsFor } from './connections';
-import { endpointsOf, gaps, portLabel, typeOf, variantAsked, type Endpoint } from './ports';
+import { evaluateRoute, type Connection, type Rejection } from '../../core/interfaces';
+import { pinFaults, portKey, withStaged, type StagedEdit } from '../../core/hardware';
+import { joinsFor } from '../../core/connections';
+import { endpointsOf, gaps, portLabel, typeOf, variantAsked, type Endpoint } from '../../core/ports';
 import { carriesFrames } from '../../core/protocols';
-import { deviceById, list, messageById, realizationsOf, severalPublishers } from './routing';
-import { barredReceivers, refusal } from './subscribeGuard';
+import { deviceById, list, messageById, realizationsOf, severalPublishers } from '../../core/routing';
+import { barredReceivers, refusal } from '../../core/subscribeGuard';
 
 /**
  * Step 3: can the publisher reach each receiver over a bus? This is about the

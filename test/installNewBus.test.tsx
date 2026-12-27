@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { designOfStored, kept, withDesign } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
-import { removeDevice, wire } from '../src/webview/lib/instances/installations';
+import { removeDevice, wire } from '../src/core/instances/installations';
 import { busGuide, beginBus } from '../src/webview/lib/addBusSession';
 import { installGuide } from '../src/webview/lib/installLruSession';
 import { newBus } from '../src/webview/lib/addBus';

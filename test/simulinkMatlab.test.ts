@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { baselineProject } from '../src/webview/lib/baselines';
-import { collect } from '../src/webview/lib/simulink/collect';
-import { simulinkFiles } from '../src/webview/lib/simulink/files';
+import { baselineProject } from '../src/core/baselines';
+import { collect } from '../src/core/simulink/collect';
+import { simulinkFiles } from '../src/core/simulink/files';
 import { complete, released } from './simulinkFixture';
 
 /**

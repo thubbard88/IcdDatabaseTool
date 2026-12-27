@@ -1,5 +1,5 @@
-import { channelsOf } from '../../lib/analogPolicy';
-import { list, plural, signalById } from '../../lib/routing';
+import { channelsOf } from '../../../core/analogPolicy';
+import { list, plural, signalById } from '../../../core/routing';
 import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { Editing } from '../readOnly/Editing';

@@ -1,8 +1,8 @@
-import { sentOf } from './instances/installed';
-import { stepFor } from './instances/roles';
-import type { InstanceDesign } from './instances/types';
-import { configurable, deviceName, deviceOf, interfaceRevision, messageOf, setHere } from './instances/values';
-import { deviceById, devicesWith, roleOf } from './lookup';
+import { sentOf } from '../../core/instances/installed';
+import { stepFor } from '../../core/instances/roles';
+import type { InstanceDesign } from '../../core/instances/types';
+import { configurable, deviceName, deviceOf, interfaceRevision, messageOf, setHere } from '../../core/instances/values';
+import { deviceById, devicesWith, roleOf } from '../../core/lookup';
 import type { Target } from './router';
 import type { Project, Role } from '../../core/model/types';
 

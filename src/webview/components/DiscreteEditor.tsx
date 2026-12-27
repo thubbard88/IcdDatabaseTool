@@ -1,12 +1,12 @@
 import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { totalContacts } from '../lib/connectorFace';
-import { connectorLibrary } from '../lib/connectorTypes';
+import { totalContacts } from '../../core/connectorFace';
+import { connectorLibrary } from '../../core/connectorTypes';
 import {
   AS_WRITTEN, chosenLink, connectorsOf, emptied, emptyForm, EXAMPLES, formOf, formProblems, freePins, freePorts, limits, linksBetween, needsPort, NEW, nextDiscreteId, notSet, removal,
   withDevice, without,
   type DiscreteForm, type EndForm, type Side,
-} from '../lib/discreteEdit';
-import { list, plural } from '../lib/routing';
+} from '../../core/discreteEdit';
+import { list, plural } from '../../core/routing';
 import type { Project } from '../../core/model/types';
 import { Panel } from './ui';
 import './discreteEditor.css';

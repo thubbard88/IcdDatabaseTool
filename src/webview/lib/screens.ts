@@ -1,4 +1,4 @@
-import type { ScreenId } from './checks';
+import type { ScreenId } from '../../core/checks';
 import type { Target } from './router';
 
 /**

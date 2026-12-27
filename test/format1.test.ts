@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { realizationText } from '../src/webview/lib/sources';
+import { realizationText } from '../src/core/sources';
 import type { Project } from '../src/core/model/types';
 import { formatAnswers, inWords, openFormat1, sameOrder } from './formatAnswers';
 import { inWordsOfToday } from './oneWord';

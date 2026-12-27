@@ -1,6 +1,6 @@
 import type { Problem } from '../../lib/addSignal';
 import { RAW_LABEL, RAW_TYPES, type Assignment, type Encoded, type Placement } from '../../lib/addSignalFrames';
-import { rangeOfCodes } from '../../lib/encoding';
+import { rangeOfCodes } from '../../../core/encoding';
 import type { Signal } from '../../../core/model/types';
 import { Pick as Choice, Text } from '../guided/fields';
 

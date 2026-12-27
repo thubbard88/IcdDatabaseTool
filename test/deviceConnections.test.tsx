@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Connections } from '../src/webview/components/devices/Connections';
-import { runChecks } from '../src/webview/lib/checks';
-import { deviceConnections, sides } from '../src/webview/lib/deviceConnections';
-import { flowsOf, isOpen } from '../src/webview/lib/flows';
+import { runChecks } from '../src/core/checks';
+import { deviceConnections, sides } from '../src/core/deviceConnections';
+import { flowsOf, isOpen } from '../src/core/flows';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';

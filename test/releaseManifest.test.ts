@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { sourceCommit } from '../scripts/sourceCommit.mjs';
 import { EXIT } from '../src/cli/result';
 import { run } from '../src/cli/run';
-import { BUILTIN_TEMPLATES, PAYLOAD_TEMPLATES } from '../src/webview/lib/codeTemplates';
-import { madeWith, otherwise, provenanceRows, readProvenance } from '../src/webview/lib/provenance';
-import { MANIFEST } from '../src/webview/lib/releaseFiles';
-import { sha256 } from '../src/webview/lib/sha256';
+import { BUILTIN_TEMPLATES, PAYLOAD_TEMPLATES } from '../src/core/codeTemplates';
+import { madeWith, otherwise, provenanceRows, readProvenance } from '../src/core/provenance';
+import { MANIFEST } from '../src/core/releaseFiles';
+import { sha256 } from '../src/core/sha256';
 import { jsonRepository } from './present';
 import { fixture, folderOf, held, put, released, scratch } from './cliFolder';
 

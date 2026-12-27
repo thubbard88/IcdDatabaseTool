@@ -1,6 +1,6 @@
-import { choiceName } from '../../lib/bindings/configurations';
-import type { Resolved } from '../../lib/bindings/resolve';
-import type { DiscreteRow } from '../../lib/bindings/rows';
+import { choiceName } from '../../../core/bindings/configurations';
+import type { Resolved } from '../../../core/bindings/resolve';
+import type { DiscreteRow } from '../../../core/bindings/rows';
 import type { Project } from '../../../core/model/types';
 
 /** How one discrete goes in the chosen configuration: who sets it, the wire, who reads it, and what records it. */

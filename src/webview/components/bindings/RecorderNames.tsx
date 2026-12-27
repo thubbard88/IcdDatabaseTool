@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { catalogueOf, foundText, importNames, readChannels, resolveNames, unassignedText } from '../../lib/bindings/names';
-import { plural } from '../../lib/routing';
+import { catalogueOf, foundText, importNames, readChannels, resolveNames, unassignedText } from '../../../core/bindings/names';
+import { plural } from '../../../core/routing';
 import { saveFile } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
 import { UntilChecked } from '../UntilChecked';

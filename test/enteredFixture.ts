@@ -1,11 +1,11 @@
 import { named } from '../src/storage/names';
 import { enterWord, type Place, type WordDraft } from '../src/webview/lib/descriptions/entry';
-import { emptyForm, type SignalForm } from '../src/webview/lib/newSignal';
-import { toMessages } from '../src/webview/lib/instances/form';
-import { install, transmit, wire } from '../src/webview/lib/instances/installations';
-import { addInterface } from '../src/webview/lib/instances/revisions';
-import { subscribe } from '../src/webview/lib/instances/subscriptions';
-import type { Edited, InstanceDesign, NewId } from '../src/webview/lib/instances/types';
+import { emptyForm, type SignalForm } from '../src/core/newSignal';
+import { toMessages } from '../src/core/instances/form';
+import { install, transmit, wire } from '../src/core/instances/installations';
+import { addInterface } from '../src/core/instances/revisions';
+import { subscribe } from '../src/core/instances/subscriptions';
+import type { Edited, InstanceDesign, NewId } from '../src/core/instances/types';
 import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import type { DeviceType, PortType, Project } from '../src/core/model/types';

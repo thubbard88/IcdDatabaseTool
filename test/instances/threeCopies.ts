@@ -1,9 +1,9 @@
-import { busLoad } from '../../src/webview/lib/busLoad';
-import { generateHeader } from '../../src/webview/lib/codegen';
-import { delayRows } from '../../src/webview/lib/delayView';
-import { requiredDeliveries } from '../../src/webview/lib/deliveries';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { canonical } from '../../src/webview/lib/sha256';
+import { busLoad } from '../../src/core/busLoad';
+import { generateHeader } from '../../src/core/codegen';
+import { delayRows } from '../../src/core/delayView';
+import { requiredDeliveries } from '../../src/core/deliveries';
+import type { InstanceDesign } from '../../src/core/instances/types';
+import { canonical } from '../../src/core/sha256';
 import type { Design } from '../../src/core/model/types';
 import { copy, sampleDesign, view } from './fixtures';
 

@@ -1,7 +1,7 @@
 import { BindingEffect } from '../bindings/BindingEffect';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { cellKey, consequences, roleLabel, ROLES, type BulkChange, type BulkRow, type RoleCellId } from '../../lib/roleEdit';
-import { list, messageById, plural } from '../../lib/routing';
+import { cellKey, consequences, roleLabel, ROLES, type BulkChange, type BulkRow, type RoleCellId } from '../../../core/roleEdit';
+import { list, messageById, plural } from '../../../core/routing';
 import type { Project, Role } from '../../../core/model/types';
 import { ChipGroup } from '../ui';
 import { Editing } from '../readOnly/Editing';

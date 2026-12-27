@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it } from 'vitest';
 import { designOfStored, keptToShow } from '../src/storage/records';
 import { named } from '../src/storage/names';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import { messageOf } from '../src/webview/lib/instances/values';
+import type { InstanceDesign } from '../src/core/instances/types';
+import { messageOf } from '../src/core/instances/values';
 import { sampleProject } from '../src/webview/model/sample';
 import { useInstances } from '../src/webview/model/instances';
 import { ProjectProvider } from '../src/webview/model/store';

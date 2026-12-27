@@ -1,16 +1,16 @@
 import type { Frame, PortType, Project, Signal } from '../../../../core/model/types';
-import { frameAddress, layoutSignals } from '../../frames';
-import { editInterface } from '../../instances/revisions';
-import type { Edited, EncodingFrame, InstanceDesign, InterfaceRevision, NewId, Note } from '../../instances/types';
-import { definitionRevision, interfaceRevision } from '../../instances/values';
-import { sizeBnr } from '../../bnr';
-import { emptyForm, isNumeric, plainName, readNumber, type Problems, type SignalForm } from '../../newSignal';
+import { frameAddress, layoutSignals } from '../../../../core/frames';
+import { editInterface } from '../../../../core/instances/revisions';
+import type { Edited, EncodingFrame, InstanceDesign, InterfaceRevision, NewId, Note } from '../../../../core/instances/types';
+import { definitionRevision, interfaceRevision } from '../../../../core/instances/values';
+import { sizeBnr } from '../../../../core/bnr';
+import { emptyForm, isNumeric, plainName, readNumber, type Problems, type SignalForm } from '../../../../core/newSignal';
 import { addressNormal } from '../../../../core/protocols';
-import { signalById } from '../../routing';
-import { encodingProtocols } from '../../eligibility';
+import { signalById } from '../../../../core/routing';
+import { encodingProtocols } from '../../../../core/eligibility';
 import { benchBus, enterWord, enumRows, SDI_USUAL, ssmUsual, takesWords, type MessagePick, type Place } from '../entry';
 import { enterFrame } from '../frameEntry';
-import { takeWaiting } from '../waiting';
+import { takeWaiting } from '../../../../core/descriptions/waiting';
 
 /**
  * Many words or frames on one port at once, one row for each signal. What a row leaves open is proposed, and the rows

@@ -1,8 +1,8 @@
 import { namesOf, shownValue, stored as inStoredForm } from '../storage/names';
 import { designOfStored, kept, keptDesign } from '../storage/records';
-import { newlyDangling, nowhere } from '../webview/lib/instances/references';
-import { markChanges, unnamedProblem, withMarks } from '../webview/lib/people';
-import { releaseRefusal } from '../webview/lib/releaseRule';
+import { newlyDangling, nowhere } from '../core/instances/references';
+import { markChanges, unnamedProblem, withMarks } from '../core/people';
+import { releaseRefusal } from '../core/releaseRule';
 import type { Project } from '../core/model/types';
 
 /**

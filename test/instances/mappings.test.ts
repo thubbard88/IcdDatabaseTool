@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { withDesign } from '../../src/storage/records';
 import { existingMessage, newDraft, reviewOf } from '../../src/webview/lib/addSignalReview';
-import { coverage, deviceMessages } from '../../src/webview/lib/coverage';
-import { endToEnd } from '../../src/webview/lib/endToEnd';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { signalTrace, softwareFor, withoutVariable } from '../../src/webview/lib/signalCatalogue';
-import { applyCsv, CSV_HEADER, mappingsToCsv } from '../../src/webview/lib/softwareCsv';
-import { fillMappings, suggestFor } from '../../src/webview/lib/suggestMappings';
+import { coverage, deviceMessages } from '../../src/core/coverage';
+import { endToEnd } from '../../src/core/endToEnd';
+import type { InstanceDesign } from '../../src/core/instances/types';
+import { signalTrace, softwareFor, withoutVariable } from '../../src/core/signalCatalogue';
+import { applyCsv, CSV_HEADER, mappingsToCsv } from '../../src/core/softwareCsv';
+import { fillMappings, suggestFor } from '../../src/core/suggestMappings';
 import { sampleProject } from '../../src/webview/model/sample';
 import type { Project, SoftwareMapping } from '../../src/core/model/types';
 import { copy, threeAdcs } from './fixtures';

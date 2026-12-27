@@ -1,6 +1,6 @@
-import type { Outcome } from '../../lib/endToEndDelay';
-import { delayText, marginText, outcomeTone } from '../../lib/timing';
-import { outcomeVerdict, outcomeWords, VERDICT } from '../../lib/verdict';
+import type { Outcome } from '../../../core/endToEndDelay';
+import { delayText, marginText, outcomeTone } from '../../../core/timing';
+import { outcomeVerdict, outcomeWords, VERDICT } from '../../../core/verdict';
 
 /** What a delay comes to, always in words. */
 export function Status({ outcome }: { outcome: Outcome }) {

@@ -1,6 +1,6 @@
 import { inputSlotsOf, notReading, slotsOf, withSetting, without } from '../../lib/combine';
-import { deviceName, deviceOf, interfaceRevision, messageOf, SETTINGS } from '../../lib/instances/values';
-import { list } from '../../lib/routing';
+import { deviceName, deviceOf, interfaceRevision, messageOf, SETTINGS } from '../../../core/instances/values';
+import { list } from '../../../core/routing';
 import { Text } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './Combine';

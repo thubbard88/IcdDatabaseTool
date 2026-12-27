@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { isBuiltIn } from '../../lib/bindings/data';
-import { HOW, howOf, runsIn, variablesShown } from '../../lib/bindings/endpoints';
-import { changeTarget, removeTarget, type Edited } from '../../lib/bindings/edit';
+import { isBuiltIn } from '../../../core/bindings/data';
+import { HOW, howOf, runsIn, variablesShown } from '../../../core/bindings/endpoints';
+import { changeTarget, removeTarget, type Edited } from '../../../core/bindings/edit';
 import { Go, navigate } from '../../lib/router';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Project, Target } from '../../../core/model/types';
 import { DraftInput } from '../bindings/DraftInput';

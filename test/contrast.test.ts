@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { builtInProtocols, defaultsOf, valueOf } from '../src/core/protocols';
 import { contrast as ratio, DARK_GROUND, LIGHT_GROUND, lchOf, shade, shadesOf, tint, tintOf } from '../src/webview/lib/shade';
 import { MORE_COLORS } from '../src/webview/lib/busKinds';
-import { SIGNAL_COLORS } from '../src/webview/lib/autoAssign';
+import { SIGNAL_COLORS } from '../src/core/autoAssign';
 
 const css = readFileSync('src/webview/theme.css', 'utf8');
 const tokens = (from: string) => Object.fromEntries([...css.slice(css.indexOf(from)).split('}')[0].matchAll(/--([\w-]+): (#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));

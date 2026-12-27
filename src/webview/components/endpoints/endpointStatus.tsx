@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { columnsOf } from '../../lib/bindings/columns';
-import { standingAt } from '../../lib/bindings/configurations';
-import { countText, endpointCountAt } from '../../lib/bindings/counts';
+import { columnsOf } from '../../../core/bindings/columns';
+import { standingAt } from '../../../core/bindings/configurations';
+import { countText, endpointCountAt } from '../../../core/bindings/counts';
 import { Go } from '../../lib/router';
 import type { Project } from '../../../core/model/types';
 

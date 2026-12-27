@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
-import { designSum } from '../src/webview/lib/commits';
-import { allTargets } from '../src/webview/lib/bindings/data';
-import { addBinding, addTarget, changeTarget } from '../src/webview/lib/bindings/edit';
-import { valueOf } from '../src/webview/lib/bindings/bound';
+import { designSum } from '../src/core/commits';
+import { allTargets } from '../src/core/bindings/data';
+import { addBinding, addTarget, changeTarget } from '../src/core/bindings/edit';
+import { valueOf } from '../src/core/bindings/bound';
 import {
   addEndpoints, COMMON_ENDPOINTS, copyPlan, howOf, keyFor, listedEndpoints, movedInList, problemsOf, runsIn, startSources, variablesOf, type NewEndpoint,
-} from '../src/webview/lib/bindings/endpoints';
-import { pathRows } from '../src/webview/lib/bindings/rows';
+} from '../src/core/bindings/endpoints';
+import { pathRows } from '../src/core/bindings/rows';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';

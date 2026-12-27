@@ -1,5 +1,5 @@
-import { chainOf, type LibraryPackage } from '../../lib/library/package';
-import { list, plural } from '../../lib/routing';
+import { chainOf, type LibraryPackage } from '../../../core/library/package';
+import { list, plural } from '../../../core/routing';
 
 /** Names shown in one group. The rest are counted. */
 const MOST = 200;

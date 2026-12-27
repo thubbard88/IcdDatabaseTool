@@ -1,7 +1,7 @@
 import { publishOnPage } from '../../lib/editPlaces';
-import type { InstanceDesign } from '../../lib/instances/types';
+import type { InstanceDesign } from '../../../core/instances/types';
 import { Go } from '../../lib/router';
-import { deviceById, devicesWith } from '../../lib/lookup';
+import { deviceById, devicesWith } from '../../../core/lookup';
 import type { Project } from '../../../core/model/types';
 import { LruLinks } from './LruLinks';
 

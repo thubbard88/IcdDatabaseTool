@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { cleanName, nameProblem } from '../lib/people';
+import { cleanName, nameProblem } from '../../core/people';
 import { useProject } from '../model/store';
 
 /**

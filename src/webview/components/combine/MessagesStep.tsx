@@ -1,7 +1,7 @@
 import { at, extras, inputSlotsOf, likeness, messageField, NONE, notReading, OWN, publishedBy, readBy, readField, slotsOf, without } from '../../lib/combine';
-import { definitionRevision, deviceName, messageLabel, messageOf } from '../../lib/instances/values';
-import type { PublishedMessage } from '../../lib/instances/types';
-import { list } from '../../lib/routing';
+import { definitionRevision, deviceName, messageLabel, messageOf } from '../../../core/instances/values';
+import type { PublishedMessage } from '../../../core/instances/types';
+import { list } from '../../../core/routing';
 import { Pick } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './Combine';

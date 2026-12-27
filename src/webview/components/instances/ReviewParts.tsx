@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import type { InstanceDesign, Note } from '../../lib/instances/types';
-import { changesTogether, type Choice, type Picks, type Upgraded } from '../../lib/instances/upgrade';
-import { deviceName } from '../../lib/instances/values';
-import { list, plural } from '../../lib/routing';
+import type { InstanceDesign, Note } from '../../../core/instances/types';
+import { changesTogether, type Choice, type Picks, type Upgraded } from '../../../core/instances/upgrade';
+import { deviceName } from '../../../core/instances/values';
+import { list, plural } from '../../../core/routing';
 import type { useOutcome } from '../../model/analysis';
 import { Findings } from './Findings';
 import { Problems } from './Revisions';

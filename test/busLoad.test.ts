@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Bus } from '../src/core/model/types';
-import { busLoad, frameBits } from '../src/webview/lib/busLoad';
+import { busLoad, frameBits } from '../src/core/busLoad';
 
 const p = sampleProject();
 const bus = (n: string) => p.buses.find((b) => b.name === n)!;

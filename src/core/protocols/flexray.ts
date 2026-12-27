@@ -1,5 +1,5 @@
 import type { Frame } from '../model/types';
-import type { BusBound } from '../../webview/lib/busBound';
+import type { BusBound } from '../busBound';
 import { limitHelp, LOAD } from './help';
 import { bitLayout, bytesText, parseBitRate, parseMs, rateText, take } from './read';
 import { known, unassessed, type BusView, type CompleteEntry, type Reader } from './types';

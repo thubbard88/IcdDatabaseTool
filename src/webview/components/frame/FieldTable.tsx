@@ -1,9 +1,9 @@
 import type { KeyboardEvent } from 'react';
-import { codeEntries } from '../../lib/frames';
-import { entryOf, offsetText, rateText, scaleText } from '../../lib/fieldDetails';
+import { codeEntries } from '../../../core/frames';
+import { entryOf, offsetText, rateText, scaleText } from '../../../core/fieldDetails';
 import { itemName, itemSignals, type FrameItem } from '../../lib/frameSelection';
-import { overlaps } from '../../lib/layout';
-import { list, signalById } from '../../lib/routing';
+import { overlaps } from '../../../core/layout';
+import { list, signalById } from '../../../core/routing';
 import { shade } from '../../lib/shade';
 import { useProject } from '../../model/store';
 import type { Layout } from '../../../core/model/types';

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { takeIn, takeInText } from '../../lib/descriptions/takeIn';
-import { projectWith } from '../../lib/editRecords';
-import { pinInterface } from '../../lib/instances/installations';
-import { inTurn, trialIds } from '../../lib/instances/sharedEdit';
-import type { Edited, InstalledDevice, InstanceDesign, InterfaceRevision, NewId } from '../../lib/instances/types';
+import { takeIn, takeInText } from '../../../core/descriptions/takeIn';
+import { projectWith } from '../../../core/editRecords';
+import { pinInterface } from '../../../core/instances/installations';
+import { inTurn, trialIds } from '../../../core/instances/sharedEdit';
+import type { Edited, InstalledDevice, InstanceDesign, InterfaceRevision, NewId } from '../../../core/instances/types';
 import type { InstanceView } from '../../lib/instances/view';
-import { list } from '../../lib/routing';
+import { list } from '../../../core/routing';
 import { useOutcome } from '../../model/analysis';
 import { partsOf, ReviewEnd, ReviewParts, useReviewBox } from '../instances/ReviewParts';
 

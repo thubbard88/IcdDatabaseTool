@@ -1,11 +1,11 @@
 import { useMemo, useRef } from 'react';
-import { shortfall } from '../../lib/descriptions/shortfall';
+import { shortfall } from '../../../core/descriptions/shortfall';
 import { signalGroups } from '../../lib/descriptions/signalGroups';
 import type { Signal } from '../../../core/model/types';
 import type { Wire } from '../../lib/descriptions/resembles';
 import type { InstanceView } from '../../lib/instances/view';
 import type { MessagePick, Place, SignalPick } from '../../lib/descriptions/entry';
-import { isNumeric, type Problems, type SignalForm } from '../../lib/newSignal';
+import { isNumeric, type Problems, type SignalForm } from '../../../core/newSignal';
 import { Field } from './Field';
 import { Required } from './Required';
 import { Resembles } from './Resembles';

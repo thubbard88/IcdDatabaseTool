@@ -4,12 +4,12 @@ import { applyDraft, problemsByStep, reviewOf, stepStates, type StepId } from '.
 import { checkRoutes } from '../../lib/addSignalRoutes';
 import { definitionMade, editDraft, endDraft, patchSession, signalGuide, type Session } from '../../lib/addSignalSession';
 import { navigate, type Target } from '../../lib/router';
-import { list, messageById, signalById, subscribersOf } from '../../lib/routing';
-import { userOf, withoutVariable } from '../../lib/signalCatalogue';
+import { list, messageById, signalById, subscribersOf } from '../../../core/routing';
+import { userOf, withoutVariable } from '../../../core/signalCatalogue';
 import { useProject } from '../../model/store';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { KeyValue, Panel } from '../ui';
-import { calledWithSource } from '../../lib/sources';
+import { calledWithSource } from '../../../core/sources';
 import { FrameStep } from './FrameStep';
 import { MessageStep } from './MessageStep';
 import { ReviewStep } from './ReviewStep';

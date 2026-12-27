@@ -2,16 +2,16 @@ import { Fragment, memo, useCallback, useDeferredValue, useEffect, useId, useMem
 import {
   arrange, basis, clearFilters, delayRows, filterCounts, groupOrder, isFiltered, isOpen, setGroups, setSearch, signedFigure, sortBy, summarize, summaryParts, toggleGroup, toggleRow, verdict,
   isAnalogDelay, type DelayGroup, type DelayRow, type GroupKey, type SortKey, type StatusFilter,
-} from '../../lib/delayView';
-import type { AnalogDelay } from '../../lib/analogDelay';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
+} from '../../../core/delayView';
+import type { AnalogDelay } from '../../../core/analogDelay';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
 import { cameBack, Go, useRoute, type Target } from '../../lib/router';
-import { plural } from '../../lib/routing';
-import { marginText, outcomeTone } from '../../lib/timing';
+import { plural } from '../../../core/routing';
+import { marginText, outcomeTone } from '../../../core/timing';
 import { useProject } from '../../model/store';
 import { CatalogueToolbar, SortHeader } from '../CatalogueControls';
 import { Definitions } from '../DelayTable';
-import { refOf, type PathRef } from '../../lib/timingSelection';
+import { refOf, type PathRef } from '../../../core/timingSelection';
 import { useReviewTarget } from '../timing/useReviewTarget';
 import { pagesOf, pageWith } from '../../lib/pages';
 import { useView } from '../../lib/useView';

@@ -1,5 +1,5 @@
-import type { InterfaceFit } from '../../lib/replaceInterface';
-import { list } from '../../lib/routing';
+import type { InterfaceFit } from '../../../core/replaceInterface';
+import { list } from '../../../core/routing';
 import { Panel } from '../ui';
 
 /** Whether the interface of the LRU runs on the new hardware. Its messages and sources stay either way. */

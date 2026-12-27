@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { baselineProject } from '../src/webview/lib/baselines';
-import { DEFAULT_CODEC } from '../src/webview/lib/codec/cCodec';
-import { releaseFiles, type AlsoMake } from '../src/webview/lib/releaseFiles';
-import { quoted, refusedInMatlab, simulinkUnit } from '../src/webview/lib/simulink/matlab';
-import { simulinkFiles } from '../src/webview/lib/simulink/files';
+import { baselineProject } from '../src/core/baselines';
+import { DEFAULT_CODEC } from '../src/core/codec/cCodec';
+import { releaseFiles, type AlsoMake } from '../src/core/releaseFiles';
+import { quoted, refusedInMatlab, simulinkUnit } from '../src/core/simulink/matlab';
+import { simulinkFiles } from '../src/core/simulink/files';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Project } from '../src/core/model/types';
 import { complete, released } from './simulinkFixture';

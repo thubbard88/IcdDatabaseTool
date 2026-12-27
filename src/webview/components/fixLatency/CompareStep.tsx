@@ -1,5 +1,5 @@
 import type { FixDraft, FixReview, StepId } from '../../lib/fixLatency';
-import { refKey } from '../../lib/timingSelection';
+import { refKey } from '../../../core/timingSelection';
 import type { Project } from '../../../core/model/types';
 import { BreakdownPanel, LoadsPanel, PathsPanel } from '../changeRate/DesignComparison';
 import { Panel } from '../ui';

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { newlyReleased } from '../../src/webview/lib/instances/revisions';
-import type { InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
+import { newlyReleased } from '../../src/core/instances/revisions';
+import type { InstanceDesign, NewId } from '../../src/core/instances/types';
 import type { InstanceView } from '../../src/webview/lib/instances/view';
 import { inStore } from './withView';
 

@@ -1,7 +1,7 @@
 import { Fragment, useId, useState } from 'react';
 import { enterWord, fullCode, joinedWord, keptSsm, SDI_USUAL, ssmUsual, wordEdit, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
 import type { InstanceView } from '../../lib/instances/view';
-import { emptyForm, isNumeric, type Problems } from '../../lib/newSignal';
+import { emptyForm, isNumeric, type Problems } from '../../../core/newSignal';
 import { EntryForm, firstMessage, type EntryAs, type EntryProps } from './EntryForm';
 import type { Project } from '../../../core/model/types';
 import { Field } from './Field';

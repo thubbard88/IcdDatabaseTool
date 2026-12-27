@@ -1,17 +1,17 @@
 import { designOfStored, keptToShow } from '../../storage/records';
-import { editRecords } from './editRecords';
+import { editRecords } from '../../core/editRecords';
 import type { Project } from '../../core/model/types';
-import { codegenBuses } from './codegen';
+import { codegenBuses } from '../../core/codegen';
 import { isCombined, planOf, publishedBy, rebaseCombination, type CombineDraft, type Plan, type StepId } from './combine';
-import type { InstanceDesign } from './instances/types';
-import { definitionRevision, deviceOf } from './instances/values';
-import type { Finding } from './checks';
+import type { InstanceDesign } from '../../core/instances/types';
+import { definitionRevision, deviceOf } from '../../core/instances/values';
+import type { Finding } from '../../core/checks';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, type Applied, type Problem } from './guided/steps';
-import { routeChanges, type RouteChange } from './interfaces';
+import { routeChanges, type RouteChange } from '../../core/interfaces';
 import { delayChanges, headerChanges, requirementChanges, type DelayChange, type RequirementChanges } from './replaceLru';
-import { list, plural } from './routing';
-import { instanceIds } from './usedIds';
+import { list, plural } from '../../core/routing';
+import { instanceIds } from '../../core/usedIds';
 
 /** Combine LRUs, seen from the project: what lib/combine.ts works out on the records, and what that does to everything else. */
 

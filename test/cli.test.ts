@@ -8,17 +8,17 @@ import { toFiles } from '../src/storage/jsonFiles';
 import { markText, named, namesOf, stored } from '../src/storage/names';
 import { opened } from '../src/storage/records';
 import { loadReadOnly } from '../src/storage/readOnly';
-import { baselineDesign, exportProblem } from '../src/webview/lib/baselines';
-import { compareDesigns, pendingItems } from '../src/webview/lib/changes';
-import { DELIVERY_VERDICT } from '../src/webview/lib/verdict';
-import { reportCsv, sortFindings, tally } from '../src/webview/lib/dispositions';
-import { impactOf } from '../src/webview/lib/impact';
-import { packageFolder, releaseFiles, writeRelease } from '../src/webview/lib/releaseFiles';
-import { requirementsCsv } from '../src/webview/lib/requirements';
-import { sha256 } from '../src/webview/lib/sha256';
-import { checksOf, deliveriesOf, requirementsOf } from '../src/webview/lib/shared';
+import { baselineDesign, exportProblem } from '../src/core/baselines';
+import { compareDesigns, pendingItems } from '../src/core/changes';
+import { DELIVERY_VERDICT } from '../src/core/verdict';
+import { reportCsv, sortFindings, tally } from '../src/core/dispositions';
+import { impactOf } from '../src/core/impact';
+import { packageFolder, releaseFiles, writeRelease } from '../src/core/releaseFiles';
+import { requirementsCsv } from '../src/core/requirements';
+import { sha256 } from '../src/core/sha256';
+import { checksOf, deliveriesOf, requirementsOf } from '../src/core/shared';
 import type { Project } from '../src/core/model/types';
-import { openedPaths } from '../src/webview/lib/bindings/fixPaths';
+import { openedPaths } from '../src/core/bindings/fixPaths';
 import { fixture, folderOf, held, link, PROJECTS, put, released, scratch } from './cliFolder';
 
 /* Issue #183: the command line tool says what the workbench says, and leaves the data alone. */

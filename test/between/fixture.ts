@@ -1,8 +1,8 @@
 import { named } from '../../src/storage/names';
-import { toMessages } from '../../src/webview/lib/instances/form';
-import { install, transmit, wire } from '../../src/webview/lib/instances/installations';
-import { addDefinition, addInterface, release } from '../../src/webview/lib/instances/revisions';
-import type { Edited, InstanceDesign } from '../../src/webview/lib/instances/types';
+import { toMessages } from '../../src/core/instances/form';
+import { install, transmit, wire } from '../../src/core/instances/installations';
+import { addDefinition, addInterface, release } from '../../src/core/instances/revisions';
+import type { Edited, InstanceDesign } from '../../src/core/instances/types';
 import { emptyProject } from '../../src/core/model/empty';
 import { sampleProject } from '../../src/webview/model/sample';
 import type { Bus, DeviceType, Frame, PortType, Project, Signal } from '../../src/core/model/types';

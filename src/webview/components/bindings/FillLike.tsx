@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { isObserver } from '../../lib/bindings/edit';
-import { copied, copyPlan, likeLrus, type CopyAsked } from '../../lib/bindings/like';
-import { rowText } from '../../lib/bindings/rows';
-import { plural } from '../../lib/routing';
+import { isObserver } from '../../../core/bindings/edit';
+import { copied, copyPlan, likeLrus, type CopyAsked } from '../../../core/bindings/like';
+import { rowText } from '../../../core/bindings/rows';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { useShown, what, type FillOf } from './fillParts';
 import { Name } from '../Name';

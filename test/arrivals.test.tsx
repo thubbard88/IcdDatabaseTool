@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { currentDraft, editDraft, endDraft } from '../src/webview/lib/addSignalSession';
 import { navigate, type Target } from '../src/webview/lib/router';
-import type { ScreenId } from '../src/webview/lib/checks';
+import type { ScreenId } from '../src/core/checks';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';

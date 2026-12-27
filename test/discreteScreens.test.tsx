@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { variablesShown } from '../src/webview/lib/bindings/endpoints';
-import { withDiscreteName } from '../src/webview/lib/discreteVariables';
+import { variablesShown } from '../src/core/bindings/endpoints';
+import { withDiscreteName } from '../src/core/discreteVariables';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';

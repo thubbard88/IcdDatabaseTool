@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readDiscrete } from '../src/webview/lib/discretes';
+import { readDiscrete } from '../src/core/discretes';
 
 const base = { trueLabel: 'Healthy', falseLabel: 'Not healthy' };
 

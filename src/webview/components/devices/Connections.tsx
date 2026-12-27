@@ -1,10 +1,10 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { deviceConnections, sides, type Partner, type PortLine } from '../../lib/deviceConnections';
+import { deviceConnections, sides, type Partner, type PortLine } from '../../../core/deviceConnections';
 import { onTopology } from '../../lib/lanes';
 import { Go } from '../../lib/router';
-import { busScreen, list, plural } from '../../lib/routing';
+import { busScreen, list, plural } from '../../../core/routing';
 import { shade } from '../../lib/shade';
-import { calledWithSource } from '../../lib/sources';
+import { calledWithSource } from '../../../core/sources';
 import { useProject } from '../../model/store';
 import type { Device, Message } from '../../../core/model/types';
 import { Level, Panel } from '../ui';

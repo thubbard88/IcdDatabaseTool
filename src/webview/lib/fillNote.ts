@@ -1,7 +1,7 @@
 import type { Project } from '../../core/model/types';
-import { proposeAssignment } from './autoAssign';
-import { frameWord } from './frames';
-import { busByName, list, messageById } from './routing';
+import { proposeAssignment } from '../../core/autoAssign';
+import { frameWord } from '../../core/frames';
+import { busByName, list, messageById } from '../../core/routing';
 
 /**
  * What can become of an empty frame on this bus. Only auto-assign can

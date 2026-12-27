@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { inOrder } from '../src/storage/order';
 import { designOf } from '../src/storage/migrate';
 import { stored } from '../src/storage/names';
-import { commitChanges, designAt, pendingChanges } from '../src/webview/lib/changes';
-import { historyProblems, identityOf } from '../src/webview/lib/commits';
-import { changeId } from '../src/webview/lib/diff';
+import { commitChanges, designAt, pendingChanges } from '../src/core/changes';
+import { historyProblems, identityOf } from '../src/core/commits';
+import { changeId } from '../src/core/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project, Revision } from '../src/core/model/types';
 

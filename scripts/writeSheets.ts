@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { withColumnTables } from '../src/webview/lib/sheets/doc';
-import { sheetsOf, template, xlsxFile } from '../src/webview/lib/sheets/workbook';
+import { withColumnTables } from '../src/core/sheets/doc';
+import { sheetsOf, template, xlsxFile } from '../src/core/sheets/workbook';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 

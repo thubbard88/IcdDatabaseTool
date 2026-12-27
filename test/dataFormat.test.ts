@@ -9,7 +9,7 @@ import { FILES } from '../src/storage/jsonFiles';
 import { LAYOUT } from '../src/storage/layout';
 import { named } from '../src/storage/names';
 import { referenceProblems } from '../src/storage/validate';
-import { pendingItems } from '../src/webview/lib/changes';
+import { pendingItems } from '../src/core/changes';
 import { sampleProject } from '../src/webview/model/sample';
 import { writeFolder } from './folder';
 import { fromFiles, jsonRepository, readFiles, toFiles } from './present';

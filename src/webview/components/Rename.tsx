@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { renameProblem, type Renamable } from '../lib/rename';
+import { renameProblem, type Renamable } from '../../core/rename';
 import { useProject } from '../model/store';
 import { useUnapplied } from './Unapplied';
 import { applied } from '../lib/openEdits';

@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, it } from 'vitest';
-import { nextDiscreteId } from '../../src/webview/lib/discreteEdit';
-import { install, publishOutput } from '../../src/webview/lib/instances/installations';
-import { nextId, type NumberedKind } from '../../src/webview/lib/usedIds';
+import { nextDiscreteId } from '../../src/core/discreteEdit';
+import { install, publishOutput } from '../../src/core/instances/installations';
+import { nextId, type NumberedKind } from '../../src/core/usedIds';
 import { useInstances } from '../../src/webview/model/instances';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
 import { keptDesign } from '../../src/storage/records';

@@ -8,8 +8,8 @@ import { checked } from '../src/storage/checked';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import { converted, designOfStored } from '../src/storage/records';
 import type { StoredProject } from '../src/storage/storedProject';
-import { toInstances, toMessages } from '../src/webview/lib/instances/form';
-import { release } from '../src/webview/lib/instances/revisions';
+import { toInstances, toMessages } from '../src/core/instances/form';
+import { release } from '../src/core/instances/revisions';
 import type { Baseline, Revision } from '../src/core/model/types';
 import { copy, done, storedSample, threeAdcs } from './instances/fixtures';
 

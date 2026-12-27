@@ -1,7 +1,7 @@
 import type { Bus, Device, Project } from '../../core/model/types';
 import { barRoom } from './barRows';
 import { FRAME_HEAD, FRAME_PAD, GAP, redundancyOf, type RedundancyFrame } from './redundancyFrames';
-import { BAR_H, boundsOf, busSummary, CANVAS_PAD, CARD_H, CARD_W, CROSS_GAP, dropLabel, LINE_STEP, topology, type BusBox, type Card, type Line, type Point, type TopologyGeometry } from './topology';
+import { BAR_H, boundsOf, busSummary, CANVAS_PAD, CARD_H, CARD_W, CROSS_GAP, dropLabel, LINE_STEP, topology, type BusBox, type Card, type Line, type Point, type TopologyGeometry } from '../../core/topology';
 
 /**
  * The drawing of every LRU and bus where the places that the project keeps make no readable one: they are given one by

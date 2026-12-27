@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { pastedRows, readPaste } from '../src/webview/lib/descriptions/table/paste';
-import { saveType } from '../src/webview/lib/interfaces';
+import { saveType } from '../src/core/interfaces';
 import { navigate } from '../src/webview/lib/router';
 import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider } from '../src/webview/model/store';

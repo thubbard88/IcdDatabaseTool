@@ -8,7 +8,7 @@ import type { Location } from '../storage/location';
 import { opened, toSend } from '../storage/records';
 import type { Stored } from '../storage/repository';
 import { settledFolder } from '../storage/settledFolder';
-import { GENERATOR } from '../webview/lib/baselines';
+import { GENERATOR } from '../core/baselines';
 
 /**
  * How a folder was when it was last read or saved, in one file in the storage that the editor gives the extension. Reading

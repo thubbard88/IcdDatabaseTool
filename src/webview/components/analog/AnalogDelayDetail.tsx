@@ -1,9 +1,9 @@
-import type { AnalogDelay, DelayTerm } from '../../lib/analogDelay';
-import { analogChains } from '../../lib/analogChecks';
-import { delayField, fieldRef } from '../../lib/analogEdit';
-import { errorText } from '../../lib/delayModel';
+import type { AnalogDelay, DelayTerm } from '../../../core/analogDelay';
+import { analogChains } from '../../../core/analogChecks';
+import { delayField, fieldRef } from '../../../core/analogEdit';
+import { errorText } from '../../../core/delayModel';
 import { Go, type Target } from '../../lib/router';
-import { marginText, outcomeTone } from '../../lib/timing';
+import { marginText, outcomeTone } from '../../../core/timing';
 import { useProject } from '../../model/store';
 import { NoError } from '../DelayTable';
 import { Status } from '../timing/Status';

@@ -9,8 +9,8 @@ import { moveOverScript, type MoveOver } from '../../src/storage/postgresMoveOve
 import { setUpTables, type Connection } from '../../src/storage/postgresRepository';
 import { SCHEMA, TABLES } from '../../src/storage/postgresTables';
 import { EMPTY } from '../../src/storage/repository';
-import { approve } from '../../src/webview/lib/approvals';
-import { candidateOf } from '../../src/webview/lib/baselines';
+import { approve } from '../../src/core/approvals';
+import { candidateOf } from '../../src/core/baselines';
 import { hasReal, real, type Server } from '../postgresServer';
 import { checked, postgresRepository } from '../present';
 import { releasable } from '../releaseFixture';

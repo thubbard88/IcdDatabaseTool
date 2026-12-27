@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { busBounds } from '../src/webview/lib/busBound';
-import { addBus, setBusSetting } from '../src/webview/lib/busEdit';
-import { receiverDelays } from '../src/webview/lib/endToEndDelay';
+import { busBounds } from '../src/core/busBound';
+import { addBus, setBusSetting } from '../src/core/busEdit';
+import { receiverDelays } from '../src/core/endToEndDelay';
 import { sendMs } from '../src/core/protocols';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
-import { timingPaths } from '../src/webview/lib/timing';
+import { setDeviceSampling } from '../src/core/sampling';
+import { timingPaths } from '../src/core/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Bus, Frame, Project } from '../src/core/model/types';
 import { ARINC429_BITS, ethernetBits, serialBits, slotEnd, UDP_IPV4_BYTES } from './reference/links';

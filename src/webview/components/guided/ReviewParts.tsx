@@ -1,9 +1,9 @@
-import { linesOf } from '../../lib/changeLines';
-import { kindLabel } from '../../lib/changes';
+import { linesOf } from '../../../core/changeLines';
+import { kindLabel } from '../../../core/changes';
 import type { Effect, Followup } from '../../lib/guided/review';
 import { navigate } from '../../lib/router';
-import { plural } from '../../lib/routing';
-import { refusal, type LeftOut } from '../../lib/subscribeGuard';
+import { plural } from '../../../core/routing';
+import { refusal, type LeftOut } from '../../../core/subscribeGuard';
 import { BindingLines } from '../bindings/BindingEffect';
 import { Level, Panel } from '../ui';
 import { Check } from './fields';

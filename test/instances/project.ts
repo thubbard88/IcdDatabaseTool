@@ -1,7 +1,7 @@
 import { withDesign } from '../../src/storage/records';
 import { named } from '../../src/storage/names';
-import { toMessages } from '../../src/webview/lib/instances/form';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
+import { toMessages } from '../../src/core/instances/form';
+import type { InstanceDesign } from '../../src/core/instances/types';
 import type { Project } from '../../src/core/model/types';
 import { copy, storedSample } from './fixtures';
 

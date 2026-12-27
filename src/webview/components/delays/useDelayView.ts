@@ -1,8 +1,8 @@
 import { useCallback, useLayoutEffect, useState, type MouseEvent, type RefObject } from 'react';
-import { DEFAULT_VIEW, type DelayView } from '../../lib/delayView';
-import type { DelayPart } from '../../lib/delayModel';
+import { DEFAULT_VIEW, type DelayView } from '../../../core/delayView';
+import type { DelayPart } from '../../../core/delayModel';
 import { useRoute } from '../../lib/router';
-import type { PathRef } from '../../lib/timingSelection';
+import type { PathRef } from '../../../core/timingSelection';
 import { useProject } from '../../model/store';
 
 /**

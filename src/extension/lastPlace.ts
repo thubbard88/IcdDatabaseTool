@@ -1,9 +1,9 @@
 import type { Location } from '../storage/location';
 import type { PageAddress } from '../storage/messages';
-import { currentRoute } from '../webview/lib/currentName';
+import { currentRoute } from '../core/currentName';
 import type { Target } from '../webview/lib/router';
 import { SCREENS } from '../webview/lib/screens';
-import { missingParts } from '../webview/lib/targets';
+import { missingParts } from '../core/targets';
 import { isEmptyProject } from '../core/model/empty';
 import type { Project } from '../core/model/types';
 import { projectKey } from './explorerMemory';

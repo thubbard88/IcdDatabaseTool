@@ -1,16 +1,16 @@
 import { useMemo, type ReactNode } from 'react';
 import { unsavedEdits, workingRevisions, type ReleaseDraft, type ReleaseReview } from '../../lib/prepareRelease';
-import { MANIFEST, packageFolder, type ReleaseFile } from '../../lib/releaseFiles';
-import { list, plural } from '../../lib/routing';
+import { MANIFEST, packageFolder, type ReleaseFile } from '../../../core/releaseFiles';
+import { list, plural } from '../../../core/routing';
 import { chooseExportFolder, type ExportFolder } from '../../lib/saveFile';
 import type { Project } from '../../../core/model/types';
-import { DEFAULT_CODEC } from '../../lib/codec/cCodec';
+import { DEFAULT_CODEC } from '../../../core/codec/cCodec';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { CodecChoices } from '../WireCodecs';
 import { UntilChecked } from '../UntilChecked';
 import { UnsavedAccepted } from '../governed/UnsavedAccepted';
 import { AT_ONCE } from '../governed/Release';
-import { missingRoles } from '../../lib/governed';
+import { missingRoles } from '../../../core/governed';
 import type { Governed } from '../../../core/model/governed';
 
 interface Props {

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { connectionsOf, pathsBetween } from '../../lib/connections';
-import { reasonOf, verdictOf, type RowVerdict, type WireRow } from '../../lib/expected/compare';
-import { differs, type Wire } from '../../lib/expected/shown';
-import { deviceById, devicesWith, messageById } from '../../lib/lookup';
-import { frameText } from '../../lib/receives';
+import { connectionsOf, pathsBetween } from '../../../core/connections';
+import { reasonOf, verdictOf, type RowVerdict, type WireRow } from '../../../core/expected/compare';
+import { differs, type Wire } from '../../../core/expected/shown';
+import { deviceById, devicesWith, messageById } from '../../../core/lookup';
+import { frameText } from '../../../core/receives';
 import { Go, type ComeBack } from '../../lib/router';
-import { list, plural } from '../../lib/routing';
-import { messageText } from '../../lib/sources';
+import { list, plural } from '../../../core/routing';
+import { messageText } from '../../../core/sources';
 import type { Project } from '../../../core/model/types';
 import './wire.css';
 

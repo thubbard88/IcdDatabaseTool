@@ -2,9 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keptDesign } from '../../src/storage/records';
 import { Shell } from '../../src/webview/App';
-import { changeId } from '../../src/webview/lib/diff';
-import { commitChanges, pendingChanges } from '../../src/webview/lib/changes';
-import { releaseAll, reviseFrom } from '../../src/webview/lib/instances/revisions';
+import { changeId } from '../../src/core/diff';
+import { commitChanges, pendingChanges } from '../../src/core/changes';
+import { releaseAll, reviseFrom } from '../../src/core/instances/revisions';
 import { workingRevisions } from '../../src/webview/lib/prepareRelease';
 import { releaseGuide } from '../../src/webview/lib/prepareReleaseSession';
 import { navigate } from '../../src/webview/lib/router';

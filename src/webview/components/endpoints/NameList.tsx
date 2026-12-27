@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
-import { columnOfTarget } from '../../lib/bindings/columns';
-import { removeSymbolList, setSymbolList } from '../../lib/bindings/edit';
+import { columnOfTarget } from '../../../core/bindings/columns';
+import { removeSymbolList, setSymbolList } from '../../../core/bindings/edit';
 import { listStanding } from '../../lib/bindings/endpointPage';
-import { fileName, MAX_LIST_BYTES, readSymbols, symbolListOf } from '../../lib/bindings/symbols';
-import { localDay } from '../../lib/day';
-import { plural } from '../../lib/routing';
+import { fileName, MAX_LIST_BYTES, readSymbols, symbolListOf } from '../../../core/bindings/symbols';
+import { localDay } from '../../../core/day';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Target } from '../../../core/model/types';
 import { Editing } from '../readOnly/Editing';

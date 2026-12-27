@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { encodingLabel } from '../../lib/instances/installed';
-import { emptyInterface, interfaceDraftProblems, newInput, newOutput, portsFor, withDefinition } from '../../lib/instances/interfaceEdit';
-import { addInterface, editInterface } from '../../lib/instances/revisions';
-import type { InstanceDesign, InterfaceContent, InterfaceInput, InterfaceOutput, Setting } from '../../lib/instances/types';
-import { definitionRevision, interfaceRevision, SETTINGS } from '../../lib/instances/values';
+import { encodingLabel } from '../../../core/instances/installed';
+import { emptyInterface, interfaceDraftProblems, newInput, newOutput, portsFor, withDefinition } from '../../../core/instances/interfaceEdit';
+import { addInterface, editInterface } from '../../../core/instances/revisions';
+import type { InstanceDesign, InterfaceContent, InterfaceInput, InterfaceOutput, Setting } from '../../../core/instances/types';
+import { definitionRevision, interfaceRevision, SETTINGS } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import type { PortType } from '../../../core/model/types';
 import { Problems } from './Revisions';
@@ -12,7 +12,7 @@ import './installation.css';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { applied } from '../../lib/openEdits';
 import { Go, INTERFACE_EDIT } from '../../lib/router';
-import { expectedText } from '../../lib/expected/carriers';
+import { expectedText } from '../../../core/expected/carriers';
 import { InputLimits } from '../descriptions/InputLimits';
 import { Editing } from '../readOnly/Editing';
 

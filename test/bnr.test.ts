@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
-import { runChecks } from '../src/webview/lib/checks';
-import { generateHeader } from '../src/webview/lib/codegen';
-import { assess, boundsProblems, codeSpan } from '../src/webview/lib/encoding';
-import { overlaps, usage } from '../src/webview/lib/layout';
-import { signalRequirements } from '../src/webview/lib/requirements';
+import { applyAssignment, proposeAssignment } from '../src/core/autoAssign';
+import { runChecks } from '../src/core/checks';
+import { generateHeader } from '../src/core/codegen';
+import { assess, boundsProblems, codeSpan } from '../src/core/encoding';
+import { overlaps, usage } from '../src/core/layout';
+import { signalRequirements } from '../src/core/requirements';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Signal } from '../src/core/model/types';
 import { decodeBnr, encodeWord } from './bnrWord';

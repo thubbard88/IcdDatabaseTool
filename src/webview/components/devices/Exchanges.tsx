@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { jumpTo } from '../../lib/jump';
-import { lruCounts } from '../../lib/lruCounts';
-import { plural } from '../../lib/routing';
+import { lruCounts } from '../../../core/lruCounts';
+import { plural } from '../../../core/routing';
 import type { Device } from '../../../core/model/types';
 import { useProject } from '../../model/store';
 

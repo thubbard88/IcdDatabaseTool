@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { quickTitle } from '../../lib/addWords';
-import { addDevice, deviceNameProblem } from '../../lib/deviceEdit';
-import { plural } from '../../lib/routing';
+import { addDevice, deviceNameProblem } from '../../../core/deviceEdit';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';

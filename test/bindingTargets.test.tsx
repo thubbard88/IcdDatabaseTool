@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SaveBar } from '../src/webview/components/SaveBar';
-import { addBinding, addTarget } from '../src/webview/lib/bindings/edit';
-import { pathRows } from '../src/webview/lib/bindings/rows';
+import { addBinding, addTarget } from '../src/core/bindings/edit';
+import { pathRows } from '../src/core/bindings/rows';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';

@@ -1,5 +1,5 @@
 import { descriptionOf } from '../../lib/editPlaces';
-import type { InstanceDesign } from '../../lib/instances/types';
+import type { InstanceDesign } from '../../../core/instances/types';
 import { Go } from '../../lib/router';
 import type { Project } from '../../../core/model/types';
 

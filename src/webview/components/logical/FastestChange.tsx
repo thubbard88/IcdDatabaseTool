@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { canSetMaxRate, setMaxRate } from '../../lib/editSignal';
+import { canSetMaxRate, setMaxRate } from '../../../core/editSignal';
 import { MAX_RATE_HELP } from '../../lib/hints';
-import { readNumber } from '../../lib/newSignal';
+import { readNumber } from '../../../core/newSignal';
 import { useRoute } from '../../lib/router';
-import { perSecond } from '../../lib/sampling';
+import { perSecond } from '../../../core/sampling';
 import { useProject } from '../../model/store';
 import type { Signal } from '../../../core/model/types';
 import { useUnfinished } from '../inspector/unfinished';

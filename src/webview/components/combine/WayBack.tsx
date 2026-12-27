@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { publishedBy } from '../../lib/combine';
-import { separate } from '../../lib/instances/consolidate';
-import { dropInterface } from '../../lib/instances/fromExisting';
-import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
-import { definitionRevision, deviceName, deviceOf, interfaceRevision } from '../../lib/instances/values';
+import { separate } from '../../../core/instances/consolidate';
+import { dropInterface } from '../../../core/instances/fromExisting';
+import type { Edited, InstanceDesign, NewId } from '../../../core/instances/types';
+import { definitionRevision, deviceName, deviceOf, interfaceRevision } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
-import { list } from '../../lib/routing';
+import { list } from '../../../core/routing';
 import { Panel } from '../ui';
 import './combine.css';
 import { Editing } from '../readOnly/Editing';

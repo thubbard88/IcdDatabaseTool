@@ -1,8 +1,8 @@
 import { designOfStored, keptToShow } from '../../storage/records';
 import type { Project } from '../../core/model/types';
-import { clashWords, linesOf, namesFrom } from './changeLines';
-import { compareDesigns, kindLabel, showValue } from './changes';
-import { diff } from './diff';
+import { clashWords, linesOf, namesFrom } from '../../core/changeLines';
+import { compareDesigns, kindLabel, showValue } from '../../core/changes';
+import { diff } from '../../core/diff';
 
 /** Parts of a project that are not its design, and so not part of a comparison of designs. */
 const BESIDE = ['approvals', 'approvalRecords', 'baseline', 'baselineLabel', 'commitDraft', 'dispositions', 'library', 'missingApprovals', 'nextRelease'];

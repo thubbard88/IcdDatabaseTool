@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { withDesign } from '../../src/storage/records';
-import { toInstances } from '../../src/webview/lib/instances/form';
-import { install, removeDevice, renameDevice, transmit, wire } from '../../src/webview/lib/instances/installations';
-import { reviseFrom, editInterface } from '../../src/webview/lib/instances/revisions';
-import { subscribe } from '../../src/webview/lib/instances/subscriptions';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { aboutSignal, formulaFor, projectRequirements, repeatedIds, signalRequirements, templateOf } from '../../src/webview/lib/requirements';
+import { toInstances } from '../../src/core/instances/form';
+import { install, removeDevice, renameDevice, transmit, wire } from '../../src/core/instances/installations';
+import { reviseFrom, editInterface } from '../../src/core/instances/revisions';
+import { subscribe } from '../../src/core/instances/subscriptions';
+import type { InstanceDesign } from '../../src/core/instances/types';
+import { aboutSignal, formulaFor, projectRequirements, repeatedIds, signalRequirements, templateOf } from '../../src/core/requirements';
 import { sampleProject } from '../../src/webview/model/sample';
 import type { Project, SoftwareMapping } from '../../src/core/model/types';
 import { copy, done, sampleDesign, threeAdcs, type Scenario } from './fixtures';

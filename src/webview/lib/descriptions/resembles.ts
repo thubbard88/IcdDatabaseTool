@@ -1,15 +1,15 @@
 import type { Project, Signal } from '../../../core/model/types';
 import { lookalikes } from '../addSignal';
-import { rangeText } from '../fieldDetails';
-import { frameAddress, frameWord, placeOf } from '../frames';
-import { asBus, encodingProtocols } from '../eligibility';
-import type { InstanceDesign } from '../instances/types';
-import { definitionRevision, deviceName } from '../instances/values';
-import { position } from '../layout';
-import { isNumeric, plainName, readNumber, type SignalForm } from '../newSignal';
-import { once } from '../once';
-import { list } from '../routing';
-import { plainText } from '../richText';
+import { rangeText } from '../../../core/fieldDetails';
+import { frameAddress, frameWord, placeOf } from '../../../core/frames';
+import { asBus, encodingProtocols } from '../../../core/eligibility';
+import type { InstanceDesign } from '../../../core/instances/types';
+import { definitionRevision, deviceName } from '../../../core/instances/values';
+import { position } from '../../../core/layout';
+import { isNumeric, plainName, readNumber, type SignalForm } from '../../../core/newSignal';
+import { once } from '../../../core/once';
+import { list } from '../../../core/routing';
+import { plainText } from '../../../core/richText';
 import { enumRows } from './entry';
 
 /**

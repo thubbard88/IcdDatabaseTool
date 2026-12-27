@@ -1,9 +1,9 @@
-import type { PreviewRow } from '../../lib/guided/importPreview';
-import { plural } from '../../lib/routing';
-import { sheetOf } from '../../lib/sheets/columns';
+import type { PreviewRow } from '../../../core/importPreview';
+import { plural } from '../../../core/routing';
+import { sheetOf } from '../../../core/sheets/columns';
 import { filesOf, type SheetDraft } from '../../lib/sheets/draft';
-import { columnName } from '../../lib/sheets/grid';
-import { headingsOf, sourcesOf } from '../../lib/sheets/mapping';
+import { columnName } from '../../../core/sheets/grid';
+import { headingsOf, sourcesOf } from '../../../core/sheets/mapping';
 import { Panel } from '../ui';
 import { columnsIn } from './ColumnsStep';
 

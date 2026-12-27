@@ -2,19 +2,19 @@ import type { Frame } from '../../core/model/types';
 import { NEW_TYPE } from './addLru';
 import type { Confirmed as ConfirmedSteps, Problem, Step, StepState } from './guided/steps';
 import { statesOf } from './guided/steps';
-import { compareForConsolidation, consolidate, KEEP_ENCODING, ownValues, type Comparison, type Difference } from './instances/consolidate';
-import { edit } from './instances/edit';
-import { instanceFindings } from './instances/findings';
-import { toMessages } from './instances/form';
-import { makeHardware, makeInterface, setHardware } from './instances/fromExisting';
-import { pinInterface } from './instances/installations';
-import { removeRevision } from './instances/revisions';
-import { nameSources } from './instances/subscriptions';
-import type { Edited, InstalledDevice, InstalledPort, InstanceDesign, InterfaceRevision, NewId, Note, PublishedMessage, Setting, Subscription, Transmission } from './instances/types';
-import { definitionRevision, deviceName, deviceOf, effectiveFrame, fieldsOf, interfaceRevision, messageLabel, messageOf, setHere, SETTINGS } from './instances/values';
+import { compareForConsolidation, consolidate, KEEP_ENCODING, ownValues, type Comparison, type Difference } from '../../core/instances/consolidate';
+import { edit } from '../../core/instances/edit';
+import { instanceFindings } from '../../core/instances/findings';
+import { toMessages } from '../../core/instances/form';
+import { makeHardware, makeInterface, setHardware } from '../../core/instances/fromExisting';
+import { pinInterface } from '../../core/instances/installations';
+import { removeRevision } from '../../core/instances/revisions';
+import { nameSources } from '../../core/instances/subscriptions';
+import type { Edited, InstalledDevice, InstalledPort, InstanceDesign, InterfaceRevision, NewId, Note, PublishedMessage, Setting, Subscription, Transmission } from '../../core/instances/types';
+import { definitionRevision, deviceName, deviceOf, effectiveFrame, fieldsOf, interfaceRevision, messageLabel, messageOf, setHere, SETTINGS } from '../../core/instances/values';
 import { portFits } from '../../core/protocols';
-import { list, plural } from './routing';
-import { canonical } from './sha256';
+import { list, plural } from '../../core/routing';
+import { canonical } from '../../core/sha256';
 
 /**
  * The draft behind Combine LRUs: some LRUs that were entered one by one become installations of one interface, which is

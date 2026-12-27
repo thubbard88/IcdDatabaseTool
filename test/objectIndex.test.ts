@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { objectIndex, type Entry } from '../src/webview/lib/objectIndex';
+import { objectIndex, type Entry } from '../src/core/objectIndex';
 import { sidebarTree, type Node } from '../src/extension/sidebarTree';
 import { stored } from '../src/storage/names';
 import { emptyProject } from '../src/core/model/empty';
-import { missingParts } from '../src/webview/lib/targets';
-import { rename } from '../src/webview/lib/rename';
-import { projectRequirements } from '../src/webview/lib/requirements';
-import type { ScreenId } from '../src/webview/lib/checks';
+import { missingParts } from '../src/core/targets';
+import { rename } from '../src/core/rename';
+import { projectRequirements } from '../src/core/requirements';
+import type { ScreenId } from '../src/core/checks';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';

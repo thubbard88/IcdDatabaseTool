@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { busGuide } from '../src/webview/lib/addBusSession';
-import { aPort, newPort } from '../src/webview/lib/newPort';
+import { aPort, newPort } from '../src/core/newPort';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Bus, PortType, Project } from '../src/core/model/types';

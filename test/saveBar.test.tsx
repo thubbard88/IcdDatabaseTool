@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import { pendingOf } from '../src/webview/lib/shared';
+import { pendingOf } from '../src/core/shared';
 import type { Project } from '../src/core/model/types';
 
 let posted: ToHost[];

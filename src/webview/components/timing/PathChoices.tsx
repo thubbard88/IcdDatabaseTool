@@ -1,7 +1,7 @@
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
-import { pathLabel } from '../../lib/timingCandidate';
-import { refKey, refOf, type PathRef } from '../../lib/timingSelection';
-import { outcomeText, outcomeTone } from '../../lib/timing';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
+import { pathLabel } from '../../../core/timingCandidate';
+import { refKey, refOf, type PathRef } from '../../../core/timingSelection';
+import { outcomeText, outcomeTone } from '../../../core/timing';
 import { Panel } from '../ui';
 
 /** Shown when a link names a path that is not there: what is missing, and the paths that are. */

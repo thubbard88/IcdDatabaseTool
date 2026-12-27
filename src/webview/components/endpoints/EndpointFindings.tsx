@@ -1,9 +1,9 @@
 import { useMemo, type ReactNode } from 'react';
-import type { EndpointCounts } from '../../lib/bindings/counts';
-import { isBuiltIn } from '../../lib/bindings/data';
-import { HOW, howOf, runsIn } from '../../lib/bindings/endpoints';
+import type { EndpointCounts } from '../../../core/bindings/counts';
+import { isBuiltIn } from '../../../core/bindings/data';
+import { HOW, howOf, runsIn } from '../../../core/bindings/endpoints';
 import { isNameOf, type Found, type Show } from '../../lib/bindings/endpointPage';
-import { symbolListOf } from '../../lib/bindings/symbols';
+import { symbolListOf } from '../../../core/bindings/symbols';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Configuration, Target } from '../../../core/model/types';

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import type { ChangedItem } from '../lib/changes';
-import { contentOf, impactOf, impactSummary, loadChange, marginChange, reasonOf, type ImpactRow } from '../lib/impact';
-import { joinPaths } from '../lib/replacedSignals';
-import { latestLabel } from '../lib/commits';
+import type { ChangedItem } from '../../core/changes';
+import { contentOf, impactOf, impactSummary, loadChange, marginChange, reasonOf, type ImpactRow } from '../../core/impact';
+import { joinPaths } from '../../core/replacedSignals';
+import { latestLabel } from '../../core/commits';
 import { Go } from '../lib/router';
-import { plural } from '../lib/routing';
+import { plural } from '../../core/routing';
 import type { Project } from '../../core/model/types';
 import { Panel } from './ui';
 import { UntilChecked } from './UntilChecked';

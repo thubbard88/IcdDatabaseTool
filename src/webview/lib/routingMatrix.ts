@@ -1,8 +1,8 @@
 import type { Device, Message, Project } from '../../core/model/types';
-import { grouped, hasWords, wordsOf, type Group } from './catalogue';
+import { grouped, hasWords, wordsOf, type Group } from '../../core/catalogue';
 import { deviceRows } from './deviceCatalogue';
-import type { Family, Member, Members } from './instances/families';
-import { busByName, realizationsOf } from './lookup';
+import type { Family, Member, Members } from '../../core/instances/families';
+import { busByName, realizationsOf } from '../../core/lookup';
 import { searchText } from './messageSearch';
 
 /** What the routing matrix shows, and which part of it is drawn. */

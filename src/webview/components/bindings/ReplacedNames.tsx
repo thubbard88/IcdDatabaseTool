@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { replacedWhat } from '../../lib/bindings/replacedNames';
-import { plural } from '../../lib/routing';
+import { replacedWhat } from '../../../core/bindings/replacedNames';
+import { plural } from '../../../core/routing';
 import type { Project } from '../../../core/model/types';
 
 const Lines = ({ of }: { of: string[] }) => <ul className="edit-list">{of.map((x, i) => <li key={i}>{x}</li>)}</ul>;

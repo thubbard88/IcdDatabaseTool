@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { DEFAULT_VIEW, arrange, catalogueRows, groupOrder, scaling, signalTrace, type View } from '../src/webview/lib/signalCatalogue';
+import { DEFAULT_VIEW, arrange, catalogueRows, groupOrder, scaling, signalTrace, type View } from '../src/core/signalCatalogue';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 

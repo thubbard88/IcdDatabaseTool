@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
-import { TERMS, type DelayPart } from '../../lib/delayModel';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
-import { budgetOf, missingInputs, sumText, type BudgetInput } from '../../lib/latencyBudget';
+import { TERMS, type DelayPart } from '../../../core/delayModel';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
+import { budgetOf, missingInputs, sumText, type BudgetInput } from '../../../core/latencyBudget';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';

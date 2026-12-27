@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import {
   addDefinition, connect, editDefinition, editEncoding, editTransmission, forReading, publish, removeMessage, replaceTransmission, setFrame, stopTransmitting, subscribe, transmit, unsubscribe, unsubscribeAll,
-} from '../src/webview/lib/designEdits';
+} from '../src/core/designEdits';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Message, Project, Realization } from '../src/core/model/types';
 import { answer, EDITS, made, start } from './editAnswers';
@@ -13,14 +13,14 @@ import { fromFiles, toFiles } from './present';
 
 // The answers are from before new records got random numbers. With the numbers of then, one above the highest, they still
 // have to be the same to the letter: so a new number is all that may differ, and nothing has to be recorded again.
-vi.mock('../src/webview/lib/newNumbers', async (original) => {
+vi.mock('../src/core/newNumbers', async (original) => {
   const source = (prefix: string, taken: ReadonlySet<string>) => {
     let top = 0;
     for (const id of taken) if (id.startsWith(prefix) && /^\d+$/.test(id.slice(prefix.length))) top = Math.max(top, Number(id.slice(prefix.length)));
     return () => prefix + String(++top).padStart(4, '0');
   };
   const NUMBERS = { source, take: (prefix: string, taken: ReadonlySet<string>) => source(prefix, taken)(), offered: () => ({}), offer: () => {} };
-  return { ...await original<typeof import('../src/webview/lib/newNumbers')>(), NUMBERS };
+  return { ...await original<typeof import('../src/core/newNumbers')>(), NUMBERS };
 });
 
 const frozen = <T,>(x: T): T => { if (typeof x === 'object' && x !== null && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(frozen); } return x; };

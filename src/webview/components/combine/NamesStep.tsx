@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { nameRows, type NameChange, type Plan } from '../../lib/combine';
-import { toCsv } from '../../lib/csv';
+import { toCsv } from '../../../core/csv';
 import { pagesOf } from '../../lib/pages';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { saveFile } from '../../lib/saveFile';
 import { Paged } from '../Paged';
 import { Panel } from '../ui';

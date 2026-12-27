@@ -1,4 +1,4 @@
-import type { InstanceDesign, Records } from '../../webview/lib/instances/types';
+import type { InstanceDesign, Records } from '../instances/types';
 /**
  * The ICD data model. Three layers, as in the requirements:
  * devices (LRUs and their ports), the logical layer (signals grouped into

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Project } from '../../src/model/types';
 import { TABLES } from '../../src/storage/postgresTables';
 import { instanceShapeProblems, shapeOf, type Shape } from '../../src/storage/validate';
-import { withDiscreteName } from '../../src/webview/lib/discreteVariables';
+import { withDiscreteName } from '../../src/core/discreteVariables';
 import { withIntegration } from '../integrationFixture';
 import { hasReal } from '../postgresServer';
 import { releasable } from '../releaseFixture';

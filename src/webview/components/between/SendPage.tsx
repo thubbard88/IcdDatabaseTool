@@ -1,4 +1,4 @@
-import { deviceById } from '../../lib/routing';
+import { deviceById } from '../../../core/routing';
 import { navigate, type Target } from '../../lib/router';
 import { useInstances } from '../../model/instances';
 import { keptDesign } from '../../../storage/records';

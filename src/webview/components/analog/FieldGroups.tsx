@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { Basis } from '../../../core/model/types';
-import { describeValue, fieldRef, fromText, toText, valueOf, type AnalogField, type FieldGroup, type Side } from '../../lib/analogEdit';
+import { describeValue, fieldRef, fromText, toText, valueOf, type AnalogField, type FieldGroup, type Side } from '../../../core/analogEdit';
 import { leaving } from '../../lib/openEdits';
 import { useChanged, useUnapplied } from '../Unapplied';
 

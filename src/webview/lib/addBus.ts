@@ -1,19 +1,19 @@
 import type { Bus, Device, PortType, Project } from '../../core/model/types';
 import { freshId } from './addSignal';
-import { busNameProblem, isBusProtocol, suggestBusName } from './busEdit';
-import { isNotSet } from './busTypes';
-import type { Finding } from './checks';
-import { NOT_SET, portKey, unstage, wireProblem, withStaged, type StagedEdit } from './guided/hardware';
+import { busNameProblem, isBusProtocol, suggestBusName } from '../../core/busEdit';
+import { isNotSet } from '../../core/busTypes';
+import type { Finding } from '../../core/checks';
+import { NOT_SET, portKey, unstage, wireProblem, withStaged, type StagedEdit } from '../../core/hardware';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed, type Problem, type Step, type StepState } from './guided/steps';
-import { rateSetting } from './interfaces';
-import { newPortOf } from './newPort';
-import { busVariant, directionOf, endpointsOf, gaps, portLabel, receives, sends, typeOf, type Endpoint } from './ports';
+import { rateSetting } from '../../core/interfaces';
+import { newPortOf } from '../../core/newPort';
+import { busVariant, directionOf, endpointsOf, gaps, portLabel, receives, sends, typeOf, type Endpoint } from '../../core/ports';
 import { busProtocols, defaultsOf, delayRule, notAssessed, payloadLimit, portFits, singleTransmitter, valueOf, withBusTypes } from '../../core/protocols';
-import { busByName, deviceById, list } from './routing';
-import { offersOn, withMessages, type Offer } from './unsent';
-import { draftId, usedIds } from './usedIds';
-import { typedProblem } from './typedSetting';
+import { busByName, deviceById, list } from '../../core/routing';
+import { offersOn, withMessages, type Offer } from '../../core/unsent';
+import { draftId, usedIds } from '../../core/usedIds';
+import { typedProblem } from '../../core/typedSetting';
 
 /**
  * The draft behind Buses, Add bus: a new bus with its settings,

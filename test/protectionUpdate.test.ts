@@ -11,7 +11,7 @@ import { protectionForms, PROTECTION_FORMAT } from '../src/storage/postgresProte
 import { setUpTables, type Connection } from '../src/storage/postgresRepository';
 import { EMPTY } from '../src/storage/repository';
 import { shapeOf } from '../src/storage/validate';
-import { withDiscreteName } from '../src/webview/lib/discreteVariables';
+import { withDiscreteName } from '../src/core/discreteVariables';
 import { releasable } from './releaseFixture';
 import { embedded, type Server } from './postgresServer';
 import { checked, postgresRepository } from './present';

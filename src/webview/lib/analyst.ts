@@ -1,8 +1,8 @@
 import type { Project } from '../../core/model/types';
-import { historyWaits, stepHistory, type CheckReport } from './checks';
-import type { Deliveries } from './deliveries';
+import { historyWaits, stepHistory, type CheckReport } from '../../core/checks';
+import type { Deliveries } from '../../core/deliveries';
 import { withBusTypes } from '../../core/protocols';
-import { analogOf, checksOf, deliveriesOf, pathsOf, untimedOf } from './shared';
+import { analogOf, checksOf, deliveriesOf, pathsOf, untimedOf } from '../../core/shared';
 
 /**
  * The one place that says whether the results on screen belong to the project on screen.

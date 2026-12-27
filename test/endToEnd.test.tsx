@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/webview/App';
-import { endToEnd, isComplete } from '../src/webview/lib/endToEnd';
-import { fillMappings, missingMappings, suggestFor } from '../src/webview/lib/suggestMappings';
-import { catalogueRows, signalTrace } from '../src/webview/lib/signalCatalogue';
+import { endToEnd, isComplete } from '../src/core/endToEnd';
+import { fillMappings, missingMappings, suggestFor } from '../src/core/suggestMappings';
+import { catalogueRows, signalTrace } from '../src/core/signalCatalogue';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 

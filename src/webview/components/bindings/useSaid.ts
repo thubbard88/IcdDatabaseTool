@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { isBinding, type Name } from '../../lib/bindings/waiting';
+import { isBinding, type Name } from '../../../core/bindings/waiting';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';
 

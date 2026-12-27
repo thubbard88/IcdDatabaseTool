@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { addedWord, addWord, wordProblems } from '../src/webview/lib/addWord';
-import { runChecks } from '../src/webview/lib/checks';
-import { generateHeader } from '../src/webview/lib/codegen';
-import { acceptWarning } from '../src/webview/lib/dispositions';
-import { busLoad } from '../src/webview/lib/busLoad';
-import { attachDevice } from '../src/webview/lib/busEdit';
+import { runChecks } from '../src/core/checks';
+import { generateHeader } from '../src/core/codegen';
+import { acceptWarning } from '../src/core/dispositions';
+import { busLoad } from '../src/core/busLoad';
+import { attachDevice } from '../src/core/busEdit';
 import { arinc429 } from '../src/core/protocols/arinc429';
 import { registerProtocol, scheduleRule, valueOf } from '../src/core/protocols';
-import { scheduleOf } from '../src/webview/lib/schedule';
+import { scheduleOf } from '../src/core/schedule';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Bus, Frame, Project } from '../src/core/model/types';
 

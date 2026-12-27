@@ -1,5 +1,5 @@
 import type { DeviceType } from '../../../core/model/types';
-import { ratesText } from '../../lib/interfaces';
+import { ratesText } from '../../../core/interfaces';
 import { Panel } from '../ui';
 
 /** Each port of the hardware, to read. It is edited in the form of the part and its ports. */

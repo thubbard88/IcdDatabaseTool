@@ -13,8 +13,8 @@ afterEach(() => {
 // Numbers that are drawn at random count up from 100000 here, so that a test can name the one it gets. What was given out is
 // remembered for as long as a window is open, which here is one test.
 const numbering = vi.hoisted(() => ({ open: () => {} }));
-vi.mock('../src/webview/lib/newNumbers', async (original) => {
-  const m = await original<typeof import('../src/webview/lib/newNumbers')>();
+vi.mock('../src/core/newNumbers', async (original) => {
+  const m = await original<typeof import('../src/core/newNumbers')>();
   const NUMBERS = m.numbers(() => 0);
   numbering.open = () => { Object.assign(NUMBERS, m.numbers(() => 0)); };
   return { ...m, NUMBERS };

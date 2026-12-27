@@ -1,8 +1,8 @@
 import { keptDesign } from '../storage/records';
-import { exportProblem } from '../webview/lib/baselines';
-import { identityOf, labelOf } from '../webview/lib/commits';
-import { same } from '../webview/lib/diff';
-import { plural } from '../webview/lib/routing';
+import { exportProblem } from '../core/baselines';
+import { identityOf, labelOf } from '../core/commits';
+import { same } from '../core/diff';
+import { plural } from '../core/routing';
 import type { Baseline, Project } from '../core/model/types';
 import type { Opened } from './project';
 import { byKey, section, type Classes, type Result } from './result';

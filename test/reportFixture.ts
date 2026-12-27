@@ -1,6 +1,6 @@
-import { setDeviceSampling } from '../src/webview/lib/sampling';
-import type { ReportInput } from '../src/webview/lib/report/reportModel';
-import { NO_FILTER } from '../src/webview/lib/report/scope';
+import { setDeviceSampling } from '../src/core/sampling';
+import type { ReportInput } from '../src/core/report/reportModel';
+import { NO_FILTER } from '../src/core/report/scope';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 

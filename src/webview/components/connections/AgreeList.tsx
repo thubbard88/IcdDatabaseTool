@@ -1,4 +1,4 @@
-import type { Agreement } from '../../lib/connect';
+import type { Agreement } from '../../../core/connect';
 import './connections.css';
 
 const MARK = { yes: ['✓', 'Agrees'], no: ['✗', 'Does not agree'], unknown: ['?', 'Not stated'] } as const;

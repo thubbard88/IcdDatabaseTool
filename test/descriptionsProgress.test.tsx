@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { designOfStored, kept, withDesign } from '../src/storage/records';
-import { sentBy } from '../src/webview/lib/descriptions/packings';
-import { progressOf } from '../src/webview/lib/descriptions/progress';
+import { sentBy } from '../src/core/descriptions/packings';
+import { progressOf } from '../src/core/descriptions/progress';
 import { currentRoute, navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';

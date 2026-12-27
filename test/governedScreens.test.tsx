@@ -5,12 +5,12 @@ import { SessionHost } from '../src/extension/session';
 import type { Answers, GivenApproval, Governed, GovernedAct, Question } from '../src/core/model/governed';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { UnreachableError, ConflictError, type Access, type ProjectRepository, type Stored } from '../src/storage/repository';
-import { candidateOf } from '../src/webview/lib/baselines';
-import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
-import { acceptWarning } from '../src/webview/lib/dispositions';
-import { runChecks } from '../src/webview/lib/checks';
-import { ACCOUNT, BEFORE, PROTECTED, PROTECTION, RECORDED, standingSaid } from '../src/webview/lib/governed';
+import { candidateOf } from '../src/core/baselines';
+import { commitChanges, pendingChanges } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
+import { acceptWarning } from '../src/core/dispositions';
+import { runChecks } from '../src/core/checks';
+import { ACCOUNT, BEFORE, PROTECTED, PROTECTION, RECORDED, standingSaid } from '../src/core/governed';
 import type { Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';
 
@@ -131,7 +131,7 @@ const baselines = async () => (await import('../src/webview/screens/Baselines'))
 it.each([[undefined], [true]] as const)('a list of names is taken, and only removed where the protection is of the form before (%s)', async (oldRules) => {
   is.oldRules = oldRules;
   held.project = { ...held.project, symbolLists: [{ id: 'ICD-TGT-0001', file: 'x.csv', read: THEN, symbols: [{ name: 'a' }] }] };
-  const { allTargets } = await import('../src/webview/lib/bindings/data');
+  const { allTargets } = await import('../src/core/bindings/data');
   await open(async () => (await import('../src/webview/components/endpoints/NameList')).NameList, { target: allTargets(held.project).find((t) => t.id === 'ICD-TGT-0001') });
   expect(page()).toContain('1 name from x.csv');
   expect(!!screen.queryByRole('button', { name: 'Replace…' })).toBe(!oldRules);
@@ -171,7 +171,7 @@ describe('names and accounts', () => {
 
   it('puts the recorded-name mark after who last saved, and asks for no author', async () => {
     held.project = { ...describeSignal('pending')(held.project), lastChanged: {} };
-    const { markChanges, withMarks } = await import('../src/webview/lib/people');
+    const { markChanges, withMarks } = await import('../src/core/people');
     const before = releasable();
     held.project = withMarks(held.project, markChanges(before, held.project, 'Bo', THEN).lastChanged);
     await open(changes);

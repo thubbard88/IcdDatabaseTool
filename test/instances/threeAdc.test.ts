@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { requiredDeliveries } from '../../src/webview/lib/deliveries';
-import { generateHeader } from '../../src/webview/lib/codegen';
-import { runChecks } from '../../src/webview/lib/checks';
-import { instanceFindings } from '../../src/webview/lib/instances/findings';
-import { install, removeDevice, renameDevice, setValue, transmit, upgrade, wire } from '../../src/webview/lib/instances/installations';
-import { reachOf } from '../../src/webview/lib/instances/preview';
-import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import { workingRevisionsInUse } from '../../src/webview/lib/instances/decisions';
-import { effective, messageLabel } from '../../src/webview/lib/instances/values';
+import { requiredDeliveries } from '../../src/core/deliveries';
+import { generateHeader } from '../../src/core/codegen';
+import { runChecks } from '../../src/core/checks';
+import { instanceFindings } from '../../src/core/instances/findings';
+import { install, removeDevice, renameDevice, setValue, transmit, upgrade, wire } from '../../src/core/instances/installations';
+import { reachOf } from '../../src/core/instances/preview';
+import { editDefinition, editInterface, release, reviseFrom } from '../../src/core/instances/revisions';
+import { workingRevisionsInUse } from '../../src/core/instances/decisions';
+import { effective, messageLabel } from '../../src/core/instances/values';
 import { done, threeAdcs, view, type Scenario } from './fixtures';
 
 const rates = (d: Scenario['d']) => d.realizations.map((r) => effective(d, r, r.frames[0], 'rateHz').value);

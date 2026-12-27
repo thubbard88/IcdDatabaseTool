@@ -1,7 +1,7 @@
 import type { Project } from '../../core/model/types';
 import { FRAME_HEAD, FRAME_PAD, GAP, type RedundancyFrame } from './redundancyFrames';
-import { devicesOn } from './routing';
-import { BAR_H, busSummary, CARD_W, lineReach } from './topology';
+import { devicesOn } from '../../core/routing';
+import { BAR_H, busSummary, CARD_W, lineReach } from '../../core/topology';
 
 /**
  * Bars that would cover each other on Topology, on lines of their own, and what

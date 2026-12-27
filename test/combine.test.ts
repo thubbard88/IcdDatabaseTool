@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   at, combine, combineStates, confirmCombination, extras, KEEP_ENCODING, newCombination, NONE, OWN, planOf, rebaseCombination, remedyFor, slotsOf, withModel, withPairs, withPorts, withSetting, type CombineDraft, type Plan,
 } from '../src/webview/lib/combine';
-import { instanceFindings } from '../src/webview/lib/instances/findings';
-import { toInstances, toMessages } from '../src/webview/lib/instances/form';
-import { dropInterface, makeHardware, makeInterface, setHardware } from '../src/webview/lib/instances/fromExisting';
-import { reachOf } from '../src/webview/lib/instances/preview';
-import { release } from '../src/webview/lib/instances/revisions';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import { instanceFindings } from '../src/core/instances/findings';
+import { toInstances, toMessages } from '../src/core/instances/form';
+import { dropInterface, makeHardware, makeInterface, setHardware } from '../src/core/instances/fromExisting';
+import { reachOf } from '../src/core/instances/preview';
+import { release } from '../src/core/instances/revisions';
+import type { InstanceDesign } from '../src/core/instances/types';
 import type { Design, Project } from '../src/core/model/types';
-import { coverage, deviceMessages } from '../src/webview/lib/coverage';
+import { coverage, deviceMessages } from '../src/core/coverage';
 import { checksum } from '../src/model/keys';
-import { separate } from '../src/webview/lib/instances/consolidate';
-import { setValue } from '../src/webview/lib/instances/installations';
-import { deviceOf } from '../src/webview/lib/instances/values';
+import { separate } from '../src/core/instances/consolidate';
+import { setValue } from '../src/core/instances/installations';
+import { deviceOf } from '../src/core/instances/values';
 import { copy, done, giver, threeAdcs } from './instances/fixtures';
 import { inStore } from './instances/withView';
 import { ADC1, ADC2, ADC3, RATES, results, STATUS, threeCopies } from './instances/threeCopies';

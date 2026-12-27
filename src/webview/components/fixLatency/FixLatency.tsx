@@ -4,8 +4,8 @@ import { applyFix, diagnose, fixStates, isChosen, problemsByStep, reviewFix, sta
 import { beginFix, fixGuide } from '../../lib/fixLatencySession';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
-import { checksOf } from '../../lib/shared';
-import { refKey } from '../../lib/timingSelection';
+import { checksOf } from '../../../core/shared';
+import { refKey } from '../../../core/timingSelection';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';

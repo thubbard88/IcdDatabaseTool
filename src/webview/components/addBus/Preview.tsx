@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BAR_H, CANVAS_PAD, CARD_H, CARD_W, LABEL_H, pathD, topology, type Point } from '../../lib/topology';
+import { BAR_H, CANVAS_PAD, CARD_H, CARD_W, LABEL_H, pathD, topology, type Point } from '../../../core/topology';
 import { shade, tint } from '../../lib/shade';
 import type { Project } from '../../../core/model/types';
 

@@ -1,8 +1,8 @@
-import { channelsOf } from '../../lib/analogPolicy';
-import { codeSpan } from '../../lib/encoding';
-import { frameAddress, frameName, frameWord, placeOf } from '../../lib/frames';
-import { busByName, signalById } from '../../lib/lookup';
-import type { ReceiveRow } from '../../lib/receives';
+import { channelsOf } from '../../../core/analogPolicy';
+import { codeSpan } from '../../../core/encoding';
+import { frameAddress, frameName, frameWord, placeOf } from '../../../core/frames';
+import { busByName, signalById } from '../../../core/lookup';
+import type { ReceiveRow } from '../../../core/receives';
 import { Go } from '../../lib/router';
 import type { Project, Realization } from '../../../core/model/types';
 

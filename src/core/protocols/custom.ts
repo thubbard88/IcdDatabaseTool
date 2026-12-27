@@ -1,5 +1,5 @@
 import type { BusType } from '../model/types';
-import { framingFaults, invalidInput, payloadLimitFaults } from '../../webview/lib/inputFaults';
+import { framingFaults, invalidInput, payloadLimitFaults } from '../inputFaults';
 import { limitHelp, recorded, speedHelp } from './help';
 import { bitLayout, kbit, numberAddress, oneRate, orderNotRecorded, parsePercent, rateText, sizeText, speed } from './read';
 import { known, unassessed, type AddressRule, type Defaults, type ProtocolEntry, type Setting, type SettingHelp } from './types';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { analogChains, analogChecks } from '../src/webview/lib/analogChecks';
-import { runChecks } from '../src/webview/lib/checks';
-import { missingParts } from '../src/webview/lib/targets';
+import { analogChains, analogChecks } from '../src/core/analogChecks';
+import { runChecks } from '../src/core/checks';
+import { missingParts } from '../src/core/targets';
 import { sampleProject } from '../src/webview/model/sample';
 import type { AnalogChannel, AnalogReceiverEnd, AnalogSourceEnd, Project, Stated, StatedSpan } from '../src/core/model/types';
 import { A, analogProject, B, editChannel, editReceiver, editSignal, editSource, surfaceSignal, trimSignal } from './analogFixture';

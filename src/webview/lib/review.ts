@@ -1,11 +1,11 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useProject } from '../model/store';
 import type { Project } from '../../core/model/types';
-import type { Finding } from './checks';
-import type { Sorted } from './dispositions';
+import type { Finding } from '../../core/checks';
+import type { Sorted } from '../../core/dispositions';
 import { href, type Target } from './router';
-import { messageById } from './routing';
-import { missingParts, type MissingPart, type Place } from './targets';
+import { messageById } from '../../core/routing';
+import { missingParts, type MissingPart, type Place } from '../../core/targets';
 
 /**
  * Where a reviewer is in the list of findings, kept while they are on another

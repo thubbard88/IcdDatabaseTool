@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { subscribe } from '../src/webview/lib/designEdits';
-import { exportDbc } from '../src/webview/lib/dbc/export';
+import { subscribe } from '../src/core/designEdits';
+import { exportDbc } from '../src/core/dbc/export';
 import { planImport } from '../src/webview/lib/dbc/import';
-import { parseDbc } from '../src/webview/lib/dbc/parse';
-import { readBytes, writeBytes } from '../src/webview/lib/dbc/text';
+import { parseDbc } from '../src/core/dbc/parse';
+import { readBytes, writeBytes } from '../src/core/dbc/text';
 import type { Project, Realization } from '../src/core/model/types';
 import { canProject, CHOICES, countsIn, dbcPath, dbcText, vectors } from './dbcFixture';
 

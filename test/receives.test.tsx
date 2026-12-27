@@ -2,11 +2,11 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
-import { runChecks } from '../src/webview/lib/checks';
-import { setValue } from '../src/webview/lib/instances/installations';
-import type { Edited } from '../src/webview/lib/instances/types';
-import { unsubscribe } from '../src/webview/lib/instances/subscriptions';
-import { editRecords } from '../src/webview/lib/editRecords';
+import { runChecks } from '../src/core/checks';
+import { setValue } from '../src/core/instances/installations';
+import type { Edited } from '../src/core/instances/types';
+import { unsubscribe } from '../src/core/instances/subscriptions';
+import { editRecords } from '../src/core/editRecords';
 import { navigate, parseHash } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { useInstances } from '../src/webview/model/instances';

@@ -5,7 +5,7 @@ import { named } from '../src/storage/names';
 import { designOfStored, kept, withDesign } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
 import { applyInstall, lookUp, missingPorts, newInstall, reviewInstall, stagedEdits, takeBack, withNewBus, withNewPorts, withReaders, type InstallDraft } from '../src/webview/lib/installLru';
-import { removeDevice, wire } from '../src/webview/lib/instances/installations';
+import { removeDevice, wire } from '../src/core/instances/installations';
 import { installGuide } from '../src/webview/lib/installLruSession';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';

@@ -1,13 +1,13 @@
-import { bindingEffect } from '../bindings/follow';
+import { bindingEffect } from '../../../core/bindings/follow';
 import type { Project } from '../../../core/model/types';
-import { namesFrom } from '../changeLines';
-import { compareDesigns, type ChangedItem } from '../changes';
-import type { CheckReport, Finding, Unassessed } from '../checks';
-import type { NameOf } from '../fieldWords';
-import { checksOf } from '../shared';
-import type { LeftOut } from '../subscribeGuard';
-import { messageText } from '../sources';
-import { missingParts } from '../targets';
+import { namesFrom } from '../../../core/changeLines';
+import { compareDesigns, type ChangedItem } from '../../../core/changes';
+import type { CheckReport, Finding, Unassessed } from '../../../core/checks';
+import type { NameOf } from '../../../core/fieldWords';
+import { checksOf } from '../../../core/shared';
+import type { LeftOut } from '../../../core/subscribeGuard';
+import { messageText } from '../../../core/sources';
+import { missingParts } from '../../../core/targets';
 
 /** What a draft would do to the findings of the project, for the review at the end of a guided workflow. */
 

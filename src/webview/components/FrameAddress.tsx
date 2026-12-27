@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { frameReach, setFrameFor } from '../lib/frameReach';
+import { frameReach, setFrameFor } from '../../core/frameReach';
 import { ownedOnPage, valuesOnPage } from '../lib/editPlaces';
-import { addressProblem, frameAddress, frameLabel, labelDoubt, setFrameAddress } from '../lib/frames';
-import { addressIsLabel } from '../lib/instances/sharedEdit';
+import { addressProblem, frameAddress, frameLabel, labelDoubt, setFrameAddress } from '../../core/frames';
+import { addressIsLabel } from '../../core/instances/sharedEdit';
 import { addressChange, addressWords } from '../../core/protocols';
-import { busByName } from '../lib/routing';
+import { busByName } from '../../core/routing';
 import { Go } from '../lib/router';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';

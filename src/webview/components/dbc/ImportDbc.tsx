@@ -4,7 +4,7 @@ import { dbcGuide } from '../../lib/dbc/session';
 import type { Session } from '../../lib/guided/session';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';

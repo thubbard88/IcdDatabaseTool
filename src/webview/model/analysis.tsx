@@ -1,7 +1,7 @@
-import { bindingEffect } from '../lib/bindings/follow';
+import { bindingEffect } from '../../core/bindings/follow';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Analyst, type Analysis } from '../lib/analyst';
-import type { CheckReport } from '../lib/checks';
+import type { CheckReport } from '../../core/checks';
 import { calledNow, outcomeOf, type Outcome } from '../lib/guided/review';
 import { useProject } from './store';
 import type { Project } from '../../core/model/types';

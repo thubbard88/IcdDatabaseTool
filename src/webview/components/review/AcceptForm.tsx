@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Finding } from '../../lib/checks';
-import { cleanName } from '../../lib/people';
+import type { Finding } from '../../../core/checks';
+import { cleanName } from '../../../core/people';
 import { NameField, useYourName } from '../YourName';
 import { useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 import { RecordedWith } from '../governed/RecordedWith';
-import { WITHDRAW_ENDS } from '../../lib/governed';
+import { WITHDRAW_ENDS } from '../../../core/governed';
 import { useProject } from '../../model/store';
 
 /** Asks for the reason and the name that an accepted warning is recorded with. */

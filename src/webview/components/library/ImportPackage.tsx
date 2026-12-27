@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { projectWith } from '../../lib/editRecords';
+import { projectWith } from '../../../core/editRecords';
 import type { InstanceView } from '../../lib/instances/view';
 import { moveAll } from '../../lib/library/affected';
-import { aroundOf, importPackage, statesRequired, STOPS, type Row, type RowState } from '../../lib/library/import';
-import { EXTENSION, LIMITS, readPackage, type LibraryPackage } from '../../lib/library/package';
-import { plural } from '../../lib/routing';
-import { instanceIds } from '../../lib/usedIds';
+import { aroundOf, importPackage, statesRequired, STOPS, type Row, type RowState } from '../../../core/library/import';
+import { EXTENSION, LIMITS, readPackage, type LibraryPackage } from '../../../core/library/package';
+import { plural } from '../../../core/routing';
+import { instanceIds } from '../../../core/usedIds';
 import { useOutcome } from '../../model/analysis';
 import { useProject } from '../../model/store';
 import { Findings } from '../instances/Findings';

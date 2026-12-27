@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { applyMessage, checkMessage, mapMessage, mappingOf, mappingText, messageStates, problemsByStep, reviewMessage, asSignalDraft, type MessageDraft, type StepId } from '../../lib/addMessage';
 import { messageGuide, type MessageSession } from '../../lib/addMessageSession';
-import { frameAddress, frameName } from '../../lib/frames';
+import { frameAddress, frameName } from '../../../core/frames';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
-import { busByName, list, messageById, publishersOf, realizationsOf, subscribersOf } from '../../lib/routing';
+import { busByName, list, messageById, publishersOf, realizationsOf, subscribersOf } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';
 import { Setup } from '../addSignal/Setup';

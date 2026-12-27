@@ -1,9 +1,9 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { installType, matchPort, ratesText, removePort, routeChanges, wirePort } from '../../lib/interfaces';
-import { connectorFor } from '../../lib/pins';
-import { busVariant, directionOf, endpointsOf, gaps, protocolOf, typeOf, wiringFaults, type Endpoint } from '../../lib/ports';
+import { installType, matchPort, ratesText, removePort, routeChanges, wirePort } from '../../../core/interfaces';
+import { connectorFor } from '../../../core/pins';
+import { busVariant, directionOf, endpointsOf, gaps, protocolOf, typeOf, wiringFaults, type Endpoint } from '../../../core/ports';
 import { Go, type Target } from '../../lib/router';
-import { busByName, busScreen, list, plural, trafficOn } from '../../lib/routing';
+import { busByName, busScreen, list, plural, trafficOn } from '../../../core/routing';
 import { carriesFrames, portFits } from '../../../core/protocols';
 import { leaving } from '../../lib/openEdits';
 import { useNamesAfterEdit } from '../bindings/BindingEffect';

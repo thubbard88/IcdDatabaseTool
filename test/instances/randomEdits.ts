@@ -1,11 +1,11 @@
-import { compareForConsolidation, consolidate, KEEP_ENCODING, separate } from '../../src/webview/lib/instances/consolidate';
-import { dropInterface, makeHardware, makeInterface, setHardware } from '../../src/webview/lib/instances/fromExisting';
-import { toInstances } from '../../src/webview/lib/instances/form';
-import { choosePublisher, install, publishDefinition, pinInterface, publishOutput, removeDevice, renameDevice, setValue, transmit, upgrade, wire } from '../../src/webview/lib/instances/installations';
-import { addInterface, editDefinition, editInterface, release, removeRevision, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import { bindPaths, changeSource, subscribe, unsubscribe } from '../../src/webview/lib/instances/subscriptions';
-import type { Edited, InstanceDesign, NewId, Setting } from '../../src/webview/lib/instances/types';
-import { SETTINGS, type SettingValues } from '../../src/webview/lib/instances/values';
+import { compareForConsolidation, consolidate, KEEP_ENCODING, separate } from '../../src/core/instances/consolidate';
+import { dropInterface, makeHardware, makeInterface, setHardware } from '../../src/core/instances/fromExisting';
+import { toInstances } from '../../src/core/instances/form';
+import { choosePublisher, install, publishDefinition, pinInterface, publishOutput, removeDevice, renameDevice, setValue, transmit, upgrade, wire } from '../../src/core/instances/installations';
+import { addInterface, editDefinition, editInterface, release, removeRevision, reviseFrom } from '../../src/core/instances/revisions';
+import { bindPaths, changeSource, subscribe, unsubscribe } from '../../src/core/instances/subscriptions';
+import type { Edited, InstanceDesign, NewId, Setting } from '../../src/core/instances/types';
+import { SETTINGS, type SettingValues } from '../../src/core/instances/values';
 import { randomOld, sampleDesign, threeAdcs, withConfiguration, withHardware, type Dice } from './fixtures';
 
 /** Random edits of random projects, for whatever has to hold after any edit. */

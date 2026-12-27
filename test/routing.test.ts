@@ -4,7 +4,7 @@ import type { Project, Role } from '../src/core/model/types';
 import {
   carrierBuses, devicesOn, isAttached, list, plural, publishersOf, realizationsOf, realizationsOn,
   receiversOn, roleOf, routingIssues, subscribersOf, trafficOn, signalById, messageById, busByName, deviceById,
-} from '../src/webview/lib/routing';
+} from '../src/core/routing';
 
 const STATUS = 'ICD-MSG-0142';
 const empty = (): Project => ({ ...sampleProject(), signals: [], messages: [], devices: [], buses: [], realizations: [], roles: {}, mappings: [], connectors: [] });

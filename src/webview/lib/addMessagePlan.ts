@@ -2,12 +2,12 @@ import type { Frame, Layout, LayoutField, Project, Realization } from '../../cor
 import type { Problem } from './guided/steps';
 import { freshId, readNumber } from './addSignal';
 import { assignmentProblems, buildAssignment, encodingBasis, fixedBytes, isBnr, isNamed, newLayout, placementOf, type Assignment, type Draft, type Encoded, type Placement } from './addSignalFrames';
-import { proposeAssignment } from './autoAssign';
-import { forReading } from './designEdits';
+import { proposeAssignment } from '../../core/autoAssign';
+import { forReading } from '../../core/designEdits';
 import { fieldSignals } from './frameSelection';
-import { usage } from './layout';
-import { busByName, messageById, signalById } from './routing';
-import { usedIds } from './usedIds';
+import { usage } from '../../core/layout';
+import { busByName, messageById, signalById } from '../../core/routing';
+import { usedIds } from '../../core/usedIds';
 
 /**
  * How a message goes on one bus: its frames and the place of each signal, as

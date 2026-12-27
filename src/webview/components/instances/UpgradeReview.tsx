@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { receiversBehind } from '../../lib/instances/adoption';
-import { trialIds } from '../../lib/instances/sharedEdit';
-import { upgradeWith, type Picks } from '../../lib/instances/upgrade';
-import { deviceName, interfaceRevision, messageOf } from '../../lib/instances/values';
+import { receiversBehind } from '../../../core/instances/adoption';
+import { trialIds } from '../../../core/instances/sharedEdit';
+import { upgradeWith, type Picks } from '../../../core/instances/upgrade';
+import { deviceName, interfaceRevision, messageOf } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { useOutcome } from '../../model/analysis';
-import { projectWith } from '../../lib/editRecords';
+import { projectWith } from '../../../core/editRecords';
 import { HowTo } from '../HowTo';
 import { ChooseLrus } from './ChooseLrus';
 import { ReceiversFirst } from './NextSteps';

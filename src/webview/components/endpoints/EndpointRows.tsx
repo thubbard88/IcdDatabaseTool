@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Column } from '../../lib/bindings/columns';
-import type { EndpointCount } from '../../lib/bindings/counts';
+import type { Column } from '../../../core/bindings/columns';
+import type { EndpointCount } from '../../../core/bindings/counts';
 import { carriesText, type EndpointRow, type Grouping, type PageGroup, type Standing } from '../../lib/bindings/endpointPage';
-import { isDiscrete } from '../../lib/bindings/rows';
-import type { TableLine } from '../../lib/bindings/table';
+import { isDiscrete } from '../../../core/bindings/rows';
+import type { TableLine } from '../../../core/bindings/table';
 import { Go } from '../../lib/router';
 import { useDrawn, type Line } from '../bindings/useDrawn';
 import { Editing } from '../readOnly/Editing';

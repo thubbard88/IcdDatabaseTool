@@ -13,19 +13,19 @@ import { Columns, Page, PageHead, Panel } from '../components/ui';
 import {
   commitChanges, countRows, coupled, designAt, discardChanges, groupChanges, historyOf, markedItems, kindLabel, nextRevision, shownId, showValue,
   type ChangedItem, type ChangedRow, type Coupling,
-} from '../lib/changes';
-import { eachNamed, kindOf, linesOf, namesFrom, type Line } from '../lib/changeLines';
-import type { NameOf } from '../lib/fieldWords';
-import { idsOf, ITEM_TONE, joinReplaced, kindOfItem } from '../lib/replacedSignals';
-import { comparedOf, pendingOf } from '../lib/shared';
-import { designBefore, findRevision, identityOf, labelOf, latestLabel } from '../lib/commits';
-import { changeId } from '../lib/diff';
+} from '../../core/changes';
+import { eachNamed, kindOf, linesOf, namesFrom, type Line } from '../../core/changeLines';
+import type { NameOf } from '../../core/fieldWords';
+import { idsOf, ITEM_TONE, joinReplaced, kindOfItem } from '../../core/replacedSignals';
+import { comparedOf, pendingOf } from '../../core/shared';
+import { designBefore, findRevision, identityOf, labelOf, latestLabel } from '../../core/commits';
+import { changeId } from '../../core/diff';
 import { pagesOf, pageWith, type Slice } from '../lib/pages';
-import { cleanName, latest, moment, nameProblem, NOT_RECORDED, standingsIn, standingText } from '../lib/people';
-import { markOf, standingSaid } from '../lib/governed';
+import { cleanName, latest, moment, nameProblem, NOT_RECORDED, standingsIn, standingText } from '../../core/people';
+import { markOf, standingSaid } from '../../core/governed';
 import { RecordedWith } from '../components/governed/RecordedWith';
-import { list, plural } from '../lib/routing';
-import { renameNote } from '../lib/rename';
+import { list, plural } from '../../core/routing';
+import { renameNote } from '../../core/rename';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
 import type { Revision } from '../../core/model/types';

@@ -1,11 +1,11 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { exportProblem, GENERATOR, identityRows } from '../webview/lib/baselines';
-import { parseCsv } from '../webview/lib/csv';
-import { madeWith, MANIFEST_VERSION, otherwise, packageText, readOptions, readProvenance, type ReleaseOptions } from '../webview/lib/provenance';
-import { MANIFEST, releaseFiles } from '../webview/lib/releaseFiles';
-import { plural } from '../webview/lib/routing';
-import { sha256 } from '../webview/lib/sha256';
+import { exportProblem, GENERATOR, identityRows } from '../core/baselines';
+import { parseCsv } from '../core/csv';
+import { madeWith, MANIFEST_VERSION, otherwise, packageText, readOptions, readProvenance, type ReleaseOptions } from '../core/provenance';
+import { MANIFEST, releaseFiles } from '../core/releaseFiles';
+import { plural } from '../core/routing';
+import { sha256 } from '../core/sha256';
 import type { Opened } from './project';
 import { byKey, compare, EXIT, Refusal, section, type Classes, type Result } from './result';
 

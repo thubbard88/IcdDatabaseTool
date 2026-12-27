@@ -5,7 +5,7 @@ import { connect } from '../../src/storage/postgresDriver';
 import { protectionScript } from '../../src/storage/postgresProtection';
 import { setUpTables, type Connection } from '../../src/storage/postgresRepository';
 import { EMPTY } from '../../src/storage/repository';
-import { checksum } from '../../src/webview/lib/sha256';
+import { checksum } from '../../src/core/sha256';
 import { sampleProject } from '../../src/webview/model/sample';
 import { postgresStorage, real, type Server } from '../postgresServer';
 

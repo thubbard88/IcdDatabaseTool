@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { attachDevice, portProblem } from '../src/webview/lib/busEdit';
-import { runChecks } from '../src/webview/lib/checks';
-import { wirePort } from '../src/webview/lib/interfaces';
-import { endpointsOf, wiringFaults } from '../src/webview/lib/ports';
+import { attachDevice, portProblem } from '../src/core/busEdit';
+import { runChecks } from '../src/core/checks';
+import { wirePort } from '../src/core/interfaces';
+import { endpointsOf, wiringFaults } from '../src/core/ports';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Port, Project } from '../src/core/model/types';
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
-import { pendingChanges, natureOf } from '../src/webview/lib/changes';
-import { generateHeader } from '../src/webview/lib/codegen';
-import { assess, decodeRaw, validCounts } from '../src/webview/lib/encoding';
+import { pendingChanges, natureOf } from '../src/core/changes';
+import { generateHeader } from '../src/core/codegen';
+import { assess, decodeRaw, validCounts } from '../src/core/encoding';
 import { sampleProject } from '../src/webview/model/sample';
 import type { CodeField, Project, Signal } from '../src/core/model/types';
 import { altered } from './folder';

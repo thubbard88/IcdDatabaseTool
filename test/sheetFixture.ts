@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readFile, type ReadFile } from '../src/webview/lib/sheets/files';
-import { propose, readAs, rowsIn, sourcesOf, type Use } from '../src/webview/lib/sheets/mapping';
-import { planImport, type Choices } from '../src/webview/lib/sheets/plan';
-import type { SheetKey } from '../src/webview/lib/sheets/columns';
+import { readFile, type ReadFile } from '../src/core/sheets/files';
+import { propose, readAs, rowsIn, sourcesOf, type Use } from '../src/core/sheets/mapping';
+import { planImport, type Choices } from '../src/core/sheets/plan';
+import type { SheetKey } from '../src/core/sheets/columns';
 import type { Project } from '../src/core/model/types';
 
 export const sheetPath = (name: string) => join(__dirname, 'fixtures', 'sheets', name);

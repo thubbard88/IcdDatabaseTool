@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { addBinding, addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
+import { addBinding, addConfiguration, addTarget } from '../src/core/bindings/edit';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { named } from '../src/storage/names';
-import { valueOf } from '../src/webview/lib/bindings/bound';
-import { valueRows } from '../src/webview/lib/bindings/rows';
+import { valueOf } from '../src/core/bindings/bound';
+import { valueRows } from '../src/core/bindings/rows';
 import { lru, made, seeded } from './integrationFixture';
 
 const n = seeded();

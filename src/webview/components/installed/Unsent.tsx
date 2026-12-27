@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { transmit } from '../../lib/instances/installations';
-import { deviceName } from '../../lib/instances/values';
+import { transmit } from '../../../core/instances/installations';
+import { deviceName } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
-import { unsentOf } from '../../lib/unsent';
+import { unsentOf } from '../../../core/unsent';
 import { useInstances } from '../../model/instances';
 import type { Run } from '../instances/Installation';
 import { Problems } from '../instances/Revisions';

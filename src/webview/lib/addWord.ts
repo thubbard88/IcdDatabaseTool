@@ -1,10 +1,10 @@
 import type { Bus, Frame, Project, Realization } from '../../core/model/types';
 import { nextFrameId } from './addSignalFrames';
-import { emptyRealization, proposeAssignment } from './autoAssign';
-import { editEncoding, forReading, transmit } from './designEdits';
-import { addressTwins, frameLabel, frameSignals } from './frames';
+import { emptyRealization, proposeAssignment } from '../../core/autoAssign';
+import { editEncoding, forReading, transmit } from '../../core/designEdits';
+import { addressTwins, frameLabel, frameSignals } from '../../core/frames';
 import { addressChange, addressProblem, addressWords, valueOf } from '../../core/protocols';
-import { list, messageById, realizationsOn, signalById } from './routing';
+import { list, messageById, realizationsOn, signalById } from '../../core/routing';
 
 /** One more word for a message on a bus that lists its words: see ScheduleRule. */
 

@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { closestTo } from '../src/webview/lib/closest';
-import { editRecords } from '../src/webview/lib/editRecords';
+import { closestTo } from '../src/core/closest';
+import { editRecords } from '../src/core/editRecords';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Frame } from '../src/core/model/types';

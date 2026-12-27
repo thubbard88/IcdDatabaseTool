@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
-import { waitingIn } from '../../lib/instances/adoption';
-import { encodingLabel } from '../../lib/instances/installed';
-import { releaseTogether, releaseTogetherProblems, workingDefinitions } from '../../lib/instances/interfaceEdit';
-import type { InstanceDesign, InterfaceDefinition, InterfaceRevision } from '../../lib/instances/types';
-import { definitionRevision, interfaceRevision } from '../../lib/instances/values';
+import { waitingIn } from '../../../core/instances/adoption';
+import { encodingLabel } from '../../../core/instances/installed';
+import { releaseTogether, releaseTogetherProblems, workingDefinitions } from '../../../core/instances/interfaceEdit';
+import type { InstanceDesign, InterfaceDefinition, InterfaceRevision } from '../../../core/instances/types';
+import { definitionRevision, interfaceRevision } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go, INTERFACE_EDIT } from '../../lib/router';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { ExportPackage } from '../library/ExportPackage';
 import { upgradable } from '../../lib/upgradeLrus';
 import { beginUpgrade } from '../../lib/upgradeLrusSession';

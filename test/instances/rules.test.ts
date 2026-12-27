@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { judgedTogether } from '../../src/webview/lib/instances/decisions';
-import { instanceFindings } from '../../src/webview/lib/instances/findings';
-import { toInstances } from '../../src/webview/lib/instances/form';
-import { choosePublisher, pinInterface, publishDefinition, publishOutput, setValue, transmit, upgrade } from '../../src/webview/lib/instances/installations';
-import { addInterface, editDefinition, editInterface, release, removeRevision, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import { bindPaths, changeSource, subscribe } from '../../src/webview/lib/instances/subscriptions';
-import { effective, effectiveFrame } from '../../src/webview/lib/instances/values';
+import { judgedTogether } from '../../src/core/instances/decisions';
+import { instanceFindings } from '../../src/core/instances/findings';
+import { toInstances } from '../../src/core/instances/form';
+import { choosePublisher, pinInterface, publishDefinition, publishOutput, setValue, transmit, upgrade } from '../../src/core/instances/installations';
+import { addInterface, editDefinition, editInterface, release, removeRevision, reviseFrom } from '../../src/core/instances/revisions';
+import { bindPaths, changeSource, subscribe } from '../../src/core/instances/subscriptions';
+import { effective, effectiveFrame } from '../../src/core/instances/values';
 import { done, giver, sampleDesign, threeAdcs, withConfiguration, withHardware } from './fixtures';
 
 describe('values of one installation', () => {

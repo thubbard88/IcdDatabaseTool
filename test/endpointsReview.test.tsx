@@ -2,10 +2,10 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
 import { Shell } from '../src/webview/App';
-import { valueOf } from '../src/webview/lib/bindings/bound';
-import { addBindings, addTarget, changeTarget, removeTarget } from '../src/webview/lib/bindings/edit';
-import { addEndpoints, copyPlan, startSources, variablesShown } from '../src/webview/lib/bindings/endpoints';
-import { pathRows } from '../src/webview/lib/bindings/rows';
+import { valueOf } from '../src/core/bindings/bound';
+import { addBindings, addTarget, changeTarget, removeTarget } from '../src/core/bindings/edit';
+import { addEndpoints, copyPlan, startSources, variablesShown } from '../src/core/bindings/endpoints';
+import { pathRows } from '../src/core/bindings/rows';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';

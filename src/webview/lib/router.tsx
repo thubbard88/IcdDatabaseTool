@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode, type Ref } from 'react';
-import type { ScreenId } from './checks';
+import type { ScreenId } from '../../core/checks';
 import { hasOpenEdits, leaving } from './openEdits';
 import { capture, type Spot } from './returnSpot';
 import { groupOf, SCREENS, type Place, type ScreenGroup } from './screens';

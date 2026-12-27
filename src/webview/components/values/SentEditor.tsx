@@ -1,8 +1,8 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
-import { frameRows, neededStep, plainNumber } from '../../lib/delivered';
+import { frameRows, neededStep, plainNumber } from '../../../core/delivered';
 import { editSent, FORMATS, isFloat, sentOf, shapeOf, type Format, type SentDraft } from '../../lib/deliveredEdit';
-import { effectOf } from '../../lib/frameSettings';
-import type { SignalForm } from '../../lib/newSignal';
+import { effectOf } from '../../../core/frameSettings';
+import type { SignalForm } from '../../../core/newSignal';
 import { ownedOnPage } from '../../lib/editPlaces';
 import { Go } from '../../lib/router';
 import { useInstances } from '../../model/instances';

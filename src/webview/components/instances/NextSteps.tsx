@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { adoptionOf, type Behind } from '../../lib/instances/adoption';
-import type { DefinitionRevision, InstanceDesign, InterfaceRevision } from '../../lib/instances/types';
+import { adoptionOf, type Behind } from '../../../core/instances/adoption';
+import type { DefinitionRevision, InstanceDesign, InterfaceRevision } from '../../../core/instances/types';
 import { Go } from '../../lib/router';
-import { list } from '../../lib/routing';
+import { list } from '../../../core/routing';
 import './instances.css';
 import { Editing } from '../readOnly/Editing';
 

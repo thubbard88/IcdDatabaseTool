@@ -1,9 +1,9 @@
 import { useId } from 'react';
-import { partOf, TERMS, type DelayPart } from '../lib/delayModel';
-import type { ReceiverDelay } from '../lib/endToEndDelay';
+import { partOf, TERMS, type DelayPart } from '../../core/delayModel';
+import type { ReceiverDelay } from '../../core/endToEndDelay';
 import { Go } from '../lib/router';
-import { methodLabel, type ErrorGap } from '../lib/sampling';
-import { marginText, outcomeTone } from '../lib/timing';
+import { methodLabel, type ErrorGap } from '../../core/sampling';
+import { marginText, outcomeTone } from '../../core/timing';
 import type { Signal } from '../../core/model/types';
 import { Status } from './timing/Status';
 import { useReviewTarget } from './timing/useReviewTarget';

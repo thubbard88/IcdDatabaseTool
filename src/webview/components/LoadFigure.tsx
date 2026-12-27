@@ -1,4 +1,4 @@
-import { loadAssumption, type BusLoad } from '../lib/busLoad';
+import { loadAssumption, type BusLoad } from '../../core/busLoad';
 import type { Bus } from '../../core/model/types';
 
 /** Green only for a whole figure with a limit to be under. Without a message there is nothing that was found to fit. */

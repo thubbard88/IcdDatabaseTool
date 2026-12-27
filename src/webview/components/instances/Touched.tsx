@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { compareRevisions } from '../../lib/instances/revisionCompare';
-import { touchedBy, type TouchedLru } from '../../lib/instances/touched';
-import type { InstanceDesign } from '../../lib/instances/types';
-import { interfaceRevision } from '../../lib/instances/values';
-import { plural } from '../../lib/routing';
+import { compareRevisions } from '../../../core/instances/revisionCompare';
+import { touchedBy, type TouchedLru } from '../../../core/instances/touched';
+import type { InstanceDesign } from '../../../core/instances/types';
+import { interfaceRevision } from '../../../core/instances/values';
+import { plural } from '../../../core/routing';
 import type { Project } from '../../../core/model/types';
 import './touched.css';
 
