@@ -142,7 +142,7 @@ const code = (e: unknown) => (e as NodeJS.ErrnoException).code;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** Writes a file so that it holds either the old text or the new, never part of one. `last` is asked just before it takes its place, and stops it with an error. */
-export async function replaceFile(file: string, text: string, last?: () => Promise<void>): Promise<void> {
+export async function replaceFile(file: string, text: string | Uint8Array, last?: () => Promise<void>): Promise<void> {
   // Follow a link, so that it keeps pointing at the file it did.
   const target = await fs.realpath(file).catch(() => file);
   const temp = path.join(path.dirname(target), `.icd-tmp-${randomUUID()}`);
