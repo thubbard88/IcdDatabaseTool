@@ -189,6 +189,12 @@ describe('a save that went on top of others', () => {
     expect([texts(back.state.working), copy.isDirty(back.state)]).toEqual([['mine', 'theirs'], false]);
   });
 
+  it('leaves what was taken back during it as an edit, although it is stored now', () => {
+    const back = copy.undo(saving(mine), {}) as { state: State };
+    const { state } = copy.confirmed(back.state, answer(described('theirs', 1)(mine.working)));
+    expect([texts(state.saved), texts(state.working), copy.isDirty(state)]).toEqual([['mine', 'theirs'], ['was', 'theirs'], true]);
+  });
+
   it('asks where that clashes with theirs: the edits rest on what was sent until somebody has chosen', () => {
     const later = edited(saving(mine), described('typed', 1));
     const both = described('theirs', 1)(mine.working);
