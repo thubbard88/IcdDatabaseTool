@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,12 +85,14 @@ function atStep(n: number, act: (what: string, file: string, half?: () => Promis
 }
 
 describe('an editor, a script or Git changes files without a look at the lock', () => {
-  const edit = (id: string, by: (v: Record<string, unknown>) => void) => { const v = JSON.parse(readFileSync(file(id), 'utf8')) as Record<string, unknown>; by(v); writeFileSync(file(id), JSON.stringify(v, null, 2) + '\n'); };
+  /** In one step. Of a file that is written in place the program can see a half, and then says that it cannot be read and writes nothing. */
+  const put = (at: string, text: string) => { writeFileSync(join(dir, '.by-hand'), text); renameSync(join(dir, '.by-hand'), at); };
+  const edit = (id: string, by: (v: Record<string, unknown>) => void) => { const v = JSON.parse(readFileSync(file(id), 'utf8')) as Record<string, unknown>; by(v); put(file(id), JSON.stringify(v, null, 2) + '\n'); };
   /** In the file that the change writes, in another, in a new one, and one is removed. */
   const byEditor = (n: number) => {
     edit(FIRST, (v) => { v.later = n; });
     edit(SECOND, (v) => { ((v.device ?? v.record ?? v) as Record<string, unknown>).title = `by hand ${n}`; });
-    writeFileSync(file(BY_HAND), readFileSync(file(SECOND), 'utf8').replaceAll(SECOND, BY_HAND).replace(/"ports": \[[^]*?\n {2,4}\]/, '"ports": []'));
+    put(file(BY_HAND), readFileSync(file(SECOND), 'utf8').replaceAll(SECOND, BY_HAND).replace(/"ports": \[[^]*?\n {2,4}\]/, '"ports": []'));
     rmSync(file(GONE), { force: true });
   };
   const theirs = (n: number) => ({ later: (JSON.parse(readFileSync(file(FIRST), 'utf8')) as { later?: number }).later, other: readFileSync(file(SECOND), 'utf8').includes(`"by hand ${n}"`), fresh: existsSync(file(BY_HAND)), gone: !existsSync(file(GONE)) });

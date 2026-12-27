@@ -139,6 +139,14 @@ describe('very many files', () => {
     chmodSync(join(dir, '.elsewhere/s.json'), 0);
     await expect(many().load()).rejects.toThrow('signals.json could not be read: EACCES');
   });
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('lie in folders whose rights are asked in threads as well', async () => {
+    const r = many();
+    expect(await r.access!()).toEqual({ edit: true });
+    expect(new Set(own.asked)).toEqual(new Set(['writable']));
+    const folder = join(dir, 'devices');
+    chmodSync(folder, 0o555);
+    try { expect(await r.access!()).toEqual(await jsonRepository(dir).access!()); expect((await r.access!()).edit).toBe(false); } finally { chmodSync(folder, 0o755); }
+  });
   it('leave the disk to a save that begins', async () => {
     later();
     const r = many();

@@ -30,6 +30,8 @@ interface Asks {
   /** `look` is of the folder, from before it was listed. */
   list: Look & { held: Entry[] };
   look: Look;
+  /** Whether a folder can be written. */
+  writable: true;
   /** Looked at first, and then read. */
   read: Look & { text: string };
 }
@@ -45,6 +47,7 @@ const seen = (s) => {
 const can = {
   list: (folder) => ({ ...seen(fs.statSync(folder, { bigint: true })), held: fs.readdirSync(folder, { withFileTypes: true }).map((e) => [e.name, e.isDirectory() ? 'folder' : 'other']) }),
   look: (file) => seen(fs.statSync(file, { bigint: true })),
+  writable: (folder) => { fs.accessSync(folder, fs.constants.W_OK); return true; },
   // Looked at and read as one open file: that takes the fewest calls, and what was seen is of the very file that is read.
   read: (file) => {
     const open = fs.openSync(file, 'r');
@@ -77,7 +80,7 @@ const laidOut = (text) => {
 can.take = ({ id, root, folders, files, reads, copies, before, tells }) => {
   const at = (name) => root + (path.sep === '/' ? name : name.replaceAll('/', path.sep));
   const wanted = new RegExp(reads);
-  const [names, looks, settled, like, from, sizes, held, others] = [[], [], [], [], [], [], [], []];
+  const [names, looks, settled, like, from, sizes, held, others, stands] = [[], [], [], [], [], [], [], [], []];
   const places = new Map();
   let end = 0;
   const read = (name) => {
@@ -107,6 +110,7 @@ can.take = ({ id, root, folders, files, reads, copies, before, tells }) => {
       all = listed(at(folder));
     } catch { others.push([folder, undefined]); continue; }
     held.push(look ? { folder, look } : { folder, all: asOne(all) });
+    stands.push([folder, look]);
     const more = [];
     for (const e of all) { const name = e.slice(1); if (e[0] !== 'f' || !wanted.test(name) || !read(folder + '/' + name)) more.push([name, e[0] === 'd' ? 'folder' : 'other']); }
     if (more.length) others.push([folder, more]);
@@ -118,7 +122,7 @@ can.take = ({ id, root, folders, files, reads, copies, before, tells }) => {
   const ascii = isAscii(slab.subarray(0, end));
   const texts = [];
   names.forEach((_, i) => { if (like[i] < 0) texts.push(slab.toString(ascii ? 'latin1' : 'utf8', from[i], from[i] + sizes[i])); });
-  return { names: names.join('\\n'), looks: settled.join('\\n'), nested, like, laid: texts.map(laidOut), others, texts: ascii ? { all: texts.join(','), sizes: texts.map((x) => x.length) } : texts };
+  return { names: names.join('\\n'), looks: settled.join('\\n'), nested, like, laid: texts.map(laidOut), others, stands, texts: ascii ? { all: texts.join(','), sizes: texts.map((x) => x.length) } : texts };
 };
 can.again = (id) => {
   const { at, held, names, looks } = taken.get(id);
@@ -223,9 +227,11 @@ export interface Taken {
   /** The file of which this one is a copy, down to the last character. */
   like?: string;
 }
+/** The folders that were listed, each with how it stood before that. Undefined for one on a disk that does not tell, or that had changed a moment before. */
+export type Stands = [folder: string, look: string | undefined][];
 /** What was in a folder and not read. Undefined when it could not be listed. */
 export type Others = [folder: string, held: Entry[] | undefined][];
-interface Answer { names: string; looks: string; nested: number; like: number[]; laid: boolean[]; others: Others; texts: string[] | { all: string; sizes: number[] } }
+interface Answer { names: string; looks: string; nested: number; like: number[]; laid: boolean[]; others: Others; stands: Stands; texts: string[] | { all: string; sizes: number[] } }
 export interface TakingOptions {
   /** From the data folder on, all names are put behind this. */
   root: string;
@@ -237,7 +243,7 @@ export interface TakingOptions {
   /** The disk whose folders have another time as soon as anything comes, goes or is replaced in them. On any other they are listed again. */
   tells?: string;
   /** The first `nested` files are of the folders. */
-  got(files: Taken[], nested: number, others: Others): void;
+  got(files: Taken[], nested: number, others: Others, stands: Stands): void;
 }
 
 let parts = 0;
@@ -275,7 +281,7 @@ export class Taking {
     const answer = (await thread.ask('take', [{ id, root, reads: reads.source, copies, before: Date.now() - settledMs, tells, ...part }]))?.[0] as Answer | undefined;
     if (!answer) this.lost = true;
     if (!answer || this.failed) return;
-    const { laid, like, others } = answer;
+    const { laid, like, others, stands } = answer;
     let texts: string[];
     let values: unknown[];
     if (Array.isArray(answer.texts)) texts = answer.texts;
@@ -290,7 +296,7 @@ export class Taking {
       const first = like[i] < 0 ? undefined : files[like[i]];
       files.push(first ? { name, look: looks[i], text: first.text, value: first.value, like: first.name } : { name, look: looks[i], text: texts[k], value: values[k++] });
     });
-    got(files, answer.nested, others);
+    got(files, answer.nested, others, stands);
   }
 
   /** Waits for all parts. False when one could not be read, for whatever reason. Throws what `got` threw. */

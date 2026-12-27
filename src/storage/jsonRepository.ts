@@ -13,7 +13,7 @@ import { askOfMany, MANY, type Entry, type Look, type Part, type Taken } from '.
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
-import { tellsOf, wholeFolder, withoutCopy, type Whole } from './wholeFolder';
+import { tellsOf, wholeFolder, withoutCopy, type Whole, type WholeOptions } from './wholeFolder';
 import { ConflictError, EMPTY, ReadOnlyError, unknownAccess, type Access, type Changed, type ChangeOptions, type Progress, type ProjectRepository, type Stored as StoredAs, unsure, type Work } from './repository';
 
 type Stored = StoredAs<StoredProject>;
@@ -352,10 +352,11 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
    * never came to their place. With `begin`, the files of a very large project are read as well while the rest is still
    * being listed.
    */
-  private async names(meanwhile?: () => void, begin?: (found: (folder: string, held: Entry[] | undefined) => void) => Whole): Promise<{ own: string[]; strays: string[]; unplaced: string[]; folders?: Map<string, Listed> }> {
+  private async names(meanwhile?: () => void, begin?: (told: Pick<WholeOptions, 'found' | 'stands'>) => Whole): Promise<{ own: string[]; strays: string[]; unplaced: string[]; folders?: Map<string, Listed> }> {
     const own = new Set(this.fixed());
-    const tells = begin ? undefined : tellsOf(this.folder);
+    const tells = tellsOf(this.folder);
     const folders = new Map<string, Listed>();
+    const listed = (folder: string) => { let at = folders.get(folder); if (!at) folders.set(folder, at = { look: undefined, within: [], strays: [], unplaced: [] }); return at; };
     const strays = new Set<string>();
     const unplaced = new Set<string>();
     let left: string[] = [];
@@ -366,10 +367,15 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       for (const n of found.strays) strays.add(n);
       for (const n of found.unplaced) unplaced.add(n);
       within.push(...found.within);
-      if (tells) folders.set(folder, { look, within: found.within, strays: found.strays, unplaced: found.unplaced });
+      if (tells) {
+        // What is in one folder can be told in parts.
+        const at = listed(folder);
+        at.look ??= look;
+        for (const k of ['within', 'strays', 'unplaced'] as const) at[k].push(...found[k]);
+      }
       return { files: found.files, folders: found.within };
     };
-    const whole = begin?.((folder, held) => { if (held) sort(folder, false, held); else left.push(folder); });
+    const whole = begin?.({ found: (folder, held) => { if (held) sort(folder, false, held); else left.push(folder); }, stands: (folder, look) => { if (tells) listed(folder).look = look; } });
     whole?.more({ files: [...own], folders: [] });
     // Those of the project and of its committed copy together, so that both are known before either is read.
     const pairs = new Map<string, string[]>();
@@ -385,6 +391,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     }
     if (!taken) {
       left = within;
+      for (const folder of within) folders.delete(folder);
       if (this.areMany(within)) {
         left = [];
         await askOfMany('list', within, this.at, (folder, got, asked) => { if (got) sort(folder, false, got.held, tells && onDisk(settledLook(got, asked), tells)); else left.push(folder); }, meanwhile);
@@ -476,8 +483,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     const texts = new Map<string, string>();
     // When a project is opened there is nothing to compare with, and all of it is to be read.
     let whole: Whole | undefined;
-    const begin = !tell || this.seen.size ? undefined : (found: (folder: string, held: Entry[] | undefined) => void) => (whole = wholeFolder({
-      folder: this.folder, root: this.root, many: this.options.many ?? MANY, settledMs: JUST_NOW_MS, list: (folder) => this.held(folder), found,
+    const begin = !tell || this.seen.size ? undefined : (told: Pick<WholeOptions, 'found' | 'stands'>) => (whole = wholeFolder({
+      folder: this.folder, root: this.root, many: this.options.many ?? MANY, settledMs: JUST_NOW_MS, list: (folder) => this.held(folder), ...told,
       got: (files) => { goOn(); for (const file of files) { const { name, look, text } = file; texts.set(name, text); if (look) this.seen.set(name, { look, text }); tell(file); } },
     }));
     // Files that were read before are looked at while the folders are listed.
@@ -1077,7 +1084,13 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         for (const x of inside) if (x.isDirectory() && !x.name.startsWith('.')) add(`${folder}/${x.name}`);
       }
       // One that is not there yet is made by the save that needs it.
-      await each([...folders], (folder) => fs.access(folder ? this.at(folder) : this.folder, constants.W_OK).catch((e) => { if (!missing(e)) throw e; }));
+      let left = [...folders];
+      if (this.areMany(left)) {
+        const many = left;
+        left = [];
+        await askOfMany('writable', many, this.at, (folder, yes) => { if (!yes) left.push(folder); });
+      }
+      await each(left, (folder) => fs.access(folder ? this.at(folder) : this.folder, constants.W_OK).catch((e) => { if (!missing(e)) throw e; }));
       return { edit: true };
     } catch (e) {
       if (['EACCES', 'EPERM', 'EROFS'].includes(code(e) ?? '')) return { edit: false, why: `The data folder cannot be written, so the project is open to read only. Ask for the right to write to ${this.folder}, or copy the folder to a place where you may.` };
