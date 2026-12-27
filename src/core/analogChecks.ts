@@ -281,7 +281,7 @@ function rates({ channel: c, signal: s }: AnalogItem, judge: Judge, skip: (text:
     if (!isPositive(hz)) skip(`How often ${e.device} ${what} it is not stated.`);
     else if (signal.rateHz === undefined && !signal.onChange) skip('The signal has no update rate to compare with.');
     judge('analog-rate', `${c.id}/${side}/${e.device}`, !isPositive(hz) || !isPositive(signal.rateHz) || signal.onChange ? null
-      : hz < signal.rateHz ? base('Error', `${e.device} ${what} at ${hz} Hz, slower than the ${signal.rateHz} Hz it needs.`, { actual: `${hz} Hz`, expected: `${signal.rateHz} Hz or faster` }, where) : undefined);
+      : hz < signal.rateHz ? base('Error', `${e.device} ${what} at ${hz} Hz, slower than the required ${signal.rateHz} Hz.`, { actual: `${hz} Hz`, expected: `${signal.rateHz} Hz or faster` }, where) : undefined);
   }
   if (B === undefined && c.receivers.some((r) => r.kind === 'converter')) skip('The signal has no bandwidth, so aliasing is not checked.');
 

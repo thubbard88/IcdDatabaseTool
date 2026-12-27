@@ -86,7 +86,7 @@ describe('a schedule the bus cannot carry', () => {
   it('and so is a rate that another signal in the frame needs more of', () => {
     const p = shared({ latencyMs: 200, endToEndMs: 500 });
     const d = draft({ rate: '20', frames: { [CAN]: null } });
-    expect(problemsByStep(p, d)[3].map((x) => x.text).join(' ')).toContain('[Static_Pressure] needs 25 Hz and would be sent at 20 Hz.');
+    expect(problemsByStep(p, d)[3].map((x) => x.text).join(' ')).toContain('[Static_Pressure] would be sent at 20 Hz, slower than the required 25 Hz.');
   });
 });
 
@@ -97,7 +97,7 @@ describe('only the rate that the signal needs', () => {
     const r = reviewRate(p, d);
     expect(r.blocking).toEqual([]);
     expect(r.impact.loads).toEqual([]);
-    expect(r.added.filter((x) => x.finding.rule === 'rate').map((x) => x.finding.text).join(' ')).toContain('slower than the 100 Hz it needs');
+    expect(r.added.filter((x) => x.finding.rule === 'rate').map((x) => x.finding.text).join(' ')).toContain('slower than the required 100 Hz');
     const after = applied(p, d);
     expect(after.realizations).toEqual(p.realizations);
     expect(after.signals.find((s) => s.id === CAS)!.rateHz).toBe(100);
@@ -137,7 +137,7 @@ describe('what is missing', () => {
     for (const rate of ['0', '-5', 'fast', '']) expect(problemsByStep(p, draft({ rate }))[1].map((x) => x.field)).toEqual(['rate']);
     expect(problemsByStep(p, draft({}))[2][0].text).toContain('Nothing changes yet');
     expect(problemsByStep(p, draft({ frames: { [CAN]: '50' } }))[2][0].text).toContain('sent at 50 Hz already');
-    expect(problemsByStep(p, draft({ rate: '50', requirement: true }))[1][0].text).toContain('needs 50 Hz already');
+    expect(problemsByStep(p, draft({ rate: '50', requirement: true }))[1][0].text).toContain('50 Hz is required for');
   });
 
   it('says that a delay without a receiver rate is not known, and does not call it zero', () => {

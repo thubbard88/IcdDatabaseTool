@@ -31,8 +31,8 @@ export function interfaceDraftProblems(d: InstanceDesign, x: InterfaceContent): 
   return [
     ...(x.name.trim() ? [] : ['Give the description a name.']),
     ...(x.typeIds.length ? [] : ['Choose the hardware it runs on.']),
-    ...x.outputs.flatMap((o, i) => (!o.definition ? [`Choose the message of output ${i + 1}.`]
-      : definitionRevision(d, o.definition)?.encodings.length && !o.encodings.length ? [`Choose an encoding for output ${i + 1}.`] : [])),
+    ...x.outputs.flatMap((o, i) => (!o.definition ? [`Choose sent message ${i + 1}.`]
+      : definitionRevision(d, o.definition)?.encodings.length && !o.encodings.length ? [`Choose an encoding for sent message ${i + 1}.`] : [])),
     // What an input accepts can wait: a need is entered from the specification before its message is described.
     ...x.inputs.flatMap((input, i) => {
       const name = input.name.trim();

@@ -154,7 +154,7 @@ export function rateBlocks(next: Project, realization: Realization, frame: Frame
   return frameSignals(next, realization, frame).signalIds.flatMap((id) => {
     const s = signalById(next, id);
     return [
-      ...(s && !s.onChange && s.rateHz && frame.rateHz < s.rateHz && wasHz >= s.rateHz ? [`${s.name} needs ${s.rateHz} Hz and would be sent at ${frame.rateHz} Hz.`] : []),
+      ...(s && !s.onChange && s.rateHz && frame.rateHz < s.rateHz && wasHz >= s.rateHz ? [`${s.name} would be sent at ${frame.rateHz} Hz, slower than the required ${s.rateHz} Hz.`] : []),
       ...(s && tooSlow(s.latencyMs, frame.rateHz) && !tooSlow(s.latencyMs, wasHz) ? [`${s.name}: ${slowText(s.latencyMs!, frame.rateHz)}`] : []),
     ];
   });

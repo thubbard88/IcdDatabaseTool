@@ -110,8 +110,8 @@ function Content({ design, revision: r }: { design: InstanceDesign; revision: In
       {r.origin && <p>From {r.origin.supplier}{r.origin.source && `, ${r.origin.source}`}{r.origin.label !== r.label && `, where it is ${r.origin.label}`}. <span className="mono muted" style={{ overflowWrap: 'anywhere' }}>{r.origin.id}</span></p>}
       {r.description && <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{r.description}</p>}
       <div className="scroll-x">
-        <table className="t" aria-label={`Outputs of ${r.label}`} style={{ minWidth: 640 }}>
-          <thead><tr><th scope="col">Output</th><th scope="col">Required</th><th scope="col">Ports</th><th scope="col">Encodings</th><th scope="col">Each LRU may set</th></tr></thead>
+        <table className="t" aria-label={`Messages that ${r.label} sends`} style={{ minWidth: 640 }}>
+          <thead><tr><th scope="col">Sends</th><th scope="col">Required</th><th scope="col">Ports</th><th scope="col">Encodings</th><th scope="col">Each LRU may set</th></tr></thead>
           <tbody>
             {r.outputs.length === 0 && <tr><td colSpan={5} className="muted">It sends nothing.</td></tr>}
             {r.outputs.map((o) => (

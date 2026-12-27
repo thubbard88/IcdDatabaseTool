@@ -206,7 +206,7 @@ describe('add realization helpers', () => {
     const can = pr.realizations.find((r) => r.realization.bus === 'CAN-A')!;
     // The slowest standard rate that is often enough, not simply the fastest.
     expect(can.frames.map((f) => f.frame.rateHz)).toEqual([100, 50, 25, 5]);
-    expect(can.realization.rateNote).toContain('[Calibrated Airspeed] is sent at 100 Hz, faster than the 50 Hz it needs, so that it waits no longer than its specified delay of 15 ms.');
+    expect(can.realization.rateNote).toContain('[Calibrated Airspeed] is sent at 100 Hz, faster than the required 50 Hz, so that it waits no longer than its specified delay of 15 ms.');
     // The cost shows up as bus load, still under the limit.
     expect(can.load.afterPct).toBeGreaterThan(plain.realizations.find((r) => r.realization.bus === 'CAN-A')!.load.afterPct);
     expect(can.load.over).toBe(false);

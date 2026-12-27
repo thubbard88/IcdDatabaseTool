@@ -202,10 +202,10 @@ describe('a figure coarser than the requirement', () => {
     const p = store.project;
     const found = runChecks(p).findings.filter((f) => f.rule === 'encoding' || f.rule === 'rate');
     expect(found.map((f) => f.text).join(' ')).toMatch(/carries \[.+\] in steps of 0\.0625 kt; required is 0\.01 kt\. FCC-A receives it\./);
-    expect(found.map((f) => f.text).join(' ')).toMatch(/Sent at 50 Hz in .+, slower than the 100 Hz it needs\. FCC-A receives it\./);
+    expect(found.map((f) => f.text).join(' ')).toMatch(/Sent at 50 Hz in .+, slower than the required 100 Hz\. FCC-A receives it\./);
     // What a decision to accept rests on is as it was before the wording changed.
     expect(found.find((f) => f.rule === 'encoding')!.evidence).toMatch(/^.*The field does not hold it: it needs steps of 0\.01 kt but each count is 0\.0625 kt\.$/);
-    expect(found.find((f) => f.rule === 'rate')!.evidence).toMatch(/slower than the 100 Hz it needs\. \| 50 Hz \| 100 Hz or faster$/);
+    expect(found.find((f) => f.rule === 'rate')!.evidence).toMatch(/slower than the required 100 Hz\. \| 50 Hz \| 100 Hz or faster$/);
     // Once for each frame that is sent, never twice. 
     expect(new Set(found.map((f) => f.id)).size).toBe(found.length);
   });

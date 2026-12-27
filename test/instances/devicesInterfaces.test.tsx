@@ -383,9 +383,9 @@ describe('interfaces', () => {
     const form = screen.getByRole('form', { name: 'New description' });
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'ADC, small' } });
     tick('ADC-500', form);
-    press('Add output');
-    set('Message of output 1', s.definition);
-    const output = screen.getByRole('group', { name: 'Output 1' });
+    press('Add a message to send');
+    set('Message 1 that it sends', s.definition);
+    const output = screen.getByRole('group', { name: 'Sent message 1' });
     tick(/CAN1/, output);
     tick('Rate and jitter', output);
     press('Add a need');
@@ -400,7 +400,7 @@ describe('interfaces', () => {
       inputs: [{ name: 'Configuration', accepts: [s.configuration], required: true, ports: ['CAN1'] }],
     });
     expect(made.outputs[0].id).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Outputs of 1.0' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Messages that 1.0 sends' })).toBeTruthy();
   });
   it('are edited with a preview of what it reaches, as one edit', () => {
     const s = threeAdcs({ released: false });

@@ -56,7 +56,7 @@ export const rate = rule({
       for (const { signal: s, rateBy } of periodic(x)) {
         compared += 1;
         if (f.rateHz >= s.rateHz!) continue;
-        const text = `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz ${rateBy.length ? ownWords(rateBy) : 'it needs'}.`;
+        const text = `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${rateBy.length ? `${s.rateHz} Hz ${ownWords(rateBy)}` : `required ${s.rateHz} Hz`}.`;
         findings.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: rateBy.length ? text : text + readBy(p, r), evidence: `${text} | ${f.rateHz} Hz | ${s.rateHz} Hz or faster`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(p, r, f, undefined, s.id)] }));
       }
     }
@@ -94,9 +94,10 @@ export const rateFaster = rule({
   check: ({ p, sent }) => ({ findings: sent.flatMap(({ r, frames }): Finding[] => {
     const fast = frames.flatMap((x) => periodic(x).flatMap(({ signal: s }) => {
       const enough = rateEnough(s, s.rateHz!);
-      return x.f.rateHz >= s.rateHz! && x.f.rateHz > enough ? [{ is: `${s.name}${x.name ? ` in ${x.name}` : ''} at ${x.f.rateHz} Hz, needs ${enough} Hz`, why: enough === s.rateHz ? '' : ` for its delay of ${s.latencyMs} ms` }] : [];
+      const at = `${s.name}${x.name ? ` in ${x.name}` : ''} at ${x.f.rateHz} Hz`;
+      return x.f.rateHz >= s.rateHz! && x.f.rateHz > enough ? [{ is: `${at}, ${enough} Hz required`, was: `${at}, needs ${enough} Hz`, why: enough === s.rateHz ? '' : ` for its delay of ${s.latencyMs} ms` }] : [];
     }));
-    return fast.length ? [finding('rate-faster', r.id, { item: realizationText(p, r), record: r.id, level: 'Info', text: `Sent faster than required: ${fast.map((x) => x.is + x.why).join('; ')}.`, evidence: `Sent faster than required: ${fast.map((x) => x.is).join('; ')}.`, where: 'messages', devices: [], targets: frames.map((x) => toFrame(p, r, x.f)) })] : [];
+    return fast.length ? [finding('rate-faster', r.id, { item: realizationText(p, r), record: r.id, level: 'Info', text: `Sent faster than required: ${fast.map((x) => x.is + x.why).join('; ')}.`, evidence: `Sent faster than required: ${fast.map((x) => x.was).join('; ')}.`, where: 'messages', devices: [], targets: frames.map((x) => toFrame(p, r, x.f)) })] : [];
   }) }),
 });
 

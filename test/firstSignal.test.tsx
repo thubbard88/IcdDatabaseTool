@@ -149,10 +149,10 @@ describe('sent faster than required', () => {
     return runChecks(q).findings.filter((f) => f.rule === 'rate-faster').map((f) => f.text).join();
   };
   it('is not said of a rate that the specified delay asks for', () => {
-    expect(found(undefined, 100)).toMatch(/at 100 Hz, needs 50 Hz/);
-    expect(found(20, 100)).toMatch(/at 100 Hz, needs 50 Hz/);
+    expect(found(undefined, 100)).toMatch(/at 100 Hz, 50 Hz required/);
+    expect(found(20, 100)).toMatch(/at 100 Hz, 50 Hz required/);
     expect(found(10, 100)).toBe('');
-    expect(found(10, 200)).toMatch(/at 200 Hz, needs 100 Hz/);
+    expect(found(10, 200)).toMatch(/at 200 Hz, 100 Hz required/);
   });
   it('is said by the line above the frame just when Checks says it', () => {
     const p = sampleProject();

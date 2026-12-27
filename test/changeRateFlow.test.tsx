@@ -110,7 +110,7 @@ describe('from a signal', () => {
     type('Rate, Hz', '100');
     expect(screen.getByText('That is every 10 ms')).toBeTruthy();
     tick(NEEDS); next();
-    expect(screen.getAllByText('Too slow: it is sent at 50 Hz, and the signal would need 100 Hz.')).toHaveLength(2);
+    expect(screen.getAllByText('Too slow: it is sent at 50 Hz, and 100 Hz would be required.')).toHaveLength(2);
     next();
     expect(screen.getByText(/^No frame changes\. Only the rate/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'New findings' })).toBeTruthy();

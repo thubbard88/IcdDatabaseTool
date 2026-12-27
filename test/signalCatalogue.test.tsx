@@ -121,7 +121,7 @@ describe('signalTrace', () => {
     const slow = { ...p, realizations: p.realizations.map((r) => (r.id === 'ICD-PHY-0301' ? { ...r, frames: [{ ...r.frames[0], rateHz: 10 }] } : r)) };
     const trace = signalTrace(slow, 'ICD-SIG-0611')!;
     expect(trace.implementations[0].rateOk).toBe(false);
-    expect(trace.problems).toContain('Sent at 10 Hz on CAN-A, slower than the 50 Hz it needs.');
+    expect(trace.problems).toContain('Sent at 10 Hz on CAN-A, slower than the required 50 Hz.');
   });
 
   it('handles a retired signal and an unknown ID', () => {

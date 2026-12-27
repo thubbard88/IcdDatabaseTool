@@ -86,7 +86,7 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
           !!i.field || !!i.channel || i.realization.frames.some((f) => f.signalIds?.includes(s.id)),
           carriesChannels(i.bus) ? `No analog channel for it on ${at(i)}.` : `No bit position for it in ${realizationText(p, { messageId: m.id, bus: i.bus.name })}.`,
         ]),
-        ...impls.filter((i) => i.rateOk === false).map((i): [boolean, string] => [false, `Sent at ${i.sentHz} Hz on ${at(i)}; it needs ${s.rateHz} Hz.`]),
+        ...impls.filter((i) => i.rateOk === false).map((i): [boolean, string] => [false, `Sent at ${i.sentHz} Hz on ${at(i)}, slower than the required ${s.rateHz} Hz.`]),
         ...impls.filter((i) => i.timing?.late).map((i): [boolean, string] => [false, i.timing!.status === 'overloaded' ? `No limit can be put on its delay on ${at(i)}.` : `Misses its end-to-end limit on ${at(i)}.`]),
         ...impls.filter((i) => i.timing?.slow).map((i): [boolean, string] => [false, `Updated too slowly on ${at(i)} for its specified delay of ${s.latencyMs} ms.`]),
         ...subscribersOf(p, m).map((d): [boolean, string] => [reached.has(d), `${d} receives ${messageText(p, m)} but no bus carries it there.`]),

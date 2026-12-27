@@ -109,7 +109,7 @@ const head = {
 } as const;
 const level = { Ground: 'Ground', Open: 'Open' } as const;
 const hardwarePart = { id: 'ID', name: 'Name', configurable: 'Each LRU may set its own' } as const;
-const side = { label: 'It is', choices: { source: 'An output', receiver: 'A receiver' } } as const;
+const side = { label: 'It is', choices: { source: 'A sender', receiver: 'A receiver' } } as const;
 const { device: _device, port: _port, description: _description, ...sharedEnd } = { ...sourceEnd, ...receiverEnd, impedanceOhm: stated('Impedance', 'ohms'), filter: { ...sourceEnd.filter, label: 'Filter' }, transferMs: span('Transfer') } as const;
 const hardware = {
   label: 'Hardware', plain: true,

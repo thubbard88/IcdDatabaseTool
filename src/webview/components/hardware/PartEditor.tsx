@@ -223,8 +223,8 @@ function EndHead({ part: p, type, fixed, problems, onChange }: { part: EndPart; 
       <Field label="Port" problem={problems.port} hint={ports.length ? undefined : `${type.name} has no port for ${protocol}. Add it with Edit ports.`}>
         {(about) => <select {...about} value={p.port} onChange={(e) => onChange(fixed ? { ...p, port: e.target.value } : turned(sideOf(e.target.value) ?? p.side, e.target.value))}><option value="">Choose</option>{ports.map((x) => <option key={x.id} value={x.id}>{x.id}{x.direction ? `, ${x.direction.toLowerCase()}` : ''}</option>)}</select>}
       </Field>
-      {fixed || sideOf(p.port) === p.side && p.side ? <div className="field"><span>It is</span><div className="readonly">{p.side === 'source' ? 'An output' : 'A receiver'}</div></div>
-        : <Field label="It is" problem={problems.side}>{(about) => <select {...about} value={p.side} onChange={(e) => onChange(turned(e.target.value as Side))}><option value="">Choose</option><option value="source">An output</option><option value="receiver">A receiver</option></select>}</Field>}
+      {fixed || sideOf(p.port) === p.side && p.side ? <div className="field"><span>It is</span><div className="readonly">{p.side === 'source' ? 'A sender' : 'A receiver'}</div></div>
+        : <Field label="It is" problem={problems.side}>{(about) => <select {...about} value={p.side} onChange={(e) => onChange(turned(e.target.value as Side))}><option value="">Choose</option><option value="source">A sender</option><option value="receiver">A receiver</option></select>}</Field>}
       <Name part={p} like="e.g. Enable" onChange={onChange} />
     </div>
   );

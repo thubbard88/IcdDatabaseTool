@@ -50,7 +50,7 @@ export function RateStep({ base, draft: d, edit, problems }: StepProps) {
         {s && (
           <Panel title={s.name}>
             <KeyValue rows={[
-              ['Rate it needs', s.onChange ? 'Sent on change' : s.rateHz === undefined ? undefined : `${s.rateHz} Hz, ${periodText(s.rateHz)}`],
+              ['Required rate', s.onChange ? 'Sent on change' : s.rateHz === undefined ? undefined : `${s.rateHz} Hz, ${periodText(s.rateHz)}`],
               ['Specified delay', s.latencyMs === undefined ? undefined : `${s.latencyMs} ms`], ['End-to-end limit', s.endToEndMs === undefined ? 'None' : `${s.endToEndMs} ms`],
             ]} />
           </Panel>

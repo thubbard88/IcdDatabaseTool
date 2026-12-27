@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **More places say sends, sender and required.** The revisions of a description have the column **Sends**, a discrete or analog end is **A sender** or **A receiver**, the formulas of Generated requirements say sender, and a rate is **required**, no longer needed.
 - **A permission that is added in a description is not lost on the way back.** **Back to Discretes** asks while it is not stored, and the form names both steps, **Apply** and **Change all**.
 - **Health** says what stands in the way of a release in the same words as **Baselines**.
 - Going back to an older revision is **Move LRUs to** it. The list of LRUs says **Revision now**, and Discretes asks **Can the receiver tell the fault?** of each fault.
