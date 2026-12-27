@@ -44,7 +44,7 @@ function Workflow() {
   const review = useMemo(() => (step === 4 ? reviewUpgrade(base, draft) : undefined), [step, base, draft]);
   return (
     <Frame
-      guide={upgradeGuide} states={states} problems={problems} head={HEAD} review={review}
+      guide={upgradeGuide} states={states} problems={problems} head={HEAD} review={review} howTo="upgrade.md"
       apply={(live) => applyUpgrade(live === seen, base, draft, accepted)} made={() => ({ id: draft.definition, edits: [] })}
     >
       {(shown, go) => {

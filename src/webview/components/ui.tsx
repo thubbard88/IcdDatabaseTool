@@ -1,7 +1,6 @@
 import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Hint as HintText } from '../lib/hints';
 import { keepIntro, startsOpen } from '../lib/intros';
-import { host } from '../model/host';
 import { Hint } from './Hint';
 import { HowTo } from './HowTo';
 
@@ -14,19 +13,19 @@ export function Page({ children }: { children: ReactNode }) {
 /** The first sentence of an introduction, and the rest of it. A full stop ends one only when a capital follows. */
 const sentences = (text: string) => /^([\s\S]*?[.?!])\s+(?=[A-Z])([\s\S]+)$/.exec(text)?.slice(1) ?? [text];
 
-/** The introduction of a screen: its first sentence, and the rest behind a button once it has been seen. The rest ends with the link to the how-to page. `screen` names it in what is remembered. */
+/** The introduction of a screen: its first sentence, and the rest behind a button once it has been seen. The link to the how-to page is never folded away. `screen` names it in what is remembered. */
 export function Lede({ screen, text }: { screen: string; text: string }) {
   const [first, rest] = sentences(text);
   const [open, setOpen] = useState(() => startsOpen(screen));
   const id = useId();
-  const more = !!rest || !!host();
-  useEffect(() => { if (more) keepIntro(screen, open); }, [screen, more, open]);
-  if (!more) return <p className="lede">{first}</p>;
+  useEffect(() => { if (rest) keepIntro(screen, open); }, [screen, rest, open]);
+  if (!rest) return <p className="lede">{first} <HowTo /></p>;
   return (
     <p className="lede">
       {first}
-      <span id={id} hidden={!open}>{rest && ` ${rest}`}{host() && <> <HowTo /><br /></>}</span>{' '}
-      <button type="button" className="lede-more" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>More about this screen</button>
+      <span id={id} hidden={!open}> {rest}</span>{' '}
+      <button type="button" className="lede-more" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{open ? 'Less about this screen' : 'More about this screen'}</button>{' '}
+      <HowTo />
     </p>
   );
 }

@@ -8,6 +8,9 @@
 !media/**
 !samples/puffin-p212/**
 !docs/help/**
+!docs/*.md
+!docs/*.schema.json
+!docs/screenshots/**
 !dist/extension.js
 !dist/webview/index.html
 !dist/webview/assets/*.js

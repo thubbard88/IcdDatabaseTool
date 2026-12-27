@@ -7,6 +7,7 @@ import type { InstanceView } from '../../lib/instances/view';
 import { plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
+import { HowTo } from '../HowTo';
 import { ChooseLrus } from './ChooseLrus';
 import { ReceiversFirst } from './NextSteps';
 import { AffectedBy } from '../library/AffectedBy';
@@ -65,6 +66,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
       onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}
     >
       <h3>Upgrade LRUs: {name}</h3>
+      <div><HowTo page="upgrade.md" /></div>
       <label className="field" style={{ maxWidth: 320 }}>
         <span>To revision</span>
         <select value={target} onChange={(e) => { setTarget(e.target.value); setPicks({}); }}>

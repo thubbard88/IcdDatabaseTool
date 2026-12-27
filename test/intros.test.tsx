@@ -7,7 +7,7 @@ import { openScreen } from './bar';
 
 const TEXT = 'What the screen is for. How it is used.';
 const head = (title: string, lede = TEXT) => render(<PageHead title={title} lede={lede} />);
-const more = () => screen.getByRole('button', { name: 'More about this screen' });
+const more = () => screen.getByRole('button', { name: /^(More|Less) about this screen$/ });
 const rest = () => screen.getByText('How it is used.');
 /** Draws the screen, leaves it, and draws it again. */
 const again = (title: string) => { cleanup(); endVisit(); return head(title); };

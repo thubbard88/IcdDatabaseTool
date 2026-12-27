@@ -559,6 +559,7 @@ try {
         if (await (await connect(t)).run(`(() => { const d = document.getElementById('active-frame')?.contentDocument; return !!d && d.querySelector('h1')?.textContent.trim() === ${JSON.stringify(heading)} && [...d.images].every((i) => i.complete && i.naturalWidth > 0); })()`)) return true;
       }
     });
+    await until('the help beside the workbench', () => now.w.run(`[...document.querySelectorAll('.tabs-container')].filter((t) => t.textContent.includes('ICD Workbench') || t.textContent.includes('Preview')).length === 2`));
     await now.shot('8-help');
     done('Help opens the first page from the package, with its pictures');
   }
