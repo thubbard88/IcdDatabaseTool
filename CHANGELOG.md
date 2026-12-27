@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A start for new users.** **ICD Workbench: Open the Sample Aircraft…** puts a copy of the made-up Puffin P-212 in a folder that you choose and opens it. A walkthrough, **Get started with ICD Workbench**, leads through the steps, **ICD Workbench: Help** opens the how-to pages, and **More about this screen** ends with a link to the page for the screen. All of it is in the package and needs no network (#384).
 - **Fill many names discretes and recorders too**, and a typed name gets the same type and unit as a filled one. The same unit on both sides needs no conversion, and lb/h and kg/h are known. The page of an endpoint starts with a configuration that runs it, and the head of a group says how many are not needed there (#381).
 - **Names of variables are entered faster in a large project**, and nothing typed is lost: **Fill many** asks before names that were typed or pasted go, and its preview fits a narrow window. Beside the software variables of an LRU each count is said once, and **Signal bindings** also says how many signals are left to name where one is sent on several paths (#373).
 - **One word: software endpoint.** Screens, findings, messages and docs no longer say "target" for Flight software, a SIL, a HIL rig or a recorder. Files, their column names and command options are as before.

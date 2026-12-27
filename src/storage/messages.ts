@@ -61,6 +61,10 @@ export type ToHost =
   | { type: 'signalDraft'; text?: string }
   /** Ask for the folder to keep the project in. */
   | { type: 'chooseFolder' }
+  /** Put a copy of the sample aircraft in a folder the user chooses, and open it. */
+  | { type: 'openSample' }
+  /** Show this how-to page of the package. */
+  | { type: 'help'; page: string }
   /** Write a report or CSV where the user chooses. */
   | { type: 'export'; name: string; text: string }
   /**

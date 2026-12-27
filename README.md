@@ -57,7 +57,9 @@ If the ICD is in a workbook already, **Import spreadsheet**, under **Import and 
 
 **[docs/analysis.md](docs/analysis.md)** gives the equation and the limits of every figure for load, delay, encoding and error, and how it is tested. The workbench is not a qualified tool.
 
-To look around first, open an empty folder and press **Load the example project**. **Load the example with redundant LRUs** opens a smaller one, in which three air data computers share one description: **[docs/redundant-lrus.md](docs/redundant-lrus.md)** goes through it step by step. It also says what cannot be done with redundant LRUs yet.
+To practise, run **ICD Workbench: Open the Sample Aircraft…**: it puts a copy of a made-up aircraft in a folder that you choose. **ICD Workbench: Help** opens the how-to pages.
+
+To look around without files, open an empty folder and press **Load the example project**. **Load the example with redundant LRUs** opens a smaller one, in which three air data computers share one description: **[docs/redundant-lrus.md](docs/redundant-lrus.md)** goes through it step by step. It also says what cannot be done with redundant LRUs yet.
 
 ![Checks: open problems, what each was compared with, and where to fix it](docs/screenshots/studio-review.png)
 

@@ -1,7 +1,9 @@
 import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Hint as HintText } from '../lib/hints';
 import { keepIntro, startsOpen } from '../lib/intros';
+import { host } from '../model/host';
 import { Hint } from './Hint';
+import { HowTo } from './HowTo';
 
 /** Shared building blocks. Classes come from theme.css. */
 
@@ -12,17 +14,18 @@ export function Page({ children }: { children: ReactNode }) {
 /** The first sentence of an introduction, and the rest of it. A full stop ends one only when a capital follows. */
 const sentences = (text: string) => /^([\s\S]*?[.?!])\s+(?=[A-Z])([\s\S]+)$/.exec(text)?.slice(1) ?? [text];
 
-/** The introduction of a screen: its first sentence, and the rest behind a button once it has been seen. `screen` names it in what is remembered. */
+/** The introduction of a screen: its first sentence, and the rest behind a button once it has been seen. The rest ends with the link to the how-to page. `screen` names it in what is remembered. */
 export function Lede({ screen, text }: { screen: string; text: string }) {
   const [first, rest] = sentences(text);
   const [open, setOpen] = useState(() => startsOpen(screen));
   const id = useId();
-  useEffect(() => { if (rest) keepIntro(screen, open); }, [screen, rest, open]);
-  if (!rest) return <p className="lede">{first}</p>;
+  const more = !!rest || !!host();
+  useEffect(() => { if (more) keepIntro(screen, open); }, [screen, more, open]);
+  if (!more) return <p className="lede">{first}</p>;
   return (
     <p className="lede">
       {first}
-      <span id={id} hidden={!open}> {rest}</span>{' '}
+      <span id={id} hidden={!open}>{rest && ` ${rest}`}{host() && <> <HowTo /><br /></>}</span>{' '}
       <button type="button" className="lede-more" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>More about this screen</button>
     </p>
   );
@@ -34,7 +37,7 @@ export function PageHead({ title, lede, whole, children }: { title: string; lede
     <div className="page-head">
       <div>
         <h1>{title}</h1>
-        {lede && (whole ? <p className="lede">{lede}</p> : <Lede key={title} screen={title} text={lede} />)}
+        {lede && (whole ? <p className="lede">{lede} <HowTo /></p> : <Lede key={title} screen={title} text={lede} />)}
       </div>
       {children && <div className="row">{children}</div>}
     </div>

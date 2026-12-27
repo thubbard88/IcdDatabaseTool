@@ -7,6 +7,7 @@ import { Go, navigate, type Route, type Show } from '../lib/router';
 import { beginSheets } from '../lib/sheets/session';
 import { FIRST_ACTION, STEPS } from '../lib/steps';
 import { useView } from '../lib/useView';
+import { host } from '../model/host';
 import { isEmptyDesign, isEmptyProject } from '../model/empty';
 import { exampleProject } from '../model/sample';
 import { redundantExample } from '../model/sampleRedundant';
@@ -77,6 +78,7 @@ export function StartHere({ route }: { route: Route }) {
   if (screen === 'descriptions' && (route.target?.show === 'describe' || route.target?.show === 'package')) return null;
   if ((!need && !empty) || guideAt(route) || (empty && openGuides(project).length)) return null;
   const at = { opening, folder: source.folder };
+  const link = host();
   const toDescriptions = (show: Show) => navigate('descriptions', undefined, { show }, true);
   return (
     <section className="panel start-here" aria-labelledby="start-here">
@@ -92,6 +94,7 @@ export function StartHere({ route }: { route: Route }) {
           <div className="row">
             <button type="button" className="btn primary" onClick={() => toDescriptions('describe')}>{FIRST_ACTION}</button>
             <button type="button" className="btn" title="Import the package of a supplier or of another project" onClick={() => toDescriptions('package')}>Use an existing description</button>
+            {link && <button type="button" className="btn" title="The made-up Puffin P-212: a copy of it goes to a folder that you choose" onClick={() => link.postMessage({ type: 'openSample' })}>Open the sample aircraft</button>}
             <button type="button" className="btn" title="For equipment designed in house: from what a value means to its place on a bus" onClick={() => beginDraft(project, at, { screen })}>Start with a signal</button>
             <button type="button" className="btn" onClick={() => beginSheets(project, at, { screen })}>Import a spreadsheet</button>
             <button type="button" className="btn" onClick={load(exampleProject)}>Load the example project</button>

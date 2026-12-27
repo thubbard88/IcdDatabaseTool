@@ -30,6 +30,14 @@
         "icon": "$(link-external)"
       },
       {
+        "command": "icdWorkbench.openSample",
+        "title": "ICD Workbench: Open the Sample Aircraft…"
+      },
+      {
+        "command": "icdWorkbench.help",
+        "title": "ICD Workbench: Help"
+      },
+      {
         "command": "icdWorkbench.chooseDataFolder",
         "title": "ICD Workbench: Choose Data Folder",
         "icon": "$(folder-opened)"
@@ -160,6 +168,99 @@
         "command": "icdWorkbench.deleteRecord",
         "title": "Delete",
         "category": "ICD Workbench"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "getStarted",
+        "title": "Get started with ICD Workbench",
+        "description": "From the sample aircraft to a released ICD, in seven steps.",
+        "steps": [
+          {
+            "id": "sample",
+            "title": "Open the sample aircraft",
+            "description": "Practise on a copy of the made-up Puffin P-212, in a folder that you choose ([how to get started](command:icdWorkbench.help?%5B%22start.md%22%5D)).\n[Open the Sample Aircraft](command:icdWorkbench.openSample)",
+            "media": {
+              "svg": "media/walk-1.svg",
+              "altText": "Step 1 of 7: Open the sample aircraft"
+            },
+            "completionEvents": [
+              "onContext:icdWorkbench.sampleOpened"
+            ]
+          },
+          {
+            "id": "describe",
+            "title": "Describe an LRU",
+            "description": "Enter what the specification of each LRU says that it sends and needs ([how to describe an LRU](command:icdWorkbench.help?%5B%22describe-an-lru.md%22%5D)).\n[Open LRU Descriptions](command:icdWorkbench.open?%5B%22descriptions%22%5D)",
+            "media": {
+              "svg": "media/walk-2.svg",
+              "altText": "Step 2 of 7: Describe an LRU"
+            },
+            "completionEvents": [
+              "onContext:icdWorkbench.opened.descriptions"
+            ]
+          },
+          {
+            "id": "install",
+            "title": "Install and connect",
+            "description": "Put each LRU in the aircraft and connect its ports to the buses ([how to install and connect an LRU](command:icdWorkbench.help?%5B%22install-and-connect.md%22%5D)).\n[Open Installed LRUs](command:icdWorkbench.open?%5B%22devices%22%5D)",
+            "media": {
+              "svg": "media/walk-3.svg",
+              "altText": "Step 3 of 7: Install and connect"
+            },
+            "completionEvents": [
+              "onContext:icdWorkbench.opened.devices"
+            ]
+          },
+          {
+            "id": "subscribe",
+            "title": "Add receivers",
+            "description": "Say which LRU receives which signal ([how to add receivers](command:icdWorkbench.help?%5B%22subscribe.md%22%5D)).\n[Open Routing](command:icdWorkbench.open?%5B%22routing%22%5D)",
+            "media": {
+              "svg": "media/walk-4.svg",
+              "altText": "Step 4 of 7: Add receivers"
+            },
+            "completionEvents": [
+              "onContext:icdWorkbench.opened.routing"
+            ]
+          },
+          {
+            "id": "variables",
+            "title": "Name software variables",
+            "description": "Say what each software calls the signals that it sends and receives ([how to name software variables](command:icdWorkbench.help?%5B%22software-endpoints.md%22%5D)).\n[Open Endpoints](command:icdWorkbench.open?%5B%22endpoints%22%5D)",
+            "media": {
+              "svg": "media/walk-5.svg",
+              "altText": "Step 5 of 7: Name software variables"
+            },
+            "completionEvents": [
+              "onContext:icdWorkbench.opened.endpoints"
+            ]
+          },
+          {
+            "id": "check",
+            "title": "Check",
+            "description": "Look through the errors and warnings, and at the timing ([how to check timing and errors](command:icdWorkbench.help?%5B%22check.md%22%5D)).\n[Open Checks](command:icdWorkbench.open?%5B%22checks%22%5D)",
+            "media": {
+              "svg": "media/walk-6.svg",
+              "altText": "Step 6 of 7: Check"
+            },
+            "completionEvents": [
+              "onContext:icdWorkbench.opened.checks"
+            ]
+          },
+          {
+            "id": "release",
+            "title": "Commit and release",
+            "description": "Commit your changes, then release a baseline that other teams build from ([how to commit and release](command:icdWorkbench.help?%5B%22commit-and-release.md%22%5D)).\n[Open Changes](command:icdWorkbench.open?%5B%22changes%22%5D)",
+            "media": {
+              "svg": "media/walk-7.svg",
+              "altText": "Step 7 of 7: Commit and release"
+            },
+            "completionEvents": [
+              "onContext:icdWorkbench.opened.changes"
+            ]
+          }
+        ]
       }
     ],
     "configuration": {
