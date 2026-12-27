@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { NOT_DONE, UNSURE, type Act } from '../core/lasting';
 import type { Project } from '../core/model/types';
 import { changedText } from '../core/storedWords';
+import { stillAsked } from '../core/together';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { UnreachableError, type Stored } from '../storage/repository';
 import type { Desk } from './desk';
-import { doneWith, isDone, leftOf, offered, onActed, overAct, overDone, saved, savedAlone, settledOn, unheard, type Confirmed, type Done, type Draft } from './heldEdits';
+import { askedAbout, doneWith, isDone, leftOf, offered, onActed, overAct, overDone, saved, savedAlone, settledOn, unheard, type Confirmed, type Done, type Draft } from './heldEdits';
 import { sameContent } from './leftEdits';
 import { alsoKnown, type Session } from './openProject';
 import { failureOf, onTopOf, refusedMessage, savedMessage, type Asked, type Result } from './outcome';
@@ -109,6 +110,17 @@ export class Saving {
     return now?.revision === result.revision || now?.revision === told ? undefined : now;
   }
 
+  /**
+   * This is stored now, unless the watch `told` meanwhile of what somebody else stored on top of it, before the answer to our
+   * save came. `before`: what cannot be that, as it was known earlier. Gives what is stored now.
+   */
+  private rememberSave(s: Session, told: string, before: string[], { project, revision, over }: Result): Project {
+    const later = over.length || [...before, revision].includes(told) ? undefined : s.known.versions.get(told);
+    this.desk.rememberOurs(s, { project, revision });
+    if (later) this.desk.rememberOurs(s, { project: later, revision: told });
+    return later ?? project;
+  }
+
   /** The page could not use what it was told of others' edits, and gets the whole project. */
   again(s: Session, version: number): void {
     const last = this.answered.get(s);
@@ -150,12 +162,12 @@ export class Saving {
       const told = s.known.revision;
       const now = this.confirmed(s, given, result);
       const no = this.noteDone(s, doneWith(on, now, false));
-      desk.rememberOurs(s, { project: result.project, revision: result.revision });
+      const shown = this.rememberSave(s, told, [was, base, on.base], result);
       this.edits.become((h) => saved(h, s, to.version, now));
       const later = await this.inOrder(s, base, told, result);
       if (desk.active !== s) return;
       desk.tell(s);
-      desk.ui.show(result.project);
+      desk.ui.show(shown);
       const answer = (whole: boolean) => savedMessage(to, result, no, undefined, now.sent === undefined ? undefined : onTopOf(now.sent, given, result, whole));
       if (now.sent) this.answered.set(s, { version: to.version, whole: () => answer(true) });
       desk.ui.post(answer(false));
@@ -180,6 +192,14 @@ export class Saving {
       // What was being saved had been taken back, and was not stored: nothing is left to save, and so nothing can fail.
       this.edits.become((h) => savedAlone(h, d, { given: d.project, revision: d.base, project: base, made: false }));
       return undefined;
+    }
+    // The page would have asked before it saved them. Whoever goes on from here has read it.
+    const open = stillAsked(d.asks, d.project, base);
+    if (open.length) {
+      this.edits.become((h) => askedAbout(h, d));
+      const texts = open.map((q) => q.text);
+      if (desk.active === s) desk.ui.post({ type: 'asked', session: s.id, texts });
+      return ['The two versions do not fit together.', ...texts, 'Mend that, or save again to store it as it is.'].join(' ');
     }
     let done!: () => void;
     s.storingAlone = new Promise((how) => { done = how; });
@@ -220,11 +240,11 @@ export class Saving {
       const done = this.done(s);
       const on = done.some((x) => x.made && x.base === base) ? { version: to.version, project: given, base } : overDone({ session: s, version: to.version, base, project: given }, done);
       const result = this.wentOver(s, base, on.base, await this.storing.store(s, on.project, on.base, { act: true }));
-      desk.rememberOurs(s, { project: result.project, revision: result.revision });
+      const shown = this.rememberSave(s, s.known.revision, [was, base, on.base], result);
       const now = { given, ...result };
       const no = this.noteDone(s, doneWith(on, now, false, (d) => onActed(d, now)));
       this.edits.become((h) => settledOn(h, s, to.version, now));
-      if (!desk.active || desk.active === s) desk.ui.show(result.project);
+      if (!desk.active || desk.active === s) desk.ui.show(shown);
       if (desk.active !== s) return;
       desk.tell(s);
       desk.ui.post(savedMessage(to, result, no));

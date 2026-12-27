@@ -164,7 +164,7 @@ async function pressed(theirs: Project): Promise<{ outcome: Outcome; said: strin
     expect(sameContent(now.project, await onDisk())).toBe(true);
     return { outcome: 'first Save', said };
   }
-  expect(said).toMatch(/^Nothing was saved yet(\. Save again to store your edits\.|, because the two versions do not fit together\. Mend what is named here, and then save again\.)/);
+  expect(said).toMatch(/^Nothing was saved yet(\. Save again to store your edits\.|, because the two versions do not fit together\. Mend what is named here, or save again to store it as it is\.)/);
   expect(await onDisk()).toEqual(theirs);
   const more = said.split('Undo goes back to the stored version.')[1]!.trim();
   await save();

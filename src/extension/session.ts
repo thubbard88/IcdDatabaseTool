@@ -184,7 +184,7 @@ export class SessionHost {
     if (back) {
       this.edits.become((h) => putBack(h, back, s));
       s.heard = this.edits.now.draft?.version;
-      this.ui.post({ type: 'restore', session: s.id, project: back.project });
+      this.ui.post({ type: 'restore', session: s.id, project: back.project, asks: back.asks });
       if (stored && stored.revision !== back.base) {
         this.desk.remember(s, stored.revision, stored.project);
         this.announce(s, stored, 'external');
@@ -498,7 +498,7 @@ export class SessionHost {
       if (project === 'wanted') return;
       heard(s, version);
       this.saving.rests(s, m);
-      const draft = project && this.saving.asOfNow({ session: s, version, base, project });
+      const draft = project && this.saving.asOfNow({ session: s, version, base, project, asks: m.asks });
       if (draft || !project) this.edits.become((h) => (draft ? drafted(h, draft) : cleaned(h, s, version)));
     } else if (m.type === 'govern') {
       if (!s || s.id !== m.session) return this.ui.post({ type: 'governed', session: m.session, id: m.id, why: 'Another project was opened before this was done, so nothing was done.' });
@@ -566,15 +566,16 @@ export class SessionHost {
     const got = handedOver(s.known, m);
     if ('misfit' in got) { s.wanted = version; return; }
     const { project } = got;
+    const asks = m.type === 'draft' ? m.asks : undefined;
     const first = !s.aside;
     heard(s, version);
-    if (leftOf(this.edits.now, s)) return this.edits.become((h) => heardLater(h, { session: s, version, base, project }));
+    if (leftOf(this.edits.now, s)) return this.edits.become((h) => heardLater(h, { session: s, version, base, project, asks }));
     const stored = s.known.versions.get(s.known.revision);
     if (stored && sameContent(stored, project)) return;
     const of = s.label ?? 'the project with no folder';
     try {
       if (!this.keeper?.leave) throw new Error('There is no place to keep them.');
-      s.aside = this.keeper.leave({ at: s.at, base, stored: s.known.versions.get(base), project }, s.aside);
+      s.aside = this.keeper.leave({ at: s.at, base, stored: s.known.versions.get(base), project, asks }, s.aside);
       await s.aside;
       if (first) this.ui.error(`Your last edits of ${of} were made while another project was being opened. They are kept: you are asked about them when ${of} is opened again.`);
     } catch (e) {

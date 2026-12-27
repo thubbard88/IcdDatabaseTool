@@ -1,5 +1,6 @@
 import { onTopOf, overServer } from '../core/lasting';
 import type { Project } from '../core/model/types';
+import type { Unfit } from '../core/together';
 import { withMarks } from '../core/people';
 import type { Session } from './openProject';
 
@@ -13,6 +14,8 @@ export interface Draft {
   version: number;
   base: string;
   project: Project;
+  /** What does not fit in them, and nobody was asked about yet. */
+  asks?: Unfit[];
 }
 
 export interface Held {
@@ -107,6 +110,9 @@ const each = (h: Held, change: (d: Draft) => Draft | undefined): Held => {
   const of = (d: Draft | undefined) => d && change(d);
   return { draft: of(h.draft), restoring: of(h.restoring), leaving: of(h.leaving) };
 };
+
+/** Somebody was asked about them, and nothing was stored. */
+export const askedAbout = (h: Held, asked: Draft): Held => each(h, (d) => (d.session === asked.session && d.asks ? { ...d, asks: undefined } : d));
 
 /** A commit or a release is confirmed, with the edits up to `version`. Later ones stay, under what was committed or released. */
 export const settledOn = (h: Held, s: Session, version: number, now: Confirmed): Held =>

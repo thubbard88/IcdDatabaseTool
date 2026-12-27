@@ -198,7 +198,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     copy.abandoned(s).forEach(carryOut);
     // An edit is told of once it is drawn, and this one may never be. The host knows whether it was asked about.
     // Whole: it cannot be asked for once this project is left.
-    if (s && copy.isUnsaved(s)) over?.send({ type: 'draft', session: s.session, version: s.version, base: s.base }, s.working);
+    if (s && copy.isUnsaved(s)) over?.send({ type: 'draft', session: s.session, version: s.version, base: s.base, asks: s.unasked }, s.working);
     questions.giveUp('The project was opened again before the answer came.');
     setReview({ unchecked: [] });
     // Here and not once it is drawn, so that a link that comes right after is not lost with it.
@@ -257,7 +257,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       // What was said about an edit that was refused no longer holds. Other notices do.
       if (!m.readOnly) setSaid((x) => unsay(x, was));
     } else if (m.type === 'storage') setSource({ ...about.current, trouble: m.trouble });
-    else if (m.type === 'restore') put(copy.restored(s, received(m.project)));
+    else if (m.type === 'restore') put(copy.restored(s, received(m.project), m.asks));
+    else if (m.type === 'asked') put(copy.asked(s, m.texts));
     else if (m.type === 'savedAs') {
       setError(undefined);
       setSource(placedIn(about.current, m));
@@ -376,6 +377,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const s = now.current;
     const next = s && !isCut.current ? copy.startSave(s, about.current) : undefined;
     if (!s || !next) return;
+    const first = next.saving && copy.askFirst(s);
+    if (first) return go(first);
     setNotice(undefined);
     if (next.saving && !link) {
       const stored = copy.storedInPage(s, s.working, about.current.user, new Date().toISOString());
@@ -384,7 +387,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     }
     put(next);
     if (next.saving) over!.send({ type: 'save', session: s.session, version: s.version, base: s.base }, s.working, about.current.stored ? s.saved : undefined);
-  }, [link, over, put, setNotice]);
+  }, [link, over, put, go, setNotice]);
 
   const settle = useCallback((asked: Settling) => {
     lastTyped.current = null;
@@ -394,7 +397,10 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (isCut.current) return stop(CUT_OFF);
     if (!s) return stop('No project is open.');
     const how = copy.startSettling(s, asked, offlineWhy(about.current), about.current);
-    if ('refused' in how) return stop(how.refused);
+    if (how.refused !== undefined) {
+      if (how.state) put(how.state);
+      return stop(how.refused);
+    }
     setNotice(undefined);
     if (!link) {
       const stored = { ...copy.storedInPage(s, how.made, about.current.user, new Date().toISOString()), version: s.version + 1 };

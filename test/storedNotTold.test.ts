@@ -32,6 +32,7 @@ const lru = (name: string) => (p: Project) => addDevice(p, name, 'New', undefine
 const words = (n: string) => design((d) => ({ definitions: d.definitions.map((x, i) => (i ? x : { ...x, revisions: x.revisions.map((r) => ({ ...r, description: n })) })) }));
 const released = design((d) => ({ definitions: d.definitions.map((x, i) => (i ? x : { ...x, revisions: x.revisions.map((r) => ({ ...r, state: 'released' as const })) })) }));
 const revised = (own: string) => design((d) => ({ definitions: d.definitions.map((x, i) => (i ? x : { ...x, revisions: [...x.revisions, { ...structuredClone(x.revisions[0]), id: `${x.id}-R${own}`, label: '2', description: own, encodings: [] }] })) }));
+const revisedAs = (own: string) => design((d) => ({ definitions: d.definitions.map((x, i) => (i ? x : { ...x, revisions: [...x.revisions, { ...structuredClone(x.revisions[0]), id: `${x.id}-R7`, label: own, description: own, encodings: [] }] })) }));
 
 describe('edits that were stored on top of others’ work without their author hearing of it', () => {
   it.each([
@@ -59,5 +60,18 @@ describe('edits that were stored on top of others’ work without their author h
     const { state } = copy.arrived(edited(signal('[Mine]', { description: 'later' })(base)), { disk: named('project' in first ? first.project : base), revision: 'v2' }, {});
     expect(copy.clashes(state).length + state.working.signals.filter((s) => s.name === '[Mine]').length).toBeGreaterThan(0);
     expect(state.working.signals.filter((s) => s.name === '[Mine]')).toHaveLength(1);
+  });
+
+  it.each([
+    ['a new signal that has another name since', signal('[Mine]'), signal('[Later]'), signal('[Theirs]'), /Your new signal \[Later\] now has the ID .*\[Mine\] \(ICD-SIG-\w+\) is stored and new as well\. If one of them is an earlier version of yours, remove it\./],
+    ['a new revision with other words since', revisedAs('mine'), revisedAs('later'), revisedAs('theirs'), /Your new part \S+-R7 has the ID \S+ now, beside \S+, which is stored and new as well\. If one of them is an earlier version of yours, remove it\./],
+  ])('say so when they cannot be known again: %s', (_what, mine, later, theirs, words) => {
+    const first = together(base, edited(mine(base)).working, theirs(base));
+    if ('asks' in first) throw new Error(JSON.stringify(first));
+    expect(first.notes.join(' ')).not.toMatch(/earlier version/);
+    const { effects } = copy.arrived(edited(later(base)), { disk: named(first.project), revision: 'v2' }, {});
+    expect(effects.map((e) => ('text' in e ? e.text : '')).join(' ')).toMatch(words);
+    const again = together(base, edited(later(base)).working, first.project);
+    expect(('asks' in again ? again.why : again.notes).join(' ')).toMatch(words);
   });
 });

@@ -2,7 +2,7 @@ import { fixPaths, openedPaths, pathsWritten } from '../../core/bindings/fixPath
 import { withWords, type ShownConflict } from '../../core/changes';
 import { mergeProjects, missingFrom } from '../../core/commits';
 import { conflictId, diff } from '../../core/diff';
-import { shownTogether } from '../../core/together';
+import { DOES_NOT_FIT, shownTogether, stillAsked, type Unfit } from '../../core/together';
 import { releasedChange, releasingChange } from '../../core/instances/edit';
 import { LOOK_IN, NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withoutUsed, withWrittenDown, type Act } from '../../core/lasting';
 import { isEmptyProject } from '../../core/model/empty';
@@ -62,6 +62,8 @@ export interface State {
   /** A stored version that arrived during a save, looked at once the save is settled. */
   waiting?: Disk;
   failed?: string;
+  /** What does not fit since others' work came in under the edits, and nobody was held up by yet. The next save asks: `askFirst`. */
+  unasked?: Unfit[];
   conflict?: Disk;
   /** See `Source`. Nothing is saved, committed, released or exported meanwhile. */
   unchecked?: boolean;
@@ -163,12 +165,18 @@ function under(as: State, { disk, revision }: Disk, { kind, governed }: About): 
     if (!(e instanceof ChangedDirectlyError)) throw e;
     return { how: 'failed', said: [], state: { ...settled, failed: e.message } };
   }
-  const { merged, conflicts, notes, twice, both, lost } = merge;
+  const { merged, conflicts, notes, twice, both, lost, asks } = merge;
   if (conflicts.length) return { how: 'clash', said: [], state: { ...settled, conflict: { disk, revision } } };
   // One step back leads to the stored version: older steps would undo the other person's work too.
   const { same, ...next } = together(s, disk, merged);
-  return { how: same ? 'holds' : 'together', said: [...notes, ...twice, ...both], overlaps: twice.length + both.length > 0, lost, state: { ...settled, ...next, base: revision } };
+  return { how: same ? 'holds' : 'together', said: [...notes, ...twice, ...both], overlaps: twice.length + both.length > 0, lost, state: { ...settled, ...next, base: revision, unasked: same ? undefined : withMore(s, asks) } };
 }
+
+/** One case is asked about once, also when it comes up again before that. */
+const withMore = (s: State, asks: Unfit[]): Unfit[] | undefined => {
+  const all = [...new Map([...(s.unasked ?? []), ...asks].map((q) => [q.text, q])).values()];
+  return all.length ? all : undefined;
+};
 
 /** Takes in what others stored, and says so. `why`: what does not fit then, as the host found it. */
 export function takeIn(s: State, now: Disk, about: About, why: string[] = []): Step {
@@ -184,8 +192,8 @@ export function takeIn(s: State, now: Disk, about: About, why: string[] = []): S
 /** What was shown before the folder was read is what is stored. */
 export const checked = (s: State): State => ({ ...s, unchecked: undefined });
 
-/** Unsaved edits of before are put back, on the project they were made on. */
-export const restored = (s: State, project: Project): State => ({ ...s, working: fixPaths(named(project), startOf(s)), past: [startOf(s)], version: s.version + 1 });
+/** Unsaved edits of before are put back, on the project they were made on, with what was still to be asked about them. */
+export const restored = (s: State, project: Project, unasked?: Unfit[]): State => ({ ...s, unasked, working: fixPaths(named(project), startOf(s)), past: [startOf(s)], version: s.version + 1 });
 
 /** The project had no place and has one now, where it is stored as it was at `version`. */
 export function placed(s: State, version: number, stored: Project, revision: string): State {
@@ -203,10 +211,10 @@ export const clashes = (s: State): ShownConflict[] => {
 export function resolved(s: State, choices: Record<string, 'local' | 'disk'>): Step | undefined {
   if (!s.conflict) return undefined;
   const { disk, revision } = s.conflict;
-  const { merged, conflicts, notes, twice } = shownTogether(s.saved, s.working, disk, choices);
+  const { merged, conflicts, notes, twice, asks } = shownTogether(s.saved, s.working, disk, choices);
   if (conflicts.some((c) => !choices[conflictId(c)])) return undefined;
   const { same, ...next } = together(s, disk, merged);
-  return step({ ...s, ...next, base: revision }, { do: 'say', text: [same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes, ...twice].join(' ') });
+  return step({ ...s, ...next, base: revision, unasked: same ? undefined : withMore(s, asks) }, { do: 'say', text: [same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes, ...twice].join(' ') });
 }
 
 // Edits.
@@ -244,7 +252,8 @@ export function undo(s: State, about: About): Step | { refused: string } | undef
   const working = s.past[s.past.length - 1];
   const why = whileReleasing(s, working);
   if (why) return { refused: why };
-  const state = { ...s, working, past: s.past.slice(0, -1), version: s.version + 1 };
+  // With no edit left there is nothing that others' work does not fit.
+  const state = { ...s, working, past: s.past.slice(0, -1), version: s.version + 1, ...(working === startOf(s) ? { unasked: undefined } : {}) };
   // With what was in conflict taken back there is nothing left to choose, and the stored version comes in.
   return s.conflict && !clashes(state).length ? takeIn({ ...state, conflict: undefined }, s.conflict, about) : step(state);
 }
@@ -266,14 +275,27 @@ export function startSave(s: State, { readOnly }: About): State | undefined {
   return problems.length ? { ...s, failed: refusal(problems) } : { ...s, saving: { version: s.version, project: s.working }, failed: undefined };
 }
 
+/**
+ * What a save would have asked if it had met the others' work itself. Here that came in before, so the save is held back
+ * once, with the same question. Undefined when there is nothing to ask: what was mended since is not asked about.
+ */
+export function askFirst(s: State): Step | undefined {
+  const open = stillAsked(s.unasked, s.working, s.saved);
+  return open.length ? step({ ...s, unasked: undefined }, { do: 'sayNotDone', text: [`Nothing was saved yet, ${DOES_NOT_FIT}`, ...open.map((q) => q.text)].join(' ') }) : undefined;
+}
+/** The host has asked these, as the edits were to be stored without the page. */
+export const asked = (s: State, texts: string[]): State => ({ ...s, unasked: s.unasked?.filter((q) => !texts.includes(q.text)) });
+
 /** A commit or a release is to be stored, with the edits that are there. `offline`: why nothing can be released. */
-export function startSettling(s: State, { act, seen, change, done }: Settling, offline: string | undefined, { readOnly }: About): { state: State; made: Project } | { refused: string } {
+export function startSettling(s: State, { act, seen, change, done }: Settling, offline: string | undefined, { readOnly }: About): { state: State; made: Project; refused?: undefined } | { refused: string; state?: State } {
   if (readOnly) return { refused: readOnly };
   if (act !== 'commit' && offline) return { refused: offline };
   if (s.unchecked) return { refused: 'The folder is still being checked. Try again once that is done.' };
   if (isBusy(s)) return { refused: 'A save is under way. Try again once it is done.' };
   if (s.conflict) return { refused: 'Settle the conflicts in the bar at the top first.' };
   if (s.working !== seen) return { refused: 'The project changed just now. Look at it as it is, and try again.' };
+  const open = askFirst(s);
+  if (open) return { state: open.state, refused: ['The two versions do not fit together.', ...stillAsked(s.unasked, s.working, s.saved).map((q) => q.text), `Mend that, or ${act === 'commit' ? 'commit' : 'release'} again to store it as it is.`].join(' ') };
   const made = edited(s.working, change);
   if (made === s.working) return { refused: 'What was chosen cannot go by itself.' };
   const barred = subscribeRefused(s.working, made);
@@ -360,10 +382,11 @@ export function failed(s: State, message: string, unsure: boolean | undefined, a
 export function overtaken(s: State, now: Disk, about: About, why?: string[]): Step {
   const settling = s.saving?.settling;
   const next = takeIn({ ...s, saving: undefined, waiting: undefined }, now, about, why);
-  const { state } = next;
+  // What came in is said in the same moment as that nothing was stored, so the question is asked.
+  const state = next.state.conflict ? next.state : { ...next.state, unasked: undefined };
   const again = settling?.act === 'commit' ? 'commit again' : 'release again';
   const said: Effect[] = settling ? notMade(s, state.conflict ? `Someone else changed the same values meanwhile. Settle that in the bar at the top, save, and then ${again}.` : `${changedText(about.kind)} meanwhile. Look at what came in, and then ${again}.`)
-    : isDirty(state) ? [{ do: 'sayNotDone', text: state.conflict ? 'Nothing was saved. Settle the conflicts below, and then save again.' : why?.length ? 'Nothing was saved yet, because the two versions do not fit together. Mend what is named here, and then save again.' : 'Nothing was saved yet. Save again to store your edits.' }] : [];
+    : isDirty(state) ? [{ do: 'sayNotDone', text: state.conflict ? 'Nothing was saved. Settle the conflicts below, and then save again.' : why?.length ? `Nothing was saved yet, ${DOES_NOT_FIT}` : 'Nothing was saved yet. Save again to store your edits.' }] : [];
   return step(state, ...next.effects, ...said);
 }
 

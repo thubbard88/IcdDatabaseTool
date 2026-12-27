@@ -1,6 +1,7 @@
 import type { Act } from '../core/lasting';
 import type { Answer, Governed, GovernedAct, Question } from '../core/model/governed';
 import type { Project } from '../core/model/types';
+import type { Unfit } from '../core/together';
 import type { OthersWork } from '../core/othersWork';
 import type { Sent } from '../core/stored/records';
 
@@ -55,9 +56,9 @@ export type ToHost =
   | ({ type: 'save'; session: number; version: number; base: string; heard?: number; act?: Act } & HandedOver)
   /**
    * The working copy while it has unsaved edits, or neither project nor set once it is clean. Lets the host ask before they
-   * are lost. `heard`, here and with `save`, is the `no` of the last `saved` that the page took in.
+   * are lost. `asks`: what does not fit in it, and nobody was asked about yet. `heard`, here and with `save`, is the `no` of the last `saved` that the page took in.
    */
-  | ({ type: 'draft'; session: number; version: number; base: string; heard?: number } & (HandedOver | { project?: Sent; set?: undefined }))
+  | ({ type: 'draft'; session: number; version: number; base: string; heard?: number; asks?: Unfit[] } & (HandedOver | { project?: Sent; set?: undefined }))
   /** The page that is open, with permanent IDs, to open the project there the next time. */
   | { type: 'place'; session: number; page: PageAddress }
   /** The name to record from now on, or without one: ask for it. Answered by `user`. */
@@ -116,8 +117,10 @@ export type ToWebview =
   | { type: 'wanted'; session: number; version: number; of: 'draft' | 'save' }
   /** What was shown `unchecked` is what is stored. */
   | { type: 'checked'; session: number }
-  /** Put back unsaved edits, made on the project just loaded. */
-  | { type: 'restore'; session: number; project: Sent }
+  /** Put back unsaved edits, made on the project just loaded. `asks`: as in `draft`. */
+  | { type: 'restore'; session: number; project: Sent; asks?: Unfit[] }
+  /** These questions were asked by the host, as the edits were to be saved without the page. */
+  | { type: 'asked'; session: number; texts: string[] }
   /** Stored, with the marks of who changed what that the host put on it. `stored` is what is stored when the server of a governed project made something else of it. `over`: revisions by others that it went on from, which can have reached the page during the save and are older than this. `alone`: the page did not ask, and this is what was stored, and the revision it was made on: a person chose Save when another project was to be opened. `onTop`: others' edits are in it as well. `no`: a number that only grows, by which the page says what it has heard. */
   | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged']; stored?: Sent; over?: string[]; onTop?: OnTop; no?: number; alone?: { base: string; project: Sent } }
   /**

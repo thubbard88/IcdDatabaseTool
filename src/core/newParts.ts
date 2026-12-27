@@ -1,6 +1,7 @@
 import type { StoredProject } from './stored/storedProject';
 import { revisionSum, type AnyRevision } from './instances/edit';
 import type { InstanceDesign } from './instances/types';
+import { list } from './routing';
 import { canonical, checksum } from './sha256';
 
 /**
@@ -55,6 +56,8 @@ export function withFreeParts(base: StoredProject, local: StoredProject, disk: S
     && [...theirs].some(([x, said]) => x !== id && !known.has(x) && startOf(x) === startOf(id) && labelsOf(said).some((l) => labelsOf(says).includes(l)));
   let project = local;
   const notes: string[] = [];
+  /** Another new one of theirs beside the one with our ID can be ours, stored before and edited here since. Nobody but its author can tell. */
+  const perhapsOurs = (id: string, had: ReadonlyMap<string, unknown>) => [...theirs.keys()].filter((x) => x !== id && !known.has(x) && !had.has(x) && startOf(x) === startOf(id));
   // Giving one another ID changes whatever names it, so that this may no longer be what the other person has.
   for (;;) {
     const ours = added(project);
@@ -70,6 +73,8 @@ export function withFreeParts(base: StoredProject, local: StoredProject, disk: S
     let n = 1;
     while (taken.has(`${start}${n}`)) n += 1;
     const to = already?.[1] ?? `${start}${n}`;
+    const others = already ? [] : perhapsOurs(clash, ours);
+    if (others.length) notes.push(`Your new part ${clash} has the ID ${to} now, beside ${list(others)}, which ${others.length > 1 ? 'are' : 'is'} stored and new as well. If one of them is an earlier version of yours, remove it.`);
     taken.add(to);
     const text = JSON.stringify(project).replace(new RegExp(`(?<![\\w-])${clash.replace(/\./g, '\\.')}(?![\\w])`, 'g'), to);
     for (const id of idsIn(text)) taken.add(id);

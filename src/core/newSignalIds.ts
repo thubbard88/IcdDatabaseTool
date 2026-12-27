@@ -67,6 +67,11 @@ export function withFreeSignalIds(base: StoredProject, local: StoredProject, dis
     if ([project, project.committed].every((d) => (d[kind] ?? []).every((x) => old.has(x.id))) || (disk[kind] ?? []).every((x) => old.has(x.id))) continue;
     const [ours, theirs] = [identities(project, kind), identities(disk, kind)];
     const met = new Set<string>();
+    /** Another new one there can be ours, stored before under another name. Nobody but its author can tell. */
+    const perhaps = (id: string, next: string) => {
+      const others = [...theirs.keys()].filter((x) => x !== id && x !== next && !old.has(x) && !ours.has(x) && !met.has(x));
+      return others.length ? ` ${list(others.map((x) => `${called(disk, kind, x)} (${x})`))} ${others.length > 1 ? 'are' : 'is'} stored and new as well. If one of them is an earlier version of yours, remove it.` : '';
+    };
     for (const [id, what] of ours) {
       if (old.has(id) || !id.startsWith(PREFIX[kind]) || !theirs.has(id) || theirs.get(id) === what) continue;
       settled ??= JSON.stringify([local.baselines, [local, local.committed].flatMap((d) => [...d.definitions, ...d.interfaces]).filter((x) => x.revisions.some((r) => r.state === 'released'))]);
@@ -83,7 +88,7 @@ export function withFreeSignalIds(base: StoredProject, local: StoredProject, dis
       // A release does not name it, and is left as the same record.
       project = { ...withNamesOf(JSON.parse(text) as StoredProject, project), baselines: local.baselines };
       const word = WORD[kind];
-      if (word && !already) notes.push(`Your new ${word} ${called(project, kind, next)} now has the ID ${next}, because someone else stored another ${word} with ${id}. All that uses it follows.`);
+      if (word && !already) notes.push(`Your new ${word} ${called(project, kind, next)} now has the ID ${next}, because someone else stored another ${word} with ${id}. All that uses it follows.${perhaps(id, next)}`);
     }
   }
   return { project, notes };

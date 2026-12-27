@@ -11,7 +11,7 @@ import type { HandedOver, OnTop, ToHost } from '../../storage/messages';
  */
 
 type Told = Extract<ToHost, { type: 'draft' | 'save' }>;
-type Message = Pick<Told, 'type' | 'session' | 'version' | 'base'> & Pick<Extract<ToHost, { type: 'save' }>, 'act'>;
+type Message = Pick<Told, 'type' | 'session' | 'version' | 'base'> & Pick<Extract<ToHost, { type: 'save' }>, 'act'> & Pick<Extract<ToHost, { type: 'draft' }>, 'asks'>;
 
 export class HandOver {
   /** The host does not have the version of this name that the page has. */
@@ -47,7 +47,7 @@ export class HandOver {
   }
 
   /** The host asks for the whole. `working` is what is unsaved now, if anything. Of what was left since, everything was sent. */
-  wanted(of: Told['type'], session: number, version: number, now: { session: number; version: number; base: string; working?: Project }, waits: boolean): void {
+  wanted(of: Told['type'], session: number, version: number, now: { session: number; version: number; base: string; working?: Project; unasked?: Message['asks'] }, waits: boolean): void {
     if (session !== now.session) return;
     this.unusable = { session, base: now.base };
     const { last, wholeDraft: whole } = this;
@@ -58,7 +58,7 @@ export class HandOver {
     // The answer to a question before this one.
     if (whole?.session === session && whole.base === now.base && whole.version >= version) return;
     const draft = { type: 'draft' as const, session, version: now.version, base: now.base };
-    if (now.working) this.send(draft, now.working); else this.post(draft);
+    if (now.working) this.send({ ...draft, asks: now.unasked }, now.working); else this.post(draft);
   }
 }
 
