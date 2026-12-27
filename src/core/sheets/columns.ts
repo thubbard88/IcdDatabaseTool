@@ -429,6 +429,7 @@ export const NOT_IN_IT = [
   'A layout from an earlier version that belongs to no frame.',
   'What a unit needs by its own description (slowest rate, time-out, enough resolution), the ID that it is strapped to, and why the ports of released hardware were changed. A project that has them keeps them.',
   'Flight software variables of discretes. A project that has them keeps them. The CSV of Signal bindings has them.',
+  'The hardware that a description says once: which part of it an LRU uses, and why a value differs. The sheets show the whole values of each LRU. A project that has it keeps it.',
   'Which library package a record came from. A project that has it already keeps it.',
   'Commits, releases, approvals, accepted warnings and who changed what.',
   'Software endpoints, signal bindings and configurations. Only the variables of Flight software are on the sheet Software. A project that has them keeps them.',

@@ -236,6 +236,33 @@ function changedForAll(interfaces: InterfaceDefinition[], revision: InterfaceRev
 // ---------------------------------------------------------------------------
 
 /**
+ * For an import of a spreadsheet, which shows whole values and can give no reason: a value that the LRU sets for itself
+ * already gets the new one, with the reason it has. Any other change of a shared value is refused, with the LRU, the
+ * description and what to do. The record comes back with the uses that have the new values.
+ */
+export function ownTaken<T extends AnalogChannel | DiscreteLink | Connector>(h: Hardware, collection: keyof WholeDesign, before: T, after: T): T {
+  let out: Whole = after;
+  for (const change of changesOf(h, collection, '', before, after)) {
+    const { at } = change;
+    const unit = h.unit(at.device);
+    const part = unit?.part(at.use.of, at.kind);
+    const lru = at.device;
+    if (!unit?.revision || !part) return refuse(`${at.item} of ${lru} is a part of a description that is not there, so it cannot be changed. Checks says which.`);
+    for (const [field, value] of asFields(h, change)) {
+      if (same(valueNow(part, at.use, field), value)) continue;
+      const own = at.use.own?.find((x) => x.field === field);
+      const allowed = part.configurable.includes(field);
+      if (!own || !allowed) {
+        const what = allowed ? `To change it for ${lru} only, edit it in the workbench, choose Only ${lru} and give a reason. To change it for every LRU, change the description.` : 'The description does not let an LRU have its own value of it. To change it for every LRU, change the description.';
+        return refuse(`${quote(at.kind, change.field)} of ${lru} is said by ${describedIn(unit.revision)}, so an import does not change it. ${what}`);
+      }
+      out = withUse(out, at, (u) => withOwnValues(part, u, [[field, value]], own.reason));
+    }
+  }
+  return out as T;
+}
+
+/**
  * Whole records as an edit gives them, held against what the descriptions say. Records without a use come back as they
  * are. Otherwise they have their uses with what is set here, and are to be read again with the descriptions given back:
  * what they show of a shared value counts no more.

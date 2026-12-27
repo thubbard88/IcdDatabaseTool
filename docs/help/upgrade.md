@@ -56,6 +56,10 @@ You should see that ADU-R is on 1.2 and ADU-L is on 1.1.
 
 Try a new revision on one LRU first. When it works, move the others with **Upgrade LRUs to 1.2**.
 
+## When the description says the hardware
+
+**Share hardware data**, under **Physical ports**, puts values such as a threshold into the description. A new value then reaches only the LRUs that you upgrade.
+
 ## When the supplier sends a new workbook
 
 1. On **Revisions**, press **Compare with a supplier workbook**, then **Choose the workbook**.
