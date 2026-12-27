@@ -691,7 +691,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     });
     // On the way back such a file is left as it is, and the others are taken back all the same, as whoever began it would have done.
     if (other && journal.direction !== 'back') return setAside(`${other} has been changed since`);
-      if (saving) await this.mayWrite(names);
+    if (saving) await this.mayWrite(names);
     const notice = this.options.finishing?.();
     try {
       await this.putAll(journal, journal.direction, held, (name) => { other = name; }, notice?.report);
