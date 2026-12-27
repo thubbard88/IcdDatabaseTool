@@ -1,5 +1,6 @@
 import { BindingEffect } from '../bindings/BindingEffect';
-import { useEffect, useRef, useState } from 'react';
+import { ReplacedNames } from '../bindings/ReplacedNames';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { changeProblems, editSignal, fixedFor, fixedIn, formOf, nameIsFixed, openFields, replaceProblem, replaceSignal, replacementOf } from '../../lib/editSignal';
 import { same } from '../../lib/diff';
 import { nextSignalId, type SignalForm } from '../../lib/newSignal';
@@ -96,6 +97,7 @@ function Review({ project, signal: s, form, onBack, onCancel, onReplace }: { pro
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.focus(), []);
   const x = replacementOf(project, s.id, form);
+  const after = useMemo(() => replaceSignal(project, s.id, form), [project, s.id, form]);
   if (!x) return <p className="callout warn">The project changed, so this replacement no longer applies. <button type="button" className="btn" onClick={onBack}>Back</button></p>;
   const lines = (xs: string[]) => <ul className="edit-list">{xs.map((t) => <li key={t}>{t}</li>)}</ul>;
   return (
@@ -118,7 +120,8 @@ function Review({ project, signal: s, form, onBack, onCancel, onReplace }: { pro
           <h3 className={x.attention.length ? 'warn' : undefined}>Needs attention afterwards</h3>
           {x.attention.length ? lines(x.attention) : <p className="muted">Nothing found.</p>}
         </div>
-        <BindingEffect before={project} after={replaceSignal(project, s.id, form)} />
+        <BindingEffect before={project} after={after} />
+        <ReplacedNames names before={project} after={after} />
         <div className="row">
           <Editing><button type="button" className="btn primary" onClick={() => onReplace(x.id)}>Create {x.id} and retire {s.id}</button></Editing>
           <button type="button" className="btn" onClick={onBack}>Back</button>

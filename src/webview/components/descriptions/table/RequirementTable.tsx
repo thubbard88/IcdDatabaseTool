@@ -5,6 +5,7 @@ import { applied } from '../../../lib/openEdits';
 import { plural, signalById } from '../../../lib/routing';
 import { useProject } from '../../../model/store';
 import { BindingEffect } from '../../bindings/BindingEffect';
+import { ReplacedNames } from '../../bindings/ReplacedNames';
 import { Editing } from '../../readOnly/Editing';
 import { useUnapplied } from '../../Unapplied';
 import { ENTRY_EDIT } from '../EntryForm';
@@ -43,8 +44,9 @@ export function RequirementTable({ signalIds, onClose, onDone }: { signalIds: st
         />
       </Editing>
       {change.replaced.length > 0 && <div className="callout warn">
-        <p>{change.replaced.length === 1 ? '1 signal is' : `${change.replaced.length} signals are`} committed, so a new signal takes the place of each, as on its own page. Messages, receivers, names in software and requirements go to the new one. The old one is retired.</p>
+        <p>{change.replaced.length === 1 ? '1 signal is' : `${change.replaced.length} signals are`} committed, so a new signal takes the place of each, as on its own page. Messages, receivers, names in software and requirements go to the new one, as listed here. The old one is retired. Old commits and baselines keep it.</p>
         <BindingEffect before={project} after={change.project} />
+        <ReplacedNames before={project} after={change.project} />
       </div>}
       {bad > 0 && <p className="error" role="status">{plural(bad, 'row has', 'rows have')} a problem.</p>}
       <div className="row">
