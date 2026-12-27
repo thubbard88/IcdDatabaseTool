@@ -118,10 +118,10 @@ export type ToWebview =
    * was open last, comes with `load`, and once more when it is another one after a check. `unchecked`: it is how the folder was when it was last
    * open here, shown until the folder has been read. Then `checked` follows, or what is stored now as `external`.
    * `restoring`: `restore` follows, and nothing is shown before that, as an edit made in between would be lost with it.
-   * `project` can come as `set` when it is `external`: see `AsSet`.
+   * `project` can come as `set` when it is `external`: see `AsSet`. `again`: it is sent once more, as the page asked for the whole.
    * `readOnly`: the project cannot be edited, and why. Without it, it can. `governed`: it is a governed project, and how it stands.
    */
-  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress; restoring?: true; readOnly?: string; governed?: Governed } & Kept & AsSet)
+  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress; restoring?: true; readOnly?: string; governed?: Governed; again?: true } & Kept & AsSet)
   /** Whether the open project can be edited, or how it is governed, has changed. Both as in `project`. */
   | { type: 'access'; session: number; readOnly?: string; governed?: Governed }
   /** The set for this version, of a draft or a save, could not be used, and nothing was done with it. The page sends the same again with the whole project. */

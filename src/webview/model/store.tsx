@@ -247,7 +247,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       if (!s || m.reason === 'load') return begin(m, loaded);
       // The page that was left, which what was shown before the check did not have. Not when somebody has moved since.
       if (m.place && s.unchecked && !copy.isBusy(s) && began.current === addressOf(currentRoute())) beginAt(routeOf(m.place));
-      return go(copy.arrived(s, { disk: loaded, revision: m.revision }, about.current));
+      const disk = { disk: loaded, revision: m.revision };
+      return go(m.again ? copy.sentAgain(s, disk, about.current) : copy.arrived(s, disk, about.current));
     }
     // Everything else is about one opening, and counts for no other.
     if (!s || !('session' in m) || m.session !== s.session) return;

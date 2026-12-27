@@ -117,16 +117,16 @@ export class SessionHost {
     if (!s.unchecked) this.desk.remark(s, stored);
   }
 
-  private tellProject(s: Session, stored: { revision: string; project?: Project } | undefined, reason: 'load' | 'external', place?: PageAddress, restoring = false) {
+  private tellProject(s: Session, stored: { revision: string; project?: Project } | undefined, reason: 'load' | 'external', place?: PageAddress, restoring = false, again = false) {
     s.placeSent = place;
-    this.desk.version(s, { type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(s.rights.readOnly ? { readOnly: s.rights.readOnly } : {}), ...(s.rights.governed ? { governed: s.rights.governed } : {}), ...(place ? { place } : {}), ...(restoring ? { restoring } : {}) });
+    this.desk.version(s, { type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(s.rights.readOnly ? { readOnly: s.rights.readOnly } : {}), ...(s.rights.governed ? { governed: s.rights.governed } : {}), ...(place ? { place } : {}), ...(restoring ? { restoring } : {}), ...(again ? { again } : {}) });
   }
 
   /** The page could not use a set of `project`. It gets what is stored by now, whole. */
   private projectAgain(s: Session) {
     s.onPage = undefined;
     const { revision, versions } = s.known;
-    this.tellProject(s, { revision, project: versions.get(revision) }, 'external', s.placeSent);
+    this.tellProject(s, { revision, project: versions.get(revision) }, 'external', s.placeSent, false, true);
   }
 
   /** Gives a webview that has just started the signal draft of the one before it, once there is a project to check it against. */

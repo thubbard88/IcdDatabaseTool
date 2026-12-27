@@ -24,6 +24,8 @@ let asked: ToHost[];
 let late: ToWebview[] | undefined;
 let here: boolean;
 let oldBuild: boolean;
+/** Keeps what the page says from reaching the host, until it is handed over. */
+let holding: ((m: ToHost) => boolean) | undefined;
 /** What happens to a message on its way. */
 let onTheWay: (m: ToWebview) => ToWebview;
 
@@ -51,13 +53,13 @@ async function mount() {
 beforeEach(() => {
   place = played(START);
   [running, told, asked, late, here, oldBuild] = [[], [], [], undefined, true, false];
-  onTheWay = (m) => m;
+  [onTheWay, holding] = [(m) => m, undefined];
   host = new SessionHost(() => place.open(), {
     post: (m) => { told.push(m); if (late) late.push(m); else if (here) give(onTheWay(m)); },
     ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {},
   }, { known: 'me', need: async () => 'me' });
   vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => {
-    if (!here) return;
+    if (!here || holding?.(m)) return;
     asked.push(m);
     running.push(m.type === 'ready' ? host.start({ kind: 'folder', path: '/a' }, oldBuild ? undefined : m.sets) : host.receive(structuredClone(m)));
   } }));
@@ -86,6 +88,26 @@ describe('what others stored, on a page that', () => {
     expect([how(), wanted(), texts(now.project), now.dirty]).toEqual([['whole', 'set', 'set', 'whole'], 1, ['theirs', 'mine'], true]);
     await others(described('next'));
     expect([how().at(-1), wanted(), texts(now.saved)]).toEqual(['set', 1, ['next', 'was']]);
+  });
+
+  it('asks for the whole, and saves before it comes: what was saved stays', async () => {
+    await mount();
+    await others(described('theirs'));
+    // The page asks, and the host has not had that yet.
+    const held: ToHost[] = [];
+    const hand = (globalThis as unknown as { acquireVsCodeApi: () => { postMessage: (m: ToHost) => void } }).acquireVsCodeApi().postMessage;
+    holding = (m) => { held.push(m); return true; };
+    late = [];
+    place.put(described('lost on the way')(place.stored()!.project));
+    act(() => place.tell());
+    late = undefined;
+    await others(described('theirs again'));
+    edit(described('mine', 1));
+    act(() => now.save());
+    holding = undefined;
+    await act(async () => { for (const m of held) hand(m); });
+    await settled();
+    expect([wanted(), texts(now.saved), texts(now.project), now.dirty, texts(place.stored()!.project)]).toEqual([1, ['theirs again', 'mine'], ['theirs again', 'mine'], false, ['theirs again', 'mine']]);
   });
 
   it('is told of a version that starts from another one', async () => {
