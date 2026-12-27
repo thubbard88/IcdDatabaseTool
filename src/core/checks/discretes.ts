@@ -1,4 +1,4 @@
-import { compareLimits, readLimit, type Compared } from '../discreteLevels';
+import { compareLimits, LEVELS_OPEN, readLimit, type Compared } from '../discreteLevels';
 import type { DiscreteLink, Project } from '../model/types';
 import { busByName } from '../routing';
 import { finding, rule } from './rule';
@@ -30,10 +30,12 @@ export const discreteLevels = rule({
       const rows = new Map([...l.source, ...l.receiver]);
       // Editing any discrete of a link sets the characteristics of the link.
       const param = l.discretes[0].id;
-      for (const c of compareLimits((label) => rows.get(label) ?? '')) {
-        if (c.kind === 'debounce' || c.fits) continue;
-        if (c.fits === undefined) unassessed.push({ item: l.bus, where: 'discretes', param, text: open(l, c) });
-        else {
+      const pairs = compareLimits((label) => rows.get(label) ?? '').filter((c) => c.kind !== 'debounce');
+      // One line for the link, as the pairs have a value in common.
+      const open = pairs.filter((c) => c.fits === undefined);
+      if (open.length) unassessed.push({ item: l.bus, where: 'discretes', param, text: notKnown(l, open) });
+      for (const c of pairs) {
+        if (c.fits === false) {
           const about = aboutLink(p, l);
           const found = {
             item: l.bus, level: 'Warning' as const, where: 'discretes' as const, devices: [l.from, l.to], evidence: `${c.a} | ${c.b}`,
@@ -49,11 +51,12 @@ export const discreteLevels = rule({
   },
 });
 
-/** Why the pair is not assessed. */
-function open(l: DiscreteLink, c: Compared): string {
-  const [low, high] = c.kind === 'ground' ? [`The voltage when closed of ${l.from}`, `"${c.high}" of ${l.to}`] : [`"${c.low}" of ${l.to}`, `"${c.high}" of ${l.to}`];
-  const missing = ([[low, c.low, c.a], [high, c.high, c.b]] as const).flatMap(([who, label, text]) => (
-    !text ? [`${who} is not stated`] : readLimit(label, text) === undefined ? [`${who}, "${text}", cannot be read`] : []));
-  const then = c.kind === 'ground' ? `it is not checked against what ${l.to} reads as ground` : 'it is not checked for an overlap with what it reads as ground';
-  return `${missing.join(', and ')}, so ${then}.`;
+/** Which values are missing, so that not all levels of the link are compared. */
+function notKnown(l: DiscreteLink, open: Compared[]): string {
+  const values = new Map(open.flatMap((c) => [[c.low, c.a], [c.high, c.b]] as const));
+  const missing = [...values].flatMap(([label, text]) => {
+    const who = label === 'Voltage when closed' ? `the voltage when closed of ${l.from}` : `"${label}" of ${l.to}`;
+    return !text ? [who] : readLimit(label, text) === undefined ? [`${who} ("${text}" cannot be read)`] : [];
+  });
+  return `${LEVELS_OPEN}. Not stated: ${missing.join(', ')}.`;
 }

@@ -53,3 +53,6 @@ export function compareLimits(valueOf: (label: string) => string): Compared[] {
     return { kind, low, high, a, b, ...(x === undefined || y === undefined ? {} : { fits: fits(x, y) }) };
   });
 }
+
+/** How Checks begins the text of a link that is not assessed. */
+export const LEVELS_OPEN = 'It is not checked whether all levels fit';

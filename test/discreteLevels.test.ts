@@ -46,16 +46,15 @@ describe('the levels of a discrete in Checks', () => {
     const r = report(withLevels('about half', '1.5 V', ''));
     expect(r.findings).toEqual([]);
     expect(r.passing).toEqual([]);
-    expect(r.unassessed).toEqual([
-      { item: link.bus, where: 'discretes', param: link.discretes[0].id, text: `The voltage when closed of ${link.from}, "about half", cannot be read, so it is not checked against what ${link.to} reads as ground.` },
-      { item: link.bus, where: 'discretes', param: link.discretes[0].id, text: `"Reads open above" of ${link.to} is not stated, so it is not checked for an overlap with what it reads as ground.` },
-    ]);
+    expect(r.unassessed).toEqual([{
+      item: link.bus, where: 'discretes', param: link.discretes[0].id,
+      text: `It is not checked whether all levels fit. Not stated: the voltage when closed of ${link.from} ("about half" cannot be read), "Reads open above" of ${link.to}.`,
+    }]);
   });
 
-  it('names each value that is missing', () => {
+  it('names each value that is missing once, in one line for the link', () => {
     expect(report(withLevels('', '', '3.5 V')).unassessed.map((u) => u.text)).toEqual([
-      `The voltage when closed of ${link.from} is not stated, and "Reads ground below" of ${link.to} is not stated, so it is not checked against what ${link.to} reads as ground.`,
-      `"Reads ground below" of ${link.to} is not stated, so it is not checked for an overlap with what it reads as ground.`,
+      `It is not checked whether all levels fit. Not stated: the voltage when closed of ${link.from}, "Reads ground below" of ${link.to}.`,
     ]);
   });
 
