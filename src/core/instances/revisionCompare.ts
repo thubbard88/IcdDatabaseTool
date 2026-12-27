@@ -30,17 +30,32 @@ function matched<T extends { id: string }>(a: T[], b: T[]): { gone: T[]; added: 
   return { gone: a.filter((x) => !now.has(x.id)), added: b.filter((x) => !had.has(x.id)), both: a.flatMap((x): [T, T][] => (now.has(x.id) ? [[x, now.get(x.id)!]] : [])) };
 }
 
+type Sent = Pick<Encoding['frames'][number], 'label' | 'address' | 'layout'>;
+/** One word of ARINC 429 is 32 bits counted from 1, which nothing else is. */
+const isWord = (f: Sent) => f.layout?.origin === 1 && f.layout.total === 32;
+/** What a new frame is called: "word, label 331", "frame 0x18". */
+export const newFrameText = (f: Sent, id = ''): string => { const at = f.label ?? f.address; return isWord(f) ? `word${at ? `, label ${at}` : ''}` : `frame ${f.address ?? f.label ?? id}`.trimEnd(); };
+/** Signals that the layout calls something else than before, as the next workbook of a supplier does. The signal of the project keeps its name. */
+export function renamedIn(d: Pick<InstanceDesign, 'signals'>, a: Sent['layout'], b: Sent['layout']): { signal: string; now: string }[] {
+  const was = new Map((a?.fields ?? []).flatMap((f) => (f.signalId ? [[f.signalId, f.name] as const] : [])));
+  return (b?.fields ?? []).flatMap((f) => (f.signalId && was.has(f.signalId) && was.get(f.signalId) !== f.name ? [{ signal: d.signals.find((s) => s.id === f.signalId)?.name ?? f.signalId, now: f.name }] : []));
+}
+/** A layout without what its fields are called and what is noted of them, which moves no bit. */
+export const bitsAlone = (x: Sent['layout']) => x && { ...x, fields: x.fields.map(({ name: _n, detail: _d, ...f }) => f) };
+
 function frames(out: Compared, d: InstanceDesign, name: string, a: Encoding, b: Encoding) {
   const signal = (id: string) => d.signals.find((s) => s.id === id)?.name ?? id;
   const { gone, added, both } = matched(a.frames, b.frames);
   const called = (f: Encoding['frames'][number]) => f.label ?? f.address ?? f.id;
-  // One word of ARINC 429 is 32 bits counted from 1, which nothing else is. It is known by its label.
-  const unit = (f: Encoding['frames'][number]) => (f.layout?.origin !== 1 || f.layout.total !== 32 ? 'frame' : f.label ?? f.address ? 'label' : 'word');
+  // A word is known by its label.
+  const unit = (f: Encoding['frames'][number]) => (!isWord(f) ? 'frame' : f.label ?? f.address ? 'label' : 'word');
   for (const f of gone) out.packing.push(`${name}: ${unit(f)} ${called(f)} is gone.`);
-  for (const f of added) out.packing.push(`${name}: a new ${unit(f)} ${called(f)}.`);
+  for (const f of added) out.packing.push(`${name}: a new ${newFrameText(f, f.id)}.`);
   for (const [x, y] of both) {
     const at = `${name}, ${unit(x)} ${called(x)}`;
     const said = out.packing.length;
+    const renamed = renamedIn(d, x.layout, y.layout);
+    for (const r of renamed) out.meaning.push(`${at}: ${r.signal} is renamed ${r.now} in this description. The signal keeps its name in the project.`);
     for (const [what, key, unit] of [['ID', 'address', ''], ['label', 'label', ''], ['rate', 'rateHz', ' Hz'], ['payload', 'payloadBytes', ' bytes'], ['priority', 'priority', ''], ['jitter', 'jitterMs', ' ms']] as const) {
       if (x[key] !== y[key]) out.packing.push(`${at}: ${what} ${value(x[key])}${x[key] === undefined ? '' : unit} becomes ${value(y[key])}${y[key] === undefined ? '' : unit}.`);
     }
@@ -58,7 +73,10 @@ function frames(out: Compared, d: InstanceDesign, name: string, a: Encoding, b: 
       }
     }
     // Whatever else differs is not left unsaid.
-    if (out.packing.length === said && canonical(x) !== canonical(y)) out.packing.push(`${at}: its layout or other settings differ.`);
+    if (out.packing.length > said || canonical(x) === canonical(y)) continue;
+    const bare = (f: typeof x) => canonical({ ...f, layout: bitsAlone(f.layout) ?? null });
+    if (bare(x) !== bare(y)) out.packing.push(`${at}: its layout or other settings differ.`);
+    else if (!renamed.length) out.meaning.push(`${at}: a name or a note in it differs.`);
   }
 }
 

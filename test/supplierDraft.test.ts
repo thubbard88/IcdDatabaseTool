@@ -4,7 +4,8 @@ import { projectWith } from '../src/core/editRecords';
 import { emptyProject } from '../src/core/model/empty';
 import { runChecks } from '../src/core/checks';
 import { releaseAll } from '../src/core/instances/revisions';
-import { upgradeWith } from '../src/core/instances/upgrade';
+import { compareRevisions, newFrameText } from '../src/core/instances/revisionCompare';
+import { changesOf, upgradeWith } from '../src/core/instances/upgrade';
 import { trialIds } from '../src/core/instances/sharedEdit';
 import type { InstanceDesign } from '../src/core/instances/types';
 import { asProject } from '../src/core/instances/sharedEdit';
@@ -124,6 +125,18 @@ describe('The draft', () => {
     expect(up.problems).toEqual([]);
     expect(up.design.devices.find((y) => y.id === two.id)).toEqual(two);
     expect(up.design.messages.filter((m) => m.publisher === two.id)).toEqual(base.messages.filter((m) => m.publisher === two.id));
+    // The upgrade names the rename that a person confirmed, and calls no layout another for it (review point 15).
+    const [was, is] = d.interfaces[0].revisions;
+    const says = compareRevisions(d, was, is);
+    expect(says.meaning).toContainEqual(expect.stringMatching(/, frame 0x[0-9A-F]+: \[Probe 0 of tank 1\] is renamed Main probe left in this description\. The signal keeps its name in the project\.$/i));
+    expect(says.packing.join()).not.toContain('its layout or other settings differ');
+    const told = changesOf(d, up.design, one.id);
+    expect(told.filter((x) => x.includes('is renamed'))).toEqual([expect.stringMatching(/: \[Probe 0 of tank 1\] is renamed Main probe left in the description\.$/)]);
+    const frame = told.find((x) => x.includes('is renamed'))!.split(': ')[0];
+    expect(told).not.toContain(`${frame}: another layout.`);
+    expect(told).toContainEqual(expect.stringMatching(/ also carries \[Water content\]\.$/));
+    expect(told.join()).not.toContain('[[');
+    expect([newFrameText({ label: '331', address: '0331', layout: { origin: 1, total: 32 } as never }), newFrameText({ address: '0x2001' })]).toEqual(['word, label 331', 'frame 0x2001']);
   });
 
   it('refuses all of it where one row cannot be laid out, and says which', async () => {
