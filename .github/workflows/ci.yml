@@ -216,15 +216,19 @@ jobs:
         env:
           ICD_TEST_POSTGRES: postgres://postgres:only-for-this-job@localhost:5432/postgres
 
-  # The same on Windows and macOS, beside the three checks above and not in their way. One job each, as computers with macOS are scarce.
+  # The same on Windows and macOS, beside the three checks above and not in their way. On Windows the tests run in two parts, each with
+  # a status of its own. macOS has one job, as computers with macOS are scarce, and so it gets more time.
   platform:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }}${{ matrix.part && format(', part {0} of 2', matrix.part) || '' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.minutes }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        include:
+          - { os: windows-latest, part: 1, shard: --shard=1/2, minutes: 30 }
+          - { os: windows-latest, part: 2, shard: --shard=2/2, minutes: 30 }
+          - { os: macos-latest, minutes: 45 }
     defaults:
       run:
         shell: bash
@@ -237,22 +241,22 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
+      - run: npm test -- ${{ matrix.shard }}
         env:
           # Only the Linux job has a server. The embedded engine is used here too.
           ICD_TEST_POSTGRES: none
-      # There is no published version, so people build the package on their own computer.
+      # There is no published version, so people build the package on their own computer. Once on each system is enough.
       - run: npm run package
         id: package
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part != 2 }}
       - run: npm run package:cli
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part != 2 }}
       - run: npm run smoke -- minimum "$(ls *.vsix)" "$RUNNER_TEMP/minimum"
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
       - run: npm run smoke -- stable "$(ls *.vsix)" "$RUNNER_TEMP/stable"
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ always() && matrix.part != 2 }}
         with:
           name: screenshots-${{ matrix.os }}
           path: |
