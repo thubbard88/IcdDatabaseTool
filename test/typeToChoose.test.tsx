@@ -19,6 +19,17 @@ describe('what goes with the typed text', () => {
   it('puts names that start with it before names with a word that does', () => {
     expect(found('air')).toEqual(['[Air Data Valid]', '[Calibrated Airspeed]', '[Total Air Temp]']);
   });
+  it('passes over the marks before a name in a long entry', () => {
+    expect(found('p', ['[Baro Altitude] · float · ft', '[Pitch Angle] · float · deg'])).toEqual(['[Pitch Angle] · float · deg']);
+    expect(found('pi', ['(“Roll”)', '… «Pitch»'])).toEqual(['… «Pitch»']);
+  });
+  it('starts with the name where every entry begins with one same word', () => {
+    const ports = ['Port A429 to AHRS', 'Port AHRS 1'];
+    expect(found('ah', ports)).toEqual(['Port AHRS 1', 'Port A429 to AHRS']);
+    expect(found('port ah', ports)).toEqual(['Port AHRS 1', 'Port A429 to AHRS']);
+    // A line that is not an entry does not break that.
+    expect(startingWith(['Choose a port', ...ports], 'ah', (i) => i > 0)).toEqual([2, 1]);
+  });
   it('takes the start of several words, and not the middle of one', () => {
     expect(found('eng 1 oil p')).toEqual(['[Engine 1 Oil Pressure]']);
     expect(found('ibrated')).toEqual([]);
