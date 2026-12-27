@@ -28,11 +28,14 @@ export interface Result {
   notes?: string[];
   /** Files that were asked for could not be written. */
   fault?: boolean;
+  /** Fails whatever --fail-on names: a package that lacks what its release policy asks for. */
+  incomplete?: boolean;
 }
 
 /** Something known to be wrong comes before something nobody can tell. */
 export function exitCode(r: Result, failOn: string[], classes: Classes): ExitCode {
   if (r.fault) return EXIT.fault;
+  if (r.incomplete) return EXIT.failing;
   const hit = failOn.filter((c) => r.counts[c]);
   if (hit.some((c) => (classes[c] ?? 'failing') === 'failing')) return EXIT.failing;
   return hit.length ? EXIT.unassessed : EXIT.ok;

@@ -2,8 +2,10 @@ import { realpath } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { version } from '../../package.json';
+import { CHECK_CLASSES, releaseCheck } from './check';
 import { about, timing, TIMING_CLASSES, needsSince, validate, VALIDATE_CLASSES, validateSince } from './assess';
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
+import { candidateOf } from '../core/baselines';
 import { FINDING_RULES } from '../core/checks';
 import { COVERAGE_RULES } from '../core/lostCoverage';
 import { readOptions } from '../core/provenance';
@@ -185,6 +187,13 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   ...HISTORY_COMMANDS,
+  'release check': {
+    usage: 'release check <folder> [--policy <file or preset>]', what: 'Whether the project can be released now, by its release policy. --policy can only make that stricter', options: { policy: text }, classes: CHECK_CLASSES, failOn: ['failing', 'unassessed'],
+    run: async (folder, v) => {
+      const opened = await open(folder);
+      return { result: await releaseCheck(opened, one(v, 'policy')), opened, version: `committed design, revision ${candidateOf(opened.project).revision}` };
+    },
+  },
   'release verify': {
     usage: 'release verify <release folder> --project <folder> [--baseline <label>]', what: 'Holds exported release files against their manifest and the baseline', options: { project: text, baseline: text }, classes: VERIFY_CLASSES, failOn: ['error'],
     run: async (folder, v) => {
