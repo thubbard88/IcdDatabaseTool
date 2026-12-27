@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { TERMS, type DelayPart } from '../../../core/delayModel';
 import type { ReceiverDelay } from '../../../core/endToEndDelay';
 import { budgetOf, missingInputs, sumText, type BudgetInput } from '../../../core/latencyBudget';
+import { wayToLimit } from '../../../core/provable';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
@@ -81,7 +82,7 @@ export function BudgetTab({ result: r, terms, onTerms, trying, onRates }: { resu
         </div>
         <p className="tl-note mono">{sumText(r)}</p>
         <p className="tl-note secondary">
-          {r.byEstimate ? `The time on the bus is an estimate. ${bound.status === 'unknown' ? bound.reason : ''} The delay is not proven. ` : r.busMs ? 'The time on the bus is a proven bound, without bus errors. ' : ''}
+          {r.byEstimate ? `The time on the bus is an estimate. ${bound.status === 'unknown' && wayToLimit(project, r)?.place ? `${bound.reason} ` : ''}The delay is not proven. ` : r.busMs ? 'The time on the bus is a proven bound, without bus errors. ' : ''}
           Processing inside {r.receiver} is not included.
         </p>
         {r.byEstimate && <p className="tl-note"><WayNote result={r} /></p>}

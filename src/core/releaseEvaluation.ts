@@ -120,6 +120,9 @@ function ofPaths(p: Project, { rules }: EffectivePolicy): Reason[] {
     key: `${rule}:path:${path}`, rule, effect: effectAt(rules[rule]), nature: lost ? 'failing' : 'unassessed', item, text, place: ways.find((w) => w.place)?.place ?? place,
     mend: lost ? 'See to it that it arrives. To accept a warning about it is not enough.' : [...new Set(ways.map((w) => mendOf(w, rule)))].join(' ') || 'Fill in what is missing.',
   });
+  // Where an estimate blocks too and nothing can end it, to fill in the rest is not enough. That is said at once.
+  const still = (d: SignalDelivery) => (d.state !== 'incomplete' || rules.estimated !== 'block' ? undefined
+    : d.routes.map((r) => (r.state === 'incomplete' && r.result ? wayToLimit(p, r.result) : undefined)).find((w) => w && !w.place));
   // Each route of the state that decides has to be settled.
   const waysOf = (d: SignalDelivery) => (d.state === 'estimated' ? d.routes.flatMap((r) => (r.state === 'estimated' && r.result && wayToLimit(p, r.result)) || [])
     : d.state === 'incomplete' ? d.routes.flatMap((r) => (r.state === 'incomplete' && !r.result && noDelayOn(p, r.bus)) || []) : []);
@@ -130,7 +133,9 @@ function ofPaths(p: Project, { rules }: EffectivePolicy): Reason[] {
       if (!lost && x.verdict !== 'Unassessed' && x.verdict !== 'Estimated') return [];
       const path = `${d.message.id}/${d.signal.id}/${mark(deviceById(p, d.receiver)?.uid ?? d.receiver)}`;
       const why = x.reasons.filter((r) => r.verdict === x.verdict).map((r) => r.text).join(' ');
-      return [reasonOf(x.verdict === 'Estimated' ? 'estimated' : 'unassessed', path, `${x.name} ${x.detail}`, x.verdict === 'Estimated' ? `Within its limit by estimate only. ${why}` : why, placeOf(x.link), lost, waysOf(d))];
+      const after = still(d);
+      const reason = reasonOf(x.verdict === 'Estimated' ? 'estimated' : 'unassessed', path, `${x.name} ${x.detail}`, x.verdict === 'Estimated' ? `Within its limit by estimate only. ${why}` : why, placeOf(x.link), lost, waysOf(d));
+      return [after ? { ...reason, mend: `${reason.mend} ${mendOf(after, 'estimated')}` } : reason];
     }),
     ...limitsWithoutReceiver(p, deliveries).map(({ message, signal }) => reasonOf('unassessed', `${message.id}/${signal.id}/`, `${signal.name} in ${message.name}`, NO_RECEIVER, { screen: 'messages', param: message.id })),
   ];

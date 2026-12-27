@@ -1,6 +1,7 @@
 import { busLoad } from '../../../core/busLoad';
 import { TERMS } from '../../../core/delayModel';
 import type { ReceiverDelay } from '../../../core/endToEndDelay';
+import { wayToLimit } from '../../../core/provable';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { LoadFigure } from '../LoadFigure';
@@ -50,7 +51,7 @@ export function BusTab({ result: r }: { result: ReceiverDelay }) {
               </tbody>
             </table>
           </div>
-          <p className="tl-note secondary">{bound.status === 'bounded' ? 'A proven bound for a bus without errors.' : `${bound.status === 'overload' ? 'No limit.' : 'An estimate.'} ${bound.reason}`} The specified delay and the receiver are left out here: End-to-end delay has them.</p>
+          <p className="tl-note secondary">{bound.status === 'bounded' ? 'A proven bound for a bus without errors.' : bound.status === 'overload' ? `No limit. ${bound.reason}` : `An estimate.${wayToLimit(project, r)?.place ? ` ${bound.reason}` : ''}`} The specified delay and the receiver are left out here: End-to-end delay has them.</p>
           {r.byEstimate && <p className="tl-note"><WayNote result={r} /></p>}
         </div>
       </Panel>

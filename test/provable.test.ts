@@ -53,6 +53,13 @@ describe('a bus where the order cannot be recorded', () => {
     expect(r.mend).toBe(`${way.text} What is left is another connection (a CAN bus, where frame IDs set the order, or a bus that carries only this frame), or the rule for estimates under Own rules of the release policy.`);
     expect([r.place?.screen, leavesPolicy(r.mend)]).toEqual(['timing', true]);
   });
+  it('says so at once where something else is missing first, and only where an estimate blocks', () => {
+    const p = { ...on('Ethernet'), devices: on('Ethernet').devices.map((d) => ({ ...d, sampling: undefined })) };
+    expect(only(p, 'unassessed').mend).toMatch(/^Fill in what is missing\. The order in which CAN-A sends its frames cannot be recorded for Ethernet, .+ or the rule for estimates under Own rules/);
+    const lighter = evaluateRelease(committed(p), committed(p), { number: 1, effective: effectivePolicy(presetPolicy('integration', 1), { approvals: [] })! }).reasons.find((r) => r.key.startsWith('unassessed:path:'))!;
+    expect(lighter.mend).toBe('Fill in what is missing.');
+    expect(only({ ...CAN(), devices: p.devices }, 'unassessed').mend).toBe('Fill in what is missing.');
+  });
   it('knows which protocols these are', () => {
     expect(withoutOrder()).toEqual(['ARINC 429', 'Ethernet', 'RS-422']);
   });
