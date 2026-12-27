@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { filesOf, type SheetDraft } from '../../lib/sheets/draft';
-import { bringRows, columnGoes, labelSheetsOf, sendingPorts, type LabelSheet } from '../../lib/sheets/labelSheet';
-import { sheetOf } from '../../lib/sheets/columns';
+import { bringRows, columnGoes, labelSheetsOf, readHere, sendingPorts, type LabelSheet } from '../../lib/sheets/labelSheet';
 import { sheetGuide } from '../../lib/sheets/session';
 import { list, plural } from '../../lib/routing';
 import { navigate } from '../../lib/router';
@@ -10,13 +9,16 @@ import { Pick } from '../guided/fields';
 import { Editing } from '../readOnly/Editing';
 import { Panel } from '../ui';
 
+/** The button of the import itself, beside such a table. */
+export const WITHOUT_WORDS = 'Continue without the words';
+
 /** Said at the first step: a supplier's table of labels is taken whole by Paste rows, and only in part by this import. */
 export function LabelSheets({ draft }: { draft: SheetDraft }) {
   const files = filesOf(draft);
   return files ? <>{labelSheetsOf(files).map((x) => <OneTable key={x.from} sheet={x} draft={draft} from={x.from} />)}</> : null;
 }
 
-function OneTable({ sheet, draft, from }: { sheet: LabelSheet; draft: SheetDraft; from: string }) {
+function OneTable({ sheet, draft, from }: { sheet: LabelSheet & { from: string }; draft: SheetDraft; from: string }) {
   const { design } = useInstances();
   const all = sendingPorts(design).filter((x) => x.port.direction !== 'Receive');
   const free = all.filter((x) => !x.released);
@@ -30,7 +32,7 @@ function OneTable({ sheet, draft, from }: { sheet: LabelSheet; draft: SheetDraft
     navigate('descriptions', undefined, to.target);
   };
   const describe = () => { sheetGuide.end(); navigate('descriptions', undefined, { show: 'new' }); };
-  const here = draft.uses.filter((u) => u.from === from && u.to).map((u) => `${plural(Object.keys(u.columns).length, 'column')} as ${sheetOf(u.to as never).name}`);
+  const here = readHere(sheet, draft.uses);
   return (
     <Panel title={`${sheet.place}: a table of ARINC 429 labels`} note={`${plural(sheet.labels, 'label')}, headings in row ${sheet.heading}`}>
       <p><strong>Take it with Paste rows, on the description of the unit that sends it.</strong> There all rows come in at once, and you see each one before it is saved.</p>
@@ -50,9 +52,9 @@ function OneTable({ sheet, draft, from }: { sheet: LabelSheet; draft: SheetDraft
         </div></Editing>
       ) : (
         <div className="row as-gap"><span>{all.length ? `${list(all.map((x) => x.label))}: released, so nothing can be added. Make a new revision first, under Revisions of the description.` : 'No description has a port that sends ARINC 429 words yet. Add the part and its port, then choose this file again.'}</span>
-          <Editing><button type="button" className="btn" onClick={describe}>{all.length ? 'Open the descriptions' : 'Add a description'}</button></Editing></div>
+          <Editing><button type="button" className="btn primary" onClick={describe}>{all.length ? 'Open the descriptions' : 'Add a description'}</button></Editing></div>
       )}
-      <p className="as-hint as-gap">{here.length ? `If you continue here instead, this import reads ${list(here)}, and asks about the others. It makes no words.` : 'If you continue here instead, nothing of it is read until you choose what it is.'}</p>
+      <p className="as-hint as-gap">{here.as.length ? `${WITHOUT_WORDS}, below, reads ${list(here.as)}. It makes no words, and leaves out ${list(here.left)}.` : `${WITHOUT_WORDS}, below, reads nothing of it until you choose what it is.`}</p>
     </Panel>
   );
 }

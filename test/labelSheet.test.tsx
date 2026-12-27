@@ -43,7 +43,7 @@ describe('the label sheet of a supplier', () => {
       ['Parameter', 'Name of the signal'], ['Label', 'Label'], ['Units', 'Unit'], ['Min', 'Minimum'], ['Max', 'Maximum'], ['Update rate', 'Rate, as it is sent'],
       ['Resolution', 'Scale of the word, as it is sent'], ['Accuracy', 'Left out'], ['First bit', 'First data bit'], ['Bits', 'Number of data bits'], ['Sign', 'Left out'],
     ]);
-    expect(screen.getByText(/this import reads .* as Signals.*It makes no words/)).toBeTruthy();
+    expect(screen.getByText(/reads 4 columns as Signals\. It makes no words, and leaves out Label, /)).toBeTruthy();
   });
 
   it('comes in whole through Paste rows, with a port and a subsystem to choose', async () => {

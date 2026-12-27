@@ -101,6 +101,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
   setup?: [title: string, lede: string];
   /** The how-to page of this workflow, linked under the title of each step. */
   howTo?: HelpPage;
+  /** The step has a better way to go on, with a main button of its own. Then this is on the button that goes on here. */
+  instead?: string;
   /** On the button that ends it, and what is said beside it, where applying does more than edit the working copy. */
   applyLabel?: string;
   /** What applying does when it is stored at once, and not an edit. */
@@ -114,7 +116,7 @@ interface FrameProps<D, S extends number, H, X extends object> {
   children: (shown: Problem[], go: (to: S) => void, tries: number) => ReactNode;
 }
 
-export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, server, promise, besides, howTo, children }: FrameProps<D, S, H, X>) {
+export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, server, promise, besides, howTo, instead, children }: FrameProps<D, S, H, X>) {
   const { project, take, settle, current, saving, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
@@ -283,7 +285,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
           <Changing>{!setup && (step === last
             // Where the server is asked it stays reachable while off, so that the focus is still on it when a refusal comes.
             ? <button type="button" className="btn primary" disabled={!ready || (!server && ((!!act && saving) || !!held))} aria-disabled={server && held ? true : undefined} title={held} onClick={finish}>{(act || server) && saving ? 'Saving…' : caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
-            : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}</Changing>
+            : <button type="button" className={instead ? 'btn' : 'btn primary'} onClick={next}>{instead ?? (step === before ? 'Continue to review' : 'Continue')}</button>)}</Changing>
         </div>
       )}
     </>
