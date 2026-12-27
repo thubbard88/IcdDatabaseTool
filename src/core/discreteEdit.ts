@@ -5,6 +5,7 @@ import { attachDevice, busNameProblem, detachDevice, diagramFor, portProblem } f
 import { contactIds, EMPTY_PIN } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
 import { same } from './diff';
+import { compareLimits, quantityOf, readLimit, RECEIVER, SOURCE } from './discreteLevels';
 import { directionOf, endpointsOf, typeOf, wiringFaults } from './ports';
 import { carriesLevels } from './protocols';
 import { busByName, deviceById, devicesOn, isAttached, plural } from './routing';
@@ -66,15 +67,6 @@ export interface DiscreteForm {
 /** What to call the control a problem belongs to: "name", "from.pin", "source.Leakage when open". */
 export type Problems = Record<string, string>;
 
-type Quantity = 'current' | 'voltage' | 'time';
-const SOURCE: [label: string, q?: Quantity][] = [['Output'], ['Maximum sink current', 'current'], ['Voltage when closed', 'voltage'], ['Leakage when open', 'current']];
-const RECEIVER: [label: string, q?: Quantity][] = [['Input'], ['Reads ground below', 'voltage'], ['Reads open above', 'voltage'], ['Debounce', 'time'], ['Max latency', 'time']];
-const QUANTITY = new Map<string, Quantity | undefined>([...SOURCE, ...RECEIVER].map(([label, q]) => [label, q]));
-const UNITS: Record<Quantity, Record<string, number>> = {
-  current: { A: 1, mA: 1e-3, 'µA': 1e-6, 'μA': 1e-6, uA: 1e-6 },
-  voltage: { V: 1, mV: 1e-3 },
-  time: { s: 1, ms: 1e-3, 'µs': 1e-6, 'μs': 1e-6, us: 1e-6 },
-};
 export const EXAMPLES: Record<string, string> = {
   Output: 'Switch to ground', 'Maximum sink current': '200 mA', 'Voltage when closed': '0.5 V', 'Leakage when open': '10 µA',
   Input: 'Pulled up internally', 'Reads ground below': '1.5 V', 'Reads open above': '3.5 V', Debounce: '20 ms', 'Max latency': '50 ms',
@@ -297,31 +289,24 @@ export function limits(p: Project, f: DiscreteForm, end: 'source' | 'receiver'):
   });
 }
 
-/** In A, V or s. Undefined when it cannot be read. */
-function readLimit(label: string, text: string): number | undefined {
-  const q = QUANTITY.get(label);
-  const m = /^[<>≤≥]?\s*(\d+(?:\.\d+)?)\s*(\S+)$/.exec(text.trim());
-  const scale = q && m ? UNITS[q][m[2]] : undefined;
-  return m && scale !== undefined ? Number(m[1]) * scale : undefined;
-}
-
 function limitProblems(p: Project, f: DiscreteForm, add: (field: string, text: string) => void) {
   const all = (['source', 'receiver'] as const).flatMap((end) => limits(p, f, end).map((x) => ({ ...x, field: `${end}.${x.label}` })));
   for (const x of all) {
-    const q = QUANTITY.get(x.label);
+    const q = quantityOf(x.label);
     if (q && !x.kept && x.value.trim() && readLimit(x.label, x.value) === undefined) add(x.field, `Enter a ${q} with its unit, for example ${EXAMPLES[x.label]}.`);
   }
-  const compare = (low: string, high: string, ok: (a: number, b: number) => boolean, text: (a: string, b: string) => string) => {
-    const [a, b] = [low, high].map((label) => all.find((x) => x.label === label)!);
-    const [x, y] = [readLimit(low, a.value), readLimit(high, b.value)];
-    if (x === undefined || y === undefined || ok(x, y)) return;
-    // Two values that were there before are not what is being changed.
-    const typed = [b, a].find((l) => !l.kept);
-    if (typed) add(typed.field, text(a.value.trim(), b.value.trim()));
+  const of = (label: string) => all.find((x) => x.label === label)!;
+  const SAYS = {
+    ground: (a: string, b: string) => `The closed output is at ${a}, but the receiver reads ground only below ${b}.`,
+    overlap: (a: string, b: string) => `Ground is read below ${a}, which overlaps open above ${b}.`,
+    debounce: (a: string, b: string) => `A debounce of ${a} is longer than the ${b} allowed.`,
   };
-  compare('Voltage when closed', 'Reads ground below', (a, b) => a < b, (a, b) => `The closed output is at ${a}, but the receiver reads ground only below ${b}.`);
-  compare('Reads ground below', 'Reads open above', (a, b) => a <= b, (a, b) => `Ground is read below ${a}, which overlaps open above ${b}.`);
-  compare('Debounce', 'Max latency', (a, b) => a <= b, (a, b) => `A debounce of ${a} is longer than the ${b} allowed.`);
+  for (const c of compareLimits((label) => of(label).value)) {
+    if (c.fits !== false) continue;
+    // Two values that were there before are not what is being changed.
+    const typed = [of(c.high), of(c.low)].find((l) => !l.kept);
+    if (typed) add(typed.field, SAYS[c.kind](c.a, c.b));
+  }
 }
 
 /* ---------- Problems, and what is left open ---------- */

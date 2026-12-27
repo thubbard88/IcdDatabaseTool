@@ -2,6 +2,7 @@ import type { Project } from './model/types';
 import { loadAssumption } from './busLoad';
 import { analog, analogChain } from './checks/analog';
 import { analyse, type Analysis } from './checks/analysis';
+import { discreteLevels } from './checks/discretes';
 import { address, encoding, overlap, payload, priority, unassignedLayout } from './checks/encoding';
 import { history } from './checks/history';
 import { instances, invalidInput, range, reference, retiredSignal, uniqueSignal } from './checks/references';
@@ -25,7 +26,7 @@ export const RULES: readonly Rule[] = [
   routing, subscriptionUnavailable, wiredPorts, transmitters, onePublisher,
   overlap, payload, encoding, unassignedLayout, codeName, priority, address,
   inputTimeout, carried, rate, specifiedDelay, rateFaster, latency, delayInputs,
-  analog, analogChain, inTime,
+  analog, analogChain, discreteLevels, inTime,
   load, loneDevice, pinReused, portsUnpinned,
   unmapped, namesUnassigned, instances, header, pathLost, history,
 ];

@@ -36,6 +36,7 @@ Each is a file in `src/core/checks/`.
 | `encoding.ts` | Fields, payloads, scaling, priorities and frame IDs |
 | `timing.ts` | Rates, delays and the load of buses |
 | `analog.ts` | Analog links. The rules themselves are in `core/analogChecks.ts` |
+| `discretes.ts` | Whether the levels of a discrete fit its receiver. The comparison is in `core/discreteLevels.ts`, as the form of a discrete makes it too |
 | `software.ts` | Names in code, variables that are missing, C headers |
 | `history.ts` | Whether the kept history is whole |
 
