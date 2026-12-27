@@ -164,7 +164,7 @@ function changesIn(before: InstanceDesign, after: InstanceDesign, device: string
     const now = definitionRevision(after, m.definition);
     const then = was && definitionRevision(before, was.definition);
     const name = now?.name ?? m.definition;
-    if (!was) { add(`Publishes ${name} from now on. It is on no bus yet.`); continue; }
+    if (!was) { add(`Sends ${name} from now on. It is on no bus yet.`); continue; }
     if (was.definition !== m.definition) add(`${then?.name ?? was.definition} ${then?.label ?? ''} becomes ${name} ${now?.label ?? ''}.`);
     if (then && now) {
       const only = (ids: string[], others: string[]) => ids.filter((x) => !others.includes(x)).map((x) => { const name = after.signals.find((s) => s.id === x)?.name ?? x; return name.startsWith('[') ? name : `[${name}]`; }).join(', ');
