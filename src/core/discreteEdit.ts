@@ -1,10 +1,12 @@
 import { NUMBERS } from './newNumbers';
 import { settled } from './stored/names';
-import type { Bus, Connector, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from './model/types';
+import type { Bus, Connector, Design, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from './model/types';
 import { attachDevice, busNameProblem, detachDevice, diagramFor, portProblem } from './busEdit';
 import { contactIds, EMPTY_PIN } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
 import { same } from './diff';
+import { compareLimits, quantityOf, readLimit, RECEIVER, SOURCE } from './discreteLevels';
+import { addConnectors, editConnectors, editDiscreteLinks, putDiscreteLink, removeDiscreteLinks } from './designEdits';
 import { directionOf, endpointsOf, typeOf, wiringFaults } from './ports';
 import { carriesLevels } from './protocols';
 import { busByName, deviceById, devicesOn, isAttached, plural } from './routing';
@@ -66,15 +68,6 @@ export interface DiscreteForm {
 /** What to call the control a problem belongs to: "name", "from.pin", "source.Leakage when open". */
 export type Problems = Record<string, string>;
 
-type Quantity = 'current' | 'voltage' | 'time';
-const SOURCE: [label: string, q?: Quantity][] = [['Output'], ['Maximum sink current', 'current'], ['Voltage when closed', 'voltage'], ['Leakage when open', 'current']];
-const RECEIVER: [label: string, q?: Quantity][] = [['Input'], ['Reads ground below', 'voltage'], ['Reads open above', 'voltage'], ['Debounce', 'time'], ['Max latency', 'time']];
-const QUANTITY = new Map<string, Quantity | undefined>([...SOURCE, ...RECEIVER].map(([label, q]) => [label, q]));
-const UNITS: Record<Quantity, Record<string, number>> = {
-  current: { A: 1, mA: 1e-3, 'µA': 1e-6, 'μA': 1e-6, uA: 1e-6 },
-  voltage: { V: 1, mV: 1e-3 },
-  time: { s: 1, ms: 1e-3, 'µs': 1e-6, 'μs': 1e-6, us: 1e-6 },
-};
 export const EXAMPLES: Record<string, string> = {
   Output: 'Switch to ground', 'Maximum sink current': '200 mA', 'Voltage when closed': '0.5 V', 'Leakage when open': '10 µA',
   Input: 'Pulled up internally', 'Reads ground below': '1.5 V', 'Reads open above': '3.5 V', Debounce: '20 ms', 'Max latency': '50 ms',
@@ -94,7 +87,7 @@ const plain = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase(
 
 /** A new ID for a discrete, that none ever had: also none committed, baselined or since removed. */
 export function nextDiscreteId(p: Project, from = NUMBERS): string {
-  const part = (d: Pick<Project, 'buses' | 'discreteLinks'>) => [d.buses.map((b) => b.id), d.discreteLinks];
+  const part = (d: Pick<Design, 'buses' | 'discreteLinks'>) => [d.buses.map((b) => b.id), d.discreteLinks];
   const seen = JSON.stringify([part(p), part(p.committed), p.baselines.map((b) => b.snapshot && part(b.snapshot)), p.history.map((h) => h.changes),
     // A name that is kept for one that is gone would be that of the new one.
     p.signalBindings]);
@@ -166,11 +159,9 @@ export function formOf(p: Project, id: string): DiscreteForm | undefined {
   };
 }
 
-const freeing = (p: Project, taken: (c: Connector, id: string) => boolean): Project => ({
-  ...p, connectors: p.connectors.map((c) => {
-    const left = Object.entries(c.pins).filter(([id]) => !taken(c, id));
-    return left.length === Object.keys(c.pins).length ? c : { ...c, pins: Object.fromEntries(left) };
-  }),
+const freeing = (p: Project, taken: (c: Connector, id: string) => boolean): Project => editConnectors(p, (c) => {
+  const left = Object.entries(c.pins).filter(([id]) => !taken(c, id));
+  return left.length === Object.keys(c.pins).length ? c : { ...c, pins: Object.fromEntries(left) };
 });
 
 /** The project with one discrete taken off its link and its pins free. The link stays, even with nothing on it. */
@@ -184,7 +175,7 @@ export function without(p: Project, id: string | undefined): Project {
     return own ? [`${link[side]}|${own.ref}|${own.pin}`] : [];
   });
   const q = freeing(p, (c, pin) => mine.includes(`${c.dev}|${c.ref}|${pin}`));
-  return { ...q, discreteLinks: p.discreteLinks.map((l) => (l === link ? { ...l, discretes: l.discretes.filter((d) => d !== discrete) } : l)) };
+  return editDiscreteLinks(q, (l) => (l === link ? { ...l, discretes: l.discretes.filter((d) => d !== discrete) } : l));
 }
 
 const against = (side: Side): PortType['direction'] => (side === 'from' ? 'Receive' : 'Transmit');
@@ -257,19 +248,16 @@ function addPin(p: Project, f: DiscreteForm, side: Side, bus: string, before: Pr
   const chosen = old && oldName !== undefined && (oldName === bracketed(f.name) || !new RegExp(`^${pinName(oldName)}(_\\d+)?$`).test(old[0])) ? old[0] : '';
   const goes = pinText(other) ? `${other.device} ${pinText(other)}` : '';
   const made: Connector[] = e.connector === NEW ? [{ dev: e.device, ref, type: e.newType, gender: 'pin', pins: {} }] : [];
-  return {
-    ...p,
-    connectors: [...p.connectors, ...made].map((c) => {
-      if (c.dev !== e.device || c.ref !== ref) return c;
-      // Two pins of a connector may not share a name.
-      const names = new Set(Object.values(c.pins).map((x) => x[0]));
-      const base = chosen || pinName(f.name);
-      let name = base;
-      for (let n = 2; names.has(name); n++) name = `${base}_${n}`;
-      const pin: PinDef = [name, bus, old?.[2] || (side === 'from' ? 'Out' : 'In'), old?.[3] ?? EMPTY_PIN[3], old && sameEnd(f.own![far], other) ? old[4] : goes];
-      return { ...c, pins: { ...c.pins, [e.pin]: pin } };
-    }),
-  };
+  return editConnectors(addConnectors(p, made), (c) => {
+    if (c.dev !== e.device || c.ref !== ref) return c;
+    // Two pins of a connector may not share a name.
+    const names = new Set(Object.values(c.pins).map((x) => x[0]));
+    const base = chosen || pinName(f.name);
+    let name = base;
+    for (let n = 2; names.has(name); n++) name = `${base}_${n}`;
+    const pin: PinDef = [name, bus, old?.[2] || (side === 'from' ? 'Out' : 'In'), old?.[3] ?? EMPTY_PIN[3], old && sameEnd(f.own![far], other) ? old[4] : goes];
+    return { ...c, pins: { ...c.pins, [e.pin]: pin } };
+  });
 }
 
 /* ---------- Electrical characteristics ---------- */
@@ -297,31 +285,24 @@ export function limits(p: Project, f: DiscreteForm, end: 'source' | 'receiver'):
   });
 }
 
-/** In A, V or s. Undefined when it cannot be read. */
-function readLimit(label: string, text: string): number | undefined {
-  const q = QUANTITY.get(label);
-  const m = /^[<>≤≥]?\s*(\d+(?:\.\d+)?)\s*(\S+)$/.exec(text.trim());
-  const scale = q && m ? UNITS[q][m[2]] : undefined;
-  return m && scale !== undefined ? Number(m[1]) * scale : undefined;
-}
-
 function limitProblems(p: Project, f: DiscreteForm, add: (field: string, text: string) => void) {
   const all = (['source', 'receiver'] as const).flatMap((end) => limits(p, f, end).map((x) => ({ ...x, field: `${end}.${x.label}` })));
   for (const x of all) {
-    const q = QUANTITY.get(x.label);
+    const q = quantityOf(x.label);
     if (q && !x.kept && x.value.trim() && readLimit(x.label, x.value) === undefined) add(x.field, `Enter a ${q} with its unit, for example ${EXAMPLES[x.label]}.`);
   }
-  const compare = (low: string, high: string, ok: (a: number, b: number) => boolean, text: (a: string, b: string) => string) => {
-    const [a, b] = [low, high].map((label) => all.find((x) => x.label === label)!);
-    const [x, y] = [readLimit(low, a.value), readLimit(high, b.value)];
-    if (x === undefined || y === undefined || ok(x, y)) return;
-    // Two values that were there before are not what is being changed.
-    const typed = [b, a].find((l) => !l.kept);
-    if (typed) add(typed.field, text(a.value.trim(), b.value.trim()));
+  const of = (label: string) => all.find((x) => x.label === label)!;
+  const SAYS = {
+    ground: (a: string, b: string) => `The closed output is at ${a}, but the receiver reads ground only below ${b}.`,
+    overlap: (a: string, b: string) => `Ground is read below ${a}, which overlaps open above ${b}.`,
+    debounce: (a: string, b: string) => `A debounce of ${a} is longer than the ${b} allowed.`,
   };
-  compare('Voltage when closed', 'Reads ground below', (a, b) => a < b, (a, b) => `The closed output is at ${a}, but the receiver reads ground only below ${b}.`);
-  compare('Reads ground below', 'Reads open above', (a, b) => a <= b, (a, b) => `Ground is read below ${a}, which overlaps open above ${b}.`);
-  compare('Debounce', 'Max latency', (a, b) => a <= b, (a, b) => `A debounce of ${a} is longer than the ${b} allowed.`);
+  for (const c of compareLimits((label) => of(label).value)) {
+    if (c.fits !== false) continue;
+    // Two values that were there before are not what is being changed.
+    const typed = [of(c.high), of(c.low)].find((l) => !l.kept);
+    if (typed) add(typed.field, SAYS[c.kind](c.a, c.b));
+  }
 }
 
 /* ---------- Problems, and what is left open ---------- */
@@ -451,7 +432,7 @@ export function saveDiscrete(before: Project, f: DiscreteForm): Project {
   const place = was && was.link.bus === bus ? was.link.discretes.indexOf(was.discrete) : old?.discretes.length ?? 0;
   const link: DiscreteLink = { bus, from: from.id, to: to.id, discretes: [...(old?.discretes ?? [])], source: rows('source'), receiver: rows('receiver') };
   link.discretes.splice(place, 0, discrete);
-  q = { ...q, discreteLinks: old ? q.discreteLinks.map((l) => (l === old ? link : l)) : [...q.discreteLinks, link] };
+  q = putDiscreteLink(q, old, link);
   const left = emptied(p, f);
   if (left && !removal(q, left)?.inUse.length) q = removeDiscrete(q, left);
   return same(q, before) ? before : q;
@@ -507,5 +488,5 @@ export function removeDiscrete(p: Project, bus: string, id?: string): Project {
   if (!out.whole) return without(p, id);
   const link = p.discreteLinks.find((l) => l.bus === bus)!;
   const q = [link.from, link.to].reduce((x, dev) => detachDevice(x, bus, dev), freeing(p, linkPin(link)));
-  return keepRemoved(p, { ...q, buses: q.buses.filter((b) => b.name !== bus), discreteLinks: q.discreteLinks.filter((l) => l !== link) });
+  return keepRemoved(p, removeDiscreteLinks({ ...q, buses: q.buses.filter((b) => b.name !== bus) }, (l) => l === link));
 }

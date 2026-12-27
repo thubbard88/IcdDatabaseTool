@@ -3,7 +3,7 @@ import type { AnalogChannel, AnalogEnd, Bus, CodeField, Connector, Discrete, Dis
 import { makeTag, SIGNAL_COLORS, snake } from '../autoAssign';
 import { contactIds, EMPTY_PIN } from '../connectorFace';
 import { connectorLibrary, findType } from '../connectorTypes';
-import { editEncoding, editTransmission, transmit } from '../designEdits';
+import { editEncoding, editTransmission, setConnectors, setDiscreteLinks, transmit } from '../designEdits';
 import { same } from '../diff';
 import { codeEntries, frameAddress, realizationTitle } from '../frames';
 import { overlaps, position } from '../layout';
@@ -423,7 +423,7 @@ export function connectors(pl: Planner) {
     const pin = [0, 1, 2, 3, 4].map((i) => (f.next as unknown as Record<string, string>)[i] ?? '') as PinDef;
     if (pin.some(Boolean)) all.set(key, { ...c, pins: { ...c.pins, [contact]: pin } });
   }
-  pl.q = { ...pl.q, connectors: [...all.values()] };
+  pl.q = setConnectors(pl.q, [...all.values()]);
   pl.stays('connectors', [...had].filter((k) => !seen.has(k)).map((k) => k.replace('|', ' ')));
 }
 
@@ -469,7 +469,7 @@ export function discretes(pl: Planner) {
     const pair: [string, string] = [was?.[0] ?? setting, f.next.value ?? ''];
     links.set(b.is, { ...link, [end]: was ? link[end].map((x) => (x === was ? pair : x)) : [...link[end], pair] });
   }
-  pl.q = { ...pl.q, discreteLinks: [...links.values()] };
+  pl.q = setDiscreteLinks(pl.q, [...links.values()]);
   pl.stays('discretes', pl.base.discreteLinks.flatMap((l) => l.discretes).filter((d) => !seen.has(d.id)).map((d) => d.name));
 }
 

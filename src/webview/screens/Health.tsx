@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { Compare } from '../components/health/Compare';
 import { VerdictWord } from '../components/VerdictWord';
 import { Page, PageHead, Panel } from '../components/ui';
 import { blockedText, blockersOf } from '../../core/baselines';
@@ -79,6 +80,7 @@ export function Health({ param, target }: ScreenProps) {
           )}
         </Panel>
       )}
+      {results && <Compare project={results.project} />}
       {health && param && !row && <p role="status" className="callout warn">There is nothing on Health called {param}.</p>}
       {row && <ItemList key={at} row={row} verdict={verdict} opening={opening} />}
       <Panel title="What the words mean">
