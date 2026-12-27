@@ -3,7 +3,7 @@ import { replacedWhat } from '../../lib/bindings/replacedNames';
 import { plural } from '../../lib/routing';
 import type { Project } from '../../model/types';
 
-const Lines = ({ of }: { of: string[] }) => <ul className="edit-list">{of.map((x) => <li key={x}>{x}</li>)}</ul>;
+const Lines = ({ of }: { of: string[] }) => <ul className="edit-list">{of.map((x, i) => <li key={i}>{x}</li>)}</ul>;
 /** More than this are folded, so that the button below stays in sight. */
 const SHOWN = 12;
 const Names = ({ of, said }: { of: string[]; said?: string }) => (of.length > SHOWN ? <details><summary>{said ?? `${of.length} names and numbers`}</summary><Lines of={of} /></details> : <>{said && <p>{said}</p>}<Lines of={of} /></>);

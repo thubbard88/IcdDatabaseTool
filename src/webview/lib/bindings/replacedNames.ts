@@ -1,12 +1,14 @@
-import type { Project, Signal } from '../../model/types';
-import { unfitFor } from '../editSignal';
+import type { Project, Signal, SignalBinding } from '../../model/types';
 import { signalById } from '../lookup';
 import { signalRequirements } from '../requirements';
 import { list, plural, subscribersOf } from '../routing';
+import { recordsBehind } from '../../../storage/records';
 import { signalVariables } from '../discreteVariables';
 import { allTargets } from './data';
 import { asideOf, bindingsInUse } from './follow';
+import { convert } from './resolve/convert';
 import type { NameRecord } from './paths';
+import { unfitFor } from './successor';
 
 /** What goes from a replaced signal to the one that takes its place, and what does not, in words for the form that asks (issue 385). */
 export interface ReplacedWhat {
@@ -35,9 +37,12 @@ export function replacedWhat(before: Project, after: Project): ReplacedWhat {
   const say = (endpoint: string, was: NameRecord & { signalId?: string }, now: NameRecord & { signalId?: string } | undefined, name: string) => {
     const pair = by.get(was.signalId!)!;
     const text = `${name} of ${lru.get(was.device) ?? was.device} in ${endpoint}`;
-    if (!now || now.signalId === was.signalId) { out.left.push(`${text}. It was made for ${unfitFor(pair.old, pair.now) ?? 'the old signal'}. It is kept and set aside. Move it on Software when it fits.`); return; }
+    if (!now || now.signalId === was.signalId) { out.left.push(`${text}. It was made for ${unfitFor(pair.old, pair.now) ?? 'the old signal'}. It is kept and set aside. Move it on Signal bindings when it fits.`); return; }
     if (asideOf(after, now) && asideOf(before, was)) { out.left.push(`${text}. It has no path in the design, before and after. It is kept and set aside.`); return; }
-    out.names.push(text);
+    // With another range the same name can be too small, and Check connections says so only afterwards.
+    const [had, has] = [pair.old, pair.now].map((s) => ('path' in was ? convert(s, was as SignalBinding, 'binding').problems : []));
+    const worse = has.find((x) => x.level === 'error' && !had.some((y) => y.code === x.code));
+    out.names.push(worse ? `${text}. Check it: it ${worse.text}` : text);
   };
   const next = new Map((after.signalBindings ?? []).map((b) => [b.id, b]));
   const called = new Map(allTargets(before).map((t) => [t.id, t.name ?? t.id]));
@@ -51,6 +56,12 @@ export function replacedWhat(before: Project, after: Project): ReplacedWhat {
     if (m.simulation) say(builtIn.find((t) => t.key === 'sim')?.name ?? 'Simulation', m, now, m.simulation);
   }
   for (const b of bindingsInUse(before)) if (by.has(b.signalId)) say(called.get(b.target) ?? b.target, b, next.get(b.id), b.path);
+
+  // A description that nobody installed can be released, and is then not changed with the rest.
+  for (const { revisions } of recordsBehind(after).definitions) {
+    const last = revisions.at(-1)!;
+    if (last.state === 'released' && last.signalIds.some((id) => by.has(id))) out.left.push(`Message ${last.name} ${last.label}. It is released and keeps the old signal. Make a new revision of it.`);
+  }
 
   const numbered: string[] = [];
   for (const [id, { old }] of by) {

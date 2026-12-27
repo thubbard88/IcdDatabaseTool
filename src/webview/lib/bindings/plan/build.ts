@@ -5,6 +5,7 @@ import { sha256 } from '../../sha256';
 import { simulationFile, simulationText } from '../../simulation/build';
 import { sourceOf } from '../../simulation/files';
 import { allTargets, integrationChecksum, listsOf, type Integration } from '../data';
+import { integrationThen } from '../successor';
 import { resolve, type Diagnostic, type Observation, type Variable } from '../resolve';
 import { compare } from '../resolve/diagnostics';
 import { idOf } from '../resolve/values';
@@ -81,12 +82,14 @@ function planOf(design: Project, data: Integration, c: Configuration, baseline?:
 
 /**
  * The connection plan of one configuration: of the working copy, or of a baseline, always with the integration data of
- * today. A plan that is not ready is made as well. The page and the command line tool both come here.
+ * today. Where a signal was replaced since the baseline, its names are read as those of the signal that the baseline has.
+ * A plan that is not ready is made as well. The page and the command line tool both come here.
  */
 export function connectionPlan(p: Project, configurationId: string, baseline?: Baseline): PlanExport {
   if (p.integrationNewer !== undefined) throw new Error('The software endpoints, signal bindings and configurations of this project were made by a newer version of ICD Workbench, and are not read here. Update to make a connection plan.');
   const configuration = listsOf(p).configurations.find((c) => c.id === configurationId);
   if (!configuration) throw new Error(`There is no configuration ${configurationId}.`);
-  const plan = planOf(baseline ? designOf(baseline) : p, p, configuration, baseline);
+  const design = baseline ? designOf(baseline) : p;
+  const plan = planOf(design, baseline ? integrationThen(p, design) : p, configuration, baseline);
   return { name: `icd-connections-${inFileName(configuration.name)}.json`, plan, text: `${JSON.stringify(plan, null, 1)}\n` };
 }

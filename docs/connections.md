@@ -14,7 +14,7 @@ The connection plan says, for one configuration, which software variable fills w
 icd-workbench connections path/to/icd --configuration "HIL bench 01" --out bench/connections.json
 ```
 
-`--baseline <label>` takes the design of a baseline. Software endpoints, signal bindings and configurations are not part of a baseline, so those of today are used. A value that the baseline has and that is gone since is still connected. The plan is not part of a release package.
+`--baseline <label>` takes the design of a baseline. Software endpoints, signal bindings and configurations are not part of a baseline, so those of today are used. Where a signal was replaced since, and its names went to the new one, they are those of the signal that the baseline has, and `integration` is the checksum of the data read in this way. A value that the baseline has and that is gone since is still connected. The plan is not part of a release package.
 
 To have both files from the same source, make the file for simulation with the same version of the workbench and the same `--baseline`. `simulationFile.sha256` is that of `icd-simulation.json`, the file for the whole system, so a reader can tell.
 

@@ -1,4 +1,5 @@
 import type { CodeField, Frame, Layout, LayoutField, Project, Signal } from '../model/types';
+import { unfitFor } from './bindings/successor';
 import { runChecks, type CheckReport } from './checks';
 import { editDefinition, editDescribed, editEncoding, editTransmission, type OwnPart } from './designEdits';
 import { same } from './diff';
@@ -184,11 +185,6 @@ export function replaceProblem(p: Project, id: string, form: SignalForm): string
   if (same(specOf(s), specOf(changed(p, s, form)))) return 'Nothing in the specification has changed, so there is nothing to replace. The description can be edited on the signal’s page.';
   return undefined;
 }
-
-/** What a name of the old signal was made for that the new one is not, so that it would read another value. Undefined where it reads the same. */
-export const unfitFor = (old: Signal, now: Signal): string | undefined => (old.type !== now.type ? `type ${old.type}`
-  : old.unit !== now.unit ? old.unit ?? 'no unit'
-    : old.type === 'enum' && !same(old.enumValues, now.enumValues) ? 'the old values' : undefined);
 
 /** The signal bindings of one signal, as those of another. They keep their path: the frame and the port are the same. */
 const renamedBindings = (p: Project, from: string, to: string): Project =>

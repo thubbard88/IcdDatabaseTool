@@ -5,6 +5,7 @@ import { Shell } from '../src/webview/App';
 import { replacedWhat } from '../src/webview/lib/bindings/replacedNames';
 import { setAside, variablesAside } from '../src/webview/lib/bindings/follow';
 import { beforeReplacing, formOf, replaceProblem, replaceSignal } from '../src/webview/lib/editSignal';
+import { editRecords } from '../src/webview/lib/editRecords';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -54,6 +55,20 @@ describe('a committed signal whose specified delay changes', () => {
     expect(q.signalBindings).toBe(p.signalBindings);
     const mine = p.signalBindings!.filter((b) => b.signalId === s.id);
     expect(replacedWhat(p, q).left.filter((x) => x.includes(`It was made for ${s.unit}. It is kept and set aside.`))).toHaveLength(mine.length);
+  });
+
+  it('says which released message keeps the old signal, and which name the new range does not fit', async () => {
+    const p = editRecords(await puffin(), (d) => {
+      const next = structuredClone(d);
+      for (const r of next.definitions.flatMap((x) => x.revisions)) if (r.name === 'PFD_EXPECTS_ATTITUDE') r.state = 'released';
+      return { design: next, problems: [], notes: [] };
+    }).project;
+    const s = p.signals.find((x) => x.name === '[Pitch Angle]' && !x.retiredBy)!;
+    const b = p.signalBindings!.find((x) => x.signalId === s.id)!;
+    const small = { ...p, signalBindings: p.signalBindings!.map((x) => (x === b ? { ...b, type: 'int8' } : x)) };
+    const said = replacedWhat(small, replaceSignal(small, s.id, { ...formOf(s), max: '1000', resolution: '' }, NEW));
+    expect(said.left).toContain('Message PFD_EXPECTS_ATTITUDE 1.0. It is released and keeps the old signal. Make a new revision of it.');
+    expect(said.names.find((x) => x.startsWith(b.path))).toMatch(/Check it: it ranges from .* which int8 cannot hold/);
   });
 
   it('is said in the table of requirements before it is applied, and is one edit that Undo takes back', async () => {

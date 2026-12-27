@@ -9,6 +9,7 @@ import { typeOf } from '../ports';
 import { subscriptionOf } from '../sources';
 import { placeOf, type NameRecord } from './paths';
 import { idOf } from './resolve/values';
+import { signalThen } from './successor';
 import { signalVariables } from '../discreteVariables';
 
 /**
@@ -189,6 +190,13 @@ function toucher(before: Project, after: Project): (was: Device | undefined, now
 // ---------------------------------------------------------------------------
 // The one function
 
+/** A record of a signal that took the place of another, as that of the one that the design of before has. Its path is the same. */
+function asThen<T extends Named | undefined>(after: Project, before: Project, x: T): T {
+  if (x?.signalId === undefined || signalById(before, x.signalId)) return x;
+  const was = signalThen(after, before, x.signalId);
+  return was ? { ...x, signalId: was.id } : x;
+}
+
 /** The answer for a record as the design of before had it, or undefined for one that is new. */
 function answerBefore(before: Project, had: Named | undefined, x: Named, was: Device | undefined): Answer | undefined {
   if (!had) return undefined;
@@ -219,7 +227,7 @@ export function fixPaths(after: Project, ...before: Project[]): Project {
       if (!had) continue;
       const was = now ? wasOf(p, now) : lruOf(p, x.device);
       if (had === x && !touched(was, now) && !variables(x, now)) break;
-      const then = answerBefore(p, had, x, was);
+      const then = answerBefore(p, asThen(after, p, had), asThen(after, p, x), was);
       if (then === undefined || sameAnswer(then, answerOf(after, x), was ?? lruOf(p, had.device), now)) break;
       let is: Named = { ...x, unassigned: true };
       let port: Written<Named>['port'];
