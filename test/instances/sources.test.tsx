@@ -179,7 +179,7 @@ describe('step 1 of Add LRU', () => {
     press('Add LRU');
     type('Name', 'ADC-S');
     expect(screen.queryByText(/sends nothing until/)).toBeNull();
-    pick('Hardware it is', 'ADC-500');
+    pick('LRU type', 'ADC-500');
     expect(screen.getByText('ADC-500 has the interface ADC-500 air data. Without it this LRU sends nothing until you add messages by hand.')).toBeTruthy();
     press('Install from ADC-500 air data');
     expect(installGuide.current()!.draft).toMatchObject({ revision: newInstall(now.project, { revision: installGuide.current()!.draft.revision }).revision, lrus: [{ name: 'ADC-S' }] });

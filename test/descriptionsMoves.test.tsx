@@ -136,7 +136,7 @@ describe('the addresses of LRU types and Interfaces', () => {
     expect(screen.getByRole('table', { name: 'Physical ports' })).toBeTruthy();
     act(() => navigate('devices', undefined, { interface: own.id, revision: own.revisions[0].id }));
     expect(screen.getByRole('heading', { name: 'Revisions', level: 2 })).toBeTruthy();
-    expect(screen.getByRole('table', { name: `Outputs of ${own.revisions[0].label}` })).toBeTruthy();
+    expect(screen.getByRole('table', { name: `Messages that ${own.revisions[0].label} sends` })).toBeTruthy();
     expect(title()).toContain('LRU description');
     act(() => navigate('devices', undefined, { show: 'interfaces' }));
     expect(screen.getByRole('heading', { name: 'Revisions', level: 2 })).toBeTruthy();

@@ -138,7 +138,7 @@ describe('from Topology', () => {
 
 describe('with an LRU that is missing', () => {
   const start = () => { press('Add bus'); type('Name', 'CAN-H'); next(); fireEvent.click(port('ADC-1', /^CAN2/)); press('Add an LRU for this bus'); };
-  const define = () => { type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('Hardware it is', FCC.id); next(); next(); };
+  const define = () => { type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('LRU type', FCC.id); next(); next(); };
   it('defines it, wires it to the new bus and applies both together', () => {
     const p = free();
     open(p);
@@ -175,7 +175,7 @@ describe('for an LRU being added', () => {
     const p = noCan();
     open(p, ['devices']);
     press('Add LRU');
-    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('Hardware it is', FCC.id); next(); next();
+    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('LRU type', FCC.id); next(); next();
     press('Add a bus for CAN2');
     expect(value('Protocol')).toBe('CAN');
     type('Name', 'CAN-H'); next();

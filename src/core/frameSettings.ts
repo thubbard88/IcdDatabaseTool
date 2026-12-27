@@ -37,7 +37,7 @@ export function priorityMeaning(bus: Bus, f: Frame): string {
   const id = frameAddress(bus, f);
   return `On ${bus.protocol} the frame ID is the priority, and the lowest goes first. ${id
     ? `This frame has ID ${id}, so its priority is already set. To change it, change the ID.`
-    : 'Until this frame has an ID, a number here stands in for it, so that delays can be estimated. They are not proven until it has one. Choosing an ID clears it.'}`;
+    : 'Until this frame has an ID, a number here stands in for it, so that delays can be estimated. They stay estimates until it has one. Choosing an ID clears it.'}`;
 }
 
 /** The layout for a new payload size. One that covered the whole payload goes on doing so, as does one that would no longer fit. */

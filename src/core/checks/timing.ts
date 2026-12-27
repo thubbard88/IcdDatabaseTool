@@ -56,7 +56,7 @@ export const rate = rule({
       for (const { signal: s, rateBy } of periodic(x)) {
         compared += 1;
         if (f.rateHz >= s.rateHz!) continue;
-        const text = `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${s.rateHz} Hz ${rateBy.length ? ownWords(rateBy) : 'it needs'}.`;
+        const text = `Sent at ${f.rateHz} Hz in ${name || realizationText(p, r)}, slower than the ${rateBy.length ? `${s.rateHz} Hz ${ownWords(rateBy)}` : `required ${s.rateHz} Hz`}.`;
         findings.push(finding('rate', `${f.id}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: rateBy.length ? text : text + readBy(p, r), evidence: `${text} | ${f.rateHz} Hz | ${s.rateHz} Hz or faster`, actual: `${f.rateHz} Hz`, expected: `${s.rateHz} Hz or faster`, where: 'messages', devices: [], targets: [toFrame(p, r, f, undefined, s.id)] }));
       }
     }
@@ -94,9 +94,10 @@ export const rateFaster = rule({
   check: ({ p, sent }) => ({ findings: sent.flatMap(({ r, frames }): Finding[] => {
     const fast = frames.flatMap((x) => periodic(x).flatMap(({ signal: s }) => {
       const enough = rateEnough(s, s.rateHz!);
-      return x.f.rateHz >= s.rateHz! && x.f.rateHz > enough ? [{ is: `${s.name}${x.name ? ` in ${x.name}` : ''} at ${x.f.rateHz} Hz, needs ${enough} Hz`, why: enough === s.rateHz ? '' : ` for its delay of ${s.latencyMs} ms` }] : [];
+      const at = `${s.name}${x.name ? ` in ${x.name}` : ''} at ${x.f.rateHz} Hz`;
+      return x.f.rateHz >= s.rateHz! && x.f.rateHz > enough ? [{ is: `${at}, ${enough} Hz required`, was: `${at}, needs ${enough} Hz`, why: enough === s.rateHz ? '' : ` for its delay of ${s.latencyMs} ms` }] : [];
     }));
-    return fast.length ? [finding('rate-faster', r.id, { item: realizationText(p, r), record: r.id, level: 'Info', text: `Sent faster than required: ${fast.map((x) => x.is + x.why).join('; ')}.`, evidence: `Sent faster than required: ${fast.map((x) => x.is).join('; ')}.`, where: 'messages', devices: [], targets: frames.map((x) => toFrame(p, r, x.f)) })] : [];
+    return fast.length ? [finding('rate-faster', r.id, { item: realizationText(p, r), record: r.id, level: 'Info', text: `Sent faster than required: ${fast.map((x) => x.is + x.why).join('; ')}.`, evidence: `Sent faster than required: ${fast.map((x) => x.was).join('; ')}.`, where: 'messages', devices: [], targets: frames.map((x) => toFrame(p, r, x.f)) })] : [];
   }) }),
 });
 
@@ -145,7 +146,7 @@ export const latency = rule({
         }));
       }
       const guess = limited.filter((x) => x.results.some(byGuess));
-      if (guess.length) unassessed.push({ item, where: 'timing', gap: `${about} estimate`, covers: guess.map((x) => x.signal.name), text: `${plural(guess.length, 'signal')}${onlyTo(guess, byGuess)} ${guess.length === 1 ? 'is' : 'are'} within the end-to-end limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
+      if (guess.length) unassessed.push({ item, where: 'timing', gap: `${about} estimate`, covers: guess.map((x) => x.signal.name), text: `${plural(guess.length, 'signal')}${onlyTo(guess, byGuess)} ${guess.length === 1 ? 'is' : 'are'} within the end-to-end limit by estimate only: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
       const nowhere = limited.filter((x) => !x.results.length && !x.late);
       if (nowhere.length) unassessed.push({ item, where: 'routing', param: message.id, gap: `${about} no receiver`, covers: nowhere.map((x) => x.signal.name), text: `${plural(nowhere.length, 'signal')} with an end-to-end limit ${nowhere.length === 1 ? 'reaches' : 'reach'} no receiver on this bus, so there is no end-to-end delay to judge.` });
       for (const r of paths.flatMap((x) => x.results)) if (r.sampling.missing.length) { const same = waiting.get(r.receiver); if (same) same.push(r); else waiting.set(r.receiver, [r]); }
@@ -179,7 +180,7 @@ export const delayInputs = rule({
 
 /** Only says when it holds, for buses and analog links together. Where it does not, `latency` and `analog` say why. */
 export const inTime = rule({
-  id: 'in-time', gives: [], says: 'Every signal with an end-to-end limit is proven to arrive in time', needs: ['required'],
+  id: 'in-time', gives: [], says: 'Every signal with an end-to-end limit arrives in time, and not by estimate only', needs: ['required'],
   // Late is also a path on a bus where no subscriber is reached.
   check: ({ p, required }) => ({ holds: !required.paths.some((x) => x.limitMs !== undefined && x.late) && provenInTime(p, required) }),
 });

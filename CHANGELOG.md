@@ -3,8 +3,14 @@
 ## Not released yet
 
 - **A new LRU cannot have the name of a bus, nor a new bus the name of an LRU.** Before, neither could be renamed after that, and a text on a connector did not say which of the two it meant.
+- **The keyboard goes where the next step is** after **Give a name.** on the release of a revision, and on the way back to what an LRU receives from a sender under **Show differences**.
+- **"Not proven" is said as what it means:** the delay, or the error, is an estimate.
+- **Update supplier ICD** on a description is now **Upgrade LRUs**, the word of the same act in the list of revisions.
+- **The list of LRU types is called LRU type** in the guides for installing and adding an LRU and on the revisions of a description, as on the page of an LRU.
+- **More places say sends, sender and required.** The revisions of a description have the column **Sends**, a discrete or analog end is **A sender** or **A receiver**, the formulas of Generated requirements say sender, and a rate is **required**, no longer needed.
+- **A permission that is added in a description is not lost on the way back.** **Back to Discretes** asks while it is not stored, and the form names both steps, **Apply** and **Change all**.
 - **Health** says what stands in the way of a release in the same words as **Baselines**.
-- Going back to an older revision is **Move LRUs to** it. The list of LRUs says **Revision now**, and Discretes asks whether a reading is **Acceptable?**.
+- Going back to an older revision is **Move LRUs to** it. The list of LRUs says **Revision now**, and Discretes asks **Can the receiver tell the fault?** of each fault.
 - Where an LRU type is shown, one sentence says what it is and what the description is. The pages of a description say **description** where they said specification.
 - Checks says how many required deliveries **pass**, no longer "proven".
 - **"With problems" on Installed LRUs** lists the LRUs that have findings of their own. One warning about many LRUs no longer lists them all.

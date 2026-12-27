@@ -48,7 +48,7 @@ describe('comparison', () => {
     expect(full.candidate.result!.marginMs).toBeUndefined();
   });
   it('refuses a rate below the one required', () => {
-    expect(compare(fixture(), REF, { frameHz: 20 })!.blocking[0]).toMatch(/needs 50 Hz and would be sent at 20 Hz/);
+    expect(compare(fixture(), REF, { frameHz: 20 })!.blocking[0]).toMatch(/would be sent at 20 Hz, slower than the required 50 Hz/);
   });
 });
 

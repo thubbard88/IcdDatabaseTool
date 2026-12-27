@@ -117,7 +117,7 @@ export function rateNote(p: Project, r: Realization): RateNote | undefined {
       if (!s.onChange && s.rateHz === undefined) unrequired.add(s.name);
       if (s.onChange || !s.rateHz) continue;
       compared += 1;
-      if (f.rateHz < s.rateHz) slow.push(`${s.name} is sent at ${hz(f.rateHz)}, slower than the ${hz(s.rateHz)} ${by.length ? ownWords(by) : 'it needs'}`);
+      if (f.rateHz < s.rateHz) slow.push(`${s.name} is sent at ${hz(f.rateHz)}, slower than the ${by.length ? `${hz(s.rateHz)} ${ownWords(by)}` : `required ${hz(s.rateHz)}`}`);
       else {
         const enough = rateEnough(s, s.rateHz);
         if (f.rateHz > enough) fast.push(`${s.name} ${Number((f.rateHz / enough).toPrecision(3))}×`);

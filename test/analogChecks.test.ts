@@ -96,13 +96,13 @@ describe('analog findings', () => {
     expect(r.findings.some((f) => f.id === `latency:${A}`)).toBe(false);
   });
   it('an estimated path is never a proven pass', () => {
-    const PROVEN = 'Every signal with an end-to-end limit is proven to arrive in time';
+    const PROVEN = 'Every signal with an end-to-end limit arrives in time, and not by estimate only';
     const only = (p: Project): Project => {
       const realizations = p.realizations.filter((r) => r.channels);
       return { ...p, realizations, messages: p.messages.filter((m) => realizations.some((r) => r.messageId === m.id)) };
     };
     expect(runChecks(only(base)).passing).not.toContain(PROVEN);
-    expect(analogChecks(base).unassessed.map((x) => x.text)).toContain('Within its end-to-end limit by estimate, not proven: response of PTA (assumed).');
+    expect(analogChecks(base).unassessed.map((x) => x.text)).toContain('Within its end-to-end limit by estimate only: response of PTA (assumed).');
     const proven = editReceiver(base, B, { responseMs: ms(1) });
     expect(runChecks(only(proven)).passing).toContain(PROVEN);
   });
@@ -133,7 +133,7 @@ describe('analog findings', () => {
   });
   it('the sample shows an estimated path and an incomplete budget', () => {
     const text = analogChecks(sampleProject()).unassessed.map((x) => x.text).join('\n');
-    expect(text).toMatch(/by estimate, not proven/);
+    expect(text).toMatch(/by estimate only/);
     expect(text).toMatch(/budget to DCU is incomplete: gain drift of SPT-L/);
   });
 });

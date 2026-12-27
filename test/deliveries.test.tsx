@@ -11,7 +11,7 @@ import { fixture, overloaded, prioritised, REF, withSignal } from './timingFixtu
 
 /** Issue #112: a required delivery that has no path must not vanish from what Checks says about all of them. */
 
-const PROVEN = 'Every signal with an end-to-end limit is proven to arrive in time';
+const PROVEN = 'Every signal with an end-to-end limit arrives in time, and not by estimate only';
 const FAST = 'Every periodic signal is sent at least as fast as it needs';
 
 const complete = () => structuredClone(withSignal(prioritised(fixture()), { latencyMs: 20, endToEndMs: 40 }));
@@ -100,7 +100,7 @@ describe('the universal summaries', () => {
     expect(states(p)).toEqual([`${NAME} RX-1 estimated`, `${NAME} RX-2 late`]);
     const r = runChecks(p);
     expect(r.passing).not.toContain(PROVEN);
-    expect(r.unassessed.find((u) => u.where === 'timing')!.text).toMatch(/^1 signal to RX-1 is within the end-to-end limit by estimate, not proven/);
+    expect(r.unassessed.find((u) => u.where === 'timing')!.text).toMatch(/^1 signal to RX-1 is within the end-to-end limit by estimate only/);
     expect(r.findings.find((f) => f.rule === 'latency')!.text).toMatch(/^1 signal to RX-2 can arrive 21\.3 ms past/);
     expect(unevenOf(requiredDeliveries(p)).map((x) => x.groups)).toEqual([[{ state: 'late', receivers: ['RX-2'] }, { state: 'estimated', receivers: ['RX-1'] }]]);
   });

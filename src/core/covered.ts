@@ -143,7 +143,7 @@ export function toldOf(c: Covered, now = false): string {
   switch (c.verdict) {
     case 'Failed': return `${delay}${failed}`;
     case 'Verified': return `${delay} and ${was} verified`;
-    case 'Estimated': return `${delay}, which ${was} within the limit but not proven`;
+    case 'Estimated': return `${delay?.replace(/,? by estimate$/, '')}, which ${was} within the limit by estimate only`;
     case 'Unassessed': return `${delay ? `${delay} and ` : ''}${now ? 'cannot' : 'could not'} be assessed`;
     case 'N/A': return `${delay ?? (now ? 'arrives' : 'arrived')}, with no limit to hold it against`;
   }

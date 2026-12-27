@@ -154,7 +154,7 @@ export function rateBlocks(next: Project, realization: Realization, frame: Frame
   return frameSignals(next, realization, frame).signalIds.flatMap((id) => {
     const s = signalById(next, id);
     return [
-      ...(s && !s.onChange && s.rateHz && frame.rateHz < s.rateHz && wasHz >= s.rateHz ? [`${s.name} needs ${s.rateHz} Hz and would be sent at ${frame.rateHz} Hz.`] : []),
+      ...(s && !s.onChange && s.rateHz && frame.rateHz < s.rateHz && wasHz >= s.rateHz ? [`${s.name} would be sent at ${frame.rateHz} Hz, slower than the required ${s.rateHz} Hz.`] : []),
       ...(s && tooSlow(s.latencyMs, frame.rateHz) && !tooSlow(s.latencyMs, wasHz) ? [`${s.name}: ${slowText(s.latencyMs!, frame.rateHz)}`] : []),
     ];
   });
@@ -203,7 +203,7 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
     const open = affected.filter((a) => a.after.missing.length);
     if (open.length) cautions.push(`Analysis incomplete: ${list([...new Set(open.flatMap((a) => a.after.missing))])}.`);
     if (receiverChanged) cautions.push(...analogMoves(p, next, ref.receiver));
-    if (affected.some((a) => a.after.byEstimate)) cautions.push('The time on the bus is an estimate, so the delay is not proven.');
+    if (affected.some((a) => a.after.byEstimate)) cautions.push('The time on the bus is an estimate, so the delay is an estimate too.');
   }
   return { changed, next, changes: changed ? inputChanges(p, next, ref) : [], current, candidate, affected, blocking, cautions };
 }

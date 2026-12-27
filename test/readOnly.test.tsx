@@ -117,7 +117,7 @@ const kind = (to: string, name: string) => `${to} ${name.replace(/\[[^\]]*\]|\d+
 /** Buttons that would apply something and are off. A button that brings one in opens a form, so it should be off itself. */
 const applies = () => document.querySelectorAll('.work form fieldset:disabled [type="submit"], .work form fieldset:disabled .btn.primary, .work .as fieldset:disabled .btn.primary').length;
 /** These show what would change, which is worth reading without the right to do it. */
-const PREVIEWS = /^button (Update supplier ICD|Upgrade LRUs)/;
+const PREVIEWS = /^button Upgrade LRUs/;
 const LEAVE = /^(Cancel|Back|Close|Discard|Keep it|Close the comparison)$/;
 const leaves = (e: Element) => e.tagName === 'BUTTON' && LEAVE.test(e.textContent!.trim());
 
@@ -525,7 +525,7 @@ describe('what only looks on the screens of the LRU-first workflow', () => {
     await mount(WHY, wide);
     const on: [NonNullable<typeof NEW_ROUTES[number]>, (string | RegExp)[]][] = [
       [['descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[0].id, tab: 'sends' }], ['Collapse all', 'Collapse words and frames', /^Contents of port/, /^Details of label/]],
-      [['descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[1].id, tab: 'revisions' }], ['Update supplier ICD', /^Export /, /^Upgrade LRUs to/]],
+      [['descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[1].id, tab: 'revisions' }], ['Upgrade LRUs', /^Export /, /^Upgrade LRUs to/]],
       [['devices', 'FCC-A'], ['Upgrade LRUs', /^Show messages for/, 'Choose endpoints', /^Take Flight software off/, /^Subscribed/, /^Available/, /^Unavailable/]],
       [['buses', 'CAN-A'], ['Export DBC', 'Bus types']],
       [['endpoints', 'ICD-TGT-0001'], ['Export CSV…', /^Open, /, 'All', /^Details of/]],

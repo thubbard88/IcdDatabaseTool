@@ -81,7 +81,7 @@ export function wordsFor(ask: ShareAsk): { word: string; name: string }[] {
   const each = new Map<string, number>();
   for (const i of ask.items) each.set(i.device, (each.get(i.device) ?? 0) + 1);
   const used = [...new Set(ask.items.flatMap((i) => (i.word ? [i.word] : [])))];
-  const what = ask.kind === 'connector' ? 'Connector' : ask.kind === 'wire' ? 'Wire' : ask.side === 'source' ? 'Output' : 'Receiver';
+  const what = ask.kind === 'connector' ? 'Connector' : ask.kind === 'wire' ? 'Wire' : ask.side === 'source' ? 'Sender' : 'Receiver';
   const more: string[] = [];
   for (let n = 1; used.length + more.length < Math.max(...each.values()); n++) { const word = `${what} ${n}`; if (!used.includes(word)) more.push(word); }
   return [...used, ...more].map((word) => ({ word, name: word }));

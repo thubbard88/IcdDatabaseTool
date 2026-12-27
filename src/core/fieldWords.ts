@@ -109,7 +109,7 @@ const head = {
 } as const;
 const level = { Ground: 'Ground', Open: 'Open' } as const;
 const hardwarePart = { id: 'ID', name: 'Name', configurable: 'Each LRU may set its own' } as const;
-const side = { label: 'It is', choices: { source: 'An output', receiver: 'A receiver' } } as const;
+const side = { label: 'It is', choices: { source: 'A sender', receiver: 'A receiver' } } as const;
 const { device: _device, port: _port, description: _description, ...sharedEnd } = { ...sourceEnd, ...receiverEnd, impedanceOhm: stated('Impedance', 'ohms'), filter: { ...sourceEnd.filter, label: 'Filter' }, transferMs: span('Transfer') } as const;
 const hardware = {
   label: 'Hardware', plain: true,
@@ -154,7 +154,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     revisions: {
       label: 'Revisions', one: 'Revision',
       parts: {
-        ...head, name: 'Name', description: 'Description', typeIds: 'Hardware it runs on',
+        ...head, name: 'Name', description: 'Description', typeIds: 'LRU types it runs on',
         outputs: { label: 'Sends', one: 'Sent message', parts: { id: 'ID', definition: 'Message', required: 'Required', ports: 'Ports it may be sent through', encodings: 'Encodings it may use', configurable: { label: 'Each LRU may set its own', choices: { address: 'Frame ID and priority', rate: 'Rate and jitter', layout: 'Layout' } } } },
         inputs: { label: 'Needs', one: 'Need', parts: { id: 'ID', name: 'Name', accepts: 'Accepts', required: 'Required', ports: 'Ports it may arrive at', minRateHz: ['Slowest rate it needs', 'Hz'], timeoutMs: ['Times out after', 'ms'], resolution: { label: 'Steps that are enough for it', one: 'Step', parts: { signalId: 'Signal', value: 'Step' } }, configurable: { label: 'ID set on each unit', choices: { address: 'Yes' } } } },
         hardware,

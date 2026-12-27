@@ -1,4 +1,4 @@
-import { Fragment, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BindingEffect, useNamesAfterEdit } from '../bindings/BindingEffect';
 import { editRecords } from '../../../core/editRecords';
 import { connectionsOf } from '../../../core/connections';
@@ -21,7 +21,7 @@ import { frameName } from '../../../core/frames';
 import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, interfaceRevision, messageLabel, messageOf, notAccepted } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { rateOn } from '../../../core/rateOn';
-import { Go } from '../../lib/router';
+import { Go, useCameFrom } from '../../lib/router';
 import type { Target } from '../../../core/places';
 import { arrivalAt, sourceText } from '../../../core/routeCause';
 import { busScreen, list, plural } from '../../../core/routing';
@@ -286,6 +286,10 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
   const [choosing, setChoosing] = useState<string>();
   const [picked, setPicked] = useState('');
   const button = useRef<HTMLButtonElement>(null);
+  // Back from a link under "Show differences", which is closed again, the keyboard is on the button of the need.
+  const row = `need:${input?.id}`;
+  const [from] = useCameFrom();
+  useEffect(() => { if (from === row) button.current?.focus({ preventScroll: true }); }, []);
   const name = deviceName(design, device);
   const own = interfaceRevision(design, deviceOf(design, device)?.interfaceRevision);
   const owner = own && design.interfaces.find((i) => i.revisions.some((r) => r.id === own.id));
@@ -391,7 +395,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
               <div className="stack" style={{ gap: 8 }}>
                 <div className="row"><span>{taken.length ? `No ${choosing ? 'other ' : ''}source is free for ${label}.` : `No ${choosing ? 'other ' : ''}LRU sends what ${label} accepts.`}</span><button type="button" className="btn" onClick={stop}>Close</button></div>
                 {taken.length > 0 && <ul className="as-list">{taken.map((x) => <li key={x}>{x}</li>)}</ul>}
-                {input && <Closest known={taken.length > 0} project={project} device={name} input={input} not={sources.find((x) => x.id === choosing)?.messageId} back={{ label: `${name} › Receives` }} />}
+                {input && <Closest known={taken.length > 0} project={project} device={name} input={input} not={sources.find((x) => x.id === choosing)?.messageId} back={{ label: `${name} › Receives`, row }} />}
               </div>
             ) : (
               <div className="row" onKeyDown={(e) => { if (e.key === 'Escape') stop(); }}>

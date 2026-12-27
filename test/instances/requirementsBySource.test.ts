@@ -58,7 +58,7 @@ describe('requirements of LRUs of one kind', () => {
     expect(signalRequirements(old(open(mapped)), cas).filter((r) => / stale when /.test(r.text)).map((r) => r.text)).toEqual([expect.stringMatching(/ from any one source stale when /)]);
     const p = open(mapped);
     const stale = formulaFor(projectRequirements(p).find((r) => / stale when /.test(r.text))!)!;
-    expect(templateOf(stale, p)).toContain('<signal> from <publisher> stale');
+    expect(templateOf(stale, p)).toContain('<signal> from <sender> stale');
     expect(templateOf(stale, sampleProject())).toBe(stale.template);
   });
   it('are the same when only one signal is worked out', () => {

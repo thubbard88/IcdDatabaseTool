@@ -18,7 +18,7 @@ import { fixture, prioritised } from './timingFixture';
 /** Settings that change how long a frame is, or how fast it is sent (#41). */
 
 const LOAD_RULE = 'Every bus is under its load limit';
-const LATENCY_RULE = 'Every signal with an end-to-end limit is proven to arrive in time';
+const LATENCY_RULE = 'Every signal with an end-to-end limit arrives in time, and not by estimate only';
 const PAYLOAD_RULE = 'Every frame and field fits its payload';
 const busOf = (p: Project, name: string) => p.buses.find((b) => b.name === name)!;
 const loadOf = (p: Project, name: string) => busLoad(p, busOf(p, name));

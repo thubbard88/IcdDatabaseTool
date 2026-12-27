@@ -195,7 +195,7 @@ describe('replacing', () => {
     expect(attention).toMatch(/adc_in.cas_kt in FCC-A \(float32\) was mapped for kt/);
     expect(attention).toMatch(/SRS-FCC-0457 in FCC-A was written against ICD-SIG-0611/);
     expect(attention).toMatch(/needs 5000 m\/s but the highest it can hold/);
-    expect(attention).toMatch(/slower than the 100 Hz it needs/);
+    expect(attention).toMatch(/slower than the required 100 Hz/);
     expect(attention).toMatch(/generated requirements get new numbers, with 100000 in place of 0611/);
   });
 

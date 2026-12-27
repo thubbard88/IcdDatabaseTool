@@ -213,7 +213,7 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
         <div>
           <div className="msg-label">Delay</div>
           <div className={late.length || slow.length || pr.untimed ? 'warn' : undefined}>
-            {pr.untimed ? `Not worked out: ${pr.untimed}${slow.length ? `. ${plural(slow.length, 'signal')} sent too slowly for the specified delay` : ''}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a specified delay' : slow.length ? `${plural(slow.length, 'signal')} sent too slowly for the specified delay` : late.length ? `${plural(late.length, 'signal')} late` : !limited.length ? 'Sent often enough for every specified delay' : limited.every((m) => m.status === 'bounded') ? 'All within end-to-end limits' : 'None late so far, not proven'}
+            {pr.untimed ? `Not worked out: ${pr.untimed}${slow.length ? `. ${plural(slow.length, 'signal')} sent too slowly for the specified delay` : ''}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a specified delay' : slow.length ? `${plural(slow.length, 'signal')} sent too slowly for the specified delay` : late.length ? `${plural(late.length, 'signal')} late` : !limited.length ? 'Sent often enough for every specified delay' : limited.every((m) => m.status === 'bounded') ? 'All within end-to-end limits' : limited.every((m) => m.status === 'bounded' || m.status === 'estimated') ? 'None late, some by estimate only' : 'None late so far, not all delays are complete'}
           </div>
         </div>
       </div>
@@ -222,7 +222,7 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
           {pr.margins.map((m) => (
             <li key={m.signalId} className={m.slow || outcomeTone(m) === 'error' || outcomeTone(m) === 'warn' ? 'warn' : undefined}>
               {m.name}: <span className="mono">{delayText(m)}</span>
-              {m.limitMs !== undefined && <> of {ms(m.limitMs)} end to end{m.late ? ' · late' : m.status === 'bounded' ? ' · ok' : ' · not proven'}</>}
+              {m.limitMs !== undefined && <> of {ms(m.limitMs)} end to end{m.late ? ' · late' : m.status === 'bounded' ? ' · ok' : m.status === 'estimated' ? ' · by estimate only' : ' · not complete'}</>}
               {m.specifiedMs !== undefined && ` · specified delay ${ms(m.specifiedMs)}${m.slow ? ', sent too slowly for it' : ''}`}
             </li>
           ))}

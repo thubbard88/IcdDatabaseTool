@@ -81,8 +81,8 @@ describe('a project without interfaces', () => {
       press('Say what it sends and needs');
       const form = screen.getByRole('form', { name: 'New description' });
       fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Air data' } });
-      press('Add output');
-      set('Message of output 1', now.view.design.definitions[0].revisions[0].id);
+      press('Add a message to send');
+      set('Message 1 that it sends', now.view.design.definitions[0].revisions[0].id);
       press('Make description');
     }, () => {
       const [made] = now.view.design.interfaces;
@@ -99,9 +99,9 @@ describe('an interface has an address', () => {
     const { d, to } = withNext(s);
     const id = d.interfaces[0].id;
     description(project(d), { interface: id, revision: s.interface });
-    expect(table('Outputs of 1.2')).toBeTruthy();
+    expect(table('Messages that 1.2 sends')).toBeTruthy();
     press('1.3');
-    expect(table('Outputs of 1.3')).toBeTruthy();
+    expect(table('Messages that 1.3 sends')).toBeTruthy();
     expect(currentRoute()).toMatchObject({ screen: 'descriptions', target: { interface: id, revision: to } });
   });
   it('that the page of an LRU links to', () => {
@@ -111,14 +111,14 @@ describe('an interface has an address', () => {
     fireEvent.click(screen.getByRole('link', { name: 'View description' }));
     expect(currentRoute()).toMatchObject({ screen: 'descriptions', target: { interface: d.interfaces[0].id, revision: s.interface } });
     expect(currentRoute().param).toBeUndefined();
-    expect(table('Outputs of 1.2')).toBeTruthy();
+    expect(table('Messages that 1.2 sends')).toBeTruthy();
     // Below the header it could be out of sight.
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'ADC-500 air data' }));
     // Another revision of it does not move the page.
     const next = screen.getByRole('button', { name: '1.3' });
     next.focus();
     fireEvent.click(next);
-    expect(table('Outputs of 1.3')).toBeTruthy();
+    expect(table('Messages that 1.3 sends')).toBeTruthy();
     expect(document.activeElement).toBe(next);
   });
   it('that says so when the interface is gone', () => {
@@ -133,7 +133,11 @@ describe('edits of shared records on LRUs', () => {
     description(project(s.d), { interface: s.d.interfaces[0].id });
     press('Release revision 1.2');
     const by = screen.getByLabelText('Released by') as HTMLInputElement;
-    if (!by.readOnly) set('Released by', 'A. Reviewer');
+    expect(by.readOnly).toBe(false);
+    press('Confirm release');
+    expect(screen.getByRole('alert').textContent).toBe('Give a name.');
+    expect(document.activeElement).toBe(by);
+    set('Released by', 'A. Reviewer');
     fireEvent.submit(by.closest('form')!);
     expect([now.view.design.definitions[0], now.view.design.interfaces[0]].map((x) => x.revisions[0].state)).toEqual(['released', 'released']);
     // Saved, and no edit.

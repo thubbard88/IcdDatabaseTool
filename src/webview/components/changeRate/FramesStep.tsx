@@ -15,7 +15,7 @@ export function FramesStep({ base, draft: d, edit, problems }: StepProps) {
   const setOnly = (id: string, on: boolean) => edit((x) => ({ ...x, only: [...(x.only ?? []).filter((y) => y !== id), ...(on ? [id] : [])] }));
   return (
     <div className="as-body">
-      <Panel title="Frames that carry it" note={need === undefined ? 'The signal states no rate that it needs' : `The signal ${d.requirement ? 'would need' : 'needs'} ${need} Hz`}>
+      <Panel title="Frames that carry it" note={need === undefined ? 'The signal states no required rate' : `${need} Hz ${d.requirement ? 'would be' : 'is'} required`}>
         {!places.length && <p style={{ fontSize: 13 }}>No frame carries it, so there is nothing to choose.</p>}
         {places.map((x) => {
           const { id, rateHz } = x.frame;
@@ -42,7 +42,7 @@ export function FramesStep({ base, draft: d, edit, problems }: StepProps) {
               )}
               {chosen && reach?.set && <p className="muted">{reach.lru} has a rate of its own, so only that is changed.</p>}
               {chosen && reach && !reach.set && !isOnly(d, id) && all.length > 1 && <p>This changes {reach.definition} for {list(all)}: {reachText(reach.uses)}. An LRU with a rate of its own keeps it.</p>}
-              {need !== undefined && then < need && <p className="warn">Too slow: it {chosen || withOther ? 'would be' : 'is'} sent at {then} Hz, and the signal {d.requirement ? 'would need' : 'needs'} {need} Hz.</p>}
+              {need !== undefined && then < need && <p className="warn">Too slow: it {chosen || withOther ? 'would be' : 'is'} sent at {then} Hz, and {need} Hz {d.requirement ? 'would be' : 'is'} required.</p>}
               {s && tooSlow(s.latencyMs, then) && <p className="warn">{slowText(s.latencyMs!, then)}</p>}
               <p>{x.others.length ? `Also in this frame: ${x.others.map((o) => `${o.name}${o.onChange ? ' (on change)' : o.rateHz === undefined ? '' : ` (${o.rateHz} Hz)`}`).join(', ')}.` : 'No other signal is in this frame.'}</p>
               <p className="muted">Received by {x.receivers.join(', ') || 'no LRU'}.</p>

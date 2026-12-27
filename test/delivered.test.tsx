@@ -169,7 +169,7 @@ describe('what is sent against what is needed', () => {
     expect(got.problems).toEqual({});
     expect(row(got.project, CAN, CAS, 'resolution').text).toBe('Does not meet the need: coarser than 0.0625 kt.');
     expect(row(got.project, CAN, CAS, 'rate').text).toBe('Does not meet the need: slower than 50 Hz.');
-    expect(got.warnings.join(' ')).toContain('[Baro Altitude] needs 50 Hz and would be sent at 20 Hz.');
+    expect(got.warnings.join(' ')).toContain('[Baro Altitude] would be sent at 20 Hz, slower than the required 50 Hz.');
     expect(summaryOf(deliveriesOf(got.project, 'ICD-MSG-0142', sig(got.project, CAS))).verdict).toBe('fails');
   });
 
