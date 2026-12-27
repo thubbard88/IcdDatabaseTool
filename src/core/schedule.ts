@@ -16,7 +16,7 @@ export interface ScheduleRow {
   signals: string[];
   /** The data does not say which signals it carries. */
   ambiguous: boolean;
-  senders: string[];
+  senders: readonly string[];
   receivers: string[];
   rateHz?: number;
   /** Share of the bus, by all who send it. Undefined when that is not known; `gap` then says why. */
@@ -32,7 +32,7 @@ export interface SenderProblem { level: 'error' | 'warn'; text: string; todo: st
 export interface Schedule {
   rule: ScheduleRule;
   rows: ScheduleRow[];
-  senders: string[];
+  senders: readonly string[];
   receivers: string[];
   problems: SenderProblem[];
   /** Frames sent each second, by all who send them. */
@@ -50,7 +50,7 @@ const here = (p: Project, bus: Bus) => realizationsOn(p, bus.name).filter((r) =>
  * Who sends this here. Two transmitters on one bus rule each other out, so that nobody counts as able to send: then it is
  * each of them that publishes the message.
  */
-const sendersHere = (p: Project, bus: Bus, r: Realization): string[] => {
+const sendersHere = (p: Project, bus: Bus, r: Realization): readonly string[] => {
   const can = sendersOf(p, r);
   const ports = transmittersOn(p, bus);
   return can.length || ports.length < 2 ? can : publishersOf(p, messageById(p, r.messageId)!).filter((d) => ports.some((x) => x.device === d));

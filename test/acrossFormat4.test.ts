@@ -9,8 +9,10 @@ import { baselineDesign, exportProblem } from '../src/core/baselines';
 import { commitChanges, designAt, pendingChanges } from '../src/core/changes';
 import { checksum } from '../src/core/sha256';
 import { heads, historyProblems, identityOf, mergeProjects, newIdentity, nextRevision } from '../src/core/commits';
-import { addToMessage, addable, takeOut } from '../src/core/editMessage';
-import { changeId, diff } from '../src/core/diff';
+import { stopTransmitting } from '../src/core/designEdits';
+import { addToMessage, addable, deleteMessage, takeOut } from '../src/core/editMessage';
+import { changeId, conflictId, diff } from '../src/core/diff';
+import { editRecords } from '../src/core/editRecords';
 import { releaseFiles } from '../src/core/releaseFiles';
 import { setRole } from '../src/core/roleEdit';
 import type { Design, Project, Revision } from '../src/core/model/types';
@@ -82,6 +84,28 @@ describe('a project from before format 4', () => {
         expect(newest.roles).toEqual(a.roles);
         expect(made(q)).toEqual(made(base));
       }
+    }
+  });
+});
+
+describe('two people, and one removes what the other edits, in a folder of format 1', () => {
+  it('asks once, brings back all of it or none, and keeps the old commits and releases', () => {
+    const base = old();
+    const id = base.messages.find((m) => base.realizations.some((r) => r.messageId === m.id))!.id;
+    const gone = all((() => { const off = stopTransmitting(base, (r) => r.messageId === id); return deleteMessage({ ...off, roles: { ...off.roles, [id]: {} } }, id); })(), 'Ann');
+    const edited = all(editRecords(base, (d) => {
+      const used = d.messages.find((m) => m.id === id)!.definition;
+      return { design: { ...d, definitions: d.definitions.map((x) => ({ ...x, revisions: x.revisions.map((r) => (r.id === used ? { ...r, description: 'Edited meanwhile' } : r)) })) }, problems: [], notes: [] };
+    }).project, 'Ben');
+    const { conflicts } = mergeProjects(base, edited, gone);
+    expect(conflicts).toHaveLength(1);
+    for (const side of ['local', 'disk'] as const) {
+      const { merged } = mergeProjects(base, edited, gone, { [conflictId(conflicts[0])]: side });
+      const p = reopen(merged);
+      expect(p.messages.find((m) => m.id === id)?.description).toBe(side === 'local' ? 'Edited meanwhile' : undefined);
+      expect(p.realizations.filter((r) => r.messageId === id).map((r) => r.id)).toEqual(side === 'local' ? base.realizations.filter((r) => r.messageId === id).map((r) => r.id) : []);
+      expect(made(p)).toEqual(made(base));
+      expect(historyProblems(p)).toEqual(historyProblems(base));
     }
   });
 });

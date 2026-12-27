@@ -1,12 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { named, stored } from '../../src/core/stored/names';
-import { asRead, designOfStored, kept, opened } from '../../src/core/stored/records';
+import { asRead, designOfStored, kept, opened, withDesign } from '../../src/core/stored/records';
 import { commitChanges, designAt, pendingChanges, withWords } from '../../src/core/changes';
 import { runChecks } from '../../src/core/checks';
 import { historyProblems, identityOf, mergeProjects } from '../../src/core/commits';
 import { changeId, conflictId } from '../../src/core/diff';
 import { separate } from '../../src/core/instances/consolidate';
+import { dropInterface } from '../../src/core/instances/fromExisting';
 import { removeDevice, setValue } from '../../src/core/instances/installations';
 import { editDefinition, release, removeRevision, reviseFrom } from '../../src/core/instances/revisions';
 import { shownFindings } from '../../src/core/instances/shown';
@@ -143,10 +144,25 @@ describe('what does not fit once it is put together', () => {
     expect(conflicts).toHaveLength(1);
     const [said] = withWords(base, conflicts[0], [mine, disk]).said;
     expect([said.path.join(' '), said.local, said.disk]).toEqual([expect.stringMatching(/ADC-L\.AirData_Status on CAN-A .*Frame ID, set here/), '0x3FF', undefined]);
-    // Kept for a frame that the definition no longer has, the value goes with it, and that is said.
-    const { merged, notes } = both(base, mine, disk, 'local');
-    expect(design(merged).realizations[0].frames).toHaveLength(1);
-    expect(notes.join()).toMatch(/ADC-L\.AirData_Status on CAN-A.* is gone, with its own address/);
+    // Kept, the frame that the value is for comes back with it, in the definition and for every LRU that sends it.
+    const kept = both(base, mine, disk, 'local');
+    expect(design(kept.merged).realizations.map((r) => r.frames.length)).toEqual(design(base).realizations.map((r) => r.frames.length));
+    expect(design(kept.merged).realizations[0].frames[1].address).toBe('0x3FF');
+    expect(design(kept.merged).definitions).toEqual(design(base).definitions);
+    const without = both(base, mine, disk, 'disk');
+    expect(design(without.merged).realizations.map((r) => r.frames.length)).toEqual(design(disk).realizations.map((r) => r.frames.length));
+  });
+
+  it.each([['here', false], ['there', true]])('one took the description off an LRU (%s), and the other published by it: the message stays, without the output', (_where, turned) => {
+    const { p, adcs, definition } = start();
+    const output = design(p).interfaces[0].revisions[0].outputs[0].id;
+    const off = made(p, (d) => dropInterface(d, adcs[0]));
+    const more = withDesign(p, { ...design(p), messages: [...design(p).messages, { id: 'ICD-MSG-900001', definition, publisher: adcs[0], output }] });
+    const r = turned ? both(p, more, off) : both(p, off, more);
+    expect(r.conflicts).toEqual([]);
+    const m = design(r.merged).messages.find((x) => x.id === 'ICD-MSG-900001')!;
+    expect(m).toEqual({ id: 'ICD-MSG-900001', definition, publisher: adcs[0] });
+    expect(r.notes.join(' ')).toMatch(/stays, but not as an output of a description, because ADC-L has none any more/);
   });
 
   it('is said when an LRU went on to its own definition and misses an edit of the shared one', () => {

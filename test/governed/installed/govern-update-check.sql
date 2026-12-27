@@ -1,0 +1,52 @@
+set client_encoding = 'UTF8';
+-- Brings the protection of governed projects in this database to form 2.
+-- It makes room for two things that form 1 refuses: flight software variables of discretes, and lists of names of software endpoints.
+-- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
+-- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.
+-- It changes no record, right, rule or approval. Each governed project gets an event that says that the protection was set up again.
+-- It waits for saves that are under way, and while it runs, which takes a moment, reading and saving wait for it.
+-- Afterwards versions of ICD Workbench that know only the form before no longer open the governed projects of this database.
+-- THIS ONE ONLY TRIES IT: at the end it takes everything back.
+
+begin isolation level read committed;
+set local search_path = pg_catalog, pg_temp;
+set local row_security = off;
+
+do $icd_look$
+declare
+  bad text;
+begin
+  if to_regnamespace('icd_governed') is null then raise exception 'This database has no protection, so there is nothing to bring up to date. Nothing was changed.'; end if;
+  select string_agg(r.rolname, ', ' order by r.rolname) into bad from pg_catalog.pg_roles r
+    where not r.rolsuper and r.rolname not in ('icd_owner', current_user) and to_regrole('icd_owner') is not null and pg_has_role(r.oid, to_regrole('icd_owner')::oid, 'member');
+  if bad is not null then raise exception 'These accounts belong to icd_owner, and so could have changed all that the protection rests on: %. If that is another administrator, run this with that account. If not, the role was made or given by somebody who must not, and nothing that belongs to it can be trusted. Nothing was changed.', bad; end if;
+  select format('%s belongs to %s', x.name, pg_get_userbyid(x.owner)) into bad from (
+      select 'the schema ' || nspname as name, nspowner as owner from pg_catalog.pg_namespace where nspname in ('icd_workbench', 'icd_governed')
+      union all select c.oid::regclass::text, c.relowner from pg_catalog.pg_class c where c.relnamespace in (to_regnamespace('icd_workbench'), to_regnamespace('icd_governed'))
+      union all select f.oid::regprocedure::text, f.proowner from pg_catalog.pg_proc f where f.pronamespace in (to_regnamespace('icd_workbench'), to_regnamespace('icd_governed'))) x
+    where pg_get_userbyid(x.owner) <> 'icd_owner' order by x.name not like 'the schema %', x.name limit 1;
+  if bad is not null then raise exception 'There is a schema icd_governed, but % instead of icd_owner. So this is not the protection as ICD Workbench makes it. Nothing in it was run. Find out who made it. Nothing was changed.', bad; end if;
+end $icd_look$;
+-- Nobody saves half under one form and half under the other, and of two runs of this script the second finds the work done.
+lock table icd_workbench.meta, icd_workbench.projects, icd_workbench.project_parts, icd_workbench.signals, icd_workbench.subsystems, icd_workbench.messages, icd_workbench.devices, icd_workbench.device_types, icd_workbench.buses, icd_workbench.bus_types, icd_workbench.realizations, icd_workbench.message_roles, icd_workbench.definition_revisions, icd_workbench.interface_revisions, icd_workbench.subscriptions, icd_workbench.software_mappings, icd_workbench.discrete_links, icd_workbench.connectors, icd_workbench.connector_types, icd_workbench.sampling_methods, icd_workbench.dispositions, icd_workbench.approval_records, icd_workbench.history, icd_workbench.baselines, icd_workbench.last_changed, icd_workbench.integration_records, icd_workbench.message_signals, icd_workbench.routing, icd_workbench.ports, icd_workbench.frames, icd_workbench.frame_fields, icd_workbench.published_messages in access exclusive mode;
+lock table icd_governed.meta, icd_governed.projects, icd_governed.rights, icd_governed.events, icd_governed.refused, icd_governed.contributors in access exclusive mode;
+do $icd_look$
+begin
+  if coalesce((select format from icd_governed.meta), 0) < 1 then raise exception 'The protection in this database has a form that ICD Workbench never made. Look at what was changed. Nothing was changed.'; end if;
+  if (select format from icd_governed.meta) = 2 then raise exception 'The protection in this database is up to date already. Nothing was changed.'; end if;
+  if (select format from icd_governed.meta) > 2 then raise exception 'The protection in this database is of a newer form than this script knows. Nothing was changed.'; end if;
+  if (select shape from icd_governed.meta) is distinct from icd_governed.shape() then raise exception 'The protection in this database is not as it was set up. Look at what was changed, and then run: select icd_governed.protect(); Nothing was changed.'; end if;
+end $icd_look$;
+
+do $icd_put$
+begin
+  if (select format from icd_governed.meta) = 1 then execute $icd_protection$
+<<< form-2.sql >>>
+$icd_protection$;
+  end if;
+end $icd_put$;
+
+select format as protection, (select count(*) from icd_governed.projects) as governed_projects from icd_governed.meta;
+
+-- Only tried.
+rollback;

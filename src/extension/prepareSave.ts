@@ -1,6 +1,6 @@
 import { namesOf, shownValue, stored as inStoredForm } from '../core/stored/names';
 import { designOfStored, kept, keptDesign } from '../core/stored/records';
-import { newlyDangling, nowhere } from '../core/instances/references';
+import { asksAbout, newlyDangling, nowhere } from '../core/instances/references';
 import { markChanges, unnamedProblem, withMarks } from '../core/people';
 import { releaseRefusal } from '../core/releaseRule';
 import type { Project } from '../core/model/types';
@@ -27,5 +27,5 @@ export function lostReferences(before: Project | undefined, after: Project): str
   const names = namesOf(next, next);
   const known = before ? [keptDesign(before), keptDesign(before.committed)] : [keptDesign(next.committed)];
   const [design, committed] = [designOfStored(kept(next)), keptDesign(next.committed)];
-  return [...new Set([...newlyDangling(design, ...known), ...newlyDangling(committed, ...known)].filter((x) => !x.typed && x.kind !== 'mappings.subscriptionId').map((x) => nowhere(x, (id) => String(shownValue(names, id)))))];
+  return [...new Set([...newlyDangling(design, ...known), ...newlyDangling(committed, ...known)].filter(asksAbout).map((x) => nowhere(x, (id) => String(shownValue(names, id)))))];
 }

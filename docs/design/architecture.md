@@ -26,6 +26,8 @@ Issue #387. The rules for the model, the checks and the generated code are used 
 
 **A place is data.** A finding, an edit or a search result says where to go with a `Place` from `core/places.ts`: the part of the workbench, the record, and what to show of it. `webview/lib/router.tsx` makes an address of it, and `webview/lib/screens.ts` knows the menu. The words of a place are in stored findings, so they stay as they are.
 
+**The checks are a list of rules** in `core/checks/`, by subject. [checks.md](checks.md) says how they are made.
+
 ## The order of the moves
 
 1. The types, the empty project and the types of a governed project, to `core/model/`.

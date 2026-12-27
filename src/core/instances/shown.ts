@@ -1,6 +1,6 @@
 import { recordProblems } from '../stored/validate';
 import type { Project } from '../model/types';
-import type { Finding, FindingTarget } from '../checks';
+import type { Finding, FindingTarget } from '../checks/types';
 import { messageById } from '../lookup';
 import { messageText } from '../sources';
 import { instanceFindings, type InstanceFinding } from './findings';

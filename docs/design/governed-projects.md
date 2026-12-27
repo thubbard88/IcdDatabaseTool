@@ -1,9 +1,10 @@
 # Governed projects: who may approve and release, and records that stay
 
-The security design for issues #181 (reviewers whose identity is checked, separate rights to edit and to approve) and #182 (releases and audit history protected against changes). **No screen shows any of it yet.** Steps 3 and 4 are built, and of step 5 all but the screens: the rules on the server are the script in [postgresProtection.ts](../../src/storage/postgresProtection.ts), the connector uses its functions, and [test/governed](../../test/governed/governed.test.ts) tries both on a real server. The command `icd-workbench govern` writes the script that makes a project governed. The last section says what the screens need.
+The security design for issues #181 (reviewers whose identity is checked, separate rights to edit and to approve) and #182 (releases and audit history protected against changes). **No screen shows any of it yet.** Steps 3 and 4 are built, and of step 5 all but the screens: the rules on the server are the script that [postgresProtection.ts](../../src/storage/postgresProtection.ts) puts together from `src/storage/protection/`, the connector uses its functions, and [test/governed](../../test/governed/governed.test.ts) tries both on a real server. The command `icd-workbench govern` writes the script that makes a project governed. The last section says what the screens need.
 
 **In short.** A project in a PostgreSQL database can be made *governed*. Everyone then has rights in that project by the account they sign in with, and the server checks them. Editors go on writing the working copy as now. Commits, approvals, releases, accepted warnings, rules and rights can only be changed through functions on the server, which check who is calling, write down what happened, and never change what was written before. A project in a folder cannot have this: there, protected branches in Git do part of it.
 
+- [governed-security.md](governed-security.md) has every object in the database, each rule with its module and its test, and what an upgrade refuses.
 - Section 8 holds the decisions of the owner, of 2026-12-24.
 - Section 6 maps every acceptance line of both issues to a test.
 - Section 7 has the steps.
@@ -245,7 +246,7 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 
 ## 5. What was tried
 
-`test/governed`, on PostgreSQL 16.16, 17.7 and 18.7 over the real driver, each person with an account and password of their own. CI has the same three. Without a real server it is skipped.
+`test/governed`, on PostgreSQL 16.16, 17.7 and 18.7 over the real driver, each person with an account and password of their own. CI has the same three. Without a real server most of it is skipped.
 
 | File | |
 |---|---|
@@ -254,6 +255,8 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 | `attacks.test.ts`, `shapes.test.ts` | What a review found, and what the server takes |
 | `recheck.test.ts`, `kept.test.ts` | What the second and the third review found about records that stay |
 | `prepared.test.ts` | What somebody can leave in the database for the administrator |
+| `boundaries.test.ts` | Each rule in each form of the protection, and an upgrade that is refused or cut off. Also on the embedded engine |
+| `installed.test.ts`, `security.test.ts` | What is installed, to the letter, and the list of objects in [governed-security.md](governed-security.md) |
 | `managed.test.ts` | Set up by an administrator who is not a superuser, but may create accounts and owns the database |
 
 Shown, with the functions and with SQL of the person's own:
@@ -280,7 +283,7 @@ All tables and catalogs are named in full in the functions. Functions, operators
 
 Time for 720 signals, server on the same computer and busy with other tests: a save of one change 0.1 s and a save with a commit 1.1 s, against 0.05 s and 0.2 s in an ordinary project. Approve 0.07 s, release 0.3 s, verify 0.2 s.
 
-**Not tried:** `pg_dump` and restore of a governed project (step 6). A managed service: only an administrator with fewer rights on a server of our own. The embedded engine of the other tests, which has no sign-in. Nobody outside has reviewed the rules. That should happen before the word "protected" appears in the product.
+**Not tried:** `pg_dump` and restore of a governed project (step 6). A managed service: only an administrator with fewer rights on a server of our own. The sign-in on the embedded engine, which has none. Nobody outside has reviewed the rules. That should happen before the word "protected" appears in the product.
 
 ## 6. Acceptance lines
 
@@ -322,10 +325,10 @@ Each can be merged by itself. Until step 5 nobody sees a governed project.
 | 1 | **Folders and Git.** The guide of section 3, and a command that checks that commits and releases were only added since another state. Names on screen are called recorded names | Nothing |
 | 2 | **Read-only.** The connector says what the account may do. The screens go by it. Useful at once with the readers of today | Format 4 on `main` |
 | 3 | **Built, and used from step 4 on** (`src/core/stored/acts.ts`). **Records apart from the working copy.** The connector tells a new commit, approval, release or decision from an edit. The state of a release is worked out. Ordinary projects are stored as now | 2 |
-| 4 | **Built, and used from step 5 on** (`src/storage/postgresProtection.ts`, `src/storage/postgresGoverned.ts`). **The protection in the database**, from the prototype, as a script an administrator can read before running it. Its own version number. Tests on PostgreSQL 16, 17 and 18. The connector uses the functions | 3, decisions 1 to 4 |
+| 4 | **Built, and used from step 5 on** (`src/storage/postgresProtection.ts`, `src/storage/protection/`, `src/storage/postgresGoverned.ts`). **The protection in the database**, from the prototype, as a script an administrator can read before running it. Its own version number. Tests on PostgreSQL 16, 17 and 18. The connector uses the functions | 3, decisions 1 to 4 |
 | 5 | **Built but for the screens** (`src/storage/postgresMoveOver.ts`, `src/core/model/governed.ts`, `src/core/governed.ts`). **Moving a project over**, rights, rules and events on screen, earlier approvals marked. A reason asked for when an approval or a decision is taken back. The screens follow the last section | 4 |
 | 6 | **Audit export and check** in the workbench and the command line tool. The last sum in the release manifest. Backup and restore with their tests. Guide | 5 |
-| 7 | **A review by someone else**, with the rights of an editor and the aim to approve. Then the texts of the product | 6, decision 5 |
+| 7 | **A review by someone else**, with the rights of an editor and the aim to approve ([guide](governed-review.md)). Then the texts of the product | 6, decision 5 |
 
 Beside this: a released revision of a shared message definition can be changed in the working copy with SQL. Commits and releases hold their own copy of it, and the workbench reports the changed checksum. Closing it on the server fits after step 4.
 

@@ -4,12 +4,13 @@ import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, 
 import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from './stored/records';
 import { referenceProblems } from './stored/validate';
 import type { Design, Project, Revision, SymbolList } from './model/types';
-import { asIs, told } from './changeWords';
+import { asIs, inWords, told } from './changeWords';
 import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
 import { applyChanges, changeId, diff, keyOf, partsOfVariable, valueAt, type Change, type Conflict } from './diff';
 import { pathName } from './pathWords';
 import { boundsProblems } from './encoding';
 import { newlyDangling, nowhere, referencesOf } from './instances/references';
+import { answersOf } from './instances/removedTogether';
 import type { InstanceDesign } from './instances/types';
 import { standingsIn, type Standing } from './people';
 import { overlaps } from './layout';
@@ -247,8 +248,15 @@ export function shownConflict(p: Project, c: Conflict): Conflict {
 }
 
 /** A clash with what is shown of it. One choice can be about several values, as of a revision that one side released. */
-export type ShownConflict = Conflict & { said: Conflict[] };
+export type ShownConflict = Conflict & { said: Conflict[]; /** What each answer does, where one of the two removed it. */ answers?: Record<'why' | 'local' | 'disk', string> };
 export function withWords(base: Project, c: Conflict, others: Project[]): ShownConflict {
+  const shown = wordsOf(base, c, others);
+  if (!c.whole) return shown;
+  const say = inWords([base, ...others].map((p) => designOfStored(keptToShow(p))));
+  const { why, local, disk } = answersOf(c);
+  return { ...shown, answers: { why: say(why), local: say(local), disk: say(disk) } };
+}
+function wordsOf(base: Project, c: Conflict, others: Project[]): ShownConflict {
   const { path } = c;
   const early = path[0] === 'committed' && path.length > 2;
   const [kind, record] = early ? path.slice(1) : path;
@@ -284,7 +292,8 @@ export function withWords(base: Project, c: Conflict, others: Project[]): ShownC
   };
   const [local, disk] = [rows('local'), rows('disk')];
   // Where one side took it out, what the other changed in it says more than the record as a whole.
-  const [gone, kept] = !c.also && c.local === undefined ? [local, disk] : !c.also && c.disk === undefined ? [disk, local] : [undefined, undefined];
+  const alone = !c.also || c.whole;
+  const [gone, kept] = alone && c.local === undefined ? [local, disk] : alone && c.disk === undefined ? [disk, local] : [undefined, undefined];
   const keys = [...new Set(kept?.size ? kept.keys() : [...local.keys(), ...disk.keys()])];
   if (keys.length < 2 && !gone && whole.path[0] !== kind) return plain;
   // A variable that comes or goes with its source is told by its name.
