@@ -3,6 +3,7 @@ import { frameCodeName } from '../codegen';
 import { same } from '../diff';
 import { NEW, bringBack, numberOf, setAside, sharedFrameIds, subscriptionId } from './form';
 import { moveFrames } from './settle';
+import { EditRefused } from './refused';
 import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, MessageDefinition, NewId, PublishedMessage, Records, Subscription, Transmission, UnplacedRole } from './types';
 import { frameOver } from './values';
 
@@ -148,8 +149,6 @@ export function convertedFrom(d: Records, from: { messages: Message[]; realizati
 // ---------------------------------------------------------------------------
 // Writing
 
-/** An edit that cannot be made, with the reason in words for the user. */
-export class EditRefused extends Error {}
 const refuse = (why: string): never => { throw new EditRefused(why); };
 
 const replaced = <T,>(xs: T[], at: number, x: T): T[] => xs.map((y, i) => (i === at ? x : y));

@@ -1,5 +1,6 @@
 import type { Frame } from '../model/types';
 import { edit } from './edit';
+import { removeHardware } from './hardware';
 import { definitionsWithout } from './present';
 import { codeFor, publish, settle } from './settle';
 import type { Edited, InstanceDesign, InstalledDevice, NewId, Note, Setting } from './types';
@@ -220,5 +221,5 @@ export const removeDevice = (d: InstanceDesign, id: string): Edited => edit(d, (
   const unplaced = next.unplaced?.filter((u) => u.device !== id && !gone.has(u.messageId));
   if (unplaced?.length) next.unplaced = unplaced; else delete next.unplaced;
   next.mappings = next.mappings.filter((m) => m.device !== id);
-  next.connectors = next.connectors.filter((c) => c.dev !== id);
+  removeHardware(next, id);
 });

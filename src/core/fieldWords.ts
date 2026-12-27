@@ -249,6 +249,9 @@ export function wordsAlong(table: Table | undefined, path: readonly string[], na
   return { labels: labels.filter(Boolean), word };
 }
 
+/** The labels along a path as one: "Errors › Offset". */
+export const labelsOf = (table: Table, path: readonly string[]): string => wordsAlong(table, path).labels.join(' › ');
+
 /** The same for a whole path, "signals", "ICD-SIG-0611", "rateHz". */
 export function labelled([collection, , ...rest]: readonly string[]): { label: string; word?: Word } {
   if (collection === 'roles' && rest.length === 1) return { label: rest[0], word: ROLES };

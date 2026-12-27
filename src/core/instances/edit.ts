@@ -1,5 +1,7 @@
 import { canonical, checksum } from '../sha256';
+import { refTo } from '../stored/names';
 import { repeatedRecordIds } from './form';
+import { lostBetween } from './hardware';
 import type { DefinitionRevision, Edited, InstanceDesign, InterfaceRevision, Note } from './types';
 
 export type AnyRevision = DefinitionRevision | InterfaceRevision;
@@ -56,6 +58,7 @@ export function edit(d: InstanceDesign, work: (next: InstanceDesign, notes: Note
     }
     const before = new Set(repeatedRecordIds(d));
     problems.push(...repeatedRecordIds(next).filter((id) => !before.has(id)).map((id) => `${id} would be given to two records.`));
+    problems.push(...lostBetween(d, next, (ref) => next.devices.find((x) => refTo(x.id) === ref)?.name ?? ref));
   }
   return problems.length ? { design: d, problems, notes: [] } : { design: next, problems, notes };
 }

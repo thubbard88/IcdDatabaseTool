@@ -6,6 +6,7 @@ import { contactIds, EMPTY_PIN } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
 import { same } from './diff';
 import { compareLimits, quantityOf, readLimit, RECEIVER, SOURCE } from './discreteLevels';
+import { saysContact } from './instances/hardware';
 import { addConnectors, editConnectors, editDiscreteLinks, putDiscreteLink, removeDiscreteLinks } from './designEdits';
 import { directionOf, endpointsOf, typeOf, wiringFaults } from './ports';
 import { carriesLevels } from './protocols';
@@ -160,8 +161,9 @@ export function formOf(p: Project, id: string): DiscreteForm | undefined {
 }
 
 const freeing = (p: Project, taken: (c: Connector, id: string) => boolean): Project => editConnectors(p, (c) => {
-  const left = Object.entries(c.pins).filter(([id]) => !taken(c, id));
-  return left.length === Object.keys(c.pins).length ? c : { ...c, pins: Object.fromEntries(left) };
+  // What the description says of a contact stays: only what is wired to it goes.
+  const left = Object.entries(c.pins).flatMap(([id, x]): [string, PinDef][] => (!taken(c, id) ? [[id, x]] : saysContact(p, c, id) ? [[id, [x[0], x[1], x[2], '', '']]] : []));
+  return left.length === Object.keys(c.pins).length && left.every(([id, x]) => x === c.pins[id]) ? c : { ...c, pins: Object.fromEntries(left) };
 });
 
 /** The project with one discrete taken off its link and its pins free. The link stays, even with nothing on it. */
@@ -256,7 +258,8 @@ function addPin(p: Project, f: DiscreteForm, side: Side, bus: string, before: Pr
     let name = base;
     for (let n = 2; names.has(name); n++) name = `${base}_${n}`;
     const pin: PinDef = [name, bus, old?.[2] || (side === 'from' ? 'Out' : 'In'), old?.[3] ?? EMPTY_PIN[3], old && sameEnd(f.own![far], other) ? old[4] : goes];
-    return { ...c, pins: { ...c.pins, [e.pin]: pin } };
+    const own = c.pins[e.pin];
+    return { ...c, pins: { ...c.pins, [e.pin]: saysContact(p, c, e.pin) ? [own[0], own[1], own[2], pin[3], pin[4]] : pin } };
   });
 }
 
@@ -425,12 +428,14 @@ export function saveDiscrete(before: Project, f: DiscreteForm): Project {
     // Text that says the same is left as someone wrote it.
     pins: texts && texts.from === pins[0] && texts.to === pins[1] ? was.discrete.pins : pins.some(Boolean) ? pins.map((x) => x || UNASSIGNED).join(' to ') : '',
     trueLabel: f.trueLabel.trim(), falseLabel: f.falseLabel.trim(),
+    // Which wire of a description it is goes with the link it is on.
+    ...(was?.link.bus === bus && was.discrete.fromWire !== undefined ? { fromWire: was.discrete.fromWire } : {}), ...(was?.link.bus === bus && was.discrete.toWire !== undefined ? { toWire: was.discrete.toWire } : {}),
   };
   const rows = (end: 'source' | 'receiver') => limits(p, f, end).map((x): [string, string] => [x.label, x.kept ? x.value : x.value.trim()])
     // A link keeps the rows it has; one it lacks is added only with a value.
     .filter(([label, value]) => !old || value !== '' || old[end].some(([l]) => l === label));
   const place = was && was.link.bus === bus ? was.link.discretes.indexOf(was.discrete) : old?.discretes.length ?? 0;
-  const link: DiscreteLink = { bus, from: from.id, to: to.id, discretes: [...(old?.discretes ?? [])], source: rows('source'), receiver: rows('receiver') };
+  const link: DiscreteLink = { bus, from: from.id, to: to.id, discretes: [...(old?.discretes ?? [])], source: rows('source'), receiver: rows('receiver'), ...(old?.sourceUse ? { sourceUse: old.sourceUse } : {}), ...(old?.receiverUse ? { receiverUse: old.receiverUse } : {}) };
   link.discretes.splice(place, 0, discrete);
   q = putDiscreteLink(q, old, link);
   const left = emptied(p, f);

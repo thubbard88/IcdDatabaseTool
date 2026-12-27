@@ -3,7 +3,7 @@ import type { AnalogChannel, AnalogEnd, Bus, CodeField, Connector, Discrete, Dis
 import { makeTag, SIGNAL_COLORS, snake } from '../autoAssign';
 import { contactIds, EMPTY_PIN } from '../connectorFace';
 import { connectorLibrary, findType } from '../connectorTypes';
-import { editEncoding, editTransmission, setConnectors, setDiscreteLinks, transmit } from '../designEdits';
+import { editEncoding, editTransmission, setConnectors, setDiscreteLinks, sharedRefusal, transmit } from '../designEdits';
 import { same } from '../diff';
 import { codeEntries, frameAddress, realizationTitle } from '../frames';
 import { overlaps, position } from '../layout';
@@ -404,6 +404,8 @@ export function connectors(pl: Planner) {
     const key = `${d.is}|${ref}`;
     const was = all.get(key);
     const f = pl.fill(r, was, was ?? ({ dev: d.is, ref, type: '', pins: {} } as unknown as Connector), (c) => c.key !== 'ref');
+    const barred = sharedRefusal(pl.q, 'connectors', was, f.next);
+    if (barred) { pl.out(r, `${d.is} ${ref}`, barred); seen.add(key); continue; }
     if (!pl.close(r, was, f, `${d.is} ${ref}`)) continue;
     all.set(key, f.next);
     seen.add(key);
@@ -419,8 +421,10 @@ export function connectors(pl: Planner) {
     if (!Object.hasOwn(c.pins, contact) && !(type && contactIds(type).includes(contact))) { pl.out(r, shown, `${type?.label ?? c.type} has no contact ${contact}.`); continue; }
     const was = Object.hasOwn(c.pins, contact) ? c.pins[contact] : undefined;
     const f = pl.fill(r, was && { ...was }, { ...(was ?? EMPTY_PIN) });
-    if (!pl.close(r, was, f, `${d.is} ${c.ref} contact ${contact}`)) continue;
     const pin = [0, 1, 2, 3, 4].map((i) => (f.next as unknown as Record<string, string>)[i] ?? '') as PinDef;
+    const barred = sharedRefusal(pl.q, 'connectors', c, { ...c, pins: { ...c.pins, [contact]: pin } });
+    if (barred) { pl.out(r, `${d.is} ${c.ref} contact ${contact}`, barred); continue; }
+    if (!pl.close(r, was, f, `${d.is} ${c.ref} contact ${contact}`)) continue;
     if (pin.some(Boolean)) all.set(key, { ...c, pins: { ...c.pins, [contact]: pin } });
   }
   pl.q = setConnectors(pl.q, [...all.values()]);
@@ -453,8 +457,11 @@ export function discretes(pl: Planner) {
     if (name !== undefined) r.cells = new Map(r.cells).set('name', { value: bracketed(name), text: name });
     const f = pl.fill(r, was, was ?? ({ id, name: '', type: '', pins: '', trueLabel: '', falseLabel: '' } as unknown as Discrete));
     for (const k of ['type', 'pins', 'trueLabel', 'falseLabel'] as const) f.next[k] ??= '';
+    const next = { ...link, discretes: was ? link.discretes.map((d) => (d === was ? f.next : d)) : [...link.discretes, f.next] };
+    const barred = f.missing.length ? undefined : sharedRefusal(pl.q, 'discreteLinks', link, next);
+    if (barred) { pl.out(r, f.next.name, barred, id); seen.add(id); continue; }
     if (!pl.close(r, was, f, f.next.name, id)) continue;
-    links.set(bus, { ...link, discretes: was ? link.discretes.map((d) => (d === was ? f.next : d)) : [...link.discretes, f.next] });
+    links.set(bus, next);
     seen.add(id);
   }
   for (const r of pl.recs('discreteSettings', (x) => keyed(pl.text(x, 'bus'), pl.text(x, 'end'), pl.text(x, 'setting')))) {
@@ -465,9 +472,12 @@ export function discretes(pl: Planner) {
     if (!link || !end || !setting) { pl.out(r, shown, !link ? `${b.is} has no discretes.` : `${end ? 'Setting' : 'End'} is missing.`); continue; }
     const was = link[end].find(([l]) => l.toLowerCase() === setting.toLowerCase());
     const f = pl.fill(r, was && { value: was[1] }, { value: was?.[1] ?? '' });
-    if (!pl.close(r, was, f, shown)) continue;
     const pair: [string, string] = [was?.[0] ?? setting, f.next.value ?? ''];
-    links.set(b.is, { ...link, [end]: was ? link[end].map((x) => (x === was ? pair : x)) : [...link[end], pair] });
+    const next = { ...link, [end]: was ? link[end].map((x) => (x === was ? pair : x)) : [...link[end], pair] };
+    const barred = sharedRefusal(pl.q, 'discreteLinks', link, next);
+    if (barred) { pl.out(r, shown, barred); continue; }
+    if (!pl.close(r, was, f, shown)) continue;
+    links.set(b.is, next);
   }
   pl.q = setDiscreteLinks(pl.q, [...links.values()]);
   pl.stays('discretes', pl.base.discreteLinks.flatMap((l) => l.discretes).filter((d) => !seen.has(d.id)).map((d) => d.name));
@@ -505,6 +515,8 @@ export function analog(pl: Planner) {
     const f = pl.fill(r, twin?.c, twin?.c ?? ({ id, signalId: sid, receivers: [] } as unknown as AnalogChannel));
     const name = `${signalById(pl.q, sid)?.name ?? sid} on ${real.bus}`;
     if (gap(r, name, f.missing, id)) continue;
+    const barred = twin && sharedRefusal(pl.q, 'realizations', twin.c, f.next);
+    if (barred) { pl.out(r, name, barred, id); continue; }
     now.set(id, { r: t.is, c: f.next, was: twin?.was });
     say(id, r, name, twin, f);
   }
@@ -540,7 +552,10 @@ export function analog(pl: Planner) {
     if (e.end === 'source' && it.c.source && !was) { pl.out(r, name, `The source of ${id} is ${it.c.source.device}. An import does not change that.`, id); continue; }
     const f = pl.fill(r, was, was ?? ({ device: e.lru } as AnalogEnd));
     if (gap(r, name, f.missing, id)) continue;
-    now.set(id, { ...it, c: withEnd(it.c, was, e.end, f.next) });
+    const next = withEnd(it.c, was, e.end, f.next);
+    const barred = was && sharedRefusal(pl.q, 'realizations', it.c, next);
+    if (barred) { pl.out(r, name, barred, id); continue; }
+    now.set(id, { ...it, c: next });
     say(id, r, name, was, f);
   }
   for (const r of pl.recs('figures', (x) => keyed(pl.text(x, 'channel'), pl.text(x, 'end'), pl.text(x, 'lru'), pl.text(x, 'figure')))) {
@@ -560,7 +575,10 @@ export function analog(pl: Planner) {
     if (gap(r, name, f.missing, id)) continue;
     const { worst: _worst, value, nominal, ...rest } = f.next as Record<string, unknown>;
     const next = put(holder, figure, span ? { ...(nominal === undefined ? {} : { nominal }), worst: value, ...rest } : { value, ...rest });
-    now.set(id, { ...it, c: e.end === 'cable' ? { ...it.c, cable: next } : withEnd(it.c, holder as AnalogEnd, e.end, next as AnalogEnd) });
+    const whole = e.end === 'cable' ? { ...it.c, cable: next } : withEnd(it.c, holder as AnalogEnd, e.end, next as AnalogEnd);
+    const barred = sharedRefusal(pl.q, 'realizations', it.c, whole);
+    if (barred) { pl.out(r, name, barred, id); continue; }
+    now.set(id, { ...it, c: whole });
     say(id, r, name, old, f);
   }
 
