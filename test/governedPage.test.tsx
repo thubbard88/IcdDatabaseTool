@@ -290,6 +290,22 @@ describe('the page of a governed project', () => {
   });
 });
 
+describe('storage that changes twice while the server refuses an act', () => {
+  it('is shown as it is, and not as it was in between', async () => {
+    await mount();
+    let go!: () => void;
+    gate = new Promise((r) => { go = r; });
+    const done = govern({ kind: 'approve', role: 'Systems' });
+    put(describeSignal('first')(held.project));
+    act(() => tellChange!({ project: held.project, revision: revision() }));
+    put(describeSignal('second')(held.project));
+    go();
+    await settled();
+    expect(done.mock.calls[0][0]).toMatchObject({ ok: false });
+    expect([descriptions(now.project)[0], now.dirty, now.conflicts]).toEqual(['second', false, []]);
+  });
+});
+
 describe('the host of a governed project, before the page answers', () => {
   it.each(['save', 'commit', 'approve'] as const)('keeps later edits on top of what the server made of a %s', async (what) => {
     const posts: ToWebview[] = [];

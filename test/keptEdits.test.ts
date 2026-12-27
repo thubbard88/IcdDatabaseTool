@@ -437,6 +437,22 @@ describe('the files of kept edits', () => {
     setTimeout(() => { alive = false; }, 60);
     expect(await keeper({ alive: () => alive, waitMs: 5000 }).find(at)).toHaveLength(1);
   });
+  it('that came too late for their window are of none: offered at once, to any, and gone with nobody', async () => {
+    const k = keeper();
+    k.hold(() => unsaved()); await k.flush();
+    const late = unsaved();
+    const before = k.leave(late);
+    await k.leave(late, before);
+    // Those on screen stay as they are, and the second takes the place of the first.
+    expect(sets()).toHaveLength(2);
+    k.hold(() => undefined); await k.flush();
+    const other = keeper({ alive: () => true, waitMs: 60_000 });
+    await other.dropRun(at, k.run);
+    expect((await other.find(at)).map((f) => said(f.edits!.project, S1))).toEqual(['mine']);
+    const [f] = await other.find(at);
+    await other.drop(f);
+    expect(files()).toEqual([]);
+  });
   it('are taken over by one window only', async () => {
     await left();
     const [one, two] = [keeper(), keeper()];

@@ -46,7 +46,7 @@ export interface Found {
   problem?: string;
 }
 
-interface Written { format: number; projectFormat: number; generator: string; pid: number; time: string; base: string; stored: string | null; delta: Delta }
+interface Written { format: number; projectFormat: number; generator: string; /** The window that has them on screen. */ pid?: number; time: string; base: string; stored: string | null; delta: Delta }
 
 export interface KeptEditsOptions {
   /** Told when they cannot be kept, once until they can again. */
@@ -152,12 +152,7 @@ export class KeptEdits {
     const file = own?.key === key ? own.file : path.join(this.dir, this.name(key));
     const storedFile = sameBase ? own.storedFile : stored ? this.name(key, '.stored') : null;
     const text = !sameBase && stored ? toText(stored) : undefined;
-    // Both have to be readable, also where the edits took the newer thing out.
-    const set: Written = {
-      format: KEPT_FORMAT, projectFormat: Math.max(...[u.project, u.stored ?? {}].map(needs)), generator: GENERATOR, pid: process.pid, time: new Date().toISOString(),
-      base: u.base, stored: storedFile, delta: deltaOf(stored ?? {}, toSend(u.project)) ?? { o: {} },
-    };
-    const content = toText(set);
+    const content = toText(this.setOf(u, stored, storedFile, process.pid));
     this.busyMs = performance.now() - began;
     await fs.promises.mkdir(this.dir, { recursive: true, mode: 0o700 });
     if (text !== undefined) await this.o.replace(path.join(this.dir, storedFile!), text);
@@ -202,13 +197,41 @@ export class KeptEdits {
     return false;
   }
 
+  /**
+   * Writes a set for edits that are of no window: whoever opens their project next is asked about them, at once and in any
+   * window. It has a name of its own, so that nothing that ends with this run takes it along.
+   */
+  leave(u: Unsaved, before?: Promise<string>): Promise<string> {
+    const write = this.working.then(async () => {
+      const file = await before?.catch(() => undefined) ?? path.join(this.dir, `${keyOf(u.at)}-${randomUUID().slice(0, 8)}-late.json`);
+      const stored = u.stored && toSend(u.stored);
+      const storedFile = stored ? path.basename(file).replace(/\.json$/, '.stored.json') : null;
+      await fs.promises.mkdir(this.dir, { recursive: true, mode: 0o700 });
+      if (stored) await this.o.replace(path.join(this.dir, storedFile!), toText(stored));
+      await this.o.replace(file, toText(this.setOf(u, stored, storedFile)));
+      return file;
+    });
+    this.working = write.then(() => {}, () => {});
+    return write;
+  }
+
+  private setOf(u: Unsaved, stored: ReturnType<typeof toSend> | undefined, storedFile: string | null, pid?: number): Written {
+    return {
+      // Both have to be readable, also where the edits took the newer thing out.
+      format: KEPT_FORMAT, projectFormat: Math.max(...[u.project, u.stored ?? {}].map(needs)), generator: GENERATOR, ...(pid === undefined ? {} : { pid }), time: new Date().toISOString(),
+      base: u.base, stored: storedFile, delta: deltaOf(stored ?? {}, toSend(u.project)) ?? { o: {} },
+    };
+  }
+
   /** Whether there may be any for a place. */
   async any(at: Location | undefined): Promise<boolean> {
+    await this.working;
     return (await fs.promises.readdir(this.dir).catch(() => [] as string[])).some((n) => SET.test(n) && n.startsWith(keyOf(at)));
   }
 
   /** Sets for a place that no other window has open, the latest first. */
   async find(at: Location | undefined): Promise<Found[]> {
+    await this.working;
     const names = await fs.promises.readdir(this.dir).catch((e: unknown) => { if (missing(e)) return []; throw e; });
     const began = Date.now();
     const used = new Set<string | null | undefined>([this.own?.storedFile]);
@@ -279,10 +302,11 @@ export class KeptEdits {
 
   private storedOf = (text: string) => { const { stored } = JSON.parse(text) as Written; return stored && path.basename(stored); };
 
-  /** These are now the edits of this window: say so with `hold` right after. False when another one was first. */
-  async adopt(f: Found): Promise<boolean> {
+  /** These are now the edits of this window: say so with `hold` right after. False when another one was first, or when `still` says no: nothing is waited for between that and taking them. */
+  async adopt(f: Found, still = () => true): Promise<boolean> {
     // A write that is under way would take them for its own.
     await this.flush();
+    if (!still()) return false;
     const { at, base, stored } = f.edits!;
     const key = keyOf(at);
     const file = path.join(this.dir, this.name(key));

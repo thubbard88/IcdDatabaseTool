@@ -10,7 +10,8 @@ import { PROTECTION } from '../../core/governed';
 import { useIntegrationUnsaved } from './IntegrationUnsaved';
 import { NotCommitted, NotCommittedLink } from './NotCommitted';
 import { Stopped } from './Stopped';
-import { useProject, type Source } from '../model/store';
+import { useProject } from '../model/store';
+import type { Source } from '../model/source';
 import './saveBar.css';
 
 const SLOW_SAVE = 20_000;
