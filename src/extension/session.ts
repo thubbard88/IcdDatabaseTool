@@ -112,14 +112,15 @@ export class SessionHost {
   private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external', place?: PageAddress, restoring = false) {
     this.ui.show(stored?.project);
     this.tellProject(s, stored, reason, place, restoring);
-    // The page starts afresh with a project, and this can be older than that.
-    if (s.trouble) this.ui.post({ type: 'storage', session: s.id, trouble: s.trouble });
     if (!s.unchecked) this.desk.remark(s, stored);
   }
 
   private tellProject(s: Session, stored: { revision: string; project?: Project } | undefined, reason: 'load' | 'external', place?: PageAddress, restoring = false, again = false) {
-    s.placeSent = place;
+    // Of several that the page could not use, the first can hold the place. A page that has moved on since does not go there.
+    s.placeSent = reason === 'load' ? place : place ?? s.placeSent;
     this.desk.version(s, { type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(s.rights.readOnly ? { readOnly: s.rights.readOnly } : {}), ...(s.rights.governed ? { governed: s.rights.governed } : {}), ...(place ? { place } : {}), ...(restoring ? { restoring } : {}), ...(again ? { again } : {}) });
+    // The page starts afresh with a project, and this can be older than that.
+    if (s.trouble) this.ui.post({ type: 'storage', session: s.id, trouble: s.trouble });
   }
 
   /** The page could not use a set of `project`. It gets what is stored by now, whole. */

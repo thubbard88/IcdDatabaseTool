@@ -83,6 +83,14 @@ export class Saving {
   }
 
   /**
+   * What the page is told of a save that went straight onto `on`, while another version `was` known here: somebody had gone
+   * back from that one. It is older than the save, and may be on its way to the page.
+   */
+  private afterGoingBack(result: Result, was: string, on: string[]): Result {
+    return [...on, result.revision, ...result.over].includes(was) ? result : { ...result, over: [...result.over, was] };
+  }
+
+  /**
    * What is stored now, after a refusal that told of `now`. When the watch has brought another version since it was asked,
    * nobody knows which of the two is the later one, so it is read: the page keeps what it is told last.
    */
@@ -132,10 +140,12 @@ export class Saving {
     const { desk } = this;
     if (reply.type !== 'conflict' || desk.active !== s) return desk.ui.post(reply);
     // Whole, and with what is stored by then: a later version can have been told meanwhile, which the page could not use.
+    // Without the project of now, which would be held until the next save.
+    const { project: _now, set: _set, ...rest } = reply;
     this.answered.set(s, { version: to.version, again: () => {
       s.onPage = undefined;
       const { revision, versions } = s.known;
-      desk.version(s, { ...reply, revision, project: versions.get(revision) });
+      desk.version(s, { ...rest, revision, project: versions.get(revision) });
     } });
     desk.version(s, reply, base);
   }
@@ -181,7 +191,7 @@ export class Saving {
       if (desk.active !== s) return;
       desk.tell(s);
       desk.ui.show(shown);
-      const answer = (whole: boolean) => savedMessage(to, result, no, undefined, now.sent === undefined ? undefined : onTopOf(now.sent, given, result, whole));
+      const answer = (whole: boolean) => savedMessage(to, this.afterGoingBack(result, was, [base, on.base]), no, undefined, now.sent === undefined ? undefined : onTopOf(now.sent, given, result, whole));
       if (now.sent) this.answered.set(s, { version: to.version, again: () => desk.ui.post(answer(true)) });
       // What is known now can be later than what was stored, and then the page was told of it, and keeps it.
       s.onPage = s.known.revision;
@@ -267,7 +277,7 @@ export class Saving {
       if (desk.active !== s) return;
       desk.tell(s);
       s.onPage = s.known.revision;
-      desk.ui.post(savedMessage(to, result, no));
+      desk.ui.post(savedMessage(to, this.afterGoingBack(result, was, [base, on.base]), no));
     } catch (e) {
       if (e instanceof UnreachableError) desk.tell(s, e);
       const f = failureOf(e);

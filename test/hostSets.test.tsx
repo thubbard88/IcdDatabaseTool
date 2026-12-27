@@ -162,6 +162,82 @@ describe('what others stored, on a page that', () => {
   });
 });
 
+describe('the whole that a page asked for', () => {
+  /** What the page says waits, and what the host says of the next version gets lost. The one after it does not fit. */
+  let held: ToHost[];
+  const hold = () => { held = []; holding = (m) => { held.push(m); return true; }; };
+  const letGo = async () => {
+    holding = undefined;
+    const { postMessage } = (globalThis as unknown as { acquireVsCodeApi: () => { postMessage: (m: ToHost) => void } }).acquireVsCodeApi();
+    await act(async () => { for (const m of held.splice(0)) postMessage(m); });
+    await settled();
+  };
+  const spoiled = async (change: (p: Project) => Project) => { onTheWay = otherBase; await others(change); onTheWay = (m) => m; };
+
+  it('leaves what is known of the storage: that it cannot be reached', async () => {
+    await mount();
+    hold();
+    await spoiled(described('theirs'));
+    place.away = true;
+    act(() => place.tell());
+    expect(now.source.trouble?.offline).toBe(true);
+    await letGo();
+    expect([texts(now.project), now.source.trouble?.offline]).toEqual([['theirs', 'was'], true]);
+  });
+
+  it('ends a conflict when somebody has gone back to the version that the edits were made on', async () => {
+    await mount();
+    const first = place.stored()!;
+    edit(described('mine'));
+    await others(described('theirs'));
+    expect(now.blocked).toBe(true);
+    hold();
+    onTheWay = otherBase;
+    place.back(first);
+    act(() => place.tell());
+    onTheWay = (m) => m;
+    await letGo();
+    expect([now.blocked, texts(now.saved), texts(now.project), now.dirty]).toEqual([false, ['was', 'was'], ['mine', 'was'], true]);
+    act(() => now.save());
+    await settled();
+    expect([texts(place.stored()!.project), now.dirty]).toEqual([['mine', 'was'], false]);
+  });
+
+  it('ends the check of the folder, also when it is the version that was shown until then', async () => {
+    const picture = place.stored()!;
+    place.put(described('theirs')(START));
+    host = new SessionHost(() => place.open(), {
+      post: (m) => { told.push(m); if (here) give(onTheWay(m)); },
+      ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {},
+    }, { known: 'me', need: async () => 'me' }, undefined, undefined, undefined, { find: async () => structuredClone(picture), keep: () => {} });
+    onTheWay = otherBase;
+    holding = (m) => { if (m.type !== 'wanted') return false; (held ??= []).push(m); return true; };
+    held = [];
+    await mount();
+    await waitFor(() => expect(held).toHaveLength(1));
+    place.back(picture);
+    act(() => place.tell());
+    onTheWay = (m) => m;
+    await letGo();
+    edit(described('mine', 1));
+    act(() => now.save());
+    await settled();
+    expect([now.source.unchecked, now.dirty, texts(place.stored()!.project)]).toEqual([undefined, false, ['was', 'mine']]);
+  });
+
+  it('does not come over a save that was made after somebody had gone back', async () => {
+    await mount();
+    const first = place.stored()!;
+    hold();
+    await spoiled(described('theirs'));
+    place.back(first);
+    edit(described('mine', 1));
+    act(() => now.save());
+    await letGo();
+    expect([texts(place.stored()!.project), texts(now.project), texts(now.saved), now.dirty]).toEqual([['was', 'mine'], ['was', 'mine'], ['was', 'mine'], false]);
+  });
+});
+
 describe('a save that is refused', () => {
   const save = () => act(() => now.save());
   /** Both change one value, and the watch has not told of the other one. */
