@@ -1,9 +1,9 @@
 import { alike, oneByOne, refTo } from './stored/names';
 import { carriedOver, namesFor, recordsBehind, referring } from './stored/records';
-import type { Connector, DiscreteLink, Frame, Message, Project, Realization, Role } from './model/types';
+import type { AnalogChannel, Connector, DiscreteLink, Frame, Message, Project, Realization, Role } from './model/types';
 import { carried } from './bindings/follow';
 import { connectorsKept, connectorsRead, discreteLinksKept, discreteLinksRead, hardwareOf, lostBetween, ownEverything, realizationKept, realizationsWhole, usesHardware, withInstalled, type Hardware, type WholeDesign } from './instances/hardware';
-import { heldAgainst, useChanged, type Say } from './instances/hardwareWrite';
+import { heldAgainst, ownTaken, useChanged, type Say } from './instances/hardwareWrite';
 import { EditRefused } from './instances/refused';
 import { addMessage, addTransmission, messagesRead, realizationsRead, removeMessage as withoutMessage, removeTransmissions, setMessage, setRows, setTransmission } from './instances/present';
 import type { DefinitionRevision, HardwareUse, Records } from './instances/types';
@@ -79,12 +79,19 @@ export function hardwareLost(p: Project, next: Project): string | undefined {
 }
 
 type Hard = { realizations?: Realization[]; discreteLinks?: DiscreteLink[]; connectors?: Connector[] };
-/** Why a record cannot take the place of another, for one who tries many and tells of each. Undefined when it can. */
-export function sharedRefusal(p: Project, collection: keyof WholeDesign, was: object | undefined, next: object): string | undefined {
-  const of = (x: object | undefined): WholeDesign => ({ realizations: [], discreteLinks: [], connectors: [], ...(x ? { [collection]: [collection === 'realizations' ? { id: '', channels: [x] } : x] } : {}) });
-  const [before, after] = [of(was), of(next)];
-  if (!p.records || (!usesHardware(before) && !usesHardware(after))) return undefined;
-  try { heldAgainst(hardwareAt(p, p.records), p.records.interfaces, before, after); return undefined; } catch (e) { if (e instanceof EditRefused) return e.message; throw e; }
+/**
+ * What an import of a spreadsheet makes of one record that it gives another value: the record with what the LRU sets for
+ * itself put where it is kept, or why the change cannot be taken (`ownTaken`).
+ */
+export function importedRecord<T extends Connector | DiscreteLink | AnalogChannel>(p: Project, collection: keyof WholeDesign, was: T | undefined, next: T): { is: T } | { problem: string } {
+  const of = (x: T | undefined): WholeDesign => ({ realizations: [], discreteLinks: [], connectors: [], ...(x ? { [collection]: [collection === 'realizations' ? { id: '', channels: [x] } : x] } : {}) });
+  if (!p.records || (!usesHardware(of(was)) && !usesHardware(of(next)))) return { is: next };
+  try {
+    const h = hardwareAt(p, p.records);
+    const is = was ? ownTaken(h, collection, was, next) : next;
+    heldAgainst(h, p.records.interfaces, of(was), of(is));
+    return { is };
+  } catch (e) { if (e instanceof EditRefused) return { problem: e.message }; throw e; }
 }
 
 /**
