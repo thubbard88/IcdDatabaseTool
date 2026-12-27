@@ -6,7 +6,7 @@ import { FILE_KINDS, PRESETS, RULES, type FileKind, type Level, type PolicyValue
 
 export const PRESET_WORDS: Record<PresetName | 'own', [name: string, what: string]> = {
   development: ['Development', 'For early work. Everything is listed, and the policy blocks nothing more.'],
-  integration: ['Integration', 'For work that others build from. Approvals and critical paths without a result block.'],
+  integration: ['Integration', 'For work that others build from. Approvals, critical paths without a result, and needs for sources that are unknown block.'],
   controlled: ['Controlled', 'For releases under configuration control. Estimated critical paths and open warnings block too.'],
   own: ['Own rules', 'Choose each rule.'],
 };
@@ -15,7 +15,7 @@ export const RULE_WORDS: Record<Rule, string> = {
   approvals: 'An approval that is asked for and not given',
   receivers: 'A sender or receiver that is missing or not reached, and a signal that no frame carries',
   bindings: 'A flight software variable that is missing',
-  unassessed: 'A critical path (a signal with an end-to-end limit) without a result, or that does not arrive',
+  unassessed: 'A critical path (a signal with an end-to-end limit) without a result, or that does not arrive. Also a need for sources of which it is not known whether it is met',
   estimated: 'A critical path that is within its limit by estimate only',
   open: 'Anything else that is not assessed or is an estimate',
   coverage: 'Something that the last release covered and this one does not',

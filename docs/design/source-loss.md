@@ -34,7 +34,7 @@ The routes are those of `connections.ts`, so ports, directions, chosen paths and
 
 ## 3. When independence is unknown
 
-The result has two numbers: `sure`, which the project shows, and `possible`. Enough sure ones: **met**. Too few possible ones: **not met**. Anything between is **unknown**, and that is no pass. Unknown comes from:
+The result has two numbers: `sure`, which the project shows, and `possible`. Enough sure ones: **met**. Too few possible ones: **not met**. Anything between is **unknown**, and that is no pass: a release policy that blocks what has no result (`unassessed`, so `integration` and `controlled`) blocks it until it is settled. Without a policy it is listed. Unknown comes from:
 
 - **A source that receives the same signal itself.** It may only pass it on. Two concentrators that read one ADC are one sure source and two possible ones. When the ADC is lost, both are in doubt. This is followed through any number of LRUs. `own` settles it with a reason. It is a statement of a person, and is shown as one.
 - **A frame that does not say which signals it holds**, among several.
@@ -63,7 +63,7 @@ The project is never copied or changed. Each route is worked out once, as a list
 | | Package | Files | Tests first | Agent |
 |---|---|---|---|---|
 | 1, built | **The record.** Type and list in the design; `sources` in `needs` of format 7 ([release-policy.md](release-policy.md)); removal of an LRU or signal names its needs, a replaced signal keeps them | `core/model/types.ts`, `core/stored/{validate,names,records}.ts`, `core/{diff,changes,changeWords,deleteLru,replacedSignals}.ts`, `storage/{layout,newerForms,checked,postgresTables}.ts`, `docs/data-format.md` | Without a need the same bytes; an older version refuses; folder and database give the same; a Git merge of two needs; a rename | Opus |
-| 2, built | **The rule** `sources`, in a file of its own: not met is an error, unknown is unassessed, a need that cannot be read is an error. A target for each LRU and bus | `core/checks/{analysis,sources}.ts`, `core/checks.ts`, `core/lostCoverage.ts`, `docs/design/lost-coverage.md` | The cases of the issue as findings; evidence that a rename leaves alone; an eased need is a loss | Sonnet |
+| 2, built | **The rule** `sources`, in a file of its own: not met is an error, unknown is unassessed and says how to settle it, a need that cannot be read is an error. A target for each LRU and bus | `core/checks/{analysis,sources}.ts`, `core/checks.ts`, `core/lostCoverage.ts`, `docs/design/lost-coverage.md` | The cases of the issue as findings; evidence that a rename leaves alone; an eased need is a loss | Sonnet |
 | 3 | **Screen.** On the page of a signal, in the panel **Sources**: a line for each receiver with its need, what is left after the worst loss, and an edit. On the page of an LRU, under **Receives**, the same line for its signals. The list of losses opens below it | `components/SignalSources.tsx`, `components/installed/Receives.tsx`, new `components/sourceNeeds/`, `docs/redundant-lrus.md`, `docs/help/` | By keyboard; read-only; one Undo; the words of section 4; a signal that two LRUs send without a shared definition, which has no panel today | Sonnet |
 | 4 | **Command line.** `validate` gives the findings by itself. New `sources <folder>` lists each need with every loss, as text and JSON | `cli/{assess,run}.ts`, `docs/cli.md` | Exit codes; the JSON agrees with the core | Sonnet |
 
@@ -74,5 +74,5 @@ Package 1 needs format 7 itself. Whichever of #403 and #406 is first builds it. 
 On 27 December 2026 the owner accepted the advice on all three points:
 
 1. **A need that is not met is an error**, and so always blocks a release. A need is entered on purpose, as a limit is.
-2. **A person may settle an unknown independence with a reason**, by `own`.
+2. **A person may settle an unknown independence with a reason**, by `own`. Until then it is under the rule `unassessed` of the [release policy](release-policy.md), and not under `open`, which is for what nobody can settle.
 3. **A different signal does not count as a source** in the first version, such as the airspeed of a standby instrument with its own signal ID. The LRUs should share one signal. A list of signals can be added to the record later.
