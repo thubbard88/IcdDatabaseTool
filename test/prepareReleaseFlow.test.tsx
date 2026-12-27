@@ -86,9 +86,6 @@ describe('a release, step by step', () => {
     press('Continue to review');
     expect(screen.getByRole('table', { name: 'Files to make' })).toBeTruthy();
     for (const box of within(screen.getByRole('table', { name: 'Files to make' })).getAllByRole('checkbox')) if (/Will be skipped/.test(box.closest('tr')!.textContent!)) fireEvent.click(box);
-    press('Release baseline 2.4 and save');
-    expect(screen.getByRole('alert').textContent).toMatch(/Choose a folder/);
-    expect(now.project.baselines[0].label).not.toBe('2.4');
     press('Choose a folder');
     await screen.findByText('/out/icd-release-2.4-r118/');
     expect(sent.some((m) => m.type === 'save' || m.type === 'exportBytes')).toBe(false);
@@ -176,15 +173,70 @@ describe('a release, step by step', () => {
     await waitFor(() => expect(disk.size).toBeGreaterThan(3));
   });
 
-  it.each([['leaves the choice of files', false, 'Choose a folder for the files first, or select no files.'], ['asks for a file by its policy', true, 'Choose a folder for the files first.']])('leads to the folder for the files when none is chosen, and %s', async (_, asks, text) => {
+  it.each([['leaves the choice of files', false], ['asks for a file by its policy', true]])('does not wait for a folder where it %s, and offers one after it', async (_, asks) => {
     const p = complete();
-    hosted(asks ? setReleasePolicy(p, { rules: PRESETS.development.rules, files: ['pins'] }) : p);
+    const { disk } = hosted(asks ? setReleasePolicy(p, { rules: PRESETS.development.rules, files: ['pins'] }) : p);
     await open();
     toReview();
+    expect(document.getElementById('release-folder')!.textContent).toBe('You can also choose it after the release');
     press('Release baseline 2.4 and save');
-    expect(screen.getByRole('alert').textContent).toBe(text);
-    expect(document.activeElement).toBe(button('Choose a folder'));
-    expect(document.getElementById('release-folder')!.textContent).toBe(text);
+    await waitFor(() => expect(title()).toBe('2.4 is released'));
+    expect(page()).toContain('You can also write them any time later from the baseline');
+    expect(disk.size).toBe(0);
+    press('Choose a folder');
+    await screen.findByText(/The package is complete/);
+    expect([...disk.keys()].at(-1)).toBe('icd-release-2.4-r118/release-manifest.csv');
+  });
+
+  it('names after the release what the policy asks for and was not written', async () => {
+    hosted(setReleasePolicy(complete(), { rules: PRESETS.development.rules, files: ['pins', 'simulink'] }));
+    await open();
+    toReview();
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Pin lists/ }));
+    press('Choose a folder');
+    await screen.findByText(/^\/out/);
+    press('Release baseline 2.4 and save');
+    await screen.findByText(/The package is complete/);
+    expect(page()).toContain('Not written, although the release policy asks for it: Pin lists. You can write it any time later');
+  });
+
+  it('goes when its label is released by the short button, by somebody else, or while the workbench is closed', async () => {
+    const draftOf = (label = '2.4') => { type('Label of the release', label); press('Continue'); };
+    const region = () => screen.queryByRole('region', { name: 'Release draft' });
+    await open(releasable());
+    type('Released by', 'someone');
+    draftOf();
+    act(() => navigate('baselines'));
+    expect(region()).toBeTruthy();
+    press('Release baseline 2.4');
+    fireEvent.change(screen.getByLabelText('Released by'), { target: { value: 'someone' } });
+    press('Confirm release');
+    expect(now.project.baselines[0].label).toBe('2.4');
+    expect([region(), releaseGuide.current()]).toEqual([null, undefined]);
+
+    // Of another label it stays, and one that is typed and in use is only a mistake.
+    press('Prepare a baseline release');
+    type('Released by', 'someone');
+    type('Label of the release', '2.4');
+    act(() => navigate('baselines'));
+    expect(region()).toBeTruthy();
+    press('Back to the draft');
+    act(() => now.update((p) => committed(edited(p))));
+    press('Review r119');
+    draftOf('3.0');
+    act(() => navigate('checks'));
+    const kept = JSON.parse(JSON.stringify(releaseGuide.kept(releaseGuide.current()!)));
+    act(() => now.update((p) => release(p, candidateOf(p), '2.5', 'other', NOW).project));
+    expect(region()).toBeTruthy();
+    // While it is open it says so, and goes when it is left.
+    press('Back to the draft');
+    act(() => now.update((p) => release(committed({ ...p, signals: p.signals.map((s, i) => (i === 1 ? { ...s, description: 'more' } : s)) }), candidateOf(committed({ ...p, signals: p.signals.map((s, i) => (i === 1 ? { ...s, description: 'more' } : s)) })), '3.0', 'other', NOW).project));
+    expect(now.project.baselines[0].label).toBe('3.0');
+    expect(releaseGuide.current()).toBeTruthy();
+    act(() => navigate('checks'));
+    expect([region(), releaseGuide.current()]).toEqual([null, undefined]);
+    expect(releaseGuide.restore(kept, now.project, { opening: now.opening, folder: undefined })).toBe(true);
+    expect(releaseGuide.current()).toBeUndefined();
   });
 
   it('says what failed, and tries that again from the same baseline although the project has moved on', async () => {

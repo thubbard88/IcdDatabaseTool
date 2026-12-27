@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- **A release does not wait for its files.** The files that the release policy asks for are ticked in the last step, and you can leave them out: the policy asks that the release can give them, and that is checked without writing them. No folder is needed before the release. After it you can choose one, or write the files later with `icd-workbench export` (#403).
+- **The draft of a release goes when its label is released,** also by the short button on **Baselines** or by somebody else (#403).
 - **Prepare a baseline release goes on after a commit with one button.** While changes are not committed, one line says how many and leads to them, and the review shows the committed design without them. After the commit, **Review r4** goes on with the new revision at the step where you were, with the label, name and files as you chose them. What you looked at before is looked at again (#403).
 - **The keyboard is at the title of the step** after **Check against the project now** and the other buttons that go away when you press them in a guided workflow.
 - **An estimate that the release policy blocks says what ends it.** The line leads to the very field, such as the frame ID that is missing. On ARINC 429, Ethernet and RS-422, where the order of the frames cannot be recorded, it says so, and names another connection or a rule of your own. Timing, `release check` and `icd-checker` say the same, and so does **Controlled** before you choose it (#403).

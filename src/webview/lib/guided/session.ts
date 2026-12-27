@@ -113,6 +113,8 @@ export interface Rules<D, S extends number, H> {
   /** Where the project has moved on and the workflow can go on with that at once: what is said on the other screens, and on the button there. `resume` does it. */
   onward?: (live: Project, d: D) => { says: string; label: string } | undefined;
   resume?: (live: Project, at: Place) => void;
+  /** Whether what the draft is for was done in another way since, so that it goes. `base` is absent for one that was kept while the workbench was closed. */
+  over?: (live: Project, s: { draft: D; initial: D; base?: Project }) => boolean;
   /** Goes through every step, so that a draft the screens could not show fails here instead. */
   probe: (base: Project, d: D, so: Confirmed<S>) => void;
 }
@@ -210,6 +212,7 @@ export function createGuide<D, S extends number, H = undefined, X extends object
         const caller = k.caller && sessions[k.caller.key] ? k.caller : undefined;
         const here = k.folder === at.folder;
         const base = here ? baseFor(caller, live) : emptyProject();
+        if (here && rules.over?.(live, { draft: k.draft, initial: k.initial })) return true;
         const { draft, notes } = here ? rules.rebase(base, k.draft) : { draft: k.draft, notes: [] };
         const next = {
           ...(here ? at : { opening: {}, folder: k.folder }), draft, initial: k.initial, base, seen: here ? live : base, step: k.step, confirmed: k.confirmed, origin: k.origin,

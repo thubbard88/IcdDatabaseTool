@@ -13,6 +13,8 @@ import { saveBytes, type ExportFolder } from './saveFile';
 export const PREPARE_RELEASE = 'prepare:release';
 
 interface Extras {
+  /** The label that somebody else released while the workflow was open. It says so there, and the draft goes when that is left. */
+  taken: string;
   /** Where the files go. Known only as long as the workbench is open. */
   filesTo: ExportFolder;
   /** How it went with each file of the release. */
@@ -30,6 +32,13 @@ export const releaseGuide = createGuide<ReleaseDraft, StepId, undefined, Extras>
   // First what is not committed is settled, as that makes another commit.
   onward: (live, d) => { const says = pendingCount(live) ? undefined : movedText(live, d); return says === undefined ? undefined : { says, label: reviewLabel(live, d) }; },
   resume: reviewCommitted,
+  over: (live, s) => {
+    const label = s.draft.label.trim();
+    const has = (p: Project) => p.baselines.some((b) => b.label === label);
+    if (!has(live)) return false;
+    // One that is typed and in use already is a mistake to mend. A proposed label, and one that got through the first step, was free.
+    return s.base ? !has(s.base) || (s as Partial<Extras>).taken === label : label === s.initial.label.trim() || !!s.draft.begun;
+  },
   probe: (base, d, so) => { releaseStates(base, d, so, problemsByStep(base, d, { saved: base, conflicts: 0 })); },
 });
 
@@ -49,6 +58,16 @@ export function reviewCommitted(live: Project, at: Place): void {
   if (!s || isElsewhere(s, at)) return;
   const draft = takeCandidate(s.base, s.draft);
   releaseGuide.patch({ draft, confirmed: s.confirmed[1] ? confirmRelease(s.base, draft, 1, s.confirmed) : s.confirmed });
+}
+
+/** The project moved on while the workflow is open. Notes stay until they are dismissed. */
+export function followProject(live: Project, at: Place): void {
+  const s = releaseGuide.current();
+  if (!s) return;
+  const gone = releaseGuide.rules.over?.(live, s);
+  releaseGuide.recheck(live, at);
+  const { notes = [] } = releaseGuide.current() ?? {};
+  releaseGuide.patch({ notes: [...new Set([...s.notes, ...notes])], ...(gone ? { taken: s.draft.label.trim() } : {}) });
 }
 
 /** From a button that starts the workflow. */

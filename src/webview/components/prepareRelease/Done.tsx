@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { checkedText } from '../../../core/baselines';
-import { filesOf, releaseIn } from '../../lib/prepareRelease';
+import { filesOf, notWritten, releaseIn } from '../../lib/prepareRelease';
 import { releaseGuide, writeFiles } from '../../lib/prepareReleaseSession';
 import { MANIFEST, outcomeOf, packageFolder, type FileResult } from '../../../core/releaseFiles';
 import { chooseExportFolder } from '../../lib/saveFile';
@@ -8,7 +8,9 @@ import { AUDIT_KEPT, serverSays } from '../../../core/governed';
 import { useProject } from '../../model/store';
 import { leave } from '../guided/Guided';
 import type { AnyGuide } from '../../lib/guided/session';
+import { list } from '../../../core/routing';
 import { KeyValue, Panel } from '../ui';
+import { LATER } from './ConfirmStep';
 import '../narrowRows.css';
 import { policyName } from '../../lib/releasePolicy';
 import { UntilChecked } from '../UntilChecked';
@@ -27,8 +29,11 @@ export function Done() {
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
 
   const write = () => void writeFiles(b, source.governed && (() => inquire({ about: 'mark', release: { label: b.label, checksum: b.checksum } })));
+  // In a plain browser there is no folder: each file is a download.
+  const nowhere = !source.preview && !folder;
   // Once by itself. What fails is tried again only when that is asked for.
-  useEffect(() => { if (wanted && !results && !writing) write(); }, [b, wanted, results, writing]);
+  useEffect(() => { if (wanted && !nowhere && !results && !writing) write(); }, [b, wanted, nowhere, results, writing]);
+  const lacking = useMemo(() => (writing ? [] : notWritten(b, draft, (key) => { const r = results?.[key]; return !!r && 'sum' in r; })), [b, draft, results, writing]);
 
   const outcome = results && !writing ? outcomeOf(files, off, results) : undefined;
   const elsewhere = async () => {
@@ -36,6 +41,8 @@ export function Done() {
     if (!next) return;
     // Another folder has none of the files yet. Without results they are all written again.
     releaseGuide.patch({ filesTo: next, results: undefined, audit: undefined });
+    // The button is gone.
+    head.current?.focus({ preventScroll: true });
   };
   const rows = [...files.map((f) => ({ key: f.key, title: f.title, path: f.path, off: off.includes(f.key) })), { key: MANIFEST, title: 'List of the files', path: MANIFEST, off: false }];
   return (
@@ -47,7 +54,13 @@ export function Done() {
       <Panel title={`Baseline ${b.label}`}>
         <KeyValue rows={[['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>], ...(b.policy ? [['Release policy', policyName({ preset: b.policy.effective.preset, number: b.policy.number })] as [string, string]] : []), ...(b.policy || source.governed ? [['Checks', checkedText(b, source.governed && serverSays(source.governed, b))] as [string, string]] : [])]} />
       </Panel>
-      {!wanted ? <p>No files were selected.</p> : (
+      {lacking.length > 0 && !nowhere && !outcome?.failed && <p className="callout" role="status">Not written, although the release policy asks for {lacking.length === 1 ? 'it' : 'them'}: {list(lacking)}. You can write {lacking.length === 1 ? 'it' : 'them'} {LATER}.</p>}
+      {!wanted ? <p>No files were selected.</p> : nowhere ? (
+        <Panel title="Files" note="None written yet">
+          <p>Choose a folder to write them now. You can also write them {LATER}.</p>
+          <div className="row as-gap"><UntilChecked><button type="button" className="btn primary" onClick={() => void elsewhere()}>Choose a folder</button></UntilChecked></div>
+        </Panel>
+      ) : (
         <Panel title="Files" note={folder && <span className="mono" style={{ overflowWrap: 'anywhere' }}>{folder.path}/{packageFolder(b)}/</span>}>
           <p role={outcome?.tone === 'error' ? 'alert' : 'status'} className={`callout ${outcome?.tone ?? ''}`} style={{ marginBottom: 12 }}>{outcome?.text ?? 'Writing the files…'}</p>
           <div className="nr">

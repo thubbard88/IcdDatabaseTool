@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { labelOf } from '../../../core/commits';
 import { applyRelease, problemsByStep, releasedBy, releaseIn, releaseStates, filesOf, reviewRelease, movedText, NOTICED, reviewedNow, type Around, type ReleaseDraft, type StepId } from '../../lib/prepareRelease';
-import { releaseGuide, reviewCommitted, reviewLabel } from '../../lib/prepareReleaseSession';
+import { followProject, releaseGuide, reviewCommitted, reviewLabel } from '../../lib/prepareReleaseSession';
 import type { Target } from '../../../core/places';
 import { useProject } from '../../model/store';
 import { Frame, Guided, type Notice } from '../guided/Guided';
@@ -16,8 +16,7 @@ import { Go } from '../../lib/router';
 import { ApprovalsStep } from './ApprovalsStep';
 import { AssessmentStep } from './AssessmentStep';
 import { CandidateStep } from './CandidateStep';
-import { ConfirmStep, FOLDER, folderFirst } from './ConfirmStep';
-import { controlId } from '../guided/fields';
+import { ConfirmStep } from './ConfirmStep';
 import { Done } from './Done';
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
@@ -45,14 +44,9 @@ function Workflow() {
   const you = useYourName([draft.by, (by) => releaseGuide.edit((d) => ({ ...d, by }))]);
 
   // The review is of one commit whatever the project has become, and what a finished step rested on is compared each time. So
-  // nobody is asked whether to look at the project again. Notes stay until they are dismissed.
+  // nobody is asked whether to look at the project again.
   const stale = releaseGuide.isStale(s, project, place);
-  useLayoutEffect(() => {
-    if (!stale) return;
-    const { notes } = releaseGuide.current()!;
-    releaseGuide.recheck(project, place);
-    releaseGuide.patch({ notes: [...new Set([...notes, ...(releaseGuide.current()?.notes ?? [])])] });
-  }, [stale, project, place]);
+  useLayoutEffect(() => { if (stale) followProject(project, place); }, [stale, project, place]);
 
   // In a governed project the server knows only the accepted warnings that are saved, and the release holds those.
   const recorded = useMemo(() => (governed && base.dispositions !== saved.dispositions ? { ...base, dispositions: saved.dispositions } : base), [base, saved.dispositions, !!governed]);
@@ -62,11 +56,10 @@ function Workflow() {
   const [opened] = useState(() => new Date().toISOString());
   const { candidate, label, by, against, mode, codecs, simulink, simulation } = draft;
   const review = useMemo(() => (step === 4 ? reviewRelease(recorded, { ...draft, candidate, label, by, against }, around, opened) : undefined), [step, recorded, candidate, label, by, against, around]);
-  const made = useMemo(() => review?.baseline && filesOf(review.baseline, { ...draft, mode, codecs, simulink, simulation }), [review, mode, codecs, simulink, simulation, draft.off]);
+  const made = useMemo(() => review?.baseline && filesOf(review.baseline, draft), [review, mode, codecs, simulink, simulation, draft.noCodecs, draft.off]);
   const files = made?.files;
   const edit = (change: (d: ReleaseDraft) => ReleaseDraft) => releaseGuide.edit(change);
   const inFolder = !source.preview;
-  const wanted = !!files?.some((f) => !made!.off.includes(f.key));
 
   const latest = base.history[0];
   const pending = pendingCount(base);
@@ -96,10 +89,6 @@ function Workflow() {
       promise="Nothing is released, saved or written until you confirm the last step."
       apply={(live) => {
         if (source.unchecked) return { ok: false, why: 'blocked', text: 'The folder is still being checked. Release once that is done.' };
-        if (inFolder && wanted && !s.filesTo) {
-          document.getElementById(controlId(FOLDER))?.focus();
-          return { ok: false, why: 'blocked', text: folderFirst(files!.some((f) => made!.required.includes(f.kind))) };
-        }
         const got = applyRelease(live === seen, base, draft, around, new Date().toISOString());
         // What an earlier try left behind is not about this one.
         if (got.ok && !governed) { releaseGuide.patch({ results: undefined, writing: undefined, audit: undefined }); you.remember(); }

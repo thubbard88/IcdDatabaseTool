@@ -7,7 +7,7 @@ import { compareDesigns, discardChanges, pendingChanges, type ChangedItem } from
 import type { StructMode } from '../../core/codegen';
 import { changeId, diff } from '../../core/diff';
 import { isAboutCoverage, sortFindings } from '../../core/dispositions';
-import { releaseFiles, type AlsoMake, type ReleaseFile } from '../../core/releaseFiles';
+import { missingRequired, releaseFiles, withRequired, type AlsoMake, type ReleaseFile } from '../../core/releaseFiles';
 import { DEFAULT_CODEC } from '../../core/codec/cCodec';
 import type { FileKind } from '../../core/releasePolicy';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
@@ -46,6 +46,8 @@ export interface ReleaseDraft extends AlsoMake {
   off: string[];
   /** What the structs in the headers hold. */
   mode: StructMode;
+  /** No wire codecs, although the release policy asks for some. `simulink` and `simulation` say that with `false`. */
+  noCodecs?: true;
   /** The first step was finished, so there is something to come back to. */
   begun?: boolean;
 }
@@ -148,23 +150,29 @@ export function rebaseRelease(p: Project, d: ReleaseDraft): { draft: ReleaseDraf
   return { draft: gone ? { ...d, against: '' } : d, notes };
 }
 
-/** What has to be made so that each file that a release policy asks for is there. The rest stays as was chosen. */
-function asked(d: ReleaseDraft, required: readonly FileKind[]): AlsoMake {
+/** What is made besides, as was chosen. Without a choice it is what the release policy asks for. */
+function asked({ noCodecs, codecs: chosen, simulink, simulation }: ReleaseDraft, required: readonly FileKind[]): AlsoMake {
   const [c, python, wireshark] = (['c-codecs', 'python-codecs', 'wireshark'] as const).map((k) => required.includes(k));
-  const codecs = c || python || wireshark ? { ...DEFAULT_CODEC, ...d.codecs, ...(python ? { python } : {}), ...(wireshark ? { wireshark } : {}) } : d.codecs;
-  return { codecs, simulink: d.simulink || required.includes('simulink') || undefined, simulation: d.simulation || required.includes('simulation') || undefined };
+  const codecs = noCodecs ? undefined : c || python || wireshark ? { ...DEFAULT_CODEC, ...(python ? { python } : {}), ...(wireshark ? { wireshark } : {}), ...chosen } : chosen;
+  return { codecs, simulink: (simulink ?? required.includes('simulink')) || undefined, simulation: (simulation ?? required.includes('simulation')) || undefined };
 }
 
 /**
- * The files of a release as the draft has them. A file that the release policy of the release asks for is made, and is not
- * left out, whatever the draft says. `options` and `off` are what it is written with.
+ * The files of a release as the draft has them. The release policy asks that the release can give its files, which is judged
+ * without writing them. So they are chosen to begin with, and can be left out. `options` and `off` are what it is written with.
  */
 export function filesOf(b: Baseline, d: ReleaseDraft): { files: ReleaseFile[]; off: string[]; required: readonly FileKind[]; options: ReleaseDraft } {
   const required = b.policy?.effective.files ?? [];
   const options = { ...d, ...asked(d, required) };
   const files = releaseFiles(b, d.mode, options);
-  const off = d.off.filter((key) => !files.some((f) => f.key === key && required.includes(f.kind)));
-  return { files, off, required, options: { ...options, off } };
+  return { files, off: d.off, required, options };
+}
+
+/** What the release policy asks for and `written` says is not there, by its title. Files of a kind that was not chosen at all are named too. */
+export function notWritten(b: Baseline, d: ReleaseDraft, written: (key: string) => boolean): string[] {
+  const required = b.policy?.effective.files ?? [];
+  if (!required.length) return [];
+  return missingRequired(releaseFiles(b, d.mode, withRequired(filesOf(b, d).options, required)), required, (f) => (written(f.key) ? undefined : 'left out')).map((x) => x.item);
 }
 
 export interface WorkingRevision {
